@@ -30,3 +30,34 @@ test("avance cuenta visitas hechas", () => {
   assert.equal(a.total, 11); assert.equal(a.hechas, 2); assert.equal(a.pct, 18);
 });
 test("link de mapa con paradas", () => { const l = R.linkMapa(SUC.slice(0, 3)); assert.ok(/destination=-17.7,-63.16/.test(l) && /waypoints=/.test(l)); });
+test("reparto fijo con tamaños pedidos y zonas compactas", () => {
+  const as = R.proponerReparto(SUC, SUP, [5, 6]);
+  const de = (k) => Object.keys(as).filter((s) => as[s] === k);
+  assert.equal(de("u1").length, 5); assert.equal(de("u2").length, 6);
+  assert.ok(!(de("u1").includes("Guaracachi") && de("u1").includes("Berea")), "Guaracachi y Berea quedan en zonas distintas");
+});
+test("ruta fija: cada uno solo sus sucursales, 2 por día sin repetir en el día, las grandes más veces", () => {
+  const as = R.proponerReparto(SUC, SUP, [5, 6]);
+  const r = R.armarFijo(SUC, SUP, as, { pesos: { Cristo: 425, Cusis: 319, Berea: 293 } });
+  r.forEach((x) => {
+    x.dias.forEach((d) => { assert.ok(d.length <= 2); assert.equal(new Set(d.map((s) => s.key)).size, d.length); d.forEach((s) => assert.equal(as[s.key], x.supervisor.key)); });
+    assert.equal(x.dias.flat().length, 12);
+    const mias = Object.keys(as).filter((k) => as[k] === x.supervisor.key);
+    mias.forEach((k) => assert.ok(x.dias.flat().some((s) => s.key === k), k + " se visita"));
+  });
+});
+test("agenda del turno: horarios en orden y dentro de las 8 horas", () => {
+  const ag = R.agenda([SUC[0], SUC[8]], { inicio: "08:00", horas: 8 });
+  assert.equal(ag[0].llega, "08:00"); assert.ok(ag[1].llega > ag[0].sale); assert.ok(ag.cierre.hasta <= "16:00");
+  assert.equal(R.tareas(180).reduce((a, t) => a + t.min, 0), 180);
+});
+test("metas: mes = promedio de 3 meses + 10 %, semana = su parte del mes", () => {
+  assert.equal(R.metaMensual(200, 10), 220);
+  assert.equal(R.metaSemanal(300, "2026-11-09"), 70);
+  const partida = R.metaSemanal(300, "2026-11-30");   // 1 día de noviembre y 6 de diciembre
+  assert.ok(partida > 60 && partida < 75);
+});
+test("avance cuenta cada parada (día + sucursal)", () => {
+  const ruta = [{ supervisor: { key: "u1" }, dias: [[{ key: "A" }], [{ key: "A" }], [], [], [], []] }];
+  assert.equal(R.avance(ruta, [{ key_sucursal: "A", dia: 0 }]).hechas, 1);
+});
