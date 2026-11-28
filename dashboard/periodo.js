@@ -126,7 +126,7 @@
             var i1 = document.createElement("i"); i1.textContent = "Mirando: " + nombre() + ". ";
             aviso.appendChild(i1);
             aviso.appendChild(document.createTextNode((elegido.todo || elegido.mes == null ? "Las tarjetas «del mes» muestran el período completo y se comparan con el " + (elegido.todo ? "inicio" : "año anterior") + ". " : "«Hoy» es el último día de ese mes. ") +
-                "Clientes activos, por vencer, cajas y molinetes son siempre de hoy." + (PY ? " En Paraguay los datos del ERP empiezan en abril de 2026." : "")));
+                "Alumnos con membresía, por vencer, cajas y molinetes son siempre de hoy." + (PY ? " En Paraguay los datos del ERP empiezan en abril de 2026." : "")));
         }
         aviso.hidden = !elegido;
     }
