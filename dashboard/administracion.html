@@ -193,6 +193,7 @@
     <div class="cb-kpis">
       <article class="cb-kpi" id="ka1"><h3 class="cb-kpi-l">Ingresos del mes</h3><p class="cb-kpi-v" data-draw="k_ing_mes" data-source="c_kpi" data-field="ingreso_mes" data-row="0">—</p><p class="cb-kpi-s"><span data-draw="k_var_mes" data-source="c_kpi" data-field="var_pct" data-row="0">—</span> vs. mismos días del mes anterior</p></article>
       <article class="cb-kpi" id="ka2"><h3 class="cb-kpi-l">Ingresos de hoy</h3><p class="cb-kpi-v" data-draw="k_ing_hoy" data-source="c_hoy" data-field="ingreso_hoy" data-row="0">—</p><p class="cb-kpi-s"><span data-draw="k_ventas_hoy" data-source="c_hoy" data-field="ventas_hoy" data-row="0">—</span> paquetes</p></article>
+      <article class="cb-kpi" id="ka-alum"><h3 class="cb-kpi-l">Alumnos con membresía</h3><p class="cb-kpi-v" data-draw="k_activos" data-source="activos" data-field="total_activos" data-row="0">—</p><p class="cb-kpi-s">Con paquete vigente hoy</p></article>
       <article class="cb-kpi" id="ka3"><h3 class="cb-kpi-l">Cajas de personas abiertas</h3><p class="cb-kpi-v" data-draw="k_cajas_pers" data-source="c_cajas" data-field="personales" data-row="0">—</p><p class="cb-kpi-s"><span data-draw="k_cajas_viejas" data-source="c_cajas" data-field="viejas" data-row="0">—</span> hace más de 2 días</p></article>
       <article class="cb-kpi" id="ka4"><h3 class="cb-kpi-l">Efectivo en cajas</h3><p class="cb-kpi-v" data-draw="k_efectivo_cajas" data-source="c_cajas" data-field="efectivo_en_cajas" data-row="0">—</p><p class="cb-kpi-s">Por depositar</p></article>
       <article class="cb-kpi" id="ka5"><h3 class="cb-kpi-l">Entradas manuales con molinete</h3><p class="cb-kpi-v" data-draw="k_manual_mol" data-source="c_acceso_tot" data-field="pct_manual_con_molinete" data-row="0">—</p><p class="cb-kpi-s">Últimos 30 días</p></article>
@@ -203,7 +204,7 @@
       <div class="cb-card" id="a-acceso"><h3 class="cb-h3">Control de ingreso por sucursal · 30 días</h3><p class="cb-note">Con molinete, más de 50% manual es rojo: el cliente debería pasar por el molinete.</p><div class="cb-tablewrap"><table class="cb-table" data-source="c_acceso" data-row-key="sucursal"><thead><tr><th data-field="sucursal">Sucursal</th><th data-field="con_molinete">Tiene molinete</th><th data-field="visitas" class="cb-num">Visitas 30 d</th><th data-field="por_molinete" class="cb-num">Por molinete</th><th data-field="manuales" class="cb-num">Manuales</th><th data-field="pct_manual" class="cb-num">% manual</th></tr></thead><tbody data-draw="t_acceso"></tbody></table></div></div>
       <div class="cb-card" id="a-mol"><h3 class="cb-h3">Molinetes · últimas 2 horas</h3><div class="cb-tablewrap"><table class="cb-table" data-source="molinetes" data-row-key="sucursal"><thead><tr><th data-field="sucursal">Sucursal</th><th data-field="estado">Estado</th><th data-field="molinete_hoy" class="cb-num">Molinete hoy</th><th data-field="manual_hoy" class="cb-num">Manual hoy</th><th data-field="ultima_por_molinete" class="cb-num">Último molinete</th></tr></thead><tbody data-draw="t_molinetes"></tbody></table></div></div>
     </div>
-    <div class="cb-card cb-card-wide" id="a-suc"><h3 class="cb-h3">Tablero por sucursal</h3><div class="cb-tablewrap"><table class="cb-table" data-source="c_suc" data-row-key="sucursal"><thead><tr><th data-field="sucursal">Sucursal</th><th data-field="ingreso_mes" class="cb-num">Ingresos mes</th><th data-field="ingreso_ant" class="cb-num">Mes anterior</th><th data-field="var_pct" class="cb-num">Variación</th><th data-field="ingreso_hoy" class="cb-num">Ingresos hoy</th><th data-field="activos" class="cb-num">Clientes activos</th><th data-field="visitas_30" class="cb-num">Visitas 30 días</th></tr></thead><tbody data-draw="t_suc"></tbody></table></div></div>
+    <div class="cb-card cb-card-wide" id="a-suc"><h3 class="cb-h3">Tablero por sucursal</h3><div class="cb-tablewrap"><table class="cb-table" data-source="c_suc" data-row-key="sucursal"><thead><tr><th data-field="sucursal">Sucursal</th><th data-field="ingreso_mes" class="cb-num">Ingresos mes</th><th data-field="ingreso_ant" class="cb-num">Mes anterior</th><th data-field="var_pct" class="cb-num">Variación</th><th data-field="ingreso_hoy" class="cb-num">Ingresos hoy</th><th data-field="activos" class="cb-num">Alumnos con membresía</th><th data-field="visitas_30" class="cb-num">Visitas 30 días</th></tr></thead><tbody data-draw="t_suc"></tbody></table></div></div>
     <div class="cb-row">
       <div class="cb-card" id="a-cajeros"><h3 class="cb-h3">Cobros por cajero · este mes</h3><div class="cb-tablewrap"><table class="cb-table" data-source="ventas_cajero" data-row-key="grupo"><thead><tr><th data-field="grupo">Cajero</th><th data-field="ventas" class="cb-num">Ventas</th><th data-field="total" class="cb-num">Total</th><th data-field="efectivo" class="cb-num">Efectivo</th><th data-field="transferencia" class="cb-num">Transferencia</th></tr></thead><tbody data-draw="t_cajeros"></tbody></table></div></div>
       <div class="cb-card" id="a-movs"><h3 class="cb-h3">Movimientos de caja · este mes</h3><div class="cb-tablewrap"><table class="cb-table" data-source="movs_caja" data-row-key="grupo"><thead><tr><th data-field="grupo">Tipo de movimiento</th><th data-field="movimientos" class="cb-num">Cantidad</th><th data-field="monto" class="cb-num">Monto</th></tr></thead><tbody data-draw="t_movs"></tbody></table></div></div>
@@ -1270,5 +1271,18 @@ dash.draw('tareas_supervision', (ul) => CB.tareas(ul, ['molinetes', 'c_acceso', 
 <script src="comisiones-atc.js?v=2"></script>
 <script src="tareas-aviso.js?v=1"></script>
 <script src="secciones.js?v=3"></script>
+<script>
+/* Alumnos con membresía (el mismo dato que «Ingresos en vivo»): bajo el número, la sucursal que más alumnos tiene. */
+(function () {
+  if (!window.dash || !dash.onData) return;
+  dash.onData(function () {
+    var d = dash.data('activos'), l = (d && d.data) || [], s = document.querySelector('[data-draw="k_activos"]');
+    var sub = s && s.parentNode && s.parentNode.querySelector('.cb-kpi-s'); if (!sub) return;
+    var top = l.filter(function (r) { return r.clientes > 0; }).sort(function (a, b) { return b.clientes - a.clientes; })[0];
+    var t = 'Con paquete vigente hoy' + (top && l.length > 1 ? ' · más en ' + top.sucursal + ' (' + Number(top.clientes).toLocaleString(window.CM_PAIS === 'paraguay' ? 'es-PY' : 'es-BO') + ')' : '');
+    if (sub.textContent !== t) sub.textContent = t;
+  });
+})();
+</script>
 </body>
 </html>
