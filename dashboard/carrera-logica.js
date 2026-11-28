@@ -105,6 +105,57 @@
         return "";
     }
 
-    var API = { NIVELES: NIVELES, FALTAS: FALTAS, PUNTOS: PUNTOS, TIPOS: TIPOS, VENTANA_DIAS: VENTANA_DIAS, niveles: niveles, nivel: nivel, vecino: vecino, siguientePaso: siguientePaso, cotizacion: cotizacion, tendencia: tendencia, ancho: ancho, mediana: mediana, carta: carta, norm: norm, dias: dias };
+    /* ---------- Metas por números (trimestre: últimos 90 días) ----------
+       Entrenadores: alumnos distintos (alcance, comunidad), promedio por turno (qué tan llenas están sus clases) y
+       crecimiento de alumnos contra los 90 días anteriores. Venta (ATC, cajeros): inscripciones vendidas y su
+       crecimiento. Las metas salen de los datos reales: Profesional = el 25 % de abajo ya lo supera, Destacado = la
+       mitad, Referente = el 25 % de arriba, Administrador = el 10 % de arriba. Debajo del 10 % de abajo: alerta. */
+    var METRICAS = {
+        entrenador: [{ id: "alumnos", nombre: "Alumnos distintos", unidad: "alumnos" }, { id: "promedio", nombre: "Alumnos por turno", unidad: "por turno" }, { id: "crecimiento", nombre: "Crecimiento de alumnos", unidad: "%" }],
+        venta: [{ id: "ventas", nombre: "Inscripciones vendidas", unidad: "inscripciones" }, { id: "crecimiento", nombre: "Crecimiento de inscripciones", unidad: "%" }]
+    };
+    /* Metas por defecto, calculadas con los datos de Bolivia del 30 de agosto al 27 de noviembre de 2026
+       (34 entrenadores, 27 personas que venden con 50 inscripciones o más). */
+    var METAS = {
+        entrenador: { alerta: { alumnos: 145, promedio: 8.5 }, profesional: { alumnos: 205, promedio: 9.5 }, destacado: { alumnos: 315, promedio: 12, crecimiento: 0 },
+            referente: { alumnos: 385, promedio: 25, crecimiento: 5 }, administrador: { alumnos: 615, promedio: 31, crecimiento: 10 } },
+        venta: { alerta: { ventas: 60 }, profesional: { ventas: 130 }, destacado: { ventas: 200, crecimiento: 0 }, referente: { ventas: 295, crecimiento: 5 }, administrador: { ventas: 360, crecimiento: 10 } }
+    };
+    var ESCALONES_META = ["profesional", "destacado", "referente", "administrador"];
+    function tipoPersona(p) { return p && (p.key_entrenador || /entrenador|instructor|profe/i.test(p.cargo || "")) ? "entrenador" : "venta"; }
+    function percentil(l, q) { var a = (l || []).filter(function (x) { return isFinite(x); }).slice().sort(function (x, y) { return x - y; }); if (!a.length) return null; var k = (a.length - 1) * q, f = Math.floor(k), c = Math.min(f + 1, a.length - 1); return a[f] + (a[c] - a[f]) * (k - f); }
+    function redondo(v, paso) { return v == null ? null : Math.round(v / paso) * paso; }
+    /* Metas a partir de los valores del trimestre (una lista por métrica). El crecimiento queda fijo: Destacado no pierde
+       alumnos (0 %), Referente crece 5 % y Administrador 10 % contra el trimestre anterior. */
+    function metasDesde(tipo, valores) {
+        var m = {}, cortes = { alerta: 0.1, profesional: 0.25, destacado: 0.5, referente: 0.75, administrador: 0.9 };
+        Object.keys(cortes).forEach(function (n) {
+            var x = {};
+            METRICAS[tipo].forEach(function (me) {
+                if (me.id === "crecimiento") { if (n === "destacado") x.crecimiento = 0; if (n === "referente") x.crecimiento = 5; if (n === "administrador") x.crecimiento = 10; return; }
+                var v = percentil(valores[me.id], cortes[n]); if (v == null) return;
+                x[me.id] = me.id === "promedio" ? Math.round(v * 2) / 2 : redondo(v, 5);
+            });
+            m[n] = x;
+        });
+        return m;
+    }
+    function cumple(valor, meta) { var r = {}, ok = true; Object.keys(meta || {}).forEach(function (k) { var v = valor[k]; var bien = v != null && isFinite(v) && v >= meta[k]; r[k] = { meta: meta[k], valor: v, ok: bien, falta: bien || v == null ? 0 : meta[k] - v }; if (!bien) ok = false; }); return { ok: ok, detalle: r }; }
+    /* El escalón que le corresponde por números (el más alto cuyas metas cumple todas) y si está en alerta. */
+    function porNumeros(tipo, valor, metas) {
+        var m = (metas && metas[tipo]) || METAS[tipo], alcanzado = "base";
+        if (!valor) return { nivel: null, alerta: false };
+        ESCALONES_META.forEach(function (n) { if (m[n] && cumple(valor, m[n]).ok && (n === "profesional" || alcanzado === ESCALONES_META[ESCALONES_META.indexOf(n) - 1])) alcanzado = n; });
+        var al = m.alerta || {}, alerta = Object.keys(al).length > 0 && Object.keys(al).every(function (k) { return valor[k] != null && valor[k] < al[k]; });
+        return { nivel: alcanzado, alerta: alerta };
+    }
+    /* Qué le falta para un escalón: [{nombre, falta, unidad, meta, valor}] solo de lo que no cumple. */
+    function faltaPara(tipo, valor, metas, nivelId) {
+        var m = ((metas && metas[tipo]) || METAS[tipo])[nivelId]; if (!m || !valor) return [];
+        var c = cumple(valor, m).detalle;
+        return METRICAS[tipo].filter(function (me) { return c[me.id] && !c[me.id].ok; }).map(function (me) { var d = c[me.id]; return { id: me.id, nombre: me.nombre, unidad: me.unidad, meta: d.meta, valor: d.valor, falta: me.id === "promedio" ? Math.round(d.falta * 10) / 10 : Math.ceil(d.falta) }; });
+    }
+
+    var API = { NIVELES: NIVELES, FALTAS: FALTAS, PUNTOS: PUNTOS, TIPOS: TIPOS, VENTANA_DIAS: VENTANA_DIAS, niveles: niveles, nivel: nivel, vecino: vecino, siguientePaso: siguientePaso, cotizacion: cotizacion, tendencia: tendencia, ancho: ancho, mediana: mediana, carta: carta, norm: norm, dias: dias, METRICAS: METRICAS, METAS: METAS, ESCALONES_META: ESCALONES_META, tipoPersona: tipoPersona, percentil: percentil, metasDesde: metasDesde, porNumeros: porNumeros, faltaPara: faltaPara, cumple: cumple };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.CARRERA = API;
 })(this);

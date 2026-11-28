@@ -52,17 +52,60 @@
         });
     }
     /* Bolivia: alumnos de cada entrenador en los últimos 30 días (sistema de Calistenia, por sus turnos). */
+    /* Números del trimestre (últimos 90 días) contra los 90 anteriores, para las metas de cada escalón.
+       Bolivia: entrenadores (alumnos distintos y por turno, del sistema de Calistenia) y quienes venden (inscripciones por cajero).
+       Paraguay: quienes venden (ventas por cajero del ERP); la asistencia por entrenador todavía no está en el ERP. */
+    function sumarDiasISO(iso, n) { var d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+    function respuesta(r) { if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { return {}; } } return r && r.result && !r.entrenadores && !r.filas ? r.result : (r || {}); }
     function cargarMetricas() {
-        if (PY || M.metricas || !window.CM || !CM.conSesion || !CM.conSesion()) return Promise.resolve();
-        var h = hoy(), d = new Date(h + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - 29);
-        return CM.llamar("asistencia_por_instructor", { desde: d.toISOString().slice(0, 10), hasta: h }).then(function (r) {
-            if (typeof r === "string") r = JSON.parse(r); if (r && r.result && !r.entrenadores) r = r.result;
-            var l = (r && r.entrenadores) || []; M.metricas = {};
-            l.forEach(function (x) { M.metricas[x.key_entrenador] = x; });
-            M.medAlumnos = C.mediana(l.map(function (x) { return Number(x.clientes_distintos) || 0; }));
+        if (!M.puede || M.metricas || !window.CM || !CM.llamar) return Promise.resolve();
+        if (!PY && (!CM.conSesion || !CM.conSesion())) return Promise.resolve();
+        var h = hoy(), i1 = sumarDiasISO(h, -89), f0 = sumarDiasISO(i1, -1), i0 = sumarDiasISO(f0, -89);
+        var pedir = function (t, a) { return CM.llamar(t, a).then(respuesta, function () { return {}; }); };
+        return Promise.all([PY ? Promise.resolve({}) : pedir("asistencia_por_instructor", { desde: i1, hasta: h }), PY ? Promise.resolve({}) : pedir("asistencia_por_instructor", { desde: i0, hasta: f0 }),
+            pedir("reporte_ventas", { desde: i1, hasta: h, agrupar_por: "cajero" }), pedir("reporte_ventas", { desde: i0, hasta: f0, agrupar_por: "cajero" })]).then(function (r) {
+            var ent = {}, ant = {}, ven = {}, venAnt = {};
+            (r[1].entrenadores || []).forEach(function (x) { ant[x.key_entrenador] = Number(x.clientes_distintos) || 0; });
+            var l = r[0].entrenadores || [];
+            l.forEach(function (x) { var a = Number(x.clientes_distintos) || 0, b = ant[x.key_entrenador]; ent[x.key_entrenador] = { alumnos: a, promedio: Number(x.promedio_por_turno) || 0, crecimiento: b ? Math.round((a / b - 1) * 100) : null, asistencias: Number(x.asistentes) || 0, nombre: x.entrenador || "" }; });
+            (r[3].filas || []).forEach(function (f) { venAnt[C.norm(f.grupo)] = Number(f.ventas) || 0; });
+            (r[2].filas || []).forEach(function (f) { var k = C.norm(f.grupo), a = Number(f.ventas) || 0, b = venAnt[k]; if (!k || /^sin cajero/.test(k)) return; ven[k] = { ventas: a, crecimiento: b ? Math.round((a / b - 1) * 100) : null, nombre: f.grupo }; });
+            M.metricas = { entrenador: ent, venta: ven, desde: i1, hasta: h };
+            M.equipo = { entrenador: { alumnos: l.map(function (x) { return Number(x.clientes_distintos) || 0; }), promedio: l.map(function (x) { return Number(x.promedio_por_turno) || 0; }) },
+                venta: { ventas: Object.keys(ven).map(function (k) { return ven[k].ventas; }).filter(function (v) { return v >= 30; }) } };
             M.listaEntrenadores = l;
+            return guardarNumeros();
         }).catch(function () {});
     }
+    /* Los números en vivo (o los últimos guardados en la ficha de la persona, para «Mi carrera»). */
+    function valorDe(p) {
+        var tipo = C.tipoPersona(p), m = M.metricas && M.metricas[tipo];
+        if (m) {
+            if (tipo === "entrenador") {
+                if (p.key_entrenador && m[p.key_entrenador]) return m[p.key_entrenador];
+                var kn = Object.keys(m).filter(function (k) { return m[k].nombre && C.norm(m[k].nombre) === C.norm(p.nombre); })[0]; if (kn) return m[kn];
+            } else {
+                var n = C.norm(p.nombre); if (m[n]) return m[n];
+                var partes = n.split(" ").filter(function (x) { return x.length > 2; });
+                var k2 = Object.keys(m).filter(function (k) { return partes.length >= 2 && partes.every(function (x) { return k.split(" ").indexOf(x) >= 0; }); })[0]; if (k2) return m[k2];
+            }
+        }
+        return p.num || null;
+    }
+    function guardarNumeros() {
+        if (!M.puede) return Promise.resolve();
+        return Promise.all(M.personas.filter(function (p) { return p.activo !== false; }).map(function (p) {
+            var v = valorDe(p); if (!v || v === p.num) return null;
+            var n = { tipo: C.tipoPersona(p), fecha: hoy() };
+            C.METRICAS[n.tipo].forEach(function (me) { if (v[me.id] != null) n[me.id] = v[me.id]; });
+            var viejo = Object.assign({}, p.num || {}); delete viejo.fecha; var nuevo = Object.assign({}, n); delete nuevo.fecha;
+            if (JSON.stringify(viejo) === JSON.stringify(nuevo)) return null;
+            return col("car_persona").doc(p.id).update({ num: n }).then(function () { p.num = n; }, function () {});
+        }));
+    }
+    function metas() { return (M.cfg && M.cfg.metas) || C.METAS; }
+    function numeros(p) { var v = valorDe(p); if (!v) return null; var t = C.tipoPersona(p); return { tipo: t, valor: v, juicio: C.porNumeros(t, v, metas()) }; }
+    function fmtMet(id, v) { return v == null ? "—" : id === "crecimiento" ? (v > 0 ? "+" : "") + v + " %" : String(v); }
     function evento(p, datos) {
         var e = Object.assign({ persona: p.id, uid: p.uid || "", fecha: hoy(), detalle: "", por: M.yo, por_nombre: M.nombre, fecha_on: ahora() }, datos);
         if (e.puntos == null) delete e.puntos;
@@ -131,9 +174,10 @@
             ]);
             if (yoId) { if (aca.some(function (p) { return p.id === yoId; })) fila.appendChild(el("span", { class: "cr-aca", text: "Estás acá" })); }
             else if (aca.length) fila.appendChild(el("div", { class: "cr-nombres" }, aca.map(function (p) {
-                var evs = eventosDe(p.id), t = C.tendencia(evs, hoy()), v = C.cotizacion(evs).valor;
-                return el("button", { type: "button", class: "cr-nombre", title: p.nombre + (p.sucursal ? " · " + p.sucursal : "") + " · cotización " + v, onclick: function () { alClic(p); } },
-                    [corto(p.nombre), el("i", { class: t === "sube" ? "cr-sube" : t === "baja" ? "cr-baja" : "", text: (t === "sube" ? "▲ " : t === "baja" ? "▼ " : "") + v })]);
+                var evs = eventosDe(p.id), t = C.tendencia(evs, hoy()), v = C.cotizacion(evs).valor, nu = numeros(p);
+                var listo = nu && C.nivel(M.cfg, nu.juicio.nivel).orden > C.nivel(M.cfg, p.nivel || "base").orden, alerta = nu && nu.juicio.alerta;
+                return el("button", { type: "button", class: "cr-nombre" + (alerta ? " is-alerta" : ""), title: p.nombre + (p.sucursal ? " · " + p.sucursal : "") + " · cotización " + v + (listo ? " · por números ya le corresponde " + C.nivel(M.cfg, nu.juicio.nivel).nombre : "") + (alerta ? " · números en alerta" : ""), onclick: function () { alClic(p); } },
+                    [corto(p.nombre), listo ? el("b", { class: "cr-listo", text: "★" }) : null, alerta ? el("b", { class: "cr-baja", text: "!" }) : null, el("i", { class: t === "sube" ? "cr-sube" : t === "baja" ? "cr-baja" : "", text: (t === "sube" ? "▲ " : t === "baja" ? "▼ " : "") + v })]);
             })));
             w.appendChild(fila);
             if (n.orden === 0) w.appendChild(el("p", { class: "cr-flecha", text: "↑ capacitación, resultados y comunidad suben · repetir fallas baja ↓" }));
@@ -148,7 +192,9 @@
         var sel = el("select", { "aria-label": "Sucursal" }, [el("option", { value: "", text: "Todas las sucursales" })].concat(sucs.map(function (s) { return el("option", { value: s, text: s }); })));
         sel.value = M.sucursal; sel.onchange = function () { M.sucursal = sel.value; pintar(); };
         var w = el("div", {}, [
-            el("div", { class: "op-kpis" }, [kpi("Personal", String(l.length), niv.length + " escalones"), kpi("Subiendo", String(arriba), "arriba de la base", "ok"), kpi("En la base", String(base), "donde todos arrancan"), kpi("Bajando", String(abajo), "abajo de la base", abajo ? "bad" : ""), kpi("Llamadas de atención", String(llam), "últimos 30 días", llam ? "warn" : "")]),
+            el("div", { class: "op-kpis" }, [kpi("Personal", String(l.length), niv.length + " escalones"), kpi("Subiendo", String(arriba), "arriba de la base", "ok"), kpi("En la base", String(base), "donde todos arrancan"), kpi("Bajando", String(abajo), "abajo de la base", abajo ? "bad" : ""), kpi("Llamadas de atención", String(llam), "últimos 30 días", llam ? "warn" : ""),
+                kpi("Listos para subir", String(l.filter(function (p) { var nu = numeros(p); return nu && C.nivel(M.cfg, nu.juicio.nivel).orden > C.nivel(M.cfg, p.nivel || "base").orden; }).length), "★ sus números ya alcanzan el escalón de arriba", "ok"),
+                kpi("Números en alerta", String(l.filter(function (p) { var nu = numeros(p); return nu && nu.juicio.alerta; }).length), "! entre el 10 % más bajo del equipo", "warn")]),
             el("div", { class: "op-acc", style: "margin-top:10px" }, [sel])
         ]);
         if (!M.personas.length) w.appendChild(el("p", { class: "op-msg is-warn", text: "Todavía no hay personal cargado: agregalo en «Configurar»" + (PY ? "." : " (o traé los entrenadores del sistema de Calistenia).") }));
@@ -163,14 +209,15 @@
         var evs = eventosDe(p.id), n = C.nivel(M.cfg, p.nivel || "base"), arriba = C.vecino(M.cfg, n.id, 1), abajo = C.vecino(M.cfg, n.id, -1), cot = C.cotizacion(evs);
         var w = el("div", { style: "display:flex;flex-direction:column;gap:12px" });
         w.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "← Volver al diamante", onclick: function () { M.vista = "diamante"; M.carta = ""; pintar(); } })]));
-        var met = p.key_entrenador && M.metricas ? M.metricas[p.key_entrenador] : null;
+        var nu = numeros(p), met = nu && nu.tipo === "entrenador" ? nu.valor : null;
         w.appendChild(el("div", { class: "op-kpis" }, [
             kpi(p.nombre, n.nombre, [p.cargo, p.sucursal].filter(Boolean).join(" · ") + (p.nivel_desde ? " · desde " + fecha(p.nivel_desde) : "")),
             kpi("Cotización", String(cot.valor), "arrancó en 100 · " + ({ sube: "▲ subiendo", baja: "▼ bajando", estable: "estable" })[C.tendencia(evs, hoy())], cot.valor >= 100 ? "ok" : "bad"),
-            met ? kpi("Alumnos distintos (30 días)", String(met.clientes_distintos), M.medAlumnos != null ? "la mitad de los entrenadores tiene " + Math.round(M.medAlumnos) + " o menos" : "", met.clientes_distintos >= (M.medAlumnos || 0) ? "ok" : "warn") : null,
-            met ? kpi("Asistencias (30 días)", String(met.asistentes), met.promedio_por_turno + " por turno · " + met.turnos_con_alumnos + " turnos") : null
+            met ? kpi("Alumnos distintos (90 días)", String(met.alumnos), met.crecimiento != null ? fmtMet("crecimiento", met.crecimiento) + " contra los 90 días anteriores" : "", met.crecimiento != null && met.crecimiento >= 0 ? "ok" : "warn") : null,
+            met ? kpi("Alumnos por turno", String(met.promedio), "promedio del trimestre") : null,
+            nu && nu.tipo === "venta" ? kpi("Inscripciones vendidas (90 días)", String(nu.valor.ventas), nu.valor.crecimiento != null ? fmtMet("crecimiento", nu.valor.crecimiento) + " contra los 90 días anteriores" : "", nu.valor.crecimiento != null && nu.valor.crecimiento >= 0 ? "ok" : "warn") : null
         ]));
-        if (!met && !PY && p.key_entrenador) w.appendChild(el("p", { class: "op-muted", text: "Los alumnos de este entrenador salen del sistema de Calistenia: abrí el centro de mando con la sesión de datos activa para verlos." }));
+        w.appendChild(tarjetaNumeros(p, nu));
         w.appendChild(el("div", { class: "op-fila" }, [
             el("div", { class: "op-card" }, [el("h2", { text: "Cotización en el tiempo" }), grafico(evs)]),
             el("div", { class: "op-card" }, [el("h2", { text: "Escalón: " + n.nombre }), el("p", { class: "op-muted", text: n.pago }), lista(n.beneficios),
@@ -181,6 +228,40 @@
         if (M.puede) w.appendChild(acciones(p, evs));
         w.appendChild(el("div", { class: "op-card" }, [el("h2", { text: "Historial (no se borra)" }), historial(evs)]));
         return w;
+    }
+    /* Números del trimestre contra las metas de cada escalón: qué le corresponde y qué le falta. */
+    function tarjetaNumeros(p, nu, mia) {
+        var card = el("div", { class: "op-card" }, [el("h2", { text: (mia ? "Tus números" : "Números") + " · últimos 90 días" })]);
+        if (!nu) { card.appendChild(el("p", { class: "op-muted", text: PY && C.tipoPersona(p) === "entrenador" ? "En Paraguay la asistencia por entrenador todavía no está en el ERP: por ahora se mide con méritos, llamadas y capacitación." : mia ? "Tus números aparecen cuando RRHH o Dirección abren el diamante." : (C.tipoPersona(p) === "venta" ? "No se encontró a esta persona entre quienes venden: su nombre tiene que coincidir con el del cajero en el sistema." : "Abrí el centro de mando con la sesión de datos de Calistenia activa para ver sus números.") })); return card; }
+        var m = metas()[nu.tipo] || {}, act = C.nivel(M.cfg, p.nivel || "base"), corr = C.nivel(M.cfg, nu.juicio.nivel);
+        var cols = ["profesional", "destacado", "referente", "administrador"];
+        card.appendChild(el("div", { class: "op-scroll" }, [el("table", { class: "op-tabla" }, [
+            el("thead", {}, [el("tr", {}, [el("th", { text: "" }), el("th", { class: "is-n", text: mia ? "Vos" : "Tiene" })].concat(cols.map(function (c) { return el("th", { class: "is-n", text: C.nivel(M.cfg, c).nombre.split(" · ")[0] }); })))]),
+            el("tbody", {}, C.METRICAS[nu.tipo].map(function (me) {
+                var v = nu.valor[me.id];
+                return el("tr", {}, [el("td", { text: me.nombre }), el("td", { class: "is-n", text: fmtMet(me.id, v) })].concat(cols.map(function (c) {
+                    var meta = (m[c] || {})[me.id]; if (meta == null) return el("td", { class: "is-n", text: "—" });
+                    var ok = v != null && v >= meta; return el("td", { class: "is-n " + (ok ? "cr-sube" : ""), text: (ok ? "✓ " : "") + fmtMet(me.id, meta) });
+                })));
+            }))])]));
+        var txt = (mia ? "Por tus números te corresponde: " : "Por números le corresponde: ") + corr.nombre + "." + (nu.juicio.alerta ? " Está entre el 10 % más bajo del equipo." : "");
+        card.appendChild(el("p", { class: "op-muted cr-paso", text: txt }));
+        var arriba = C.vecino(M.cfg, act.orden < 0 ? "base" : act.id, 1);
+        if (arriba && C.ESCALONES_META.indexOf(arriba.id) >= 0) {
+            var f = C.faltaPara(nu.tipo, nu.valor, metas(), arriba.id);
+            card.appendChild(el("p", { class: "op-muted", text: f.length ? (mia ? "Para subir a " : "Para " ) + arriba.nombre + (mia ? " te faltan: " : " le faltan: ") + f.map(function (x) { return x.id === "crecimiento" ? "crecer hasta " + fmtMet("crecimiento", x.meta) : x.falta + " " + x.unidad.replace(/^por turno$/, "alumnos más por turno"); }).join(", ") + "." : (mia ? "Tus números ya alcanzan " : "Sus números ya alcanzan ") + arriba.nombre + (act.orden < 0 ? (mia ? " (antes tenés que cumplir tu plan de mejora)." : " (antes tiene que cumplir su plan de mejora).") : mia ? ". Se sube de a un escalón: pedile la evaluación a tu jefe." : ".") }));
+        }
+        /* Se sube de a un escalón: aunque los números alcancen más, cada escalón se sostiene un tiempo (ver requisitos). */
+        var sig = C.vecino(M.cfg, act.id, 1);
+        if (!mia && M.puede && sig && corr.orden >= sig.orden && act.orden >= 0) {
+            corr = sig;
+            card.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn is-fuerte", text: "Subir a " + corr.nombre, onclick: function (ev) {
+                ev.target.disabled = true;
+                var motivo = "Por números del trimestre: " + C.METRICAS[nu.tipo].map(function (me) { return me.nombre.toLowerCase() + " " + fmtMet(me.id, nu.valor[me.id]); }).join(", ");
+                cambiarNivel(p, corr.id, motivo).then(function () { msg("Subió a " + corr.nombre + ". Quedó en el historial.", "ok"); pintar(); }, function (e) { msg(errTxt(e), "bad"); ev.target.disabled = false; });
+            } })]));
+        }
+        return card;
     }
     function acciones(p, evs) {
         var card = el("div", { class: "op-card is-rojo" }, [el("h2", { text: "Registrar" })]);
@@ -261,6 +342,7 @@
                 el("div", { class: "op-card" }, [el("h2", { text: arriba ? "Qué te falta para subir" : "Para mantenerte" }), lista(arriba ? faltan : ["Cero llamadas de atención", "Seguir capacitándote"]),
                     el("p", { class: "op-muted", text: "La capacitación es el camino: el que se forma, sube y gana más." })])
             ]),
+            tarjetaNumeros(p, numeros(p), true),
             el("div", { class: "op-card" }, [el("h2", { text: "Tu cotización" }), grafico(evs)]),
             el("div", { class: "op-card" }, [el("h2", { text: "Tu historial" }), historial(evs)])
         ]);
@@ -287,11 +369,12 @@
         if (act.length) card.appendChild(el("div", { class: "op-scroll" }, [el("table", { class: "op-tabla" }, [el("thead", {}, [el("tr", {}, ["Nombre", "Cargo", "Sucursal", "Escalón", "Usuario ERP", ""].map(function (t) { return el("th", { text: t }); }))]),
             el("tbody", {}, act.map(function (p) {
                 return el("tr", {}, [el("td", { text: p.nombre }), el("td", { text: p.cargo || "" }), el("td", { text: p.sucursal || "" }), el("td", { text: C.nivel(M.cfg, p.nivel || "base").nombre }),
-                    el("td", {}, [el("button", { type: "button", class: "op-link", text: p.uid ? "Cambiar" : "Vincular", onclick: function () { var k = prompt("Key del usuario de " + p.nombre + " en el ERP:", p.uid || ""); if (k == null) return; col("car_persona").doc(p.id).update({ uid: k.trim(), fecha_mod: ahora() }).then(function () { p.uid = k.trim(); return Promise.all(eventosDe(p.id).map(function (e) { e.uid = p.uid; return col("car_evento").doc(e.id).update({ uid: p.uid }); })); }).then(function () { msg("Vinculado: ya ve su historial en «Mi carrera».", "ok"); pintar(); }, function (er) { msg(errTxt(er), "bad"); }); } })]),
+                    el("td", {}, [el("button", { type: "button", class: "op-link", text: p.uid ? "Cambiar" : "Vincular", onclick: function () { var k = prompt("Key del usuario de " + p.nombre + " en el ERP:", p.uid || ""); if (k == null) return; col("car_persona").doc(p.id).update({ uid: k.trim(), fecha_mod: ahora() }).then(function () { p.uid = k.trim(); return Promise.all(eventosDe(p.id).map(function (e) { e.uid = p.uid; return col("car_evento").doc(e.id).update({ uid: p.uid }); })); }).then(function () { return guardarNumeros(); }).then(function () { msg("Vinculado: ya ve su historial en «Mi carrera».", "ok"); pintar(); }, function (er) { msg(errTxt(er), "bad"); }); } })]),
                     el("td", {}, [el("button", { type: "button", class: "op-link", text: "Dar de baja", onclick: function () { if (!confirm("¿Dar de baja a " + p.nombre + "? Su historial queda guardado.")) return; col("car_persona").doc(p.id).update({ activo: false, fecha_mod: ahora() }).then(function () { p.activo = false; pintar(); }, function (er) { msg(errTxt(er), "bad"); }); } })])]);
             }))])]));
         w.appendChild(card);
         /* Escalones */
+        if (M.config) w.appendChild(editorMetas());
         if (M.config) {
             var niv = C.niveles(M.cfg).map(function (n) { return Object.assign({}, n); });
             var cajas = el("div", { style: "display:flex;flex-direction:column;gap:10px" }, niv.map(function (n) {
@@ -306,18 +389,54 @@
                 g.disabled = true;
                 var doc = { niveles: niv.map(function (n) { return { id: n.id, orden: n.orden, nombre: String(n.nombre || "").slice(0, 60), pago: String(n.pago || "").slice(0, 160), beneficios: (n.beneficios || []).slice(0, 12), requisitos: (n.requisitos || []).slice(0, 12) }; }),
                     faltas: faltas.value.split("\n").map(function (t) { return t.trim(); }).filter(Boolean).slice(0, 40), por: M.nombre, fecha_mod: ahora() };
-                col("car_cfg").doc("general").set(doc).then(function () { M.cfg = doc; msg("Guardado.", "ok"); pintar(); }, function (er) { msg(errTxt(er), "bad"); g.disabled = false; });
+                col("car_cfg").doc("general").set(doc, { merge: true }).then(function () { M.cfg = Object.assign({}, M.cfg || {}, doc); msg("Guardado.", "ok"); pintar(); }, function (er) { msg(errTxt(er), "bad"); g.disabled = false; });
             } });
             w.appendChild(el("div", { class: "op-card" }, [el("h2", { text: "Escalones del diamante" }), el("p", { class: "op-muted", text: "Los pagos son el pago por nivel, que va escrito en el contrato como variable; el sueldo base no cambia en ningún escalón." }), cajas,
                 el("label", { class: "op-campo" }, ["Faltas comunes (una por línea)", faltas]), el("div", { class: "op-acc" }, [g])]));
         }
         return w;
     }
+    function editorMetas() {
+        var mm = JSON.parse(JSON.stringify(metas())), filas = ["alerta", "profesional", "destacado", "referente", "administrador"];
+        var card = el("div", { class: "op-card" }, [el("h2", { text: "Metas de cada escalón (últimos 90 días)" }),
+            el("p", { class: "op-muted", text: "Salen de los datos reales: Profesional lo supera el 75 % del equipo, Destacado la mitad, Referente el 25 % de arriba y Administrador el 10 % de arriba. «Alerta»: por debajo del 10 % más bajo. Crecimiento contra los 90 días anteriores: Destacado no pierde, Referente +5 %, Administrador +10 %." })]);
+        var cont = el("div");
+        function pintarTablas() {
+            cont.textContent = "";
+            ["entrenador", "venta"].forEach(function (tipo) {
+                var ms = C.METRICAS[tipo];
+                cont.appendChild(el("h3", { style: "margin:10px 0 4px;font-size:13px", text: tipo === "entrenador" ? "Entrenadores" : "Quienes venden (ATC, cajeros)" }));
+                cont.appendChild(el("div", { class: "op-scroll" }, [el("table", { class: "op-tabla" }, [
+                    el("thead", {}, [el("tr", {}, [el("th", { text: "Escalón" })].concat(ms.map(function (me) { return el("th", { text: me.nombre + " (" + me.unidad + ")" }); })))]),
+                    el("tbody", {}, filas.map(function (f) {
+                        var o = mm[tipo][f] || (mm[tipo][f] = {});
+                        return el("tr", {}, [el("td", { text: f === "alerta" ? "Alerta (debajo de)" : C.nivel(M.cfg, f).nombre })].concat(ms.map(function (me) {
+                            var i = el("input", { type: "number", step: me.id === "promedio" ? "0.5" : "1", style: "width:90px", value: o[me.id] != null ? String(o[me.id]) : "" });
+                            i.addEventListener("input", function () { if (i.value === "") delete o[me.id]; else o[me.id] = Number(i.value); });
+                            return el("td", {}, [i]);
+                        })));
+                    }))])]));
+            });
+        }
+        pintarTablas(); card.appendChild(cont);
+        var recal = el("button", { type: "button", class: "op-btn", text: "Recalcular con los últimos 90 días", onclick: function () {
+            if (!M.equipo) { msg("Primero tienen que cargarse los números del equipo" + (PY ? " (ERP de Paraguay)." : " (sesión de datos de Calistenia)."), "warn"); return; }
+            if (M.equipo.entrenador.alumnos.length >= 4) mm.entrenador = C.metasDesde("entrenador", M.equipo.entrenador);
+            if (M.equipo.venta.ventas.length >= 4) mm.venta = C.metasDesde("venta", M.equipo.venta);
+            pintarTablas(); msg("Recalculadas con " + M.equipo.entrenador.alumnos.length + " entrenadores y " + M.equipo.venta.ventas.length + " personas que venden. Revisalas y guardá.", "ok");
+        } });
+        var guardar = el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar metas", onclick: function () {
+            guardar.disabled = true;
+            col("car_cfg").doc("general").set({ metas: mm, por: M.nombre, fecha_mod: ahora() }, { merge: true }).then(function () { M.cfg = Object.assign({}, M.cfg || {}, { metas: mm }); msg("Metas guardadas.", "ok"); pintar(); }, function (er) { msg(errTxt(er), "bad"); guardar.disabled = false; });
+        } });
+        card.appendChild(el("div", { class: "op-acc" }, [recal, guardar]));
+        return card;
+    }
     function alta(d) {
         var doc = { nombre: d.nombre, cargo: d.cargo || "", sucursal: d.sucursal || "", uid: d.uid || "", key_entrenador: d.key_entrenador || "", nivel: "base", nivel_desde: hoy(), activo: true, por: M.yo, fecha_on: ahora() };
         return col("car_persona").add(doc).then(function (ref) {
             var p = Object.assign({ id: ref.id }, doc); M.personas.push(p);
-            return evento(p, { tipo: "alta", detalle: "Entra a la base del diamante" + (d.cargo ? " como " + d.cargo : "") });
+            return evento(p, { tipo: "alta", detalle: "Entra a la base del diamante" + (d.cargo ? " como " + d.cargo : "") }).then(function () { return guardarNumeros(); });
         });
     }
     function traerEntrenadores() {
@@ -370,6 +489,6 @@
         M.config = r("direccion") || r("rrhh");
         M.vista = M.puede ? (/#mi\b/.test(location.hash) ? "mi" : "diamante") : "mi";
         msg("Cargando…");
-        return cargar().then(function () { msg(""); pintar(); return cargarMetricas(); }).then(function () { if (M.vista === "ficha") pintar(); }, function (e) { msg(errTxt(e), "bad"); pintar(); });
+        return cargar().then(function () { msg(""); pintar(); return cargarMetricas(); }).then(function () { if (M.metricas) pintar(); }, function (e) { msg(errTxt(e), "bad"); pintar(); });
     });
 })();

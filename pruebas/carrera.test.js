@@ -34,3 +34,18 @@ test("cartas: la del acuerdo nunca toca el sueldo base y la de ayudante es una p
   assert.match(C.carta("acuerdo", d), /sueldo base no cambia/); assert.match(C.carta("ayudante", d), /podés aceptarla o no/);
   assert.match(C.carta("llamada1", d), /PRIMERA LLAMADA/);
 });
+test("metas por números: el escalón más alto cuyas metas cumple, en orden, y la alerta", () => {
+  assert.equal(C.porNumeros("entrenador", { alumnos: 922, promedio: 17.3, crecimiento: 3 }).nivel, "destacado");
+  assert.equal(C.porNumeros("entrenador", { alumnos: 800, promedio: 39.5, crecimiento: -2 }).nivel, "profesional");   // sin crecer no pasa de Profesional
+  assert.equal(C.porNumeros("entrenador", { alumnos: 700, promedio: 35, crecimiento: 12 }).nivel, "administrador");
+  const b = C.porNumeros("entrenador", { alumnos: 136, promedio: 7.6, crecimiento: -5 }); assert.equal(b.nivel, "base"); assert.ok(b.alerta);
+  assert.equal(C.porNumeros("venta", { ventas: 300, crecimiento: 6 }).nivel, "referente");
+});
+test("qué le falta para subir", () => {
+  const f = C.faltaPara("entrenador", { alumnos: 280, promedio: 11.8, crecimiento: -3 }, null, "destacado");
+  assert.deepEqual(f.map((x) => [x.id, x.falta]), [["alumnos", 35], ["promedio", 0.2], ["crecimiento", 3]]);
+});
+test("metas desde los datos: percentiles del equipo", () => {
+  const m = C.metasDesde("venta", { ventas: [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110] });
+  assert.equal(m.destacado.ventas, 60); assert.equal(m.destacado.crecimiento, 0); assert.equal(m.administrador.crecimiento, 10);
+});
