@@ -190,6 +190,7 @@
     <div class="cb-kpis">
       <article class="cb-kpi" id="ks1"><h3 class="cb-kpi-l">Visitas de hoy</h3><p class="cb-kpi-v" data-draw="k_vis_hoy" data-source="c_asis_hoy" data-field="visitas" data-row="0">—</p><p class="cb-kpi-s"><span data-draw="k_vis_pct" data-source="c_asis_hoy" data-field="pct_del_promedio" data-row="0">—</span> de un día igual completo</p></article>
       <article class="cb-kpi" id="ks2"><h3 class="cb-kpi-l">Asistencia diaria del mes</h3><p class="cb-kpi-v" data-draw="k_var_asis" data-source="comparar" data-field="var_total" data-row="0">—</p><p class="cb-kpi-s">Frente a los mismos días del mes anterior</p></article>
+      <article class="cb-kpi" id="ks-alum"><h3 class="cb-kpi-l">Alumnos con membresía</h3><p class="cb-kpi-v" data-draw="k_activos" data-source="activos" data-field="total_activos" data-row="0">—</p><p class="cb-kpi-s">Con paquete vigente hoy</p></article>
       <article class="cb-kpi" id="ks3"><h3 class="cb-kpi-l">Molinetes en alerta</h3><p class="cb-kpi-v" data-draw="k_mol_alertas" data-source="c_mol" data-field="alertas" data-row="0">—</p><p class="cb-kpi-s">Ahora</p></article>
       <article class="cb-kpi" id="ks4"><h3 class="cb-kpi-l">Entradas manuales con molinete</h3><p class="cb-kpi-v" data-draw="k_manual_mol" data-source="c_acceso_tot" data-field="pct_manual_con_molinete" data-row="0">—</p><p class="cb-kpi-s">Últimos 30 días</p></article>
       <article class="cb-kpi" id="ks5"><h3 class="cb-kpi-l">En riesgo de abandono</h3><p class="cb-kpi-v is-bad" data-draw="k_riesgo" data-source="sin_asistir" data-field="total" data-row="0">—</p><p class="cb-kpi-s">Plan vigente y 14+ días sin venir</p></article>
@@ -1265,5 +1266,18 @@ dash.draw('tareas_supervision', (ul) => CB.tareas(ul, ['molinetes', 'c_acceso', 
 })();
 </script>
 <script src="secciones.js?v=3"></script>
+<script>
+/* Alumnos con membresía (el mismo dato que «Ingresos en vivo»): bajo el número, la sucursal que más alumnos tiene. */
+(function () {
+  if (!window.dash || !dash.onData) return;
+  dash.onData(function () {
+    var d = dash.data('activos'), l = (d && d.data) || [], s = document.querySelector('[data-draw="k_activos"]');
+    var sub = s && s.parentNode && s.parentNode.querySelector('.cb-kpi-s'); if (!sub) return;
+    var top = l.filter(function (r) { return r.clientes > 0; }).sort(function (a, b) { return b.clientes - a.clientes; })[0];
+    var t = 'Con paquete vigente hoy' + (top && l.length > 1 ? ' · más en ' + top.sucursal + ' (' + Number(top.clientes).toLocaleString(window.CM_PAIS === 'paraguay' ? 'es-PY' : 'es-BO') + ')' : '');
+    if (sub.textContent !== t) sub.textContent = t;
+  });
+})();
+</script>
 </body>
 </html>

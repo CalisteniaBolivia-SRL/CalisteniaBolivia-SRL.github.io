@@ -192,6 +192,7 @@
       <article class="cb-kpi" id="km1"><h3 class="cb-kpi-l">Ingresos del mes</h3><p class="cb-kpi-v" data-draw="k_ing_mes" data-source="c_kpi" data-field="ingreso_mes" data-row="0">—</p><p class="cb-kpi-s"><span data-draw="k_var_mes" data-source="c_kpi" data-field="var_pct" data-row="0">—</span> vs. mismos días del mes anterior</p></article>
       <article class="cb-kpi" id="km2"><h3 class="cb-kpi-l">Proyección de cierre</h3><p class="cb-kpi-v" data-draw="k_proy" data-source="c_proy" data-field="proyeccion" data-row="0">—</p><p class="cb-kpi-s">Mes anterior completo: <span data-draw="k_mes_ant_total" data-source="c_proy" data-field="mes_anterior" data-row="0">—</span></p></article>
       <article class="cb-kpi" id="km3"><h3 class="cb-kpi-l">Ticket promedio</h3><p class="cb-kpi-v" data-draw="k_ticket" data-source="c_kpi" data-field="ticket_prom" data-row="0">—</p><p class="cb-kpi-s">Ingreso ÷ paquetes vendidos</p></article>
+      <article class="cb-kpi" id="km-alum"><h3 class="cb-kpi-l">Alumnos con membresía</h3><p class="cb-kpi-v" data-draw="k_activos" data-source="activos" data-field="total_activos" data-row="0">—</p><p class="cb-kpi-s">Con paquete vigente hoy</p></article>
       <article class="cb-kpi" id="km4"><h3 class="cb-kpi-l">Por renovar · 7 días</h3><p class="cb-kpi-v is-warn" data-draw="k_vencer" data-source="por_vencer" data-field="total" data-row="0">—</p><p class="cb-kpi-s"><span data-draw="k_renovar_bs" data-source="c_enjuego" data-field="renovar_bs" data-row="0">—</span> en juego</p></article>
       <article class="cb-kpi" id="km5"><h3 class="cb-kpi-l">Vencidos · 30 días</h3><p class="cb-kpi-v" data-draw="k_vencidos" data-source="vencidos" data-field="total" data-row="0">—</p><p class="cb-kpi-s"><span data-draw="k_recuperar_bs" data-source="c_enjuego" data-field="recuperar_bs" data-row="0">—</span> por recuperar</p></article>
     </div>
@@ -1221,5 +1222,18 @@ dash.draw('tareas_supervision', (ul) => CB.tareas(ul, ['molinetes', 'c_acceso', 
 </script>
 <script src="secciones.js?v=3"></script>
 <script src="reconocimientos-aviso.js?v=1"></script>
+<script>
+/* Alumnos con membresía (el mismo dato que «Ingresos en vivo»): bajo el número, la sucursal que más alumnos tiene. */
+(function () {
+  if (!window.dash || !dash.onData) return;
+  dash.onData(function () {
+    var d = dash.data('activos'), l = (d && d.data) || [], s = document.querySelector('[data-draw="k_activos"]');
+    var sub = s && s.parentNode && s.parentNode.querySelector('.cb-kpi-s'); if (!sub) return;
+    var top = l.filter(function (r) { return r.clientes > 0; }).sort(function (a, b) { return b.clientes - a.clientes; })[0];
+    var t = 'Con paquete vigente hoy' + (top && l.length > 1 ? ' · más en ' + top.sucursal + ' (' + Number(top.clientes).toLocaleString(window.CM_PAIS === 'paraguay' ? 'es-PY' : 'es-BO') + ')' : '');
+    if (sub.textContent !== t) sub.textContent = t;
+  });
+})();
+</script>
 </body>
 </html>
