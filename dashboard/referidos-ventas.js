@@ -131,7 +131,7 @@
             wrap.appendChild(el("article", { class: "op-card rv-card" + (!i.seguimiento ? " is-rojo" : "") }, [
                 el("div", { class: "op-acc" }, [el("b", { class: "rv-nombre", text: i.nombre || "Cliente" }), el("span", { class: "op-muted", text: hace(i.fecha_on) }),
                     s ? chip(s[0] + (i.tomado_nombre ? " · " + String(i.tomado_nombre).split(" ")[0] : ""), s[1]) : chip("Nuevo", "bad"), pago ? chip("Mandó comprobante", "ok") : null]),
-                el("p", { class: "op-muted", text: "Código " + String(i.codigo || "—").replace(/-CAL$/, "") + " · " + (PY ? "Cédula " : "CI ") + (i.ci || "—") + " · " + (i.telefono || "sin celular") + (i.nota_seguimiento ? " · " + i.nota_seguimiento : "") }),
+                el("p", { class: "op-muted", text: (i.codigo === "WEB" ? "Venta online" : "Código " + String(i.codigo || "—").replace(/-CAL$/, "")) + " · " + (PY ? "Cédula " : "CI ") + (i.ci || "—") + " · " + (i.telefono || "sin celular") + (i.nota_seguimiento ? " · " + i.nota_seguimiento : "") }),
                 el("div", { class: "op-acc" }, [
                     t ? el("a", { class: "op-btn is-fuerte", href: "tel:+" + t, onclick: function () { if (!i.seguimiento) marcar(i, "tomado"); } , text: "Llamar" }) : chip("Celular no válido", "warn"),
                     t ? el("a", { class: "op-btn", href: "https://wa.me/" + t + "?text=" + encodeURIComponent(mensaje(i)), target: "_blank", rel: "noopener", onclick: function () { if (!i.seguimiento) marcar(i, "tomado"); }, text: "WhatsApp" }) : null,
@@ -193,7 +193,7 @@
             var s2 = SEG[i.seguimiento];
             wrap.appendChild(el("article", { class: "op-card rv-card" }, [
                 el("div", { class: "op-acc" }, [el("b", { class: "rv-nombre", text: i.nombre || "Cliente" }), chip(s2 ? s2[0] : i.seguimiento, s2 ? s2[1] : ""), el("span", { class: "op-muted", text: (i.tomado_nombre ? "por " + i.tomado_nombre + " · " : "") + hace(i.fecha_seguimiento || i.fecha_on) })]),
-                el("p", { class: "op-muted", text: "Código " + String(i.codigo || "—").replace(/-CAL$/, "") + " · " + (i.telefono || "") + (i.nota_seguimiento ? " · " + i.nota_seguimiento : "") }),
+                el("p", { class: "op-muted", text: (i.codigo === "WEB" ? "Venta online" : "Código " + String(i.codigo || "—").replace(/-CAL$/, "")) + " · " + (i.telefono || "") + (i.nota_seguimiento ? " · " + i.nota_seguimiento : "") }),
                 el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Reabrir", onclick: function () { var n = prompt("¿Por qué se reabre? (queda en los cambios)", ""); if (n === null) return; marcar(i, "tomado", n || null, null, "Reabierto" + (n ? ": " + n : "")); } }), asignador(i)]),
                 historial(i)
             ]));
@@ -233,7 +233,7 @@
                     el("div", { class: "op-acc" }, [el("b", { class: "rv-nombre", text: p.nombre }), el("span", { class: "op-muted", text: hace(p.fecha_on) })]),
                     el("p", { text: p.paquete }),
                     el("p", { class: "rv-monto" }, [el("s", { text: plata(p.precio_lista) }), " ", el("b", { text: plata(p.precio_final) }), el("span", { class: "op-muted", text: " (" + p.desc + " % de descuento)" })]),
-                    el("p", { class: "op-muted", text: (PY ? "Cédula " : "CI ") + p.ci + " · " + p.telefono + " · código " + p.codigo }),
+                    el("p", { class: "op-muted", text: (PY ? "Cédula " : "CI ") + p.ci + " · " + p.telefono + (p.codigo === "WEB" ? " · venta online" : " · código " + p.codigo) }),
                     el("p", { class: "op-muted", text: "Revisá que la transferencia haya llegado a la cuenta por ese monto antes de confirmar." }),
                     el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn is-fuerte", text: "Confirmar pago", onclick: function () { resolver(p, "confirmado"); } }),
                         el("button", { type: "button", class: "op-btn", text: "Rechazar", onclick: function () { resolver(p, "rechazado"); } })])

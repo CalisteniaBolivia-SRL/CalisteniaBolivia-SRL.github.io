@@ -11,7 +11,7 @@ Sigue, en orden de impacto:
    el S-ERP; con eso el tablero suma margen y punto de equilibrio por sede. Punto de equilibrio de Paraguay: Gs 55.000.000 por mes.
 2. ✓ **Cancelación mensual**: en el Tablero de sedes (vencidos 30 días sin renovar ÷ activos + esos). Antes: alumnos que vencen y no renuevan en 30 días, por sede. Se puede calcular con
    `clientes_vencidos` + `historial_paquetes_cliente`; falta una consulta por mes en el MCP para no pedir cliente por cliente.
-3. **Cobro recurrente y venta online** (app-red-social + Servisofts): inscripción y pago desde el celular con QR del banco y
+3. ✓ (venta online) **Venta online**: `/inscribite/` (Bolivia) y `/inscribite/?pais=paraguay`: el cliente deja sus datos, elige un paquete (los elegidos en Referidos nuevos → Cobro, a precio de lista), paga con el QR («Venta online» o el general en Cobros QR) y manda el comprobante; le llega a Atención al Cliente en «Para llamar» y «Pagos por confirmar». Falta el **cobro recurrente** (app-red-social + Servisofts): inscripción y pago desde el celular con QR del banco y
    reintento automático; necesita que el banco permita cobro recurrente (débito o QR programado). Ver `docs/pedidos-servisofts.md`.
 4. **App del cliente**: rutina de calistenia por nivel con videos, progreso (ya existe `registro_progreso`), acceso por QR y
    su código de referido. Base: repo `app-red-social`.

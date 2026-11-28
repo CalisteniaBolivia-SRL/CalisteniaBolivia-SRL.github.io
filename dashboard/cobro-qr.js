@@ -13,7 +13,8 @@
     var CANALES = [
         { id: "general", nombre: "General", que: "Se usa donde no haya uno propio (sucursal o canal)." },
         { id: "referidos", nombre: "Referidos", que: "Lo ve el cliente que se anota con un código y paga en el momento." },
-        { id: "atc", nombre: "Atención al Cliente", que: "Para cobrar por WhatsApp desde Atención al Cliente." }
+        { id: "atc", nombre: "Atención al Cliente", que: "Para cobrar por WhatsApp desde Atención al Cliente." },
+        { id: "online", nombre: "Venta online", que: "Lo ve quien se inscribe y paga desde la página /inscribite/." }
     ];
     /* La app de clientes NO usa estos QR: tiene el QR del banco con monto exacto que confirma el pago y activa la
        membresía sola (decisión del director). */
