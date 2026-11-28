@@ -7,7 +7,7 @@
     "use strict";
     var PY = window.CM_PAIS === "paraguay", S = window.SEDES;
     var MON = PY ? "Gs" : "Bs", LOC = PY ? "es-PY" : "es-BO";
-    var EQUILIBRIO = PY ? null : 600000;   // punto de equilibrio mensual (Bolivia: Bs 600.000). Paraguay: falta definirlo.
+    var EQUILIBRIO = PY ? 55000000 : 600000;   // punto de equilibrio mensual: Bolivia Bs 600.000 · Paraguay Gs 55.000.000
     var INICIO = PY ? 2026 : 2021;
     var $ = function (id) { return document.getElementById(id); };
     function el(tag, attrs, hijos) {

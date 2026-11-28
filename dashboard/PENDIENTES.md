@@ -8,7 +8,7 @@ de planes, visitas por alumno, molinete, crecimiento, año de apertura y punto d
 
 Sigue, en orden de impacto:
 1. **Margen bruto de caja por sede**: cargar los costos de cada sede (alquiler, sueldos, servicios) como centro de costo en
-   el S-ERP; con eso el tablero suma margen y punto de equilibrio por sede. Falta definir el punto de equilibrio de Paraguay.
+   el S-ERP; con eso el tablero suma margen y punto de equilibrio por sede. Punto de equilibrio de Paraguay: Gs 55.000.000 por mes.
 2. **Cancelación mensual (churn)**: alumnos que vencen y no renuevan en 30 días, por sede. Se puede calcular con
    `clientes_vencidos` + `historial_paquetes_cliente`; falta una consulta por mes en el MCP para no pedir cliente por cliente.
 3. **Cobro recurrente y venta online** (app-red-social + Servisofts): inscripción y pago desde el celular con QR del banco y
