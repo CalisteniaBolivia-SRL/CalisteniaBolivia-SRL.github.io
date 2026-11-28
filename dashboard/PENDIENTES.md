@@ -13,12 +13,12 @@ Sigue, en orden de impacto:
    `clientes_vencidos` + `historial_paquetes_cliente`; falta una consulta por mes en el MCP para no pedir cliente por cliente.
 3. ✓ (venta online) **Venta online**: `/inscribite/` (Bolivia) y `/inscribite/?pais=paraguay`: el cliente deja sus datos, elige un paquete (los elegidos en Referidos nuevos → Cobro, a precio de lista), paga con el QR («Venta online» o el general en Cobros QR) y manda el comprobante; le llega a Atención al Cliente en «Para llamar» y «Pagos por confirmar». Falta el **cobro recurrente** (app-red-social + Servisofts): inscripción y pago desde el celular con QR del banco y
    reintento automático; necesita que el banco permita cobro recurrente (débito o QR programado). Ver `docs/pedidos-servisofts.md`.
-4. **App del cliente**: rutina de calistenia por nivel con videos, progreso (ya existe `registro_progreso`), acceso por QR y
+4. ✓ (en la app, sin publicar) **App del cliente**: sección «Entrenar» en app-red-social (rama ccr-dfd03c33-0s2k7c): rutinas por nivel, series, récords, racha e invitar a un amigo; el contenido lo publica Marketing en «Contenido de la app». Falta: publicar en las tiendas (pasa a main → compila Android; iOS necesita runner macos nuevo) y acceso por QR (necesita lectores QR en los molinetes). Antes: rutina de calistenia por nivel con videos, progreso (ya existe `registro_progreso`), acceso por QR y
    su código de referido. Base: repo `app-red-social`.
 5. ✓ (revisión) **Seguridad de molinetes**: el tablero avisa si alguno tiene IP pública (hoy ninguno). Falta: revisar con el técnico que ningún molinete ni lector de huella tenga IP pública ni puerto
    abierto a internet, y activar doble factor (MFA) en el sistema y en el S-ERP. 6 de 11 sedes registran todo a mano:
    reparar o instalar molinetes en Berea, Santos Dumont, Equipetrol, Sur, Piraí y Guaracachi.
-6. **Paquete para franquiciados**: el mismo centro de mando por franquicia (un «país» más en `pais.js`), con el Tablero de
+6. ✓ (sistema) **Franquicias**: `franquicias.html` con el modelo (USD 25.000 + 10 % regalías + 5,5 % back office), simulador, franquiciados, liquidación mensual y tablero del inversionista. Falta: manual de operación para el franquiciado. Antes: el mismo centro de mando por franquicia (un «país» más en `pais.js`), con el Tablero de
    sedes comparable desde el primer día y un manual de operación.
 7. ✓ (datos) **Convenios corporativos tipo TotalPass**: el tablero muestra ventas, renovación y empresas que más compran. Falta: el reporte de convenios ya existe; armar la oferta para empresas y medir
    check-ins por convenio.

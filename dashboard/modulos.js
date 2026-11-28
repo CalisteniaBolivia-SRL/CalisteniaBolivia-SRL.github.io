@@ -28,6 +28,8 @@
         { id: "ingresos", tipo: "tablero", nombre: "Ingresos en vivo", quien: { bolivia: "Dirección · Accionistas", paraguay: "Dirección · Accionistas" }, rol: "Cierres semanales y mensuales", que: "Membresías, snacks y alquileres, actualizados cada 8 segundos", permisos: ["direccion", "accionistas"], datosPY: true, soloPY: false,
           href: function (p) { return p === "paraguay" ? "../accionistas-py/" : "../accionistas-py/?pais=bolivia"; } },
         { id: "sedes", tipo: "tablero", datosPY: true, nombre: "Tablero de sedes", quien: { bolivia: "Dirección · Administración · Accionistas", paraguay: "Dirección · Administración · Accionistas" }, rol: "Cada sede medida igual", que: "Alumnos, ticket, ingreso por alumno, mezcla de planes, uso, molinetes, crecimiento, año de apertura y el punto de equilibrio del mes", permisos: ["direccion", "administracion", "contabilidad", "accionistas"], href: function (p) { return url("sedes.html", p); } },
+        { id: "franquicias", tipo: "tablero", datosPY: true, nombre: "Franquicias", quien: { bolivia: "Dirección · Administración", paraguay: "Dirección · Administración" }, rol: "Modelo, franquiciados y regalías", que: "Simulador para vender franquicias, franquiciados, liquidación mensual (10 % de regalías + 5,5 % de administración) y el tablero de cada inversionista", permisos: ["direccion", "administracion"], href: function (p) { return url("franquicias.html", p); } },
+        { id: "app_contenido", tipo: "tablero", nombre: "Contenido de la app", quien: { bolivia: "Marketing · Dirección" }, rol: "App de clientes", que: "Rutinas de «Entrenar» por nivel, ejercicios y videos que ven los alumnos en la app", permisos: ["marketing", "direccion"], href: function (p) { return url("app-contenido.html", p); } },
         { id: "asistente", tipo: "tablero", datosPY: true, nombre: "Asistente Capital Corp", quien: { bolivia: "Directores e inversionistas", paraguay: "Directores e inversionistas" }, rol: "Pregúntele lo que quiera, por voz", que: "Ingresos, ventas, paquetes, vencimientos y lo que necesite saber, en segundos", permisos: ["direccion", "accionistas"], href: function (p) { return url("jarvis.html", p); } },
         { id: "direccion", tipo: "tablero", nombre: "Dirección General", quien: { bolivia: "Jose Miguel Parada" }, rol: "Director", que: "Semáforo por área y de fiscalización, proyección del mes", permisos: ["direccion"], href: function (p) { return url("direccion.html", p); } },
         { id: "administracion", tipo: "tablero", nombre: "Administración", quien: { bolivia: "Luis Rodrigo Dorado" }, rol: "Administrador", que: "Cajas, control de ingreso, molinetes, sucursales y comisiones de los ATC", permisos: ["administracion"], href: function (p) { return url("administracion.html", p); } },
@@ -100,18 +102,18 @@
         { id: "marketing", nombre: "Marketing" },
         { id: "personas", nombre: "Personas" }
     ];
-    var AREA_DE = { ingresos: "direccion", sedes: "direccion", asistente: "direccion", direccion: "direccion", reportes: "direccion",
+    var AREA_DE = { ingresos: "direccion", sedes: "direccion", franquicias: "direccion", asistente: "direccion", direccion: "direccion", reportes: "direccion",
         atc: "ventas", jefe_atc: "ventas", snacks: "ventas", ref_ventas: "ventas", referidos: "ventas",
-        marketing: "marketing", redes: "marketing", creativo: "marketing",
+        marketing: "marketing", app_contenido: "marketing", redes: "marketing", creativo: "marketing",
         supervision: "operaciones", ruta: "operaciones", mantenimiento: "operaciones",
         administracion: "administracion", tareas: "administracion", cobros_qr: "administracion", contabilidad: "administracion", legal: "administracion",
         rrhh: "personas", carrera: "personas", mi_carrera: "personas", denuncias: "personas", sugerencias: "personas" };
     /* Pedido del director: cada módulo con su propia tarjeta, igual en Bolivia y Paraguay. (Antes Denuncias, Sugerencias,
        Tareas, ATC y Referidos nuevos se escondían dentro de otro tablero; siguen también como pestaña ahí adentro.) */
     var DENTRO = {};
-    var ORDEN = ["direccion", "ingresos", "sedes", "asistente", "reportes", "atc", "jefe_atc", "ref_ventas", "snacks", "administracion", "tareas", "cobros_qr", "contabilidad", "legal",
-        "supervision", "ruta", "mantenimiento", "marketing", "redes", "creativo", "rrhh", "carrera", "mi_carrera", "denuncias", "sugerencias"];
-    var CORTO = { ingresos: "Lo que entra, en vivo", sedes: "Cada sede medida igual", asistente: "Preguntale lo que quieras, por voz", direccion: "Semáforo de todas las áreas", reportes: "Control y auditoría",
+    var ORDEN = ["direccion", "ingresos", "sedes", "franquicias", "asistente", "reportes", "atc", "jefe_atc", "ref_ventas", "snacks", "administracion", "tareas", "cobros_qr", "contabilidad", "legal",
+        "supervision", "ruta", "mantenimiento", "marketing", "app_contenido", "redes", "creativo", "rrhh", "carrera", "mi_carrera", "denuncias", "sugerencias"];
+    var CORTO = { ingresos: "Lo que entra, en vivo", sedes: "Cada sede medida igual", franquicias: "Modelo, regalías e inversionistas", app_contenido: "Rutinas y videos de la app", asistente: "Preguntale lo que quieras, por voz", direccion: "Semáforo de todas las áreas", reportes: "Control y auditoría",
         atc: "Tu lista para llamar y vender", jefe_atc: "Tu equipo, tus clientes, referidos y comisiones", ref_ventas: "Llamar y cobrar a los referidos", snacks: "Qué se vende, stock y qué comprar", referidos: "Tu código y lo que ganás",
         marketing: "Ventas, paquetes y campañas", redes: "Respuestas en Instagram y Facebook", creativo: "Piezas y videos con IA",
         supervision: "Sucursales, entrenadores y reemplazos", ruta: "Visitas de la semana a cada sucursal", mantenimiento: "Checklist de sucursales y fallas",
