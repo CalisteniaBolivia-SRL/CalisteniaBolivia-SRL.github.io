@@ -88,6 +88,19 @@ service cloud.firestore {
       allow create, update: if permiso('supervision') && request.resource.data.key_supervisor == yo() && texto('nota', 300);
       allow delete: if permiso('direccion');
     }
+    // Propuestas de propaganda de los supervisores para sus sucursales: las responde Marketing o Dirección.
+    match /sup_propuesta/{id} {
+      allow read: if veRuta() || permiso('marketing');
+      allow create: if permiso('supervision') && request.resource.data.key_supervisor == yo() && request.resource.data.estado == 'propuesta' && texto('titulo', 120) && texto('idea', 1500);
+      allow update: if (permiso('marketing') || permiso('direccion')) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'respuesta', 'respondio', 'fecha_resp']) && texto('respuesta', 300);
+      allow delete: if permiso('direccion') || (permiso('supervision') && resource.data.key_supervisor == yo() && resource.data.estado == 'propuesta');
+    }
+    match /py_sup_propuesta/{id} {
+      allow read: if veRutaPY() || permisoPY('marketing');
+      allow create: if permisoPY('supervision') && request.resource.data.key_supervisor == yo() && request.resource.data.estado == 'propuesta' && texto('titulo', 120) && texto('idea', 1500);
+      allow update: if (permisoPY('marketing') || permisoPY('direccion')) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'respuesta', 'respondio', 'fecha_resp']) && texto('respuesta', 300);
+      allow delete: if permisoPY('direccion') || (permisoPY('supervision') && resource.data.key_supervisor == yo() && resource.data.estado == 'propuesta');
+    }
     match /py_sup_supervisor/{uid} {
       allow read: if veRutaPY();
       allow create: if permisoPY('supervision') && uid == yo() && soloCampos(['nombre', 'activo', 'fecha_on']) && texto('nombre', 120);

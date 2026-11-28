@@ -73,18 +73,118 @@
     }
     function linkSucursal(s) { return conUbicacion(s) ? "https://www.google.com/maps/dir/?api=1&destination=" + s.lat + "," + s.lon : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent((s.nombre || "") + " " + (s.direccion || "")); }
 
-    /* Avance: visitas registradas contra la ruta. visitas: [{ semana, key_sucursal, key_supervisor }] */
+    /* Avance: visitas registradas contra la ruta. visitas: [{ semana, dia, key_sucursal, key_supervisor }]
+       Con sucursales fijas una sucursal puede visitarse varias veces en la semana: cuenta cada parada (día + sucursal). */
+    function claveVisita(key, dia) { return key + "|" + dia; }
     function avance(ruta, visitas) {
-        var hechas = {}; (visitas || []).forEach(function (v) { hechas[v.key_sucursal] = v; });
+        var hechas = {}, porDia = {}; (visitas || []).forEach(function (v) { hechas[v.key_sucursal] = v; if (v.dia != null) porDia[claveVisita(v.key_sucursal, v.dia)] = v; });
         var total = 0, ok = 0, porSup = [];
         (ruta || []).forEach(function (r) {
-            var t = 0, h = 0; r.dias.forEach(function (d) { d.forEach(function (s) { t++; if (hechas[s.key]) h++; }); });
+            var t = 0, h = 0; r.dias.forEach(function (d, i) { d.forEach(function (s) { t++; if (porDia[claveVisita(s.key, i)] || (!Object.keys(porDia).length && hechas[s.key])) h++; }); });
             total += t; ok += h; porSup.push({ supervisor: r.supervisor, total: t, hechas: h });
         });
-        return { total: total, hechas: ok, pct: total ? Math.round(ok / total * 100) : 0, porSupervisor: porSup, hechasPorSucursal: hechas };
+        return { total: total, hechas: ok, pct: total ? Math.round(ok / total * 100) : 0, porSupervisor: porSup, hechasPorSucursal: hechas, hechasPorDia: porDia };
     }
 
-    var API = { DIAS: DIAS, km: km, lunes: lunes, fechaDia: fechaDia, recorrido: recorrido, armar: armar, linkMapa: linkMapa, linkSucursal: linkSucursal, avance: avance };
+    /* ---------- Sucursales fijas por supervisor ----------
+       Cada supervisor tiene SUS sucursales (asignacion: {key_sucursal: key_supervisor}). En la semana hace
+       visitasPorDia visitas por día (2 por defecto, turno completo); las sucursales con más alumnos se visitan más veces. */
+    /* Reparto inicial por zona con tamaños pedidos (ej. [5, 6]): barrido por ángulo alrededor del centro. */
+    function proponerReparto(sucursales, supervisores, tamanos) {
+        var ubic = sucursales.filter(conUbicacion), sin = sucursales.filter(function (s) { return !conUbicacion(s); });
+        var centro = ubic.length ? { lat: ubic.reduce(function (t, x) { return t + Number(x.lat); }, 0) / ubic.length, lon: ubic.reduce(function (t, x) { return t + Number(x.lon); }, 0) / ubic.length } : null;
+        var orden = centro ? ubic.slice().sort(function (a, b) { return Math.atan2(a.lat - centro.lat, a.lon - centro.lon) - Math.atan2(b.lat - centro.lat, b.lon - centro.lon); }) : [];
+        /* El barrido puede arrancar en cualquier sucursal: se elige el corte con las zonas más compactas. */
+        var mejor = null, n0 = orden.length;
+        for (var r = 0; r < Math.max(1, n0); r++) {
+            var rot = orden.slice(r).concat(orden.slice(0, r)), costo = 0, p0 = 0;
+            supervisores.forEach(function (sup, i) {
+                var n = tamanos && tamanos[i] != null ? tamanos[i] : Math.ceil((rot.length - p0) / (supervisores.length - i)), g = rot.slice(p0, p0 + n); p0 += n;
+                if (!g.length) return;
+                var c = { lat: g.reduce(function (t, x) { return t + Number(x.lat); }, 0) / g.length, lon: g.reduce(function (t, x) { return t + Number(x.lon); }, 0) / g.length };
+                g.forEach(function (x) { costo += km(x, c); });
+            });
+            if (!mejor || costo < mejor.costo) mejor = { costo: costo, orden: rot };
+        }
+        orden = (mejor ? mejor.orden : orden).concat(sin);
+        var out = {}, pos = 0;
+        supervisores.forEach(function (sup, i) {
+            var n = tamanos && tamanos[i] != null ? tamanos[i] : Math.ceil((orden.length - pos) / (supervisores.length - i));
+            orden.slice(pos, pos + n).forEach(function (s) { out[s.key] = sup.key; }); pos += n;
+        });
+        orden.slice(pos).forEach(function (s) { out[s.key] = supervisores[supervisores.length - 1].key; });
+        return out;
+    }
+    /* Visitas por semana de cada sucursal según su peso (alumnos), al menos 1, sumando el total del supervisor. */
+    function visitasPorSucursal(sucs, pesos, total) {
+        var n = sucs.length; if (!n) return {};
+        var base = Math.max(1, Math.floor(total / n)), out = {}, resto = total - base * n;
+        sucs.forEach(function (s) { out[s.key] = base; });
+        sucs.slice().sort(function (a, b) { return (Number((pesos || {})[b.key]) || 0) - (Number((pesos || {})[a.key]) || 0); }).forEach(function (s) { if (resto > 0) { out[s.key]++; resto--; } });
+        return out;
+    }
+    /* Ruta fija de la semana: cada supervisor recorre solo sus sucursales, en el orden más corto, sin repetir sucursal en el mismo día. */
+    function armarFijo(sucursales, supervisores, asignacion, opc) {
+        opc = opc || {};
+        var nDias = opc.dias || DIAS.length, porDia = opc.visitasPorDia || 2, desde = opc.desde || 0;
+        var ubic = sucursales.filter(conUbicacion);
+        var centro = ubic.length ? { lat: ubic.reduce(function (t, x) { return t + Number(x.lat); }, 0) / ubic.length, lon: ubic.reduce(function (t, x) { return t + Number(x.lon); }, 0) / ubic.length } : null;
+        return (supervisores || []).map(function (sup) {
+            var mias = recorrido(sucursales.filter(function (s) { return asignacion[s.key] === sup.key; }), centro);
+            var dias = []; for (var d = 0; d < DIAS.length; d++) dias.push([]);
+            var libres = nDias - desde;
+            if (mias.length && libres > 0) {
+                var cupo = libres * porDia, cuantas = visitasPorSucursal(mias, opc.pesos, Math.max(mias.length, cupo));
+                /* Rondas sobre el recorrido: A B C D E A B C D E A B… y de a «porDia» por día. */
+                var seq = [], quedan = Object.assign({}, cuantas), hay = true;
+                while (hay) { hay = false; mias.forEach(function (s) { if (quedan[s.key] > 0) { seq.push(s); quedan[s.key]--; hay = true; } }); }
+                seq = seq.slice(0, cupo);   // armada a mitad de semana: lo que no entra queda para la próxima
+                var dia = desde;
+                seq.forEach(function (s) {
+                    if (dia >= nDias) dia = desde;
+                    while (dias[dia].length >= porDia || dias[dia].some(function (x) { return x.key === s.key; })) { dia++; if (dia >= nDias) { dia = desde; break; } }
+                    if (dias[dia].length < porDia) dias[dia].push(s);
+                    if (dias[dia].length >= porDia) dia++;
+                });
+            }
+            return { supervisor: { key: sup.key, nombre: sup.nombre }, dias: dias, visitas: mias.length };
+        });
+    }
+    /* Agenda del día: hora de llegada y salida de cada visita, con traslado estimado (25 km/h en ciudad + 10 min). */
+    function agenda(paradas, opc) {
+        opc = opc || {};
+        var ini = opc.inicio || "08:00", horas = opc.horas || 8, min = Number(ini.slice(0, 2)) * 60 + Number(ini.slice(3, 5)), fin = min + horas * 60;
+        var n = (paradas || []).length; if (!n) return [];
+        var traslados = paradas.map(function (s, i) { return i ? Math.round(km(paradas[i - 1], s) / 25 * 60) + 10 : 0; });
+        var cierre = 20;   // reporte del día al final
+        var estadia = Math.max(60, Math.floor((fin - min - traslados.reduce(function (a, b) { return a + b; }, 0) - cierre) / n / 15) * 15);
+        var hh = function (m) { return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+        var t = min, out = [];
+        paradas.forEach(function (s, i) { t += traslados[i]; out.push({ sucursal: s, llega: hh(t), sale: hh(t + estadia), minutos: estadia, traslado: traslados[i] }); t += estadia; });
+        out.cierre = { desde: hh(t), hasta: hh(Math.min(fin, t + cierre)) };
+        return out;
+    }
+    /* Qué hacer en cada visita (minutos de una visita de 3 horas; se escalan a la estadía real). */
+    var TAREAS = [
+        { id: "mant", min: 30, texto: "Recorrida y checklist de mantenimiento (limpieza, baños, equipos)", link: "mantenimiento.html" },
+        { id: "caja", min: 20, texto: "Caja: arqueo y ventas del día" },
+        { id: "clase", min: 60, texto: "Ver una clase completa y calificar al entrenador (puntualidad, trato, técnica)", link: "calificaciones.html" },
+        { id: "reten", min: 30, texto: "Retención: hablar con alumnos por vencer y que dejaron de venir" },
+        { id: "venta", min: 30, texto: "Ventas: atender interesados, revisar la propaganda de la sucursal y proponer una nueva" },
+        { id: "rep", min: 10, texto: "Novedades y fotos antes de salir" }
+    ];
+    function tareas(minutos) { var tot = TAREAS.reduce(function (a, t) { return a + t.min; }, 0), f = (minutos || tot) / tot; return TAREAS.map(function (t) { return Object.assign({}, t, { min: Math.max(5, Math.round(t.min * f / 5) * 5) }); }); }
+    /* Metas: mes = promedio de inscripciones de los 3 meses completos anteriores + crecimiento (10 % por defecto);
+       semana = la parte del mes que cae en esa semana (por días). */
+    function metaMensual(promedio3m, crecimiento) { return Math.ceil(Math.round((Number(promedio3m) || 0) * (1 + (crecimiento == null ? 10 : crecimiento) / 100) * 100) / 100); }
+    function metaSemanal(metaMes, lunesIso) {
+        /* Cada día de la semana vale la meta del mes dividida por los días de su mes (la semana partida entre dos meses también). */
+        var t = 0;
+        for (var i = 0; i < 7; i++) { var d = new Date(lunesIso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + i); t += metaMes / new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); }
+        return Math.ceil(Math.round(t * 100) / 100);
+    }
+
+    var API = { DIAS: DIAS, claveVisita: claveVisita, proponerReparto: proponerReparto, visitasPorSucursal: visitasPorSucursal, armarFijo: armarFijo, agenda: agenda, TAREAS: TAREAS, tareas: tareas, metaMensual: metaMensual, metaSemanal: metaSemanal, km: km, lunes: lunes, fechaDia: fechaDia, recorrido: recorrido, armar: armar, linkMapa: linkMapa, linkSucursal: linkSucursal, avance: avance };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     raiz.RUTA_LOGICA = API;
 })(typeof window !== "undefined" ? window : this);
