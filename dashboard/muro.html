@@ -37,7 +37,7 @@
 </script>
 <script>window.CM_PAGINA = {"datasets": {"activos": {"tool": "listar_clientes_activos", "args": {"limite": 1}}, "asis_suc_30": {"tool": "reporte_asistencia", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}", "agrupar_por": "sucursal"}}, "ocupacion": {"tool": "ocupacion_por_horario", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}"}}, "por_vencer": {"tool": "clientes_por_vencer", "args": {"dias": 7, "limite": 200}}, "vencidos": {"tool": "clientes_vencidos", "args": {"dias": 30, "limite": 200}}, "ventas_12m": {"tool": "reporte_ventas", "args": {"desde": "{{ini_12m}}", "hasta": "{{hoy}}", "agrupar_por": "mes"}}, "ventas_cajero": {"tool": "reporte_ventas", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "agrupar_por": "cajero"}}, "ventas_hoy_suc": {"tool": "reporte_ventas", "args": {"desde": "{{hoy}}", "hasta": "{{hoy}}", "agrupar_por": "sucursal"}}, "ventas_mesant_suc": {"tool": "reporte_ventas", "args": {"desde": "{{ant_ini}}", "hasta": "{{ant_fin}}", "agrupar_por": "sucursal"}}, "ventas_mes_suc": {"tool": "reporte_ventas", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "agrupar_por": "sucursal"}}, "ventas_paquete": {"tool": "reporte_ventas", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "agrupar_por": "paquete"}}, "ventas_paquete_ant": {"tool": "reporte_ventas", "args": {"desde": "{{ant_ini}}", "hasta": "{{ant_fin}}", "agrupar_por": "paquete"}}, "banco": {"tool": "movimientos_banco", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "limite": 1}}, "facturas": {"tool": "listar_facturas", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "limite": 1}}, "movs_caja": {"tool": "reporte_movimientos_caja", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "agrupar_por": "tipo_movimiento"}}, "prorrogas": {"tool": "listar_prorrogas", "args": {"desde": "{{ini_90}}", "hasta": "{{hoy}}", "limite": 200}}, "ventas_det": {"tool": "listar_ventas", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "limite": 200}}, "cajas": {"tool": "cajas_abiertas", "args": {}}, "comparar": {"tool": "comparar_asistencia", "args": {"a_desde": "{{ini_mes}}", "a_hasta": "{{hoy}}", "b_desde": "{{ant_ini}}", "b_hasta": "{{ant_fin}}"}}, "instructores": {"tool": "asistencia_por_instructor", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}"}}, "molinetes": {"tool": "estado_molinetes", "args": {"horas": 2}}, "sin_asistir": {"tool": "clientes_sin_asistir", "args": {"dias": 14, "limite": 200}}, "asis_30d": {"tool": "reporte_asistencia", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}", "agrupar_por": "dia"}}, "asis_hoy": {"tool": "asistencia_del_dia", "args": {"fecha": "{{hoy}}"}}, "frecuencia": {"tool": "frecuencia_asistencia", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}", "top": 0}}, "ventas_dia": {"tool": "reporte_ventas", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}", "agrupar_por": "dia"}}}, "params": {"hoy": "2026-11-10", "ini_mes": "2026-11-01", "ini_30": "2026-10-12", "ini_12m": "2025-12-01", "ant_ini": "2026-10-01", "ant_fin": "2026-10-10", "ini_90": "2026-08-13"}};</script>
 <script src="dash-motor.js?v=3"></script>
-<script src="periodo.js?v=1"></script>
+<script src="periodo.js?v=2"></script>
 <link rel="stylesheet" href="sobrio.css?v=9">
 </head>
 <body class="cm-muro">
@@ -248,7 +248,7 @@
         <p class="cb-kpi-s"><span data-draw="k_vis_pct" data-source="c_asis_hoy" data-field="pct_del_promedio" data-row="0">—</span> de un día igual completo (promedio <span data-draw="k_vis_prom" data-source="c_asis_hoy" data-field="promedio_mismo_dia" data-row="0">—</span>)</p>
       </article>
       <article class="cb-kpi" id="kpi-activos">
-        <h3 class="cb-kpi-l">Clientes activos</h3>
+        <h3 class="cb-kpi-l">Alumnos con membresía</h3>
         <p class="cb-kpi-v" data-draw="k_activos" data-source="activos" data-field="total_activos" data-row="0">—</p>
         <p class="cb-kpi-s">Con paquete vigente hoy</p>
       </article>
@@ -341,7 +341,7 @@
             <th data-field="ingreso_ant" class="cb-num">Mes anterior</th>
             <th data-field="var_pct" class="cb-num">Variación</th>
             <th data-field="ingreso_hoy" class="cb-num">Ingresos hoy</th>
-            <th data-field="activos" class="cb-num">Clientes activos</th>
+            <th data-field="activos" class="cb-num">Alumnos con membresía</th>
             <th data-field="visitas_30" class="cb-num">Visitas 30 días</th>
           </tr></thead>
           <tbody data-draw="t_suc"></tbody>
@@ -464,7 +464,7 @@
       <article class="cb-kpi" id="k8-riesgo"><h3 class="cb-kpi-l">Sin venir 14+ días</h3><p class="cb-kpi-v is-bad" data-draw="k_riesgo" data-source="sin_asistir" data-field="total" data-row="0">—</p><p class="cb-kpi-s">Con plan vigente</p></article>
       <article class="cb-kpi" id="k8-venc"><h3 class="cb-kpi-l">Vencidos · 30 días</h3><p class="cb-kpi-v" data-draw="k_vencidos" data-source="vencidos" data-field="total" data-row="0">—</p><p class="cb-kpi-s">Sin plan vigente</p></article>
     </div>
-    <div class="cb-card" id="p8-suc"><h3 class="cb-h3">Retención por sucursal</h3><p class="cb-note">% en riesgo: verde menos de 5%, amarillo de 5 a 9%, rojo 10% o más.</p><div class="cb-tablewrap"><table class="cb-table" data-source="c_ret_suc" data-row-key="sucursal"><thead><tr><th data-field="sucursal">Sucursal</th><th data-field="activos" class="cb-num">Activos</th><th data-field="por_vencer" class="cb-num">Por vencer 7 d</th><th data-field="en_riesgo" class="cb-num">Sin venir 14+ d</th><th data-field="pct_riesgo" class="cb-num">% en riesgo</th><th data-field="vencidos_30" class="cb-num">Vencidos 30 d</th></tr></thead><tbody data-draw="t_ret_suc"></tbody></table></div></div>
+    <div class="cb-card" id="p8-suc"><h3 class="cb-h3">Retención por sucursal</h3><p class="cb-note">% en riesgo: verde menos de 5%, amarillo de 5 a 9%, rojo 10% o más.</p><div class="cb-tablewrap"><table class="cb-table" data-source="c_ret_suc" data-row-key="sucursal"><thead><tr><th data-field="sucursal">Sucursal</th><th data-field="activos" class="cb-num">Alumnos</th><th data-field="por_vencer" class="cb-num">Por vencer 7 d</th><th data-field="en_riesgo" class="cb-num">Sin venir 14+ d</th><th data-field="pct_riesgo" class="cb-num">% en riesgo</th><th data-field="vencidos_30" class="cb-num">Vencidos 30 d</th></tr></thead><tbody data-draw="t_ret_suc"></tbody></table></div></div>
   </section>
 
   <!-- 10 · CÁMARAS (todas las sucursales, girando solas) -->
@@ -533,7 +533,7 @@
       <li>Ingresos: lo efectivamente cobrado en caja por venta de paquetes, en bolivianos. Es la misma cifra que el reporte general del panel.</li>
       <li>Mes anterior: los mismos días del mes anterior (del 1 al día de hoy), para comparar períodos iguales.</li>
       <li>Visitas: un cliente distinto por día y sucursal. Hoy se compara con el promedio de los mismos días de la semana de los últimos 30 días, que son días completos.</li>
-      <li>Clientes activos: con un paquete cuya fecha de fin es hoy o después, contados en la sucursal donde se vendió.</li>
+      <li>Alumnos con membresía: con un paquete cuya fecha de fin es hoy o después, contados en la sucursal donde se vendió.</li>
       <li>Cada pantalla tiene su enlace (#p1 a #p9) para dejarla fija en un monitor. Las teclas 1 a 9 también cambian de pantalla.</li>
     </ul>
   </details>
@@ -1560,5 +1560,18 @@ dash.draw('semaforo', (tb) => {
 })();
 </script>
 <script src="kiosco/configurar.js?v=3"></script>
+<script>
+/* Alumnos con membresía (el mismo dato que «Ingresos en vivo»): bajo el número, la sucursal que más alumnos tiene. */
+(function () {
+  if (!window.dash || !dash.onData) return;
+  dash.onData(function () {
+    var d = dash.data('activos'), l = (d && d.data) || [], s = document.querySelector('[data-draw="k_activos"]');
+    var sub = s && s.parentNode && s.parentNode.querySelector('.cb-kpi-s'); if (!sub) return;
+    var top = l.filter(function (r) { return r.clientes > 0; }).sort(function (a, b) { return b.clientes - a.clientes; })[0];
+    var t = 'Con paquete vigente hoy' + (top && l.length > 1 ? ' · más en ' + top.sucursal + ' (' + Number(top.clientes).toLocaleString(window.CM_PAIS === 'paraguay' ? 'es-PY' : 'es-BO') + ')' : '');
+    if (sub.textContent !== t) sub.textContent = t;
+  });
+})();
+</script>
 </body>
 </html>
