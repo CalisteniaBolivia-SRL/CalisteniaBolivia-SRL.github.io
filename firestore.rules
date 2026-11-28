@@ -70,6 +70,30 @@ service cloud.firestore {
       allow update: if (permisoPY('marketing') || permisoPY('direccion')) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'publicado_por', 'fecha_pub']);
     }
 
+    // ---------- App de clientes: contenido público (rutinas de «Entrenar»); lo publican Marketing y Dirección ----------
+    match /app_contenido/{d} {
+      allow read: if true;
+      allow write: if (permiso('marketing') || permiso('direccion')) && texto('json', 200000);
+    }
+
+    // ---------- Franquicias (franquicias.html): Dirección y Administración; cada inversionista ve solo la suya ----------
+    match /fr_franquicia/{id} {
+      allow read: if permiso('direccion') || permiso('administracion') || ((sesion() || refSesion()) && yo() in resource.data.uids);
+      allow write: if permiso('direccion') || permiso('administracion');
+    }
+    match /fr_liquidacion/{id} {
+      allow read: if permiso('direccion') || permiso('administracion') || ((sesion() || refSesion()) && yo() in resource.data.uids);
+      allow write: if permiso('direccion') || permiso('administracion');
+    }
+    match /py_fr_franquicia/{id} {
+      allow read: if permisoPY('direccion') || permisoPY('administracion') || ((sesion() || refSesion()) && yo() in resource.data.uids);
+      allow write: if permisoPY('direccion') || permisoPY('administracion');
+    }
+    match /py_fr_liquidacion/{id} {
+      allow read: if permisoPY('direccion') || permisoPY('administracion') || ((sesion() || refSesion()) && yo() in resource.data.uids);
+      allow write: if permisoPY('direccion') || permisoPY('administracion');
+    }
+
     // ---------- Tablero de sedes (sedes.html): costos mensuales de cada sede, para el margen ----------
     match /sede_costo/{d} {
       allow read: if permiso('direccion') || permiso('administracion') || permiso('contabilidad') || permiso('accionistas');

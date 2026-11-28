@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Contenido de la app · Calistenia Company</title>
+<link rel="icon" href="../images/132458707.png">
+<link rel="stylesheet" href="tablero-base.css?v=1">
+<link rel="stylesheet" href="operaciones.css?v=7">
+<script src="pais.js?v=16"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=2"></script>
+<script src="cm-firebase.js?v=15"></script>
+<script src="app-rutinas-base.js?v=1"></script>
+<script>
+(function () {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+    if (!s || !(s.vence > Date.now()) || !Array.isArray(s.tableros)) { location.replace("./"); return; }
+    if (!["marketing", "direccion"].some(function (x) { return s.tableros.indexOf(x) >= 0; })) { location.replace("./?sin=marketing"); return; }
+    window.CM_USUARIO = s;
+})();
+</script>
+<style>
+  .ac-ej { border-top: 1px solid #2B2E33; padding-top: 10px; display: grid; grid-template-columns: 2fr 70px 1fr 90px; gap: 8px; }
+  .ac-ej .is-todo { grid-column: 1 / -1; }
+  .ac-ej input, .ac-ej textarea { width: 100%; }
+  .ac-nivel h2 { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  @media (max-width: 640px) { .ac-ej { grid-template-columns: 1fr 1fr; } }
+</style>
+<link rel="stylesheet" href="sobrio.css?v=9">
+</head>
+<body>
+<div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#app_contenido">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>
+<main class="op" lang="es">
+  <header class="op-top">
+    <div>
+      <span class="op-eyebrow">Calistenia Company · App de clientes</span>
+      <h1 class="op-titulo">Contenido de la app</h1>
+      <p class="op-muted">Las rutinas de la sección «Entrenar» de la app de clientes: niveles, ejercicios, series, cómo se hace cada uno y el link del video (YouTube, Instagram o TikTok). Al guardar, la app lo muestra la próxima vez que el alumno la abre, sin publicar una versión nueva.</p>
+    </div>
+  </header>
+  <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
+  <div id="ac-vista" style="display:flex;flex-direction:column;gap:14px"></div>
+</main>
+<script src="app-contenido.js?v=1"></script>
+</body>
+</html>
