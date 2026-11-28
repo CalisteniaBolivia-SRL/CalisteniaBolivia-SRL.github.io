@@ -12,7 +12,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="../dashboard/firebase-config.js?v=2"></script>
 <script src="../dashboard/referidos-logica.js?v=4"></script>
-<script src="../dashboard/cobro-qr.js?v=2"></script>
+<script src="../dashboard/cobro-qr.js?v=3"></script>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -105,13 +105,17 @@
 (function () {
   "use strict";
   var q = new URLSearchParams(location.search), R = window.REF_LOGICA;
-  var py = q.get("p") === "py", pre = py ? "py_" : "", codigo = R.normCodigo(q.get("c") || "");
+  var py = q.get("p") === "py" || q.get("pais") === "paraguay", pre = py ? "py_" : "", codigo = R.normCodigo(q.get("c") || "");
+  /* Venta online (sin código de referido): /inscribite/ → precio de lista; le llega igual a Atención al Cliente («Para llamar» y «Pagos por confirmar»). */
+  var ONLINE = q.get("online") === "1" && !codigo;
+  if (ONLINE) codigo = "WEB";
   var $ = function (id) { return document.getElementById(id); };
   var DESC = R.DESC_CLIENTE || 15;
   $("desc-n").textContent = DESC; $("caja-desc").textContent = DESC + " %"; $("caja-cod").textContent = (codigo || "—").replace(/-CAL$/, "");
   if (py) { $("pais").textContent = "Paraguay"; document.querySelector("label:nth-of-type(2)").firstChild.textContent = "Cédula de identidad "; }
   $("listo-wa").textContent = py ? "" : "Consultas: WhatsApp +591 77301118.";
   function error(t) { $("error").textContent = t; }
+  if (ONLINE) { document.title = "Calistenia Company · Inscribite online"; $("intro").textContent = "Inscribite online en un minuto: dejá tus datos, elegí tu paquete, pagá con QR y empezá a entrenar."; $("caja").hidden = true; }
   if (!codigo) { $("intro").textContent = "Este link no tiene código. Pedile a quien te invitó que te lo vuelva a mandar."; return; }
   if (!window.CM_FIREBASE_CONFIG || !window.firebase) { $("intro").textContent = "No se pudo abrir la inscripción. Probá de nuevo en un momento."; return; }
   if (!firebase.apps.length) firebase.initializeApp(window.CM_FIREBASE_CONFIG);
@@ -119,7 +123,8 @@
   var db = firebase.firestore();
   /* El código se puede escribir con o sin «-CAL» (los viejos terminan así). */
   var idxDe = function (c) { return db.collection(pre + "ref_codigo_idx").doc(c).get(); };
-  idxDe(codigo).then(function (d) { return d.exists || /-CAL$/.test(codigo) ? d : idxDe(codigo + "-CAL").then(function (d2) { if (d2.exists) codigo = codigo + "-CAL"; return d2.exists ? d2 : d; }); }).then(function (d) {
+  if (ONLINE) { $("f").hidden = false; $("f").querySelector("button").textContent = "Continuar"; }
+  else idxDe(codigo).then(function (d) { return d.exists || /-CAL$/.test(codigo) ? d : idxDe(codigo + "-CAL").then(function (d2) { if (d2.exists) codigo = codigo + "-CAL"; return d2.exists ? d2 : d; }); }).then(function (d) {
     var ver = codigo.replace(/-CAL$/, "");
     $("caja-cod").textContent = ver;
     if (!d.exists || d.data().estado === 0) { $("intro").textContent = "El código " + ver + " no existe o ya no está activo. Igual podés acercarte a cualquier sucursal."; return; }
@@ -134,17 +139,17 @@
     b.disabled = true; b.textContent = "Anotando…";
     db.collection(pre + "ref_inscripcion").add({ codigo: codigo, ci: f.ci.value.trim().slice(0, 20), telefono: f.telefono.value.trim().slice(0, 20),
       nombre: f.nombre.value.trim().slice(0, 80), fecha_on: new Date().toISOString(), estado: "nueva" })
-      .then(function (ref) { db.collection(pre + "ref_anotado").add({ codigo: codigo, nombre: f.nombre.value.trim().slice(0, 80), fecha_on: new Date().toISOString() }).catch(function () {}); insc = { id: ref.id, nombre: f.nombre.value.trim().slice(0, 80), ci: f.ci.value.trim().slice(0, 20), telefono: f.telefono.value.trim().slice(0, 20) }; f.hidden = true; $("listo").hidden = false; ofrecerPago(); },
+      .then(function (ref) { if (!ONLINE) db.collection(pre + "ref_anotado").add({ codigo: codigo, nombre: f.nombre.value.trim().slice(0, 80), fecha_on: new Date().toISOString() }).catch(function () {}); insc = { id: ref.id, nombre: f.nombre.value.trim().slice(0, 80), ci: f.ci.value.trim().slice(0, 20), telefono: f.telefono.value.trim().slice(0, 20) }; f.hidden = true; $("listo").hidden = false; ofrecerPago(); },
         function () { error("No se pudo anotar. Probá de nuevo."); b.disabled = false; b.textContent = "Anotarme"; });
   };
   /* ---------- Venta en el momento: paquete con descuento, pago por transferencia/QR y comprobante ---------- */
   var insc = null, oferta = null, elegido = null, foto = null;
   var MON = py ? "Gs" : "Bs";
   function plata(n) { return MON + " " + (py ? Math.round(n).toLocaleString("es-PY") : (Math.round(n * 100) / 100).toLocaleString("es-BO", { minimumFractionDigits: 0, maximumFractionDigits: 2 })); }
-  function conDesc(p) { var d = Number((oferta && oferta.desc) || DESC); var v = p * (100 - d) / 100; return py ? Math.floor(v / 1000) * 1000 : Math.floor(v); }
+  function conDesc(p) { if (ONLINE) return Number(p) || 0; var d = Number((oferta && oferta.desc) || DESC); var v = p * (100 - d) / 100; return py ? Math.floor(v / 1000) * 1000 : Math.floor(v); }
   function ofrecerPago() {
     /* El QR sale de «Cobros QR» (el de Referidos o el general); si todavía no hay, el que estaba en la oferta. */
-    var qr = window.COBRO_QR ? COBRO_QR.buscar(db, py ? "paraguay" : "bolivia", { canal: "referidos" }).catch(function () { return null; }) : Promise.resolve(null);
+    var qr = window.COBRO_QR ? COBRO_QR.buscar(db, py ? "paraguay" : "bolivia", { canal: ONLINE ? "online" : "referidos" }).catch(function () { return null; }) : Promise.resolve(null);
     Promise.all([db.collection(pre + "ref_publico").doc("oferta").get(), qr]).then(function (a) {
       var d = a[0], q = a[1];
       oferta = d.exists ? d.data() : null;
@@ -152,12 +157,13 @@
       var paqs = (oferta && oferta.paquetes) || [];
       if (!paqs.length || !(oferta.pago_texto || oferta.pago_qr)) return;   // sin datos de cobro cargados: solo «mostrá en caja»
       $("elegir-desc").textContent = (oferta.desc || DESC) + " %";
+      if (ONLINE) { document.querySelector("#elegir h2").textContent = "Elegí tu paquete"; document.querySelector("#elegir > p").textContent = "Pagá con QR o transferencia y mandanos la foto del comprobante."; $("llamenme").textContent = "Prefiero que me llamen o pagar en la sucursal"; }
       var cont = $("paqs"); cont.textContent = "";
       paqs.forEach(function (p) {
         var b = document.createElement("button"); b.type = "button"; b.className = "paq";
         var n = document.createElement("span"); n.textContent = p.nombre;
         var pr = document.createElement("span"); var s = document.createElement("s"); s.textContent = plata(p.precio); var f = document.createElement("b"); f.textContent = plata(conDesc(p.precio));
-        pr.appendChild(s); pr.appendChild(f); b.appendChild(n); b.appendChild(pr);
+        if (!ONLINE) pr.appendChild(s); pr.appendChild(f); b.appendChild(n); b.appendChild(pr);
         b.onclick = function () { Array.prototype.forEach.call(cont.children, function (x) { x.classList.remove("is-on"); }); b.classList.add("is-on"); elegir(p); };
         cont.appendChild(b);
       });
@@ -193,7 +199,7 @@
     if (!foto) { $("error-pago").textContent = "Subí la foto o captura del comprobante."; return; }
     b.disabled = true; b.textContent = "Enviando…";
     db.collection(pre + "ref_pago").add({ inscripcion: insc ? insc.id : "", codigo: codigo, nombre: insc ? insc.nombre : "", ci: insc ? insc.ci : "", telefono: insc ? insc.telefono : "",
-      paquete: String(elegido.nombre).slice(0, 120), precio_lista: Number(elegido.precio) || 0, precio_final: conDesc(elegido.precio), desc: Number((oferta && oferta.desc) || DESC),
+      paquete: String(elegido.nombre).slice(0, 120), precio_lista: Number(elegido.precio) || 0, precio_final: conDesc(elegido.precio), desc: ONLINE ? 0 : Number((oferta && oferta.desc) || DESC),
       comprobante: foto, estado: "por_confirmar", fecha_on: new Date().toISOString() })
       .then(function () { $("elegir").hidden = true; $("pago-ok").hidden = false; $("pago-ok").scrollIntoView({ behavior: "smooth" }); },
         function () { $("error-pago").textContent = "No se pudo enviar. Probá de nuevo."; b.disabled = false; b.textContent = "Enviar comprobante"; });
