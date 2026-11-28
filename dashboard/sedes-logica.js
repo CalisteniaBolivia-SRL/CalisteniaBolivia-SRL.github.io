@@ -43,7 +43,10 @@
             pctRegular: d.mezcla ? d.mezcla.pctRegular : null,
             pctPromo: d.mezcla ? d.mezcla.pctPromo : null,
             becas: d.mezcla ? d.mezcla.n.beca : null,
-            apertura: d.apertura || null
+            apertura: d.apertura || null,
+            vencidos: d.vencidos != null ? d.vencidos : null,
+            cancelacion: d.vencidos != null ? cancelacion(d.vencidos, d.alumnos) : null,
+            margen: margen(d.ingresos || 0, d.costo || null, d.alumnos ? (d.ingresos || 0) / d.alumnos : null)
         };
     }
     /* Año de apertura de cada sede: el primer año con ventas. porAnio: { 2021: {norm(sede): ventas}, … } */
@@ -69,6 +72,8 @@
             if (k.crecimiento != null && k.crecimiento <= -10) a.push({ nivel: "alta", sede: s.nombre, texto: "Ingresos " + k.crecimiento + " % contra el mismo período del año pasado." });
             if (k.molinete === 0) a.push({ nivel: "media", sede: s.nombre, texto: "Ninguna entrada por molinete: todo se registra a mano (más riesgo de que entren sin pagar)." });
             if (k.visitasPorAlumno != null && k.visitasPorAlumno < 6) a.push({ nivel: "media", sede: s.nombre, texto: "Los alumnos vienen poco (" + k.visitasPorAlumno + " veces en 30 días): riesgo de que no renueven." });
+            if (k.cancelacion != null && k.cancelacion >= 30) a.push({ nivel: "alta", sede: s.nombre, texto: k.cancelacion + " % de cancelación: " + k.vencidos + " alumnos vencieron en 30 días y no renovaron." });
+            if (k.margen && k.margen.margen < 0) a.push({ nivel: "alta", sede: s.nombre, texto: "No cubre sus costos: en 30 días le faltaron " + Math.abs(k.margen.margen).toLocaleString("es") + (k.margen.alumnosEquilibrio ? " (necesita unos " + k.margen.alumnosEquilibrio + " alumnos)" : "") + "." });
             if (k.pctPromo != null && k.pctPromo >= 50) a.push({ nivel: "media", sede: s.nombre, texto: k.pctPromo + " % de lo cobrado viene de promociones: la sede depende del descuento." });
         });
         return a.sort(function (x, y) { return (x.nivel === "alta" ? 0 : 1) - (y.nivel === "alta" ? 0 : 1); });
@@ -80,6 +85,34 @@
         return { meta: meta, actual: Math.round(ingresosMes), pct: Math.round(ingresosMes / meta * 100), proyeccion: proy, pctProy: Math.round(proy / meta * 100), falta: Math.max(0, Math.round(meta - ingresosMes)) };
     }
 
-    var API = { norm: norm, TIPOS: TIPOS, tipoPaquete: tipoPaquete, mezcla: mezcla, kpis: kpis, aperturas: aperturas, cohortes: cohortes, alertas: alertas, equilibrio: equilibrio, pct: pct };
+    /* Cancelación mensual: los que vencieron y no renovaron en 30 días ÷ (activos + esos). */
+    function cancelacion(vencidos, activos) { var base = (Number(vencidos) || 0) + (Number(activos) || 0); return base ? Math.round((Number(vencidos) || 0) / base * 100) : null; }
+    /* Costos de la sede (mensuales) → margen de los últimos 30 días y alumnos que necesita para cubrir sus costos. */
+    function costoTotal(c) { if (!c) return null; var t = ["alquiler", "sueldos", "servicios", "otros"].reduce(function (a, k) { return a + (Number(c[k]) || 0); }, 0); return t > 0 ? t : null; }
+    function margen(ingresos, costo, porAlumno) {
+        if (!costo) return null;
+        return { costo: costo, margen: Math.round(ingresos - costo), pct: ingresos ? Math.round((ingresos - costo) / ingresos * 100) : null, alumnosEquilibrio: porAlumno ? Math.ceil(costo / porAlumno) : null };
+    }
+    /* IP privada (red interna) o pública (expuesta a internet: el incidente de Smart Fit de mayo de 2026 empezó así). */
+    function ipPublica(ip) {
+        var m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(String(ip || "").trim()); if (!m) return false;
+        var a = +m[1], b = +m[2];
+        return !(a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a === 127 || (a === 100 && b >= 64 && b <= 127));
+    }
+    /* Convenios: ventas, ingresos, cuántos renuevan y las empresas que más compran. */
+    function convenios(filas) {
+        var r = { ventas: 0, ingresos: 0, renuevan: 0, porEmpresa: {}, porSede: {} };
+        (filas || []).forEach(function (f) {
+            r.ventas++; r.ingresos += Number(f.monto) || 0; if (Number(f.recarga) > 1) r.renuevan++;
+            var e = String(f.empresa || f.razon_social || "Sin empresa").trim(), s = String(f.sucursal || "").trim();
+            var x = r.porEmpresa[e] || (r.porEmpresa[e] = { empresa: e, ventas: 0, ingresos: 0 }); x.ventas++; x.ingresos += Number(f.monto) || 0;
+            r.porSede[s] = (r.porSede[s] || 0) + 1;
+        });
+        r.pctRenuevan = r.ventas ? Math.round(r.renuevan / r.ventas * 100) : null;
+        r.top = Object.keys(r.porEmpresa).map(function (k) { return r.porEmpresa[k]; }).sort(function (a, b) { return b.ventas - a.ventas || b.ingresos - a.ingresos; });
+        return r;
+    }
+
+    var API = { norm: norm, TIPOS: TIPOS, tipoPaquete: tipoPaquete, mezcla: mezcla, kpis: kpis, aperturas: aperturas, cohortes: cohortes, alertas: alertas, equilibrio: equilibrio, pct: pct, cancelacion: cancelacion, costoTotal: costoTotal, margen: margen, ipPublica: ipPublica, convenios: convenios };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.SEDES = API;
 })(this);

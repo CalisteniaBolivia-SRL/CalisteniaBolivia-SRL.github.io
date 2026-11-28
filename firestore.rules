@@ -70,6 +70,16 @@ service cloud.firestore {
       allow update: if (permisoPY('marketing') || permisoPY('direccion')) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'publicado_por', 'fecha_pub']);
     }
 
+    // ---------- Tablero de sedes (sedes.html): costos mensuales de cada sede, para el margen ----------
+    match /sede_costo/{d} {
+      allow read: if permiso('direccion') || permiso('administracion') || permiso('contabilidad') || permiso('accionistas');
+      allow write: if permiso('direccion') || permiso('administracion') || permiso('contabilidad');
+    }
+    match /py_sede_costo/{d} {
+      allow read: if permisoPY('direccion') || permisoPY('administracion') || permisoPY('contabilidad') || permisoPY('accionistas');
+      allow write: if permisoPY('direccion') || permisoPY('administracion') || permisoPY('contabilidad');
+    }
+
     // ---------- Hoja de ruta de supervisores (ruta.html) ----------
     // Ven la ruta Supervisión, Dirección y Administración. Cada supervisor se anota solo (su propia ficha) y registra
     // sus visitas; arman la ruta y configuran Supervisión y Dirección.

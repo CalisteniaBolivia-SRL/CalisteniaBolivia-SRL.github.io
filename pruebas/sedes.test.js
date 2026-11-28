@@ -27,3 +27,11 @@ test("alertas y punto de equilibrio", () => {
   const e = S.equilibrio(393130, 600000, 27, 30);
   assert.equal(e.pct, 66); assert.equal(e.proyeccion, 436811); assert.equal(e.falta, 206870);
 });
+test("cancelación, margen, IP pública y convenios", () => {
+  assert.equal(S.cancelacion(925, 2648), 26);
+  const c = S.costoTotal({ alquiler: 15000, sueldos: 30000, servicios: 3000 }); assert.equal(c, 48000);
+  const m = S.margen(81249, c, 191); assert.equal(m.margen, 33249); assert.equal(m.alumnosEquilibrio, 252);
+  assert.equal(S.ipPublica("192.168.1.201"), false); assert.equal(S.ipPublica("10.83.253.250"), false); assert.equal(S.ipPublica("181.115.2.10"), true); assert.equal(S.ipPublica(""), false);
+  const v = S.convenios([{ empresa: "A", monto: 200, recarga: 4, sucursal: "Cristo" }, { empresa: "A", monto: 200, recarga: 1, sucursal: "Cristo" }, { empresa: "B", monto: 200, recarga: 1, sucursal: "Sur" }]);
+  assert.equal(v.ventas, 3); assert.equal(v.pctRenuevan, 33); assert.equal(v.top[0].empresa, "A");
+});

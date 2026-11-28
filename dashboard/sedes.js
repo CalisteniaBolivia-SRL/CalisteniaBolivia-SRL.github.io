@@ -26,7 +26,13 @@
     function llamar(t, a) { return window.CM.llamar(t, a).then(parse, function () { return {}; }); }
     function porSede(r, campo) { var o = {}; (r.filas || []).forEach(function (f) { var k = S.norm(f.grupo); if (k) o[k] = f; }); return o; }
 
-    var D = null, orden = { col: "ingresos", desc: true };
+    var D = null, D_extra = {}, orden = { col: "ingresos", desc: true }, puedeCostos = false;
+    /* Costos mensuales por sede (los carga Dirección, Administración o Contabilidad): { norm(sede): {alquiler, sueldos, servicios, otros} } */
+    function colCostos() { return firebase.firestore().collection((PY ? "py_" : "") + "sede_costo"); }
+    function leerCostos() {
+        if (!window.firebase || !firebase.apps.length || !firebase.auth().currentUser) return Promise.resolve({});
+        return colCostos().doc("general").get().then(function (d) { return d.exists ? (d.data().sedes || {}) : {}; }, function () { return {}; });
+    }
 
     function cargar() {
         var h = hoy(), d30 = mas(h, -29), ini = h.slice(0, 8) + "01";
@@ -49,20 +55,30 @@
             var v30 = porSede(a[2]), ant = porSede(a[3]), asis = porSede(a[4]), ap = a[6] || {};
             var nombres = {}; (a[2].filas || []).concat(a[1].clientes_por_sucursal || []).forEach(function (f) { var n = String(f.grupo || f.sucursal || "").trim(); if (n && !/oficina|alto las palmas/i.test(n)) nombres[S.norm(n)] = n; });
             var lista = Object.keys(nombres).filter(function (k) { return (v30[k] && Number(v30[k].total) > 0) || act[k] > 0; });
-            /* Mezcla de planes por sede (una consulta por sede; en Paraguay, una sola). */
-            return Promise.all(lista.map(function (k) {
+            /* Mezcla de planes y cancelación por sede (una consulta por sede; en Paraguay, una sola). */
+            var mezclas = Promise.all(lista.map(function (k) {
                 if (PY) return llamar("reporte_ventas", { desde: d30, hasta: h, agrupar_por: "paquete" });
                 return keys[k] ? llamar("reporte_ventas", { desde: d30, hasta: h, agrupar_por: "paquete", key_sucursal: keys[k] }) : Promise.resolve({});
-            })).then(function (mz) {
+            }));
+            var vencidos = Promise.all(lista.map(function (k) {
+                if (PY) return llamar("clientes_vencidos", { dias: 30, limite: 1 });
+                return keys[k] ? llamar("clientes_vencidos", { dias: 30, limite: 1, key_sucursal: keys[k] }) : Promise.resolve({});
+            }));
+            var conv = PY ? Promise.resolve([]) : (function pag(off, acc) { return llamar("reporte_convenios", { desde: d30, hasta: h, limite: 200, offset: off }).then(function (r) { acc = acc.concat(r.filas || []); return r.siguiente_offset && acc.length < 1000 ? pag(r.siguiente_offset, acc) : acc; }); })(0, []);
+            var mol = PY ? Promise.resolve({}) : llamar("listar_molinetes", {});
+            var costos = leerCostos();
+            return Promise.all([mezclas, vencidos, conv, mol, costos]).then(function (x) {
+                var mz = x[0], ven = x[1]; D_extra = { convenios: S.convenios(x[2]), molinetes: x[3].molinetes || [], costos: x[4] };
                 var sedes = lista.map(function (k, i) {
                     var v = v30[k] || {}, as = asis[k] || {};
                     return { nombre: nombres[k], k: S.kpis({ alumnos: act[k] || 0, ingresos: Number(v.total) || 0, inscripciones: Number(v.ventas) || 0, ingresosAnt: ant[k] ? Number(ant[k].total) : null,
                         visitas: Number(as.visitas) || 0, clientesAsis: Number(as.clientes) || 0, molinete: Number(as.por_molinete) || 0, registros: Number(as.registros) || 0,
-                        mezcla: (mz[i].filas || []).length ? S.mezcla(mz[i].filas) : null, apertura: ap[k] || null }) };
+                        mezcla: (mz[i].filas || []).length ? S.mezcla(mz[i].filas) : null, apertura: ap[k] || null,
+                        vencidos: ven[i] && ven[i].total != null ? Number(ven[i].total) : null, costo: S.costoTotal((D_extra.costos || {})[k]) }), clave: k };
                 });
                 var mesPaq = Number(((a[5].totales) || {}).total) || 0;
                 var sumAnt = Object.keys(ant).reduce(function (t, k) { return t + (Number(ant[k].total) || 0); }, 0);
-                D = { sumAnt: sumAnt, sedes: sedes, mesPaq: mesPaq, h: h, d30: d30, ini: ini, tot: { v30: a[2].totales || {}, ant: a[3].totales || {}, asis: a[4].totales || {}, activos: Number(a[1].total) || 0 } };
+                D = Object.assign({}, D_extra, { sumAnt: sumAnt, sedes: sedes, mesPaq: mesPaq, h: h, d30: d30, ini: ini, tot: { v30: a[2].totales || {}, ant: a[3].totales || {}, asis: a[4].totales || {}, activos: Number(a[1].total) || 0 } });
             });
         }).then(function () {
             /* Bolivia: los snacks del mes (ERP) también cuentan para el punto de equilibrio. */
@@ -97,6 +113,7 @@
             kpi("Ticket promedio", plata(tot.ins - tot.becas > 0 ? tot.ing / (tot.ins - tot.becas) : null), num(tot.ins) + " inscripciones" + (tot.becas ? " · " + tot.becas + " becas" : "")),
             kpi("Ingreso por alumno", plata(D.tot.activos ? tot.ing / D.tot.activos : null), "30 días ÷ alumnos activos"),
             kpi("Precio regular", regular == null ? "—" : regular + " %", "de lo cobrado; el resto, promociones y convenios", regular != null && regular < 50 ? "warn" : ""),
+            (function () { var v = sedes.reduce(function (t, s) { return t + (s.k.vencidos || 0); }, 0), c = S.cancelacion(v, D.tot.activos || tot.al); return c == null ? null : kpi("Cancelación mensual", c + " %", num(v) + " vencieron en 30 días y no renovaron", c >= 25 ? "bad" : c >= 15 ? "warn" : "ok"); })(),
             cli ? kpi("Visitas por alumno", String(Math.round(vis / cli * 10) / 10), "en 30 días") : null,
             reg ? kpi("Entradas por molinete", Math.round(mol / reg * 100) + " %", "el resto, registradas a mano", mol / reg < 0.6 ? "warn" : "") : null
         ]));
@@ -104,25 +121,78 @@
         var al = S.alertas(sedes);
         if (al.length) w.appendChild(el("section", { class: "op-card is-rojo" }, [el("h2", { text: "Para mirar primero" }), el("ul", { class: "sd-alertas" }, al.slice(0, 12).map(function (x) { return el("li", { class: x.nivel === "alta" ? "is-alta" : "" }, [el("b", { text: x.sede + ": " }), x.texto]); }))]));
         /* Tabla por sede */
-        var cols = [["nombre", "Sede"], ["apertura", "Apertura"], ["alumnos", "Alumnos"], ["ingresos", "Ingresos 30 d"], ["crecimiento", "vs. año pasado"], ["inscripciones", "Inscripciones"], ["ticket", "Ticket"], ["porAlumno", "Ingreso por alumno"], ["visitasPorAlumno", "Visitas por alumno"], ["molinete", "Por molinete"], ["pctRegular", "Precio regular"]];
+        var cols = [["nombre", "Sede"], ["apertura", "Apertura"], ["alumnos", "Alumnos"], ["ingresos", "Ingresos 30 d"], ["crecimiento", "vs. año pasado"], ["inscripciones", "Inscripciones"], ["ticket", "Ticket"], ["porAlumno", "Ingreso por alumno"], ["visitasPorAlumno", "Visitas por alumno"], ["molinete", "Por molinete"], ["pctRegular", "Precio regular"], ["cancelacion", "Cancelación"], ["margenV", "Margen 30 d"]];
+        sedes.forEach(function (s) { s.k.margenV = s.k.margen ? s.k.margen.margen : null; });
         var l = sedes.slice().sort(function (x, y) { var a = orden.col === "nombre" ? x.nombre : x.k[orden.col], b = orden.col === "nombre" ? y.nombre : y.k[orden.col]; if (a == null) return 1; if (b == null) return -1; return (a > b ? 1 : a < b ? -1 : 0) * (orden.desc ? -1 : 1); });
         var t = el("table", { class: "sd-tabla" }, [el("thead", {}, [el("tr", {}, cols.map(function (c) { return el("th", { class: orden.col === c[0] ? "is-on" : "", scope: "col", text: c[1] + (orden.col === c[0] ? (orden.desc ? " ↓" : " ↑") : ""), onclick: function () { if (orden.col === c[0]) orden.desc = !orden.desc; else { orden.col = c[0]; orden.desc = c[0] !== "nombre"; } pintar(); } }); }))]),
             el("tbody", {}, l.map(function (s) { var k = s.k; return el("tr", {}, [el("td", {}, [el("b", { text: s.nombre })]), el("td", { text: k.apertura || "—" }), el("td", { text: num(k.alumnos) }), el("td", { text: plata(k.ingresos) }),
                 el("td", { class: colorVar(k.crecimiento, 0, -10), text: k.crecimiento == null ? "—" : (k.crecimiento >= 0 ? "+" : "") + k.crecimiento + " %" }), el("td", { text: num(k.inscripciones) }), el("td", { text: plata(k.ticket) }), el("td", { text: plata(k.porAlumno) }),
                 el("td", { class: colorVar(k.visitasPorAlumno, 8, 6), text: k.visitasPorAlumno == null ? "—" : String(k.visitasPorAlumno) }), el("td", { class: colorVar(k.molinete, 60, 0), text: k.molinete == null ? "—" : k.molinete + " %" }),
-                el("td", { class: colorVar(k.pctRegular, 60, 40), text: k.pctRegular == null ? "—" : k.pctRegular + " %" })]); }))]);
+                el("td", { class: colorVar(k.pctRegular, 60, 40), text: k.pctRegular == null ? "—" : k.pctRegular + " %" }),
+                el("td", { class: k.cancelacion == null ? "" : k.cancelacion >= 30 ? "sd-mal" : k.cancelacion >= 20 ? "sd-med" : "sd-ok", text: k.cancelacion == null ? "—" : k.cancelacion + " %", title: k.vencidos != null ? k.vencidos + " no renovaron" : "" }),
+                el("td", { class: k.margen ? (k.margen.margen >= 0 ? "sd-ok" : "sd-mal") : "", text: k.margen ? plata(k.margen.margen) + (k.margen.pct != null ? " · " + k.margen.pct + " %" : "") : "cargar costos", title: k.margen && k.margen.alumnosEquilibrio ? "Necesita unos " + k.margen.alumnosEquilibrio + " alumnos para cubrir sus costos" : "" })]); }))]);
         w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Sede por sede · últimos 30 días" }), el("p", { class: "sd-nota", text: "Tocá un título para ordenar. Ticket: ingresos ÷ inscripciones pagadas (sin becas). Precio regular: parte de lo cobrado en planes sin promoción ni convenio. Apertura: primer año con ventas en el sistema." }), el("div", { style: "overflow-x:auto" }, [t])]));
         /* Cohortes */
         var co = S.cohortes(sedes);
         if (co.length > 1) w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Por año de apertura" }), el("p", { class: "sd-nota", text: "Promedio por sede de cada año de apertura: muestra si las sedes nuevas maduran más rápido o más lento que las anteriores." }),
             el("div", { style: "overflow-x:auto" }, [el("table", { class: "sd-tabla" }, [el("thead", {}, [el("tr", {}, ["Apertura", "Sedes", "Alumnos por sede", "Ingresos 30 d por sede", "Ingreso por alumno", "vs. año pasado"].map(function (x) { return el("th", { text: x }); }))]),
                 el("tbody", {}, co.map(function (c) { return el("tr", {}, [el("td", {}, [el("b", { text: String(c.anio) }), el("br"), el("small", { class: "op-muted", text: c.nombres.join(", ") })]), el("td", { text: String(c.sedes) }), el("td", { text: num(c.alumnos) }), el("td", { text: plata(c.ingresos) }), el("td", { text: plata(c.porAlumno) }), el("td", { class: colorVar(c.crecimiento, 0, -10), text: c.crecimiento == null ? "—" : (c.crecimiento >= 0 ? "+" : "") + c.crecimiento + " %" })]); }))])])]));
-        w.appendChild(el("p", { class: "sd-nota", text: "Falta para completar el tablero como las grandes cadenas: el margen bruto de caja por sede (necesita los costos de cada sede cargados en el S-ERP) y la tasa de cancelación mensual." + (PY ? " En Paraguay la asistencia todavía no está en el ERP." : "") }));
+        w.appendChild(seccionConvenios());
+        w.appendChild(seccionMolinetes());
+        if (puedeCostos) w.appendChild(seccionCostos(sedes));
+        w.appendChild(el("p", { class: "sd-nota", text: "Cancelación: alumnos cuyo último paquete venció en los últimos 30 días y no tienen otro vigente ÷ (activos + esos). Margen 30 d: ingresos de paquetes de los últimos 30 días menos los costos mensuales cargados de la sede." + (PY ? " En Paraguay la asistencia todavía no está en el ERP." : "") }));
+    }
+
+    /* ---------- convenios corporativos (base para un modelo tipo TotalPass local) ---------- */
+    function seccionConvenios() {
+        var c = D.convenios || { ventas: 0 }, sec = el("section", { class: "op-card" }, [el("h2", { text: "Convenios · últimos 30 días" })]);
+        if (!c.ventas) { sec.appendChild(el("p", { class: "op-vacio", text: PY ? "Los convenios de Paraguay todavía no se distinguen en el ERP." : "Sin ventas de convenio en 30 días." })); return sec; }
+        sec.appendChild(el("div", { class: "op-kpis" }, [kpi("Ventas de convenio", num(c.ventas), plata(c.ingresos)), kpi("Renuevan", c.pctRenuevan + " %", "ya habían comprado por convenio antes"), kpi("Empresas / titulares", num(c.top.length), "distintos en 30 días")]));
+        sec.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "sd-tabla" }, [el("thead", {}, [el("tr", {}, ["Empresa o titular", "Ventas", "Ingresos"].map(function (x) { return el("th", { text: x }); }))]),
+            el("tbody", {}, c.top.slice(0, 10).map(function (e) { return el("tr", {}, [el("td", { text: e.empresa }), el("td", { text: num(e.ventas) }), el("td", { text: plata(e.ingresos) })]); }))])]));
+        sec.appendChild(el("p", { class: "sd-nota", text: "Las empresas que más compran son las primeras candidatas a un convenio corporativo: la empresa paga el beneficio y sus empleados entrenan en cualquier sede." }));
+        return sec;
+    }
+    /* ---------- molinetes: funcionamiento y seguridad (que ninguno quede expuesto a internet) ---------- */
+    function seccionMolinetes() {
+        var l = (D.molinetes || []).filter(function (m) { return !/oficina|serp/i.test(m.sucursal || ""); }), sec = el("section", { class: "op-card" }, [el("h2", { text: "Molinetes y seguridad" })]);
+        if (!l.length) { sec.appendChild(el("p", { class: "op-vacio", text: PY ? "Los molinetes de Paraguay todavía no están conectados al centro de mando." : "Sin molinetes registrados." })); return sec; }
+        var pub = l.filter(function (m) { return S.ipPublica(m.ip); });
+        sec.appendChild(el("p", { class: pub.length ? "op-msg is-bad" : "op-muted", text: pub.length ? "¡Atención! " + pub.length + " molinete(s) con dirección pública: cualquiera desde internet podría intentar entrar. Pedile al técnico que lo saque de internet y lo conecte solo por la red interna o VPN." : "Ningún molinete tiene dirección pública: todos están en la red interna (bien). Igual conviene activar doble factor (MFA) en el sistema y en el S-ERP." }));
+        var h = hoy();
+        sec.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "sd-tabla" }, [el("thead", {}, [el("tr", {}, ["Sede", "Equipo", "Red", "Último uso", "Entradas hoy", "Usuarios con huella"].map(function (x) { return el("th", { text: x }); }))]),
+            el("tbody", {}, l.map(function (m) { var u = String(m.ultimo_evento || ""), hoyOk = u.slice(0, 10) === h; return el("tr", {}, [el("td", { text: String(m.sucursal || "").trim() }), el("td", { text: m.molinete || "" }), el("td", { class: S.ipPublica(m.ip) ? "sd-mal" : "sd-ok", text: S.ipPublica(m.ip) ? "Pública" : m.ip ? "Interna" : "Sin dato" }),
+                el("td", { class: hoyOk ? "" : "sd-med", text: u ? u.slice(0, 16).replace("T", " ") : "—" }), el("td", { text: num(m.concedidos_hoy != null ? m.concedidos_hoy : null) }), el("td", { text: m.usuarios_cargados ? num(m.con_huella) + " de " + num(m.usuarios_cargados) : "—" })]); }))])]));
+        var sinMol = D.sedes.filter(function (s) { return s.k.molinete === 0; }).map(function (s) { return s.nombre; });
+        if (sinMol.length) sec.appendChild(el("p", { class: "sd-nota", text: "Sin entradas por molinete (todo a mano): " + sinMol.join(", ") + ". Ahí se pierde el control de quién entra sin pagar." }));
+        return sec;
+    }
+    /* ---------- costos mensuales por sede (para el margen) ---------- */
+    function seccionCostos(sedes) {
+        var c = JSON.parse(JSON.stringify(D.costos || {})), campos = [["alquiler", "Alquiler"], ["sueldos", "Sueldos"], ["servicios", "Servicios"], ["otros", "Otros"]];
+        var sec = el("section", { class: "op-card" }, [el("h2", { text: "Costos mensuales por sede" }), el("p", { class: "sd-nota", text: "Cargá lo que cuesta cada sede por mes (" + MON + "). Con eso el tablero calcula el margen y cuántos alumnos necesita cada una para cubrir sus costos." })]);
+        var filas = sedes.slice().sort(function (a, b) { return a.nombre.localeCompare(b.nombre); }).map(function (s) {
+            var o = c[s.clave] || (c[s.clave] = {});
+            return el("tr", {}, [el("td", { text: s.nombre })].concat(campos.map(function (f) {
+                var i = el("input", { type: "number", min: "0", step: "100", value: o[f[0]] ? String(o[f[0]]) : "", style: "width:110px;text-align:right", "aria-label": f[1] + " de " + s.nombre });
+                i.addEventListener("input", function () { if (Number(i.value) > 0) o[f[0]] = Number(i.value); else delete o[f[0]]; });
+                return el("td", {}, [i]);
+            })));
+        });
+        sec.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "sd-tabla" }, [el("thead", {}, [el("tr", {}, ["Sede"].concat(campos.map(function (f) { return f[1]; })).map(function (x) { return el("th", { text: x }); }))]), el("tbody", {}, filas)])]));
+        var b = el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar costos", onclick: function () {
+            b.disabled = true;
+            colCostos().doc("general").set({ sedes: c, por: (window.CM_USUARIO && CM_USUARIO.nombre) || "", fecha: new Date().toISOString() }).then(function () {
+                D.costos = c; D.sedes.forEach(function (s) { s.k.margen = S.margen(s.k.ingresos, S.costoTotal(c[s.clave]), s.k.porAlumno); }); msg("Costos guardados.", "ok"); pintar();
+            }, function (e) { msg(e && e.code === "permission-denied" ? "Tu usuario no tiene permiso para cargar costos." : "No se pudo guardar.", "bad"); b.disabled = false; });
+        } });
+        sec.appendChild(el("div", { class: "op-acc" }, [b]));
+        return sec;
     }
 
     if (PY) $("sd-eyebrow").textContent = "Calistenia Company · Paraguay · Dirección";
     var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
     $("cm-salir").onclick = function () { if (window.CM) CM.cerrarSesion(); if (window.CMFB) CMFB.salir(); try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
     msg("Cargando las sedes…");
-    (window.CMFB ? CMFB.listo : Promise.resolve()).then(function () { return cargar(); }).then(function () { msg(""); pintar(); }, function (e) { msg("No se pudo cargar: " + ((e && e.message) || e), "bad"); });
+    (window.CMFB ? CMFB.listo : Promise.resolve()).then(function () { puedeCostos = !!(window.CMFB && CMFB.sesionVigente() && (CMFB.tieneRolPais("direccion") || CMFB.tieneRolPais("administracion") || CMFB.tieneRolPais("contabilidad"))); return cargar(); }).then(function () { msg(""); pintar(); }, function (e) { msg("No se pudo cargar: " + ((e && e.message) || e), "bad"); });
 })();
