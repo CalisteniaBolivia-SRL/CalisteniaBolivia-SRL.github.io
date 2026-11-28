@@ -197,6 +197,7 @@
       <article class="cb-kpi" id="kc6"><h3 class="cb-kpi-l">Prórrogas · 90 días</h3><p class="cb-kpi-v" data-draw="k_prorr_n" data-source="c_prorr_tot" data-field="prorrogas" data-row="0">—</p><p class="cb-kpi-s"><span data-draw="k_prorr_dias" data-source="c_prorr_tot" data-field="dias" data-row="0">—</span> días otorgados sin cobro</p></article>
       <article class="cb-kpi" id="kc7"><h3 class="cb-kpi-l">Anulaciones del mes</h3><p class="cb-kpi-v" data-draw="k_anul" data-source="c_anul" data-field="anulaciones" data-row="0">—</p><p class="cb-kpi-s">Movimientos de caja anulados</p></article>
       <article class="cb-kpi" id="kc8"><h3 class="cb-kpi-l">Facturas anuladas</h3><p class="cb-kpi-v" data-draw="k_anuladas" data-source="facturas" data-field="anuladas" data-row="0">—</p><p class="cb-kpi-s">En lo que va del mes</p></article>
+      <article class="cb-kpi" id="kc-alum"><h3 class="cb-kpi-l">Alumnos con membresía</h3><p class="cb-kpi-v" data-draw="k_activos" data-source="activos" data-field="total_activos" data-row="0">—</p><p class="cb-kpi-s">Con paquete vigente hoy</p></article>
     </div>
     <div class="cb-row">
       <div class="cb-card" id="c-concilia"><h3 class="cb-h3">Conciliación caja contra banco · este mes</h3><p class="cb-note">Efectivo: el banco puede mostrar algo más por los fondos de apertura que se devuelven al cerrar.</p><div class="cb-tablewrap"><table class="cb-table" data-source="c_concilia" data-row-key="concepto"><thead><tr><th data-field="concepto">Concepto</th><th data-field="cobrado" class="cb-num">Cobrado en caja</th><th data-field="en_banco" class="cb-num">Ingresó al banco</th><th data-field="diferencia" class="cb-num">Diferencia</th></tr></thead><tbody data-draw="t_concilia"></tbody></table></div></div>
@@ -239,7 +240,7 @@
   };
   const f = window.CB_fechas(), p = dash.params();
   if (Object.keys(f).some((k) => p[k] !== f[k])) dash.setParams(f);
-  window.CB_PAGES = {"main": ["ventas_mes_suc", "ventas_mesant_suc", "ventas_12m", "ventas_paquete", "ventas_det", "ventas_cajero", "banco", "movs_caja", "facturas", "prorrogas"]};
+  window.CB_PAGES = {"main": ["ventas_mes_suc", "ventas_mesant_suc", "ventas_12m", "ventas_paquete", "ventas_det", "ventas_cajero", "banco", "movs_caja", "facturas", "prorrogas", "activos"]};
   window.CB_CADA = { ventas_hoy_suc: 5, asis_hoy: 5, molinetes: 5, cajas: 5, ventas_mes_suc: 5, ventas_dia: 10, ventas_paquete: 10, ventas_cajero: 10, movs_caja: 10, banco: 15, facturas: 30, comparar: 30, por_vencer: 15, sin_asistir: 15, vencidos: 30, activos: 30, asis_30d: 60, asis_suc_30: 60, ventas_mesant_suc: 60, ventas_12m: 60, ocupacion: 120, frecuencia: 120, instructores: 120, ventas_det: 30, prorrogas: 60, ventas_paquete_ant: 120 };
   window.CB_estado = { actual: 'main', ultimo: {}, inicio: Date.now() };
   window.CB_autoRefresh = function () {
@@ -257,6 +258,13 @@
 
 <script>(function () {
 
+dash.loader('activos', {
+  description: 'Clientes activos por sucursal, con el total general en cada fila.',
+  fn: ({ answer }) => {
+    if (answer && answer.error) throw new Error(typeof answer.error === 'string' ? answer.error : answer.error.message);
+    return ((answer && answer.clientes_por_sucursal) || []).map((r) => ({ sucursal: String(r.sucursal ?? '').trim(), clientes: r.clientes, total_activos: answer.total }));
+  }
+});
 dash.loader('ventas_mes_suc', { description: 'Toma las filas por sucursal del reporte de ventas.', fn: ({ answer }) => { if (answer && answer.error) throw new Error(typeof answer.error === 'string' ? answer.error : answer.error.message); return ((answer && answer.filas) || []).map((r) => ({ ...r, grupo: String(r.grupo ?? '').trim() })); } });
 dash.loader('ventas_mesant_suc', { description: 'Toma las filas por sucursal del reporte de ventas.', fn: ({ answer }) => { if (answer && answer.error) throw new Error(typeof answer.error === 'string' ? answer.error : answer.error.message); return ((answer && answer.filas) || []).map((r) => ({ ...r, grupo: String(r.grupo ?? '').trim() })); } });
 dash.loader('ventas_12m', { description: 'Toma las filas por mes del reporte de ventas.', fn: ({ answer }) => { if (answer && answer.error) throw new Error(typeof answer.error === 'string' ? answer.error : answer.error.message); return (answer && answer.filas) || []; } });
@@ -1230,5 +1238,18 @@ dash.draw('tareas_supervision', (ul) => CB.tareas(ul, ['molinetes', 'c_acceso', 
 })();
 </script>
 <script src="secciones.js?v=3"></script>
+<script>
+/* Alumnos con membresía (el mismo dato que «Ingresos en vivo»): bajo el número, la sucursal que más alumnos tiene. */
+(function () {
+  if (!window.dash || !dash.onData) return;
+  dash.onData(function () {
+    var d = dash.data('activos'), l = (d && d.data) || [], s = document.querySelector('[data-draw="k_activos"]');
+    var sub = s && s.parentNode && s.parentNode.querySelector('.cb-kpi-s'); if (!sub) return;
+    var top = l.filter(function (r) { return r.clientes > 0; }).sort(function (a, b) { return b.clientes - a.clientes; })[0];
+    var t = 'Con paquete vigente hoy' + (top && l.length > 1 ? ' · más en ' + top.sucursal + ' (' + Number(top.clientes).toLocaleString(window.CM_PAIS === 'paraguay' ? 'es-PY' : 'es-BO') + ')' : '');
+    if (sub.textContent !== t) sub.textContent = t;
+  });
+})();
+</script>
 </body>
 </html>
