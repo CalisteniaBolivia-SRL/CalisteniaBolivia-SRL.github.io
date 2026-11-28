@@ -2,6 +2,27 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Hoja de ruta «como Smart Fit» (adaptada a Calistenia, nov 2026)
+Hecho: **Tablero de sedes** (`dashboard/sedes.html`): cada sede medida igual (alumnos, ticket, ingreso por alumno, mezcla
+de planes, visitas por alumno, molinete, crecimiento, año de apertura y punto de equilibrio Bs 600.000 del mes).
+
+Sigue, en orden de impacto:
+1. **Margen bruto de caja por sede**: cargar los costos de cada sede (alquiler, sueldos, servicios) como centro de costo en
+   el S-ERP; con eso el tablero suma margen y punto de equilibrio por sede. Falta definir el punto de equilibrio de Paraguay.
+2. **Cancelación mensual (churn)**: alumnos que vencen y no renuevan en 30 días, por sede. Se puede calcular con
+   `clientes_vencidos` + `historial_paquetes_cliente`; falta una consulta por mes en el MCP para no pedir cliente por cliente.
+3. **Cobro recurrente y venta online** (app-red-social + Servisofts): inscripción y pago desde el celular con QR del banco y
+   reintento automático; necesita que el banco permita cobro recurrente (débito o QR programado). Ver `docs/pedidos-servisofts.md`.
+4. **App del cliente**: rutina de calistenia por nivel con videos, progreso (ya existe `registro_progreso`), acceso por QR y
+   su código de referido. Base: repo `app-red-social`.
+5. **Seguridad de molinetes**: revisar con el técnico que ningún molinete ni lector de huella tenga IP pública ni puerto
+   abierto a internet, y activar doble factor (MFA) en el sistema y en el S-ERP. 6 de 11 sedes registran todo a mano:
+   reparar o instalar molinetes en Berea, Santos Dumont, Equipetrol, Sur, Piraí y Guaracachi.
+6. **Paquete para franquiciados**: el mismo centro de mando por franquicia (un «país» más en `pais.js`), con el Tablero de
+   sedes comparable desde el primer día y un manual de operación.
+7. **Convenios corporativos tipo TotalPass**: el reporte de convenios ya existe; armar la oferta para empresas y medir
+   check-ins por convenio.
+
 ## Cámaras de las sucursales (en curso)
 Decidido: **opción A** (acceso directo a cada grabador Dahua desde la oficina, sin P2P).
 

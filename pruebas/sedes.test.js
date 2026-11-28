@@ -1,0 +1,29 @@
+const test = require("node:test"); const assert = require("node:assert");
+const S = require("../dashboard/sedes-logica.js");
+test("mezcla de planes con los nombres reales del sistema", () => {
+  assert.equal(S.tipoPaquete("PLAN MENSUAL", 21000), "regular");
+  assert.equal(S.tipoPaquete("Paquete Fidelidad", 1791), "regular");
+  assert.equal(S.tipoPaquete("PROMO DE LOCURA 2 PERSONAS", 16790), "promo");
+  assert.equal(S.tipoPaquete("Reactívate 199 Bs", 2587), "promo");
+  assert.equal(S.tipoPaquete("PLAN AMIGOS X3", 2500), "promo");
+  assert.equal(S.tipoPaquete("Convenio ", 5200), "convenio");
+  assert.equal(S.tipoPaquete("BECA POR 1 MES", 0), "beca");
+  const m = S.mezcla([{ grupo: "PLAN MENSUAL", ventas: 84, total: 21000 }, { grupo: "PROMO RELAMPAGO", ventas: 39, total: 8286 }, { grupo: "BECA POR 1 MES", ventas: 7, total: 0 }]);
+  assert.equal(m.pctRegular, 72); assert.equal(m.n.beca, 7);
+});
+test("indicadores de una sede: el ticket no cuenta las becas", () => {
+  const k = S.kpis({ alumnos: 425, ingresos: 81249, inscripciones: 289, ingresosAnt: 90000, visitas: 5226, clientesAsis: 586, molinete: 6723, registros: 11297, mezcla: { n: { beca: 9 }, pctRegular: 40, pctPromo: 45 } });
+  assert.equal(k.ticket, Math.round(81249 / 280)); assert.equal(k.porAlumno, 191); assert.equal(k.crecimiento, -10); assert.equal(k.visitasPorAlumno, 8.9); assert.equal(k.molinete, 60);
+});
+test("año de apertura = primer año con ventas, y cohortes", () => {
+  const ap = S.aperturas({ 2021: { cristo: 10 }, 2022: { cristo: 50, berea: 3 }, 2023: { sur: 1 } });
+  assert.deepEqual(ap, { cristo: 2021, berea: 2022, sur: 2023 });
+  const c = S.cohortes([{ nombre: "Cristo", k: { apertura: 2021, alumnos: 400, ingresos: 80000 } }, { nombre: "Berea", k: { apertura: 2022, alumnos: 300, ingresos: 60000 } }, { nombre: "Busch", k: { apertura: 2022, alumnos: 200, ingresos: 40000 } }]);
+  assert.equal(c.length, 2); assert.equal(c[1].alumnos, 250);
+});
+test("alertas y punto de equilibrio", () => {
+  const a = S.alertas([{ nombre: "Sur", k: { crecimiento: -23, molinete: 0, visitasPorAlumno: 7.7, pctPromo: 30 } }]);
+  assert.equal(a[0].nivel, "alta"); assert.equal(a.length, 2);
+  const e = S.equilibrio(393130, 600000, 27, 30);
+  assert.equal(e.pct, 66); assert.equal(e.proyeccion, 436811); assert.equal(e.falta, 206870);
+});
