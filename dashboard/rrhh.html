@@ -182,6 +182,10 @@
       <h2 class="cb-h2">Recursos humanos</h2>
       <p class="cb-lede">Productividad y cumplimiento del personal: entrenadores por alumnos y turnos, y cajeros por ventas, facturación y uso de convenios. En 30 días hubo <b data-draw="k_fuera" data-source="instructores" data-field="visitas_fuera_de_turnos" data-row="0">—</b> visitas en horas sin entrenador asignado.</p>
     </div>
+    <div class="cb-kpis" id="rh-kpis">
+      <article class="cb-kpi" id="rh-alum"><h3 class="cb-kpi-l">Alumnos con membresía</h3><p class="cb-kpi-v" data-draw="k_activos" data-source="activos" data-field="total_activos" data-row="0">—</p><p class="cb-kpi-s">Con paquete vigente hoy</p></article>
+      <article class="cb-kpi" id="rh-ratio"><h3 class="cb-kpi-l">Alumnos por entrenador</h3><p class="cb-kpi-v">—</p><p class="cb-kpi-s">Alumnos con membresía dividido entre los entrenadores con turnos en 30 días</p></article>
+    </div>
     <div class="cb-card" id="trabajo-hoy"><h3 class="cb-h3">Tu trabajo de hoy</h3><p class="cb-note">Se calcula con los datos en vivo. Cuando el sistema registra el resultado (una renovación, una visita, un cierre de caja), la tarea desaparece sola.</p><ul class="cb-tasks" data-draw="tareas_rrhh" data-source="instructores c_fisc_cajero c_prorr_quien"></ul></div>
     <div class="cb-card cb-card-wide" id="rh-entr"><h3 class="cb-h3">Entrenadores · 30 días</h3><p class="cb-note">Atribución por turno vigente. "Sin nombre": entrenador sin ficha completa en el sistema.</p><div class="cb-tablewrap"><table class="cb-table" data-source="instructores" data-row-key="key_entrenador"><thead><tr><th data-field="entrenador">Entrenador</th><th data-field="sucursales">Sucursales</th><th data-field="asistentes" class="cb-num">Asistentes</th><th data-field="turnos_con_alumnos" class="cb-num">Turnos</th><th data-field="promedio_por_turno" class="cb-num">Prom./turno</th><th data-field="clientes_distintos" class="cb-num">Clientes</th></tr></thead><tbody data-draw="t_instr"></tbody></table></div></div>
     <div class="cb-row">
@@ -219,7 +223,7 @@
   };
   const f = window.CB_fechas(), p = dash.params();
   if (Object.keys(f).some((k) => p[k] !== f[k])) dash.setParams(f);
-  window.CB_PAGES = {"main": ["instructores", "ventas_cajero", "ventas_det", "prorrogas", "ocupacion"]};
+  window.CB_PAGES = {"main": ["instructores", "ventas_cajero", "ventas_det", "prorrogas", "ocupacion", "activos"]};
   window.CB_CADA = { ventas_hoy_suc: 5, asis_hoy: 5, molinetes: 5, cajas: 5, ventas_mes_suc: 5, ventas_dia: 10, ventas_paquete: 10, ventas_cajero: 10, movs_caja: 10, banco: 15, facturas: 30, comparar: 30, por_vencer: 15, sin_asistir: 15, vencidos: 30, activos: 30, asis_30d: 60, asis_suc_30: 60, ventas_mesant_suc: 60, ventas_12m: 60, ocupacion: 120, frecuencia: 120, instructores: 120, ventas_det: 30, prorrogas: 60, ventas_paquete_ant: 120 };
   window.CB_estado = { actual: 'main', ultimo: {}, inicio: Date.now() };
   window.CB_autoRefresh = function () {
@@ -237,6 +241,13 @@
 
 <script>(function () {
 
+dash.loader('activos', {
+  description: 'Clientes activos por sucursal, con el total general en cada fila.',
+  fn: ({ answer }) => {
+    if (answer && answer.error) throw new Error(typeof answer.error === 'string' ? answer.error : answer.error.message);
+    return ((answer && answer.clientes_por_sucursal) || []).map((r) => ({ sucursal: String(r.sucursal ?? '').trim(), clientes: r.clientes, total_activos: answer.total }));
+  }
+});
 dash.loader('instructores', { description: 'Lista de entrenadores, con las visitas fuera de turno en cada fila.', fn: ({ answer }) => { if (answer && answer.error) throw new Error(typeof answer.error === 'string' ? answer.error : answer.error.message); return ((answer && answer.entrenadores) || []).map((r) => ({ ...r, sucursales: String(r.sucursales ?? '').trim(), visitas_fuera_de_turnos: answer.visitas_fuera_de_turnos })); } });
 dash.loader('ventas_cajero', { description: 'Toma las filas por cajero del reporte de ventas.', fn: ({ answer }) => { if (answer && answer.error) throw new Error(typeof answer.error === 'string' ? answer.error : answer.error.message); return (answer && answer.filas) || []; } });
 dash.loader('ventas_det', {
@@ -1128,5 +1139,32 @@ dash.draw('tareas_supervision', (ul) => CB.tareas(ul, ['molinetes', 'c_acceso', 
 })();
 </script>
 <script src="secciones.js?v=3"></script>
+<script>
+/* RRHH: alumnos con membresía por cada entrenador con turnos (para dimensionar el equipo). */
+(function () {
+  if (!window.dash || !dash.onData) return;
+  dash.onData(function () {
+    var a = dash.data('activos'), e = dash.data('instructores'), v = document.querySelector('#rh-ratio .cb-kpi-v');
+    if (!v || a.status !== 'ok' || e.status !== 'ok') return;
+    var tot = Number(((a.data || [])[0] || {}).total_activos) || 0, n = (e.data || []).filter(function (r) { return Number(r.turnos_con_alumnos) > 0 || Number(r.asistentes) > 0; }).length;
+    var t = n && tot ? String(Math.round(tot / n)) : '—'; if (v.textContent !== t) v.textContent = t;
+    var sub = document.querySelector('#rh-ratio .cb-kpi-s'), st = n ? tot.toLocaleString(window.CM_PAIS === 'paraguay' ? 'es-PY' : 'es-BO') + ' alumnos entre ' + n + ' entrenadores con turnos en 30 días' : 'Sin datos de entrenadores';
+    if (sub && sub.textContent !== st) sub.textContent = st;
+  });
+})();
+</script>
+<script>
+/* Alumnos con membresía (el mismo dato que «Ingresos en vivo»): bajo el número, la sucursal que más alumnos tiene. */
+(function () {
+  if (!window.dash || !dash.onData) return;
+  dash.onData(function () {
+    var d = dash.data('activos'), l = (d && d.data) || [], s = document.querySelector('[data-draw="k_activos"]');
+    var sub = s && s.parentNode && s.parentNode.querySelector('.cb-kpi-s'); if (!sub) return;
+    var top = l.filter(function (r) { return r.clientes > 0; }).sort(function (a, b) { return b.clientes - a.clientes; })[0];
+    var t = 'Con paquete vigente hoy' + (top && l.length > 1 ? ' · más en ' + top.sucursal + ' (' + Number(top.clientes).toLocaleString(window.CM_PAIS === 'paraguay' ? 'es-PY' : 'es-BO') + ')' : '');
+    if (sub.textContent !== t) sub.textContent = t;
+  });
+})();
+</script>
 </body>
 </html>

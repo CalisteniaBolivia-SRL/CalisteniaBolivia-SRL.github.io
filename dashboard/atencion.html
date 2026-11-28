@@ -192,6 +192,7 @@ html.embebido .cm-barra, html.embebido #cabecera { display: none !important; }
       <article class="cb-kpi" id="kr-vencer"><h3 class="cb-kpi-l">Por renovar · 7 días</h3><p class="cb-kpi-v is-warn" data-draw="k_vencer" data-source="por_vencer" data-field="total" data-row="0">—</p><p class="cb-kpi-s"><span data-draw="k_renovar_bs" data-source="c_enjuego" data-field="renovar_bs" data-row="0">—</span> en juego</p></article>
       <article class="cb-kpi" id="kr-riesgo"><h3 class="cb-kpi-l">Sin venir 14+ días</h3><p class="cb-kpi-v" data-draw="k_riesgo" data-source="sin_asistir" data-field="total" data-row="0">—</p><p class="cb-kpi-s">Con plan vigente</p></article>
       <article class="cb-kpi" id="kr-venc"><h3 class="cb-kpi-l">Vencidos · 30 días</h3><p class="cb-kpi-v" data-draw="k_vencidos" data-source="vencidos" data-field="total" data-row="0">—</p><p class="cb-kpi-s"><span data-draw="k_recuperar_bs" data-source="c_enjuego" data-field="recuperar_bs" data-row="0">—</span> por recuperar</p></article>
+      <article class="cb-kpi" id="kr-alum"><h3 class="cb-kpi-l">Alumnos con membresía</h3><p class="cb-kpi-v" data-draw="k_activos" data-source="activos" data-field="total_activos" data-row="0">—</p><p class="cb-kpi-s">Con paquete vigente hoy</p></article>
     </div>
     <div class="cb-filter" id="filtro"><label class="cb-muted" for="f-suc">Ver sucursal</label><select class="dash-select" id="f-suc" data-draw="suc_sel" data-source="activos" aria-label="Sucursal"></select></div>
     <div class="cb-card cb-card-wide" id="lista-renovar"><h3 class="cb-h3">Renovaciones: vencen en 7 días</h3><p class="cb-note">Fecha en rojo: vence hoy o mañana. El botón abre WhatsApp con el mensaje listo para revisar y enviar.</p><div class="cb-tablewrap"><table class="cb-table" data-source="por_vencer" data-row-key="key_paquete_venta"><thead><tr><th data-field="cliente">Cliente</th><th data-field="telefono">Teléfono</th><th data-field="paquete">Paquete</th><th data-field="sucursal">Sucursal</th><th data-field="fecha_fin" class="cb-num">Vence</th><th>Contactar</th></tr></thead><tbody data-draw="t_renovar"></tbody></table></div></div>
@@ -1165,6 +1166,19 @@ dash.draw('tareas_supervision', (ul) => CB.tareas(ul, ['molinetes', 'c_acceso', 
     if (salir) salir.onclick = function () { window.CM.cerrarSesion(); try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
     var re = document.getElementById("cm-reingresar");
     if (re) re.onclick = function () { window.CM.cerrarSesion(); window.CM.iniciarSesion(location.pathname.split("/").pop() + location.hash); };
+})();
+</script>
+<script>
+/* Alumnos con membresía (el mismo dato que «Ingresos en vivo»): bajo el número, la sucursal que más alumnos tiene. */
+(function () {
+  if (!window.dash || !dash.onData) return;
+  dash.onData(function () {
+    var d = dash.data('activos'), l = (d && d.data) || [], s = document.querySelector('[data-draw="k_activos"]');
+    var sub = s && s.parentNode && s.parentNode.querySelector('.cb-kpi-s'); if (!sub) return;
+    var top = l.filter(function (r) { return r.clientes > 0; }).sort(function (a, b) { return b.clientes - a.clientes; })[0];
+    var t = 'Con paquete vigente hoy' + (top && l.length > 1 ? ' · más en ' + top.sucursal + ' (' + Number(top.clientes).toLocaleString(window.CM_PAIS === 'paraguay' ? 'es-PY' : 'es-BO') + ')' : '');
+    if (sub.textContent !== t) sub.textContent = t;
+  });
 })();
 </script>
 </body>
