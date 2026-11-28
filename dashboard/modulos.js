@@ -39,6 +39,8 @@
         { id: "marketing", tipo: "tablero", nombre: "Marketing y Ventas", quien: { bolivia: "Michell Riobo · Marco Paz" }, rol: "Marketing", que: "Proyección, paquetes, campañas y horas vacías", permisos: ["marketing"], href: function (p) { return url("marketing.html", p); } },
         { id: "redes", tipo: "tablero", nombre: "Redes sociales", quien: { bolivia: "Marketing · Bolivia", paraguay: "Marketing · Paraguay" }, rol: "Respuestas automáticas a comentarios", que: "Facebook e Instagram responden solos; casos delicados por aprobar; borradores para TikTok", permisos: ["marketing"], datosPY: true, href: function (p) { return "redes.html?pais=" + (p || "bolivia"); } },
         { id: "creativo", tipo: "tablero", datosPY: true, nombre: "Estudio creativo", quien: { bolivia: "Marketing · Dirección", paraguay: "Marketing · Dirección" }, rol: "Director Creativo con IA", que: "Escribís qué necesitás y te devuelve el paquete completo: concepto, guion, copies, prompts para cada IA (imagen, video, voz, música, edición), imágenes generadas, checklist y pruebas A/B", permisos: ["marketing", "direccion"], href: function (p) { return url("creativo.html", p); } },
+        { id: "carrera", tipo: "tablero", datosPY: true, nombre: "Diamante del equipo", quien: { bolivia: "Dirección · RRHH · Administración · Supervisión", paraguay: "Dirección · RRHH · Administración · Supervisión" }, rol: "Carrera del personal", que: "Cada persona en su escalón: llamadas de atención con la escala sola, méritos, capacitación, cotización y el historial que no se borra", permisos: ["direccion", "rrhh", "administracion", "supervision"], href: function (p) { return url("carrera.html", p); } },
+        { id: "mi_carrera", tipo: "tablero", datosPY: true, todos: true, nombre: "Mi carrera", quien: { bolivia: "Todo el equipo", paraguay: "Todo el equipo" }, rol: "Dónde estoy y cuánto puedo ganar", que: "Tu escalón en el diamante, qué ganás si subís, qué te falta y tu historial", permisos: ["mi_carrera"], href: function (p) { return url("carrera.html", p, "#mi"); } },
         { id: "rrhh", tipo: "tablero", nombre: "Recursos Humanos", quien: { bolivia: "German Gallardo" }, rol: "Recursos Humanos", que: "Productividad de entrenadores y cumplimiento de cajeros", permisos: ["rrhh"], href: function (p) { return url("rrhh.html", p); } },
         { id: "denuncias", tipo: "tablero", datosPY: true, nombre: "Denuncias anónimas", quien: { bolivia: "Recursos Humanos · Dirección", paraguay: "Recursos Humanos · Dirección" }, rol: "Lo que el personal denuncia sin identificarse", que: "Denuncias del personal (acoso, maltrato, robo, riesgos), respuesta a quien denunció con su código, estado y notas internas; link y QR para el personal", permisos: ["rrhh", "direccion"], href: function (p) { return url("denuncias.html", p); } },
         { id: "sugerencias", tipo: "tablero", datosPY: true, nombre: "Buzón de sugerencias", quien: { bolivia: "German Gallardo" }, rol: "Recursos Humanos", que: "Quejas, ideas y felicitaciones que los clientes mandan desde la app", permisos: ["rrhh", "direccion"], href: function (p) { return url("sugerencias.html", p); } },
@@ -102,18 +104,18 @@
         marketing: "marketing", redes: "marketing", creativo: "marketing",
         supervision: "operaciones", ruta: "operaciones", mantenimiento: "operaciones",
         administracion: "administracion", tareas: "administracion", cobros_qr: "administracion", contabilidad: "administracion", legal: "administracion",
-        rrhh: "personas", denuncias: "personas", sugerencias: "personas" };
+        rrhh: "personas", carrera: "personas", mi_carrera: "personas", denuncias: "personas", sugerencias: "personas" };
     /* Pedido del director: cada módulo con su propia tarjeta, igual en Bolivia y Paraguay. (Antes Denuncias, Sugerencias,
        Tareas, ATC y Referidos nuevos se escondían dentro de otro tablero; siguen también como pestaña ahí adentro.) */
     var DENTRO = {};
     var ORDEN = ["direccion", "ingresos", "asistente", "reportes", "atc", "jefe_atc", "ref_ventas", "snacks", "administracion", "tareas", "cobros_qr", "contabilidad", "legal",
-        "supervision", "ruta", "mantenimiento", "marketing", "redes", "creativo", "rrhh", "denuncias", "sugerencias"];
+        "supervision", "ruta", "mantenimiento", "marketing", "redes", "creativo", "rrhh", "carrera", "mi_carrera", "denuncias", "sugerencias"];
     var CORTO = { ingresos: "Lo que entra, en vivo", asistente: "Preguntale lo que quieras, por voz", direccion: "Semáforo de todas las áreas", reportes: "Control y auditoría",
         atc: "Tu lista para llamar y vender", jefe_atc: "Tu equipo, tus clientes, referidos y comisiones", ref_ventas: "Llamar y cobrar a los referidos", snacks: "Qué se vende, stock y qué comprar", referidos: "Tu código y lo que ganás",
         marketing: "Ventas, paquetes y campañas", redes: "Respuestas en Instagram y Facebook", creativo: "Piezas y videos con IA",
         supervision: "Sucursales, entrenadores y reemplazos", ruta: "Visitas de la semana a cada sucursal", mantenimiento: "Checklist de sucursales y fallas",
         administracion: "Cajas, ingresos y comisiones", tareas: "Pendientes por prioridad", cobros_qr: "Los QR de cada sucursal", contabilidad: "Caja contra banco y fiscalización", legal: "Contratos, permisos y casos",
-        rrhh: "Entrenadores y cajeros", denuncias: "Lo que denuncia el personal", sugerencias: "Lo que dicen los clientes" };
+        rrhh: "Entrenadores y cajeros", carrera: "Quién sube, quién baja y por qué", mi_carrera: "Tu escalón y lo que podés ganar", denuncias: "Lo que denuncia el personal", sugerencias: "Lo que dicen los clientes" };
 
     /* Arma en el portal la lista del muro y las tarjetas de tableros de ese país, según permisos y checklist. */
     function pintar(opc) {

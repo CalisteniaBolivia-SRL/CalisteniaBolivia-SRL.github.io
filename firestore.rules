@@ -28,6 +28,48 @@ service cloud.firestore {
       allow write: if false;   // lo escribe el servidor (snacksSync)
     }
 
+    // ---------- Diamante del equipo (carrera.html): escalones, llamadas de atención, méritos y capacitación ----------
+    // Lo ven y registran Dirección, RRHH, Administración y Supervisión; cada persona ve lo suyo (uid = su usuario del ERP).
+    // Los eventos no se editan ni se borran (solo se vinculan a la persona): son el historial y la prueba.
+    function veCarrera() { return permiso('direccion') || permiso('rrhh') || permiso('administracion') || permiso('supervision'); }
+    function veCarreraPY() { return permisoPY('direccion') || permisoPY('rrhh') || permisoPY('administracion') || permisoPY('supervision'); }
+    match /car_cfg/{d} { allow read: if sesion() || refSesion(); allow write: if permiso('direccion') || permiso('rrhh'); }
+    match /car_persona/{id} {
+      allow read: if veCarrera() || ((sesion() || refSesion()) && resource.data.uid == yo());
+      allow create, update: if veCarrera() && texto('nombre', 120) && texto('cargo', 80) && texto('sucursal', 80) && texto('uid', 80);
+      allow delete: if permiso('direccion');
+    }
+    match /car_evento/{id} {
+      allow read: if veCarrera() || ((sesion() || refSesion()) && resource.data.uid == yo());
+      allow create: if veCarrera() && request.resource.data.por == yo() && texto('detalle', 600) && texto('falta', 120)
+        && request.resource.data.tipo in ['llamada', 'acuerdo', 'merito', 'reconocimiento', 'capacitacion', 'capacitacion_no', 'sube', 'baja', 'alta', 'nota'];
+      allow update: if veCarrera() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid']);   // solo para vincular a la persona con su usuario
+      allow delete: if false;   // el historial no se borra: es la prueba
+    }
+    match /car_publicar/{id} {
+      allow read: if permiso('marketing') || permiso('direccion') || veCarrera();
+      allow create: if veCarrera() && request.resource.data.estado == 'pendiente' && texto('motivo', 600);
+      allow update: if (permiso('marketing') || permiso('direccion')) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'publicado_por', 'fecha_pub']);
+    }
+    match /py_car_cfg/{d} { allow read: if sesion() || refSesion(); allow write: if permisoPY('direccion') || permisoPY('rrhh'); }
+    match /py_car_persona/{id} {
+      allow read: if veCarreraPY() || ((sesion() || refSesion()) && resource.data.uid == yo());
+      allow create, update: if veCarreraPY() && texto('nombre', 120) && texto('cargo', 80) && texto('sucursal', 80) && texto('uid', 80);
+      allow delete: if permisoPY('direccion');
+    }
+    match /py_car_evento/{id} {
+      allow read: if veCarreraPY() || ((sesion() || refSesion()) && resource.data.uid == yo());
+      allow create: if veCarreraPY() && request.resource.data.por == yo() && texto('detalle', 600) && texto('falta', 120)
+        && request.resource.data.tipo in ['llamada', 'acuerdo', 'merito', 'reconocimiento', 'capacitacion', 'capacitacion_no', 'sube', 'baja', 'alta', 'nota'];
+      allow update: if veCarreraPY() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid']);   // solo para vincular a la persona con su usuario
+      allow delete: if false;   // el historial no se borra: es la prueba
+    }
+    match /py_car_publicar/{id} {
+      allow read: if permisoPY('marketing') || permisoPY('direccion') || veCarreraPY();
+      allow create: if veCarreraPY() && request.resource.data.estado == 'pendiente' && texto('motivo', 600);
+      allow update: if (permisoPY('marketing') || permisoPY('direccion')) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'publicado_por', 'fecha_pub']);
+    }
+
     // ---------- Hoja de ruta de supervisores (ruta.html) ----------
     // Ven la ruta Supervisión, Dirección y Administración. Cada supervisor se anota solo (su propia ficha) y registra
     // sus visitas; arman la ruta y configuran Supervisión y Dirección.
