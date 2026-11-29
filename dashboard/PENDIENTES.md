@@ -27,6 +27,10 @@ Sigue, en orden de impacto:
 - ✓ `meta.html`: meta del mes, ritmo, plan de ataque por palancas, día flojo y meta por sede. Bolivia y Paraguay.
 - Falta: publicar la regla `com_meta` (necesita código de Google) para que Dirección/Administración guarden la meta; mientras tanto usa el punto de equilibrio.
 
+## ManyChat (un ManyChat por país, 29/11/2026)
+- ✓ Función `manychat` (datos de la marca, interesados → Referidos nuevos con código IG, casos → Por atender) y clave por país en Redes → Configuración → ManyChat.
+- Falta: publicar la función y las reglas `mc_clave` y `com_meta` (código de Google); crear las cuentas de ManyChat (Pro) y pegar clave + enlaces en sus «Solicitudes externas».
+
 ## Cámaras de las sucursales (en curso)
 Decidido: **opción A** (acceso directo a cada grabador Dahua desde la oficina, sin P2P).
 

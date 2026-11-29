@@ -99,6 +99,13 @@ service cloud.firestore {
       allow write: if permisoPY('direccion') || permisoPY('administracion') || permisoPY('contabilidad');
     }
 
+    // ---------- ManyChat (un ManyChat por país): huella de la clave con la que llama a la función manychat ----------
+    match /mc_clave/{pais} {
+      allow read: if (pais == 'bolivia' && (permiso('marketing') || permiso('direccion'))) || (pais == 'paraguay' && (permisoPY('marketing') || permisoPY('direccion')));
+      allow write: if ((pais == 'bolivia' && (permiso('marketing') || permiso('direccion'))) || (pais == 'paraguay' && (permisoPY('marketing') || permisoPY('direccion'))))
+        && request.resource.data.keys().hasOnly(['hash', 'fecha', 'por']) && request.resource.data.hash is string && request.resource.data.hash.size() == 64;
+    }
+
     // ---------- Camino a la meta (meta.html): meta de ingresos del mes y supuestos, uno por país ----------
     match /com_meta/{pais} {
       allow read: if (pais == 'bolivia' && (permiso('marketing') || permiso('direccion') || permiso('administracion') || permiso('supervision') || permiso('jefe_atc')))

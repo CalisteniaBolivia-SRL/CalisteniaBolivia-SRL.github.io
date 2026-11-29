@@ -15,7 +15,7 @@
         felicitaciones: "Felicitaciones", empleo: "Empleo", alianzas_publicidad: "Alianzas y publicidad", otro: "Otro" };
     var ATENCION = { por_atender: "Por atender", en_curso: "En curso", bot: "Respondió el bot", atendido: "Atendida", no_requiere: "No requiere" };
     var TONO_AT = { por_atender: "bad", en_curso: "warn", bot: "ok", atendido: "ok", no_requiere: "muted" };
-    var RED_DM = { messenger: "Messenger", instagram_dm: "Instagram" };
+    var RED_DM = { messenger: "Messenger", instagram_dm: "Instagram", manychat: "Instagram (ManyChat)" };
     var TONO = { respondido: "ok", publicado_manual: "ok", pendiente: "warn", borrador: "warn", error: "bad", descartado: "muted", ignorado: "muted" };
 
     var $ = function (s) { return raiz.querySelector(s); };
@@ -218,6 +218,7 @@
         cont.appendChild(seccionInstagram());
         cont.appendChild(el("details", { class: "rs-form" }, [el("summary", { text: "Facebook (necesita la página y su portafolio comercial)" }), seccionConectar()]));
         cont.appendChild(el("div", { class: "rs-grid" }, [formConfig("bolivia"), formConfig("paraguay")]));
+        cont.appendChild(seccionManychat());
         var tb = el("tbody");
         if (!estado.cuentas.length) tb.appendChild(el("tr", {}, [el("td", { colspan: 5, class: "lg-vacio", text: "Sin cuentas conectadas." })]));
         estado.cuentas.forEach(function (c) {
@@ -234,6 +235,43 @@
         cont.appendChild(el("section", { class: "rs-form" }, [el("h3", { class: "lg-h3", text: "Cuentas conectadas" }),
             el("div", { class: "lg-tablewrap" }, [el("table", { class: "lg-table" }, [el("thead", {}, [el("tr", {}, ["Cuenta", "Red", "País", "", ""].map(function (t) { return el("th", { scope: "col", text: t }); }))]), tb])])]));
         cont.appendChild(el("details", { class: "rs-form" }, [el("summary", { text: "Avanzado: cargar una cuenta a mano con su token" }), formCuenta()]));
+    }
+
+    /* ---------- ManyChat (un ManyChat por país): clave y enlaces para sus «Solicitudes externas» ---------- */
+    var PUENTE_MC = window.CM_MC_PUENTE || ("https://southamerica-east1-" + ((window.CM_FIREBASE_CONFIG && window.CM_FIREBASE_CONFIG.projectId) || "centro-de-comando-a57cf") + ".cloudfunctions.net/manychat");
+    function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
+    function seccionManychat() {
+        var cajas = ["bolivia", "paraguay"].map(function (p) {
+            var res = el("div", { class: "lg-muted", "aria-live": "polite" });
+            var btn = el("button", { type: "button", class: "lg-btn" }, ["Generar clave nueva"]);
+            db().collection("mc_clave").doc(p).get().then(function (d) {
+                if (d.exists && d.data().fecha) res.textContent = "Clave activa desde " + String(d.data().fecha).slice(0, 10) + (d.data().por ? " (la generó " + d.data().por + ")" : "") + ". Si la generás de nuevo, la anterior deja de andar y hay que pegar la nueva en ManyChat.";
+                else res.textContent = "Todavía no hay clave: generala y pegala en ManyChat.";
+            }, function () { res.textContent = ""; });
+            btn.onclick = function () {
+                if (!confirm("¿Generar una clave nueva para " + PAISES[p] + "? La anterior deja de funcionar.")) return;
+                var a = new Uint8Array(24); crypto.getRandomValues(a); var clave = hex(a);
+                btn.disabled = true;
+                crypto.subtle.digest("SHA-256", new TextEncoder().encode(clave)).then(function (h) {
+                    return db().collection("mc_clave").doc(p).set({ hash: hex(h), fecha: ahora(), por: CMFB.nombre() || null });
+                }).then(function () {
+                    var campo = el("input", { type: "text", readonly: "readonly", value: clave, "aria-label": "Clave de ManyChat", style: "width:100%;font-family:monospace" });
+                    res.textContent = "";
+                    res.appendChild(el("p", { text: "Copiá esta clave ahora y pegala en ManyChat (encabezado X-Clave). No se vuelve a mostrar." }));
+                    res.appendChild(campo); campo.select();
+                    avisar("Clave de " + PAISES[p] + " generada.");
+                }).catch(function (e) { avisar(textoError(e), "bad"); }).then(function () { btn.disabled = false; });
+            };
+            var url = function (acc) { return PUENTE_MC + "?pais=" + p + "&accion=" + acc; };
+            return el("div", { class: "rs-form" }, [el("h3", { class: "lg-h3", text: "ManyChat " + PAISES[p] }), res, el("div", {}, [btn]),
+                el("ul", { class: "lg-muted" }, [
+                    el("li", {}, ["Datos de la marca (GET): ", el("code", { text: url("datos") })]),
+                    el("li", {}, ["Interesado → Referidos nuevos (POST, nombre, telefono, usuario, mensaje): ", el("code", { text: url("interesado") })]),
+                    el("li", {}, ["Caso para una persona → Por atender (POST, usuario, nombre, mensaje, tema): ", el("code", { text: url("atender") })])])]);
+        });
+        return el("details", { class: "rs-form" }, [el("summary", { text: "ManyChat (un ManyChat por país)" }),
+            el("p", { class: "lg-muted", text: "Si un Instagram lo atiende ManyChat, este centro de mando le da los datos de la marca (el mismo texto de arriba), recibe a los interesados en «Referidos nuevos» para que ATC los llame, y los casos delicados quedan «Por atender» en Conversaciones. Cada país tiene su clave: nunca se mezclan." }),
+            el("div", { class: "rs-grid" }, cajas)]);
     }
 
     /* ---------- Conectar con Facebook (páginas e Instagram) ---------- */
@@ -414,7 +452,7 @@
         if (c.asignado_a !== yo() || c.estado_atencion !== "en_curso") acc.push(el("button", { type: "button", class: "lg-primario", onclick: function () { actualizarConv(c, { asignado_a: yo(), asignado_nombre: CMFB.nombre() || "Yo", estado_atencion: "en_curso", bot: "pausado" }, "La tomaste: el bot queda en pausa en esta conversación."); } }, ["Tomar conversación"]));
         if (c.estado_atencion !== "atendido") acc.push(el("button", { type: "button", class: "lg-btn lg-btn-fuerte", onclick: function () { actualizarConv(c, { estado_atencion: "atendido", no_leidos: 0 }, "Marcada como atendida."); } }, ["Marcar atendida"]));
         if (c.estado_atencion !== "no_requiere") acc.push(el("button", { type: "button", class: "lg-btn", onclick: function () { actualizarConv(c, { estado_atencion: "no_requiere", no_leidos: 0 }, "Marcada: no requiere atención."); } }, ["No requiere"]));
-        acc.push(c.bot === "pausado"
+        if (c.plataforma !== "manychat") acc.push(c.bot === "pausado"
             ? el("button", { type: "button", class: "lg-btn", onclick: function () { actualizarConv(c, { bot: "activo", estado_atencion: "bot", asignado_a: null, asignado_nombre: null }, "El bot vuelve a responder esta conversación."); } }, ["Devolver al bot"])
             : el("button", { type: "button", class: "lg-btn", onclick: function () { actualizarConv(c, { bot: "pausado" }, "Bot en pausa en esta conversación."); } }, ["Pausar bot"]));
         box.appendChild(el("div", { class: "rs-det-cab" }, [
@@ -426,8 +464,8 @@
         box.appendChild(el("div", { class: "rs-acc" }, acc));
         var hilo = el("div", { class: "rs-hilo" });
         estado.mensajes.forEach(function (m) {
-            hilo.appendChild(el("div", { class: "rs-msj rs-msj-" + (m.de || "cliente") }, [
-                el("span", { class: "rs-msj-quien", text: (m.de === "cliente" ? (c.usuario_nombre || "Cliente") : m.de === "bot" ? "Bot" : (m.autor_nombre || "Equipo")) + " · " + fechaHora(m.fecha) }),
+            hilo.appendChild(el("div", { class: "rs-msj rs-msj-" + (m.de === "cliente_mc" ? "cliente" : (m.de || "cliente")) }, [
+                el("span", { class: "rs-msj-quien", text: (m.de === "cliente" || m.de === "cliente_mc" ? (c.usuario_nombre || "Cliente") : m.de === "bot" ? "Bot" : (m.autor_nombre || "Equipo")) + " · " + fechaHora(m.fecha) }),
                 el("span", { class: "rs-msj-txt", text: m.texto || "" }),
                 m.estado_envio === "pendiente" ? el("span", { class: "lg-muted", text: "Enviando…" }) : null,
                 m.estado_envio === "error" ? el("span", { class: "rs-msj-error", text: "No se envió: " + (m.error || "error") }) : null
@@ -450,7 +488,7 @@
                 }).catch(function (er) { avisar(textoError(er), "bad"); }).then(function () { enviar.disabled = false; });
         } }, [area, el("div", { class: "rs-acc" }, [enviar,
             c.sugerencia ? el("button", { type: "button", class: "lg-btn", onclick: function () { area.value = c.sugerencia; area.focus(); } }, ["Usar la sugerencia del bot"]) : null])]);
-        box.appendChild(form);
+        box.appendChild(c.plataforma === "manychat" ? el("p", { class: "rs-nota-det", text: "Esta conversación la atiende ManyChat: respondele desde la bandeja de ManyChat o desde Instagram, y marcala atendida acá." }) : form);
         var nota = el("textarea", { rows: 2, maxlength: 2000, placeholder: "Nota interna para el equipo (el cliente no la ve)" }); nota.value = c.nota || "";
         box.appendChild(el("div", { class: "rs-nota-int" }, [el("label", {}, ["Nota interna", nota]), el("button", { type: "button", class: "lg-btn", onclick: function () { actualizarConv(c, { nota: nota.value.trim() || null }, "Nota guardada."); } }, ["Guardar nota"])]));
     }
