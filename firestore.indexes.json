@@ -1,0 +1,7 @@
+{
+  "indexes": [
+    { "collectionGroup": "rs_conversacion", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "pais", "order": "ASCENDING" }, { "fieldPath": "fecha_ultimo", "order": "DESCENDING" }] },
+    { "collectionGroup": "rs_comentario", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "pais", "order": "ASCENDING" }, { "fieldPath": "fecha_on", "order": "DESCENDING" }] }
+  ],
+  "fieldOverrides": []
+}

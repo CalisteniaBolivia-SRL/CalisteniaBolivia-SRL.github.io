@@ -23,6 +23,8 @@ Sigue, en orden de impacto:
 7. ✓ (datos) **Convenios corporativos tipo TotalPass**: el tablero muestra ventas, renovación y empresas que más compran. Falta: el reporte de convenios ya existe; armar la oferta para empresas y medir
    check-ins por convenio.
 
+- Redes por país (29/11): pestaña «Instagram y WhatsApp» con accesos y recorrido; reglas por país (marketingDe) e índices pais+fecha en rs_conversacion y rs_comentario. Publicar reglas e índices ANTES de las pantallas.
+
 ## Camino a la meta (Comercial y Marketing, 29/11/2026)
 - ✓ `meta.html`: meta del mes, ritmo, plan de ataque por palancas, día flojo y meta por sede. Bolivia y Paraguay.
 - Falta: publicar la regla `com_meta` (necesita código de Google) para que Dirección/Administración guarden la meta; mientras tanto usa el punto de equilibrio.

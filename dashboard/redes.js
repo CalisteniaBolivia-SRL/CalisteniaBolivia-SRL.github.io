@@ -45,7 +45,8 @@
     try { estado.pestana = localStorage.getItem("rs_pestana") || "conversaciones"; } catch (e) {}
     /* Desde el portal de un país (Capital Corp → Calistenia Company → país) se abre filtrado por ese país. */
     var mPais = /[?&]pais=(bolivia|paraguay)\b/.exec(location.search);
-    if (mPais) estado.pais = mPais[1];
+    /* Cada país tiene su propio módulo de redes: se abre siempre con un país y solo muestra lo de ese país. */
+    estado.pais = mPais ? mPais[1] : (window.CM_PAIS === "paraguay" ? "paraguay" : "bolivia");
     /* Vuelta desde Instagram (conexión directa): se muestra el resultado en Configuración. */
     var mIg = /[?&]ig=(ok|error|sin_avisos|sin_ig)\b/.exec(location.search);
     if (mIg) {
@@ -59,7 +60,7 @@
     }
 
     /* ---------- pestañas ---------- */
-    var PESTANAS = [["conversaciones", "Conversaciones"], ["aprobar", "Comentarios por aprobar"], ["tiktok", "TikTok"], ["historial", "Historial de comentarios"], ["config", "Configuración"]];
+    var PESTANAS = [["canales", "Instagram y WhatsApp"], ["conversaciones", "Conversaciones"], ["aprobar", "Comentarios por aprobar"], ["tiktok", "TikTok"], ["historial", "Historial de comentarios"], ["config", "Configuración"]];
     function pintarPestanas() {
         var nav = $("#rs-tabs"); nav.textContent = "";
         PESTANAS.forEach(function (p) {
@@ -69,10 +70,7 @@
                 onclick: function () { estado.pestana = p[0]; try { localStorage.setItem("rs_pestana", p[0]); } catch (e) {} pintar(); } }, [p[1] + (n ? " (" + n + ")" : "")]));
         });
     }
-    function filtroPais() {
-        return el("label", {}, ["País", el("select", { onchange: function (e) { estado.pais = e.target.value; pintar(); } },
-            [["", "Todos"], ["bolivia", "Bolivia"], ["paraguay", "Paraguay"]].map(function (o) { return el("option", { value: o[0], selected: estado.pais === o[0] }, [o[1]]); }))]);
-    }
+    function filtroPais() { return null; }
     var delPais = function (c) { return !estado.pais || c.pais === estado.pais; };
 
     /* ---------- acciones sobre un comentario ---------- */
@@ -122,7 +120,7 @@
         cont.appendChild(el("div", { class: "rs-lista" }, l.map(tarjeta)));
     }
     function vistaTikTok(cont) {
-        var pais = el("select", {}, [el("option", { value: "bolivia" }, ["Bolivia"]), el("option", { value: "paraguay" }, ["Paraguay"])]);
+        var pais = el("select", { hidden: "hidden" }, [el("option", { value: "bolivia" }, ["Bolivia"]), el("option", { value: "paraguay" }, ["Paraguay"])]);
         if (estado.pais) pais.value = estado.pais;
         var autor = el("input", { type: "text", maxlength: 80, placeholder: "@usuario" });
         var texto = el("textarea", { rows: 3, maxlength: 4000, required: true, placeholder: "Pega aquí el comentario" });
@@ -182,7 +180,7 @@
             if (!(n >= 1 && n <= 300)) { avisar("El máximo por hora va de 1 a 300.", "warn"); return; }
             btn.disabled = true;
             var d = { auto_activo: auto.checked, max_por_hora: n, whatsapp: wa.value.trim() || null, datos: datos.value.trim() || null, tono_extra: tono.value.trim() || null, fecha_mod: ahora(), mod_por: yo() };
-            db().collection("rs_config").doc(p).set(d).then(function () { estado.config[p] = d; avisar("Guardado: " + PAISES[p] + "."); })
+            db().collection("rs_config").doc(p).set(d, { merge: true }).then(function () { estado.config[p] = Object.assign({}, estado.config[p], d); avisar("Guardado: " + PAISES[p] + "."); })
                 .catch(function (er) { avisar(textoError(er), "bad"); }).then(function () { btn.disabled = false; });
         } }, [el("h3", { class: "lg-h3", text: PAISES[p] }),
             el("label", { class: "rs-check" }, [auto, " Responder solos comentarios y mensajes directos (lo delicado siempre espera a una persona)"]),
@@ -193,7 +191,7 @@
     function formCuenta() {
         var id = el("input", { type: "text", inputmode: "numeric", maxlength: 25, required: true, placeholder: "Id de la página o de la cuenta de Instagram" });
         var red = el("select", {}, [el("option", { value: "facebook" }, ["Facebook (página)"]), el("option", { value: "instagram" }, ["Instagram (cuenta profesional)"])]);
-        var pais = el("select", {}, [el("option", { value: "bolivia" }, ["Bolivia"]), el("option", { value: "paraguay" }, ["Paraguay"])]);
+        var pais = el("select", { hidden: "hidden" }, [el("option", { value: "bolivia" }, ["Bolivia"]), el("option", { value: "paraguay" }, ["Paraguay"])]);
         var nombre = el("input", { type: "text", maxlength: 120, placeholder: "Calistenia Bolivia" });
         var token = el("input", { type: "password", maxlength: 1000, autocomplete: "off", placeholder: "Token de la página (no se vuelve a mostrar)" });
         var btn = el("button", { type: "submit", class: "lg-primario" }, ["Guardar cuenta"]);
@@ -215,10 +213,9 @@
             el("div", { class: "rs-fila" }, [el("label", {}, ["Nombre", nombre]), el("label", {}, ["Token", token])]), el("div", {}, [btn])]);
     }
     function vistaConfig(cont) {
-        cont.appendChild(seccionManychat());
         cont.appendChild(seccionInstagram());
         cont.appendChild(el("details", { class: "rs-form" }, [el("summary", { text: "Facebook (necesita la página y su portafolio comercial)" }), seccionConectar()]));
-        cont.appendChild(el("div", { class: "rs-grid" }, [formConfig("bolivia"), formConfig("paraguay")]));
+        cont.appendChild(formConfig(estado.pais));
         var tb = el("tbody");
         if (!estado.cuentas.length) tb.appendChild(el("tr", {}, [el("td", { colspan: 5, class: "lg-vacio", text: "Sin cuentas conectadas." })]));
         estado.cuentas.forEach(function (c) {
@@ -237,11 +234,71 @@
         cont.appendChild(el("details", { class: "rs-form" }, [el("summary", { text: "Avanzado: cargar una cuenta a mano con su token" }), formCuenta()]));
     }
 
+    /* ---------- Instagram y WhatsApp del país: accesos directos, el recorrido de cada cliente y la conexión con ManyChat ---------- */
+    function vistaCanales(cont) {
+        var p = estado.pais, c = estado.config[p] || {}, PN = PAISES[p];
+        var mc = String(c.manychat_id || "").trim().replace(/^https?:\/\/app\.manychat\.com\//, "").replace(/\/.*$/, "");
+        var mcBase = mc ? "https://app.manychat.com/" + encodeURIComponent(mc) : "https://app.manychat.com";
+        var num = String(c.whatsapp || "").replace(/\D/g, ""), ig = String(c.instagram || "").trim().replace(/^@/, ""), tk = String(c.tiktok || "").trim().replace(/^@/, "");
+        var waLink = num ? "https://wa.me/" + num + "?text=" + encodeURIComponent("Hola, quiero información de Calistenia Company") : "";
+        var ir = function (txt, href) { return href ? el("a", { class: "lg-btn rs-ir", href: href, target: "_blank", rel: "noopener" }, [txt + " ↗"]) : el("span", { class: "rs-ir is-falta", text: txt + ": falta el dato abajo" }); };
+        var copiarBtn = function (t, txt) { return el("button", { type: "button", class: "lg-btn", onclick: function () { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { avisar("Copiado."); }, function () { window.prompt("Copiá:", t); }); } }, [txt || "Copiar"]); };
+        var conectadaIG = estado.cuentas.some(function (x) { return x.plataforma === "instagram" && x.pais === p; });
+        var tarjeta = function (titulo, estadoTxt, botones, extra) {
+            return el("section", { class: "rs-canal" }, [el("h3", { class: "lg-h3", text: titulo }), estadoTxt ? el("p", { class: "lg-muted", text: estadoTxt }) : null, el("div", { class: "rs-acc" }, botones)].concat(extra || []));
+        };
+        cont.appendChild(el("p", { class: "lg-muted", text: "Todo lo de " + PN + " en un solo lugar: tocá un botón y se abre lo que hay que configurar o atender. Cada país tiene sus propias cuentas; acá solo se ve " + PN + "." }));
+        /* El recorrido: del mensaje del cliente a la venta. */
+        var pasoLink = function (txt, f) { return el("button", { type: "button", class: "rs-paso-ir", onclick: f }, [txt]); };
+        var irTab = function (t) { return function () { estado.pestana = t; try { localStorage.setItem("rs_pestana", t); } catch (e) {} pintar(); }; };
+        var sufijo = p === "paraguay" ? "?pais=paraguay" : "";
+        cont.appendChild(el("section", { class: "rs-form" }, [el("h3", { class: "lg-h3", text: "El recorrido de cada cliente" }),
+            el("ol", { class: "rs-lazo" }, [
+                el("li", {}, [el("b", { text: "Escribe" }), el("span", { text: "por Instagram o WhatsApp" + (num ? " (+" + num + ")" : "") })]),
+                el("li", {}, [el("b", { text: "ManyChat responde" }), el("span", { text: "con los datos de la marca" }), pasoLink("Editar los datos", irTab("config"))]),
+                el("li", {}, [el("b", { text: "Quiere inscribirse" }), el("span", { text: "deja su teléfono" }), el("a", { class: "rs-paso-ir", href: "referidos-ventas.html" + sufijo }, ["Referidos nuevos"])]),
+                el("li", {}, [el("b", { text: "ATC llama y vende" }), el("span", { text: "en el momento" }), el("a", { class: "rs-paso-ir", href: "comercial.html?vista=jefe" + (sufijo ? "&pais=paraguay" : "") }, ["Jefe de ATC"])]),
+                el("li", {}, [el("b", { text: "Si es delicado" }), el("span", { text: "salud, cobros, reclamos" }), pasoLink("Por atender", irTab("conversaciones"))])
+            ])]));
+        var qrBox = el("div", { class: "rs-qr" });
+        if (waLink && window.qrcode) { var q = qrcode(0, "M"); q.addData(waLink); q.make(); qrBox.innerHTML = q.createSvgTag({ cellSize: 3, margin: 2, scalable: true }); }
+        cont.appendChild(el("div", { class: "rs-canales" }, [
+            tarjeta("WhatsApp " + PN, num ? "Número de atención: +" + num : "Cargá el número de atención abajo.", [
+                ir("Probar el chat", waLink), ir("WhatsApp Web", "https://web.whatsapp.com/"), ir("Administrador de WhatsApp (Meta)", "https://business.facebook.com/wa/manage/home/"),
+                ir("WhatsApp en ManyChat", mcBase + (mc ? "/settings" : ""))
+            ], waLink ? [el("p", { class: "lg-muted", text: "Link para compartir (historias, bio, carteles): abre el chat con un mensaje listo." }), el("div", { class: "rs-acc" }, [el("code", { text: waLink }), copiarBtn(waLink)]), qrBox] : null),
+            tarjeta("Instagram " + PN, (ig ? "@" + ig + " · " : "") + (conectadaIG ? "conectado al centro de mando" : "responde ManyChat (o conectalo con nuestra app en Configuración)"), [
+                ir("Abrir el perfil", ig ? "https://www.instagram.com/" + encodeURIComponent(ig) + "/" : ""), ir("Mensajes de Instagram", "https://www.instagram.com/direct/inbox/"),
+                ir("Bandeja de Meta Business", "https://business.facebook.com/latest/inbox/"), ir("Instagram en ManyChat", mcBase + (mc ? "/settings" : ""))]),
+            tarjeta("ManyChat " + PN, mc ? "Cuenta: " + mc : "Pegá abajo la dirección de la cuenta de ManyChat de " + PN + " para que los botones abran directo.", [
+                ir("Abrir ManyChat", mcBase), ir("Bandeja de chats", mc ? mcBase + "/chat" : ""), ir("Automatizaciones", mc ? mcBase + "/cms" : ""), ir("Configuración", mc ? mcBase + "/settings" : "")]),
+            tarjeta("Facebook y TikTok " + PN, null, [ir("Página de Facebook", c.facebook || ""), ir("Meta Business Suite", "https://business.facebook.com/"),
+                ir("TikTok", tk ? "https://www.tiktok.com/@" + encodeURIComponent(tk) : ""), ir("TikTok Studio", "https://www.tiktok.com/tiktokstudio")])
+        ]));
+        /* Datos de las cuentas del país (solo los usa esta pantalla para armar los botones; el WhatsApp también lo usa el bot). */
+        var campo = function (k, ph, max) { var i = el("input", { type: "text", maxlength: max || 120, value: c[k] || "", placeholder: ph }); return i; };
+        var fWa = campo("whatsapp", p === "paraguay" ? "+595 9…" : "+591 7…", 40), fIg = campo("instagram", "@usuario"), fFb = campo("facebook", "https://www.facebook.com/…", 200),
+            fTk = campo("tiktok", "@usuario"), fMc = campo("manychat_id", "app.manychat.com/fb123456 → fb123456", 200);
+        var bG = el("button", { type: "submit", class: "lg-primario" }, ["Guardar cuentas de " + PN]);
+        cont.appendChild(el("form", { class: "rs-form", onsubmit: function (e) {
+            e.preventDefault(); bG.disabled = true;
+            var limpio = function (i) { return i.value.trim() || null; };
+            var d = { whatsapp: limpio(fWa), instagram: limpio(fIg), facebook: limpio(fFb), tiktok: limpio(fTk), manychat_id: limpio(fMc), fecha_mod: ahora(), mod_por: yo() };
+            if (d.facebook && !/^https:\/\//.test(d.facebook)) { avisar("La página de Facebook va como link (https://…).", "warn"); bG.disabled = false; return; }
+            db().collection("rs_config").doc(p).set(d, { merge: true }).then(function () { estado.config[p] = Object.assign({}, estado.config[p], d); avisar("Cuentas de " + PN + " guardadas."); pintar(); })
+                .catch(function (er) { avisar(textoError(er), "bad"); bG.disabled = false; });
+        } }, [el("h3", { class: "lg-h3", text: "Cuentas de " + PN }),
+            el("div", { class: "rs-fila" }, [el("label", {}, ["WhatsApp de atención", fWa]), el("label", {}, ["Instagram", fIg]), el("label", {}, ["TikTok", fTk])]),
+            el("div", { class: "rs-fila" }, [el("label", {}, ["Página de Facebook (link)", fFb]), el("label", {}, ["Cuenta de ManyChat (la dirección o el código fb…)", fMc])]),
+            el("div", {}, [bG])]));
+        cont.appendChild(seccionManychat());
+    }
+
     /* ---------- ManyChat (un ManyChat por país): clave y enlaces para sus «Solicitudes externas» ---------- */
     var PUENTE_MC = window.CM_MC_PUENTE || ("https://southamerica-east1-" + ((window.CM_FIREBASE_CONFIG && window.CM_FIREBASE_CONFIG.projectId) || "centro-de-comando-a57cf") + ".cloudfunctions.net/manychat");
     function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
     function seccionManychat() {
-        var cajas = ["bolivia", "paraguay"].map(function (p) {
+        var cajas = [estado.pais].map(function (p) {
             var res = el("div", { class: "lg-muted", "aria-live": "polite" });
             var btn = el("button", { type: "button", class: "lg-btn" }, ["Generar clave nueva"]);
             db().collection("mc_clave").doc(p).get().then(function (d) {
@@ -284,9 +341,9 @@
                 el("p", { class: "lg-muted", text: "En cada «Solicitud externa» de ManyChat: el enlace, el encabezado X-Clave con la clave de " + PAISES[p] + " y el cuerpo. Lo que está entre llaves se reemplaza por el campo de ManyChat (nombre, teléfono, usuario, último mensaje)." }),
                 canal("Instagram", true), canal("WhatsApp", false)]);
         });
-        return el("details", { class: "rs-form", open: "open" }, [el("summary", { text: "ManyChat: Instagram y WhatsApp (un ManyChat por país)" }),
+        return el("details", { class: "rs-form", open: "open" }, [el("summary", { text: "Conectar ManyChat con el centro de mando (" + PAISES[estado.pais] + ")" }),
             el("p", { class: "lg-muted", text: "Si Instagram o WhatsApp los atiende ManyChat, este centro de mando le da los datos de la marca (el texto de «Lo que la marca puede decir»), recibe a los interesados en «Referidos nuevos» para que ATC los llame, y los casos delicados quedan «Por atender» en Conversaciones. Cada país tiene su clave: nunca se mezclan." }),
-            el("div", { class: "rs-grid" }, cajas)]);
+            el("div", {}, cajas)]);
     }
 
     /* ---------- Conectar con Facebook (páginas e Instagram) ---------- */
@@ -303,7 +360,7 @@
     /* ---------- Conectar Instagram directo (sin página de Facebook ni portafolio) ---------- */
     var PUENTE_IG = window.CM_IG_PUENTE || ("https://southamerica-east1-" + ((window.CM_FIREBASE_CONFIG && window.CM_FIREBASE_CONFIG.projectId) || "centro-de-comando-a57cf") + ".cloudfunctions.net/igConectar");
     function seccionInstagram() {
-        var pais = el("select", {}, [el("option", { value: "bolivia" }, ["Bolivia"]), el("option", { value: "paraguay" }, ["Paraguay"])]);
+        var pais = el("select", { hidden: "hidden" }, [el("option", { value: "bolivia" }, ["Bolivia"]), el("option", { value: "paraguay" }, ["Paraguay"])]);
         if (estado.pais) pais.value = estado.pais;
         var res = el("p", { class: "lg-muted", "aria-live": "polite" });
         var btn = el("button", { type: "button", class: "rs-ig" }, ["Conectar Instagram"]);
@@ -333,7 +390,7 @@
         return el("section", { class: "rs-form rs-conectar is-ig" }, [
             el("h3", { class: "lg-h3", text: "Conectar Instagram" }),
             el("p", { class: "lg-muted", text: "Tocá el botón, entrá con el usuario de Facebook que administra la página vinculada al Instagram de la empresa y aceptá los permisos (elegí la página y su Instagram). Desde ese momento se responden solos los comentarios y mensajes directos. No hace falta portafolio comercial." }),
-            el("div", { class: "rs-fila" }, [el("label", {}, ["País de esta cuenta", pais]), el("div", { class: "rs-fb-wrap" }, [btn])]),
+            el("div", { class: "rs-fila" }, [pais, el("div", { class: "rs-fb-wrap" }, [btn])]),
             res,
             el("div", { class: "rs-fila" }, [el("p", { class: "lg-muted", text: "Una sola vez (o si Meta deja de avisar): registra en Meta la dirección donde llegan los comentarios y mensajes." }), el("div", { class: "rs-fb-wrap" }, [btnAv])]),
             resAv,
@@ -342,7 +399,7 @@
     }
     function seccionConectar() {
         var appId = estado.meta.app_id || "";
-        var pais = el("select", {}, [el("option", { value: "bolivia" }, ["Bolivia"]), el("option", { value: "paraguay" }, ["Paraguay"])]);
+        var pais = el("select", { hidden: "hidden" }, [el("option", { value: "bolivia" }, ["Bolivia"]), el("option", { value: "paraguay" }, ["Paraguay"])]);
         if (estado.pais) pais.value = estado.pais;
         var res = el("p", { class: "lg-muted", "aria-live": "polite" });
         var btn = el("button", { type: "button", class: "rs-fb", disabled: !appId }, ["Conectar con Facebook"]);
@@ -378,7 +435,7 @@
         return el("section", { class: "rs-form rs-conectar" }, [
             el("h3", { class: "lg-h3", text: "Conectar Facebook e Instagram" }),
             el("p", { class: "lg-muted", text: "Entra con el usuario de Facebook que administra las páginas. Se conectan las páginas que elijas y sus cuentas de Instagram profesionales: desde ese momento se responden solos los comentarios y los mensajes directos." }),
-            el("div", { class: "rs-fila" }, [el("label", {}, ["País de estas cuentas", pais]), el("div", { class: "rs-fb-wrap" }, [btn])]),
+            el("div", { class: "rs-fila" }, [pais, el("div", { class: "rs-fb-wrap" }, [btn])]),
             res,
             el("details", {}, [el("summary", { text: appId ? "App de Meta: " + appId : "Falta la app de Meta (una sola vez)" }),
                 el("p", { class: "lg-muted", text: "En developers.facebook.com crea una app de tipo «Empresa», agrega «Inicio de sesión con Facebook para empresas», «Messenger», «Instagram» y «Webhooks», y pon aquí su id. Los pasos completos están en el documento del módulo." }),
@@ -511,35 +568,35 @@
     function pintar() {
         pintarPestanas();
         var cont = $("#rs-contenido"); cont.textContent = "";
-        ({ conversaciones: vistaConversaciones, aprobar: vistaAprobar, tiktok: vistaTikTok, historial: vistaHistorial, config: vistaConfig }[estado.pestana] || vistaConversaciones)(cont);
+        ({ canales: vistaCanales, conversaciones: vistaConversaciones, aprobar: vistaAprobar, tiktok: vistaTikTok, historial: vistaHistorial, config: vistaConfig }[estado.pestana] || vistaConversaciones)(cont);
     }
 
     /* ---------- datos ---------- */
     function cargarCuentas() {
-        return CMFB.util.docs(db().collection("rs_cuenta")).then(function (l) { estado.cuentas = l; if (estado.pestana === "config") pintar(); });
+        return CMFB.util.docs(db().collection("rs_cuenta").where("pais", "==", estado.pais)).then(function (l) { estado.cuentas = l; if (estado.pestana === "config") pintar(); });
     }
     function escuchar() {
         estado.escuchas.forEach(function (f) { f(); }); estado.escuchas = [];
         var falla = function (e) { mensaje($("#rs-estado"), "bad", textoError(e)); };
-        estado.escuchas.push(db().collection("rs_comentario").where("estado", "in", ["pendiente", "error", "borrador", "nuevo", "generando", "regenerar", "aprobado"])
+        estado.escuchas.push(db().collection("rs_comentario").where("pais", "==", estado.pais).where("estado", "in", ["pendiente", "error", "borrador", "nuevo", "generando", "regenerar", "aprobado"])
             .onSnapshot(function (s) {
                 estado.comentarios = s.docs.map(function (d) { return Object.assign({ key: d.id }, d.data()); });
                 mensaje($("#rs-estado"), "", ""); if (estado.pestana === "aprobar" || estado.pestana === "tiktok") pintar(); else pintarPestanas();
             }, falla));
-        estado.escuchas.push(db().collection("rs_conversacion").orderBy("fecha_ultimo", "desc").limit(300).onSnapshot(function (s) {
+        estado.escuchas.push(db().collection("rs_conversacion").where("pais", "==", estado.pais).orderBy("fecha_ultimo", "desc").limit(300).onSnapshot(function (s) {
             estado.convs = s.docs.map(function (d) { return Object.assign({ key: d.id }, d.data()); });
             /* No se repinta mientras alguien escribe una respuesta o una nota (para no borrarle el texto). */
             var escribiendo = document.activeElement && /TEXTAREA|INPUT/.test(document.activeElement.tagName) && raiz.contains(document.activeElement);
             if (estado.pestana === "conversaciones" && !escribiendo) pintar(); else pintarPestanas();
         }, falla));
-        estado.escuchas.push(db().collection("rs_comentario").orderBy("fecha_on", "desc").limit(200)
+        estado.escuchas.push(db().collection("rs_comentario").where("pais", "==", estado.pais).orderBy("fecha_on", "desc").limit(200)
             .onSnapshot(function (s) { estado.historial = s.docs.map(function (d) { return Object.assign({ key: d.id }, d.data()); }); if (estado.pestana === "historial") pintar(); }, falla));
     }
     function cargar() {
         mensaje($("#rs-estado"), "", "Cargando…");
         return CMFB.listo.then(function () {
-            if (!CMFB.tieneRol("marketing")) throw new Error("Para usar este tablero, sal del centro de mando y vuelve a ingresar con un usuario del ERP que tenga el permiso «marketing».");
-            return Promise.all(["bolivia", "paraguay", "meta"].map(function (p) { return db().collection("rs_config").doc(p).get().then(function (d) { if (p === "meta") estado.meta = d.exists ? d.data() : {}; else estado.config[p] = d.exists ? d.data() : {}; }); })).then(cargarCuentas);
+            if (!CMFB.tieneRolPais("marketing")) throw new Error("Para usar este tablero, sal del centro de mando y vuelve a ingresar con un usuario del ERP que tenga el permiso «marketing».");
+            return Promise.all([estado.pais, "meta"].map(function (p) { return db().collection("rs_config").doc(p).get().then(function (d) { if (p === "meta") estado.meta = d.exists ? d.data() : {}; else estado.config[p] = d.exists ? d.data() : {}; }); })).then(cargarCuentas);
         }).then(function () { pintar(); escuchar(); if (estado.igAviso) { var a = estado.igAviso; estado.igAviso = null; mensaje($("#rs-aviso"), a[0], a[1]); } }).catch(function (e) { mensaje($("#rs-estado"), "bad", textoError(e)); });
     }
     $("#rs-actualizar").addEventListener("click", cargar);
