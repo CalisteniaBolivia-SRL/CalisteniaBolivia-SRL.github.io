@@ -266,11 +266,11 @@
             return el("div", { class: "rs-form" }, [el("h3", { class: "lg-h3", text: "ManyChat " + PAISES[p] }), res, el("div", {}, [btn]),
                 el("ul", { class: "lg-muted" }, [
                     el("li", {}, ["Datos de la marca (GET): ", el("code", { text: url("datos") })]),
-                    el("li", {}, ["Interesado → Referidos nuevos (POST, nombre, telefono, usuario, mensaje): ", el("code", { text: url("interesado") })]),
-                    el("li", {}, ["Caso para una persona → Por atender (POST, usuario, nombre, mensaje, tema): ", el("code", { text: url("atender") })])])]);
+                    el("li", {}, ["Interesado → Referidos nuevos (POST, nombre, telefono, usuario, mensaje, canal): ", el("code", { text: url("interesado") })]),
+                    el("li", {}, ["Caso para una persona → Por atender (POST, usuario, nombre, mensaje, tema, canal): ", el("code", { text: url("atender") })])])]);
         });
         return el("details", { class: "rs-form" }, [el("summary", { text: "ManyChat (un ManyChat por país)" }),
-            el("p", { class: "lg-muted", text: "Si un Instagram lo atiende ManyChat, este centro de mando le da los datos de la marca (el mismo texto de arriba), recibe a los interesados en «Referidos nuevos» para que ATC los llame, y los casos delicados quedan «Por atender» en Conversaciones. Cada país tiene su clave: nunca se mezclan." }),
+            el("p", { class: "lg-muted", text: "Si un Instagram lo atiende ManyChat, este centro de mando le da los datos de la marca (el mismo texto de arriba), recibe a los interesados en «Referidos nuevos» para que ATC los llame, y los casos delicados quedan «Por atender» en Conversaciones. Sirve para Instagram y para WhatsApp: en cada pedido ManyChat manda «canal» (instagram o whatsapp; en WhatsApp el usuario es el número). Cada país tiene su clave: nunca se mezclan." }),
             el("div", { class: "rs-grid" }, cajas)]);
     }
 
@@ -456,7 +456,7 @@
             ? el("button", { type: "button", class: "lg-btn", onclick: function () { actualizarConv(c, { bot: "activo", estado_atencion: "bot", asignado_a: null, asignado_nombre: null }, "El bot vuelve a responder esta conversación."); } }, ["Devolver al bot"])
             : el("button", { type: "button", class: "lg-btn", onclick: function () { actualizarConv(c, { bot: "pausado" }, "Bot en pausa en esta conversación."); } }, ["Pausar bot"]));
         box.appendChild(el("div", { class: "rs-det-cab" }, [
-            el("div", {}, [el("h3", { class: "lg-h3", text: c.usuario_nombre || "Cliente" }), el("p", { class: "lg-muted", text: [RED_DM[c.plataforma], c.cuenta_nombre, PAISES[c.pais]].filter(Boolean).join(" · ") })]),
+            el("div", {}, [el("h3", { class: "lg-h3", text: c.usuario_nombre || "Cliente" }), el("p", { class: "lg-muted", text: [c.plataforma === "manychat" ? ({ whatsapp: "WhatsApp", facebook: "Messenger" }[c.canal] || "Instagram") + " (ManyChat)" : RED_DM[c.plataforma], c.cuenta_nombre, PAISES[c.pais]].filter(Boolean).join(" · ") })]),
             el("label", {}, ["Tema", temaSel])
         ]));
         box.appendChild(el("div", { class: "rs-cab" }, [chip(TONO_AT[c.estado_atencion] || "muted", ATENCION[c.estado_atencion] || ""), c.asignado_nombre ? el("span", { class: "lg-muted", text: "Asignada a " + c.asignado_nombre }) : null, el("span", { class: "lg-muted", text: c.bot === "pausado" ? "Bot en pausa" : "Bot activo" })]));
@@ -488,7 +488,7 @@
                 }).catch(function (er) { avisar(textoError(er), "bad"); }).then(function () { enviar.disabled = false; });
         } }, [area, el("div", { class: "rs-acc" }, [enviar,
             c.sugerencia ? el("button", { type: "button", class: "lg-btn", onclick: function () { area.value = c.sugerencia; area.focus(); } }, ["Usar la sugerencia del bot"]) : null])]);
-        box.appendChild(c.plataforma === "manychat" ? el("p", { class: "rs-nota-det", text: "Esta conversación la atiende ManyChat: respondele desde la bandeja de ManyChat o desde Instagram, y marcala atendida acá." }) : form);
+        box.appendChild(c.plataforma === "manychat" ? el("p", { class: "rs-nota-det", text: "Esta conversación la atiende ManyChat: respondele desde la bandeja de ManyChat o desde " + (c.canal === "whatsapp" ? "WhatsApp Business" : c.canal === "facebook" ? "Messenger" : "Instagram") + ", y marcala atendida acá." }) : form);
         var nota = el("textarea", { rows: 2, maxlength: 2000, placeholder: "Nota interna para el equipo (el cliente no la ve)" }); nota.value = c.nota || "";
         box.appendChild(el("div", { class: "rs-nota-int" }, [el("label", {}, ["Nota interna", nota]), el("button", { type: "button", class: "lg-btn", onclick: function () { actualizarConv(c, { nota: nota.value.trim() || null }, "Nota guardada."); } }, ["Guardar nota"])]));
     }
