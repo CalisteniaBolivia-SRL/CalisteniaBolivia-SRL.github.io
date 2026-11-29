@@ -70,11 +70,6 @@ service cloud.firestore {
       allow update: if (permisoPY('marketing') || permisoPY('direccion')) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'publicado_por', 'fecha_pub']);
     }
 
-    // ---------- App de clientes: contenido público (rutinas de «Entrenar»); lo publican Marketing y Dirección ----------
-    match /app_contenido/{d} {
-      allow read: if true;
-      allow write: if (permiso('marketing') || permiso('direccion')) && texto('json', 200000);
-    }
 
     // ---------- Franquicias (franquicias.html): Dirección y Administración; cada inversionista ve solo la suya ----------
     match /fr_franquicia/{id} {
