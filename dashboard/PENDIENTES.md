@@ -23,6 +23,10 @@ Sigue, en orden de impacto:
 7. ✓ (datos) **Convenios corporativos tipo TotalPass**: el tablero muestra ventas, renovación y empresas que más compran. Falta: el reporte de convenios ya existe; armar la oferta para empresas y medir
    check-ins por convenio.
 
+## Camino a la meta (Comercial y Marketing, 29/11/2026)
+- ✓ `meta.html`: meta del mes, ritmo, plan de ataque por palancas, día flojo y meta por sede. Bolivia y Paraguay.
+- Falta: publicar la regla `com_meta` (necesita código de Google) para que Dirección/Administración guarden la meta; mientras tanto usa el punto de equilibrio.
+
 ## Cámaras de las sucursales (en curso)
 Decidido: **opción A** (acceso directo a cada grabador Dahua desde la oficina, sin P2P).
 

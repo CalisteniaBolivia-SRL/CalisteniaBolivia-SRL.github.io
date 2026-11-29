@@ -99,6 +99,15 @@ service cloud.firestore {
       allow write: if permisoPY('direccion') || permisoPY('administracion') || permisoPY('contabilidad');
     }
 
+    // ---------- Camino a la meta (meta.html): meta de ingresos del mes y supuestos, uno por país ----------
+    match /com_meta/{pais} {
+      allow read: if (pais == 'bolivia' && (permiso('marketing') || permiso('direccion') || permiso('administracion') || permiso('supervision') || permiso('jefe_atc')))
+        || (pais == 'paraguay' && (permisoPY('marketing') || permisoPY('direccion') || permisoPY('administracion') || permisoPY('supervision') || permisoPY('jefe_atc')));
+      allow write: if ((pais == 'bolivia' && (permiso('direccion') || permiso('administracion')))
+        || (pais == 'paraguay' && (permisoPY('direccion') || permisoPY('administracion'))))
+        && request.resource.data.meta is number && request.resource.data.meta > 0 && request.resource.data.keys().hasOnly(['meta', 'sup', 'por', 'fecha']);
+    }
+
     // ---------- Hoja de ruta de supervisores (ruta.html) ----------
     // Ven la ruta Supervisión, Dirección y Administración. Cada supervisor se anota solo (su propia ficha) y registra
     // sus visitas; arman la ruta y configuran Supervisión y Dirección.
