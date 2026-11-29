@@ -215,10 +215,10 @@
             el("div", { class: "rs-fila" }, [el("label", {}, ["Nombre", nombre]), el("label", {}, ["Token", token])]), el("div", {}, [btn])]);
     }
     function vistaConfig(cont) {
+        cont.appendChild(seccionManychat());
         cont.appendChild(seccionInstagram());
         cont.appendChild(el("details", { class: "rs-form" }, [el("summary", { text: "Facebook (necesita la página y su portafolio comercial)" }), seccionConectar()]));
         cont.appendChild(el("div", { class: "rs-grid" }, [formConfig("bolivia"), formConfig("paraguay")]));
-        cont.appendChild(seccionManychat());
         var tb = el("tbody");
         if (!estado.cuentas.length) tb.appendChild(el("tr", {}, [el("td", { colspan: 5, class: "lg-vacio", text: "Sin cuentas conectadas." })]));
         estado.cuentas.forEach(function (c) {
@@ -263,14 +263,29 @@
                 }).catch(function (e) { avisar(textoError(e), "bad"); }).then(function () { btn.disabled = false; });
             };
             var url = function (acc) { return PUENTE_MC + "?pais=" + p + "&accion=" + acc; };
+            var copiar = function (t) { return el("button", { type: "button", class: "lg-btn", onclick: function () {
+                (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { avisar("Copiado."); }, function () { window.prompt("Copiá:", t); }); } }, ["Copiar"]); };
+            var linea = function (titulo, metodo, acc, cuerpo) {
+                var u = url(acc), c = cuerpo ? JSON.stringify(cuerpo, null, 1) : "";
+                return el("li", {}, [el("b", { text: titulo }), el("br"), metodo + " ", el("code", { text: u }), " ", copiar(u),
+                    cuerpo ? el("div", {}, ["Cuerpo (JSON): ", el("code", { text: c.replace(/\n\s*/g, " ") }), " ", copiar(c)]) : null]);
+            };
+            var canal = function (nombre, ig) {
+                var quien = ig ? "{{usuario de Instagram}}" : "{{teléfono}}";
+                return el("div", {}, [el("h4", { class: "lg-h3", text: nombre }),
+                    ig ? el("p", { class: "lg-muted", text: "En ManyChat: Configuración → Instagram → conectar la cuenta de Instagram del país." })
+                       : el("p", { class: "lg-muted", text: "En ManyChat: Configuración → WhatsApp → conectar el número de atención del país (un número solo puede estar en un proveedor: si está en otro, desconectalo primero). Meta cobra cada conversación aparte." }),
+                    el("ol", { class: "lg-muted" }, [
+                        linea("Datos de la marca (al empezar la conversación)", "GET", "datos", null),
+                        linea("Interesado → Referidos nuevos (cuando deja su teléfono o escribe QUIERO)", "POST", "interesado", { canal: ig ? "instagram" : "whatsapp", nombre: "{{nombre}}", telefono: ig ? "{{teléfono}}" : undefined, usuario: quien, mensaje: "{{último mensaje}}" }),
+                        linea("Caso para una persona → Por atender (salud, cobros, reclamos)", "POST", "atender", { canal: ig ? "instagram" : "whatsapp", nombre: "{{nombre}}", usuario: quien, mensaje: "{{último mensaje}}", tema: "pagos | lesion | reclamo | otro" })])]);
+            };
             return el("div", { class: "rs-form" }, [el("h3", { class: "lg-h3", text: "ManyChat " + PAISES[p] }), res, el("div", {}, [btn]),
-                el("ul", { class: "lg-muted" }, [
-                    el("li", {}, ["Datos de la marca (GET): ", el("code", { text: url("datos") })]),
-                    el("li", {}, ["Interesado → Referidos nuevos (POST, nombre, telefono, usuario, mensaje, canal): ", el("code", { text: url("interesado") })]),
-                    el("li", {}, ["Caso para una persona → Por atender (POST, usuario, nombre, mensaje, tema, canal): ", el("code", { text: url("atender") })])])]);
+                el("p", { class: "lg-muted", text: "En cada «Solicitud externa» de ManyChat: el enlace, el encabezado X-Clave con la clave de " + PAISES[p] + " y el cuerpo. Lo que está entre llaves se reemplaza por el campo de ManyChat (nombre, teléfono, usuario, último mensaje)." }),
+                canal("Instagram", true), canal("WhatsApp", false)]);
         });
-        return el("details", { class: "rs-form" }, [el("summary", { text: "ManyChat (un ManyChat por país)" }),
-            el("p", { class: "lg-muted", text: "Si un Instagram lo atiende ManyChat, este centro de mando le da los datos de la marca (el mismo texto de arriba), recibe a los interesados en «Referidos nuevos» para que ATC los llame, y los casos delicados quedan «Por atender» en Conversaciones. Sirve para Instagram y para WhatsApp: en cada pedido ManyChat manda «canal» (instagram o whatsapp; en WhatsApp el usuario es el número). Cada país tiene su clave: nunca se mezclan." }),
+        return el("details", { class: "rs-form", open: "open" }, [el("summary", { text: "ManyChat: Instagram y WhatsApp (un ManyChat por país)" }),
+            el("p", { class: "lg-muted", text: "Si Instagram o WhatsApp los atiende ManyChat, este centro de mando le da los datos de la marca (el texto de «Lo que la marca puede decir»), recibe a los interesados en «Referidos nuevos» para que ATC los llame, y los casos delicados quedan «Por atender» en Conversaciones. Cada país tiene su clave: nunca se mezclan." }),
             el("div", { class: "rs-grid" }, cajas)]);
     }
 
