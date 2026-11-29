@@ -1,5 +1,6 @@
 /* =====================================================================================================
    ManyChat ↔ centro de mando (Bolivia y Paraguay; cada país tiene su propia cuenta de ManyChat).
+   Canales: Instagram y WhatsApp (y Messenger): cada pedido dice su canal en el cuerpo, «canal»: "instagram" | "whatsapp".
    ManyChat llama a esta función con «Solicitud externa» (External Request), con la clave del país en el
    encabezado X-Clave (la genera Dirección en Redes → Configuración → ManyChat; acá solo se guarda su huella).
 
@@ -32,6 +33,9 @@ const ahora = () => new Date().toISOString();
 const huella = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
 function txt(v, max) { return String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max); }
 function tel(v) { const t = String(v || "").replace(/[^\d+]/g, "").slice(0, 20); return t.replace(/\D/g, "").length >= 6 ? t : ""; }
+/* Canal de ManyChat: Instagram (por defecto) o WhatsApp (en WhatsApp el usuario es el número). */
+const CANALES = { instagram: { nombre: "Instagram", cod: "IG" }, whatsapp: { nombre: "WhatsApp", cod: "WA" }, facebook: { nombre: "Messenger", cod: "FB" } };
+function canalDe(v) { const c = String(v || "").toLowerCase().trim(); return CANALES[c] ? c : c === "wa" ? "whatsapp" : c === "fb" || c === "messenger" ? "facebook" : "instagram"; }
 function idUsuario(v) { return String(v || "").toLowerCase().replace(/[^a-z0-9._]/g, "").slice(0, 60); }
 
 async function claveValida(db, pais, clave) {
@@ -56,24 +60,27 @@ async function datos(db, pais) {
     return { pais, texto: txt(c.datos, 12000), whatsapp: txt(c.whatsapp, 40), tono: txt(c.tono_extra, 2000), actualizado: c.fecha_mod || null };
 }
 async function interesado(db, pais, b) {
-    const nombre = txt(b.nombre, 80) || (b.usuario ? "@" + idUsuario(b.usuario) : ""), telefono = tel(b.telefono);
+    const canal = canalDe(b.canal), wa = canal === "whatsapp";
+    const telefono = tel(b.telefono) || (wa ? tel(b.usuario) : "");
+    const nombre = txt(b.nombre, 80) || (!wa && b.usuario ? "@" + idUsuario(b.usuario) : "") || (wa && telefono ? "WhatsApp " + telefono : "");
     if (nombre.length < 3) return { error: "Falta el nombre.", status: 400 };
     if (!telefono) return { error: "Falta un teléfono válido.", status: 400 };
-    const ref = await db.collection(PAISES[pais].pre + "ref_inscripcion").add({ codigo: "IG", ci: "", telefono, nombre, fecha_on: ahora(), estado: "nueva",
-        origen: "manychat", usuario_ig: idUsuario(b.usuario) || null, mensaje: txt(b.mensaje, 500) || null });
+    const ref = await db.collection(PAISES[pais].pre + "ref_inscripcion").add({ codigo: CANALES[canal].cod, ci: "", telefono, nombre, fecha_on: ahora(), estado: "nueva",
+        origen: "manychat", canal, usuario_ig: canal === "instagram" ? (idUsuario(b.usuario) || null) : null, mensaje: txt(b.mensaje, 500) || null });
     return { ok: true, id: ref.id };
 }
 async function atender(db, pais, b) {
-    const usuario = idUsuario(b.usuario), mensaje = txt(b.mensaje, 2000);
-    if (!usuario && !txt(b.nombre, 1)) return { error: "Falta el usuario de Instagram o el nombre.", status: 400 };
+    const canal = canalDe(b.canal), wa = canal === "whatsapp", C = CANALES[canal];
+    const usuario = wa ? tel(b.usuario || b.telefono).replace(/\D/g, "") : idUsuario(b.usuario), mensaje = txt(b.mensaje, 2000);
+    if (!usuario && !txt(b.nombre, 1)) return { error: "Falta el usuario (o el número de WhatsApp) o el nombre.", status: 400 };
     if (!mensaje) return { error: "Falta el mensaje.", status: 400 };
     const tema = temaDe(b.tema);
-    const id = "manychat_" + pais + "_" + (usuario || huella(txt(b.nombre, 80)).slice(0, 16)), f = ahora();
+    const id = "manychat_" + pais + (canal === "instagram" ? "" : "_" + canal) + "_" + (usuario || huella(txt(b.nombre, 80)).slice(0, 16)), f = ahora();
     const refC = db.collection("rs_conversacion").doc(id), c = await refC.get();
     const base = { ultimo_texto: mensaje.slice(0, 200), ultimo_de: "cliente", fecha_ultimo: f, fecha_ultimo_cliente: f, estado_atencion: "por_atender", tema,
-        motivo: "Lo pasó ManyChat: respondele desde la bandeja de ManyChat o de Instagram.", no_leidos: FieldValue.increment(1) };
-    if (!c.exists) await refC.set(Object.assign({ plataforma: "manychat", cuenta: "manychat_" + pais, cuenta_nombre: "ManyChat · Instagram " + PAISES[pais].nombre, pais,
-        cliente_id: usuario || null, usuario_nombre: txt(b.nombre, 120) || (usuario ? "@" + usuario : "Cliente"), temas: [tema], bot: "pausado",
+        motivo: "Lo pasó ManyChat: respondele desde la bandeja de ManyChat o de " + (wa ? "WhatsApp Business" : C.nombre) + ".", no_leidos: FieldValue.increment(1) };
+    if (!c.exists) await refC.set(Object.assign({ plataforma: "manychat", canal, cuenta: "manychat_" + pais + (canal === "instagram" ? "" : "_" + canal), cuenta_nombre: "ManyChat · " + C.nombre + " " + PAISES[pais].nombre, pais,
+        cliente_id: usuario || null, usuario_nombre: txt(b.nombre, 120) || (usuario ? (wa ? "+" + usuario : "@" + usuario) : "Cliente"), telefono: wa ? usuario : null, temas: [tema], bot: "pausado",
         asignado_a: null, asignado_nombre: null, nota: null, fecha_on: f }, base, { no_leidos: 1 }));
     else await refC.update(Object.assign(base, { temas: FieldValue.arrayUnion(tema) }));
     await db.collection("rs_mensaje").add({ conversacion: id, de: "cliente_mc", texto: mensaje, fecha: f });
@@ -83,6 +90,7 @@ async function atender(db, pais, b) {
 async function atenderPedido(db, req) {
     const q = req.query || {}, b = (req.body && typeof req.body === "object") ? req.body : {};
     const pais = String(q.pais || b.pais || "").toLowerCase(), accion = String(q.accion || b.accion || "").toLowerCase();
+    if (!b.canal && q.canal) b.canal = q.canal;
     if (!PAISES[pais]) return { status: 400, cuerpo: { error: "País desconocido (bolivia o paraguay)." } };
     if (!(await claveValida(db, pais, req.get ? req.get("x-clave") : (req.headers || {})["x-clave"]))) return { status: 401, cuerpo: { error: "Clave inválida." } };
     if (accion === "datos") return { status: 200, cuerpo: await datos(db, pais) };
@@ -102,4 +110,4 @@ exports.manychat = onRequest({ region: "southamerica-east1", maxInstances: 3, ti
         res.status(500).json({ error: "Error interno." });
     }
 });
-exports._internos = { atenderPedido, huella, tel, idUsuario };
+exports._internos = { atenderPedido, huella, tel, idUsuario, canalDe };

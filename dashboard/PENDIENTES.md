@@ -29,7 +29,8 @@ Sigue, en orden de impacto:
 
 ## ManyChat (un ManyChat por país, 29/11/2026)
 - ✓ Función `manychat` (datos de la marca, interesados → Referidos nuevos con código IG, casos → Por atender) y clave por país en Redes → Configuración → ManyChat.
-- Falta: publicar la función y las reglas `mc_clave` y `com_meta` (código de Google); crear las cuentas de ManyChat (Pro) y pegar clave + enlaces en sus «Solicitudes externas».
+- ✓ Publicadas la función y las reglas. WhatsApp agregado (campo «canal»): falta publicar esa versión de la función (código de Google).
+- Falta: crear las cuentas de ManyChat (Pro), conectar Instagram y WhatsApp de cada país y pegar clave + enlaces en sus «Solicitudes externas». El WhatsApp de Bolivia hoy está conectado a MyChatBot: un número va en un solo proveedor.
 
 ## Cámaras de las sucursales (en curso)
 Decidido: **opción A** (acceso directo a cada grabador Dahua desde la oficina, sin P2P).
