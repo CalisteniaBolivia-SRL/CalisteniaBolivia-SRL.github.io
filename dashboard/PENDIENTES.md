@@ -13,7 +13,7 @@ Sigue, en orden de impacto:
    `clientes_vencidos` + `historial_paquetes_cliente`; falta una consulta por mes en el MCP para no pedir cliente por cliente.
 3. ✓ (venta online) **Venta online**: `/inscribite/` (Bolivia) y `/inscribite/?pais=paraguay`: el cliente deja sus datos, elige un paquete (los elegidos en Referidos nuevos → Cobro, a precio de lista), paga con el QR («Venta online» o el general en Cobros QR) y manda el comprobante; le llega a Atención al Cliente en «Para llamar» y «Pagos por confirmar». Falta el **cobro recurrente** (app-red-social + Servisofts): inscripción y pago desde el celular con QR del banco y
    reintento automático; necesita que el banco permita cobro recurrente (débito o QR programado). Ver `docs/pedidos-servisofts.md`.
-4. ✓ (en la app, sin publicar) **App del cliente**: sección «Entrenar» en app-red-social (rama ccr-dfd03c33-0s2k7c): rutinas por nivel, series, récords, racha e invitar a un amigo; el contenido lo publica Marketing en «Contenido de la app». Falta: publicar en las tiendas (pasa a main → compila Android; iOS necesita runner macos nuevo) y acceso por QR (necesita lectores QR en los molinetes). Antes: rutina de calistenia por nivel con videos, progreso (ya existe `registro_progreso`), acceso por QR y
+4. ✗ **App del cliente — sección «Entrenar»**: descartada por el director (29/11/2026). Ya hay una app integrada; se borró la rama de prueba, la APK y el módulo «Contenido de la app». No volver a tocar app-red-social sin pedido.
    su código de referido. Base: repo `app-red-social`.
 5. ✓ (revisión) **Seguridad de molinetes**: el tablero avisa si alguno tiene IP pública (hoy ninguno). Falta: revisar con el técnico que ningún molinete ni lector de huella tenga IP pública ni puerto
    abierto a internet, y activar doble factor (MFA) en el sistema y en el S-ERP. 6 de 11 sedes registran todo a mano:
@@ -22,6 +22,14 @@ Sigue, en orden de impacto:
    sedes comparable desde el primer día y un manual de operación.
 7. ✓ (datos) **Convenios corporativos tipo TotalPass**: el tablero muestra ventas, renovación y empresas que más compran. Falta: el reporte de convenios ya existe; armar la oferta para empresas y medir
    check-ins por convenio.
+
+## Camino a la meta (Comercial y Marketing, 29/11/2026)
+- ✓ `meta.html`: meta del mes, ritmo, plan de ataque por palancas, día flojo y meta por sede. Bolivia y Paraguay.
+- Falta: publicar la regla `com_meta` (necesita código de Google) para que Dirección/Administración guarden la meta; mientras tanto usa el punto de equilibrio.
+
+## ManyChat (un ManyChat por país, 29/11/2026)
+- ✓ Función `manychat` (datos de la marca, interesados → Referidos nuevos con código IG, casos → Por atender) y clave por país en Redes → Configuración → ManyChat.
+- Falta: publicar la función y las reglas `mc_clave` y `com_meta` (código de Google); crear las cuentas de ManyChat (Pro) y pegar clave + enlaces en sus «Solicitudes externas».
 
 ## Cámaras de las sucursales (en curso)
 Decidido: **opción A** (acceso directo a cada grabador Dahua desde la oficina, sin P2P).

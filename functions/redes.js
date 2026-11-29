@@ -335,14 +335,15 @@ async function vincular(db, ref, v, deps) {
     try {
         if (!appId || !secreto) throw new Error("Falta configurar la app de Meta (META_APP_ID y META_APP_SECRET).");
         const largo = await g("oauth/access_token?grant_type=fb_exchange_token&client_id=" + encodeURIComponent(appId) + "&client_secret=" + encodeURIComponent(secreto) + "&fb_exchange_token=" + encodeURIComponent(v.user_token), "");
-        const paginas = await g("me/accounts?fields=id,name,access_token,instagram_business_account%7Bid,username%7D&limit=100", largo.access_token);
+        const paginas = await g("me/accounts?fields=id,name,access_token,instagram_business_account%7Bid,username%7D,connected_instagram_account%7Bid,username%7D&limit=100", largo.access_token);
         const hechas = [], b = db.batch(), f = ahora();
         for (const p of paginas.data || []) {
             if (Array.isArray(v.paginas) && v.paginas.length && v.paginas.indexOf(p.id) < 0) continue;
             b.set(db.collection("rs_cuenta").doc(p.id), { plataforma: "facebook", pais, nombre: p.name, activa: true, auto: true, fecha_mod: f, mod_por: v.creado_por }, { merge: true });
             b.set(db.collection("rs_token").doc(p.id), { token: p.access_token, fecha_mod: f, mod_por: v.creado_por });
             hechas.push({ id: p.id, nombre: p.name, red: "facebook" });
-            const ig = p.instagram_business_account;
+            /* Algunas páginas traen el Instagram solo como «connected_instagram_account» (vinculado desde la página): también sirve. */
+            const ig = p.instagram_business_account || p.connected_instagram_account;
             if (ig && ig.id) {
                 b.set(db.collection("rs_cuenta").doc(ig.id), { plataforma: "instagram", pais, nombre: "@" + (ig.username || p.name), activa: true, auto: true, fecha_mod: f, mod_por: v.creado_por }, { merge: true });
                 b.set(db.collection("rs_token").doc(ig.id), { token: p.access_token, fecha_mod: f, mod_por: v.creado_por });

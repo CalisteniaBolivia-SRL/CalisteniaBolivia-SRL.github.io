@@ -253,3 +253,6 @@ exports.snacksSync = require("./snacks-sync").snacksSync;
 
 /* Asistente de voz en tiempo real (Gemini Live): entrega el token temporal. */
 exports.liveToken = require("./live").liveToken;
+
+/* ManyChat (un ManyChat por país): datos de la marca, interesados a «Referidos nuevos» y casos a «Por atender». */
+exports.manychat = require("./manychat").manychat;
