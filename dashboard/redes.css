@@ -57,3 +57,19 @@
 .rs-ig:hover:not(:disabled) { background: #D6D8DC; }
 .rs-ig:disabled { opacity: .5; cursor: not-allowed; }
 .rs-conectar.is-ig { border-left-color: #E30613; }
+
+/* Instagram y WhatsApp del país: recorrido del cliente y accesos directos */
+.rs-lazo { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; counter-reset: lazo; }
+.rs-lazo li { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px 12px 14px; border: 1px solid var(--color-border-line); background: #121316; margin-right: 18px; }
+.rs-lazo li::before { counter-increment: lazo; content: counter(lazo); font-size: 20px; font-weight: 800; color: #E30613; line-height: 1; }
+.rs-lazo li:not(:last-child)::after { content: "→"; position: absolute; right: -16px; top: 50%; transform: translateY(-50%); color: #A4A8AF; font-size: 14px; }
+.rs-lazo li:last-child { margin-right: 0; border-color: #5a2b2b; }
+.rs-lazo b { color: #FFFFFF; font-size: 14px; } .rs-lazo span { color: #A4A8AF; font-size: 12px; }
+.rs-paso-ir { margin-top: auto; align-self: flex-start; font: inherit; font-size: 12px; color: #FFFFFF; background: none; border: 0; border-bottom: 1px solid #E30613; padding: 2px 0; cursor: pointer; text-decoration: none; }
+.rs-canales { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.rs-canal { border: 1px solid var(--color-border-line); background: var(--color-panel); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.rs-canal .rs-acc { flex-wrap: wrap; }
+.rs-ir { text-decoration: none; } .rs-ir.is-falta { font-size: .82em; color: #A4A8AF; border: 1px dashed var(--color-border-line); padding: 5px 11px; }
+.rs-canal code { font-size: 12px; word-break: break-all; }
+.rs-qr svg { width: 128px; height: 128px; background: #FFFFFF; display: block; }
+@media (max-width: 900px) { .rs-lazo { grid-template-columns: 1fr; gap: 14px; } .rs-lazo li { margin-right: 0; } .rs-lazo li:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -15px; transform: translateX(-50%); } .rs-canales { grid-template-columns: 1fr; } }
