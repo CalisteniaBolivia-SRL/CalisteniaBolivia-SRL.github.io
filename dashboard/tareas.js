@@ -30,6 +30,27 @@
     function col() { return db().collection((PY ? "py_" : "") + "adm_tarea"); }
     function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); }
     function errTxt(e) { return e && e.code === "permission-denied" ? "Tu usuario del ERP no tiene permiso para esto en /centro_mando (Administración o Dirección). Si te lo dieron hace poco, salí y volvé a entrar." : (e && e.message) || String(e); }
+    /* Pagos (cuentas por pagar): monto, deducciones (en plata o %) y lo que queda a pagar. */
+    var MON = PY ? "Gs" : "Bs";
+    function plata(n) { return MON + " " + Math.round(Number(n) || 0).toLocaleString(PY ? "es-PY" : "es-BO"); }
+    function cuentas(t) {
+        var monto = Number(t.monto) || 0;
+        var ded = (t.deducciones || []).map(function (d) { return { concepto: d.concepto, pct: d.pct || null, valor: d.pct ? Math.round(monto * d.pct) / 100 : Number(d.monto) || 0 }; });
+        var resta = ded.reduce(function (a, d) { return a + d.valor; }, 0);
+        return { monto: monto, ded: ded, resta: resta, neto: Math.round((monto - resta) * 100) / 100 };
+    }
+    /* Una deducción por línea: «Retención IT 3%» o «Adelanto 500». El número del final es el monto (o el % del total). */
+    function leerDeducciones(txt) {
+        return String(txt || "").split("\n").map(function (l) { return l.trim(); }).filter(Boolean).slice(0, 15).map(function (l) {
+            var m = /^(.*?)[\s:=-]*([0-9][0-9.,]*)\s*(%?)\s*$/.exec(l);
+            if (!m) return null;
+            var num = Number(m[2].replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."));
+            if (!(num > 0)) return null;
+            var concepto = (m[1] || "Deducción").trim().slice(0, 120) || "Deducción";
+            return m[3] ? { concepto: concepto, pct: Math.min(100, num) } : { concepto: concepto, monto: num };
+        }).filter(Boolean);
+    }
+    function textoDeducciones(l) { return (l || []).map(function (d) { return d.concepto + " " + (d.pct ? d.pct + "%" : d.monto); }).join("\n"); }
     function chip(t, tono) { return el("span", { class: "op-chip" + (tono ? " is-" + tono : ""), text: t }); }
 
     var PRIO = [
@@ -68,7 +89,10 @@
         var hechasMes = T.lista.filter(function (t) { return t.estado === "hecha" && String(t.fecha_hecha || "").slice(0, 7) === mes; }).length;
         var sinDecidir = pend.filter(function (t) { return t.espera_direccion; }).length;
         [["Urgentes", String(urg), "pendientes", urg ? "bad" : "ok"], ["Pendientes", String(pend.length), "en total"], ["Vencidas", String(venc), "pasó la fecha límite", venc ? "bad" : "ok"],
-            ["Esperan a Dirección", String(sinDecidir), "para decidir", sinDecidir ? "warn" : ""], ["Hechas este mes", String(hechasMes), "", "ok"]].forEach(function (x) {
+            ["Esperan a Dirección", String(sinDecidir), "para decidir", sinDecidir ? "warn" : ""], ["Hechas este mes", String(hechasMes), "", "ok"]].concat((function () {
+                var pagos = pend.filter(function (t) { return t.pago; }); if (!pagos.length) return [];
+                return [["Por pagar", plata(pagos.reduce(function (a, t) { return a + cuentas(t).neto; }, 0)), pagos.length + (pagos.length === 1 ? " pago pendiente" : " pagos pendientes") + " (ya con descuentos)", "warn"]];
+            })()).forEach(function (x) {
             k.appendChild(el("div", { class: "op-kpi" + (x[3] ? " is-" + x[3] : "") }, [el("span", { text: x[0] }), el("b", { text: x[1] }), el("small", { text: x[2] })]));
         });
         var f = $("tk-filtros"); f.textContent = "";
@@ -101,8 +125,9 @@
                 el("button", { type: "button", class: "tk-titulo", "aria-expanded": abierta ? "true" : "false", onclick: function () { T.abierta[t.key] = !abierta; pintar(); } }, [t.titulo])]),
             el("div", { class: "tk-meta" }, [
                 meta ? el("span", { text: meta }) : null,
+                t.pago ? (function () { var c = cuentas(t); return chip(c.resta ? plata(c.monto) + " − " + plata(c.resta).replace(MON + " ", "") + " = " + plata(c.neto) : "A pagar " + plata(c.neto), hecha ? "ok" : "warn"); })() : null,
                 t.fecha_limite && !hecha ? chip(dl < 0 ? "Venció hace " + (-dl) + (dl === -1 ? " día" : " días") : dl === 0 ? "Vence hoy" : "Vence el " + corta(t.fecha_limite), dl < 0 ? "bad" : dl <= 2 ? "warn" : "") : null,
-                hecha ? chip("Hecha el " + corta(t.fecha_hecha) + (t.hecha_nombre ? " · " + t.hecha_nombre : ""), "ok") : null,
+                hecha ? chip((t.pago ? "Pagada el " : "Hecha el ") + corta(t.fecha_hecha) + (t.hecha_nombre ? " · " + t.hecha_nombre : ""), "ok") : null,
                 pasos.length ? chip(pasosOk + "/" + pasos.length + " pasos", pasosOk === pasos.length ? "ok" : "") : null,
                 t.espera_direccion && !hecha ? chip("Espera decisión de Dirección", "warn") : null,
                 (t.notas || []).length ? chip((t.notas || []).length + ((t.notas || []).length === 1 ? " comentario" : " comentarios")) : null
@@ -113,6 +138,13 @@
     }
     function detalle(t) {
         var box = el("div", { class: "tk-det" });
+        if (t.pago) {
+            var c = cuentas(t);
+            box.appendChild(el("table", { class: "op-tabla tk-pago", style: "max-width:420px" }, [el("tbody", {}, [
+                el("tr", {}, [el("td", { text: "Monto" + (t.proveedor ? " · " + t.proveedor : "") }), el("td", { style: "text-align:right", text: plata(c.monto) })])].concat(c.ded.map(function (d) {
+                    return el("tr", {}, [el("td", { text: "− " + d.concepto + (d.pct ? " (" + d.pct + " %)" : "") }), el("td", { style: "text-align:right;color:#E5736B", text: "− " + plata(d.valor) })]);
+                }), [el("tr", {}, [el("td", {}, [el("b", { text: "Total a pagar" })]), el("td", { style: "text-align:right" }, [el("b", { text: plata(c.neto) })])])]))]));
+        }
         if (t.detalle) box.appendChild(el("p", { class: "tk-texto", text: t.detalle }));
         /* Pasos (checklist) */
         var pasos = t.pasos || [];
@@ -172,19 +204,37 @@
         };
         c.detalle.value = t.detalle || ""; c.pasos.value = (t.pasos || []).map(function (p) { return p.texto; }).join("\n");
         var espera = el("input", { type: "checkbox" }); espera.checked = !!t.espera_direccion;
+        /* Pago: monto, a quién y deducciones que se restan. */
+        var esPago = el("input", { type: "checkbox" }); esPago.checked = !!t.pago;
+        var monto = el("input", { type: "number", min: "0", step: "0.01", inputmode: "decimal", value: t.monto != null ? String(t.monto) : "", placeholder: "Ej.: 5000" });
+        var prov = el("input", { value: t.proveedor || "", maxlength: "120", placeholder: "Proveedor o persona" });
+        var deds = el("textarea", { rows: "3", maxlength: "1500", placeholder: "Una por línea, con el monto o el %. Ej.:\nRetención IT 3%\nAdelanto 500" }); deds.value = textoDeducciones(t.deducciones);
+        var total = el("p", { class: "op-msg", style: "margin:0" });
+        var calc = function () { var c = cuentas({ monto: Number(monto.value) || 0, deducciones: leerDeducciones(deds.value) }); total.textContent = c.monto ? "Total a pagar: " + plata(c.monto) + (c.resta ? " − " + plata(c.resta) + " = " + plata(c.neto) : "") : ""; total.className = "op-msg" + (c.neto < 0 ? " is-bad" : c.monto ? " is-ok" : ""); };
+        monto.addEventListener("input", calc); deds.addEventListener("input", calc);
+        var cajaPago = el("div", { class: "op-grid", hidden: !esPago.checked }, [el("label", { class: "op-campo" }, ["Monto (" + MON + ")", monto]), el("label", { class: "op-campo" }, ["A quién", prov]),
+            el("label", { class: "op-campo is-ancho" }, ["Deducciones (se restan)", deds]), el("div", { class: "is-ancho" }, [total])]);
+        esPago.addEventListener("change", function () { cajaPago.hidden = !esPago.checked; calc(); });
+        calc();
         var dl = el("datalist", { id: "tk-sucs" }, T.sucursales.map(function (s) { return el("option", { value: s }); }));
         var lbl = function (txt, x, cls) { return el("label", { class: "op-campo" + (cls ? " " + cls : "") }, [txt, x]); };
         f.appendChild(el("h2", { text: t.key ? "Editar tarea" : "Nueva tarea" }));
         f.appendChild(dl);
         f.appendChild(el("div", { class: "op-grid" }, [lbl("Tarea", c.titulo, "is-todo"), lbl("Prioridad", c.prioridad), lbl("Sucursal", c.sucursal), lbl("Responsable", c.responsable), lbl("Fecha límite", c.fecha_limite),
             lbl("Detalle", c.detalle, "is-ancho"), lbl("Pasos (checklist)", c.pasos, "is-ancho")]));
+        f.appendChild(el("label", { class: "op-acc", style: "font-size:13px;color:#D6D8DC" }, [esPago, "Es un pago (cuenta por pagar): mostrar el monto"]));
+        f.appendChild(cajaPago);
         f.appendChild(el("label", { class: "op-acc", style: "font-size:13px;color:#D6D8DC" }, [espera, "Necesita una decisión de Dirección"]));
         f.appendChild(el("div", { class: "op-acc" }, [
             el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar", onclick: function (ev) {
                 var titulo = c.titulo.value.trim(); if (!titulo) { msg("Escribí qué hay que hacer.", "bad"); return; }
+                if (esPago.checked && !(Number(monto.value) > 0)) { msg("Poné el monto del pago.", "bad"); return; }
+                if (esPago.checked && cuentas({ monto: Number(monto.value), deducciones: leerDeducciones(deds.value) }).neto < 0) { msg("Las deducciones son más que el monto.", "bad"); return; }
                 var previos = {}; (t.pasos || []).forEach(function (p) { previos[p.texto] = p.hecho; });
                 var d = { titulo: titulo.slice(0, 160), prioridad: c.prioridad.value, sucursal: c.sucursal.value.trim() || null, responsable: c.responsable.value.trim() || null,
                     fecha_limite: c.fecha_limite.value || null, detalle: c.detalle.value.trim() || null, espera_direccion: espera.checked,
+                    pago: esPago.checked, monto: esPago.checked ? (Number(monto.value) || 0) : null, proveedor: esPago.checked ? (prov.value.trim().slice(0, 120) || null) : null,
+                    deducciones: esPago.checked ? leerDeducciones(deds.value) : [],
                     pasos: c.pasos.value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 30).map(function (x) { return { texto: x.slice(0, 200), hecho: !!previos[x] }; }) };
                 ev.currentTarget.disabled = true;
                 var p = t.key ? col().doc(t.key).update(Object.assign(d, sello()))
