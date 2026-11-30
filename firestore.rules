@@ -99,6 +99,73 @@ service cloud.firestore {
       allow write: if permisoPY('direccion') || permisoPY('administracion') || permisoPY('contabilidad');
     }
 
+
+    // ---------- Plan de clases y Mi entrenamiento (Bolivia): los supervisores arman, cada entrenador ve y marca lo suyo ----------
+    match /cl_clase/{id} {
+      allow read: if sesion() || refSesion();
+      allow write: if (permiso('supervision') || permiso('direccion')) && soloCampos(['nombre', 'nivel', 'duracion', 'objetivo', 'json', 'activo', 'por', 'fecha'])
+        && texto('nombre', 80) && texto('objetivo', 300) && texto('json', 40000) && request.resource.data.activo is bool;
+    }
+    match /cl_plan/{id} {
+      allow read: if sesion() || refSesion();
+      allow write: if (permiso('supervision') || permiso('direccion')) && soloCampos(['json', 'inicio', 'por', 'fecha']) && texto('json', 4000) && texto('inicio', 10);
+    }
+    match /cl_dada/{id} {
+      allow read: if permiso('supervision') || permiso('direccion') || permiso('rrhh') || ((sesion() || refSesion()) && resource.data.uid == yo());
+      allow create: if (sesion() || refSesion()) && request.resource.data.uid == yo()
+        && soloCampos(['uid', 'nombre', 'fecha', 'clase', 'clase_nombre', 'sucursal', 'turno', 'alumnos', 'nota', 'ts'])
+        && texto('nombre', 120) && texto('fecha', 10) && texto('clase', 60) && texto('clase_nombre', 80) && texto('sucursal', 80) && texto('turno', 20) && texto('nota', 300)
+        && request.resource.data.alumnos is int && request.resource.data.alumnos >= 0 && request.resource.data.alumnos <= 300;
+      allow update, delete: if false;
+    }
+    match /cl_foto/{uid} {
+      allow read: if ((sesion() || refSesion()) && uid == yo()) || permiso('supervision') || permiso('direccion') || permiso('rrhh') || permiso('marketing');
+      allow write: if (sesion() || refSesion()) && uid == yo() && soloCampos(['img', 'nombre', 'fecha'])
+        && request.resource.data.img is string && request.resource.data.img.size() < 800000 && request.resource.data.img.matches('^data:image/jpeg;base64,.*');
+    }
+    match /cl_premio/{mes} {
+      allow read: if sesion() || refSesion();
+      allow write: if (permiso('direccion') || permiso('rrhh')) && soloCampos(['json', 'mayor', 'nota', 'por', 'fecha']) && texto('json', 6000) && texto('mayor', 300) && texto('nota', 500);
+    }
+    match /cl_ganador/{id} {
+      allow read: if sesion() || refSesion();
+      allow write: if (permiso('supervision') || permiso('direccion')) && soloCampos(['mes', 'sucursal', 'persona', 'uid', 'nombre', 'motivo', 'por', 'fecha'])
+        && texto('mes', 7) && texto('sucursal', 80) && texto('persona', 80) && texto('uid', 80) && texto('nombre', 120) && texto('motivo', 600);
+    }
+
+    // ---------- Plan de clases y Mi entrenamiento (Paraguay): los supervisores arman, cada entrenador ve y marca lo suyo ----------
+    match /py_cl_clase/{id} {
+      allow read: if sesion() || refSesion();
+      allow write: if (permisoPY('supervision') || permisoPY('direccion')) && soloCampos(['nombre', 'nivel', 'duracion', 'objetivo', 'json', 'activo', 'por', 'fecha'])
+        && texto('nombre', 80) && texto('objetivo', 300) && texto('json', 40000) && request.resource.data.activo is bool;
+    }
+    match /py_cl_plan/{id} {
+      allow read: if sesion() || refSesion();
+      allow write: if (permisoPY('supervision') || permisoPY('direccion')) && soloCampos(['json', 'inicio', 'por', 'fecha']) && texto('json', 4000) && texto('inicio', 10);
+    }
+    match /py_cl_dada/{id} {
+      allow read: if permisoPY('supervision') || permisoPY('direccion') || permisoPY('rrhh') || ((sesion() || refSesion()) && resource.data.uid == yo());
+      allow create: if (sesion() || refSesion()) && request.resource.data.uid == yo()
+        && soloCampos(['uid', 'nombre', 'fecha', 'clase', 'clase_nombre', 'sucursal', 'turno', 'alumnos', 'nota', 'ts'])
+        && texto('nombre', 120) && texto('fecha', 10) && texto('clase', 60) && texto('clase_nombre', 80) && texto('sucursal', 80) && texto('turno', 20) && texto('nota', 300)
+        && request.resource.data.alumnos is int && request.resource.data.alumnos >= 0 && request.resource.data.alumnos <= 300;
+      allow update, delete: if false;
+    }
+    match /py_cl_foto/{uid} {
+      allow read: if ((sesion() || refSesion()) && uid == yo()) || permisoPY('supervision') || permisoPY('direccion') || permisoPY('rrhh') || permisoPY('marketing');
+      allow write: if (sesion() || refSesion()) && uid == yo() && soloCampos(['img', 'nombre', 'fecha'])
+        && request.resource.data.img is string && request.resource.data.img.size() < 800000 && request.resource.data.img.matches('^data:image/jpeg;base64,.*');
+    }
+    match /py_cl_premio/{mes} {
+      allow read: if sesion() || refSesion();
+      allow write: if (permisoPY('direccion') || permisoPY('rrhh')) && soloCampos(['json', 'mayor', 'nota', 'por', 'fecha']) && texto('json', 6000) && texto('mayor', 300) && texto('nota', 500);
+    }
+    match /py_cl_ganador/{id} {
+      allow read: if sesion() || refSesion();
+      allow write: if (permisoPY('supervision') || permisoPY('direccion')) && soloCampos(['mes', 'sucursal', 'persona', 'uid', 'nombre', 'motivo', 'por', 'fecha'])
+        && texto('mes', 7) && texto('sucursal', 80) && texto('persona', 80) && texto('uid', 80) && texto('nombre', 120) && texto('motivo', 600);
+    }
+
     // ---------- ManyChat (un ManyChat por país): huella de la clave con la que llama a la función manychat ----------
     match /mc_clave/{pais} {
       allow read: if (pais == 'bolivia' && (permiso('marketing') || permiso('direccion'))) || (pais == 'paraguay' && (permisoPY('marketing') || permisoPY('direccion')));
