@@ -25,6 +25,10 @@ Sigue, en orden de impacto:
 
 - Redes por país (29/11): pestaña «Instagram y WhatsApp» con accesos y recorrido; reglas por país (marketingDe) e índices pais+fecha en rs_conversacion y rs_comentario. Publicar reglas e índices ANTES de las pantallas.
 
+## Entrenadores (30/11/2026)
+- ✓ Etapa 1: «Plan de clases» (supervisores: biblioteca, plan semanal de 1 a 4 semanas para todas las sedes, cumplimiento, trabajador del mes por sucursal con arte historia/post/impreso, premios del mes) y «Mi entrenamiento» (entrenador: hoy, semana, Clase dada, premios, su arte, su foto). Bolivia y Paraguay.
+- Falta: etapa 2 (puntaje mensual automático: alumnos por entrenador, renovaciones, calificación, comunidad; ranking por sucursal) y que el sistema proponga al trabajador del mes. Crear usuario del ERP a los entrenadores que no tienen.
+
 ## Camino a la meta (Comercial y Marketing, 29/11/2026)
 - ✓ `meta.html`: meta del mes, ritmo, plan de ataque por palancas, día flojo y meta por sede. Bolivia y Paraguay.
 - Falta: publicar la regla `com_meta` (necesita código de Google) para que Dirección/Administración guarden la meta; mientras tanto usa el punto de equilibrio.
