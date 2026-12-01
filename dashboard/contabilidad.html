@@ -627,9 +627,21 @@ dash.calc('c_anul', {
     const s = document.createElement('span'); s.className = 'cb-task-t'; s.textContent = t.texto;
     if (t.src) { s.dataset.source = t.src; if (t.field) s.dataset.field = t.field; if (t.where) s.dataset.where = t.where; if (t.row != null) s.dataset.row = String(t.row); }
     e.append(c, s);
-    if (t.href) { const a = document.createElement('a'); a.href = t.href; a.className = 'cb-act'; a.textContent = t.accion || 'Ver'; e.append(a); }
+    /* «Abrir lista»: solo si la lista está en este tablero; con su sucursal, se abre filtrada. */
+    if (t.href && (t.href.charAt(0) !== '#' || document.getElementById(t.href.slice(1)))) { const a = document.createElement('a'); a.href = t.href; a.className = 'cb-act'; a.textContent = t.accion || 'Ver'; if (t.suc) a.dataset.suc = t.suc; e.append(a); }
     return e;
   };
+  /* Al tocar «Abrir lista»: filtra por la sucursal de la tarea (si la tiene), baja hasta la lista y la resalta. */
+  document.addEventListener('click', (ev) => {
+    const a = ev.target.closest && ev.target.closest('a.cb-act'); if (!a || ev.defaultPrevented) return;
+    const h = a.getAttribute('href') || ''; if (h.charAt(0) !== '#') return;
+    const dest = document.getElementById(h.slice(1)); if (!dest) return;
+    ev.preventDefault();
+    const sel = document.querySelector('select[data-draw="suc_sel"]');
+    if (a.dataset.suc && sel && sel.value !== a.dataset.suc) { sel.value = a.dataset.suc; if (sel.onchange) sel.onchange(); }
+    if (window.CM_SECCIONES) window.CM_SECCIONES.ir(h.slice(1));   // la lista puede estar en otra pestaña
+    setTimeout(() => { dest.scrollIntoView({ block: 'start' }); dest.style.outline = '2px solid #E30613'; dest.style.outlineOffset = '4px'; setTimeout(() => { dest.style.outline = ''; }, 2500); }, 450);
+  });
   CB.tareas = (ul, ids, build) => {
     const st = ids.map((id) => dash.data(id).status);
     if (st.includes('loading')) { ul.replaceChildren(mk({ nivel: 'baja', texto: 'Calculando el trabajo de hoy…' })); return; }
@@ -968,7 +980,7 @@ dash.draw('tareas_operaciones', (ul) => CB.tareas(ul, ['molinetes', 'comparar', 
 
 dash.draw('tareas_entrenadores', (ul) => CB.tareas(ul, ['instructores', 'c_riesgo_suc', 'frecuencia'], () => {
   const out = [], ins = CB.rows('instructores');
-  CB.rows('c_riesgo_suc').filter((r) => r.pct_riesgo >= 8).slice(0, 4).forEach((r) => out.push({ nivel: 'alta', texto: r.sucursal + ': ' + CB.num(r.en_riesgo) + ' clientes vigentes no vienen hace 14 días o más (' + CB.pct(r.pct_riesgo) + ' de sus activos). Sus entrenadores deben escribirles hoy.', src: 'c_riesgo_suc', field: 'en_riesgo', where: 'sucursal=' + CB.enc(r.sucursal), href: '#lista-riesgo', accion: 'Abrir lista' }));
+  CB.rows('c_riesgo_suc').filter((r) => r.pct_riesgo >= 8).slice(0, 4).forEach((r) => out.push({ nivel: 'alta', texto: r.sucursal + ': ' + CB.num(r.en_riesgo) + ' clientes vigentes no vienen hace 14 días o más (' + CB.pct(r.pct_riesgo) + ' de sus activos). Sus entrenadores deben escribirles hoy.', src: 'c_riesgo_suc', field: 'en_riesgo', where: 'sucursal=' + CB.enc(r.sucursal), href: '#lista-riesgo', suc: r.sucursal, accion: 'Abrir lista' }));
   const bajos = ins.filter((r) => Number(r.promedio_por_turno) < 8);
   if (bajos.length) out.push({ nivel: 'media', texto: CB.num(bajos.length) + ' entrenadores tienen menos de 8 alumnos por turno (' + bajos.map((r) => (r.entrenador || 'sin nombre') + ': ' + CB.dec(r.promedio_por_turno)).join(', ') + '). Revisar horarios o fusionar turnos.', src: 'instructores' });
   const fuera = ins.length ? Number(ins[0].visitas_fuera_de_turnos) || 0 : 0;
@@ -1168,7 +1180,7 @@ dash.draw('tareas_supervision', (ul) => CB.tareas(ul, ['molinetes', 'c_acceso', 
     CB.rows('activos').filter((a) => Number(a.clientes) >= 50 && !con.has(a.sucursal)).forEach((a) => out.push({ nivel: 'alta', texto: a.sucursal + ' no registra entradas hoy. Confirmar que abrió.', src: 'activos', field: 'clientes', where: 'sucursal=' + CB.enc(a.sucursal) }));
   }
   CB.rows('c_acceso').filter((r) => r.con_molinete === 'Sí' && r.pct_manual >= 50).forEach((r) => out.push({ nivel: 'media', texto: r.sucursal + ': ' + CB.pct(r.pct_manual) + ' de las entradas son manuales teniendo molinete. Que cada cliente pase por el molinete.', src: 'c_acceso', field: 'pct_manual', where: 'sucursal=' + CB.enc(r.sucursal) }));
-  CB.rows('c_riesgo_suc').filter((r) => r.pct_riesgo >= 8).slice(0, 4).forEach((r) => out.push({ nivel: 'media', texto: r.sucursal + ': ' + CB.num(r.en_riesgo) + ' clientes vigentes sin venir hace 14+ días. Que sus entrenadores les escriban.', src: 'c_riesgo_suc', field: 'en_riesgo', where: 'sucursal=' + CB.enc(r.sucursal), href: '#lista-riesgo', accion: 'Abrir lista' }));
+  CB.rows('c_riesgo_suc').filter((r) => r.pct_riesgo >= 8).slice(0, 4).forEach((r) => out.push({ nivel: 'media', texto: r.sucursal + ': ' + CB.num(r.en_riesgo) + ' clientes vigentes sin venir hace 14+ días. Que sus entrenadores les escriban.', src: 'c_riesgo_suc', field: 'en_riesgo', where: 'sucursal=' + CB.enc(r.sucursal), href: '#lista-riesgo', suc: r.sucursal, accion: 'Abrir lista' }));
   CB.rows('comparar').filter((r) => r.var_pct != null && r.var_pct <= -25).forEach((r) => out.push({ nivel: 'media', texto: r.sucursal + ': asistencia diaria ' + Math.round(r.var_pct) + '% frente al mes anterior. Revisar horarios y clases.', src: 'comparar', field: 'var_pct', where: 'sucursal=' + CB.enc(r.sucursal) }));
   const bajos = ins.filter((r) => Number(r.promedio_por_turno) < 8);
   if (bajos.length) out.push({ nivel: 'baja', texto: 'Turnos con pocos alumnos: ' + bajos.map((r) => (r.entrenador || 'sin nombre') + ' (' + CB.dec(r.promedio_por_turno) + ')').join(', ') + '. Fusionar o mover horarios.', src: 'instructores' });
@@ -1237,7 +1249,7 @@ dash.draw('tareas_supervision', (ul) => CB.tareas(ul, ['molinetes', 'c_acceso', 
     if (re) re.onclick = function () { window.CM.cerrarSesion(); window.CM.iniciarSesion(location.pathname.split("/").pop() + location.hash); };
 })();
 </script>
-<script src="secciones.js?v=3"></script>
+<script src="secciones.js?v=4"></script>
 <script>
 /* Alumnos con membresía (el mismo dato que «Ingresos en vivo»): bajo el número, la sucursal que más alumnos tiene. */
 (function () {
