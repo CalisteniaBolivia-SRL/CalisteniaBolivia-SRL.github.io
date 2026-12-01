@@ -54,7 +54,6 @@
             { id: "hoy", nombre: "Hoy y molinetes", t: ["Tu trabajo de hoy", "Molinetes", "Control de ingreso", "Visitas de hoy", "Entradas de hoy"], kpis: true },
             { id: "asistencia", nombre: "Asistencia", t: ["Alumnos por horario", "Asistencia por sucursal", "¿Cuántos días"] },
             { id: "entrenadores", nombre: "Entrenadores", t: ["Todos los entrenadores", "Promedio de alumnos"] },
-            { id: "riesgo", nombre: "Clientes en riesgo", t: ["Clientes en riesgo", "En riesgo"] },
             { id: "ruta", nombre: "Hoja de ruta →", link: "ruta.html" },
             { id: "mant", nombre: "Mantenimiento →", link: "mantenimiento.html" }
         ]
