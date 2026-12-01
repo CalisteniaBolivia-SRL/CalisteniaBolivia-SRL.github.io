@@ -166,6 +166,30 @@ service cloud.firestore {
         && texto('mes', 7) && texto('sucursal', 80) && texto('persona', 80) && texto('uid', 80) && texto('nombre', 120) && texto('motivo', 600);
     }
 
+    // ---------- WhatsApp automático desde el CRM por ManyChat (un ManyChat por país) ----------
+    function mcVe(p) { return (p == 'bolivia' && (permiso('jefe_atc') || permiso('administracion') || permiso('direccion') || permiso('marketing')))
+      || (p == 'paraguay' && (permisoPY('jefe_atc') || permisoPY('administracion') || permisoPY('direccion') || permisoPY('marketing'))); }
+    function mcConf(p) { return (p == 'bolivia' && (permiso('jefe_atc') || permiso('direccion') || permiso('marketing')))
+      || (p == 'paraguay' && (permisoPY('jefe_atc') || permisoPY('direccion') || permisoPY('marketing'))); }
+    function mcClave(p) { return (p == 'bolivia' && (permiso('direccion') || permiso('marketing'))) || (p == 'paraguay' && (permisoPY('direccion') || permisoPY('marketing'))); }
+    // La clave de la API de ManyChat: se escribe desde Redes y solo la lee el servidor.
+    match /mc_api/{pais} {
+      allow read: if false;
+      allow write: if mcClave(pais) && soloCampos(['key', 'fecha', 'por']) && request.resource.data.key is string
+        && request.resource.data.key.size() >= 10 && request.resource.data.key.size() <= 500 && texto('por', 120);
+    }
+    match /mc_cfg/{pais} {
+      allow read: if mcVe(pais);
+      allow write: if mcConf(pais) && soloCampos(['flujos', 'auto', 'fecha', 'por']) && texto('flujos', 8000) && texto('auto', 500) && texto('por', 120);
+    }
+    // Una corrida del recordatorio automático por país y por día (la primera persona que abre el CRM la dispara).
+    match /mc_corrida/{id} {
+      allow read: if id.matches('^(bolivia|paraguay)_[0-9]{4}-[0-9]{2}-[0-9]{2}$') && mcVe(id.split('_')[0]);
+      allow write: if id.matches('^(bolivia|paraguay)_[0-9]{4}-[0-9]{2}-[0-9]{2}$') && mcVe(id.split('_')[0])
+        && soloCampos(['estado', 'fecha', 'enviados', 'repetidos', 'errores', 'texto']) && texto('texto', 300);
+    }
+    match /mc_lote/{id} { allow read: if mcVe(resource.data.pais); allow write: if false; }
+
     // ---------- ManyChat (un ManyChat por país): huella de la clave con la que llama a la función manychat ----------
     match /mc_clave/{pais} {
       allow read: if (pais == 'bolivia' && (permiso('marketing') || permiso('direccion'))) || (pais == 'paraguay' && (permisoPY('marketing') || permisoPY('direccion')));

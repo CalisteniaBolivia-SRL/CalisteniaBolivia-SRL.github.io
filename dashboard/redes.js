@@ -291,7 +291,59 @@
             el("div", { class: "rs-fila" }, [el("label", {}, ["WhatsApp de atención", fWa]), el("label", {}, ["Instagram", fIg]), el("label", {}, ["TikTok", fTk])]),
             el("div", { class: "rs-fila" }, [el("label", {}, ["Página de Facebook (link)", fFb]), el("label", {}, ["Cuenta de ManyChat (la dirección o el código fb…)", fMc])]),
             el("div", {}, [bG])]));
+        cont.appendChild(seccionEnvios(p));
         cont.appendChild(seccionManychat());
+    }
+    /* ---------- WhatsApp automático desde el CRM (ManyChat): clave de la API, mensajes (flujos) y recordatorio diario ---------- */
+    function seccionEnvios(p) {
+        var PN = PAISES[p], sec = el("section", { class: "rs-form" }, [el("h3", { class: "lg-h3", text: "WhatsApp automático desde el CRM · " + PN }),
+            el("p", { class: "lg-muted", text: "El CRM de Atención al Cliente le manda a ManyChat la lista de clientes y ManyChat les envía el mensaje. Cada mensaje es un flujo de ManyChat que empieza con una plantilla de WhatsApp aprobada por Meta (Meta cobra cada conversación que inicia la empresa). La misma campaña no le llega dos veces a una persona en 7 días." })]);
+        var cuerpo = el("div", { class: "lg-muted", text: "Cargando…" }); sec.appendChild(cuerpo);
+        var hoyP = new Intl.DateTimeFormat("en-CA", { timeZone: p === "paraguay" ? "America/Asuncion" : "America/La_Paz", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+        Promise.all([db().collection("mc_cfg").doc(p).get(), db().collection("mc_corrida").doc(p + "_" + hoyP).get().catch(function () { return null; })]).then(function (a) {
+            var x = a[0].exists ? a[0].data() : {}, flujos = [], auto = {};
+            try { flujos = JSON.parse(x.flujos || "[]"); auto = JSON.parse(x.auto || "{}"); } catch (e) {}
+            cuerpo.textContent = ""; cuerpo.className = "";
+            /* 1. Clave de la API (se guarda, nunca se vuelve a mostrar). */
+            var clave = el("input", { type: "password", autocomplete: "off", maxlength: 500, placeholder: "Clave de la API de ManyChat de " + PN + " (Configuración → API)" });
+            var bClave = el("button", { type: "button", class: "lg-btn" }, ["Guardar clave"]);
+            bClave.onclick = function () {
+                var v = clave.value.trim(); if (v.length < 10) { avisar("Pegá la clave completa.", "warn"); return; }
+                bClave.disabled = true;
+                db().collection("mc_api").doc(p).set({ key: v, fecha: ahora(), por: CMFB.nombre() || yo() }).then(function () { clave.value = ""; avisar("Clave de ManyChat de " + PN + " guardada."); }, function (e) { avisar(textoError(e), "bad"); }).then(function () { bClave.disabled = false; });
+            };
+            cuerpo.appendChild(el("div", { class: "rs-fila" }, [el("label", {}, ["1. Clave de la API de ManyChat (" + PN + ")", clave]), el("div", { class: "rs-fb-wrap" }, [bClave])]));
+            /* 2. Mensajes (flujos). */
+            var filas = el("div", {});
+            var fila = function (f) {
+                var n = el("input", { type: "text", maxlength: 80, value: f.nombre || "", placeholder: "Ej.: Recordatorio vence pronto" }), ns = el("input", { type: "text", maxlength: 80, value: f.ns || "", placeholder: "content20261201…" });
+                var r = el("div", { class: "rs-fila" }, [el("label", {}, ["Nombre", n]), el("label", {}, ["Código del flujo", ns]), el("div", { class: "rs-fb-wrap" }, [el("button", { type: "button", class: "lg-btn", onclick: function () { r.remove(); } }, ["Quitar"])])]);
+                r._leer = function () { return { nombre: n.value.trim().slice(0, 80), ns: ns.value.trim().replace(/^.*\//, "").slice(0, 80) }; };
+                return r;
+            };
+            flujos.forEach(function (f) { filas.appendChild(fila(f)); }); if (!flujos.length) filas.appendChild(fila({}));
+            cuerpo.appendChild(el("p", { class: "lg-muted", text: "2. Mensajes: en ManyChat armá un flujo por campaña que empiece con la plantilla aprobada (por vencer, vencidos, referidos…). Pegá acá su nombre y su código (está en la dirección del flujo y empieza con «content»)." }));
+            cuerpo.appendChild(filas);
+            cuerpo.appendChild(el("div", {}, [el("button", { type: "button", class: "lg-btn", onclick: function () { filas.appendChild(fila({})); } }, ["+ Otro mensaje"])]));
+            /* 3. Recordatorio automático. */
+            var act = el("input", { type: "checkbox", checked: !!auto.activo }), dias = el("input", { type: "number", min: 1, max: 7, value: String(auto.dias || 3), style: "width:80px" });
+            var selF = el("select", {}, [el("option", { value: "", text: "— Elegir mensaje —" })].concat(flujos.map(function (f) { return el("option", { value: f.ns, text: f.nombre }); }))); selF.value = auto.ns || "";
+            cuerpo.appendChild(el("p", { class: "lg-muted", text: "3. Recordatorio automático: una vez por día, al abrir el CRM del Jefe de ATC, les llega el mensaje elegido a los que vencen en los próximos días." }));
+            cuerpo.appendChild(el("div", { class: "rs-fila" }, [el("label", { class: "rs-check" }, [act, " Activado"]), el("label", {}, ["Mensaje", selF]), el("label", {}, ["Vencen en los próximos (días)", dias])]));
+            var bG = el("button", { type: "button", class: "lg-primario" }, ["Guardar mensajes y recordatorio"]);
+            bG.onclick = function () {
+                var l = Array.prototype.map.call(filas.children, function (r) { return r._leer(); }).filter(function (f) { return f.nombre && f.ns; });
+                if (l.some(function (f) { return !/^[A-Za-z0-9_:-]{6,80}$/.test(f.ns); })) { avisar("Algún código de flujo no es válido (copiá solo el «content…»).", "warn"); return; }
+                if (act.checked && !selF.value) { avisar("Elegí el mensaje del recordatorio automático (guardá primero los mensajes si es nuevo).", "warn"); return; }
+                bG.disabled = true;
+                db().collection("mc_cfg").doc(p).set({ flujos: JSON.stringify(l), auto: JSON.stringify({ activo: act.checked, ns: selF.value || null, dias: Math.max(1, Math.min(7, parseInt(dias.value, 10) || 3)) }), fecha: ahora(), por: CMFB.nombre() || yo() })
+                    .then(function () { avisar("Guardado: WhatsApp automático de " + PN + "."); pintar(); }, function (e) { avisar(textoError(e), "bad"); bG.disabled = false; });
+            };
+            cuerpo.appendChild(el("div", {}, [bG]));
+            var c = a[1] && a[1].exists ? a[1].data() : null;
+            if (c) cuerpo.appendChild(el("p", { class: "lg-muted", text: "Hoy: " + (c.texto || c.estado) }));
+        }, function (e) { cuerpo.textContent = textoError(e); });
+        return sec;
     }
 
     /* ---------- ManyChat (un ManyChat por país): clave y enlaces para sus «Solicitudes externas» ---------- */
