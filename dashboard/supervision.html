@@ -215,14 +215,12 @@
     </div>
     <div class="cb-row">
       <div class="cb-card" id="s-rank"><h3 class="cb-h3">Promedio de alumnos por turno · top 15</h3><p class="cb-note">Atribución por turno vigente: si dos comparten turno, la entrada cuenta para ambos.</p><div class="cb-chart" data-draw="ch_instr" data-source="instructores"></div></div>
-      <div class="cb-card" id="s-riesgo"><h3 class="cb-h3">Clientes en riesgo por sucursal</h3><div class="cb-chart" data-draw="ch_riesgo_suc" data-source="c_riesgo_suc"></div></div>
     </div>
     <div class="cb-card cb-card-wide" id="s-instr"><h3 class="cb-h3">Todos los entrenadores · 30 días</h3><div class="cb-tablewrap"><table class="cb-table" data-source="instructores" data-row-key="key_entrenador"><thead><tr><th data-field="entrenador">Entrenador</th><th data-field="sucursales">Sucursales</th><th data-field="asistentes" class="cb-num">Asistentes</th><th data-field="turnos_con_alumnos" class="cb-num">Turnos</th><th data-field="promedio_por_turno" class="cb-num">Prom./turno</th><th data-field="clientes_distintos" class="cb-num">Clientes</th></tr></thead><tbody data-draw="t_instr"></tbody></table></div></div>
     <div class="cb-row">
       <div class="cb-card" id="s-frec"><h3 class="cb-h3">¿Cuántos días vino cada cliente?</h3><p class="cb-note" data-draw="txt_frec">—</p><div class="cb-chart" data-draw="ch_frec" data-source="frecuencia"></div></div>
     </div>
     
-    <div class="cb-card cb-card-wide" id="lista-riesgo"><h3 class="cb-h3">En riesgo: plan vigente y 14+ días sin venir</h3><p class="cb-note">Primero quienes dejaron de venir hace menos tiempo. Al final, quienes pagaron y nunca vinieron con este plan.</p><div class="cb-tablewrap"><table class="cb-table" data-source="sin_asistir" data-row-key="key_usuario"><thead><tr><th data-field="cliente">Cliente</th><th data-field="telefono">Teléfono</th><th data-field="sucursal">Sucursal</th><th data-field="dias_sin_venir" class="cb-num">Días sin venir</th><th data-field="fecha_fin" class="cb-num">Plan vence</th><th>Contactar</th></tr></thead><tbody data-draw="t_riesgo_wa"></tbody></table></div></div>
   </section>
   <details class="cb-foot" id="definiciones">
     <summary>Cómo se calculan las cifras</summary>
@@ -1299,7 +1297,7 @@ dash.draw('tareas_rrhh', (ul) => CB.tareas(ul, ['instructores', 'c_fisc_cajero',
 }));
 
 /* ===== Trabajo de hoy: Supervisión ===== */
-dash.draw('tareas_supervision', (ul) => CB.tareas(ul, ['molinetes', 'c_acceso', 'comparar', 'instructores', 'c_riesgo_suc', 'asis_hoy', 'activos'], () => {
+dash.draw('tareas_supervision', (ul) => CB.tareas(ul, ['molinetes', 'c_acceso', 'comparar', 'instructores', 'asis_hoy', 'activos'], () => {
   const out = [], ins = CB.rows('instructores');
   CB.rows('molinetes').filter((r) => String(r.estado || '').startsWith('ALERTA')).forEach((r) => out.push({ nivel: 'alta', texto: 'Ir a ' + r.sucursal + ': el molinete no registra hace 2 horas y se está entrando a mano.', src: 'molinetes', field: 'estado', where: 'sucursal=' + CB.enc(r.sucursal) }));
   if (new Date().getHours() >= 9) {
@@ -1307,7 +1305,6 @@ dash.draw('tareas_supervision', (ul) => CB.tareas(ul, ['molinetes', 'c_acceso', 
     CB.rows('activos').filter((a) => Number(a.clientes) >= 50 && !con.has(a.sucursal)).forEach((a) => out.push({ nivel: 'alta', texto: a.sucursal + ' no registra entradas hoy. Confirmar que abrió.', src: 'activos', field: 'clientes', where: 'sucursal=' + CB.enc(a.sucursal) }));
   }
   CB.rows('c_acceso').filter((r) => r.con_molinete === 'Sí' && r.pct_manual >= 50).forEach((r) => out.push({ nivel: 'media', texto: r.sucursal + ': ' + CB.pct(r.pct_manual) + ' de las entradas son manuales teniendo molinete. Que cada cliente pase por el molinete.', src: 'c_acceso', field: 'pct_manual', where: 'sucursal=' + CB.enc(r.sucursal) }));
-  CB.rows('c_riesgo_suc').filter((r) => r.pct_riesgo >= 8).slice(0, 4).forEach((r) => out.push({ nivel: 'media', texto: r.sucursal + ': ' + CB.num(r.en_riesgo) + ' clientes vigentes sin venir hace 14+ días. Que sus entrenadores les escriban.', src: 'c_riesgo_suc', field: 'en_riesgo', where: 'sucursal=' + CB.enc(r.sucursal), href: '#lista-riesgo', suc: r.sucursal, accion: 'Abrir lista' }));
   CB.rows('comparar').filter((r) => r.var_pct != null && r.var_pct <= -25).forEach((r) => out.push({ nivel: 'media', texto: r.sucursal + ': asistencia diaria ' + Math.round(r.var_pct) + '% frente al mes anterior. Revisar horarios y clases.', src: 'comparar', field: 'var_pct', where: 'sucursal=' + CB.enc(r.sucursal) }));
   const bajos = ins.filter((r) => Number(r.promedio_por_turno) < 8);
   if (bajos.length) out.push({ nivel: 'baja', texto: 'Turnos con pocos alumnos: ' + bajos.map((r) => (r.entrenador || 'sin nombre') + ' (' + CB.dec(r.promedio_por_turno) + ')').join(', ') + '. Fusionar o mover horarios.', src: 'instructores' });
@@ -1376,7 +1373,7 @@ dash.draw('tareas_supervision', (ul) => CB.tareas(ul, ['molinetes', 'c_acceso', 
     if (re) re.onclick = function () { window.CM.cerrarSesion(); window.CM.iniciarSesion(location.pathname.split("/").pop() + location.hash); };
 })();
 </script>
-<script src="secciones.js?v=5"></script>
+<script src="secciones.js?v=6"></script>
 <script>
 /* Alumnos con membresía (el mismo dato que «Ingresos en vivo»): bajo el número, la sucursal que más alumnos tiene. */
 (function () {
