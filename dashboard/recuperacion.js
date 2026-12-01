@@ -264,14 +264,15 @@
         var porSuc = {};
         /* No se repiten clientes: quien ya fue contactado en los últimos 15 días (plazo de la comisión) no vuelve a entrar en las listas ni en la cola. */
         var lim = sumar(P.fecha || hoy(), -SIN_REPETIR), contactado = {};
-        ((P.ctx && P.ctx.ultimas) || []).forEach(function (g) { if (String(g.fecha_on).slice(0, 10) >= lim) contactado[g.key_cliente] = 1; });
+        ((P.ctx && P.ctx.ultimas) || []).forEach(function (g) { var f = String(g.fecha_on).slice(0, 10); if (f >= lim) contactado[g.key_cliente] = f; });
         P.omitidos = 0;
         SEGS.forEach(function (s) {
             if (!elegido(s.id)) return;
             (GRUPOS[s.id] || []).forEach(function (c) {
-                var x = porSuc[c.sucursal] || (porSuc[c.sucursal] = { sucursal: c.sucursal, todos: [], vistos: {}, porSeg: {} });
+                var x = porSuc[c.sucursal] || (porSuc[c.sucursal] = { sucursal: c.sucursal, todos: [], vistos: {}, porSeg: {}, omitidos: 0, vuelve: null });
                 if (x.vistos[c.key]) return;
-                if (contactado[String(c.key).replace(/\//g, "-").slice(0, 120)] || contactado[c.key]) { x.vistos[c.key] = 1; P.omitidos++; return; }
+                var cf = contactado[String(c.key).replace(/\//g, "-").slice(0, 120)] || contactado[c.key];
+                if (cf) { x.vistos[c.key] = 1; P.omitidos++; x.omitidos++; var v = sumar(cf, SIN_REPETIR); if (!x.vuelve || v < x.vuelve) x.vuelve = v; return; }
                 x.vistos[c.key] = 1; x.todos.push(c); x.porSeg[s.id] = (x.porSeg[s.id] || 0) + 1;
             });
         });
@@ -694,7 +695,8 @@
                 elegidos.map(function (s) { return el("td", { class: "co-num", text: x.porSeg[s.id] ? miles(x.porSeg[s.id]) : "·" }); }),
                 [el("td", { class: "co-num" }, [el("b", { text: miles(x.todos.length) })])]);
             if (asignar) {
-                var ats = atcsDe(x), nota = !ats.length ? el("p", { class: "co-muted pl-reparto", text: "Sin ATC: elige una o carga la sucursal en Equipo." })
+                var ats = atcsDe(x), nota = !x.todos.length && x.omitidos ? el("p", { class: "co-msg is-warn pl-reparto", text: "Sin clientes nuevos: los " + miles(x.omitidos) + " de " + x.sucursal + " en estos grupos ya fueron contactados en los últimos " + SIN_REPETIR + " días" + (x.vuelve ? " (los primeros vuelven a entrar el " + x.vuelve.slice(8, 10) + "/" + x.vuelve.slice(5, 7) + ")" : "") + ". Para darles lista hoy, sumá otro grupo arriba (por ejemplo, clientes antiguos)." })
+                    : !ats.length ? el("p", { class: "co-muted pl-reparto", text: "Sin ATC: elige una o carga la sucursal en Equipo." })
                     : repartir() && ats.length > 2 ? el("p", { class: "co-muted pl-reparto", text: "Se reparte entre " + ats.length + " ATC: " + ats.map(nombreAtc).join(", ") + "." }) : null;
                 celdas = celdas.concat([el("td", {}, [celdaAtc(x, 1)]), el("td", {}, [celdaAtc(x, 2), nota]), el("td", {}, [acciones]), el("td", {}, [celdaAvance(x)])]);
             }
