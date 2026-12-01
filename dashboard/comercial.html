@@ -92,7 +92,18 @@
 <script src="mi-lista.js?v=17"></script>
 <script src="panel-jefe.js?v=5"></script>
 <script src="fidelizacion.js?v=9"></script>
-<script src="comercial.js?v=33"></script>
+<script src="manychat-envio.js?v=1"></script>
+<script src="comercial.js?v=34"></script>
+<script>
+/* WhatsApp automático (ManyChat): el recordatorio de los que vencen pronto sale una vez por día al abrir el CRM del Jefe de ATC. */
+(function () {
+    if (window.CM_VISTA !== "jefe" || !window.CMFB || !window.MCENV) return;
+    CMFB.listo.then(function () {
+        if (!CMFB.sesionVigente() || !["jefe_atc", "administracion", "direccion"].some(function (r) { return CMFB.tieneRolPais(r); })) return;
+        setTimeout(function () { MCENV.avisoAuto(document.querySelector("main")); }, 4000);
+    });
+})();
+</script>
 <script>
 (function () {
     var q = document.getElementById("cm-quien");

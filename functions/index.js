@@ -256,3 +256,6 @@ exports.liveToken = require("./live").liveToken;
 
 /* ManyChat (un ManyChat por país): datos de la marca, interesados a «Referidos nuevos» y casos a «Por atender». */
 exports.manychat = require("./manychat").manychat;
+
+/* Envíos de WhatsApp por ManyChat desde el CRM (un ManyChat por país). */
+exports.manychatEnviar = require("./manychat-envio").manychatEnviar;

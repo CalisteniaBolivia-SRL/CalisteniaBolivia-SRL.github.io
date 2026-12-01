@@ -899,7 +899,7 @@
                 } }, opciones([["_auto", "Por sucursal" + (x.asignacion === "sucursal" ? " (" + x.ejecutiva + ")" : "")]].concat(S.equipo.filter(activa).map(function (e) { return [e.key, e.nombre]; })), x.asignacion === "manual" ? x.key_ejecutiva : "_auto"));
                 return el("div", {}, [sel, x.asignacion === "manual" ? el("div", { class: "co-muted", text: "Asignado a mano" }) : x.asignacion === "sin_asignar" ? chip("bad", "Sin asignar") : null]);
             };
-            repintarLista = function () { cont.textContent = ""; var l = filtrosClientes(todos, true); cont.appendChild(el("p", { class: "co-muted", text: l.length + " de " + todos.length + " clientes" })); cont.appendChild(tablaClientes(l, { ejecutiva: ejecutivaCelda, vacio: "Nada coincide con los filtros." })); };
+            repintarLista = function () { cont.textContent = ""; var l = filtrosClientes(todos, true); cont.appendChild(el("p", { class: "co-muted", text: l.length + " de " + todos.length + " clientes" })); if (window.MCENV) cont.appendChild(window.MCENV.boton(l)); cont.appendChild(tablaClientes(l, { ejecutiva: ejecutivaCelda, vacio: "Nada coincide con los filtros." })); };
             repintarLista();
         },
         tareas: function (c) {
