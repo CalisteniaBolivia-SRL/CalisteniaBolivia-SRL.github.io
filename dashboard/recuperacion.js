@@ -127,6 +127,44 @@
           desde: 91, hasta: 180,
           promo: "PLAN AMIGOS X3: 3 personas por Bs 500 (dos que ya entrenaron y uno nuevo).",
           mensaje: "¡Hola {nombre}! 👋 Te escribe {atc} de Calistenia {sucursal}. Estamos invitando a quienes ya entrenaron con nosotros a volver, y me acordé de vos 😊 Tenemos el {promo} Es ideal para volver con amigos y motivarse juntos. ¿Te paso los detalles?" }
+        ,
+        /* Cuando una sucursal se queda sin clientes para llamar: más fuentes (pedido del director, dic. 2026). */
+        { id: "renovar", fuente: "porVencer60", prioridad: "media", titulo: "Plan vigente: vence en 8 a 30 días",
+          porque: "Siguen entrenando. Ofrecerles renovar ya y pasarse a un plan más largo: el alumno se asegura el precio y la sucursal no lo pierde.",
+          rango: function (h) { return "Vencen entre el " + corta(sumar(h, 8)) + " y el " + corta(sumar(h, 30)); },
+          promo: "renovación anticipada con el PLAN TRIMESTRAL a Bs 690 (sale Bs 230 por mes) o la PROMO DE LOCURA 2 MESES a Bs 380.",
+          mensaje: "¡Hola {nombre}! 👋 Te escribe {atc} de Calistenia {sucursal}. ¡Qué bueno verte entrenando! 💪 Tu plan vence el {fecha} y te quería ofrecer algo antes: {promo} Así no te preocupás por renovar cada mes y pagás menos. ¿Te lo dejo reservado?",
+          filtro: function (c, h) { var d = dif(c.fecha_fin, h); return d >= 8 && d <= 30 && !esPase(c.paquete); },
+          fecha: function (c) { return c.fecha_fin; },
+          dato: function (c, h) { return "Vence el " + corta(c.fecha_fin) + " (en " + dif(c.fecha_fin, h) + " días) · " + nombreBonito(c.paquete); },
+          orden: function (c) { return c.fecha_fin || ""; } },
+        { id: "amigo", fuente: "porVencer60", prioridad: "baja", titulo: "Plan vigente (vence en 31 a 60 días): traé un amigo",
+          porque: "Recién compraron y están motivados: es el mejor momento para que traigan a alguien. Cada amigo es una venta nueva.",
+          rango: function (h) { return "Vencen entre el " + corta(sumar(h, 31)) + " y el " + corta(sumar(h, 60)); },
+          promo: "PROMO DE LOCURA 2 PERSONAS: 30 días a Bs 380 para los dos (Bs 190 cada uno) en su próxima renovación.",
+          mensaje: "¡Hola {nombre}! 👋 Te escribe {atc} de Calistenia {sucursal}. ¡Gracias por entrenar con nosotros! 💪 ¿Tenés un amigo o familiar que quiera arrancar? Si vienen juntos tienen la {promo} Entrenar acompañado se disfruta el doble. ¿A quién invitarías?",
+          filtro: function (c, h) { var d = dif(c.fecha_fin, h); return d >= 31 && d <= 60 && !esPase(c.paquete); },
+          fecha: function (c) { return c.fecha_fin; },
+          dato: function (c, h) { return "Plan hasta el " + corta(c.fecha_fin) + " · " + nombreBonito(c.paquete); },
+          orden: function (c) { return c.fecha_fin || ""; } },
+        { id: "v181", fuente: "vencidosViejos", prioridad: "baja", titulo: "Vencieron hace 6 meses a 1 año",
+          porque: "Hace medio año o más que no vienen, pero todavía se acuerdan del gimnasio. Sirve cuando una sucursal se queda sin clientes para llamar.",
+          rango: function (h) { return "Vencieron entre el " + larga(sumar(h, -365)) + " y el " + larga(sumar(h, -181)); },
+          desde: 181, hasta: 365,
+          promo: "Promo Reactívate: 30 días a Bs 219, o el PLAN AMIGOS X3: 3 personas por Bs 500.",
+          mensaje: "¡Hola {nombre}! 👋 Te escribe {atc} de Calistenia {sucursal}. ¡Hace tiempo que no te vemos! El grupo sigue con las mismas ganas de entrenar 💪 Para que vuelvas tenemos: {promo} ¿Te animás a una clase esta semana?" },
+        { id: "v366", fuente: "vencidosViejos", prioridad: "baja", titulo: "Vencieron hace 1 a 2 años",
+          porque: "Hace más de un año que no vienen. Hay que contarles qué cambió y darles una buena razón para volver.",
+          rango: function (h) { return "Vencieron entre el " + larga(sumar(h, -730)) + " y el " + larga(sumar(h, -366)); },
+          desde: 366, hasta: 730,
+          promo: "Promo Reactívate: 30 días a Bs 219, o el PLAN AMIGOS X3: 3 personas por Bs 500.",
+          mensaje: "¡Hola {nombre}! 👋 Te escribe {atc} de Calistenia {sucursal}. ¡Hace más de un año que no te vemos! Mucho cambió: más horarios, más coaches y nuevas sucursales 💪 Para que vuelvas tenemos: {promo} ¿Te animás a una clase de prueba esta semana?" },
+        { id: "v731", fuente: "vencidosMuyViejos", prioridad: "baja", titulo: "Vencieron hace más de 2 años",
+          porque: "Los clientes más antiguos, desde que se abrió el sistema. Es una lista grande para cuando no queda nadie más: muchos no van a contestar, pero cada uno que vuelve es una venta.",
+          rango: function (h) { return "Vencieron desde el inicio del sistema hasta el " + larga(sumar(h, -731)); },
+          desde: 731, hasta: 100000,
+          promo: "Promo Reactívate: 30 días a Bs 219, o el PLAN AMIGOS X3: 3 personas por Bs 500.",
+          mensaje: "¡Hola {nombre}! 👋 Te escribe {atc} de Calistenia {sucursal}. ¡Hace mucho que no entrenás con nosotros y nos acordamos de vos! Hoy somos más sucursales, con más horarios y coaches 💪 Para tu regreso tenemos: {promo} ¿Te paso los detalles?" }
     ];
     /* Paraguay: mismas listas, con sus paquetes y precios en guaraníes (se pueden editar en cada grupo). */
     if (window.CM_PAIS === "paraguay") {
@@ -138,7 +176,12 @@
             sin_compra: "PROMO 2 MESES a Gs 499.000.",
             cumple: "PLAN CUMPLEAÑERO a Gs 150.000.",
             v46: "PROMO AMISTAD a Gs 299.000: mejor si venís con alguien.",
-            v91: "PROMO AMISTAD a Gs 299.000 para volver con un amigo."
+            v91: "PROMO AMISTAD a Gs 299.000 para volver con un amigo.",
+            renovar: "renovación anticipada con el PAQUETE TRIMESTRAL a Gs 750.000 (sale Gs 250.000 por mes).",
+            amigo: "PROMO 2 PERSONAS a Gs 499.000 para los dos en su próxima renovación.",
+            v181: "PROMO AMISTAD a Gs 299.000 para volver.",
+            v366: "PROMO AMISTAD a Gs 299.000 para volver.",
+            v731: "PROMO AMISTAD a Gs 299.000 para volver."
         };
         SEGS.forEach(function (x) { if (PROMO_PY[x.id] != null) x.promo = PROMO_PY[x.id]; x.porque = String(x.porque).replace(/ Ojo:.*$/, ""); });
     }
@@ -149,7 +192,7 @@
     /* Grupos de vencidos: mismo filtro, fecha y orden (salvo los que tienen el suyo propio). */
     SEGS.forEach(function (s, i) {
         s.n = i + 1;
-        if (s.fuente !== "vencidos" || s.propio) return;
+        if (["vencidos", "vencidosViejos", "vencidosMuyViejos"].indexOf(s.fuente) < 0 || s.propio) return;
         s.filtro = function (c, h) { var d = dif(h, c.fecha_fin); return d >= s.desde && d <= s.hasta && (s.pases ? esPase(c.paquete) : !esPase(c.paquete)); };
         s.fecha = function (c) { return c.fecha_fin; };
         s.dato = function (c, h) { return (s.pases ? "Su pase terminó el " : "Venció el ") + corta(c.fecha_fin) + " (hace " + dif(h, c.fecha_fin) + " días) · " + nombreBonito(c.paquete); };
@@ -165,7 +208,7 @@
     /* ---------- estado ---------- */
     var P = {
         prefs: leerPrefs(), cargando: false, cargado: false, avance: "", errores: {},
-        datos: { porVencer: [], vencidos: [], sinAsistir: [], cumple: [] }, paquetes: [], fecha: null,
+        datos: { porVencer: [], porVencer60: [], vencidos: [], vencidosViejos: [], vencidosMuyViejos: [], sinAsistir: [], cumple: [] }, paquetes: [], fecha: null,
         editando: null, viendo: null, cont: null
     };
     if (!Array.isArray(P.prefs.sel)) P.prefs.sel = POR_DEFECTO.slice();
@@ -210,6 +253,24 @@
             return Promise.all([siguiente(), siguiente(), siguiente(), siguiente()]).then(function () { return acc; });
         });
     }
+    var FUENTES_EXTRA = {
+        porVencer60: function (h) { return todas("clientes_por_vencer", { dias: 60 }, "planes vigentes que vencen en 60 días"); },
+        vencidosViejos: function (h) { return todas("clientes_vencidos", { desde: sumar(h, -730), hasta: sumar(h, -181), dias: 730 }, "clientes antiguos (6 meses a 2 años)"); },
+        /* Más de 2 años: desde el inicio del sistema, en tramos de hasta 2 años (lo máximo que acepta el sistema por consulta). */
+        vencidosMuyViejos: function (h) {
+            var inicio = window.CM_PAIS === "paraguay" ? "2026-04-01" : "2021-08-01", fin = sumar(h, -731), tramos = [], d = inicio;
+            while (d <= fin) { var hasta = sumar(d, 729); if (hasta > fin) hasta = fin; tramos.push([d, hasta]); d = sumar(hasta, 1); }
+            return tramos.reduce(function (p, t) { return p.then(function (acc) { return todas("clientes_vencidos", { desde: t[0], hasta: t[1], dias: 730 }, "clientes de hace más de 2 años").then(function (l) { return acc.concat(l); }); }); }, Promise.resolve([]))
+                .then(function (l) { var ult = {}; l.forEach(function (c) { var k = c.key_usuario || c.cliente; if (!ult[k] || c.fecha_fin > ult[k].fecha_fin) ult[k] = c; }); return Object.keys(ult).map(function (k) { return ult[k]; }); });
+        }
+    };
+    /* Al tildar un grupo cuya fuente todavía no se leyó, se lee en ese momento. */
+    function cargarFuente(f) {
+        if (!FUENTES_EXTRA[f] || (P.leidas && P.leidas[f]) || P.cargando) return;
+        P.leidas = P.leidas || {}; P.leidas[f] = true; P.cargando = true; pintar();
+        FUENTES_EXTRA[f](P.fecha || hoy()).then(function (l) { P.datos[f] = l; }, function (e) { P.errores[f] = (e && e.message) || String(e); P.datos[f] = []; })
+            .then(function () { P.cargando = false; P.avance = ""; calcular(); pintar(); });
+    }
     function cargar() {
         if (P.cargando) return;
         P.cargando = true; P.errores = {}; P.fecha = hoy();
@@ -221,6 +282,9 @@
             ["vencidos", function () { return todas("clientes_vencidos", { dias: 180 }, "clientes vencidos"); }],
             ["cumple", function () { return todas("clientes_cumpleanos", { mes: h.slice(0, 7) }, "cumpleaños del mes"); }]
         ];
+        /* Las fuentes grandes se leen solo si su grupo está tildado (así el Plan de hoy carga igual de rápido). */
+        P.leidas = {};
+        Object.keys(FUENTES_EXTRA).forEach(function (f) { if (SEGS.some(function (s) { return s.fuente === f && elegido(s.id); })) tareas.push([f, function () { P.leidas[f] = true; return FUENTES_EXTRA[f](h); }]); });
         var pPaq = llamar("listar_paquetes", {}).then(function (r) {
             P.paquetes = filas(r).filter(function (p) { return p.usa_molinete && Number(p.precio) > 0 && Number(p.dias) > 0 && !/prueba|borrar|no tocar/i.test(p.descripcion || ""); })
                 .map(function (p) { return { key: p.key || p.key_paquete || null, nombre: String(p.descripcion || "").trim(), precio: Number(p.precio), dias: Number(p.dias), caja: p.vendible_en_caja === true, sucursales: (p.sucursales || []).map(function (s) { return String(s).trim(); }) }; })
@@ -264,7 +328,9 @@
         var porSuc = {};
         /* No se repiten clientes: quien ya fue contactado en los últimos 15 días (plazo de la comisión) no vuelve a entrar en las listas ni en la cola. */
         var lim = sumar(P.fecha || hoy(), -SIN_REPETIR), contactado = {};
-        ((P.ctx && P.ctx.ultimas) || []).forEach(function (g) { var f = String(g.fecha_on).slice(0, 10); if (f >= lim) contactado[g.key_cliente] = f; });
+        /* «No contestó»: segunda vuelta a los 7 días (los que respondieron esperan los 15). */
+        var lim7 = sumar(P.fecha || hoy(), -7);
+        ((P.ctx && P.ctx.ultimas) || []).forEach(function (g) { var f = String(g.fecha_on).slice(0, 10); if (f >= lim && !(g.resultado === "no_contesta" && f <= lim7)) contactado[g.key_cliente] = g.resultado === "no_contesta" ? sumar(f, 7 - SIN_REPETIR) : f; });
         P.omitidos = 0;
         SEGS.forEach(function (s) {
             if (!elegido(s.id)) return;
@@ -467,12 +533,12 @@
         var promo = promoVisible(s);
         var t = el("article", { class: "pl-seg" + (on ? " is-on" : "") + (l.length ? "" : " is-vacio"), id: "pl-seg-" + s.id }, [
             el("div", { class: "pl-seg-cab" }, [el("span", { class: "pl-num", text: String(s.n) }), chipPrioridad(s),
-                el("label", { class: "pl-incluir" }, [el("input", { type: "checkbox", checked: on, disabled: !l.length, onchange: function (e) {
+                el("label", { class: "pl-incluir" }, [el("input", { type: "checkbox", checked: on, disabled: !l.length && !(FUENTES_EXTRA[s.fuente] && !(P.leidas && P.leidas[s.fuente])), onchange: function (e) {
                     var i = P.prefs.sel.indexOf(s.id); if (e.target.checked && i < 0) P.prefs.sel.push(s.id); if (!e.target.checked && i >= 0) P.prefs.sel.splice(i, 1);
-                    guardarPrefs(); pintar();
+                    guardarPrefs(); if (e.target.checked && FUENTES_EXTRA[s.fuente] && !(P.leidas && P.leidas[s.fuente])) cargarFuente(s.fuente); else pintar();
                 } }), on ? "En las listas" : "Agregar a las listas"])]),
             el("h3", { class: "pl-seg-t", text: s.titulo }),
-            el("p", { class: "pl-seg-v" }, [el("b", { text: err ? "—" : miles(l.length) }), err ? " no se pudo leer" : l.length === 1 ? " cliente" : " clientes", !err && l.length ? el("span", { class: "co-muted", text: " en " + Object.keys(sucs).length + " sucursales" }) : null]),
+            (FUENTES_EXTRA[s.fuente] && !(P.leidas && P.leidas[s.fuente])) ? el("p", { class: "pl-seg-v" }, [el("span", { class: "co-muted", text: "Tildalo y se buscan estos clientes en el sistema." })]) : el("p", { class: "pl-seg-v" }, [el("b", { text: err ? "—" : miles(l.length) }), err ? " no se pudo leer" : l.length === 1 ? " cliente" : " clientes", !err && l.length ? el("span", { class: "co-muted", text: " en " + Object.keys(sucs).length + " sucursales" }) : null]),
             el("p", { class: "pl-rango", text: s.rango(P.fecha) }),
             el("p", { class: "pl-porque", text: s.porque }),
             el("div", { class: "pl-promo" }, [el("span", { class: "pl-promo-k", text: promo ? "Promoción propuesta" : "Qué hacer" }), el("span", { text: promo || "Sin promoción: llamar y ayudarlo a volver a entrenar." }),
@@ -695,7 +761,8 @@
                 elegidos.map(function (s) { return el("td", { class: "co-num", text: x.porSeg[s.id] ? miles(x.porSeg[s.id]) : "·" }); }),
                 [el("td", { class: "co-num" }, [el("b", { text: miles(x.todos.length) })])]);
             if (asignar) {
-                var ats = atcsDe(x), nota = !x.todos.length && x.omitidos ? el("p", { class: "co-msg is-warn pl-reparto", text: "Sin clientes nuevos: los " + miles(x.omitidos) + " de " + x.sucursal + " en estos grupos ya fueron contactados en los últimos " + SIN_REPETIR + " días" + (x.vuelve ? " (los primeros vuelven a entrar el " + x.vuelve.slice(8, 10) + "/" + x.vuelve.slice(5, 7) + ")" : "") + ". Para darles lista hoy, sumá otro grupo arriba (por ejemplo, clientes antiguos)." })
+                var ats = atcsDe(x), nota = !x.todos.length && x.omitidos ? el("p", { class: "co-msg is-warn pl-reparto", text: "Sin clientes nuevos: los " + miles(x.omitidos) + " de " + x.sucursal + " en estos grupos ya fueron contactados en los últimos " + SIN_REPETIR + " días" + (x.vuelve ? " (los primeros vuelven a entrar el " + x.vuelve.slice(8, 10) + "/" + x.vuelve.slice(5, 7) + ")" : "") + ". Para darles lista hoy, sumá otro grupo arriba: los vencidos de hace 6 meses a 1 año, de 1 a 2 años o de más de 2 años, «Plan vigente: vence en 8 a 30 días» o «Traé un amigo»." })
+                    : x.todos.length && x.todos.length < 15 && x.omitidos ? el("p", { class: "co-msg is-warn pl-reparto", text: "Quedan pocos clientes nuevos (" + x.todos.length + "). Sumá otro grupo arriba para que mañana no se quede sin lista." })
                     : !ats.length ? el("p", { class: "co-muted pl-reparto", text: "Sin ATC: elige una o carga la sucursal en Equipo." })
                     : repartir() && ats.length > 2 ? el("p", { class: "co-muted pl-reparto", text: "Se reparte entre " + ats.length + " ATC: " + ats.map(nombreAtc).join(", ") + "." }) : null;
                 celdas = celdas.concat([el("td", {}, [celdaAtc(x, 1)]), el("td", {}, [celdaAtc(x, 2), nota]), el("td", {}, [acciones]), el("td", {}, [celdaAvance(x)])]);

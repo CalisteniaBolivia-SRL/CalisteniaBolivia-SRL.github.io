@@ -197,7 +197,7 @@
         reporte_ventas: reporteVentas,
         listar_clientes_activos: function () { var h = hoy(), n = membresias().filter(function (m) { return m.fecha_fin >= h; }).length; return { total: n, clientes_por_sucursal: [{ sucursal: SUCURSAL, clientes: n }], filas: [] }; },
         clientes_por_vencer: function (a) { var h = hoy(), d = Number(a.dias) || 7; return pagina(membresias().filter(function (m) { var x = dif(m.fecha_fin, h); return x >= 0 && x <= d; }).map(function (m) { return Object.assign({ dias_para_vencer: dif(m.fecha_fin, h) }, m); }).sort(function (x, y) { return x.fecha_fin.localeCompare(y.fecha_fin); }), a); },
-        clientes_vencidos: function (a) { var h = hoy(), d = Number(a.dias) || 30; return pagina(membresias().filter(function (m) { var x = dif(h, m.fecha_fin); return x > 0 && x <= d; }).map(function (m) { return Object.assign({ dias_vencido: dif(h, m.fecha_fin) }, m); }).sort(function (x, y) { return y.fecha_fin.localeCompare(x.fecha_fin); }), a); }
+        clientes_vencidos: function (a) { var h = hoy(), d = Number(a.dias) || 30; return pagina(membresias().filter(function (m) { var x = dif(h, m.fecha_fin); if (a.desde || a.hasta) return x > 0 && (!a.desde || m.fecha_fin >= a.desde) && (!a.hasta || m.fecha_fin <= a.hasta); return x > 0 && x <= d; }).map(function (m) { return Object.assign({ dias_vencido: dif(h, m.fecha_fin) }, m); }).sort(function (x, y) { return y.fecha_fin.localeCompare(x.fecha_fin); }), a); }
     };
     /* Todo lo demás que pediría al MCP de Bolivia: en Paraguay, vacío (sin datos todavía). */
     function vacio(t) { return { filas: [], total: 0, sin_datos_paraguay: true, herramienta: t }; }
