@@ -91,8 +91,15 @@
         var cab = raiz.querySelector(".cb-top");
         if (cab && cab.parentNode) cab.parentNode.insertBefore(nav, cab.nextSibling); else raiz.insertBefore(nav, raiz.firstChild);
         var actual = null;
+        /* Un bloque por su id (por ejemplo #lista-riesgo, desde «Abrir lista»): se abre la pestaña que lo tiene. */
+        function grupoDe(id) {
+            var x = id && document.getElementById(id); if (!x) return null;
+            var b = bloques.filter(function (k) { return k.el === x || k.el.contains(x); })[0];
+            return b ? b.g : null;
+        }
         function mostrar(id) {
             var porSec = lista.filter(function (g) { return g.s && g.s.indexOf(id) >= 0; })[0]; if (porSec) id = porSec.id;   // #a-cxp → «Cuentas por pagar»
+            var porBloque = !lista.some(function (g) { return g.id === id; }) && grupoDe(id); if (porBloque) id = porBloque;
             if (!lista.some(function (g) { return g.id === id && !g.link; })) id = lista[0].id;
             actual = id;
             bloques.forEach(function (b) { b.el.hidden = b.g !== id; });
@@ -116,7 +123,9 @@
         var inicial = location.hash.slice(1);
         if (!inicial) { try { inicial = localStorage.getItem("cb_tema_" + PAG) || ""; } catch (e) {} }
         mostrar(inicial);
-        window.addEventListener("hashchange", function () { var h = location.hash.slice(1); if (h && h !== actual) mostrar(h); });
+        window.addEventListener("hashchange", function () { var h = location.hash.slice(1); if (h && h !== actual) { var el = grupoDe(h) && document.getElementById(h); mostrar(h); if (el) setTimeout(function () { el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); } });
+        /* Para «Abrir lista»: abre la pestaña del bloque y baja hasta él. */
+        window.CM_SECCIONES = { ir: function (idBloque) { var g = grupoDe(idBloque); if (g && g !== actual) mostrar(g); return !!g; } };
     }
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
 })();
