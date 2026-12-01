@@ -194,6 +194,7 @@
     var HERR = {
         listar_ventas: listarVentas,
         listar_paquetes: function () { return listarPaquetes(); },
+        listar_sucursales: function () { return { result: [{ key: "py-multiplaza", descripcion: SUCURSAL }] }; },   // Paraguay: una sola sede por ahora
         reporte_ventas: reporteVentas,
         listar_clientes_activos: function () { var h = hoy(), n = membresias().filter(function (m) { return m.fecha_fin >= h; }).length; return { total: n, clientes_por_sucursal: [{ sucursal: SUCURSAL, clientes: n }], filas: [] }; },
         clientes_por_vencer: function (a) { var h = hoy(), d = Number(a.dias) || 7; return pagina(membresias().filter(function (m) { var x = dif(m.fecha_fin, h); return x >= 0 && x <= d; }).map(function (m) { return Object.assign({ dias_para_vencer: dif(m.fecha_fin, h) }, m); }).sort(function (x, y) { return x.fecha_fin.localeCompare(y.fecha_fin); }), a); },

@@ -69,6 +69,7 @@
         var def = CFG.datasets[id];
         if (!def) { estados[id] = { status: "missing", data: [] }; return; }
         var args = rellenar(def.args || {});
+        if (args && args.key_sucursal === "") delete args.key_sucursal;   // filtro de sucursal vacío = todas
         var clave = JSON.stringify(args);
         var e = estados[id];
         if (e && !forzar && e.clave === clave && (e.status === "ok" || e.status === "loading")) return;
