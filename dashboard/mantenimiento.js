@@ -165,13 +165,6 @@
             el("span", { class: "op-muted", text: faltan ? "Faltan " + faltan + " puntos. Con «Marcar como Bien lo que falta» de cada área vas más rápido; después cambiás lo que tenga falla." : "Listo para guardar: " + t.ok + " bien, " + t.falla + " con falla, " + t.na + " no aplica." }),
             el("button", { type: "button", class: "op-btn is-fuerte", disabled: faltan ? true : null, text: "Guardar y enviar al administrador", onclick: function (ev) { guardarRevision(ev.currentTarget); } })
         ]));
-        /* Atajo: marcar un área entera como «Bien» */
-        Array.prototype.forEach.call(box.querySelectorAll(".mt-area"), function (d, i) {
-            var a = M.checklist[i];
-            d.appendChild(el("div", { class: "mt-item" }, [el("button", { type: "button", class: "op-link", text: "Marcar como «Bien» lo que falta de " + a.nombre.toLowerCase(), onclick: function () {
-                a.items.forEach(function (it) { var k = a.id + "/" + it.id; if (!b.estados[k] || !b.estados[k].estado) b.estados[k] = { estado: "ok" }; }); guardarBorrador(); pintar();
-            } })]));
-        });
         return box;
     }
     function itemRevision(a, it) {
