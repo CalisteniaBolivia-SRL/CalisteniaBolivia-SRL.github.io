@@ -391,10 +391,11 @@
             return { filas: Object.keys(por).map(function (k) { return { sucursal: k, en_cola: por[k] }; }) };
         });
     });
-    CMFB.registrar("comercial_cola_tomar", function () {
+    CMFB.registrar("comercial_cola_tomar", function (args) {
+        var ayudar = !!(args && args.ayudar);
         return yo().then(function (e) {
             var sucs = (e.sucursales || []).filter(Boolean);
-            if (!sucs.length) return { estado: "exito", data: { tomados: 0, sin_sucursal: true } };
+            if (!sucs.length && !ayudar) return { estado: "exito", data: { tomados: 0, sin_sucursal: true } };
             var ahora = U.ahora(), tomados = 0, sucTomada = null;
             /* Primera sucursal de la ATC que tenga clientes en cola. */
             var porSuc = sucs.reduce(function (p, suc) {
@@ -408,6 +409,19 @@
                     });
                 });
             }, Promise.resolve(null));
+            /* Ayudar a otra sucursal: si en las suyas ya no queda nadie, toma una tanda corta de la sucursal con más clientes esperando. */
+            if (ayudar) porSuc = porSuc.then(function (lista) {
+                if (lista && lista.length) return lista;
+                var mias = {}; sucs.forEach(function (s) { mias[String(s).toLowerCase().trim()] = 1; });
+                return col("com_cola").where("estado", "==", 1).get().then(function (q) {
+                    var por = {};
+                    q.docs.forEach(function (d) { var c = Object.assign({ id: d.id }, d.data()); if (c.tomado_por || mias[String(c.sucursal || "").toLowerCase().trim()]) return; (por[c.sucursal] = por[c.sucursal] || []).push(c); });
+                    var mejor = Object.keys(por).sort(function (a, b) { return por[b].length - por[a].length; })[0];
+                    if (!mejor) return [];
+                    sucTomada = mejor;
+                    return por[mejor].sort(function (x, y) { return (x.orden || 0) - (y.orden || 0); }).map(function (c) { return Object.assign({}, c, { tanda: Math.min(20, Number(c.tanda) || 20) }); });
+                });
+            });
             return porSuc.then(function (lista) {
                 lista = lista || [];
                 var tanda = lista.length ? (Number(lista[0].tanda) || 40) : 0, cand = lista.slice(0, tanda + 20), j = 0, reservados = 0;
@@ -423,7 +437,7 @@
                     b.update(col("com_cola").doc(c.id), { estado: 0, tomado_por: e.key, fecha_tomado: ahora });
                     return b.commit().then(function () { tomados++; }, function () { reservados--; }).then(sig);
                 }
-                return Promise.all([sig(), sig(), sig(), sig()]).then(function () { return { estado: "exito", data: { tomados: tomados, sucursal: sucTomada, quedan: Math.max(0, lista.length - tomados) } }; });
+                return Promise.all([sig(), sig(), sig(), sig()]).then(function () { return { estado: "exito", data: { tomados: tomados, sucursal: sucTomada, ayuda: ayudar && sucs.map(function (s) { return String(s).toLowerCase().trim(); }).indexOf(String(sucTomada || "").toLowerCase().trim()) < 0, quedan: Math.max(0, lista.length - tomados) } }; });
             });
         });
     });
