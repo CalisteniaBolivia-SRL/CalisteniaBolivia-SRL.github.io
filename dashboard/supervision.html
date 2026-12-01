@@ -194,19 +194,13 @@
     </div>
   </header>
   <div class="cb-filter cb-suc-top" id="filtro"><label for="f-suc"><b>Sucursal</b></label><select class="dash-select" id="f-suc" data-draw="suc_sel" data-source="sucursales" aria-label="Sucursal"></select><span class="cb-muted" id="f-suc-txt">Todas las cifras, listas y tareas de esta página se ven para la sucursal elegida.</span></div>
-  <div id="alumnos-horario" data-draw="tab_horario" data-source="ocupacion"></div>
   <section class="cb-page" id="supervision">
     <div class="cb-head">
       <h2 class="cb-h2">Supervisión de sucursales y entrenadores</h2>
     </div>
     <div class="cb-card" id="trabajo-hoy"><h3 class="cb-h3">Tu trabajo de hoy</h3><p class="cb-note">Se calcula con los datos en vivo. Cuando el sistema registra el resultado (una renovación, una visita, un cierre de caja), la tarea desaparece sola.</p><ul class="cb-tasks" data-draw="tareas_supervision" data-source="molinetes c_acceso comparar instructores c_riesgo_suc asis_hoy activos"></ul></div>
     <div class="cb-kpis">
-      <article class="cb-kpi" id="ks1"><h3 class="cb-kpi-l">Visitas de hoy</h3><p class="cb-kpi-v" data-draw="k_vis_hoy" data-source="c_asis_hoy" data-field="visitas" data-row="0">—</p><p class="cb-kpi-s"><span data-draw="k_vis_pct" data-source="c_asis_hoy" data-field="pct_del_promedio" data-row="0">—</span> de un día igual completo</p></article>
-      <article class="cb-kpi" id="ks2"><h3 class="cb-kpi-l">Asistencia diaria del mes</h3><p class="cb-kpi-v" data-draw="k_var_asis" data-source="comparar" data-field="var_total" data-row="0">—</p><p class="cb-kpi-s">Frente a los mismos días del mes anterior</p></article>
       <article class="cb-kpi" id="ks-alum"><h3 class="cb-kpi-l">Alumnos con membresía</h3><p class="cb-kpi-v" data-draw="k_activos" data-source="activos" data-field="total_activos" data-row="0">—</p><p class="cb-kpi-s">Con paquete vigente hoy</p></article>
-      <article class="cb-kpi" id="ks3"><h3 class="cb-kpi-l">Molinetes en alerta</h3><p class="cb-kpi-v" data-draw="k_mol_alertas" data-source="c_mol" data-field="alertas" data-row="0">—</p><p class="cb-kpi-s">Ahora</p></article>
-      <article class="cb-kpi" id="ks4"><h3 class="cb-kpi-l">Entradas manuales con molinete</h3><p class="cb-kpi-v" data-draw="k_manual_mol" data-source="c_acceso_tot" data-field="pct_manual_con_molinete" data-row="0">—</p><p class="cb-kpi-s">Últimos 30 días</p></article>
-      <article class="cb-kpi" id="ks5"><h3 class="cb-kpi-l">En riesgo de abandono</h3><p class="cb-kpi-v is-bad" data-draw="k_riesgo" data-source="sin_asistir" data-field="total" data-row="0">—</p><p class="cb-kpi-s">Plan vigente y 14+ días sin venir</p></article>
       <article class="cb-kpi" id="ks6"><h3 class="cb-kpi-l">Visitas sin entrenador</h3><p class="cb-kpi-v" data-draw="k_fuera" data-source="instructores" data-field="visitas_fuera_de_turnos" data-row="0">—</p><p class="cb-kpi-s">Horas sin turno asignado, 30 días</p></article>
     </div>
     <div class="cb-row">
@@ -224,10 +218,9 @@
     </div>
     <div class="cb-card cb-card-wide" id="s-instr"><h3 class="cb-h3">Todos los entrenadores · 30 días</h3><div class="cb-tablewrap"><table class="cb-table" data-source="instructores" data-row-key="key_entrenador"><thead><tr><th data-field="entrenador">Entrenador</th><th data-field="sucursales">Sucursales</th><th data-field="asistentes" class="cb-num">Asistentes</th><th data-field="turnos_con_alumnos" class="cb-num">Turnos</th><th data-field="promedio_por_turno" class="cb-num">Prom./turno</th><th data-field="clientes_distintos" class="cb-num">Clientes</th></tr></thead><tbody data-draw="t_instr"></tbody></table></div></div>
     <div class="cb-row">
-      <div class="cb-card" id="s-horas-prom"><h3 class="cb-h3">Horas buenas y horas bajas · por sucursal · 30 días</h3><p class="cb-note" data-draw="txt_horas">—</p><div class="cb-chart" data-draw="ch_horas_prom" data-source="ocupacion"></div></div>
       <div class="cb-card" id="s-frec"><h3 class="cb-h3">¿Cuántos días vino cada cliente?</h3><p class="cb-note" data-draw="txt_frec">—</p><div class="cb-chart" data-draw="ch_frec" data-source="frecuencia"></div></div>
     </div>
-    <div class="cb-card cb-card-wide" id="s-heat"><h3 class="cb-h3">Personas por sucursal, por día y hora · 30 días</h3><p class="cb-note">Promedio de una sucursal en esa hora (todas las sucursales divididas entre su cantidad).</p><div class="cb-chart" data-draw="ch_heat" data-source="ocupacion"></div></div>
+    <div class="cb-card cb-card-wide cb-hor" id="alumnos-horario"><h3 class="cb-h3">Alumnos por horario</h3><div data-draw="tab_horario" data-source="ocupacion"></div></div>
     
     <div class="cb-card cb-card-wide" id="lista-riesgo"><h3 class="cb-h3">En riesgo: plan vigente y 14+ días sin venir</h3><p class="cb-note">Primero quienes dejaron de venir hace menos tiempo. Al final, quienes pagaron y nunca vinieron con este plan.</p><div class="cb-tablewrap"><table class="cb-table" data-source="sin_asistir" data-row-key="key_usuario"><thead><tr><th data-field="cliente">Cliente</th><th data-field="telefono">Teléfono</th><th data-field="sucursal">Sucursal</th><th data-field="dias_sin_venir" class="cb-num">Días sin venir</th><th data-field="fecha_fin" class="cb-num">Plan vence</th><th>Contactar</th></tr></thead><tbody data-draw="t_riesgo_wa"></tbody></table></div></div>
   </section>
@@ -680,11 +673,10 @@ dash.loader('horarios_suc', {
 });
 dash.draw('tab_horario', (el) => {
   const suc = (window.CB && CB.suc && CB.suc()) || '';
-  el.replaceChildren(); el.className = '';
-  if (!suc) return;
-  const card = document.createElement('div'); card.className = 'cb-card cb-card-wide cb-hor'; el.append(card);
-  const h3 = document.createElement('h3'); h3.className = 'cb-h3'; h3.textContent = 'Alumnos por horario · ' + suc; card.append(h3);
+  el.replaceChildren(); const card = el;
+  const h3 = el.closest('.cb-card') && el.closest('.cb-card').querySelector('h3'); if (h3) h3.textContent = 'Alumnos por horario' + (suc ? ' · ' + suc : '');
   const nota = document.createElement('p'); nota.className = 'cb-note'; card.append(nota);
+  if (!suc) { nota.textContent = 'Elegí una sucursal en el filtro de arriba para ver cuántos alumnos tiene cada horario, con su entrenador. Los horarios con menos de 10 alumnos salen en rojo.'; return; }
   const oc = dash.data('ocupacion');
   if (oc.status === 'loading') { nota.textContent = 'Cargando…'; return; }
   if (oc.status !== 'ok') { nota.textContent = 'No se pudo cargar la asistencia por hora.'; return; }
@@ -1381,7 +1373,7 @@ dash.draw('tareas_supervision', (ul) => CB.tareas(ul, ['molinetes', 'c_acceso', 
     if (re) re.onclick = function () { window.CM.cerrarSesion(); window.CM.iniciarSesion(location.pathname.split("/").pop() + location.hash); };
 })();
 </script>
-<script src="secciones.js?v=4"></script>
+<script src="secciones.js?v=5"></script>
 <script>
 /* Alumnos con membresía (el mismo dato que «Ingresos en vivo»): bajo el número, la sucursal que más alumnos tiene. */
 (function () {

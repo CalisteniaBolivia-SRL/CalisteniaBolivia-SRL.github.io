@@ -51,9 +51,8 @@
             { id: "creativo", nombre: "Estudio creativo →", link: "creativo.html" }
         ],
         supervision: [
-            { id: "hoy", nombre: "Hoy", t: ["Tu trabajo de hoy", "También a su cargo"], kpis: true },
-            { id: "ingreso", nombre: "Molinetes e ingreso", t: ["Molinetes", "Control de ingreso", "Visitas de hoy", "Entradas de hoy"] },
-            { id: "asistencia", nombre: "Asistencia", t: ["Asistencia por sucursal", "Horas buenas", "Personas por sucursal", "¿Cuántos días"] },
+            { id: "hoy", nombre: "Hoy y molinetes", t: ["Tu trabajo de hoy", "Molinetes", "Control de ingreso", "Visitas de hoy", "Entradas de hoy"], kpis: true },
+            { id: "asistencia", nombre: "Asistencia", t: ["Alumnos por horario", "Asistencia por sucursal", "¿Cuántos días"] },
             { id: "entrenadores", nombre: "Entrenadores", t: ["Todos los entrenadores", "Promedio de alumnos"] },
             { id: "riesgo", nombre: "Clientes en riesgo", t: ["Clientes en riesgo", "En riesgo"] },
             { id: "ruta", nombre: "Hoja de ruta →", link: "ruta.html" },
