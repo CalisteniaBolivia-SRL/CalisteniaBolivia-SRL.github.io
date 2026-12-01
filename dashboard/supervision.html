@@ -207,6 +207,7 @@
       <div class="cb-card" id="s-mol"><h3 class="cb-h3">Molinetes · últimas 2 horas</h3><div class="cb-tablewrap"><table class="cb-table" data-source="molinetes" data-row-key="sucursal"><thead><tr><th data-field="sucursal">Sucursal</th><th data-field="estado">Estado</th><th data-field="molinete_hoy" class="cb-num">Molinete hoy</th><th data-field="manual_hoy" class="cb-num">Manual hoy</th><th data-field="ultima_por_molinete" class="cb-num">Último molinete</th></tr></thead><tbody data-draw="t_molinetes"></tbody></table></div></div>
       <div class="cb-card" id="s-acceso"><h3 class="cb-h3">Control de ingreso por sucursal · 30 días</h3><div class="cb-tablewrap"><table class="cb-table" data-source="c_acceso" data-row-key="sucursal"><thead><tr><th data-field="sucursal">Sucursal</th><th data-field="con_molinete">Tiene molinete</th><th data-field="visitas" class="cb-num">Visitas 30 d</th><th data-field="por_molinete" class="cb-num">Por molinete</th><th data-field="manuales" class="cb-num">Manuales</th><th data-field="pct_manual" class="cb-num">% manual</th></tr></thead><tbody data-draw="t_acceso"></tbody></table></div></div>
     </div>
+    <div class="cb-card cb-card-wide cb-hor" id="alumnos-horario"><h3 class="cb-h3">Alumnos por horario</h3><div data-draw="tab_horario" data-source="ocupacion"></div></div>
     <div class="cb-card cb-card-wide" id="s-comp"><h3 class="cb-h3">Asistencia por sucursal: este mes contra el anterior</h3><p class="cb-note">Primero las que más caen.</p><div class="cb-tablewrap"><table class="cb-table" data-source="comparar" data-row-key="sucursal"><thead><tr><th data-field="sucursal">Sucursal</th><th data-field="visitas_mes" class="cb-num">Visitas este mes</th><th data-field="visitas_ant" class="cb-num">Mismos días mes anterior</th><th data-field="var_pct" class="cb-num">Variación diaria</th><th data-field="clientes_mes" class="cb-num">Clientes este mes</th></tr></thead><tbody data-draw="t_comparar"></tbody></table></div></div>
     <div class="cb-row">
       <div class="cb-card" id="s-hoy"><h3 class="cb-h3">Visitas de hoy por sucursal</h3><div class="cb-chart" data-draw="ch_asis_suc_hoy" data-source="asis_hoy"></div></div>
@@ -220,7 +221,6 @@
     <div class="cb-row">
       <div class="cb-card" id="s-frec"><h3 class="cb-h3">¿Cuántos días vino cada cliente?</h3><p class="cb-note" data-draw="txt_frec">—</p><div class="cb-chart" data-draw="ch_frec" data-source="frecuencia"></div></div>
     </div>
-    <div class="cb-card cb-card-wide cb-hor" id="alumnos-horario"><h3 class="cb-h3">Alumnos por horario</h3><div data-draw="tab_horario" data-source="ocupacion"></div></div>
     
     <div class="cb-card cb-card-wide" id="lista-riesgo"><h3 class="cb-h3">En riesgo: plan vigente y 14+ días sin venir</h3><p class="cb-note">Primero quienes dejaron de venir hace menos tiempo. Al final, quienes pagaron y nunca vinieron con este plan.</p><div class="cb-tablewrap"><table class="cb-table" data-source="sin_asistir" data-row-key="key_usuario"><thead><tr><th data-field="cliente">Cliente</th><th data-field="telefono">Teléfono</th><th data-field="sucursal">Sucursal</th><th data-field="dias_sin_venir" class="cb-num">Días sin venir</th><th data-field="fecha_fin" class="cb-num">Plan vence</th><th>Contactar</th></tr></thead><tbody data-draw="t_riesgo_wa"></tbody></table></div></div>
   </section>
@@ -676,21 +676,23 @@ dash.draw('tab_horario', (el) => {
   el.replaceChildren(); const card = el;
   const h3 = el.closest('.cb-card') && el.closest('.cb-card').querySelector('h3'); if (h3) h3.textContent = 'Alumnos por horario' + (suc ? ' · ' + suc : '');
   const nota = document.createElement('p'); nota.className = 'cb-note'; card.append(nota);
-  if (!suc) { nota.textContent = 'Elegí una sucursal en el filtro de arriba para ver cuántos alumnos tiene cada horario, con su entrenador. Los horarios con menos de 10 alumnos salen en rojo.'; return; }
+  if (h3 && !suc) h3.textContent = 'Alumnos por horario · todas las sucursales (promedio por sucursal)';
   const oc = dash.data('ocupacion');
   if (oc.status === 'loading') { nota.textContent = 'Cargando…'; return; }
   if (oc.status !== 'ok') { nota.textContent = 'No se pudo cargar la asistencia por hora.'; return; }
-  const filas = oc.data || [];
+  const nSuc = suc ? 1 : (dash.data('asis_suc_30').status === 'ok' ? cbSucursales() : 0);
+  if (!suc && !nSuc) { nota.textContent = 'Cargando…'; return; }
+  const filas = (oc.data || []).map((r) => ({ ...r, promedio: (Number(r.promedio) || 0) / nSuc }));
   if (window.CM_PAIS === 'paraguay' && !filas.length) { nota.textContent = 'Paraguay: el sistema todavía no registra la asistencia por hora (molinete). Cuando el ERP la tenga, acá aparece la cantidad de alumnos de cada horario.'; return; }
   const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'], CORTO = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
   const prom = {}; filas.forEach((r) => { prom[r.dia + '|' + r.hora] = Number(r.promedio) || 0; });
-  const hs = dash.data('horarios_suc'), turnos = hs.status === 'ok' ? (hs.data || []) : [];
+  const hs = dash.data('horarios_suc'), turnos = suc && hs.status === 'ok' ? (hs.data || []) : [];
   const ent = {}; turnos.forEach((t) => { const k = DIAS[t.dia] + '|' + t.hora; let n = String(t.entrenador || '').trim().split(/\s+/)[0]; n = n ? n.charAt(0).toUpperCase() + n.slice(1).toLowerCase() : 'Entrenador sin nombre'; ent[k] = ent[k] || []; if (!ent[k].includes(n)) ent[k].push(n); });
   const horas = [...new Set([...filas.map((r) => r.hora), ...turnos.map((t) => t.hora)])].filter(Boolean).sort();
   const dias = DIAS.filter((d, i) => i < 6 || filas.some((r) => r.dia === d && Number(r.promedio) >= 0.5));
   /* Hoy: entradas reales de esta sucursal en cada hora */
   const ah = dash.data('asis_hoy'), norm = (x) => String(x || '').trim().toLowerCase();
-  const filaHoy = ah.status === 'ok' ? (ah.data || []).find((r) => norm(r.sucursal) === norm(suc)) : null;
+  const filaHoy = suc && ah.status === 'ok' ? (ah.data || []).find((r) => norm(r.sucursal) === norm(suc)) : null;
   const diaHoy = DIAS[(new Date().getDay() + 6) % 7];
   const MIN = 10, bajos = [];   // mínimo de alumnos por horario
   const t = document.createElement('table'), th = document.createElement('thead'), tr0 = document.createElement('tr');
@@ -707,7 +709,7 @@ dash.draw('tab_horario', (el) => {
       else {
         const n = Math.round(v || 0); totalSem += v || 0; if (!pico || (v || 0) > pico.v) pico = { v: v || 0, d, h };
         const b = document.createElement('b'); b.textContent = n; c.append(b);
-        const sm = document.createElement('small'); sm.textContent = e ? e.join(' · ') : 'sin entrenador'; c.append(sm);
+        if (suc) { const sm = document.createElement('small'); sm.textContent = e ? e.join(' · ') : 'sin entrenador'; c.append(sm); }
         if (n < MIN) { c.classList.add('is-bajo'); bajos.push({ d, h, v: v || 0, n, e: e ? e.join(', ') : 'Sin entrenador asignado' }); } else c.classList.add('is-ok');
         c.title = d + ' ' + h + ': ' + (v || 0).toFixed(1) + ' alumnos en promedio' + (e ? ' · ' + e.join(', ') : ' · sin entrenador asignado');
       }
@@ -718,7 +720,7 @@ dash.draw('tab_horario', (el) => {
   });
   t.append(tb);
   const w = document.createElement('div'); w.className = 'cb-tablewrap'; w.append(t); card.append(w);
-  nota.textContent = 'Promedio de alumnos que entraron en cada hora, por día de la semana (últimos 30 días). Debajo del número, el entrenador de ese turno.' + (filaHoy ? ' La última columna es lo que entró hoy.' : '');
+  nota.textContent = suc ? 'Promedio de alumnos que entraron en cada hora, por día de la semana (últimos 30 días). Debajo del número, el entrenador de ese turno.' + (filaHoy ? ' La última columna es lo que entró hoy.' : '') : 'Promedio de alumnos de una sucursal en cada hora (todas las sucursales divididas entre ' + nSuc + '), últimos 30 días. Elegí una sucursal arriba para ver sus entrenadores y su lista de horarios a acomodar.';
   const ley = document.createElement('p'); ley.className = 'cb-hor-ley';
   ley.textContent = 'Total semanal promedio: ' + Math.round(totalSem) + ' entradas' + (pico ? ' · Horario más lleno: ' + pico.d + ' ' + pico.h + ' (' + Math.round(pico.v) + ' alumnos)' : '') + ' · En rojo: horarios con menos de ' + MIN + ' alumnos (el mínimo).';
   card.append(ley);
@@ -727,6 +729,7 @@ dash.draw('tab_horario', (el) => {
   h4.textContent = bajos.length ? 'Horarios a acomodar: ' + bajos.length + ' con menos de ' + MIN + ' alumnos' : 'Todos los horarios tienen ' + MIN + ' alumnos o más';
   card.append(h4);
   if (!bajos.length) return;
+  if (!suc) { h4.textContent = 'En promedio, ' + bajos.length + ' horarios tienen menos de ' + MIN + ' alumnos por sucursal. Elegí una sucursal para ver cuáles acomodar.'; return; }
   const p2 = document.createElement('p'); p2.className = 'cb-note';
   p2.textContent = 'Para trabajar con los supervisores: ver qué pasa en cada uno (entrenador, hora, promoción), y si conviene moverlo, juntarlo con otro o cambiar de entrenador. Primero los más vacíos.';
   card.append(p2);
