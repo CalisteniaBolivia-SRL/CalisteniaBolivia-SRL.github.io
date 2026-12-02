@@ -223,6 +223,7 @@
       </div>
       <p class="cxp-msg" id="cxp-estado" role="status" aria-live="polite">Cargando…</p>
       <p class="cxp-msg" id="cxp-aviso" role="status" aria-live="polite"></p>
+      <div class="cb-card cb-card-wide" id="cxp-prioridades"><h3 class="cb-h3">Prioridades de pago</h3><p class="cb-note">Cargando…</p></div>
       <div class="cxp-datos">
       <div class="cb-kpis">
         <article class="cb-kpi"><h3 class="cb-kpi-l">Total por pagar</h3><p class="cb-kpi-v" id="cxp-k-total">—</p><p class="cb-kpi-s" id="cxp-k-total-s"></p></article>
@@ -1279,10 +1280,13 @@ dash.draw('tareas_supervision', (ul) => CB.tareas(ul, ['molinetes', 'c_acceso', 
 })();
 </script>
 <script src="cuentas-pagar.js?v=2"></script>
+<script src="puntos-logica.js?v=2"></script>
+<script src="pe-pagar.js?v=1"></script>
+<script>PE_PAGAR.auto("cxp-prioridades");</script>
 <script src="fb-comercial.js?v=31"></script>
 <script src="comisiones-atc.js?v=2"></script>
 <script src="tareas-aviso.js?v=1"></script>
-<script src="secciones.js?v=6"></script>
+<script src="secciones.js?v=7"></script>
 <script>
 /* Alumnos con membresía (el mismo dato que «Ingresos en vivo»): bajo el número, la sucursal que más alumnos tiene. */
 (function () {
