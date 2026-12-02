@@ -1,17 +1,21 @@
 const test = require("node:test"); const assert = require("node:assert");
 const F = require("../dashboard/franquicias-logica.js");
-test("liquidación: 10 % de regalías y 5,5 % con back office", () => {
-  const a = F.liquidacion(100000, false); assert.equal(a.regalia, 10000); assert.equal(a.backoffice, 0); assert.equal(a.total, 10000); assert.equal(a.queda, 90000);
-  const b = F.liquidacion(100000, true); assert.equal(b.backoffice, 5500); assert.equal(b.total, 15500); assert.equal(b.pct, 15.5);
+test("valores por defecto: regalías 1.000, marketing 200, paquete administrativo 550 por mes", () => {
+  const c = F.calcular();
+  assert.equal(c.regalia, 1000); assert.equal(c.marketing, 200); assert.equal(c.backoffice, 550); assert.equal(c.totalMes, 1750);
+  assert.equal(c.totalAnio, 21000); assert.equal(c.primerAnio, 46000);
 });
-test("simulador: cuota en moneda local, utilidad y meses de retorno", () => {
-  const s = F.simular({ tc: 6.96, inversion_usd: 60000, ingresos_mes: 60000, costos_mes: 30000, backoffice: true });
-  assert.equal(s.cuota, 174000); assert.equal(s.inversion, 417600); assert.equal(s.utilidadMes, 60000 - 9300 - 30000);
-  assert.equal(s.mesesRetorno, Math.ceil(591600 / 20700));
-  const sin = F.simular({ tc: 6.96, inversion_usd: 60000, ingresos_mes: 20000, costos_mes: 30000 }); assert.equal(sin.mesesRetorno, null);
+test("paquete administrativo apagado y valores cambiados", () => {
+  const c = F.calcular({ cuota: "30000", regalia: 8, marketing: "1,5", backoffice: 5.5, backoffice_on: false, ingresos: 20000 });
+  assert.equal(c.regalia, 1600); assert.equal(c.marketing, 300); assert.equal(c.backoffice, 0); assert.equal(c.totalMes, 1900); assert.equal(c.primerAnio, 30000 + 22800);
+  assert.equal(F.calcular({ regalia: "abc" }).regalia, 1000);   // lo que no es número va por defecto
 });
-test("ingresos necesarios para recuperar en N meses", () => {
-  const n = F.ingresosPara(36, { tc: 6.96, inversion_usd: 60000, costos_mes: 30000, backoffice: true });
-  const s = F.simular({ tc: 6.96, inversion_usd: 60000, ingresos_mes: n, costos_mes: 30000, backoffice: true });
-  assert.ok(s.mesesRetorno <= 36);
+test("liquidación de un mes con el modelo guardado", () => {
+  const l = F.liquidacion(100000, true, { regalia: 10, backoffice: 5.5, marketing: 2 });
+  assert.equal(l.regalia, 10000); assert.equal(l.backoffice, 5500); assert.equal(l.marketing, 2000); assert.equal(l.total, 17500); assert.equal(l.queda, 82500);
+  assert.equal(F.liquidacion(100000, false).total, 12000);
+});
+test("formato USD 10.000", () => {
+  assert.equal(F.usd(10000), "USD 10.000"); assert.equal(F.usd(1750), "USD 1.750"); assert.equal(F.usd(25000), "USD 25.000");
+  assert.equal(F.usd(550), "USD 550"); assert.equal(F.usd(1234567.5), "USD 1.234.567,50"); assert.equal(F.usd(null), "—");
 });

@@ -1,15 +1,16 @@
 /* =====================================================================================================
    Franquicias · pantalla. Bolivia y Paraguay (?pais=paraguay), el mismo módulo (fr_* / py_fr_*).
-   - «Modelo y simulador» (Dirección, Administración): el modelo y cuánto gana y en cuánto recupera un franquiciado,
-     arrancando de lo que factura hoy una sede promedio de Calistenia.
+   Todo en dólares (USD). No se leen datos del sistema: todos los números los escribe Dirección y quedan guardados.
+   - «Modelo» (Dirección, Administración): cuota de entrada, regalías, paquete administrativo, fee de marketing e
+     ingresos promedio de una sede (editables, en fr_franquicia/_modelo) → lo que paga el franquiciado por mes, año y primer año.
    - «Franquiciados»: alta y datos de cada franquicia (si toma el paquete administrativo y qué usuarios del ERP la ven).
-   - «Liquidaciones»: por mes, ingresos brutos de cada franquicia → regalías + back office = lo que se le cobra.
+   - «Liquidaciones»: por mes, ingresos brutos de cada franquicia (a mano) → regalías + fee de marketing + paquete
+     administrativo = lo que se le cobra.
    - «Mi franquicia»: el tablero del inversionista (solo su franquicia).
    ===================================================================================================== */
 (function () {
     "use strict";
     var PY = window.CM_PAIS === "paraguay", F = window.FRANQ;
-    var MON = PY ? "Gs" : "Bs", LOC = PY ? "es-PY" : "es-BO", TC_DEF = PY ? 7500 : 6.96;
     var $ = function (id) { return document.getElementById(id); };
     function el(tag, attrs, hijos) {
         var e = document.createElement(tag);
@@ -19,8 +20,9 @@
     }
     function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); }
     function errTxt(e) { return e && e.code === "permission-denied" ? "Tu usuario no tiene permiso para esto." : (e && e.message) || String(e); }
-    function plata(n) { return n == null || !isFinite(n) ? "—" : MON + " " + Math.round(n).toLocaleString(LOC); }
-    function usd(n) { return "USD " + Math.round(n).toLocaleString(LOC); }
+    function plata(n) { return F.usd(n); }
+    function usd(n) { return F.usd(n); }
+    function pct(n) { return String(n).replace(".", ",") + " %"; }
     function db() { return firebase.firestore(); }
     function col(n) { return db().collection((PY ? "py_" : "") + n); }
     function hoy() { return new Intl.DateTimeFormat("en-CA", { timeZone: PY ? "America/Asuncion" : "America/La_Paz", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()).slice(0, 10); }
@@ -30,62 +32,65 @@
     function norm(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim(); }
     function kpi(t, v, s, tono) { return el("div", { class: "op-kpi" + (tono ? " is-" + tono : "") }, [el("span", { text: t }), el("b", { text: v }), s ? el("small", { text: s }) : null]); }
 
-    var M = { yo: "", nombre: "", admin: false, vista: "mi", franq: [], liq: [], mes: mesAnt(hoy().slice(0, 7)), promSede: null, ventasMes: {} };
+    var M = { yo: "", nombre: "", admin: false, vista: "mi", franq: [], liq: [], mes: mesAnt(hoy().slice(0, 7)), modelo: F.modelo() };
 
     /* ---------- datos ---------- */
     function cargar() {
         var f = M.admin ? col("fr_franquicia").get() : col("fr_franquicia").where("uids", "array-contains", M.yo).get();
         var l = M.admin ? col("fr_liquidacion").get() : col("fr_liquidacion").where("uids", "array-contains", M.yo).get();
-        return Promise.all([f, l]).then(function (a) {
-            M.franq = a[0].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (x, y) { return String(x.nombre).localeCompare(String(y.nombre)); });
+        var c = M.admin ? col("fr_franquicia").doc("_modelo").get().then(function (d) { M.modelo = F.modelo(d.exists ? d.data() : null); }, function () {}) : null;
+        return Promise.all([f, l, c]).then(function (a) {
+            M.franq = a[0].docs.filter(function (d) { return d.id !== "_modelo"; }).map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (x, y) { return String(x.nombre).localeCompare(String(y.nombre)); });
             M.liq = a[1].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (x, y) { return String(y.mes).localeCompare(String(x.mes)); });
         });
     }
-    /* Lo que factura hoy una sede promedio (para el simulador) y las ventas por sede de un mes (para liquidar). */
-    function parse(r) { if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } } r = r || {}; return r.result && !r.filas ? r.result : r; }
-    function ventasPorSede(desde, hasta) {
-        if (!window.CM || !CM.llamar || (!PY && CM.conSesion && !CM.conSesion())) return Promise.resolve(null);
-        return CM.llamar("reporte_ventas", { desde: desde, hasta: hasta, agrupar_por: "sucursal" }).then(function (r) { var o = {}; (parse(r).filas || []).forEach(function (x) { o[norm(x.grupo)] = Number(x.total) || 0; }); return o; }, function () { return null; });
+    /* ---------- modelo: campos editables (se guardan) y el resultado al instante ---------- */
+    var guardarT = null;
+    function guardarModelo() {
+        clearTimeout(guardarT);
+        guardarT = setTimeout(function () {
+            var d = Object.assign({}, M.modelo, { fecha_mod: new Date().toISOString(), por: M.nombre });
+            col("fr_franquicia").doc("_modelo").set(d).then(function () { msg("Guardado.", "ok"); }, function (e) { msg(errTxt(e), "bad"); });
+        }, 600);
     }
-    function cargarPromedio() {
-        var h = hoy(), d = new Date(h + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - 89);
-        return ventasPorSede(d.toISOString().slice(0, 10), h).then(function (o) {
-            if (!o) return; var v = Object.keys(o).map(function (k) { return o[k]; }).filter(function (x) { return x > 1000; });
-            if (v.length) M.promSede = Math.round(v.reduce(function (a, b) { return a + b; }, 0) / v.length / 3);
-        });
-    }
-
-    /* ---------- modelo y simulador ---------- */
     function vistaModelo() {
-        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
-        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "El modelo" }), el("div", { class: "fr-modelo" }, [
-            el("div", {}, [el("span", { text: "Cuota de entrada" }), el("b", { text: usd(F.MODELO.cuota_usd) }), el("p", { text: "Una vez, al firmar. Incluye la marca, el sistema, el software y la capacitación inicial." })]),
-            el("div", {}, [el("span", { text: "Regalías" }), el("b", { text: F.MODELO.regalia + " %" }), el("p", { text: "De los ingresos brutos de cada mes. Respaldo de marca, sistema y mejoras." })]),
-            el("div", {}, [el("span", { text: "Paquete administrativo (opcional)" }), el("b", { text: F.MODELO.backoffice + " %" }), el("p", { text: "De los ingresos brutos. Nosotros administramos la sede (caja, cobros, personal, contabilidad) y el franquiciado ve todo en su tablero de inversionista." })]),
-            el("div", {}, [el("span", { text: "Pone el franquiciado" }), el("b", { text: "La inversión" }), el("p", { text: "Local, equipamiento, obra y capital de trabajo hasta llegar al punto de equilibrio." })])
-        ])]));
-        /* Simulador */
-        var d = { tc: TC_DEF, inversion_usd: 60000, ingresos_mes: M.promSede || (PY ? 55000000 : 45000), costos_mes: PY ? 30000000 : 25000, administracion_mes: PY ? 6000000 : 5000, backoffice: true };
-        var res = el("div"), ent = {};
-        function campo(k, label, step) { var i = el("input", { type: "number", min: "0", step: step || "100", value: String(d[k]) }); i.addEventListener("input", function () { d[k] = Number(i.value) || 0; calc(); }); ent[k] = i; return el("label", { class: "op-campo" }, [label, i]); }
-        var bo = el("input", { type: "checkbox" }); bo.checked = true; bo.addEventListener("change", function () { d.backoffice = bo.checked; calc(); });
-        function calc() {
-            var s = F.simular(d), n24 = F.ingresosPara(24, d), n36 = F.ingresosPara(36, d);
-            res.textContent = "";
-            res.appendChild(el("div", { class: "op-kpis" }, [
-                kpi("Inversión inicial total", plata(s.totalInicial), "cuota " + plata(s.cuota) + " + inversión " + plata(s.inversion)),
-                kpi("Le queda por mes", plata(s.utilidadMes), s.margen != null ? s.margen + " % de lo que factura" : "", s.utilidadMes > 0 ? "ok" : "bad"),
-                kpi("Recupera la inversión en", s.mesesRetorno ? s.mesesRetorno + " meses" : "no recupera", s.mesesRetorno ? "≈ " + Math.round(s.mesesRetorno / 12 * 10) / 10 + " años" : "con estos números pierde plata", s.mesesRetorno && s.mesesRetorno <= 36 ? "ok" : "warn"),
-                kpi("Nos paga por mes", plata(s.regalia + s.backoffice), "regalías " + plata(s.regalia) + (d.backoffice ? " + back office " + plata(s.backoffice) : ""))
-            ]));
-            res.appendChild(el("p", { class: "op-muted", text: "Para recuperar todo en 2 años tiene que facturar " + plata(n24) + " por mes; en 3 años, " + plata(n36) + "." + (M.promSede ? " Hoy una sede promedio de Calistenia factura " + plata(M.promSede) + " por mes en paquetes." : "") }));
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" }), m = M.modelo, res = el("div");
+        function campo(k, label, pre, post, step, ayuda) {
+            var i = el("input", { type: "number", min: "0", step: step, inputmode: "decimal", value: String(m[k]), "aria-label": label });
+            var ver = pre === "USD" ? el("small", { class: "fr-ver", text: usd(m[k]) }) : null;
+            i.addEventListener("input", function () { if (i.value === "") return; var v = Number(i.value); if (!isFinite(v) || v < 0) return; m[k] = v; if (ver) ver.textContent = usd(v); calc(); guardarModelo(); });
+            i.addEventListener("blur", function () { if (i.value === "") { i.value = String(m[k]); } });
+            return el("label", { class: "op-campo fr-campo" }, [el("span", { class: "fr-lbl", text: label }), el("span", { class: "fr-in" }, [pre ? el("span", { text: pre }) : null, i, post ? el("span", { text: post }) : null]), ver, ayuda ? el("small", { class: "op-muted", text: ayuda }) : null]);
         }
-        var sec = el("section", { class: "op-card" }, [el("h2", { text: "Simulador para el que quiere comprar una franquicia" }),
-            el("p", { class: "op-muted", text: "Cambiá los números y mirá cuánto le queda y en cuánto recupera. Montos por mes en " + MON + "; la cuota se pasa a " + MON + " con el tipo de cambio." }),
-            el("div", { class: "fr-form" }, [campo("tc", "Tipo de cambio (" + MON + " por USD)", "0.01"), campo("inversion_usd", "Inversión del franquiciado (USD)", "1000"), campo("ingresos_mes", "Ingresos brutos por mes"),
-                campo("costos_mes", "Costos por mes (alquiler, sueldos, servicios)"), campo("administracion_mes", "Administración propia por mes (si no toma el paquete)"), el("label", { class: "rt-chk op-campo" }, [el("span", {}, [bo, " Toma el paquete administrativo (5,5 %)"])])]),
-            res]);
-        w.appendChild(sec); calc();
+        var bo = el("input", { type: "checkbox" }); bo.checked = !!m.backoffice_on;
+        bo.addEventListener("change", function () { m.backoffice_on = bo.checked; calc(); guardarModelo(); });
+        var cBo = campo("backoffice", "Paquete administrativo (opcional)", "", "% de los ingresos brutos", "0.1");
+        cBo.appendChild(el("span", { class: "fr-sw" }, [bo, " Activado"]));
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Modelo de franquicia" }),
+            el("p", { class: "op-muted", text: "Todo en dólares. Escribí los valores: se guardan solos y el resultado se recalcula al instante." }),
+            el("div", { class: "fr-form" }, [
+                campo("cuota", "Cuota de entrada", "USD", "", "500", "Una vez, al firmar."),
+                campo("regalia", "Regalías", "", "% de los ingresos brutos", "0.1"),
+                cBo,
+                campo("marketing", "Fee de marketing", "", "% de los ingresos brutos", "0.1"),
+                campo("ingresos", "Ingresos promedio por mes de una sede", "USD", "", "500")
+            ])]));
+        function tarjeta(t, mes, anio, nota, fuerte) {
+            return el("div", { class: "fr-tar" + (fuerte ? " is-fuerte" : "") }, [el("span", { text: t }), el("b", { text: mes }), anio ? el("p", { text: anio }) : null, nota ? el("small", { text: nota }) : null]);
+        }
+        function calc() {
+            var c = F.calcular(m); res.textContent = "";
+            res.appendChild(el("div", { class: "fr-tars" }, [
+                tarjeta("Total que paga el franquiciado por mes", usd(c.totalMes), usd(c.totalAnio) + " por año (12 meses)", "Regalías + fee de marketing" + (m.backoffice_on ? " + paquete administrativo" : "") + " · " + pct(c.pct) + " de los ingresos", true),
+                tarjeta("Regalías · " + pct(m.regalia), usd(c.regalia), "por mes · " + usd(c.regaliaAnio) + " por año"),
+                tarjeta("Fee de marketing · " + pct(m.marketing), usd(c.marketing), "por mes · " + usd(c.marketingAnio) + " por año"),
+                tarjeta("Paquete administrativo · " + (m.backoffice_on ? pct(m.backoffice) : "no activado"), m.backoffice_on ? usd(c.backoffice) : "USD 0", m.backoffice_on ? "por mes · " + usd(c.backofficeAnio) + " por año" : "Activalo arriba si el franquiciado lo toma"),
+                tarjeta("Primer año", usd(c.primerAnio), "Cuota de entrada " + usd(c.cuota) + " + 12 meses de " + usd(c.totalMes))
+            ]));
+            res.appendChild(el("p", { class: "op-muted", text: "Calculado sobre ingresos de " + usd(c.ingresos) + " por mes de una sede." }));
+        }
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Resultado" }), res]));
+        calc();
         return w;
     }
 
@@ -94,10 +99,10 @@
         var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
         var lista = el("section", { class: "op-card" }, [el("h2", { text: "Franquiciados" })]);
         if (!M.franq.length) lista.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay franquicias cargadas." }));
-        else lista.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla" }, [el("thead", {}, [el("tr", {}, ["Franquicia", "Ciudad", "Sede en el sistema", "Firma", "Cuota", "Paquete administrativo", "Estado", "Inversionistas"].map(function (t) { return el("th", { text: t }); }))]),
+        else lista.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla" }, [el("thead", {}, [el("tr", {}, ["Franquicia", "Ciudad", "Firma", "Cuota", "Paquete administrativo", "Estado", "Inversionistas"].map(function (t) { return el("th", { text: t }); }))]),
             el("tbody", {}, M.franq.map(function (f) {
-                return el("tr", {}, [el("td", {}, [el("b", { text: f.nombre }), el("br"), el("small", { class: "op-muted", text: f.contacto || "" })]), el("td", { text: f.ciudad || "" }), el("td", { text: f.sede || "—" }), el("td", { text: f.firma || "—" }),
-                    el("td", { class: f.cuota_pagada >= F.MODELO.cuota_usd ? "fr-ok" : "fr-mal", text: usd(f.cuota_pagada || 0) + " / " + usd(F.MODELO.cuota_usd) }), el("td", { text: f.backoffice ? "Sí · 5,5 %" : "No" }), el("td", { text: f.estado || "" }),
+                return el("tr", {}, [el("td", {}, [el("b", { text: f.nombre }), el("br"), el("small", { class: "op-muted", text: f.contacto || "" })]), el("td", { text: f.ciudad || "" }), el("td", { text: f.firma || "—" }),
+                    el("td", { class: f.cuota_pagada >= M.modelo.cuota ? "fr-ok" : "fr-mal", text: usd(f.cuota_pagada || 0) + " / " + usd(M.modelo.cuota) }), el("td", { text: f.backoffice ? "Sí · " + pct(M.modelo.backoffice) : "No" }), el("td", { text: f.estado || "" }),
                     el("td", {}, [el("button", { type: "button", class: "op-link", text: (f.uids || []).length + " · editar", onclick: function () { M.editar = f; pintar(); } })])]);
             }))])]));
         w.appendChild(lista);
@@ -108,15 +113,15 @@
         var est = el("select", {}, ["Firmada", "En obra", "Abierta", "Cerrada"].map(function (t) { return el("option", { value: t, text: t }); })); est.value = f.estado || "Firmada";
         var g = el("button", { type: "button", class: "op-btn is-fuerte", text: f.id ? "Guardar cambios" : "Agregar franquicia", onclick: function () {
             var nom = i.nombre.value.trim(); if (nom.length < 3) { msg("Escribí el nombre de la franquicia.", "warn"); return; }
-            var doc = { nombre: nom, contacto: i.contacto.value.trim(), ciudad: i.ciudad.value.trim(), sede: i.sede.value.trim(), firma: i.firma.value || "", cuota_pagada: Number(i.cuota_pagada.value) || 0, backoffice: bo.checked, estado: est.value,
+            var doc = { nombre: nom, contacto: i.contacto.value.trim(), ciudad: i.ciudad.value.trim(), firma: i.firma.value || "", cuota_pagada: Number(i.cuota_pagada.value) || 0, backoffice: bo.checked, estado: est.value,
                 uids: i.uids.value.split(/[,;\s]+/).map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 10), fecha_mod: new Date().toISOString(), por: M.nombre };
             g.disabled = true;
             (f.id ? col("fr_franquicia").doc(f.id).set(doc) : col("fr_franquicia").add(doc)).then(function () { M.editar = null; msg("Guardado.", "ok"); return cargar(); }).then(pintar, function (e) { msg(errTxt(e), "bad"); g.disabled = false; });
         } });
         w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: f.id ? "Editar " + f.nombre : "Nueva franquicia" }), el("div", { class: "fr-form" }, [
             c("nombre", "Nombre de la franquicia"), c("contacto", "Contacto (teléfono o correo)"), c("ciudad", "Ciudad"),
-            c("sede", "Nombre de la sede en el sistema (para leer sus ingresos)"), c("firma", "Fecha de firma", { type: "date" }), c("cuota_pagada", "Cuota pagada (USD)", { type: "number", min: "0", step: "100" }),
-            el("label", { class: "op-campo" }, ["Estado", est]), el("label", { class: "op-campo" }, ["Paquete administrativo", el("span", {}, [bo, " Sí, lo administramos nosotros (5,5 %)"])]),
+            c("firma", "Fecha de firma", { type: "date" }), c("cuota_pagada", "Cuota pagada (USD)", { type: "number", min: "0", step: "100" }),
+            el("label", { class: "op-campo" }, ["Estado", est]), el("label", { class: "op-campo" }, ["Paquete administrativo", el("span", {}, [bo, " Sí, lo administramos nosotros (" + pct(M.modelo.backoffice) + ")"])]),
             el("div", { class: "is-todo" }, [c("uids", "Usuarios del ERP de los inversionistas (keys, separadas por coma): ven «Mi franquicia»")]),
             el("div", { class: "op-acc is-todo" }, [g, f.id ? el("button", { type: "button", class: "op-btn", text: "Cancelar", onclick: function () { M.editar = null; pintar(); } }) : null])])]));
         w.appendChild(el("p", { class: "op-muted", text: "Para que un inversionista vea su tablero, cargá la key de su usuario del ERP y mandale el link: calisteniabolivia-srl.github.io/dashboard/franquicias.html" + (PY ? "?pais=paraguay" : "") + "#mi" }));
@@ -126,36 +131,34 @@
     /* ---------- liquidaciones del mes ---------- */
     function vistaLiquidaciones() {
         var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
-        var sel = el("input", { type: "month", value: M.mes, max: hoy().slice(0, 7) }); sel.addEventListener("change", function () { M.mes = sel.value || M.mes; M.ventasMes = {}; pintar(); });
+        var sel = el("input", { type: "month", value: M.mes, max: hoy().slice(0, 7) }); sel.addEventListener("change", function () { M.mes = sel.value || M.mes; pintar(); });
+        var mo = M.modelo;
         var sec = el("section", { class: "op-card" }, [el("h2", { text: "Liquidación de " + nombreMes(M.mes) }), el("div", { class: "op-acc" }, [el("label", { class: "op-campo" }, ["Mes", sel])]),
-            el("p", { class: "op-muted", text: "Ingresos brutos del mes de cada franquicia: si su sede está en el sistema se traen solos; si no, se cargan a mano. Se cobra el 10 % de regalías más el 5,5 % a las que tienen el paquete administrativo." })]);
+            el("p", { class: "op-muted", text: "Escribí los ingresos brutos del mes de cada franquicia, en USD. Se cobra el " + pct(mo.regalia) + " de regalías, el " + pct(mo.marketing) + " de fee de marketing y el " + pct(mo.backoffice) + " a las que tienen el paquete administrativo (los porcentajes salen de la pestaña Modelo)." })]);
         if (!M.franq.length) { sec.appendChild(el("p", { class: "op-vacio", text: "Primero cargá las franquicias." })); w.appendChild(sec); return w; }
         var filas = [], tot = { ing: 0, reg: 0, bo: 0, total: 0 };
         var cuerpo = el("tbody");
         function fila(f) {
             var guardada = M.liq.filter(function (l) { return l.franquicia === f.id && l.mes === M.mes; })[0];
-            var auto = f.sede && M.ventasMes[norm(f.sede)] != null ? M.ventasMes[norm(f.sede)] : null;
-            var inp = el("input", { type: "number", min: "0", step: "100", value: String(guardada ? guardada.ingresos : (auto != null ? auto : "")) });
-            var tdReg = el("td"), tdBo = el("td"), tdTot = el("td");
-            function calc() { var l = F.liquidacion(inp.value, f.backoffice); tdReg.textContent = plata(l.regalia); tdBo.textContent = f.backoffice ? plata(l.backoffice) : "—"; tdTot.textContent = plata(l.total); return l; }
+            var inp = el("input", { type: "number", min: "0", step: "100", value: String(guardada ? guardada.ingresos : "") });
+            var tdReg = el("td"), tdMk = el("td"), tdBo = el("td"), tdTot = el("td");
+            function calc() { var l = F.liquidacion(inp.value, f.backoffice, mo); tdReg.textContent = plata(l.regalia); tdMk.textContent = plata(l.marketing); tdBo.textContent = f.backoffice ? plata(l.backoffice) : "—"; tdTot.textContent = plata(l.total); return l; }
             inp.addEventListener("input", calc); calc();
             var pag = el("input", { type: "checkbox" }); pag.checked = !!(guardada && guardada.pagado);
             filas.push({ f: f, inp: inp, pag: pag, calc: calc });
-            return el("tr", {}, [el("td", {}, [el("b", { text: f.nombre }), el("br"), el("small", { class: "op-muted", text: auto != null && !guardada ? "traído del sistema" : guardada ? "guardada" : "" })]), el("td", {}, [inp]), tdReg, tdBo, tdTot, el("td", {}, [pag])]);
+            return el("tr", {}, [el("td", {}, [el("b", { text: f.nombre }), el("br"), el("small", { class: "op-muted", text: guardada ? "guardada" : "" })]), el("td", {}, [inp]), tdReg, tdMk, tdBo, tdTot, el("td", {}, [pag])]);
         }
         M.franq.filter(function (f) { return f.estado !== "Cerrada"; }).forEach(function (f) { cuerpo.appendChild(fila(f)); });
-        sec.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla" }, [el("thead", {}, [el("tr", {}, ["Franquicia", "Ingresos brutos (" + MON + ")", "Regalías 10 %", "Back office 5,5 %", "A cobrar", "Pagado"].map(function (t) { return el("th", { text: t }); }))]), cuerpo])]));
+        sec.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla" }, [el("thead", {}, [el("tr", {}, ["Franquicia", "Ingresos brutos (USD)", "Regalías " + pct(mo.regalia), "Marketing " + pct(mo.marketing), "Paquete adm. " + pct(mo.backoffice), "A cobrar", "Pagado"].map(function (t) { return el("th", { text: t }); }))]), cuerpo])]));
         var g = el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar liquidación", onclick: function () {
             g.disabled = true;
             Promise.all(filas.map(function (x) {
                 var l = x.calc(); if (!(l.ingresos > 0)) return null;
-                return col("fr_liquidacion").doc(x.f.id + "_" + M.mes).set({ franquicia: x.f.id, nombre: x.f.nombre, mes: M.mes, ingresos: l.ingresos, regalia: l.regalia, backoffice: l.backoffice, total: l.total, pagado: x.pag.checked, uids: x.f.uids || [], fecha: new Date().toISOString(), por: M.nombre });
+                return col("fr_liquidacion").doc(x.f.id + "_" + M.mes).set({ franquicia: x.f.id, nombre: x.f.nombre, mes: M.mes, ingresos: l.ingresos, regalia: l.regalia, marketing: l.marketing, backoffice: l.backoffice, total: l.total, moneda: "USD", pagado: x.pag.checked, uids: x.f.uids || [], fecha: new Date().toISOString(), por: M.nombre });
             })).then(function () { msg("Liquidación de " + nombreMes(M.mes) + " guardada.", "ok"); return cargar(); }).then(pintar, function (e) { msg(errTxt(e), "bad"); g.disabled = false; });
         } });
         sec.appendChild(el("div", { class: "op-acc" }, [g]));
         w.appendChild(sec);
-        /* Si alguna sede está en el sistema y todavía no se leyó, se trae el mes. */
-        if (!Object.keys(M.ventasMes).length && M.franq.some(function (f) { return f.sede; })) ventasPorSede(M.mes + "-01", finMes(M.mes) > hoy() ? hoy() : finMes(M.mes)).then(function (o) { if (o && Object.keys(o).length) { M.ventasMes = o; pintar(); } });
         return w;
     }
 
@@ -170,12 +173,12 @@
             var sec = el("section", { class: "op-card" }, [el("h2", { text: f.nombre + (f.ciudad ? " · " + f.ciudad : "") })]);
             sec.appendChild(el("div", { class: "op-kpis" }, [
                 kpi(ult ? "Ingresos de " + nombreMes(ult.mes) : "Ingresos", ult ? plata(ult.ingresos) : "—", ult && prev ? (ult.ingresos >= prev.ingresos ? "▲ " : "▼ ") + Math.round((ult.ingresos / prev.ingresos - 1) * 100) + " % contra el mes anterior" : "", ult && prev ? (ult.ingresos >= prev.ingresos ? "ok" : "bad") : ""),
-                kpi("Le quedó (después de regalías" + (f.backoffice ? " y administración" : "") + ")", ult ? plata(ult.ingresos - ult.total) : "—", ult ? "pagó " + plata(ult.total) + (ult.pagado ? " · al día" : " · pendiente") : ""),
-                kpi("Desde que abrió", plata(suma.ing), ls.length + (ls.length === 1 ? " mes" : " meses") + " · regalías y administración " + plata(suma.pag)),
+                kpi("Le quedó (después de regalías, fee de marketing" + (f.backoffice ? " y paquete administrativo" : "") + ")", ult ? plata(ult.ingresos - ult.total) : "—", ult ? "pagó " + plata(ult.total) + (ult.pagado ? " · al día" : " · pendiente") : ""),
+                kpi("Desde que abrió", plata(suma.ing), ls.length + (ls.length === 1 ? " mes" : " meses") + " · regalías, marketing y administración " + plata(suma.pag)),
                 kpi("Paquete administrativo", f.backoffice ? "Activo" : "No", f.backoffice ? "Calistenia Company administra tu sede" : "La administra el franquiciado")
             ]));
-            if (ls.length) sec.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla" }, [el("thead", {}, [el("tr", {}, ["Mes", "Ingresos brutos", "Regalías", "Administración", "Total pagado", "Te quedó", "Estado"].map(function (t) { return el("th", { text: t }); }))]),
-                el("tbody", {}, ls.slice().reverse().map(function (l) { return el("tr", {}, [el("td", { text: nombreMes(l.mes) }), el("td", { text: plata(l.ingresos) }), el("td", { text: plata(l.regalia) }), el("td", { text: l.backoffice ? plata(l.backoffice) : "—" }), el("td", { text: plata(l.total) }), el("td", { text: plata(l.ingresos - l.total) }), el("td", { class: l.pagado ? "fr-ok" : "fr-mal", text: l.pagado ? "Pagado" : "Pendiente" })]); }))])]));
+            if (ls.length) sec.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla" }, [el("thead", {}, [el("tr", {}, ["Mes", "Ingresos brutos", "Regalías", "Fee de marketing", "Paquete administrativo", "Total pagado", "Te quedó", "Estado"].map(function (t) { return el("th", { text: t }); }))]),
+                el("tbody", {}, ls.slice().reverse().map(function (l) { return el("tr", {}, [el("td", { text: nombreMes(l.mes) }), el("td", { text: plata(l.ingresos) }), el("td", { text: plata(l.regalia) }), el("td", { text: l.marketing ? plata(l.marketing) : "—" }), el("td", { text: l.backoffice ? plata(l.backoffice) : "—" }), el("td", { text: plata(l.total) }), el("td", { text: plata(l.ingresos - l.total) }), el("td", { class: l.pagado ? "fr-ok" : "fr-mal", text: l.pagado ? "Pagado" : "Pendiente" })]); }))])]));
             else sec.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay meses liquidados." }));
             w.appendChild(sec);
         });
@@ -184,7 +187,7 @@
 
     function tabs() {
         var t = $("fr-tabs"); t.textContent = "";
-        (M.admin ? [["modelo", "Modelo y simulador"], ["lista", "Franquiciados"], ["liq", "Liquidaciones"], ["mi", "Tablero del inversionista"]] : [["mi", "Mi franquicia"]]).forEach(function (x) {
+        (M.admin ? [["modelo", "Modelo"], ["lista", "Franquiciados"], ["liq", "Liquidaciones"], ["mi", "Tablero del inversionista"]] : [["mi", "Mi franquicia"]]).forEach(function (x) {
             var b = el("button", { type: "button", role: "tab", class: M.vista === x[0] ? "is-on" : "", "aria-selected": M.vista === x[0] ? "true" : "false", text: x[1] });
             b.onclick = function () { M.vista = x[0]; pintar(); }; t.appendChild(b);
         });
@@ -205,6 +208,6 @@
         M.admin = CMFB.sesionVigente() && (CMFB.tieneRolPais("direccion") || CMFB.tieneRolPais("administracion"));
         M.vista = M.admin && !/#mi\b/.test(location.hash) ? "modelo" : "mi";
         msg("Cargando…");
-        return cargar().then(function () { msg(""); pintar(); if (M.admin) return cargarPromedio().then(function () { if (M.vista === "modelo") pintar(); }); }, function (e) { msg(errTxt(e), "bad"); pintar(); });
+        return cargar().then(function () { msg(""); pintar(); }, function (e) { msg(errTxt(e), "bad"); pintar(); });
     });
 })();
