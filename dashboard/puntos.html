@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Puntos de equilibrio · Calistenia Company</title>
+<link rel="icon" href="../images/132458707.png">
+<link rel="stylesheet" href="tablero-base.css?v=1">
+<link rel="stylesheet" href="operaciones.css?v=7">
+<script src="pais.js?v=19"></script>
+<script src="cm-mcp.js?v=3"></script>
+<script src="py-datos.js?v=7"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=2"></script>
+<script src="cm-firebase.js?v=15"></script>
+<script src="fb-cxp.js?v=10"></script>
+<script src="puntos-logica.js?v=1"></script>
+<script>
+(function () {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+    if (s && s.vence > Date.now() && Array.isArray(s.tableros)) window.CM_USUARIO = s;
+})();
+</script>
+<style>
+  .pe-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+  .pe-kpi { border: 1px solid #2B2E33; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+  .pe-kpi span { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #A4A8AF; }
+  .pe-kpi b { font-size: 22px; font-variant-numeric: tabular-nums; } .pe-kpi small { font-size: 12px; color: #A4A8AF; }
+  .pe-kpi.is-fuerte { border-color: #E30613; border-left-width: 4px; } .pe-kpi.is-bad b { color: #E5736B; } .pe-kpi.is-ok b { color: #6FBF95; }
+  .pe-tabla { border-collapse: collapse; width: 100%; font-size: 13px; }
+  .pe-tabla th, .pe-tabla td { padding: 7px 10px; border-bottom: 1px solid #25272B; text-align: left; vertical-align: top; }
+  .pe-tabla th { color: #A4A8AF; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; position: sticky; top: 0; background: #131417; }
+  .pe-tabla td.is-num, .pe-tabla th.is-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .pe-tabla tr.is-clave td { font-weight: 700; } .pe-tabla tr.is-clave td:first-child { box-shadow: inset 3px 0 0 #E30613; }
+  .pe-tabla tr.is-total td { font-weight: 700; border-top: 2px solid #2B2E33; } .pe-tabla td.is-neg { color: #E5736B; }
+  .pe-scroll { overflow: auto; max-height: 560px; border: 1px solid #25272B; }
+  .pe-cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 14px; }
+  .pe-cab a { font-size: 13px; } .pe-hora { font-size: 12px; color: #A4A8AF; }
+  .pe-form { display: flex; flex-direction: column; gap: 14px; }
+  .pe-form textarea { width: 100%; min-height: 78px; font-family: inherit; font-size: 13px; }
+  .pe-pasos { margin: 0; padding-left: 20px; font-size: 13px; color: #C4C8CE; } .pe-pasos li { margin: 3px 0; }
+  .pe-vacio { border: 1px dashed #3A3D42; padding: 18px; text-align: center; color: #A4A8AF; }
+</style>
+<link rel="stylesheet" href="sobrio.css?v=9">
+</head>
+<body>
+<div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#puntos">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>
+<main class="op" lang="es">
+  <header class="op-top">
+    <div>
+      <span class="op-eyebrow" id="pe-eyebrow">Calistenia Company · Bolivia · Dirección</span>
+      <h1 class="op-titulo">Puntos de equilibrio</h1>
+      <p class="op-muted">Punto de equilibrio, crowdfunding (préstamos con terceros que generan intereses) y cuentas por pagar en un solo lugar, para estudiar cómo acomodar y proyectar la empresa. Las planillas viven en Google Sheets: lo que se cambia allá se ve acá.</p>
+    </div>
+  </header>
+  <nav class="op-tabs" id="pe-tabs" role="tablist" aria-label="Secciones"></nav>
+  <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
+  <div id="pe-vista" style="display:flex;flex-direction:column;gap:14px"></div>
+</main>
+<script src="puntos.js?v=1"></script>
+</body>
+</html>

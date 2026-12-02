@@ -29,6 +29,7 @@
           href: function (p) { return p === "paraguay" ? "../accionistas-py/" : "../accionistas-py/?pais=bolivia"; } },
         { id: "sedes", tipo: "tablero", datosPY: true, nombre: "Tablero de sedes", quien: { bolivia: "Dirección · Administración · Accionistas", paraguay: "Dirección · Administración · Accionistas" }, rol: "Cada sede medida igual", que: "Alumnos, ticket, ingreso por alumno, mezcla de planes, uso, molinetes, crecimiento, año de apertura y el punto de equilibrio del mes", permisos: ["direccion", "administracion", "contabilidad", "accionistas"], href: function (p) { return url("sedes.html", p); } },
         { id: "franquicias", tipo: "tablero", datosPY: true, nombre: "Franquicias", quien: { bolivia: "Dirección · Administración", paraguay: "Dirección · Administración" }, rol: "Modelo, franquiciados y regalías", que: "Modelo en USD (cuota de entrada, regalías, fee de marketing y paquete administrativo, todo editable), franquiciados, liquidación mensual y el tablero de cada inversionista", permisos: ["direccion", "administracion"], href: function (p) { return url("franquicias.html", p); } },
+        { id: "puntos", tipo: "tablero", datosPY: true, nombre: "Puntos de equilibrio", quien: { bolivia: "Dirección · Administración", paraguay: "Dirección · Administración" }, rol: "Punto de equilibrio, crowdfunding y cuentas por pagar", que: "Planillas de Google Sheets enlazadas (punto de equilibrio, crowdfunding y un tercer archivo) leídas y ordenadas en vivo, más las cuentas por pagar del sistema, para estudiar y proyectar la empresa", permisos: ["direccion", "administracion"], href: function (p) { return url("puntos.html", p); } },
         { id: "asistente", tipo: "tablero", datosPY: true, nombre: "Asistente Capital Corp", quien: { bolivia: "Directores e inversionistas", paraguay: "Directores e inversionistas" }, rol: "Pregúntele lo que quiera, por voz", que: "Ingresos, ventas, paquetes, vencimientos y lo que necesite saber, en segundos", permisos: ["direccion", "accionistas"], href: function (p) { return url("jarvis.html", p); } },
         { id: "direccion", tipo: "tablero", nombre: "Dirección General", quien: { bolivia: "Jose Miguel Parada" }, rol: "Director", que: "Semáforo por área y de fiscalización, proyección del mes", permisos: ["direccion"], href: function (p) { return url("direccion.html", p); } },
         { id: "administracion", tipo: "tablero", nombre: "Administración", quien: { bolivia: "Luis Rodrigo Dorado" }, rol: "Administrador", que: "Cajas, control de ingreso, molinetes, sucursales y comisiones de los ATC", permisos: ["administracion"], href: function (p) { return url("administracion.html", p); } },
@@ -104,7 +105,7 @@
         { id: "marketing", nombre: "Marketing" },
         { id: "personas", nombre: "Personas" }
     ];
-    var AREA_DE = { ingresos: "direccion", sedes: "direccion", franquicias: "direccion", asistente: "direccion", direccion: "direccion", reportes: "direccion",
+    var AREA_DE = { ingresos: "direccion", sedes: "direccion", franquicias: "direccion", puntos: "direccion", asistente: "direccion", direccion: "direccion", reportes: "direccion",
         atc: "ventas", jefe_atc: "ventas", snacks: "ventas", ref_ventas: "ventas", referidos: "ventas",
         marketing: "marketing", meta: "marketing", redes: "marketing", creativo: "marketing",
         supervision: "operaciones", plan_clases: "operaciones", ruta: "operaciones", mantenimiento: "operaciones",
@@ -113,9 +114,9 @@
     /* Pedido del director: cada módulo con su propia tarjeta, igual en Bolivia y Paraguay. (Antes Denuncias, Sugerencias,
        Tareas, ATC y Referidos nuevos se escondían dentro de otro tablero; siguen también como pestaña ahí adentro.) */
     var DENTRO = {};
-    var ORDEN = ["direccion", "ingresos", "sedes", "franquicias", "asistente", "reportes", "atc", "jefe_atc", "ref_ventas", "snacks", "administracion", "tareas", "cobros_qr", "contabilidad", "legal",
+    var ORDEN = ["direccion", "ingresos", "sedes", "franquicias", "puntos", "asistente", "reportes", "atc", "jefe_atc", "ref_ventas", "snacks", "administracion", "tareas", "cobros_qr", "contabilidad", "legal",
         "supervision", "plan_clases", "ruta", "mantenimiento", "marketing", "meta", "redes", "creativo", "rrhh", "carrera", "mi_entrenamiento", "mi_carrera", "denuncias", "sugerencias"];
-    var CORTO = { ingresos: "Lo que entra, en vivo", sedes: "Cada sede medida igual", franquicias: "Modelo, regalías e inversionistas", asistente: "Preguntale lo que quieras, por voz", direccion: "Semáforo de todas las áreas", reportes: "Control y auditoría",
+    var CORTO = { ingresos: "Lo que entra, en vivo", sedes: "Cada sede medida igual", franquicias: "Modelo, regalías e inversionistas", puntos: "Equilibrio, préstamos y deudas", asistente: "Preguntale lo que quieras, por voz", direccion: "Semáforo de todas las áreas", reportes: "Control y auditoría",
         atc: "Tu lista para llamar y vender", jefe_atc: "Tu equipo, tus clientes, referidos y comisiones", ref_ventas: "Llamar y cobrar a los referidos", snacks: "Qué se vende, stock y qué comprar", referidos: "Tu código y lo que ganás",
         marketing: "Ventas, paquetes y campañas", meta: "Qué hacer para llegar a la meta", redes: "Respuestas en Instagram y Facebook", creativo: "Piezas y videos con IA",
         supervision: "Sucursales, entrenadores y reemplazos", plan_clases: "Clases de la semana y trabajador del mes", ruta: "Visitas de la semana a cada sucursal", mantenimiento: "Checklist de sucursales y fallas",
