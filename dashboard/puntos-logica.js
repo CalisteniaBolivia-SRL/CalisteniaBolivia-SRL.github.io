@@ -72,6 +72,7 @@
         /* columnas numéricas: más de la mitad de sus celdas con valor son números */
         var num = cab.map(function (_, j) {
             var con = filas.filter(function (f) { return f[j] !== ""; }); if (!con.length) return false;
+            if (SIN_SUMA.test(cab[j])) return false;   // teléfonos, NIT, C.I., N° de fila: no son montos
             return con.filter(function (f) { return numero(f[j]); }).length / con.length >= 0.6;
         });
         /* las filas que ya son «Total» no se suman otra vez */
@@ -87,6 +88,7 @@
         return { titulo: titulo, cab: cab, filas: filas, num: num, totales: totales, claves: claves(cab, filas, num) };
     }
 
+    var SIN_SUMA = /contacto|tel[eé]fono|celular|whatsapp|\bnit\b|\bc\.?i\.?\b|carnet|c[oó]digo|^n[°ºo]\.?$|^#$|n[uú]mero de|nro|cuenta bancaria|^a[nñ]o$/i;
     /* Cifras clave: filas cuyo concepto es importante (primera columna) y columnas importantes (sumadas). */
     var CLAVE_FILA = /punto de equilibrio|equilibrio|costos? fijos?|gastos? fijos?|costos? variables?|margen|contribuci[oó]n|ventas|ingresos|utilidad|resultado|p[eé]rdida|ganancia|total/i;
     var CLAVE_COL = /saldo|capital|monto|pr[eé]stamo|inter[eé]s|intereses|cuota|deuda|aporte|invers/i;
@@ -104,6 +106,49 @@
         return out;
     }
 
+
+    /* ---------- columna del detalle (la que queda fija al recorrer la tabla) ---------- */
+    var DETALLE = /detalle|concepto|descripci|motivo|glosa|raz[oó]n|inversor|inversionista|acreedor|prestamista|proveedor|nombre|gasto|cuenta|[ií]tem/i;
+    function fija(cab) {
+        for (var j = 0; j < (cab || []).length; j++) if (/detalle|concepto|descripci|motivo|glosa/i.test(cab[j])) return j;
+        for (j = 0; j < (cab || []).length; j++) if (DETALLE.test(cab[j])) return j;
+        return 0;
+    }
+
+    /* ---------- cuentas por pagar de la planilla del punto de equilibrio ----------
+       Cada fila de gasto con monto (alquiler, sueldos, servicios, préstamos…), en el orden de la planilla.
+       No entran los totales ni los resultados (punto de equilibrio, margen, ventas, utilidad). */
+    var NO_PAGO = /punto de equilibrio|equilibrio|margen|contribuci[oó]n|ventas|ingresos|utilidad|resultado|ganancia|p[eé]rdida|rentabilidad/i;
+    var RESUMEN = /^\s*(total\s+)?(costos?|gastos?|egresos?)(\s+(fijos?|variables?|totales?|mensual(es)?))*\s*$/i;
+    function norm(s) { return String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
+    function pagos(h, hoja, opts) {
+        if (!h || !h.cab || !h.filas.length) return [];
+        var cab = h.cab, c = fija(cab), m = -1, g = -1;
+        cab.forEach(function (t, j) { if (g < 0 && j !== c && /categor|rubro|grupo|tipo|clasif/i.test(t) && !h.num[j]) g = j; });
+        var cand = cab.map(function (_, j) { return j; }).filter(function (j) { return j !== c && h.num[j] && !/tasa|%|fecha|d[ií]a|n[°ºo]\.?$|^#$|cantidad/i.test(cab[j]); });
+        /* Planilla con un mes por columna: se toma el mes actual (si no está, el primero). */
+        var MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+        var esMes = function (t) { return MESES.some(function (x) { return norm(t).indexOf(x) >= 0 || norm(t).indexOf(x.slice(0, 3) + " ") === 0 || norm(t) === x.slice(0, 3); }); };
+        var mesHoy = MESES[(opts && opts.mes != null ? opts.mes : new Date().getMonth())];
+        var deMes = cand.filter(function (j) { return esMes(cab[j]); });
+        if (deMes.length) { deMes.forEach(function (j) { if (m < 0 && (norm(cab[j]).indexOf(mesHoy) >= 0 || norm(cab[j]).slice(0, 3) === mesHoy.slice(0, 3))) m = j; }); if (m < 0) m = deMes[0]; }
+        cand.forEach(function (j) { if (m < 0 && /monto|importe|total|mensual|costo|valor|pagar|saldo|cuota|bs|usd|gs|\$/i.test(cab[j])) m = j; });
+        if (m < 0) m = cand[0] == null ? -1 : cand[0];
+        if (m < 0) return [];
+        var out = [], grupo = "", vistos = {};
+        h.filas.forEach(function (f) {
+            var t = (f[c] || "").trim(), x = numero(f[m]);
+            var sinNumeros = !f.some(function (v, j) { return j !== c && numero(v); });
+            if (t && sinNumeros && !numero(t)) { grupo = t; return; }   // fila título de un grupo («Costos fijos»)
+            if (!t || !x || x.pct || x.n <= 0 || /^\s*(sub)?total/i.test(t) || NO_PAGO.test(t)) return;
+            var k = (hoja || "0") + "|" + norm(t); if (vistos[k]) k += "#" + (++vistos[k]); else vistos[k] = 1;
+            out.push({ k: k, concepto: t, grupo: g >= 0 && f[g] ? f[g] : grupo, monto: x.n, col: cab[m], resumen: RESUMEN.test(t) });
+        });
+        /* Si hay filas de detalle, las de resumen («Costos fijos 45.000») sobran: ya están sumadas en el detalle. */
+        if (out.some(function (p) { return !p.resumen; })) out = out.filter(function (p) { return !p.resumen; });
+        return out.map(function (p) { delete p.resumen; return p; });
+    }
+
     function fmt(n, pct) {
         if (n == null || !isFinite(n)) return "—";
         var neg = n < 0, v = Math.abs(n), dec = pct || (v < 100 && v % 1) ? 2 : 0;
@@ -112,6 +157,6 @@
         return (neg ? "−" : "") + t + (pct ? " %" : "");
     }
 
-    var API = { idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt };
+    var API = { idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PUNTOS = API;
 })(this);

@@ -17,7 +17,8 @@
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=15"></script>
 <script src="fb-cxp.js?v=10"></script>
-<script src="puntos-logica.js?v=1"></script>
+<script src="puntos-logica.js?v=2"></script>
+<script src="pe-pagar.js?v=1"></script>
 <script>
 (function () {
     var s = null;
@@ -33,11 +34,18 @@
   .pe-kpi.is-fuerte { border-color: #E30613; border-left-width: 4px; } .pe-kpi.is-bad b { color: #E5736B; } .pe-kpi.is-ok b { color: #6FBF95; }
   .pe-tabla { border-collapse: collapse; width: 100%; font-size: 13px; }
   .pe-tabla th, .pe-tabla td { padding: 7px 10px; border-bottom: 1px solid #25272B; text-align: left; vertical-align: top; }
-  .pe-tabla th { color: #A4A8AF; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; position: sticky; top: 0; background: #131417; }
+  .pe-tabla th { color: #A4A8AF; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; position: sticky; top: 0; background: #131417; z-index: 2; }
   .pe-tabla td.is-num, .pe-tabla th.is-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .pe-tabla tr.is-clave td { font-weight: 700; } .pe-tabla tr.is-clave td:first-child { box-shadow: inset 3px 0 0 #E30613; }
   .pe-tabla tr.is-total td { font-weight: 700; border-top: 2px solid #2B2E33; } .pe-tabla td.is-neg { color: #E5736B; }
   .pe-scroll { overflow: auto; max-height: 560px; border: 1px solid #25272B; }
+  /* Detalle fijo: al recorrer la tabla hacia el costado, la columna del detalle (y la primera) no se mueve. */
+  .pe-tabla td { white-space: nowrap; }
+  .pe-tabla .is-fija { position: sticky; left: 0; z-index: 1; background: #16181B; white-space: normal; max-width: 280px; }
+  .pe-tabla .is-det { min-width: 170px; }
+  .pe-tabla th.is-fija { z-index: 3; background: #131417; }
+  .pe-tabla .is-fija1 { box-shadow: 6px 0 6px -4px rgba(0,0,0,.6); }
+  .pe-tabla tr:not(:has(.is-fija1)) .is-fija0 { box-shadow: 6px 0 6px -4px rgba(0,0,0,.6); }
   .pe-cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 14px; }
   .pe-cab a { font-size: 13px; } .pe-hora { font-size: 12px; color: #A4A8AF; }
   .pe-form { display: flex; flex-direction: column; gap: 14px; }
@@ -61,6 +69,6 @@
   <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
   <div id="pe-vista" style="display:flex;flex-direction:column;gap:14px"></div>
 </main>
-<script src="puntos.js?v=1"></script>
+<script src="puntos.js?v=2"></script>
 </body>
 </html>

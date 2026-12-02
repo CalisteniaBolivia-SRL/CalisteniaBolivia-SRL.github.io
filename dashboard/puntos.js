@@ -74,19 +74,30 @@
             return el("div", { class: "pe-kpi" + (fuerte ? " is-fuerte" : "") + (c.n < 0 ? " is-bad" : "") }, [el("span", { text: c.t }), el("b", { text: P.fmt(c.n, c.pct) }), c.col && !c.suma && !/^columna|^%$/i.test(c.col) ? el("small", { text: c.col }) : null]);
         }));
     }
+    /* La columna del detalle (Detalle, Concepto, Motivo, Inversor…) queda fija al recorrer la tabla hacia el costado.
+       Si no es la primera, pasa a ser la segunda y quedan fijas las dos (la primera suele decir quién o qué). */
     function tabla(h) {
         var CLAVE = /punto de equilibrio|equilibrio|costos? fijos?|margen|utilidad|resultado/i;
-        var thead = el("thead", {}, [el("tr", {}, h.cab.map(function (t, j) { return el("th", { class: h.num[j] && j ? "is-num" : "", text: t }); }))]);
+        var d = P.fija(h.cab), orden = h.cab.map(function (_, j) { return j; });
+        if (d > 1) { orden.splice(d, 1); orden.splice(1, 0, d); }
+        var nFijas = d > 0 ? 2 : 1;
+        var cls = function (j, pos) { return (h.num[j] && j ? "is-num" : "") + (pos < nFijas ? " is-fija is-fija" + pos : "") + (j === d ? " is-det" : ""); };
+        var thead = el("thead", {}, [el("tr", {}, orden.map(function (j, pos) { return el("th", { class: cls(j, pos), text: h.cab[j] }); }))]);
         var tb = el("tbody", {}, h.filas.map(function (f) {
             var tot = /^\s*(sub)?total/i.test(f[0] || "");
-            return el("tr", { class: tot ? "is-total" : CLAVE.test(f[0] || "") ? "is-clave" : "" }, f.map(function (v, j) {
-                var x = j && h.num[j] ? P.numero(v) : null;
-                return el("td", { class: (h.num[j] && j ? "is-num" : "") + (x && x.n < 0 ? " is-neg" : ""), text: x ? P.fmt(x.n, x.pct) : v });
+            return el("tr", { class: tot ? "is-total" : CLAVE.test(f[0] || "") ? "is-clave" : "" }, orden.map(function (j, pos) {
+                var v = f[j], x = j && h.num[j] ? P.numero(v) : null;
+                return el("td", { class: cls(j, pos) + (x && x.n < 0 ? " is-neg" : ""), text: x ? P.fmt(x.n, x.pct) : v });
             }));
         }));
         var hayTot = h.totales.some(function (x) { return x != null; }) && !h.filas.some(function (f) { return /^\s*total/i.test(f[0] || ""); });
-        if (hayTot) tb.appendChild(el("tr", { class: "is-total" }, h.cab.map(function (_, j) { return el("td", { class: j ? "is-num" : "", text: j === 0 ? "Total" : h.totales[j] != null ? P.fmt(h.totales[j]) : "" }); })));
-        return el("div", { class: "pe-scroll" }, [el("table", { class: "pe-tabla" }, [thead, tb])]);
+        if (hayTot) tb.appendChild(el("tr", { class: "is-total" }, orden.map(function (j, pos) { return el("td", { class: cls(j, pos), text: pos === 0 ? "Total" : h.totales[j] != null ? P.fmt(h.totales[j]) : "" }); })));
+        var t = el("table", { class: "pe-tabla" }, [thead, tb]);
+        if (nFijas > 1) requestAnimationFrame(function () {   // la segunda columna fija empieza donde termina la primera
+            var c = t.querySelector("th.is-fija0"); if (!c) return; var w = c.getBoundingClientRect().width;
+            t.querySelectorAll(".is-fija1").forEach(function (x) { x.style.left = w + "px"; });
+        });
+        return el("div", { class: "pe-scroll" }, [t]);
     }
     function vistaArchivo(a) {
         var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" }), hs = S.hojas[a.id];
@@ -110,9 +121,18 @@
 
     /* ---------- cuentas por pagar ---------- */
     var CAT = { alquiler: "Alquiler", servicios_basicos: "Servicios básicos", sueldos: "Sueldos", mercaderia: "Mercadería", impuestos: "Impuestos", mantenimiento: "Mantenimiento", marketing: "Marketing", otros: "Otros" };
+    /* Cuentas por pagar: primero las de la planilla del punto de equilibrio, con las prioridades numeradas para el contador. */
+    function vistaPagar() {
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+        var c = el("section", { class: "op-card" }); w.appendChild(c);
+        window.PE_PAGAR_LINK = false;
+        PE_PAGAR.montar(c, { titulo: "h2", hojas: function () { return S.hojas.equilibrio; }, sinEnlace: function () { return !enlacesDe(ARCH[0]).length; } });
+        if (!PY && S.cxp && S.cxp.n) w.appendChild(vistaCxp(false));
+        return w;
+    }
     function vistaCxp(resumen) {
-        var sec = el("section", { class: "op-card" }, [el("div", { class: "pe-cab" }, [el("h2", { text: "Cuentas por pagar" }), PY ? null : el("a", { href: "administracion.html#pagar", text: "Ir a Cuentas por pagar →" })])]);
-        if (PY) { sec.appendChild(el("p", { class: "op-muted", text: "Paraguay: las cuentas por pagar todavía no se cargan en el sistema. Cuando estén, aparecen acá solas. Mientras tanto se pueden enlazar en una planilla (tercer archivo)." })); return sec; }
+        var sec = el("section", { class: "op-card" }, [el("div", { class: "pe-cab" }, [el("h2", { text: resumen ? "Cuentas por pagar" : "Cargadas en el sistema (Administración)" }), PY ? null : el("a", { href: "administracion.html#pagar", text: "Ir a Cuentas por pagar →" })])]);
+        if (PY) { sec.appendChild(el("p", { class: "op-muted", text: "Las cuentas por pagar salen de la planilla «Punto de equilibrio». Mirá el orden de pago en la pestaña «Cuentas por pagar»." })); return sec; }
         if (S.cxpErr) { sec.appendChild(el("p", { class: "op-msg is-bad", text: S.cxpErr })); return sec; }
         if (!S.cxp) { sec.appendChild(el("p", { class: "op-muted", text: "Leyendo…" })); return sec; }
         var t = S.cxp;
@@ -195,7 +215,7 @@
     function pintar() {
         tabs(); var v = $("pe-vista"); v.textContent = "";
         var a = ARCH.filter(function (x) { return x.id === S.vista; })[0];
-        v.appendChild(S.vista === "config" ? vistaConfig() : S.vista === "cxp" ? vistaCxp(false) : a ? vistaArchivo(a) : vistaResumen());
+        v.appendChild(S.vista === "config" ? vistaConfig() : S.vista === "cxp" ? vistaPagar() : a ? vistaArchivo(a) : vistaResumen());
     }
 
     if (PY) $("pe-eyebrow").textContent = "Calistenia Company · Paraguay · Dirección";
