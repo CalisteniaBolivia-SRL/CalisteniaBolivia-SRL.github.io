@@ -54,7 +54,8 @@
         }, 600);
     }
     function vistaModelo() {
-        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" }), m = M.modelo, res = el("div");
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" }), m = M.modelo, resF = el("div"), resC = el("div");
+        function calc() { calcF(); calcC(); }
         function campo(k, label, pre, post, step, ayuda) {
             var i = el("input", { type: "number", min: "0", step: step, inputmode: "decimal", value: String(m[k]), "aria-label": label });
             var ver = pre === "USD" ? el("small", { class: "fr-ver", text: usd(m[k]) }) : null;
@@ -62,34 +63,69 @@
             i.addEventListener("blur", function () { if (i.value === "") { i.value = String(m[k]); } });
             return el("label", { class: "op-campo fr-campo" }, [el("span", { class: "fr-lbl", text: label }), el("span", { class: "fr-in" }, [pre ? el("span", { text: pre }) : null, i, post ? el("span", { text: post }) : null]), ver, ayuda ? el("small", { class: "op-muted", text: ayuda }) : null]);
         }
+        function tarjeta(t, v, p1, nota, tono) {
+            return el("div", { class: "fr-tar" + (tono ? " is-" + tono : "") }, [el("span", { text: t }), el("b", { text: v }), p1 ? el("p", { text: p1 }) : null, nota ? el("small", { text: nota }) : null]);
+        }
         var bo = el("input", { type: "checkbox" }); bo.checked = !!m.backoffice_on;
         bo.addEventListener("change", function () { m.backoffice_on = bo.checked; calc(); guardarModelo(); });
+
+        /* ===== 1. El negocio del franquiciado: payback y KPI ===== */
+        w.appendChild(el("div", { class: "fr-parte" }, [el("span", { text: "1" }), el("div", {}, [el("h2", { text: "El negocio del franquiciado" }), el("p", { class: "op-muted", text: "Lo que le mostramos al que quiere comprar: cuánto pone, cuánto le queda por mes y en cuánto recupera su plata." })])]));
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Sus números" }),
+            el("p", { class: "op-muted", text: "Todo en dólares. Escribí los valores: se guardan solos y todo se recalcula al instante." }),
+            el("div", { class: "fr-form" }, [
+                campo("ingresos", "Ingresos promedio por mes de una sede", "USD", "", "500"),
+                campo("inversion", "Inversión del franquiciado", "USD", "", "1000", "Local, equipamiento, obra y capital de trabajo (además de la cuota de entrada)."),
+                campo("costos", "Costos operativos por mes", "USD", "", "100", "Alquiler, sueldos, servicios, mantenimiento."),
+                campo("admin_propia", "Administración propia por mes", "USD", "", "100", "Solo cuenta si NO toma el paquete administrativo.")
+            ])]));
+        function calcF() {
+            var f = F.franquiciado(m); resF.textContent = "";
+            var pb = f.paybackMeses;
+            resF.appendChild(el("div", { class: "fr-tars" }, [
+                tarjeta("Payback: recupera su inversión en", pb ? pb + " meses" : "No recupera", pb ? "≈ " + String(Math.round(pb / 12 * 10) / 10).replace(".", ",") + " años · inversión total " + usd(f.inversionTotal) : "Con estos números pierde plata cada mes", "Cuota de entrada " + usd(m.cuota) + " + inversión " + usd(m.inversion), pb ? (pb <= 36 ? "fuerte" : "fuerte is-warn") : "fuerte is-bad"),
+                tarjeta("Le queda por mes", usd(f.utilidadMes), usd(f.utilidadAnio) + " por año", null, f.utilidadMes > 0 ? "ok" : "bad"),
+                tarjeta("Margen neto", f.margen == null ? "—" : pct(Math.round(f.margen * 10) / 10), "de lo que factura"),
+                tarjeta("Retorno anual (ROI)", f.roiAnual == null ? "—" : pct(Math.round(f.roiAnual * 10) / 10), "utilidad del año / inversión total"),
+                tarjeta("Punto de equilibrio", f.equilibrio == null ? "—" : usd(f.equilibrio), "ingresos por mes para no perder")
+            ]));
+            /* De dónde sale lo que le queda */
+            var filas = [["Ingresos brutos", f.ingresos], ["Paga a Calistenia Company (regalías, marketing" + (m.backoffice_on ? ", paquete administrativo" : "") + ")", -f.pagaCalistenia], ["Costos operativos", -f.costos]];
+            if (!m.backoffice_on) filas.push(["Administración propia", -f.adminPropia]);
+            filas.push(["Le queda", f.utilidadMes]);
+            resF.appendChild(el("div", { class: "fr-dos" }, [
+                el("div", {}, [el("h3", { class: "fr-h3", text: "Un mes típico" }), el("table", { class: "fr-tabla" }, [el("tbody", {}, filas.map(function (x, n) { return el("tr", { class: n === filas.length - 1 ? "fr-tot" : "" }, [el("td", { text: x[0] }), el("td", { class: x[1] < 0 ? "fr-mal" : "", text: usd(x[1]) })]); }))])]),
+                el("div", {}, [el("h3", { class: "fr-h3", text: "Año por año (acumulado, descontada la inversión)" }), el("table", { class: "fr-tabla" }, [el("thead", {}, [el("tr", {}, ["Año", "Utilidad del año", "Acumulado"].map(function (t) { return el("th", { text: t }); }))]),
+                    el("tbody", {}, f.anios.map(function (a) { return el("tr", {}, [el("td", { text: "Año " + a.anio }), el("td", { text: usd(a.utilidad) }), el("td", { class: a.acumulado >= 0 ? "fr-ok" : "fr-mal", text: usd(a.acumulado) + (a.acumulado >= 0 ? " ✓" : "") })]); }))])])
+            ]));
+            var n24 = f.ingresosPara(24), n36 = f.ingresosPara(36);
+            resF.appendChild(el("p", { class: "op-muted", text: "Para recuperar todo en 2 años tiene que facturar " + usd(n24) + " por mes; en 3 años, " + usd(n36) + "." }));
+        }
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Payback y KPI del franquiciado" }), resF]));
+
+        /* ===== 2. Lo que paga a Calistenia Company ===== */
+        w.appendChild(el("div", { class: "fr-parte" }, [el("span", { text: "2" }), el("div", {}, [el("h2", { text: "Lo que paga a Calistenia Company" }), el("p", { class: "op-muted", text: "Cuota de entrada, regalías, fee de marketing y paquete administrativo: nuestro resultado." })])]));
         var cBo = campo("backoffice", "Paquete administrativo (opcional)", "", "% de los ingresos brutos", "0.1");
         cBo.appendChild(el("span", { class: "fr-sw" }, [bo, " Activado"]));
         w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Modelo de franquicia" }),
-            el("p", { class: "op-muted", text: "Todo en dólares. Escribí los valores: se guardan solos y el resultado se recalcula al instante." }),
             el("div", { class: "fr-form" }, [
                 campo("cuota", "Cuota de entrada", "USD", "", "500", "Una vez, al firmar."),
                 campo("regalia", "Regalías", "", "% de los ingresos brutos", "0.1"),
                 cBo,
-                campo("marketing", "Fee de marketing", "", "% de los ingresos brutos", "0.1"),
-                campo("ingresos", "Ingresos promedio por mes de una sede", "USD", "", "500")
+                campo("marketing", "Fee de marketing", "", "% de los ingresos brutos", "0.1")
             ])]));
-        function tarjeta(t, mes, anio, nota, fuerte) {
-            return el("div", { class: "fr-tar" + (fuerte ? " is-fuerte" : "") }, [el("span", { text: t }), el("b", { text: mes }), anio ? el("p", { text: anio }) : null, nota ? el("small", { text: nota }) : null]);
-        }
-        function calc() {
-            var c = F.calcular(m); res.textContent = "";
-            res.appendChild(el("div", { class: "fr-tars" }, [
-                tarjeta("Total que paga el franquiciado por mes", usd(c.totalMes), usd(c.totalAnio) + " por año (12 meses)", "Regalías + fee de marketing" + (m.backoffice_on ? " + paquete administrativo" : "") + " · " + pct(c.pct) + " de los ingresos", true),
+        function calcC() {
+            var c = F.calcular(m); resC.textContent = "";
+            resC.appendChild(el("div", { class: "fr-tars" }, [
+                tarjeta("Total que paga el franquiciado por mes", usd(c.totalMes), usd(c.totalAnio) + " por año (12 meses)", "Regalías + fee de marketing" + (m.backoffice_on ? " + paquete administrativo" : "") + " · " + pct(c.pct) + " de los ingresos", "fuerte"),
                 tarjeta("Regalías · " + pct(m.regalia), usd(c.regalia), "por mes · " + usd(c.regaliaAnio) + " por año"),
                 tarjeta("Fee de marketing · " + pct(m.marketing), usd(c.marketing), "por mes · " + usd(c.marketingAnio) + " por año"),
                 tarjeta("Paquete administrativo · " + (m.backoffice_on ? pct(m.backoffice) : "no activado"), m.backoffice_on ? usd(c.backoffice) : "USD 0", m.backoffice_on ? "por mes · " + usd(c.backofficeAnio) + " por año" : "Activalo arriba si el franquiciado lo toma"),
                 tarjeta("Primer año", usd(c.primerAnio), "Cuota de entrada " + usd(c.cuota) + " + 12 meses de " + usd(c.totalMes))
             ]));
-            res.appendChild(el("p", { class: "op-muted", text: "Calculado sobre ingresos de " + usd(c.ingresos) + " por mes de una sede." }));
+            resC.appendChild(el("p", { class: "op-muted", text: "Calculado sobre ingresos de " + usd(c.ingresos) + " por mes de una sede." }));
         }
-        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Resultado" }), res]));
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Resultado para Calistenia Company" }), resC]));
         calc();
         return w;
     }
