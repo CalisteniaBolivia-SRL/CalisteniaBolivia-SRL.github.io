@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cotización 4 · App Calistenia · Calistenia Company</title>
+    <meta name="description" content="Completar las 10 funciones de la app de Calistenia Company que hoy son solo de muestra: puntos, retos, beneficios, referidos, Coach con IA y tienda.">
+
+    <!-- Open Graph (WhatsApp, Facebook, LinkedIn) -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Calistenia Company">
+    <meta property="og:locale" content="es_BO">
+    <meta property="og:url" content="https://calisteniabolivia-srl.github.io/CalisteniaBolivia-SRL-github-io/cotizaciones/cotizacion-4/">
+    <meta property="og:title" content="Cotización 004 · App Calistenia: funciones reales">
+    <meta property="og:description" content="10 funciones de la app que hoy son de muestra, conectadas al sistema. 3 fases que se contratan por separado.">
+    <meta property="og:image" content="https://calisteniabolivia-srl.github.io/CalisteniaBolivia-SRL-github-io/images/og/og-cotizaciones.jpg">
+    <meta property="og:image:secure_url" content="https://calisteniabolivia-srl.github.io/CalisteniaBolivia-SRL-github-io/images/og/og-cotizaciones.jpg">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Cotización 004 · App Calistenia: funciones reales">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="theme-color" content="#E30613">
+    <link rel="icon" href="../../images/132458707.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Saira:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../../index.css">
+    <link rel="stylesheet" href="../cotizaciones.css">
+    <link rel="stylesheet" href="../propuesta.css">
+    <style>
+        /* ---------- Cifras clave ---------- */
+        .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); margin: 1.5rem 0; }
+        .kpi { background: var(--panel); padding: 1.25rem 1.4rem; }
+        .kpi span { display: block; color: var(--muted); font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+        .kpi b { display: block; font-family: var(--font-display); font-weight: 400; font-size: clamp(1.5rem, 3.4vw, 2.1rem); line-height: 1.1; margin: .35rem 0 .25rem; }
+        .kpi--red b { color: var(--red) !important; }
+        .kpi p { margin: 0; font-size: .85rem; }
+
+        /* ---------- Mapa de la app ---------- */
+        .appmap { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+        .appmap__col { border: 1px solid var(--line); background: var(--panel); padding: 1.25rem 1.4rem; }
+        .appmap__col h3 { font-size: .95rem; display: flex; align-items: center; gap: .6rem; }
+        .appmap__col h3 em { font-style: normal; font-family: var(--font-display); font-size: 1.6rem; }
+        .appmap__col--ok h3 em { color: var(--ok); }
+        .appmap__col--demo { border-color: var(--warn); }
+        .appmap__col--demo h3 em { color: var(--warn); }
+        .chips { display: flex; flex-wrap: wrap; gap: .45rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+        .chips li { padding: .3em .75em; font-size: .85rem; font-weight: 600; }
+        .appmap__col--ok .chips li { background: var(--ok-bg); color: var(--ok); }
+        .appmap__col--demo .chips li { background: var(--warn-bg); color: var(--warn); }
+        .appmap__col--demo .chips li::before { content: "◌ "; }
+        .appmap__col--ok .chips li::before { content: "✓ "; }
+        .meter { margin-top: 1rem; height: 10px; display: flex; background: var(--line); }
+        .meter i { display: block; height: 100%; }
+        .meter i:first-child { width: 47%; background: var(--ok); }
+        .meter i:last-child { width: 53%; background: repeating-linear-gradient(45deg, var(--warn) 0 6px, transparent 6px 10px); }
+        .meter-legend { display: flex; justify-content: space-between; font-size: .8rem; color: var(--muted); margin-top: .4rem; }
+
+        /* ---------- Filtro de fases ---------- */
+        .filters { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.5rem 0 .5rem; position: sticky; top: 0; z-index: 5; padding: .75rem 0; background: var(--black); }
+        .filters button { font: 600 .85rem var(--font-body); color: var(--muted); background: transparent; border: 1px solid var(--line); padding: .5rem 1rem; cursor: pointer; transition: border-color .2s, color .2s, background .2s; }
+        .filters button:hover { color: var(--white); border-color: var(--red); }
+        .filters button[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: var(--white); }
+        .filters button small { opacity: .75; margin-left: .3rem; }
+
+        .phase-title { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .5rem; border-bottom: 2px solid var(--red); padding-bottom: .5rem; }
+        .phase-title small { font-family: var(--font-body); text-transform: none; color: var(--muted); font-size: .9rem; font-weight: 600; }
+
+        /* ---------- Funcionalidad ---------- */
+        .feature { margin-top: 1.25rem; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--red); }
+        .feat__head { display: grid; grid-template-columns: auto 1fr auto; gap: 1.25rem; align-items: center; padding: 1.25rem 1.4rem; border-bottom: 1px solid var(--line); }
+        .feat__num { font-family: var(--font-display); color: var(--red); font-size: 2.2rem; line-height: 1; }
+        .feat__title { font-size: 1.1rem; }
+        .feat__meta { margin: .3rem 0 0; font-size: .85rem; font-style: italic; }
+        .feat__price { text-align: right; white-space: nowrap; }
+        .feat__price b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 1.25rem; color: var(--white); }
+        .feat__price small { color: var(--muted); font-size: .8rem; }
+
+        .compare { display: grid; grid-template-columns: 1fr 1fr; }
+        .compare__col { padding: 1.1rem 1.4rem; }
+        .compare__col h4 { margin: 0 0 .5rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .1em; display: flex; align-items: center; gap: .5rem; }
+        .compare__col--hoy h4 { color: var(--warn); }
+        .compare__col--new { background: var(--ok-bg); border-left: 1px solid var(--line); }
+        .compare__col--new h4 { color: var(--ok); }
+        .compare ul { list-style: none; padding: 0; margin: 0; }
+        .compare li { position: relative; padding-left: 1.4rem; margin: .45rem 0; font-size: .92rem; line-height: 1.45; }
+        .compare__col--hoy li::before { content: "✕"; position: absolute; left: 0; color: var(--warn); font-weight: 700; }
+        .compare__col--new li { color: var(--text-soft); }
+        .compare__col--new li::before { content: "✓"; position: absolute; left: 0; color: var(--ok); font-weight: 700; }
+
+        .feat__foot { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); border-top: 1px solid var(--line); }
+        .feat__foot p { margin: 0; padding: 1rem 1.4rem; font-size: .9rem; }
+        .feat__foot p + p { border-left: 1px solid var(--line); }
+        .feat__foot p b { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; margin-bottom: .25rem; }
+        .feat__benefit b { color: var(--red) !important; }
+        .feat__define b { color: var(--muted) !important; }
+        .feature[hidden], .phase-title[hidden] { display: none; }
+
+        /* ---------- Calculadora por fases ---------- */
+        .builder { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+        .pick { position: relative; display: block; cursor: pointer; background: var(--panel); border: 1px solid var(--line); padding: 1.25rem 1.4rem 1.25rem 3.4rem; transition: border-color .2s, background .2s; }
+        .pick input { position: absolute; left: 1.3rem; top: 1.45rem; width: 1.15rem; height: 1.15rem; accent-color: var(--red); }
+        .pick:has(input:checked) { border-color: var(--red); background: var(--red-tint); }
+        .pick:has(input:focus-visible) { outline: 2px solid var(--white); outline-offset: 2px; }
+        .pick b { display: block; font-family: var(--font-display); font-weight: 400; text-transform: uppercase; }
+        .pick span { display: block; color: var(--muted); font-size: .85rem; margin-top: .2rem; }
+        .pick strong { display: block; margin-top: .6rem; font-size: 1.05rem; }
+        .total-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--red); margin-top: 1rem; }
+        .total-bar div { background: var(--panel-2); padding: 1rem 1.25rem; }
+        .total-bar span { display: block; color: var(--muted); font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+        .total-bar b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; line-height: 1.2; margin-top: .2rem; }
+        .total-bar div:last-child b { color: var(--red) !important; }
+
+        /* ---------- Costo de la IA ---------- */
+        .ai-calc { margin-top: 1.5rem; padding: 1.4rem; border: 1px solid var(--line); background: linear-gradient(135deg, rgba(227, 6, 19, .1), transparent 60%); }
+        .ai-calc label { display: block; font-weight: 600; margin-bottom: .75rem; }
+        .ai-calc input[type="range"] { width: 100%; accent-color: var(--red); }
+        .ai-calc__out { display: flex; flex-wrap: wrap; gap: 2rem; margin-top: 1rem; }
+        .ai-calc__out span { display: block; color: var(--muted); font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+        .ai-calc__out b { font-family: var(--font-display); font-weight: 400; font-size: 1.6rem; }
+
+        @media (max-width: 760px) {
+            .compare { grid-template-columns: 1fr; }
+            .compare__col--new { border-left: 0; border-top: 1px solid var(--line); }
+            .feat__head { grid-template-columns: auto 1fr; }
+            .feat__price { grid-column: 1 / -1; text-align: left; }
+            .feat__price b { display: inline; margin-right: .5rem; }
+            .feat__foot p + p { border-left: 0; border-top: 1px solid var(--line); }
+        }
+        @media print {
+            .filters, .builder, .total-bar, .ai-calc { display: none !important; }
+            .feature[hidden], .phase-title[hidden] { display: block !important; }
+        }
+    </style>
+</head>
+<body>
+    <header class="nav">
+        <a href="../../" class="nav__brand"><img src="../../images/132458707.png" alt="Calistenia Company"><span>Calistenia <b>Company</b></span></a>
+        <a href="../" class="btn btn--sm btn--ghost">Cotizaciones</a>
+    </header>
+
+    <main class="page">
+        <a href="../" class="back">← Volver al listado</a>
+
+        <!-- ================= ENCABEZADO ================= -->
+        <div class="quote-head">
+            <div>
+                <p class="eyebrow">Cotización N° 004</p>
+                <h1 class="section__title">App Calistenia: <span class="red">funciones reales</span></h1>
+                <p class="section__lead">Completar las 10 funciones de la app que el socio ya ve pero que hoy son solo de muestra: puntos, retos, beneficios, referidos, Coach con IA y tienda, conectados al sistema.</p>
+                <span class="status status--pendiente">Pendiente de aprobación</span>
+            </div>
+            <dl>
+                <dt>Cliente</dt><dd>Calistenia Company</dd>
+                <dt>Destinatario</dt><dd>Dirección</dd>
+                <dt>Fecha</dt><dd>01/12/2026</dd>
+                <dt>Validez</dt><dd>30 días</dd>
+                <dt>Duración</dt><dd>11 semanas</dd>
+                <dt>Horas</dt><dd>584 h</dd>
+                <dt>Inversión</dt><dd class="red">Bs 81.292,80</dd>
+                <dt>Tipo de cambio</dt><dd>Bs 6,96 por dólar</dd>
+                <dt>Contratación</dt><dd>3 fases por separado</dd>
+            </dl>
+        </div>
+
+        <!-- índice -->
+        <nav class="toc reveal" aria-label="Contenido">
+            <a href="#s1"><b>1</b> Resumen</a>
+            <a href="#s2"><b>2</b> Por qué conviene</a>
+            <a href="#s3"><b>3</b> Las 10 funciones</a>
+            <a href="#s4"><b>4</b> Inversión</a>
+            <a href="#s5"><b>5</b> Plan de trabajo</a>
+            <a href="#s6"><b>6</b> Costos mensuales</a>
+            <a href="#s7"><b>7</b> Qué necesitamos</a>
+            <a href="#s8"><b>8</b> Supuestos</a>
+        </nav>
+
+        <!-- ================= 1. RESUMEN ================= -->
+        <section class="quote-block reveal" id="s1">
+            <h2><span class="n">1</span> Resumen</h2>
+            <p>La app nueva de Calistenia Company ya está conectada al sistema en lo principal. Quedan <b>10 funciones</b> que el socio ya ve en la app, pero que todavía muestran contenido fijo o cálculos que hace el propio celular. Esta propuesta detalla qué hace cada una hoy, qué hará cuando esté terminada y cuánto cuesta.</p>
+
+            <div class="kpis">
+                <div class="kpi"><span>Funciones</span><b>10</b><p>que hoy son de muestra</p></div>
+                <div class="kpi"><span>Trabajo</span><b>584 h</b><p>estimadas, en 3 fases</p></div>
+                <div class="kpi"><span>Plazo</span><b>11 semanas</b><p>cada fase se publica al terminar</p></div>
+                <div class="kpi kpi--red"><span>Inversión</span><b>Bs 81.292,80</b><p>tarifa de Bs 139,20 por hora</p></div>
+                <div class="kpi"><span>Costo mensual</span><b>Bs 1,18</b><p>por plan del Coach con IA</p></div>
+            </div>
+
+            <div class="appmap">
+                <div class="appmap__col appmap__col--ok">
+                    <h3><em>9</em> Ya conectado al sistema</h3>
+                    <ul class="chips">
+                        <li>Inicio de sesión</li><li>Comunidad</li><li>Ranking</li><li>Compra de paquetes con tarjeta</li><li>Asistencias</li><li>Sucursales</li><li>Ejercicios</li><li>Notificaciones</li><li>Ruleta de premios</li>
+                    </ul>
+                </div>
+                <div class="appmap__col appmap__col--demo">
+                    <h3><em>10</em> Hoy solo de muestra</h3>
+                    <ul class="chips">
+                        <li>Puntos y canjes</li><li>Retos y logros</li><li>Mi progreso</li><li>Parámetros</li><li>Marcas aliadas</li><li>Invitar amigos</li><li>Lista de espera</li><li>Franquicias</li><li>Coach con IA</li><li>Tienda</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="meter" aria-hidden="true"><i></i><i></i></div>
+            <div class="meter-legend"><span>Conectado hoy</span><span>Lo que completa esta propuesta</span></div>
+        </section>
+
+        <!-- ================= 2. POR QUÉ ================= -->
+        <section class="quote-block reveal" id="s2">
+            <h2><span class="n">2</span> Por qué conviene completarlas</h2>
+            <p>Mientras estas pantallas sigan mostrando contenido fijo, generan expectativas que hoy la empresa no puede cumplir y algunos riesgos concretos:</p>
+            <div class="pain">
+                <div class="pain__item reveal"><span class="pain__num">2.1</span><h3>Cupones sin control</h3><p>El código es el mismo para todos, se comparte por WhatsApp y «ya lo usé» se borra al cambiar de celular. Los convenios figuran «por confirmar».</p></div>
+                <div class="pain__item reveal"><span class="pain__num">2.2</span><h3>Puntos sin canje</h3><p>La app muestra puntos, niveles y 18 premios, pero el canje dice «muy pronto». Es una promesa visible para todos los socios.</p></div>
+                <div class="pain__item reveal"><span class="pain__num">2.3</span><h3>Datos que se pierden</h3><p>El plan del Coach y el progreso se guardan solo en el teléfono. Calistenia no los ve y el socio los pierde al cambiar de celular.</p></div>
+                <div class="pain__item reveal"><span class="pain__num">2.4</span><h3>Todo pide versión nueva</h3><p>Cambiar un reto, un premio, un WhatsApp o un beneficio obliga a publicar y esperar la revisión de Google y Apple.</p></div>
+                <div class="pain__item reveal"><span class="pain__num">2.5</span><h3>Oportunidades sin medir</h3><p>No se sabe cuántos socios traen amigos, cuántos usan cada convenio ni cuántos interesados en franquicias escribieron.</p></div>
+            </div>
+        </section>
+
+        <!-- ================= 3. FUNCIONES ================= -->
+        <section class="quote-block reveal" id="s3">
+            <h2><span class="n">3</span> Las 10 funciones a desarrollar</h2>
+            <p>Cada función muestra qué ve hoy el socio, qué tendrá cuando esté terminada, el beneficio para el negocio, lo que Calistenia tiene que decidir y su costo.</p>
+
+            <div class="filters" role="group" aria-label="Filtrar por fase">
+                <button type="button" data-f="all" aria-pressed="true">Todas<small>10</small></button>
+                <button type="button" data-f="1" aria-pressed="false">Fase 1 · Fidelización<small>4</small></button>
+                <button type="button" data-f="2" aria-pressed="false">Fase 2 · Beneficios y crecimiento<small>4</small></button>
+                <button type="button" data-f="3" aria-pressed="false">Fase 3 · Coach con IA y tienda<small>2</small></button>
+            </div>
+
+            <!-- ---------- FASE 1 ---------- -->
+            <h3 class="sub phase-title" data-fase="1">Fase 1 · Fidelización <small>4 semanas · Bs 31.180,80</small></h3>
+
+            <article class="feature reveal" data-fase="1">
+                <header class="feat__head">
+                    <span class="feat__num">01</span>
+                    <div><h3 class="feat__title">Programa de puntos con saldo real y canje de premios</h3><p class="feat__meta">Pantalla: Puntos y recompensas (niveles, catálogo de canjes)</p></div>
+                    <span class="feat__price"><b>Bs 13.920,00</b> <small>100 h</small></span>
+                </header>
+                <div class="compare">
+                    <div class="compare__col compare__col--hoy"><h4>Hoy</h4><ul>
+                        <li>Muestra puntos, nivel (Bronce, Plata, Oro, Black) y 18 premios (agua, bebidas, snacks, membresías, polera).</li>
+                        <li>Los puntos los calcula el celular a partir de las asistencias: no hay saldo en el sistema.</li>
+                        <li>No se puede canjear nada: dice «Muy pronto vas a poder canjear».</li>
+                        <li>Catálogo, precios en puntos y niveles fijos: cambiarlos exige una versión nueva.</li>
+                    </ul></div>
+                    <div class="compare__col compare__col--new"><h4>Con el desarrollo</h4><ul>
+                        <li>Saldo guardado en el sistema, igual en cualquier celular, con el detalle de cada movimiento.</li>
+                        <li>Canje desde la app: se descuentan los puntos y el socio recibe un código QR para retirar en recepción.</li>
+                        <li>Recepción entrega escaneando o escribiendo el código; queda registrado quién entregó y en qué sucursal.</li>
+                        <li>Catálogo, puntos y niveles editables desde la administración.</li>
+                        <li>Reporte de puntos otorgados y canjeados por mes y sucursal.</li>
+                    </ul></div>
+                </div>
+                <div class="feat__foot">
+                    <p class="feat__benefit"><b>Beneficio</b>Cumple la promesa que la app ya muestra y convierte los puntos en una herramienta real de retención. El costo del programa queda medido.</p>
+                    <p class="feat__define"><b>Calistenia define</b>Catálogo inicial y valor en puntos (tabla «SIst puntos»); si los puntos vencen; si el nivel va por puntos ganados en total (recomendado) o por saldo.</p>
+                </div>
+            </article>
+
+            <article class="feature reveal" data-fase="1">
+                <header class="feat__head">
+                    <span class="feat__num">02</span>
+                    <div><h3 class="feat__title">Retos y logros configurables, con avisos</h3><p class="feat__meta">Pantalla: Retos y logros</p></div>
+                    <span class="feat__price"><b>Bs 8.352,00</b> <small>60 h</small></span>
+                </header>
+                <div class="compare">
+                    <div class="compare__col compare__col--hoy"><h4>Hoy</h4><ul>
+                        <li>Un único reto fijo («20 entrenos en el mes») y 13 logros fijos.</li>
+                        <li>El avance se calcula en el celular: el sistema no sabe quién cumplió qué ni puede avisar.</li>
+                        <li>Cambiar un reto exige publicar una versión nueva.</li>
+                    </ul></div>
+                    <div class="compare__col compare__col--new"><h4>Con el desarrollo</h4><ul>
+                        <li>Retos creados desde la administración con fechas, meta y premio en puntos (ej. reto de verano o por sucursal).</li>
+                        <li>Logros guardados en el sistema con la fecha en que se ganaron.</li>
+                        <li>Aviso al celular al ganar un logro o cumplir un reto, y recordatorios («te faltan 2 entrenos»).</li>
+                        <li>Reporte de cuántos socios participan y cumplen cada reto.</li>
+                    </ul></div>
+                </div>
+                <div class="feat__foot">
+                    <p class="feat__benefit"><b>Beneficio</b>Campañas de asistencia sin depender de una actualización de la app, y un empujón a los socios que están por abandonar.</p>
+                    <p class="feat__define"><b>Calistenia define</b>Retos y logros iniciales; frecuencia y texto de los recordatorios, para no saturar.</p>
+                </div>
+            </article>
+
+            <article class="feature reveal" data-fase="1">
+                <header class="feat__head">
+                    <span class="feat__num">03</span>
+                    <div><h3 class="feat__title">Mi progreso conectado al sistema</h3><p class="feat__meta">Pantalla: Mi progreso</p></div>
+                    <span class="feat__price"><b>Bs 2.227,20</b> <small>16 h</small></span>
+                </header>
+                <div class="compare">
+                    <div class="compare__col compare__col--hoy"><h4>Hoy</h4><ul>
+                        <li>Entrenos, rachas y logros calculados en el celular.</li>
+                        <li>Peso, IMC y medidas abren una pantalla antigua con otro diseño.</li>
+                    </ul></div>
+                    <div class="compare__col compare__col--new"><h4>Con el desarrollo</h4><ul>
+                        <li>Los mismos datos de Puntos y Retos, leídos del sistema: una sola fuente de verdad.</li>
+                        <li>Registro de peso, IMC, grasa y medidas con el diseño nuevo.</li>
+                    </ul></div>
+                </div>
+                <div class="feat__foot">
+                    <p class="feat__benefit"><b>Beneficio</b>Coherencia: el socio ve los mismos números en todas las pantallas y en cualquier celular.</p>
+                </div>
+            </article>
+
+            <article class="feature reveal" data-fase="1">
+                <header class="feat__head">
+                    <span class="feat__num">04</span>
+                    <div><h3 class="feat__title">Contenido y parámetros editables</h3><p class="feat__meta">Pantallas: WhatsApp, meta semanal, beneficios del plan, ejercicios</p></div>
+                    <span class="feat__price"><b>Bs 3.897,60</b> <small>28 h</small></span>
+                </header>
+                <div class="compare">
+                    <div class="compare__col compare__col--hoy"><h4>Hoy</h4><ul>
+                        <li>Números de WhatsApp, meta de 4 entrenos por semana, beneficios de los planes, textos de la sorpresa y nivel, categoría y progresiones de cada ejercicio: escritos dentro de la app.</li>
+                        <li>Cualquier cambio exige versión nueva y revisión de Google y Apple.</li>
+                    </ul></div>
+                    <div class="compare__col compare__col--new"><h4>Con el desarrollo</h4><ul>
+                        <li>Pantalla de parámetros en la administración para cambiar estos datos al instante.</li>
+                        <li>Nivel, categoría y progresiones de cada ejercicio editables junto al tutorial.</li>
+                    </ul></div>
+                </div>
+                <div class="feat__foot">
+                    <p class="feat__benefit"><b>Beneficio</b>Marketing y operaciones ajustan contenido sin depender del equipo de desarrollo.</p>
+                </div>
+            </article>
+
+            <!-- ---------- FASE 2 ---------- -->
+            <h3 class="sub phase-title" data-fase="2">Fase 2 · Beneficios y crecimiento <small>3 semanas · Bs 21.993,60</small></h3>
+
+            <article class="feature reveal" data-fase="2">
+                <header class="feat__head">
+                    <span class="feat__num">05</span>
+                    <div><h3 class="feat__title">Beneficios con marcas aliadas y cupones únicos</h3><p class="feat__meta">Pantallas: Beneficios / Cupones y Canjear cupón</p></div>
+                    <span class="feat__price"><b>Bs 10.022,40</b> <small>72 h</small></span>
+                </header>
+                <div class="compare">
+                    <div class="compare__col compare__col--hoy"><h4>Hoy</h4><ul>
+                        <li>Marcas fijas en la app (Xtreme Nutrition 15%, Barbrothers 2x1, Sascha Fitness 5%) con la nota «confirmar convenios».</li>
+                        <li>El mismo código para todos: se comparte por WhatsApp o lo usa quien no es socio.</li>
+                        <li>«Ya lo usé» vive solo en el celular: al reinstalar, el cupón vuelve a aparecer.</li>
+                        <li>El comercio no puede verificar si el cupón es válido.</li>
+                    </ul></div>
+                    <div class="compare__col compare__col--new"><h4>Con el desarrollo</h4><ul>
+                        <li>Marcas cargadas desde la administración con logo, condiciones, vigencia y límite de usos.</li>
+                        <li>Cupón único por socio, válido solo con paquete activo.</li>
+                        <li>Página web simple para el comercio: escribe o escanea el código y el sistema dice si es válido y lo marca como usado.</li>
+                        <li>Reporte de usos por marca y por mes, para negociar y renovar convenios.</li>
+                    </ul></div>
+                </div>
+                <div class="feat__foot">
+                    <p class="feat__benefit"><b>Beneficio</b>Evita fraude y conflictos con los aliados, y da datos concretos para conseguir mejores acuerdos.</p>
+                    <p class="feat__define"><b>Calistenia define</b>Confirmar los convenios vigentes antes de publicar; límite de usos por socio (por visita, semana o mes).</p>
+                </div>
+            </article>
+
+            <article class="feature reveal" data-fase="2">
+                <header class="feat__head">
+                    <span class="feat__num">06</span>
+                    <div><h3 class="feat__title">Invitar amigos: referidos y pase de invitado</h3><p class="feat__meta">Pantallas: Perfil, Invitar amigos</p></div>
+                    <span class="feat__price"><b>Bs 6.681,60</b> <small>48 h</small></span>
+                </header>
+                <div class="compare">
+                    <div class="compare__col compare__col--hoy"><h4>Hoy</h4><ul>
+                        <li>«Invitar amigos» solo comparte el enlace de descarga: no se sabe quién invitó a quién.</li>
+                        <li>El beneficio «Invitá a un amigo a entrenar un día» figura en los planes, pero no hay forma de emitir ni controlar el pase.</li>
+                    </ul></div>
+                    <div class="compare__col compare__col--new"><h4>Con el desarrollo</h4><ul>
+                        <li>Código de referido personal; el amigo lo ingresa al registrarse.</li>
+                        <li>Premio automático al que invitó cuando el amigo compra su primer paquete (puntos, giros de ruleta o días extra).</li>
+                        <li>Pase de invitado de un día con código, validado en recepción y con límite por socio.</li>
+                        <li>Reporte de referidos: quién trae más socios y cuántos terminan comprando.</li>
+                    </ul></div>
+                </div>
+                <div class="feat__foot">
+                    <p class="feat__benefit"><b>Beneficio</b>Convierte a los socios en un canal de ventas medible y de bajo costo.</p>
+                    <p class="feat__define"><b>Calistenia define</b>Premio por referido y condición (primer paquete pagado); pases de invitado por socio y por mes.</p>
+                </div>
+            </article>
+
+            <article class="feature reveal" data-fase="2">
+                <header class="feat__head">
+                    <span class="feat__num">07</span>
+                    <div><h3 class="feat__title">Lista de espera de planes no disponibles</h3><p class="feat__meta">Pantalla: Tienda › Paquetes (botón «Avisarme»)</p></div>
+                    <span class="feat__price"><b>Bs 1.670,40</b> <small>12 h</small></span>
+                </header>
+                <div class="compare">
+                    <div class="compare__col compare__col--hoy"><h4>Hoy</h4><ul>
+                        <li>«Avisarme» abre WhatsApp: el pedido depende de que alguien lo lea y lo anote.</li>
+                    </ul></div>
+                    <div class="compare__col compare__col--new"><h4>Con el desarrollo</h4><ul>
+                        <li>El interés queda como contacto en el CRM de S-ERP, con el plan y la sucursal que quiere.</li>
+                        <li>Aviso al celular cuando el plan se habilita.</li>
+                    </ul></div>
+                </div>
+                <div class="feat__foot">
+                    <p class="feat__benefit"><b>Beneficio</b>Ningún interesado se pierde, y queda el dato de la demanda por plan y sucursal.</p>
+                </div>
+            </article>
+
+            <article class="feature reveal" data-fase="2">
+                <header class="feat__head">
+                    <span class="feat__num">08</span>
+                    <div><h3 class="feat__title">Franquicias: contactos al CRM</h3><p class="feat__meta">Pantalla: Franquicias</p></div>
+                    <span class="feat__price"><b>Bs 1.670,40</b> <small>12 h</small></span>
+                </header>
+                <div class="compare">
+                    <div class="compare__col compare__col--hoy"><h4>Hoy</h4><ul>
+                        <li>Textos fijos (presencia en Bolivia, Paraguay y Brasil; qué incluye la franquicia) y un botón a WhatsApp.</li>
+                    </ul></div>
+                    <div class="compare__col compare__col--new"><h4>Con el desarrollo</h4><ul>
+                        <li>Formulario corto (nombre, ciudad, país, capital, teléfono) que crea el contacto en el CRM de S-ERP y una tarea para el área comercial.</li>
+                        <li>Textos editables desde la administración.</li>
+                    </ul></div>
+                </div>
+                <div class="feat__foot">
+                    <p class="feat__benefit"><b>Beneficio</b>Seguimiento ordenado de cada interesado en franquicias.</p>
+                    <p class="feat__define"><b>Calistenia define</b>Preguntas del formulario y responsable de seguimiento.</p>
+                </div>
+            </article>
+
+            <!-- ---------- FASE 3 ---------- -->
+            <h3 class="sub phase-title" data-fase="3">Fase 3 · Coach con IA y tienda <small>4 semanas · Bs 28.118,40</small></h3>
+
+            <article class="feature reveal" data-fase="3">
+                <header class="feat__head">
+                    <span class="feat__num">09</span>
+                    <div><h3 class="feat__title">Coach personalizado con inteligencia artificial</h3><p class="feat__meta">Pantalla: Mi plan (cuestionario, generando, plan)</p></div>
+                    <span class="feat__price"><b>Bs 10.022,40</b> <small>72 h</small></span>
+                </header>
+                <div class="compare">
+                    <div class="compare__col compare__col--hoy"><h4>Hoy</h4><ul>
+                        <li>El cuestionario ya es completo (objetivo, nivel, rutina, salud, cuerpo, alimentación).</li>
+                        <li>El plan lo arman reglas fijas dentro del celular, no una IA.</li>
+                        <li>Se guarda solo en el teléfono: se pierde al cambiar de celular y Calistenia no lo ve.</li>
+                    </ul></div>
+                    <div class="compare__col compare__col--new"><h4>Con el desarrollo</h4><ul>
+                        <li>Plan de entrenamiento y alimentación generado por IA (Claude, de Anthropic), con el mismo formato que ya se ve.</li>
+                        <li>Plan guardado en el sistema; el socio puede pedir uno nuevo cada cierto tiempo.</li>
+                        <li>Los entrenadores ven el plan y las respuestas desde la administración, con permisos (incluye datos de salud).</li>
+                        <li>Si la IA no responde, la app usa el plan por reglas de hoy: el socio nunca queda sin plan.</li>
+                    </ul></div>
+                </div>
+                <div class="feat__foot">
+                    <p class="feat__benefit"><b>Beneficio</b>Diferencial frente a otros gimnasios, una razón para usar la app todas las semanas e información para que los entrenadores acompañen al socio.</p>
+                    <p class="feat__define"><b>Calistenia define</b>Cada cuánto se puede pedir un plan nuevo (recomendado: 1 cada 30 días); un entrenador y, si es posible, un nutricionista que revisen unos 20 planes de prueba.</p>
+                </div>
+            </article>
+
+            <article class="feature reveal" data-fase="3">
+                <header class="feat__head">
+                    <span class="feat__num">10</span>
+                    <div><h3 class="feat__title">Tienda oficial de productos</h3><p class="feat__meta">Pantalla: Tienda › Productos</p></div>
+                    <span class="feat__price"><b>Bs 15.590,40</b> <small>112 h</small></span>
+                </header>
+                <div class="compare">
+                    <div class="compare__col compare__col--hoy"><h4>Hoy</h4><ul>
+                        <li>La pestaña dice «próximamente», con un botón de aviso por WhatsApp y la lista de premios de puntos.</li>
+                        <li>Los paquetes se venden con tarjeta desde la app; los productos no.</li>
+                    </ul></div>
+                    <div class="compare__col compare__col--new"><h4>Con el desarrollo</h4><ul>
+                        <li>Catálogo con fotos, precio y stock tomados del inventario de S-ERP.</li>
+                        <li>Carrito y pago con tarjeta en la app (el mismo cobro que ya se usa para los paquetes).</li>
+                        <li>Retiro en la sucursal elegida, con estado del pedido (pagado, listo, entregado) y aviso cuando está listo.</li>
+                        <li>Venta y baja de stock registradas solas en S-ERP.</li>
+                    </ul></div>
+                </div>
+                <div class="feat__foot">
+                    <p class="feat__benefit"><b>Beneficio</b>Nueva fuente de ingresos (suplementos, ropa, accesorios) con cobro adelantado y sin trabajo manual de registro.</p>
+                    <p class="feat__define"><b>Calistenia define</b>Productos y sucursales de retiro iniciales. Alternativa más económica (unas 40 h, cerca de Bs 5.568): catálogo con reserva y pago en la sucursal, sin carrito ni pago en línea.</p>
+                </div>
+            </article>
+        </section>
+
+        <!-- ================= 4. INVERSIÓN ================= -->
+        <section class="quote-block reveal" id="s4">
+            <h2><span class="n">4</span> Resumen de la inversión</h2>
+            <div class="table-wrap">
+                <table class="quote-table">
+                    <thead><tr><th>#</th><th>Funcionalidad</th><th>Fase</th><th>Horas</th><th>Inversión</th></tr></thead>
+                    <tbody>
+                        <tr><td>1</td><td>Programa de puntos con saldo real y canje de premios</td><td>1</td><td>100</td><td>Bs 13.920,00</td></tr>
+                        <tr><td>2</td><td>Retos y logros configurables, con avisos</td><td>1</td><td>60</td><td>Bs 8.352,00</td></tr>
+                        <tr><td>3</td><td>Mi progreso conectado al sistema</td><td>1</td><td>16</td><td>Bs 2.227,20</td></tr>
+                        <tr><td>4</td><td>Contenido y parámetros editables</td><td>1</td><td>28</td><td>Bs 3.897,60</td></tr>
+                        <tr><td>5</td><td>Beneficios con marcas aliadas y cupones únicos</td><td>2</td><td>72</td><td>Bs 10.022,40</td></tr>
+                        <tr><td>6</td><td>Invitar amigos: referidos y pase de invitado</td><td>2</td><td>48</td><td>Bs 6.681,60</td></tr>
+                        <tr><td>7</td><td>Lista de espera de planes no disponibles</td><td>2</td><td>12</td><td>Bs 1.670,40</td></tr>
+                        <tr><td>8</td><td>Franquicias: contactos al CRM</td><td>2</td><td>12</td><td>Bs 1.670,40</td></tr>
+                        <tr><td>9</td><td>Coach personalizado con inteligencia artificial</td><td>3</td><td>72</td><td>Bs 10.022,40</td></tr>
+                        <tr><td>10</td><td>Tienda oficial de productos</td><td>3</td><td>112</td><td>Bs 15.590,40</td></tr>
+                    </tbody>
+                    <tfoot>
+                        <tr class="row-sub"><td></td><td>Subtotal de desarrollo</td><td></td><td>532</td><td>Bs 74.054,40</td></tr>
+                        <tr class="row-sub"><td></td><td>Coordinación, pruebas de conjunto y publicación en Google Play y App Store (10%)</td><td></td><td>52</td><td>Bs 7.238,40</td></tr>
+                        <tr><td></td><td>Total</td><td></td><td>584</td><td>Bs 81.292,80</td></tr>
+                    </tfoot>
+                </table>
+            </div>
+            <p class="note">Montos en bolivianos, convertidos al tipo de cambio de Bs 6,96 por dólar. Tarifa de referencia: Bs 139,20 por hora.</p>
+
+            <h3 class="sub">4.1 Elegí qué fases contratar</h3>
+            <p>Las tres fases se pueden contratar por separado. Marcá las que te interesan y mirá el total al instante.</p>
+            <div class="builder">
+                <label class="pick"><input type="checkbox" data-h="224" data-w="4" checked><b>Fase 1 · Fidelización</b><span>Puntos, retos, progreso y parámetros</span><strong>Bs 31.180,80 · 224 h</strong></label>
+                <label class="pick"><input type="checkbox" data-h="158" data-w="3" checked><b>Fase 2 · Beneficios y crecimiento</b><span>Aliados, referidos, lista de espera y franquicias</span><strong>Bs 21.993,60 · 158 h</strong></label>
+                <label class="pick"><input type="checkbox" data-h="202" data-w="4" checked><b>Fase 3 · Coach con IA y tienda</b><span>Coach personalizado y tienda de productos</span><strong>Bs 28.118,40 · 202 h</strong></label>
+            </div>
+            <div class="total-bar" aria-live="polite">
+                <div><span>Horas</span><b id="tH">584 h</b></div>
+                <div><span>Plazo</span><b id="tW">11 semanas</b></div>
+                <div><span>Inversión</span><b id="tBs">Bs 81.292,80</b></div>
+            </div>
+        </section>
+
+        <!-- ================= 5. PLAN ================= -->
+        <section class="quote-block reveal" id="s5">
+            <h2><span class="n">5</span> Plan de trabajo · <span class="red">11 semanas</span></h2>
+            <p>Cada fase termina con una versión de la app publicada en Google Play y App Store: los socios ven las mejoras sin esperar al final del proyecto.</p>
+            <div class="table-wrap">
+                <div class="gantt" style="--w:11">
+                    <div class="gantt__head"><span></span><span>S1</span><span>S2</span><span>S3</span><span>S4</span><span>S5</span><span>S6</span><span>S7</span><span>S8</span><span>S9</span><span>S10</span><span>S11</span></div>
+                    <div class="gantt__row"><span>Fase 1 · Fidelización</span><div class="gantt__track"><i style="--s:0;--d:4"></i></div></div>
+                    <div class="gantt__row"><span>Fase 2 · Beneficios y crecimiento</span><div class="gantt__track"><i style="--s:4;--d:3"></i></div></div>
+                    <div class="gantt__row"><span>Fase 3 · Coach con IA y tienda</span><div class="gantt__track"><i style="--s:7;--d:4"></i></div></div>
+                </div>
+            </div>
+
+            <ol class="phases">
+                <li class="reveal"><h3>Fase 1 · Fidelización <small>Semanas 1–4 · 224 h · Bs 31.180,80</small></h3>
+                    <ul><li>Puntos, retos, progreso y parámetros.</li><li>Va primero porque cumple lo que la app ya promete y deja los contenidos editables, lo que acelera las fases siguientes.</li></ul></li>
+                <li class="reveal"><h3>Fase 2 · Beneficios y crecimiento <small>Semanas 5–7 · 158 h · Bs 21.993,60</small></h3>
+                    <ul><li>Aliados, referidos, lista de espera y franquicias.</li><li>Suma ingresos y control: convenios verificables, referidos y contactos de franquicias en el CRM.</li></ul></li>
+                <li class="reveal"><h3>Fase 3 · Coach con IA y tienda <small>Semanas 8–11 · 202 h · Bs 28.118,40</small></h3>
+                    <ul><li>Coach personalizado y tienda de productos.</li><li>Las dos piezas más grandes y diferenciales.</li></ul></li>
+            </ol>
+            <p class="note">El plazo supone dos desarrolladores (uno de servidor y uno de app) y que las decisiones de cada fase estén listas al empezarla. La revisión de Google y Apple suele tardar de 1 a 3 días por versión.</p>
+        </section>
+
+        <!-- ================= 6. COSTOS MENSUALES ================= -->
+        <section class="quote-block reveal" id="s6">
+            <h2><span class="n">6</span> Costos mensuales después del lanzamiento</h2>
+            <div class="table-wrap">
+                <table class="quote-table">
+                    <thead><tr><th>#</th><th>Concepto</th><th>Costo estimado</th></tr></thead>
+                    <tbody>
+                        <tr><td>1</td><td>Inteligencia artificial del Coach<small>Claude, de Anthropic · con 500 planes al mes, cerca de Bs 591,60</small></td><td>Bs 1,18 por plan</td></tr>
+                        <tr><td>2</td><td>Servidores<small>Se usan los servidores actuales de S-ERP</small></td><td><span class="free">Sin costo</span></td></tr>
+                        <tr><td>3</td><td>Notificaciones al celular<small>Firebase, que la app ya usa</small></td><td><span class="free">Sin costo</span></td></tr>
+                        <tr><td>4</td><td>Cobro con tarjeta en la tienda<small>La misma comisión bancaria que hoy se paga por los paquetes</small></td><td>Comisión actual</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="ai-calc">
+                <label for="planes">¿Cuántos planes del Coach por mes? <span class="red" id="planesN">500</span></label>
+                <input type="range" id="planes" min="50" max="2000" step="50" value="500">
+                <div class="ai-calc__out">
+                    <div><span>Costo de IA al mes</span><b id="aiBs">Bs 591,60</b></div>
+                </div>
+            </div>
+            <p class="note">Cálculo del costo de IA: cada plan usa unos 3.000 tokens de entrada y 8.000 de salida (incluye el razonamiento del modelo). Con Claude Opus 5.5, a Bs 27,84 y Bs 139,20 por millón de tokens (USD 4 y USD 20 al cambio de Bs 6,96), resulta en unos Bs 1,18 por plan. Se mide con los primeros planes reales; si la calidad se mantiene, se puede probar un modelo más económico.</p>
+        </section>
+
+        <!-- ================= 7. QUÉ NECESITAMOS ================= -->
+        <section class="quote-block reveal" id="s7">
+            <h2><span class="n">7</span> Qué necesitamos de Calistenia</h2>
+            <p>Para cumplir el plazo, estas definiciones tienen que estar listas al inicio de cada fase:</p>
+
+            <h3 class="sub">Fase 1 · Fidelización</h3>
+            <ul class="checks">
+                <li><b>Puntos:</b> catálogo inicial de premios y su valor en puntos (hoy: tabla del documento «SIst puntos»).</li>
+                <li><b>Puntos:</b> si los puntos vencen y cuándo.</li>
+                <li><b>Puntos:</b> si el nivel se calcula por puntos ganados en total (recomendado: canjear no hace bajar de nivel) o por saldo.</li>
+                <li><b>Retos:</b> retos y logros iniciales.</li>
+                <li><b>Retos:</b> frecuencia y texto de los recordatorios.</li>
+            </ul>
+
+            <h3 class="sub">Fase 2 · Beneficios y crecimiento</h3>
+            <ul class="checks">
+                <li><b>Marcas aliadas:</b> confirmar los convenios vigentes antes de publicar.</li>
+                <li><b>Marcas aliadas:</b> límite de usos por socio (por visita, por semana o por mes).</li>
+                <li><b>Referidos:</b> premio por referido y condición (primer paquete pagado).</li>
+                <li><b>Referidos:</b> cantidad de pases de invitado por socio y por mes.</li>
+                <li><b>Franquicias:</b> preguntas del formulario y responsable de seguimiento.</li>
+            </ul>
+
+            <h3 class="sub">Fase 3 · Coach con IA y tienda</h3>
+            <ul class="checks">
+                <li><b>Coach:</b> cada cuánto puede un socio pedir un plan nuevo (recomendado: 1 cada 30 días).</li>
+                <li><b>Coach:</b> un entrenador y, si es posible, un nutricionista que revisen unos 20 planes de prueba.</li>
+                <li><b>Tienda:</b> productos y sucursales de retiro iniciales.</li>
+                <li><b>Tienda:</b> elegir entre la tienda completa o la alternativa más económica (unas 40 h): catálogo con reserva y pago en la sucursal.</li>
+            </ul>
+
+            <h3 class="sub">En todas las fases</h3>
+            <ul class="checks">
+                <li>Una persona de contacto que apruebe cada entrega.</li>
+                <li>Personal de recepción disponible para probar el canje de premios y pases antes de publicar.</li>
+            </ul>
+        </section>
+
+        <!-- ================= 8. SUPUESTOS ================= -->
+        <section class="quote-block reveal" id="s8">
+            <h2><span class="n">8</span> Supuestos y exclusiones</h2>
+            <ol class="conds">
+                <li><b>Tarifa:</b> la inversión se calcula con una tarifa de referencia de Bs 139,20 por hora (USD 20 al cambio de Bs 6,96). Si la tarifa acordada es otra, el costo se ajusta en la misma proporción: las horas no cambian.</li>
+                <li><b>Margen:</b> las horas son una estimación con un margen de ±20% hasta confirmar las decisiones del punto 7.</li>
+                <li><b>Diseño:</b> el diseño visual ya existe (es el de la app nueva). No incluye rediseños de pantallas.</li>
+                <li><b>No incluye:</b> negociar convenios con marcas aliadas, cargar fotos y textos de productos ni el costo de los premios que se canjean.</li>
+                <li><b>Costo de IA:</b> no incluye el costo mensual de la inteligencia artificial (punto 6).</li>
+                <li><b>Tiendas de apps:</b> las cuentas de Google Play y App Store ya existen y están a nombre de Calistenia.</li>
+            </ol>
+        </section>
+
+        <div class="quote-actions">
+            <button class="btn" id="btnPdf" type="button">Descargar PDF</button>
+            <a href="../" class="btn btn--ghost">Ver otras cotizaciones</a>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>Tecnología desarrollada por <b>Servisofts SRL</b></p>
+    </footer>
+
+    <script>
+        (function () {
+            // Formato boliviano con centavos: 139.692,80
+            const fmt = (n) => { const [e, d] = n.toFixed(2).split("."); return e.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + d; };
+            const TC = 6.96, HORA = 139.2; // Bs por dólar y Bs por hora
+
+            /* Filtro por fase */
+            const btns = document.querySelectorAll(".filters button");
+            btns.forEach((b) => b.addEventListener("click", () => {
+                const f = b.dataset.f;
+                btns.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+                document.querySelectorAll("#s3 [data-fase]").forEach((el) => {
+                    el.hidden = f !== "all" && el.dataset.fase !== f;
+                    if (!el.hidden) el.classList.add("in");
+                });
+            }));
+
+            /* Fases a contratar */
+            const picks = document.querySelectorAll(".pick input");
+            function total() {
+                let h = 0, w = 0;
+                picks.forEach((p) => { if (p.checked) { h += +p.dataset.h; w += +p.dataset.w; } });
+                document.getElementById("tH").textContent = h + " h";
+                document.getElementById("tW").textContent = w + (w === 1 ? " semana" : " semanas");
+                document.getElementById("tBs").textContent = "Bs " + fmt(h * HORA);
+            }
+            picks.forEach((p) => p.addEventListener("change", total));
+
+            /* Costo de la IA */
+            const range = document.getElementById("planes");
+            function ia() {
+                const n = +range.value;
+                document.getElementById("planesN").textContent = n;
+                document.getElementById("aiBs").textContent = "Bs " + fmt(n * 0.17 * TC);
+            }
+            range.addEventListener("input", ia);
+        })();
+    </script>
+    <script src="../propuesta.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/4.2.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/5.0.8/jspdf.plugin.autotable.min.js"></script>
+    <script src="../propuesta-pdf.js"></script>
+</body>
+</html>

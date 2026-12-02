@@ -18,6 +18,7 @@
     const clean = (t) => (t || "")
         .replace(/[−–—]/g, "-")
         .replace(/[→⇥]/g, "->")
+        .replace(/›/g, ">")
         .replace(/[⇄⇌]/g, "<->")
         .replace(/[“”]/g, '"')
         .replace(/[‘’]/g, "'")
@@ -428,8 +429,40 @@
             para(text(fig.querySelector("figcaption")), { size: 8, color: MUTED });
         }
 
+        // Tarjeta de funcionalidad (cotizacion-4): título, pantalla y costo, Hoy / Con el desarrollo, beneficio
+        function feature(el) {
+            const price = el.querySelector(".feat__price");
+            const title = `${text(el.querySelector(".feat__num"))}. ${text(el.querySelector(".feat__title"))}`;
+            const meta = [text(el.querySelector(".feat__meta")), text(price?.querySelector("b")), text(price?.querySelector("small"))].filter(Boolean).join(" · ");
+            ensure(50);
+            y += 1;
+            para(title, { size: 10.5, style: "bold", gap: 0.8 });
+            para(meta, { size: 8, color: MUTED, gap: 2.5 });
+            cards([...el.querySelectorAll(".compare__col")].map((col) => ({
+                num: "",
+                title: text(col.querySelector("h4")).toUpperCase(),
+                body: [...col.querySelectorAll("li")].map((li) => "- " + li.textContent),
+            })));
+            el.querySelectorAll(".feat__foot p").forEach((p) => {
+                const b = p.querySelector("b");
+                para(`${text(b)}: ${clean(p.textContent.replace(b ? b.textContent : "", ""))}`, { size: 8.5, gap: 1.5 });
+            });
+            y += 4;
+        }
+
+        // Mapa de la app (cotizacion-4): una línea por columna con sus elementos
+        function appmap(el) {
+            el.querySelectorAll(".appmap__col").forEach((col) => {
+                para(text(col.querySelector("h3")), { size: 9.5, style: "bold", gap: 0.5 });
+                para([...col.querySelectorAll("li")].map((li) => text(li)).join(" · "), { size: 8.5, color: MUTED, gap: 3 });
+            });
+        }
+
         async function block(el) {
             const c = el.classList;
+            if (c.contains("feature")) return feature(el);
+            if (c.contains("kpis")) return cards(cardItems(el, ".kpi"), 3);
+            if (c.contains("appmap")) return appmap(el);
             if (el.tagName === "H2") return heading(el);
             if (el.tagName === "H3" && c.contains("sub")) return sub(el);
             if (c.contains("chat")) return demo(el);
