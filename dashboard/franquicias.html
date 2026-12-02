@@ -16,7 +16,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=15"></script>
-<script src="franquicias-logica.js?v=1"></script>
+<script src="franquicias-logica.js?v=2"></script>
 <script>
 /* Dirección y Administración ven todo; cada franquiciado (inversionista) ve solo lo suyo en «Mi franquicia». */
 (function () {
@@ -37,6 +37,14 @@
   .fr-modelo { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
   .fr-modelo div { border: 1px solid #2B2E33; padding: 12px; } .fr-modelo b { display: block; font-size: 24px; margin: 4px 0; }
   .fr-modelo span { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #A4A8AF; } .fr-modelo p { margin: 0; font-size: 13px; color: #C4C8CE; }
+  .fr-campo { gap: 6px; } .fr-lbl { font-weight: 600; } .fr-in { display: flex; align-items: center; gap: 8px; } .fr-in input { flex: 1; min-width: 0; font-size: 18px; text-align: right; }
+  .fr-in span { color: #A4A8AF; font-size: 13px; white-space: nowrap; } .fr-ver { color: #E6E6E6; font-size: 13px; font-weight: 600; } .fr-sw { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .fr-tars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .fr-tar { border: 1px solid #2B2E33; padding: 14px; display: flex; flex-direction: column; gap: 4px; }
+  .fr-tar span { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #A4A8AF; } .fr-tar b { font-size: 24px; font-variant-numeric: tabular-nums; }
+  .fr-tar p { margin: 0; font-size: 13px; color: #C4C8CE; } .fr-tar small { font-size: 12px; color: #A4A8AF; }
+  .fr-tar.is-fuerte { grid-column: 1 / -1; border-color: #E30613; border-left-width: 4px; } .fr-tar.is-fuerte b { font-size: 36px; }
+  @media (max-width: 900px) { .fr-tars { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 640px) { .fr-form { grid-template-columns: 1fr; } }
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
@@ -48,13 +56,13 @@
     <div>
       <span class="op-eyebrow" id="fr-eyebrow">Calistenia Company · Bolivia · Franquicias</span>
       <h1 class="op-titulo">Franquicias</h1>
-      <p class="op-muted">Cuota de entrada USD 25.000 · regalías del 10 % de los ingresos brutos · paquete administrativo (back office) 5,5 %. El franquiciado pone la inversión; Calistenia Company da el sistema, el software y la marca, y con el paquete administrativo, todo el soporte administrativo y un tablero de inversionista.</p>
+      <p class="op-muted">Todo en dólares (USD). El franquiciado paga una cuota de entrada, regalías y un fee de marketing sobre sus ingresos brutos y, si lo toma, el paquete administrativo. Calistenia Company da el sistema, el software y la marca, y con el paquete administrativo, todo el soporte administrativo y un tablero de inversionista.</p>
     </div>
   </header>
   <nav class="op-tabs" id="fr-tabs" role="tablist" aria-label="Secciones"></nav>
   <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
   <div id="fr-vista" style="display:flex;flex-direction:column;gap:14px"></div>
 </main>
-<script src="franquicias.js?v=1"></script>
+<script src="franquicias.js?v=4"></script>
 </body>
 </html>
