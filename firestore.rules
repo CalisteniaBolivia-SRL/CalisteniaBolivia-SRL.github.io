@@ -71,6 +71,10 @@ service cloud.firestore {
     }
 
 
+    // ---------- Puntos de equilibrio (puntos.html): enlaces a las planillas de Google Sheets de cada país ----------
+    match /pe_config/{id} { allow read, write: if permiso('direccion') || permiso('administracion'); }
+    match /py_pe_config/{id} { allow read, write: if permisoPY('direccion') || permisoPY('administracion'); }
+
     // ---------- Franquicias (franquicias.html): Dirección y Administración; cada inversionista ve solo la suya ----------
     match /fr_franquicia/{id} {
       allow read: if permiso('direccion') || permiso('administracion') || ((sesion() || refSesion()) && yo() in resource.data.uids);
@@ -301,7 +305,7 @@ service cloud.firestore {
 
     // ---------- Cuentas por pagar (permiso "administracion") ----------
     match /cxp_cuenta/{id} {
-      allow read: if permiso('administracion');
+      allow read: if permiso('administracion') || permiso('direccion');
       allow create: if permiso('administracion') && request.resource.data.monto is number && request.resource.data.monto > 0
         && request.resource.data.pagado == 0 && request.resource.data.tipo_costo in ['fijo', 'variable'];
       // Lo pagado nunca supera el monto, y el monto no cambia.

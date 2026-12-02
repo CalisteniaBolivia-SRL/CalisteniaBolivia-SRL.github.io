@@ -1,0 +1,217 @@
+/* =====================================================================================================
+   Puntos de equilibrio · pantalla. Bolivia y Paraguay (?pais=paraguay), el mismo módulo; cada país con sus enlaces
+   (pe_config/archivos · py_pe_config/archivos). Solo Dirección y Administración.
+   - Tres archivos de Google Sheets: «Punto de equilibrio», «Crowdfunding» (préstamos con terceros con intereses) y un
+     tercero con el nombre que se elija. Cada archivo puede tener varias pestañas (un enlace por pestaña).
+   - Los datos se leen de la planilla al abrir, cada 5 minutos y al volver a la pestaña: lo que se cambia en la
+     planilla se ve acá, ordenado (encabezados, totales y cifras clave).
+   - «Cuentas por pagar»: lo cargado en el sistema (pendiente, vencido, próximos 30 días, fijo y variable).
+   ===================================================================================================== */
+(function () {
+    "use strict";
+    var PY = window.CM_PAIS === "paraguay", P = window.PUNTOS, CADA = 5 * 60000;
+    var $ = function (id) { return document.getElementById(id); };
+    function el(tag, attrs, hijos) {
+        var e = document.createElement(tag);
+        Object.keys(attrs || {}).forEach(function (k) { var v = attrs[k]; if (k === "text") e.textContent = v; else if (k === "class") e.className = v; else if (k.indexOf("on") === 0 && typeof v === "function") e.addEventListener(k.slice(2), v); else if (v != null && v !== false) e.setAttribute(k, v === true ? "" : v); });
+        (hijos || []).forEach(function (h) { if (h != null && h !== false) e.appendChild(typeof h === "string" ? document.createTextNode(h) : h); });
+        return e;
+    }
+    function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); }
+    function errTxt(e) { return e && e.code === "permission-denied" ? "Tu usuario no tiene permiso para esto." : (e && e.message) || String(e); }
+    function db() { return firebase.firestore(); }
+    function cfgRef() { return db().collection((PY ? "py_" : "") + "pe_config").doc("archivos"); }
+    function hora(d) { return d ? d.toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit" }) : ""; }
+    var MON = PY ? "Gs" : "Bs";
+    function plata(n) { return MON + " " + P.fmt(Math.round(n || 0)); }
+
+    var ARCH = [
+        { id: "equilibrio", nombre: "Punto de equilibrio", ayuda: "Costos fijos, costos variables, margen de contribución, punto de equilibrio y proyecciones." },
+        { id: "crowdfunding", nombre: "Crowdfunding", ayuda: "Préstamos con terceros que generan intereses: quién puso, cuánto, a qué tasa, cuotas y saldo." },
+        { id: "tercero", nombre: "Tercer archivo", ayuda: "El que necesites: flujo de caja, presupuesto, proyección. Ponele el nombre que quieras." }
+    ];
+    var S = { admin: false, nombre: "", vista: "resumen", cfg: {}, hojas: {}, leyendo: {}, cxp: null, cxpErr: null, ultima: null };
+
+    function nombreDe(a) { return (a.id === "tercero" && S.cfg.tercero_nombre) || a.nombre; }
+    function enlacesDe(a) { return P.enlaces(S.cfg[a.id] || ""); }
+
+    /* ---------- leer las planillas ---------- */
+    function leerArchivo(a) {
+        var l = enlacesDe(a); if (!l.length) { S.hojas[a.id] = []; return Promise.resolve(); }
+        S.leyendo[a.id] = true;
+        return Promise.all(l.map(function (u) {
+            return fetch(P.urlCsv(u) + "&_=" + Date.now(), { cache: "no-store" }).then(function (r) {
+                if (!r.ok) throw new Error("La planilla respondió " + r.status);
+                var tipo = r.headers.get("content-type") || "";
+                return r.text().then(function (t) { if (/html/i.test(tipo) || /^\s*<(!doctype|html)/i.test(t)) throw new Error("privada"); return { url: u, hoja: P.ordenar(P.csv(t)) }; });
+            }).catch(function (e) { return { url: u, error: /privada|Failed to fetch|NetworkError|Load failed/i.test(e.message) ? "No se pudo leer: la planilla no está compartida como «Cualquier persona con el enlace · Lector»." : e.message }; });
+        })).then(function (r) { S.hojas[a.id] = r; S.leyendo[a.id] = false; S.ultima = new Date(); });
+    }
+    function leerTodo() { return Promise.all(ARCH.map(leerArchivo).concat([leerCxp()])); }
+
+    /* ---------- cuentas por pagar del sistema ---------- */
+    function leerCxp() {
+        if (PY) { S.cxp = null; return Promise.resolve(); }
+        if (!window.CM || !CM.llamar) return Promise.resolve();
+        return CM.llamar("cuentas_por_pagar_listar", { estado_pago: "pendiente" }).then(function (r) {
+            var l = (r && r.filas) || [], hoy = new Date().toISOString().slice(0, 10), en30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+            var t = { total: 0, vencido: 0, nVenc: 0, prox30: 0, fijo: 0, variable: 0, n: l.length, cat: {}, lista: l };
+            l.forEach(function (c) {
+                var s = Number(c.saldo) || 0; t.total += s;
+                if (c.fecha_vencimiento < hoy) { t.vencido += s; t.nVenc++; } else if (c.fecha_vencimiento <= en30) t.prox30 += s;
+                if (c.tipo_costo === "fijo") t.fijo += s; else t.variable += s;
+                var k = c.categoria || "otros"; t.cat[k] = (t.cat[k] || 0) + s;
+            });
+            S.cxp = t; S.cxpErr = null;
+        }, function (e) { S.cxpErr = errTxt(e); });
+    }
+
+    /* ---------- pintar una hoja ordenada ---------- */
+    function kpis(claves, max) {
+        if (!claves.length) return null;
+        return el("div", { class: "pe-kpis" }, claves.slice(0, max || 8).map(function (c, i) {
+            var fuerte = /equilibrio/i.test(c.t) || (i === 0 && c.suma);
+            return el("div", { class: "pe-kpi" + (fuerte ? " is-fuerte" : "") + (c.n < 0 ? " is-bad" : "") }, [el("span", { text: c.t }), el("b", { text: P.fmt(c.n, c.pct) }), c.col && !c.suma && !/^columna|^%$/i.test(c.col) ? el("small", { text: c.col }) : null]);
+        }));
+    }
+    function tabla(h) {
+        var CLAVE = /punto de equilibrio|equilibrio|costos? fijos?|margen|utilidad|resultado/i;
+        var thead = el("thead", {}, [el("tr", {}, h.cab.map(function (t, j) { return el("th", { class: h.num[j] && j ? "is-num" : "", text: t }); }))]);
+        var tb = el("tbody", {}, h.filas.map(function (f) {
+            var tot = /^\s*(sub)?total/i.test(f[0] || "");
+            return el("tr", { class: tot ? "is-total" : CLAVE.test(f[0] || "") ? "is-clave" : "" }, f.map(function (v, j) {
+                var x = j && h.num[j] ? P.numero(v) : null;
+                return el("td", { class: (h.num[j] && j ? "is-num" : "") + (x && x.n < 0 ? " is-neg" : ""), text: x ? P.fmt(x.n, x.pct) : v });
+            }));
+        }));
+        var hayTot = h.totales.some(function (x) { return x != null; }) && !h.filas.some(function (f) { return /^\s*total/i.test(f[0] || ""); });
+        if (hayTot) tb.appendChild(el("tr", { class: "is-total" }, h.cab.map(function (_, j) { return el("td", { class: j ? "is-num" : "", text: j === 0 ? "Total" : h.totales[j] != null ? P.fmt(h.totales[j]) : "" }); })));
+        return el("div", { class: "pe-scroll" }, [el("table", { class: "pe-tabla" }, [thead, tb])]);
+    }
+    function vistaArchivo(a) {
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" }), hs = S.hojas[a.id];
+        if (!enlacesDe(a).length) {
+            w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: nombreDe(a) }), el("p", { class: "pe-vacio", text: "Todavía no está enlazada la planilla. " + (S.admin ? "Andá a «Enlazar planillas» y pegá el enlace de Google Sheets." : "") }), el("p", { class: "op-muted", text: a.ayuda })]));
+            return w;
+        }
+        if (!hs) { w.appendChild(el("p", { class: "op-muted", text: "Leyendo la planilla…" })); return w; }
+        hs.forEach(function (r, i) {
+            var sec = el("section", { class: "op-card" });
+            var tit = (r.hoja && r.hoja.titulo) || (nombreDe(a) + (hs.length > 1 ? " · pestaña " + (i + 1) : ""));
+            sec.appendChild(el("div", { class: "pe-cab" }, [el("h2", { text: tit }), el("span", {}, [el("a", { href: r.url, target: "_blank", rel: "noopener", text: "Abrir en Google Sheets ↗" }), el("span", { class: "pe-hora", text: S.ultima ? " · leído " + hora(S.ultima) : "" })])]));
+            if (r.error) { sec.appendChild(el("p", { class: "op-msg is-bad", text: r.error })); w.appendChild(sec); return; }
+            if (!r.hoja.filas.length) { sec.appendChild(el("p", { class: "pe-vacio", text: "La pestaña está vacía." })); w.appendChild(sec); return; }
+            var k = kpis(r.hoja.claves); if (k) sec.appendChild(k);
+            sec.appendChild(tabla(r.hoja));
+            w.appendChild(sec);
+        });
+        return w;
+    }
+
+    /* ---------- cuentas por pagar ---------- */
+    var CAT = { alquiler: "Alquiler", servicios_basicos: "Servicios básicos", sueldos: "Sueldos", mercaderia: "Mercadería", impuestos: "Impuestos", mantenimiento: "Mantenimiento", marketing: "Marketing", otros: "Otros" };
+    function vistaCxp(resumen) {
+        var sec = el("section", { class: "op-card" }, [el("div", { class: "pe-cab" }, [el("h2", { text: "Cuentas por pagar" }), PY ? null : el("a", { href: "administracion.html#pagar", text: "Ir a Cuentas por pagar →" })])]);
+        if (PY) { sec.appendChild(el("p", { class: "op-muted", text: "Paraguay: las cuentas por pagar todavía no se cargan en el sistema. Cuando estén, aparecen acá solas. Mientras tanto se pueden enlazar en una planilla (tercer archivo)." })); return sec; }
+        if (S.cxpErr) { sec.appendChild(el("p", { class: "op-msg is-bad", text: S.cxpErr })); return sec; }
+        if (!S.cxp) { sec.appendChild(el("p", { class: "op-muted", text: "Leyendo…" })); return sec; }
+        var t = S.cxp;
+        sec.appendChild(el("div", { class: "pe-kpis" }, [
+            el("div", { class: "pe-kpi is-fuerte" }, [el("span", { text: "Total por pagar" }), el("b", { text: plata(t.total) }), el("small", { text: t.n + " cuentas pendientes" })]),
+            el("div", { class: "pe-kpi" + (t.vencido > 0 ? " is-bad" : "") }, [el("span", { text: "Vencido" }), el("b", { text: plata(t.vencido) }), el("small", { text: t.nVenc + " cuentas" })]),
+            el("div", { class: "pe-kpi" }, [el("span", { text: "Vence en 30 días" }), el("b", { text: plata(t.prox30) })]),
+            el("div", { class: "pe-kpi" }, [el("span", { text: "Costos fijos" }), el("b", { text: plata(t.fijo) }), el("small", { text: "suman al punto de equilibrio" })]),
+            el("div", { class: "pe-kpi" }, [el("span", { text: "Costos variables" }), el("b", { text: plata(t.variable) })])
+        ]));
+        if (resumen) return sec;
+        var cats = Object.keys(t.cat).sort(function (x, y) { return t.cat[y] - t.cat[x]; });
+        if (cats.length) sec.appendChild(el("div", { class: "pe-scroll", style: "max-height:none;margin-top:12px" }, [el("table", { class: "pe-tabla" }, [el("thead", {}, [el("tr", {}, [el("th", { text: "Categoría" }), el("th", { class: "is-num", text: "Saldo" })])]),
+            el("tbody", {}, cats.map(function (k) { return el("tr", {}, [el("td", { text: CAT[k] || k }), el("td", { class: "is-num", text: plata(t.cat[k]) })]); }))])]));
+        if (t.lista.length) sec.appendChild(el("div", { class: "pe-scroll", style: "margin-top:12px" }, [el("table", { class: "pe-tabla" }, [el("thead", {}, [el("tr", {}, ["Proveedor", "Concepto", "Vence", "Tipo", "Saldo"].map(function (x, i) { return el("th", { class: i === 4 ? "is-num" : "", text: x }); }))]),
+            el("tbody", {}, t.lista.map(function (c) { var venc = c.estado_pago === "vencida"; return el("tr", {}, [el("td", { text: c.proveedor || "" }), el("td", { text: c.concepto || c.descripcion || "" }), el("td", { class: venc ? "is-neg" : "", text: (c.fecha_vencimiento || "") + (venc ? " · vencida" : "") }), el("td", { text: c.tipo_costo === "fijo" ? "Fijo" : "Variable" }), el("td", { class: "is-num", text: plata(c.saldo) })]); }))])]));
+        return sec;
+    }
+
+    /* ---------- resumen: lo clave de cada archivo + cuentas por pagar ---------- */
+    function vistaResumen() {
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+        ARCH.forEach(function (a) {
+            var hs = S.hojas[a.id] || [], cl = [];
+            hs.forEach(function (r) { if (r.hoja) cl = cl.concat(r.hoja.claves); });
+            var err = hs.filter(function (r) { return r.error; })[0];
+            var sec = el("section", { class: "op-card" }, [el("div", { class: "pe-cab" }, [el("h2", { text: nombreDe(a) }), el("button", { type: "button", class: "op-link", text: "Ver la planilla ordenada →", onclick: function () { S.vista = a.id; pintar(); } })])]);
+            if (!enlacesDe(a).length) sec.appendChild(el("p", { class: "op-muted", text: "Sin planilla enlazada. " + a.ayuda }));
+            else if (!S.hojas[a.id]) sec.appendChild(el("p", { class: "op-muted", text: "Leyendo…" }));
+            else if (err && !cl.length) sec.appendChild(el("p", { class: "op-msg is-bad", text: err.error }));
+            else if (!cl.length) sec.appendChild(el("p", { class: "op-muted", text: "La planilla se leyó, pero no tiene filas como «Punto de equilibrio», «Costos fijos» o columnas como «Capital», «Saldo», «Interés». Mirala completa en su pestaña." }));
+            else sec.appendChild(kpis(cl, 6));
+            w.appendChild(sec);
+        });
+        w.appendChild(vistaCxp(true));
+        return w;
+    }
+
+    /* ---------- enlazar planillas ---------- */
+    function vistaConfig() {
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" }), ent = {};
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Cómo enlazar una planilla de Google Sheets" }), el("ol", { class: "pe-pasos" }, [
+            el("li", { text: "Abrí la planilla en Google Sheets → botón «Compartir» → en «Acceso general» elegí «Cualquier persona con el enlace» → «Lector»." }),
+            el("li", { text: "Abrí la pestaña que querés ver y copiá el enlace de la barra del navegador (termina en #gid=…)." }),
+            el("li", { text: "Pegalo abajo. Si el archivo tiene varias pestañas, pegá un enlace por línea." }),
+            el("li", { text: "Listo: cada vez que alguien cambia la planilla, acá se ve (se vuelve a leer al abrir y cada 5 minutos)." })
+        ]), el("p", { class: "op-muted", text: "Ojo: con «Cualquier persona con el enlace», quien tenga el enlace puede verla. El enlace solo queda guardado acá, para Dirección y Administración." })]));
+        var form = el("div", { class: "pe-form" });
+        ARCH.forEach(function (a) {
+            var ta = el("textarea", { placeholder: "https://docs.google.com/spreadsheets/d/…/edit#gid=0", "aria-label": "Enlaces de " + a.nombre }); ta.value = S.cfg[a.id] || ""; ent[a.id] = ta;
+            var hijos = [el("b", { text: a.nombre }), el("small", { class: "op-muted", text: a.ayuda })];
+            if (a.id === "tercero") { var n = el("input", { type: "text", maxlength: "40", placeholder: "Nombre (por ejemplo: Flujo de caja)", value: S.cfg.tercero_nombre || "" }); ent.tercero_nombre = n; hijos.push(el("label", { class: "op-campo" }, ["Nombre del archivo", n])); }
+            hijos.push(el("label", { class: "op-campo" }, ["Enlace de Google Sheets (uno por pestaña)", ta]));
+            form.appendChild(el("div", { class: "op-card", style: "display:flex;flex-direction:column;gap:6px" }, hijos));
+        });
+        var g = el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar y leer las planillas", onclick: function () {
+            var d = { fecha_mod: new Date().toISOString(), por: S.nombre }, malos = [];
+            ARCH.forEach(function (a) { var t = ent[a.id].value.trim(); d[a.id] = P.enlaces(t).join("\n"); if (t && !d[a.id]) malos.push(a.nombre); });
+            d.tercero_nombre = ent.tercero_nombre.value.trim().slice(0, 40);
+            if (malos.length) { msg("No reconozco el enlace de " + malos.join(" y ") + ": tiene que ser de docs.google.com/spreadsheets.", "warn"); return; }
+            g.disabled = true; msg("Guardando…");
+            cfgRef().set(d).then(function () { S.cfg = d; S.hojas = {}; msg("Guardado. Leyendo las planillas…", "ok"); S.vista = "resumen"; pintar(); return leerTodo(); })
+                .then(function () { msg("Planillas leídas.", "ok"); pintar(); }, function (e) { msg(errTxt(e), "bad"); g.disabled = false; });
+        } });
+        form.appendChild(el("div", { class: "op-acc" }, [g]));
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Enlazar planillas" }), form]));
+        return w;
+    }
+
+    function tabs() {
+        var t = $("pe-tabs"); t.textContent = "";
+        var l = [["resumen", "Resumen"]].concat(ARCH.map(function (a) { return [a.id, nombreDe(a)]; }), [["cxp", "Cuentas por pagar"]], S.admin ? [["config", "Enlazar planillas"]] : []);
+        l.forEach(function (x) {
+            var b = el("button", { type: "button", role: "tab", class: S.vista === x[0] ? "is-on" : "", "aria-selected": S.vista === x[0] ? "true" : "false", text: x[1] });
+            b.onclick = function () { S.vista = x[0]; pintar(); }; t.appendChild(b);
+        });
+        var r = el("button", { type: "button", class: "op-link", style: "margin-left:auto", text: "↻ Actualizar ahora", onclick: function () { msg("Leyendo las planillas…"); leerTodo().then(function () { msg("Actualizado " + hora(S.ultima) + ".", "ok"); pintar(); }); } });
+        t.appendChild(r);
+    }
+    function pintar() {
+        tabs(); var v = $("pe-vista"); v.textContent = "";
+        var a = ARCH.filter(function (x) { return x.id === S.vista; })[0];
+        v.appendChild(S.vista === "config" ? vistaConfig() : S.vista === "cxp" ? vistaCxp(false) : a ? vistaArchivo(a) : vistaResumen());
+    }
+
+    if (PY) $("pe-eyebrow").textContent = "Calistenia Company · Paraguay · Dirección";
+    var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
+    $("cm-salir").onclick = function () { if (window.CM) CM.cerrarSesion(); if (window.CMFB) CMFB.salir(); try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
+    CMFB.listo.then(function () {
+        if (!CMFB.sesionVigente() || !(CMFB.tieneRolPais("direccion") || CMFB.tieneRolPais("administracion"))) {
+            msg("Este módulo es para Dirección y Administración. Entrá con tu usuario del ERP desde el centro de mando.", "warn"); return;
+        }
+        S.admin = true; S.nombre = (window.CM_USUARIO && CM_USUARIO.nombre) || CMFB.nombre() || "";
+        msg("Cargando…");
+        cfgRef().get().then(function (d) { S.cfg = d.exists ? d.data() : {}; }, function (e) { msg(errTxt(e), "bad"); })
+            .then(function () { msg(""); if (!ARCH.some(function (a) { return enlacesDe(a).length; })) S.vista = "config"; pintar(); return leerTodo(); })
+            .then(function () { pintar(); });
+        /* Lo que se cambia en la planilla se ve acá: se vuelve a leer cada 5 minutos y al volver a esta pestaña. */
+        setInterval(function () { if (!document.hidden && S.vista !== "config") leerTodo().then(pintar); }, CADA);
+        document.addEventListener("visibilitychange", function () { if (!document.hidden && S.ultima && Date.now() - S.ultima > 60000 && S.vista !== "config") leerTodo().then(pintar); });
+    });
+})();
