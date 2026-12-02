@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cotización 3 · Plan de pagos · Calistenia Company</title>
+    <meta name="description" content="Calculadora del plan de pagos mensual para que Calistenia Company se ponga al día con Servisofts SRL.">
+
+    <!-- Open Graph (WhatsApp, Facebook, LinkedIn) -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Calistenia Company">
+    <meta property="og:locale" content="es_BO">
+    <meta property="og:url" content="https://calisteniabolivia-srl.github.io/CalisteniaBolivia-SRL-github-io/cotizaciones/cotizacion-3/">
+    <meta property="og:title" content="Cotización 003 · Plan de pagos">
+    <meta property="og:description" content="Arma tu plan de pagos mensual: elige el plazo o la cuota y descarga el PDF.">
+    <meta property="og:image" content="https://calisteniabolivia-srl.github.io/CalisteniaBolivia-SRL-github-io/images/og/og-cotizaciones.jpg">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="theme-color" content="#0B0B0C">
+    <link rel="icon" href="../../images/132458707.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Saira:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../../index.css">
+    <link rel="stylesheet" href="../cotizaciones.css">
+    <style>
+        /* Estado de cuenta: fondo grafito, líneas finas, guindo solo como acento */
+        :root {
+            --bg: #0B0B0C; --surf: #121214; --surf2: #17171A; --hair: #26262A; --hair2: #34343A;
+            --txt: #EDEDEF; --mut: #8E8E96; --dim: #5E5E66;
+            --gu: #7E1F2D; --gu2: #A0303F; --gu-soft: rgba(126, 31, 45, .16);
+            --ok: #86C79C; --ok-bg: #12291B; --ok-line: #24503A;
+            --red: #7E1F2D; --red-dark: #5E1622;
+        }
+        body { background: var(--bg); color: var(--txt); }
+        .page.pp { padding-left: max(1.25rem, calc((100% - 1120px) / 2)); padding-right: max(1.25rem, calc((100% - 1120px) / 2)); padding-top: 2.5rem; }
+        .pp h1, .pp h2 { text-transform: none; }
+        .back { color: var(--mut); }
+        .pp { font-family: var(--font-body); font-weight: 400; }
+        .pp b, .pp strong { font-weight: 600; }
+        .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+        /* Encabezado */
+        .pp-head { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 2.5rem; align-items: end; padding: 1rem 0 2.2rem; border-bottom: 1px solid var(--hair); }
+        .pp-head .ref { color: var(--mut); font-size: .9rem; margin: 0 0 .8rem; }
+        .pp-head .ref span { color: var(--txt); }
+        .pp-head h1 { font-family: var(--font-body); font-weight: 300; font-size: clamp(2.2rem, 5vw, 3.4rem); line-height: 1.05; letter-spacing: -.02em; margin: 0 0 1rem; }
+        .pp-head h1 em { font-style: normal; font-weight: 600; }
+        .pp-head p { color: var(--mut); max-width: 56ch; margin: 0; font-size: 1.02rem; line-height: 1.6; }
+        .saldo { border-left: 2px solid var(--gu); padding: .2rem 0 .2rem 1.4rem; }
+        .saldo small { display: block; color: var(--mut); font-size: .9rem; }
+        .saldo strong { display: block; font-size: clamp(2rem, 4.4vw, 3rem); font-weight: 500; letter-spacing: -.02em; line-height: 1.15; margin: .2rem 0; }
+        .saldo .sub { color: var(--dim); font-size: .9rem; }
+        .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--hair); }
+        .facts div { padding: 1rem 1rem 1rem 0; }
+        .facts div + div { padding-left: 1rem; border-left: 1px solid var(--hair); }
+        .facts dt { color: var(--dim); font-size: .82rem; margin-bottom: .15rem; }
+        .facts dd { margin: 0; font-size: .98rem; }
+        .chip { display: inline-block; font-size: .8rem; padding: .15rem .6rem; border-radius: 99px; background: #2A2410; color: #E2C66B; border: 1px solid #4A3F17; }
+
+        /* Secciones */
+        .sec { padding: 2.6rem 0; border-bottom: 1px solid var(--hair); }
+        .sec h2 { display: flex; align-items: baseline; gap: .8rem; font-family: var(--font-body); font-weight: 500; font-size: 1.35rem; letter-spacing: -.01em; margin: 0 0 1.4rem; }
+        .sec h2 i { font-style: normal; color: var(--gu2); font-size: .9rem; font-weight: 500; min-width: 1.6rem; }
+
+        /* Calculadora */
+        .calc { display: grid; grid-template-columns: 330px minmax(0, 1fr); border: 1px solid var(--hair); border-radius: 14px; overflow: hidden; background: var(--surf); }
+        .calc > * { min-width: 0; }
+        .ctl { padding: 1.6rem; border-right: 1px solid var(--hair); background: var(--surf2); display: flex; flex-direction: column; }
+        .seg { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--hair2); margin-bottom: 1.6rem; }
+        .seg button { font: 500 .95rem var(--font-body); color: var(--mut); background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; min-height: 44px; cursor: pointer; }
+        .seg button:hover { color: var(--txt); }
+        .seg button[aria-pressed="true"] { color: var(--txt); border-bottom-color: var(--gu2); }
+        .ctl label { display: block; color: var(--mut); font-size: .88rem; margin-bottom: .2rem; }
+        .ctl .big { font-size: 2.1rem; font-weight: 300; letter-spacing: -.02em; white-space: nowrap; }
+        .ctl .big span { font-weight: 500; }
+        .ctl input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; background: none; }
+        .ctl input[type=range]::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(90deg, var(--gu2) var(--p, 50%), var(--hair2) var(--p, 50%)); }
+        .ctl input[type=range]::-moz-range-track { height: 2px; background: var(--hair2); }
+        .ctl input[type=range]::-moz-range-progress { height: 2px; background: var(--gu2); }
+        .ctl input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -8px; border-radius: 50%; background: var(--txt); border: 4px solid var(--gu); cursor: pointer; }
+        .ctl input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--txt); border: 4px solid var(--gu); cursor: pointer; }
+        .ctl input[type=number] { width: 100%; font: 400 1.4rem var(--font-body); color: var(--txt); background: transparent; border: 0; border-bottom: 1px solid var(--hair2); padding: .4rem 0; border-radius: 0; }
+        .ctl input[type=number]:focus { outline: none; border-bottom-color: var(--gu2); }
+        .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: .3rem; }
+        .chips button { font: .82rem var(--font-body); color: var(--mut); background: none; border: 1px solid var(--hair2); border-radius: 99px; padding: .3rem .75rem; cursor: pointer; }
+        .chips button:hover { color: var(--txt); border-color: var(--dim); }
+        .chips button.on { color: var(--txt); border-color: var(--gu2); background: var(--gu-soft); }
+        .warn { color: #E2C66B; font-size: .88rem; margin: .8rem 0 0; }
+        .sum { margin-top: auto; padding-top: 1.6rem; }
+        .sum div { display: flex; justify-content: space-between; gap: 1rem; padding: .35rem 0; color: var(--mut); font-size: .93rem; }
+        .sum div span:last-child { color: var(--txt); }
+        .sum .tot { border-top: 1px solid var(--hair2); margin-top: .4rem; padding-top: .8rem; font-size: 1.05rem; }
+        .sum .tot span { color: var(--txt) !important; font-weight: 600; }
+        .pdf { margin-top: 1.4rem; width: 100%; min-height: 48px; font: 500 .95rem var(--font-body); letter-spacing: .01em; color: var(--ok); background: var(--ok-bg); border: 1px solid var(--ok-line); border-radius: 10px; cursor: pointer; box-shadow: inset 0 -10px 18px rgba(0, 0, 0, .35); transition: background .2s, border-color .2s; }
+        .pdf:hover { background: #163323; border-color: #2E6347; }
+        .pdf:disabled { opacity: .45; cursor: default; }
+        .out { padding: 1.6rem 1.8rem; display: flex; flex-direction: column; }
+        .cuota small { color: var(--mut); font-size: .9rem; }
+        .cuota strong { display: block; font-size: clamp(2.4rem, 5vw, 3.6rem); font-weight: 300; letter-spacing: -.03em; line-height: 1.05; margin: .15rem 0 .2rem; }
+        .cuota .sub { color: var(--dim); font-size: .9rem; }
+        .pp-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 1.4rem 0 .6rem; border-top: 1px solid var(--hair); }
+        .pp-stats div { padding: .9rem .8rem .2rem 0; }
+        .pp-stats div + div { padding-left: .9rem; border-left: 1px solid var(--hair); }
+        .pp-stats dt { color: var(--dim); font-size: .82rem; }
+        .pp-stats dd { margin: .1rem 0 0; font-size: 1.15rem; font-weight: 500; }
+        .fig { position: relative; flex: 1; min-height: 250px; margin-top: .6rem; }
+        .fig > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+        .fig text { font: 12px var(--font-body); fill: var(--dim); }
+
+        /* Tablas */
+        .tw { overflow-x: auto; }
+        .tbl { width: 100%; border-collapse: collapse; font-size: .95rem; }
+        .tbl th { color: var(--dim); font-weight: 400; font-size: .84rem; text-align: right; padding: .6rem .8rem; border-bottom: 1px solid var(--hair2); white-space: nowrap; }
+        .tbl td { text-align: right; padding: .62rem .8rem; border-bottom: 1px solid var(--hair); white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--mut); }
+        .tbl th:first-child, .tbl td:first-child { text-align: left; padding-left: 0; color: var(--txt); }
+        .tbl th:last-child, .tbl td:last-child { padding-right: 0; }
+        .tbl td.c { color: var(--txt); }
+        .tbl tr:hover td { background: rgba(255, 255, 255, .02); }
+        .tbl tr.last td { color: var(--ok); }
+        .tbl tfoot td { border-bottom: 0; border-top: 1px solid var(--hair2); color: var(--txt); font-weight: 600; padding-top: .9rem; }
+
+        /* Detalle de la deuda */
+        .debt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem; align-items: start; }
+        .dl-row { padding: .75rem 0; border-bottom: 1px solid var(--hair); }
+        .dl-row .top { display: flex; justify-content: space-between; gap: 1rem; }
+        .dl-row .top span:first-child { min-width: 0; }
+        .dl-row .bar { height: 3px; background: var(--hair); margin-top: .5rem; border-radius: 2px; }
+        .dl-row .bar i { display: block; height: 100%; background: var(--gu2); border-radius: 2px; }
+        .dl-row small { color: var(--dim); font-size: .82rem; }
+        .dl-tot { display: flex; justify-content: space-between; padding-top: .9rem; font-weight: 600; font-size: 1.05rem; }
+        .notes { color: var(--mut); font-size: .95rem; line-height: 1.65; }
+        .notes ol { margin: 0; padding-left: 1.2rem; }
+        .notes li { margin-bottom: .7rem; }
+        .notes li::marker { color: var(--gu2); }
+        .notes b { color: var(--txt); font-weight: 500; }
+
+        .send { color: var(--mut); font-size: .85rem; margin: .7rem 0 0; text-align: center; }
+        .mail { color: var(--txt); border-bottom: 1px solid var(--gu2); overflow-wrap: anywhere; }
+        .mail:hover { color: var(--ok); }
+        .actions { display: flex; gap: 1rem; flex-wrap: wrap; padding-top: 2.2rem; }
+        .ghost { font: 500 .92rem var(--font-body); color: var(--txt); border: 1px solid var(--hair2); border-radius: 10px; padding: .75rem 1.3rem; text-decoration: none; }
+        .ghost:hover { border-color: var(--dim); }
+
+        @media (max-width: 880px) {
+            .pp-head, .debt { grid-template-columns: minmax(0, 1fr); gap: 1.6rem; }
+            .calc { grid-template-columns: minmax(0, 1fr); }
+            .ctl { border-right: 0; border-top: 1px solid var(--hair); order: 2; }
+            .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .facts div:nth-child(3) { padding-left: 0; border-left: 0; }
+        }
+        @media (max-width: 560px) {
+            .out, .ctl { padding: 1.2rem; }
+            .tbl { font-size: .82rem; }
+            .tbl th, .tbl td { padding: .5rem .35rem; }
+            .pp-stats dd { font-size: 1rem; }
+        }
+    </style>
+</head>
+<body>
+    <header class="nav">
+        <a href="../../" class="nav__brand"><img src="../../images/132458707.png" alt="Calistenia Company"><span>Calistenia <b>Company</b></span></a>
+        <a href="../" class="btn btn--sm btn--ghost">Cotizaciones</a>
+    </header>
+
+    <main class="page pp">
+        <a href="../" class="back">← Volver al listado</a>
+
+        <div class="pp-head">
+            <div>
+                <p class="ref">Cotización N° <span>003</span> para Calistenia Company</p>
+                <h1>Plan de pagos para <em>ponerse al día</em></h1>
+                <p>Elige el plazo o la cuota que te acomode. Cada cuota incluye el mes en curso de servidores y mantenimiento, así el saldo baja todos los meses y no vuelve a crecer.</p>
+            </div>
+            <div class="saldo">
+                <small>Saldo pendiente al 01/12/2026</small>
+                <strong class="num" id="hDeuda"></strong>
+                <span class="sub num" id="hDeudaUsd"></span>
+            </div>
+        </div>
+
+        <dl class="facts">
+            <div><dt>Proveedor</dt><dd>Servisofts SRL</dd></div>
+            <div><dt>Mes en curso</dt><dd class="num">300 USD · Bs 3.504</dd></div>
+            <div><dt>Inicio del plan</dt><dd>Diciembre 2026</dd></div>
+            <div><dt>Estado</dt><dd><span class="chip">Pendiente de aprobación</span></dd></div>
+        </dl>
+
+        <section class="sec">
+            <h2><i>01</i> Arma tu plan</h2>
+            <div class="calc">
+                <div class="ctl">
+                    <div class="seg" role="group" aria-label="Modo">
+                        <button id="tPlazo" type="button" aria-pressed="true">Por plazo</button>
+                        <button id="tMonto" type="button" aria-pressed="false">Por cuota</button>
+                    </div>
+                    <div id="boxPlazo">
+                        <label for="plazo">Plazo</label>
+                        <div class="big"><span id="plazoV">12</span> meses</div>
+                        <input type="range" id="plazo" min="3" max="24" step="1" value="12">
+                        <div class="chips" id="chP"><button type="button" data-p="6">6 meses</button><button type="button" data-p="12">12 meses</button><button type="button" data-p="18">18 meses</button><button type="button" data-p="24">24 meses</button></div>
+                    </div>
+                    <div id="boxMonto" hidden>
+                        <label for="monto">Cuota que puedes pagar por mes (Bs)</label>
+                        <input type="number" id="monto" min="0" step="100" value="10000" inputmode="decimal">
+                        <div class="chips" id="chM"><button type="button" data-m="7000">7.000</button><button type="button" data-m="10000">10.000</button><button type="button" data-m="15000">15.000</button><button type="button" data-m="20000">20.000</button></div>
+                        <p class="warn" id="warn" hidden></p>
+                    </div>
+                    <div class="sum">
+                        <div><span>Abono al saldo</span><span class="num" id="sA"></span></div>
+                        <div><span>Mes en curso</span><span class="num" id="sC"></span></div>
+                        <div class="tot"><span>Cuota mensual</span><span class="num" id="sT"></span></div>
+                    </div>
+                    <button class="pdf" id="btnPlanPdf" type="button">Descargar plan en PDF</button>
+                    <p class="send">Envía el PDF a <a class="mail" href="mailto:servisofts.srl@gmail.com?subject=Plan%20de%20pagos%20Calistenia%20Company">servisofts.srl@gmail.com</a> para activar el plan.</p>
+                </div>
+                <div class="out">
+                    <div class="cuota">
+                        <small>Cuota mensual</small>
+                        <strong class="num" id="kC"></strong>
+                        <span class="sub num" id="kU"></span>
+                    </div>
+                    <dl class="pp-stats">
+                        <div><dt>Plazo</dt><dd class="num" id="kN"></dd></div>
+                        <div><dt>Última cuota</dt><dd class="num" id="kL"></dd></div>
+                        <div><dt>Al día desde</dt><dd class="num" id="kF"></dd></div>
+                    </dl>
+                    <div class="fig" id="fig"></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="sec">
+            <h2><i>02</i> Cronograma</h2>
+            <div class="tw"><table class="tbl"><thead><tr><th>Mes</th><th>Abono al saldo</th><th>Mes en curso</th><th>Cuota</th><th>Saldo restante</th></tr></thead><tbody id="tb"></tbody></table></div>
+        </section>
+
+        <section class="sec">
+            <h2><i>03</i> Detalle del saldo y condiciones</h2>
+            <div class="debt">
+                <div>
+                    <div id="db"></div>
+                    <div class="dl-tot"><span>Total</span><span class="num" id="dbT"></span></div>
+                </div>
+                <div class="notes">
+                    <ol>
+                        <li><b>Cuota fija.</b> Cada mes se paga la cuota del plan elegido, que ya incluye el servicio de servidores y mantenimiento del mes en curso.</li>
+                        <li><b>Fecha de pago.</b> Dentro de los primeros 10 días de cada mes.</li>
+                        <li><b>Pagos anticipados.</b> Se pueden adelantar cuotas o cancelar el saldo en cualquier momento, sin recargo.</li>
+                        <li><b>Aprobación del plan.</b> Descarga el PDF del plan elegido y envíalo por correo a <a class="mail" href="mailto:servisofts.srl@gmail.com?subject=Plan%20de%20pagos%20Calistenia%20Company">servisofts.srl@gmail.com</a>. Desde ese momento el plan queda vigente.</li>
+                        <li><b>Bloqueo automático.</b> Con el plan vigente, el sistema activa un contador de bloqueo. Si la cuota del mes no se paga a tiempo, el servicio entra en corte automático hasta regularizar el pago.</li>
+                        <li><b>Moneda.</b> Montos en bolivianos. Los 300 USD mensuales se calculan al tipo de cambio oficial de 11,68.</li>
+                    </ol>
+                </div>
+            </div>
+        </section>
+
+        <div class="actions">
+            <a href="../" class="ghost">Ver otras cotizaciones</a>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>Tecnología desarrollada por <b>Servisofts SRL</b></p>
+    </footer>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/4.2.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/5.0.8/jspdf.plugin.autotable.min.js"></script>
+    <script>
+    (function () {
+        const TC = 11.68, CORR = 300 * TC;
+        const DEUDA = [
+            ["Sistema de contabilidad", 31300, ""],
+            ["Sistema MCP de control", 22000, ""],
+            ["Integración Cybersource", 20000, "Pagos con tarjeta"],
+            ["Servidores mayo a noviembre 2026", 7 * CORR, "7 meses × 300 USD"],
+            ["Sistema de molinetes Paraguay", 9753.06, "Saldo pendiente"]
+        ];
+        const D = Math.round(DEUDA.reduce((a, r) => a + r[1], 0) * 100) / 100;
+        const MES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+        const MESL = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+        const mes = (i) => MES[(11 + i) % 12] + " " + (2026 + Math.floor((11 + i) / 12));
+        const mesL = (i) => MESL[(11 + i) % 12] + " " + (2026 + Math.floor((11 + i) / 12));
+        const f = (n) => n.toLocaleString("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const bs = (n) => "Bs " + f(n);
+        const $ = (id) => document.getElementById(id);
+        let modo = "plazo", rows = [];
+
+        function plan() {
+            const out = []; let rest = D;
+            const w = $("warn"); w.hidden = true;
+            if (modo === "plazo") {
+                const n = +$("plazo").value, ab = Math.round(D / n * 100) / 100;
+                for (let i = 0; i < n; i++) { const a = i === n - 1 ? rest : ab; rest = Math.round((rest - a) * 100) / 100; out.push([a, rest]); }
+            } else {
+                const ab = (+$("monto").value || 0) - CORR;
+                if (ab <= 0) { w.hidden = false; w.textContent = "La cuota debe ser mayor a " + bs(CORR) + ", que es el costo del mes en curso."; return []; }
+                const n = Math.ceil(D / ab - 1e-9);
+                if (n > 60) { w.hidden = false; w.textContent = "Con esa cuota tomaría " + n + " meses. Prueba con un monto mayor."; return []; }
+                for (let i = 0; i < n; i++) { const a = Math.min(ab, rest); rest = Math.round((rest - a) * 100) / 100; out.push([a, rest]); }
+            }
+            return out;
+        }
+
+        function draw() {
+            const s = $("fig"), W = s.clientWidth, H = s.clientHeight;
+            if (!rows.length || !W) { s.innerHTML = ""; return; }
+            const L = 0, R = 0, T = 18, B = 26, n = rows.length + 1, cw = (W - L - R) / n, bw = Math.max(2, Math.min(cw * .5, 26));
+            const y = (v) => T + (H - T - B) * (1 - v / D);
+            const step = Math.ceil(n / (W < 520 ? 5 : 9));
+            const data = [[0, D]].concat(rows);
+            let g = "";
+            [0.5, 1].forEach((k) => { g += `<line x1="0" x2="${W}" y1="${y(D * k)}" y2="${y(D * k)}" stroke="#26262A" stroke-dasharray="2 4"/>`; });
+            data.forEach((r, i) => {
+                const x = L + i * cw + (cw - bw) / 2;
+                g += `<rect x="${x}" y="${y(r[1])}" width="${bw}" height="${Math.max(H - B - y(r[1]), 0)}" fill="${i ? "#2A1A1E" : "#2C2C31"}"/>`;
+                if (i) g += `<rect x="${x}" y="${y(r[1] + r[0])}" width="${bw}" height="${y(r[1]) - y(r[1] + r[0])}" fill="#A0303F"/>`;
+                if (i % step === 0 || i === n - 1) g += `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${i ? mes(i - 1).replace(" 20", " ") : "Hoy"}</text>`;
+            });
+            const pts = data.map((r, i) => `${L + i * cw + cw / 2},${y(r[1])}`).join(" ");
+            g += `<polyline points="${pts}" fill="none" stroke="#EDEDEF" stroke-width="1" opacity=".5"/>`;
+            g += `<text x="0" y="12">Saldo restante</text>`;
+            g += `<g transform="translate(${W},12)"><rect x="-112" y="-9" width="10" height="10" fill="#A0303F"/><text x="-98" y="0">Abono del mes</text></g>`;
+            s.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Saldo restante por mes">${g}</svg>`;
+        }
+
+        function render() {
+            rows = plan();
+            const ok = rows.length > 0, cuota = ok ? rows[0][0] + CORR : 0, last = ok ? rows[rows.length - 1][0] + CORR : 0;
+            $("sA").textContent = ok ? bs(rows[0][0]) : "—";
+            $("sC").textContent = bs(CORR);
+            $("sT").textContent = ok ? bs(cuota) : "—";
+            $("kC").textContent = ok ? bs(cuota) : "—";
+            $("kU").textContent = ok ? "USD " + f(cuota / TC) + " al tipo de cambio 11,68" : "";
+            $("kN").textContent = ok ? rows.length + " meses" : "—";
+            $("kL").textContent = ok ? bs(last) : "—";
+            $("kF").textContent = ok ? mesL(rows.length) : "—";
+            $("btnPlanPdf").disabled = !ok;
+            const p = +$("plazo").value;
+            $("plazo").style.setProperty("--p", ((p - 3) / 21 * 100) + "%");
+            document.querySelectorAll("#chP button").forEach((b) => b.classList.toggle("on", +b.dataset.p === p));
+            document.querySelectorAll("#chM button").forEach((b) => b.classList.toggle("on", +b.dataset.m === +$("monto").value));
+            $("tb").innerHTML = rows.map((r, i) => `<tr class="${i === rows.length - 1 ? "last" : ""}"><td>${mesL(i)}</td><td>${f(r[0])}</td><td>${f(CORR)}</td><td class="c">${f(r[0] + CORR)}</td><td>${f(r[1])}</td></tr>`).join("");
+            draw();
+        }
+
+        function pdf() {
+            if (!rows.length || !window.jspdf) return;
+            const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: "mm", format: "a4" });
+            const GU = [126, 31, 45], INK = [24, 24, 27], MUT = [120, 120, 128], M = 18, Wp = 210, cuota = rows[0][0] + CORR;
+            doc.setFillColor(...GU); doc.rect(0, 0, Wp, 3, "F");
+            doc.setTextColor(...MUT); doc.setFont("helvetica", "normal"); doc.setFontSize(9);
+            doc.text("Cotización N° 003  ·  Servisofts SRL para Calistenia Company", M, 16);
+            doc.text("Generado el " + new Date().toLocaleDateString("es-BO"), Wp - M, 16, { align: "right" });
+            doc.setTextColor(...INK); doc.setFontSize(22); doc.text("Plan de pagos", M, 30);
+            doc.setDrawColor(225, 225, 228); doc.setLineWidth(.2); doc.line(M, 36, Wp - M, 36);
+            const col = (x, lbl, val) => { doc.setFontSize(8.5); doc.setTextColor(...MUT); doc.text(lbl, x, 45); doc.setFontSize(13); doc.setTextColor(...INK); doc.text(val, x, 52); };
+            col(M, "Saldo al 01/12/2026", bs(D));
+            col(M + 60, "Cuota mensual", bs(cuota));
+            col(M + 112, "Plazo", rows.length + " meses");
+            col(M + 145, "Al día desde", mesL(rows.length));
+            doc.setFontSize(9); doc.setTextColor(...MUT);
+            doc.text("Cada cuota: " + bs(rows[0][0]) + " de abono al saldo + " + bs(CORR) + " del mes en curso (300 USD a TC 11,68). USD " + f(cuota / TC) + " por mes.", M, 61);
+            doc.line(M, 66, Wp - M, 66);
+            const base = { theme: "plain", margin: { left: M, right: M }, styles: { fontSize: 9, textColor: INK, cellPadding: { top: 2.2, bottom: 2.2, left: 1, right: 1 }, lineColor: [232, 232, 235], lineWidth: { bottom: .2 } },
+                headStyles: { textColor: MUT, fontStyle: "normal", fontSize: 8.5, lineWidth: { bottom: .4 }, lineColor: GU } };
+            doc.autoTable({ ...base, startY: 72, head: [["Mes", "Abono al saldo", "Mes en curso", "Cuota", "Saldo restante"]],
+                body: rows.map((r, i) => [mesL(i), f(r[0]), f(CORR), f(r[0] + CORR), f(r[1])]),
+                columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right", fontStyle: "bold" }, 4: { halign: "right" } },
+                didParseCell: (d) => { if (d.section === "head" && d.column.index > 0) d.cell.styles.halign = "right"; } });
+            doc.autoTable({ ...base, startY: doc.lastAutoTable.finalY + 10, head: [["Detalle del saldo", "Bs"]],
+                body: DEUDA.map((r) => [r[0].replace(/×/g, "x") + (r[2] ? "  (" + r[2].replace(/×/g, "x") + ")" : ""), f(r[1])]),
+                foot: [["Total", f(D)]], columnStyles: { 1: { halign: "right" } },
+                footStyles: { fontStyle: "bold", textColor: INK, lineWidth: { top: .4 }, lineColor: GU },
+                didParseCell: (d) => { if (d.column.index === 1) d.cell.styles.halign = "right"; } });
+            let y = doc.lastAutoTable.finalY + 10;
+            if (y > 260) { doc.addPage(); y = 20; }
+            doc.setFontSize(8.5); doc.setTextColor(...MUT);
+            doc.text(doc.splitTextToSize("Condiciones: cuota fija que incluye el servicio de servidores y mantenimiento del mes en curso; pago dentro de los primeros 10 días de cada mes; se pueden adelantar cuotas o cancelar el saldo en cualquier momento sin recargo. Montos en bolivianos. El plan queda vigente al enviar este PDF a servisofts.srl@gmail.com; desde entonces el sistema activa un contador de bloqueo automático y, si una cuota no se paga a tiempo, el servicio entra en corte automático hasta regularizar el pago.", Wp - M * 2), M, y);
+            doc.save("plan-pagos-calistenia-company-" + rows.length + "-meses.pdf");
+        }
+
+        $("hDeuda").textContent = bs(D);
+        $("hDeudaUsd").textContent = "≈ USD " + f(D / TC);
+        $("db").innerHTML = DEUDA.map((r) => `<div class="dl-row"><div class="top"><span>${r[0]}${r[2] ? `<br><small>${r[2]}</small>` : ""}</span><span class="num">${f(r[1])}</span></div><div class="bar"><i style="width:${(r[1] / DEUDA[0][1] * 100).toFixed(1)}%"></i></div></div>`).join("");
+        $("dbT").textContent = bs(D);
+        $("plazo").addEventListener("input", (e) => { $("plazoV").textContent = e.target.value; render(); });
+        $("monto").addEventListener("input", render);
+        document.querySelectorAll("[data-p]").forEach((b) => b.addEventListener("click", () => { $("plazo").value = b.dataset.p; $("plazoV").textContent = b.dataset.p; render(); }));
+        document.querySelectorAll("[data-m]").forEach((b) => b.addEventListener("click", () => { $("monto").value = b.dataset.m; render(); }));
+        function setModo(m) { modo = m; $("tPlazo").setAttribute("aria-pressed", m === "plazo"); $("tMonto").setAttribute("aria-pressed", m === "monto"); $("boxPlazo").hidden = m !== "plazo"; $("boxMonto").hidden = m !== "monto"; render(); }
+        $("tPlazo").addEventListener("click", () => setModo("plazo"));
+        $("tMonto").addEventListener("click", () => setModo("monto"));
+        $("btnPlanPdf").addEventListener("click", pdf);
+        new ResizeObserver(draw).observe($("fig"));
+        render();
+    })();
+    </script>
+</body>
+</html>
