@@ -19,3 +19,13 @@ test("formato USD 10.000", () => {
   assert.equal(F.usd(10000), "USD 10.000"); assert.equal(F.usd(1750), "USD 1.750"); assert.equal(F.usd(25000), "USD 25.000");
   assert.equal(F.usd(550), "USD 550"); assert.equal(F.usd(1234567.5), "USD 1.234.567,50"); assert.equal(F.usd(null), "—");
 });
+test("franquiciado: utilidad, payback, retorno y punto de equilibrio", () => {
+  const f = F.franquiciado();   // 10.000 de ingresos, paga 1.750, costos 5.000 → le quedan 3.250
+  assert.equal(f.utilidadMes, 3250); assert.equal(f.margen, 32.5); assert.equal(f.inversionTotal, 85000);
+  assert.equal(f.paybackMeses, Math.ceil(85000 / 3250)); assert.equal(f.roiAnual, Math.round(39000 / 85000 * 10000) / 100);
+  assert.equal(f.equilibrio, Math.ceil(5000 / 0.825)); assert.equal(f.anios[0].acumulado, -85000 + 39000); assert.equal(f.anios.length, 5);
+  const sin = F.franquiciado({ backoffice_on: false });   // sin paquete: paga 1.200 pero su administración propia 1.000
+  assert.equal(sin.utilidadMes, 10000 - 1200 - 5000 - 1000);
+  assert.equal(F.franquiciado({ costos: 20000 }).paybackMeses, null);
+  const n = f.ingresosPara(24); assert.ok(F.franquiciado({ ingresos: n }).paybackMeses <= 24);
+});
