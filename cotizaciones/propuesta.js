@@ -4,14 +4,16 @@
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* ---------- Aparición al hacer scroll ---------- */
+/* ---------- Aparición al hacer scroll ----------
+   Sin umbral de porcentaje: un bloque muy largo (p. ej. la lista de funciones en el celular) nunca llega
+   a mostrar un 15% de su alto a la vez y se quedaba invisible. Aparece cuando su borde entra en pantalla. */
 const io = new IntersectionObserver((entries) => {
     entries.forEach((e) => {
         if (!e.isIntersecting) return;
         e.target.classList.add("in");
         io.unobserve(e.target);
     });
-}, { threshold: 0.15 });
+}, { threshold: 0, rootMargin: "0px 0px -8% 0px" });
 document.querySelectorAll(".reveal, .gantt").forEach((el) => io.observe(el));
 
 /* ---------- Contador del total ---------- */
