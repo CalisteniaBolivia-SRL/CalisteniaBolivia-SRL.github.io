@@ -96,12 +96,24 @@
         if (d > 1) { orden.splice(d, 1); orden.splice(1, 0, d); }
         var nFijas = d > 0 ? 2 : 1;
         var cls = function (j, pos) { return (h.num[j] && j ? "is-num" : "") + (pos < nFijas ? " is-fija is-fija" + pos : "") + (j === d ? " is-det" : ""); };
-        var thead = el("thead", {}, [el("tr", {}, orden.map(function (j, pos) { return el("th", { class: cls(j, pos), text: h.cab[j] }); }))]);
+        /* Meses: encabezado corto (mes arriba, año abajo); el mes en curso resaltado y los que faltan, más suaves. */
+        var hoy = new Date(), mesHoy = hoy.getFullYear() * 100 + hoy.getMonth() + 1, fmes = {};
+        try { P.columnasFecha(h.cab, hoy, d > 0 ? d : undefined, h.titulo).forEach(function (c) { fmes[c.j] = c.f; }); } catch (e) {}
+        var MES3 = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+        var cuando = function (j) { var x = fmes[j]; if (!x || x.d) return ""; var v = x.y * 100 + x.m; return v === mesHoy ? " is-hoy" : v > mesHoy ? " is-futuro" : ""; };
+        var cabeza = function (j) { var x = fmes[j]; if (!x || x.d) return [h.cab[j]]; return [el("span", { class: "pe-mes", text: MES3[x.m - 1] }), el("small", { class: "pe-anio", text: String(x.y) })]; };
+        var thead = el("thead", {}, [el("tr", {}, orden.map(function (j, pos) { return el("th", { class: cls(j, pos) + cuando(j), title: h.cab[j] }, cabeza(j)); }))]);
+        /* Renglón de sección (ej. «Costos fijos»): un solo texto y nada más → ocupa todo el ancho, en una línea. */
+        var esSeccion = function (f) { var llenas = f.filter(function (v) { return String(v == null ? "" : v).trim(); }); return llenas.length === 1 && !P.numero(llenas[0]); };
         var tb = el("tbody", {}, h.filas.map(function (f) {
-            var tot = /^\s*(sub)?total/i.test(f[0] || "");
+            if (esSeccion(f)) {
+                var txt = f.filter(function (v) { return String(v == null ? "" : v).trim(); })[0];
+                return el("tr", { class: "is-seccion" + (CLAVE.test(txt) ? " is-clave" : "") }, [el("td", { colspan: String(orden.length) }, [el("span", { text: txt })])]);
+            }
+            var tot = /^\s*(sub)?total/i.test(f[0] || "") || /^\s*(sub)?total/i.test(d > 0 ? f[d] || "" : "");
             return el("tr", { class: tot ? "is-total" : CLAVE.test(f[0] || "") ? "is-clave" : "" }, orden.map(function (j, pos) {
                 var v = f[j], x = j && h.num[j] ? P.numero(v) : null;
-                return el("td", { class: cls(j, pos) + (x && x.n < 0 ? " is-neg" : ""), text: x ? P.fmt(x.n, x.pct) : v });
+                return el("td", { class: cls(j, pos) + cuando(j) + (x && x.n < 0 ? " is-neg" : ""), text: x ? P.fmt(x.n, x.pct) : v, title: j === d && v ? String(v) : null });
             }));
         }));
         var hayTot = h.totales.some(function (x) { return x != null; }) && !h.filas.some(function (f) { return /^\s*total/i.test(f[0] || ""); });
