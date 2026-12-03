@@ -237,8 +237,12 @@
         var l = pagos(h, "0", { hoy: hoy }), clave = hoy.getFullYear() + "-" + pad(hoy.getMonth() + 1);
         var del = l.filter(function (p) { return p.fecha && p.fecha.slice(0, 7) === clave; });
         if (!del.length) return null;
+        var antes = l.filter(function (p) { return p.fecha && p.fecha.slice(0, 7) < clave; });
+        function nombreMes(d) { return MESES[d.getMonth()].charAt(0).toUpperCase() + MESES[d.getMonth()].slice(1) + " " + d.getFullYear(); }
         return { periodo: MESES[hoy.getMonth()].charAt(0).toUpperCase() + MESES[hoy.getMonth()].slice(1) + " " + hoy.getFullYear(), total: Math.round(del.reduce(function (a, p) { return a + p.monto; }, 0) * 100) / 100, n: del.length,
-            arrastre: Math.round(l.filter(function (p) { return p.fecha && p.fecha.slice(0, 7) < clave; }).reduce(function (a, p) { return a + p.monto; }, 0) * 100) / 100 };
+            arrastre: Math.round(antes.reduce(function (a, p) { return a + p.monto; }, 0) * 100) / 100, nArr: antes.length,
+            anterior: nombreMes(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)),
+            desde: antes.length ? nombreMes(new Date(+antes.map(function (p) { return p.fecha; }).sort()[0].slice(0, 4), +antes.map(function (p) { return p.fecha; }).sort()[0].slice(5, 7) - 1, 1)) : "" };
     }
 
     function fmt(n, pct) {

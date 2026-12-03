@@ -80,6 +80,6 @@ test("crowdfunding: tasa promedio e interés al año de cada monto (dólares y b
 });
 test("punto de equilibrio: total del mes en que estamos y arrastre", () => {
   const h = P.ordenar(P.csv("Detalle,Octubre,Noviembre,Diciembre,Enero 2027\nAlquiler,\"8.500\",\"8.500\",\"8.500\",\"9.000\"\nSueldos,,\"22.000\",\"22.000\",\"22.000\"\nTotal,\"8.500\",\"30.500\",\"30.500\","));
-  assert.deepEqual(P.totalMes(h, new Date(2026, 11, 3)), { periodo: "Diciembre 2026", total: 30500, n: 2, arrastre: 39000 });
+  assert.deepEqual(P.totalMes(h, new Date(2026, 11, 3)), { periodo: "Diciembre 2026", total: 30500, n: 2, arrastre: 39000, nArr: 3, anterior: "Noviembre 2026", desde: "Octubre 2026" });
   assert.equal(P.totalMes(h, new Date(2027, 5, 3)), null);
 });
