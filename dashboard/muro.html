@@ -16,7 +16,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=15"></script>
-<script src="bo-snacks.js?v=5"></script>
+<script src="bo-snacks.js?v=6"></script>
 <script src="fb-comercial.js?v=31"></script>
 <script src="crm-tablero.js?v=2"></script>
 <script src="camaras.js?v=2"></script>
@@ -576,7 +576,7 @@
   };
   /* minutos entre actualizaciones de cada fuente */
   /* segundos entre actualizaciones de cada fuente */
-  window.CB_CADA = { ventas_mesant_suc: 3600, por_vencer: 60, sin_asistir: 60, vencidos: 60 };
+  window.CB_CADA = {};   // regla: todo cada 8 segundos
   window.CB_estado = { actual: 'p1', ultimo: {}, inicio: Date.now() };
   window.CB_autoRefresh = function () {
     const nf = window.CB_fechas();

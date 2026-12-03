@@ -18,6 +18,7 @@
     function mesesEntre(desde, hasta) { var l = [], m = hasta.slice(0, 7), ini = desde.slice(0, 7); while (m >= ini && l.length < 24) { l.push(m); m = mesAnterior(m); } return l; }
     var CFG = window.CM_FIREBASE_CONFIG || {};
     var SYNC = window.CM_SNACKS_SYNC || ("https://southamerica-east1-" + (CFG.projectId || "centro-de-comando-a57cf") + ".cloudfunctions.net/snacksSync");
+    var CADA_MS = 8000;   // regla del centro de mando: todo en vivo cada 8 segundos
     var docs = {}, cargando = {}, totalesMes = {}, oyentes = [];
 
     function db() { return window.firebase && firebase.apps.length && firebase.auth().currentUser ? firebase.firestore() : null; }
@@ -29,9 +30,9 @@
         return listo().then(function () {
             var d = db(); if (!d) return;
             return Promise.all(meses.map(function (m) {
-                if (!forzar && docs[m] && (m < hoy().slice(0, 7) || Date.now() - docs[m].t < 120000)) return null;
+                if (!forzar && docs[m] && (m < hoy().slice(0, 7) || Date.now() - docs[m].t < CADA_MS)) return null;
                 if (cargando[m]) return cargando[m];
-                return (cargando[m] = d.collection("snk_bo").doc(m).get().then(function (x) { docs[m] = { t: Date.now(), ventas: x.exists ? (x.data().ventas || {}) : {} }; }, function () {}).then(function () { delete cargando[m]; }));
+                return (cargando[m] = d.collection("snk_bo").doc(m).get().then(function (x) { docs[m] = { t: Date.now(), act: x.exists ? x.data().actualizado || "" : "", ventas: x.exists ? (x.data().ventas || {}) : {} }; }, function () {}).then(function () { delete cargando[m]; }));
             }));
         });
     }
@@ -41,7 +42,7 @@
     /* Le pide al servidor que lea lo nuevo del ERP (no espera: si ya está al día, no hace nada). */
     var ultimoPedido = 0;
     function pedirSync() {
-        if (Date.now() - ultimoPedido < 180000) return Promise.resolve(); ultimoPedido = Date.now();
+        if (Date.now() - ultimoPedido < CADA_MS) return Promise.resolve(); ultimoPedido = Date.now();
         return fetch(SYNC + "?pais=bolivia", { method: "POST" }).then(function (r) { return r.json(); }).catch(function () { return null; });
     }
     /* Productos de una venta: el servidor los guarda como texto "key_modelo,cantidad,precio[,1 si es alquiler];…". */
@@ -81,7 +82,7 @@
     function rango() { var p = window.dash && dash.params ? dash.params() : {}; var h = p.hoy || hoy(); return { hoy: h, ini: p.ini_mes || h.slice(0, 8) + "01" }; }
     function leerPaquetes() {
         var r = rango(), clave = r.ini + r.hoy;
-        if (!window.CM || !CM.llamar || (clave === paquetes.clave && Date.now() - paquetes.leido < 60000)) return Promise.resolve();
+        if (!window.CM || !CM.llamar || (clave === paquetes.clave && Date.now() - paquetes.leido < CADA_MS)) return Promise.resolve();
         var h = r.hoy, ini = r.ini; paquetes.clave = clave;
         var llamar = window.dash && dash.llamar ? dash.llamar : function (t, x) { return CM.llamar(t, x); };
         var tot = function (r) { if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { return null; } } r = r && r.result && !r.totales ? r.result : r; return r && r.totales ? Number(r.totales.total) || 0 : null; };
@@ -114,11 +115,14 @@
         } });
         var refrescar = function () { try { dash.refresh("ventas_12m"); } catch (e) {} };
         leerTotalesMes().then(refrescar);
-        setInterval(function () { if (!document.hidden) leerTotalesMes().then(refrescar); }, 10 * 60000);
+        setInterval(function () { if (!document.hidden) leerTotalesMes().then(refrescar); }, CADA_MS);
     }
+    /* Solo se vuelve a dibujar si llegaron ventas nuevas (o cambiaron los paquetes de la línea de abajo). */
+    function firma() { return Object.keys(docs).map(function (m) { return m + ":" + docs[m].act; }).join("|") + "|" + paquetes.mes + "|" + paquetes.hoy; }
     function vuelta() {
         if (document.hidden) return;
-        pedirSync().then(function () { return Promise.all([cargarMeses([hoy().slice(0, 7)], true), leerPaquetes()]); }).then(function () { avisar(); });
+        var antes = firma();
+        pedirSync().then(function () { return Promise.all([cargarMeses([hoy().slice(0, 7)], true), leerPaquetes()]); }).then(function () { if (firma() !== antes) avisar(); });
     }
     function enTablero() {
         var hayKpi = !!document.querySelector(".cb-kpi");
@@ -130,7 +134,7 @@
         if (!hayKpi && !window.dash) return;
         var r0 = rango(), conPeriodo = window.CM_PERIODO && CM_PERIODO.elegido();
         Promise.all([conPeriodo ? arrancar(r0.ini, r0.hoy) : arrancar(), leerPaquetes()]).then(function () { avisar(); vuelta(); });
-        setInterval(vuelta, 120000);
+        setInterval(vuelta, CADA_MS);
         /* Al cambiar el período: se leen los meses de ese período (los snacks están desde el 7 de abril de 2026). */
         window.addEventListener("cm-periodo", function () { var r = rango(); Promise.all([arrancar(r.ini, r.hoy), leerPaquetes()]).then(function () { avisar(); }); });
     }
