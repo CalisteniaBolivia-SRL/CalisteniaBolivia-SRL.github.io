@@ -73,11 +73,13 @@ async function procesarMes(erp, P, mes, hasta, limite, tipos) {
     const db = admin.firestore(), ref = db.collection(P.col).doc(mes);
     const movs = await erp.pedir({ service: "caja", component: "caja", type: "getAllMovimientosCajasByEmpresa", key_empresa: P.key, fecha_inicio: mes + "-01", fecha_fin: hasta }, 120000).then((m) => valores(m.data));
     const snap = await ref.get(), ventas = (snap.exists && snap.data().ventas) || {};
+    /* Cobros de este mes de ventas hechas en otro mes (cuotas, amortizaciones): se anotan para no volver a leerlos en cada vuelta. */
+    const otros = (snap.exists && snap.data().otros) || {};
     const keys = new Set(), anul = new Set();
     movs.forEach((mv) => { const k = mv.key_compra_venta, t = String(mv.tipo || ""); if (!k) return; if (t.indexOf("anulacion") === 0) anul.add(k); else if (t === "venta" || t === "amortizacion") keys.add(k); });
     let cambios = 0;
     anul.forEach((k) => { if (ventas[k] && !ventas[k].a) { ventas[k].a = 1; cambios++; } });
-    const nuevas = [...keys].filter((k) => !ventas[k] && !anul.has(k));
+    const nuevas = [...keys].filter((k) => !ventas[k] && !otros[k] && !anul.has(k));
     let i = 0;
     async function hilo() {
         while (i < nuevas.length && Date.now() < limite) {
@@ -91,13 +93,13 @@ async function procesarMes(erp, P, mes, hasta, limite, tipos) {
                 const it = (v.detalle || v.detalles || []).filter((d) => d.estado !== 0).map((d) => [d.key_modelo, Number(d.cantidad) || 0, Number(d.precio_unitario) || 0].concat(tipos && ALQ_BO.has(tipos[d.key_modelo]) ? [1] : []).join(",")).join(";");
                 const x = { f: String(v.fecha_on || "").slice(0, 16), s: v.key_sucursal || "", it };
                 if (v.state !== "vendido" || v.estado === 0) x.a = 1;
-                if (x.f.slice(0, 7) === mes) { ventas[k] = x; cambios++; }
+                if (x.f.slice(0, 7) === mes) { ventas[k] = x; cambios++; } else { otros[k] = 1; cambios++; }
             } catch (e) { /* se reintenta en la próxima vuelta */ }
         }
     }
     await Promise.all([hilo(), hilo(), hilo(), hilo(), hilo(), hilo(), hilo(), hilo()]);
     const completo = i >= nuevas.length;
-    if (cambios || !snap.exists) await ref.set({ ventas, actualizado: new Date().toISOString(), completo });
+    if (cambios || !snap.exists) await ref.set({ ventas, otros, actualizado: new Date().toISOString(), completo });
     /* Bolivia: totales del mes para los gráficos (snacks y alquileres). */
     if (tipos && (cambios || !snap.exists)) {
         const t = { snacks: 0, alquileres: 0, ventas: 0 };
