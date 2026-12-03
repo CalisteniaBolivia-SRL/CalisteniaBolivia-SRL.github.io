@@ -178,8 +178,7 @@
         function pintar() {
             cont.textContent = "";
             var w = el("div", { class: "pp" });
-            w.appendChild(el("div", { class: "pp-cab" }, [el(H, { class: H === "h3" ? "cb-h3" : "", text: "Prioridades de pago · cuentas por pagar hasta hoy" }),
-                window.PE_PAGAR_LINK === false ? null : el("a", { href: "puntos.html" + (PY ? "?pais=paraguay" : ""), text: "Ver la planilla en Puntos de equilibrio →" })]));
+            w.appendChild(el("div", { class: "pp-cab" }, [el(H, { class: H === "h3" ? "cb-h3" : "", text: "Prioridades de pago · cuentas por pagar hasta hoy" })]));
             w.appendChild(el("p", { class: "pp-nota", text: editable
                 ? "Todo lo que se debe hasta hoy: de «Punto de equilibrio», cada número de los meses que ya llegaron; de «Crowdfunding», lo que queda por debitar. Primero lo más viejo. Marcá «Prioritario» en lo que hay que pagar primero y ordenalo con ↑ ↓: queda numerado para el contador. Cuando se paga, «✓ Pagado» lo saca de la lista."
                 : "Orden de pago que marcó Dirección o Administración. Pagá primero la 1, después la 2, y así. Cuando pagues, tocá «✓ Pagado»." }));
