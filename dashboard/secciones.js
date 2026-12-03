@@ -3,7 +3,7 @@
    Supervisores). En vez de bajar por 10 o 14 bloques, se ve un tema a la vez. No cambia ningún dato ni cálculo:
    solo muestra u oculta los bloques que ya existen, según el título de cada uno.
    La pestaña elegida queda en la dirección (#tema) y se recuerda al volver.
-   Algunas pestañas son atajos a otro módulo del mismo trabajo (por ejemplo «Tareas» en Administración).
+   Sin atajos a otros módulos: cada módulo aparte se abre desde el portal, con su propio acceso.
    ===================================================================================================== */
 (function () {
     "use strict";
@@ -17,10 +17,7 @@
             { id: "cajas", nombre: "Cajas y cobros", t: ["Cajas abiertas", "Cobros por cajero", "Movimientos de caja", "Tablero por sucursal"] },
             { id: "ingreso", nombre: "Molinetes e ingreso", t: ["Control de ingreso", "Molinetes"] },
             { id: "pagar", nombre: "Cuentas por pagar", s: ["a-cxp"] },
-            { id: "comisiones", nombre: "Comisiones ATC", s: ["a-comisiones"] },
-            { id: "tareas", nombre: "Tareas →", link: "tareas.html" },
-            { id: "qr", nombre: "Cobros QR →", link: "cobros-qr.html" },
-            { id: "mant", nombre: "Mantenimiento →", link: "mantenimiento.html" }
+            { id: "comisiones", nombre: "Comisiones ATC", s: ["a-comisiones"] }
         ],
         contabilidad: [
             { id: "hoy", nombre: "Hoy", t: ["Tu trabajo de hoy"], kpis: true },
@@ -31,32 +28,25 @@
             { id: "historico", nombre: "12 meses", t: ["Ingresos por mes"] }
         ],
         direccion: [
-            { id: "hoy", nombre: "Hoy", t: ["Semáforo", "Fiscalización", "Tu trabajo de hoy", "Tableros del equipo"], kpis: true },
+            { id: "hoy", nombre: "Hoy", t: ["Semáforo", "Fiscalización", "Tu trabajo de hoy"], kpis: true },
             { id: "sucursales", nombre: "Sucursales", t: ["Ingresos del mes por sucursal", "Tablero por sucursal", "Retención"] },
-            { id: "historico", nombre: "12 meses", t: ["Ingresos por mes"] },
-            { id: "tareas", nombre: "Tareas →", link: "tareas.html" }
+            { id: "historico", nombre: "12 meses", t: ["Ingresos por mes"] }
         ],
         rrhh: [
             { id: "hoy", nombre: "Hoy", t: ["Tu trabajo de hoy", "Equipo de gestión"], kpis: true },
             { id: "entrenadores", nombre: "Entrenadores", t: ["Entrenadores", "Promedio de alumnos", "Demanda"] },
-            { id: "cajeros", nombre: "Cajeros", t: ["Cajeros", "Cobros por cajero", "Prórrogas"] },
-            { id: "denuncias", nombre: "Denuncias →", link: "denuncias.html" },
-            { id: "sugerencias", nombre: "Sugerencias →", link: "sugerencias.html" }
+            { id: "cajeros", nombre: "Cajeros", t: ["Cajeros", "Cobros por cajero", "Prórrogas"] }
         ],
         marketing: [
             { id: "hoy", nombre: "Hoy", t: ["Tu trabajo de hoy"], kpis: true },
             { id: "ventas", nombre: "Paquetes y sucursales", t: ["Paquetes y promociones", "Ingresos del mes por sucursal", "Ingresos por mes"] },
             { id: "horarios", nombre: "Horarios", t: ["Horas vacías", "Ocupación"] },
-            { id: "clientes", nombre: "Clientes", t: ["Recuperación", "Renovaciones"] },
-            { id: "redes", nombre: "Redes →", link: "redes.html" },
-            { id: "creativo", nombre: "Estudio creativo →", link: "creativo.html" }
+            { id: "clientes", nombre: "Clientes", t: ["Recuperación", "Renovaciones"] }
         ],
         supervision: [
             { id: "hoy", nombre: "Hoy y molinetes", t: ["Tu trabajo de hoy", "Molinetes", "Control de ingreso", "Visitas de hoy", "Entradas de hoy"], kpis: true },
             { id: "asistencia", nombre: "Asistencia", t: ["Alumnos por horario", "Asistencia por sucursal", "¿Cuántos días"] },
-            { id: "entrenadores", nombre: "Entrenadores", t: ["Todos los entrenadores", "Promedio de alumnos"] },
-            { id: "ruta", nombre: "Hoja de ruta →", link: "ruta.html" },
-            { id: "mant", nombre: "Mantenimiento →", link: "mantenimiento.html" }
+            { id: "entrenadores", nombre: "Entrenadores", t: ["Todos los entrenadores", "Promedio de alumnos"] }
         ]
     };
     var grupos = CONFIG[PAG];

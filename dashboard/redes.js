@@ -251,13 +251,12 @@
         /* El recorrido: del mensaje del cliente a la venta. */
         var pasoLink = function (txt, f) { return el("button", { type: "button", class: "rs-paso-ir", onclick: f }, [txt]); };
         var irTab = function (t) { return function () { estado.pestana = t; try { localStorage.setItem("rs_pestana", t); } catch (e) {} pintar(); }; };
-        var sufijo = p === "paraguay" ? "?pais=paraguay" : "";
         cont.appendChild(el("section", { class: "rs-form" }, [el("h3", { class: "lg-h3", text: "El recorrido de cada cliente" }),
             el("ol", { class: "rs-lazo" }, [
                 el("li", {}, [el("b", { text: "Escribe" }), el("span", { text: "por Instagram o WhatsApp" + (num ? " (+" + num + ")" : "") })]),
                 el("li", {}, [el("b", { text: "ManyChat responde" }), el("span", { text: "con los datos de la marca" }), pasoLink("Editar los datos", irTab("config"))]),
-                el("li", {}, [el("b", { text: "Quiere inscribirse" }), el("span", { text: "deja su teléfono" }), el("a", { class: "rs-paso-ir", href: "referidos-ventas.html" + sufijo }, ["Referidos nuevos"])]),
-                el("li", {}, [el("b", { text: "ATC llama y vende" }), el("span", { text: "en el momento" }), el("a", { class: "rs-paso-ir", href: "comercial.html?vista=jefe" + (sufijo ? "&pais=paraguay" : "") }, ["Jefe de ATC"])]),
+                el("li", {}, [el("b", { text: "Quiere inscribirse" }), el("span", { text: "deja su teléfono" })]),
+                el("li", {}, [el("b", { text: "ATC llama y vende" }), el("span", { text: "en el momento" })]),
                 el("li", {}, [el("b", { text: "Si es delicado" }), el("span", { text: "salud, cobros, reclamos" }), pasoLink("Por atender", irTab("conversaciones"))])
             ])]));
         var qrBox = el("div", { class: "rs-qr" });

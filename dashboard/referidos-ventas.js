@@ -266,7 +266,6 @@
         wrap.appendChild(el("h2", { text: "Cobro a referidos · " + (PY ? "Paraguay" : "Bolivia") }));
         wrap.appendChild(el("p", { class: "op-muted", text: "Al anotarse con un código, el cliente elige su paquete con el descuento, paga con el QR y manda el comprobante, que llega a «Pagos por confirmar». El QR se carga en un solo lugar: Cobros QR (el de Referidos o, si no hay, el general)." }));
         var qrBox = el("div", { class: "rv-cobro-qr" }, [el("p", { class: "op-muted", text: "Buscando el QR…" })]);
-        var irQR = el("a", { class: "op-btn", href: "cobros-qr.html" + (PY ? "?pais=paraguay" : ""), text: "Cargar o cambiar el QR en Cobros QR" });
         var desc = el("input", { type: "number", min: "0", max: "50", value: String(DESC) });
         var estado = el("p", { class: "op-muted", "aria-live": "polite" });
         var publicar = el("button", { type: "submit", class: "op-btn is-fuerte", text: "Guardar descuento" });
@@ -303,7 +302,7 @@
         }, function (e) { estado.textContent = errTxt(e); });
         desc.addEventListener("input", function () { if (paquetes.length) pintarPaquetes(); });
         var form = el("form", { class: "rv-cobro-form" }, [
-            qrBox, el("div", { class: "op-acc" }, [irQR]),
+            qrBox,
             el("label", { class: "op-campo" }, ["Descuento para el cliente (%)", desc]),
             el("div", { class: "op-campo" }, ["Paquetes que se ofrecen al referido (se guarda solo al marcar)", cuenta, el("div", { class: "op-acc" }, [
                 el("button", { type: "button", class: "op-btn", text: "Marcar todos", onclick: function () { paquetes.forEach(function (p) { elegidos[p.nombre] = 1; }); pintarPaquetes(); guardarSolo(); } }),

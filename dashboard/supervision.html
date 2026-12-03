@@ -35,7 +35,7 @@
 </head>
 <body>
 <div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#supervision">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>
-<script src="supervisores-nav.js?v=2"></script>
+<script src="supervisores-nav.js?v=3"></script>
 <div class="cm-aviso-sesion" id="cm-sesion" hidden><span>Tu sesión de datos de Calistenia venció.</span><button type="button" id="cm-reingresar">Volver a ingresar</button></div>
 <div id="dash-root">
 
@@ -1348,7 +1348,7 @@ dash.draw('tareas_supervision', (ul) => CB.tareas(ul, ['molinetes', 'c_acceso', 
     if (re) re.onclick = function () { window.CM.cerrarSesion(); window.CM.iniciarSesion(location.pathname.split("/").pop() + location.hash); };
 })();
 </script>
-<script src="secciones.js?v=7"></script>
+<script src="secciones.js?v=8"></script>
 <script>
 /* Alumnos con membresía (el mismo dato que «Ingresos en vivo»): bajo el número, la sucursal que más alumnos tiene. */
 (function () {

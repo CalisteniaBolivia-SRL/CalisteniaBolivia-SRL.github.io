@@ -145,7 +145,7 @@
         return w;
     }
     function vistaCxp(resumen) {
-        var sec = el("section", { class: "op-card" }, [el("div", { class: "pe-cab" }, [el("h2", { text: resumen ? "Cuentas por pagar" : "Cargadas en el sistema (Administración)" }), PY ? null : el("a", { href: "administracion.html#pagar", text: "Ir a Cuentas por pagar →" })])]);
+        var sec = el("section", { class: "op-card" }, [el("div", { class: "pe-cab" }, [el("h2", { text: resumen ? "Cuentas por pagar" : "Cargadas en el sistema (Administración)" })])]);
         if (PY) { sec.appendChild(el("p", { class: "op-muted", text: "Las cuentas por pagar salen de la planilla «Punto de equilibrio». Mirá el orden de pago en la pestaña «Cuentas por pagar»." })); return sec; }
         if (S.cxpErr) { sec.appendChild(el("p", { class: "op-msg is-bad", text: S.cxpErr })); return sec; }
         if (!S.cxp) { sec.appendChild(el("p", { class: "op-muted", text: "Leyendo…" })); return sec; }

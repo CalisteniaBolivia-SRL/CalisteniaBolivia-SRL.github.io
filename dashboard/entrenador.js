@@ -62,8 +62,6 @@
         if (gane && M.vista !== "premios") v.appendChild(el("button", { type: "button", class: "op-msg is-ok", style: "text-align:left;cursor:pointer;border:0", onclick: function () { M.vista = "premios"; pintar(); } }, ["🏆 ¡Sos el trabajador del mes de " + gane.sucursal + "! Tocá acá para bajar tu arte."]));
         ({ hoy: vistaHoy, semana: vistaSemana, premios: vistaPremios, foto: vistaFoto }[M.vista] || vistaHoy)(v);
         v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "También tenés" }), el("div", { class: "me-links" }, [
-            el("a", { class: "op-btn", href: "carrera.html" + SUF + "#mi", text: "Mi carrera: tu escalón y qué te falta" }),
-            el("a", { class: "op-btn", href: "referidos.html" + SUF, text: "Mis referidos: tu código y lo que ganás" }),
             el("a", { class: "op-btn", href: "denuncia.html" + SUF, text: "Denuncia anónima" })])]));
     }
 
