@@ -32,7 +32,7 @@ test("crowdfunding: suma capital, saldo e intereses; no suma la tasa", () => {
   const k = Object.fromEntries(h.claves.map((c) => [c.t, c.n]));
   assert.equal(k["Total capital"], 15000); assert.equal(k["Total interés mensual"], 200); assert.equal(k["Total saldo"], 13000);
   assert.ok(!("Total tasa anual" in k)); assert.equal(h.totales[1], 15000);
-  assert.equal(h.totales[2], 16); assert.equal(h.prom[2], true); assert.equal(k["Tasa anual promedio"], 16);   // (18 × 10.000 + 12 × 5.000) ÷ 15.000
+  assert.equal(h.totales[2], 16); assert.equal(h.prom[2], true); assert.equal(k["Tasa de interés promedio"], 16); assert.equal(k["Interés al año · Capital"], 2400);   // (18 × 10.000 + 12 × 5.000) ÷ 15.000
   assert.equal(P.fmt(15000), "15.000"); assert.equal(P.fmt(18, true), "18 %"); assert.equal(P.fmt(-1234.5), "−1.235");
 });
 test("columna fija: el detalle, aunque no sea la primera", () => {
@@ -70,4 +70,16 @@ test("teléfonos y N° no se suman; sin fechas ni saldo, el monto de cada gasto"
   assert.equal(h.totales[1], 15000); assert.equal(h.totales[2], null); assert.equal(h.num[2], false); assert.equal(h.num[3], false);
   const r = P.pagos(P.ordenar(P.csv("Concepto,Monto\nCostos fijos,\"45.000\"\nCostos variables,\"10.000\"\nPunto de equilibrio,\"90.000\"")), "0", { hoy: HOY });
   assert.deepEqual(r.map((p) => p.concepto), ["Costos fijos", "Costos variables"]);
+});
+test("crowdfunding: tasa promedio e interés al año de cada monto (dólares y bolivianos)", () => {
+  const h = P.ordenar(P.csv("Inversor,Capital USD,Capital Bs,Tasa anual\nAna,\"10.000\",\"69.600\",18%\nLuis,\"5.000\",\"34.800\",12%"));
+  const k = Object.fromEntries(h.claves.map((c) => [c.t, c.n]));
+  assert.equal(k["Tasa de interés promedio"], 16); assert.equal(k["Interés al año · Capital USD"], 2400); assert.equal(k["Interés al año · Capital Bs"], 16704);
+  const m = P.ordenar(P.csv("Inversor,Monto,Tasa mensual\nAna,\"1.000\",2%"));
+  assert.equal(Object.fromEntries(m.claves.map((c) => [c.t, c.n]))["Interés al año · Monto"], 240);
+});
+test("punto de equilibrio: total del mes en que estamos y arrastre", () => {
+  const h = P.ordenar(P.csv("Detalle,Octubre,Noviembre,Diciembre,Enero 2027\nAlquiler,\"8.500\",\"8.500\",\"8.500\",\"9.000\"\nSueldos,,\"22.000\",\"22.000\",\"22.000\"\nTotal,\"8.500\",\"30.500\",\"30.500\","));
+  assert.deepEqual(P.totalMes(h, new Date(2026, 11, 3)), { periodo: "Diciembre 2026", total: 30500, n: 2, arrastre: 39000 });
+  assert.equal(P.totalMes(h, new Date(2027, 5, 3)), null);
 });
