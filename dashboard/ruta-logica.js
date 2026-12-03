@@ -76,11 +76,17 @@
     /* Avance: visitas registradas contra la ruta. visitas: [{ semana, dia, key_sucursal, key_supervisor }]
        Con sucursales fijas una sucursal puede visitarse varias veces en la semana: cuenta cada parada (día + sucursal). */
     function claveVisita(key, dia) { return key + "|" + dia; }
+    /* Con turnos, los dos supervisores pueden ir a la misma sucursal el mismo día: cada visita cuenta para quien la hizo. */
     function avance(ruta, visitas) {
-        var hechas = {}, porDia = {}; (visitas || []).forEach(function (v) { hechas[v.key_sucursal] = v; if (v.dia != null) porDia[claveVisita(v.key_sucursal, v.dia)] = v; });
+        var hechas = {}, porDia = {}, porSupDia = {}, sinSup = {};
+        (visitas || []).forEach(function (v) {
+            hechas[v.key_sucursal] = v; if (v.dia == null) return;
+            var k = claveVisita(v.key_sucursal, v.dia); porDia[k] = v;
+            if (v.key_supervisor) porSupDia[k + "|" + v.key_supervisor] = v; else sinSup[k] = v;
+        });
         var total = 0, ok = 0, porSup = [];
         (ruta || []).forEach(function (r) {
-            var t = 0, h = 0; r.dias.forEach(function (d, i) { d.forEach(function (s) { t++; if (porDia[claveVisita(s.key, i)] || (!Object.keys(porDia).length && hechas[s.key])) h++; }); });
+            var t = 0, h = 0; r.dias.forEach(function (d, i) { d.forEach(function (s) { t++; var k = claveVisita(s.key, i); if (porSupDia[k + "|" + r.supervisor.key] || sinSup[k] || (!Object.keys(porDia).length && hechas[s.key])) h++; }); });
             total += t; ok += h; porSup.push({ supervisor: r.supervisor, total: t, hechas: h });
         });
         return { total: total, hechas: ok, pct: total ? Math.round(ok / total * 100) : 0, porSupervisor: porSup, hechasPorSucursal: hechas, hechasPorDia: porDia };
@@ -150,6 +156,27 @@
             return { supervisor: { key: sup.key, nombre: sup.nombre }, dias: dias, visitas: mias.length };
         });
     }
+    /* ---------- Plan por día y por turno ----------
+       Dirección marca, para cada sucursal y cada día, qué supervisor va (mañana, tarde o los dos).
+       plan: { key_sucursal: { "0": [key_supervisor, ...], ... "5": [...] } } (0 = lunes). Cada día se recorre en el orden más corto. */
+    function hayPlan(plan) { return !!plan && Object.keys(plan).some(function (k) { var p = plan[k] || {}; return Object.keys(p).some(function (d) { return (p[d] || []).length; }); }); }
+    function armarPlan(sucursales, supervisores, plan) {
+        var ubic = sucursales.filter(conUbicacion);
+        var centro = ubic.length ? { lat: ubic.reduce(function (t, x) { return t + Number(x.lat); }, 0) / ubic.length, lon: ubic.reduce(function (t, x) { return t + Number(x.lon); }, 0) / ubic.length } : null;
+        return (supervisores || []).map(function (sup) {
+            var dias = DIAS.map(function (x, d) {
+                return recorrido(sucursales.filter(function (s) { return ((plan[s.key] || {})[String(d)] || []).indexOf(sup.key) >= 0; }), centro);
+            });
+            return { supervisor: { key: sup.key, nombre: sup.nombre }, dias: dias };
+        });
+    }
+    /* Horario de cada turno. turnos: { key_supervisor: "manana" | "tarde" | "completo" }. */
+    var TURNOS = { manana: { nombre: "Mañana", inicio: "07:00", horas: 6 }, tarde: { nombre: "Tarde", inicio: "15:00", horas: 6 }, completo: { nombre: "Turno completo", inicio: "08:00", horas: 8 } };
+    function horarioTurno(turno, cfg) {
+        cfg = cfg || {}; var t = TURNOS[turno] ? turno : "completo", base = TURNOS[t], h = (cfg.turno_horas || {})[t] || {};
+        if (t === "completo") return { turno: t, nombre: base.nombre, inicio: cfg.hora_inicio || base.inicio, horas: Number(cfg.horas) || base.horas };
+        return { turno: t, nombre: base.nombre, inicio: h.inicio || base.inicio, horas: Number(h.horas) || base.horas };
+    }
     /* Agenda del día: hora de llegada y salida de cada visita, con traslado estimado (25 km/h en ciudad + 10 min). */
     function agenda(paradas, opc) {
         opc = opc || {};
@@ -184,7 +211,7 @@
         return Math.ceil(Math.round(t * 100) / 100);
     }
 
-    var API = { DIAS: DIAS, claveVisita: claveVisita, proponerReparto: proponerReparto, visitasPorSucursal: visitasPorSucursal, armarFijo: armarFijo, agenda: agenda, TAREAS: TAREAS, tareas: tareas, metaMensual: metaMensual, metaSemanal: metaSemanal, km: km, lunes: lunes, fechaDia: fechaDia, recorrido: recorrido, armar: armar, linkMapa: linkMapa, linkSucursal: linkSucursal, avance: avance };
+    var API = { hayPlan: hayPlan, armarPlan: armarPlan, TURNOS: TURNOS, horarioTurno: horarioTurno, DIAS: DIAS, claveVisita: claveVisita, proponerReparto: proponerReparto, visitasPorSucursal: visitasPorSucursal, armarFijo: armarFijo, agenda: agenda, TAREAS: TAREAS, tareas: tareas, metaMensual: metaMensual, metaSemanal: metaSemanal, km: km, lunes: lunes, fechaDia: fechaDia, recorrido: recorrido, armar: armar, linkMapa: linkMapa, linkSucursal: linkSucursal, avance: avance };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     raiz.RUTA_LOGICA = API;
 })(typeof window !== "undefined" ? window : this);

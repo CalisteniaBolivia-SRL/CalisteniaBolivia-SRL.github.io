@@ -61,3 +61,22 @@ test("avance cuenta cada parada (día + sucursal)", () => {
   const ruta = [{ supervisor: { key: "u1" }, dias: [[{ key: "A" }], [{ key: "A" }], [], [], [], []] }];
   assert.equal(R.avance(ruta, [{ key_sucursal: "A", dia: 0 }]).hechas, 1);
 });
+
+test("plan por día: cada supervisor va a lo que se le marcó, mañana y tarde a la misma sucursal", () => {
+  const sucs = [{ key: "A", nombre: "A", lat: -17.7, lon: -63.1 }, { key: "B", nombre: "B", lat: -17.8, lon: -63.2 }, { key: "C", nombre: "C" }];
+  const sups = [{ key: "m", nombre: "Mañana" }, { key: "t", nombre: "Tarde" }];
+  const plan = { A: { "0": ["m", "t"] }, B: { "0": ["m"], "2": ["t"] }, C: { "5": ["t"] } };
+  assert.equal(R.hayPlan(plan), true); assert.equal(R.hayPlan({ A: { "0": [] } }), false); assert.equal(R.hayPlan(null), false);
+  const r = R.armarPlan(sucs, sups, plan);
+  assert.deepEqual(r[0].dias.map((d) => d.map((s) => s.key).sort()), [["A", "B"], [], [], [], [], []]);
+  assert.deepEqual(r[1].dias.map((d) => d.map((s) => s.key)), [["A"], [], ["B"], [], [], ["C"]]);
+  // la visita de la mañana no cuenta para la tarde
+  const a = R.avance(r, [{ key_sucursal: "A", dia: 0, key_supervisor: "m" }]);
+  assert.equal(a.porSupervisor[0].hechas, 1); assert.equal(a.porSupervisor[1].hechas, 0);
+});
+
+test("horario de cada turno", () => {
+  assert.deepEqual(R.horarioTurno("manana", {}), { turno: "manana", nombre: "Mañana", inicio: "07:00", horas: 6 });
+  assert.equal(R.horarioTurno("tarde", { turno_horas: { tarde: { inicio: "14:30", horas: 5 } } }).inicio, "14:30");
+  assert.equal(R.horarioTurno("", { hora_inicio: "09:00", horas: 7 }).inicio, "09:00");
+});
