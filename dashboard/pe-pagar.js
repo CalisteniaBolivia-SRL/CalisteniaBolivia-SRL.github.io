@@ -48,6 +48,8 @@
             ".pp-tabla th { color:#A4A8AF; font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; position:sticky; top:0; background:#131417; z-index:1; }",
             ".pp-tabla .is-num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }",
             ".pp-tabla tr.is-prio td { background:rgba(227,6,19,.08); } .pp-tabla tr.is-prio td:first-child { box-shadow:inset 3px 0 0 #E30613; }",
+            ".pp-tabla tr.is-total td { font-weight:700; border-top:2px solid #2B2E33; } .pp-tabla tr.is-arr td:first-child span { font-weight:700; }",
+            ".pp-btn { background:transparent; color:inherit; border:1px solid #3A3D42; padding:5px 10px; cursor:pointer; font-size:12px; white-space:nowrap; } .pp-btn:hover { border-color:#E30613; }",
             ".pp-tabla tr.is-grupo td { color:#A4A8AF; font-size:11px; letter-spacing:.06em; text-transform:uppercase; font-weight:700; background:#1B1D21; }",
             ".pp-chk { display:inline-flex; align-items:center; gap:6px; cursor:pointer; white-space:nowrap; } .pp-chk input { width:18px; height:18px; accent-color:#E30613; }",
             ".pp-nro { display:inline-block; min-width:24px; padding:2px 6px; background:#E30613; color:#fff; font-weight:800; text-align:center; }",
@@ -192,11 +194,38 @@
                         el("button", { type: "button", title: "Quitar de prioritarias", "aria-label": "Quitar " + p.concepto, text: "✕", onclick: function () { marcar(p.k, false); } })
                     ]) : el("span")]);
             })));
-            /* 2) Todas las cuentas de la planilla, en su orden */
+            /* 2) Lo que venimos arrastrando: cada cuenta con la suma de todos los meses que se deben */
+            var arr = {}, orden = [];
+            items.forEach(function (p) {
+                if (!p.periodo) return;
+                var k = (p.origen || "") + "|" + P.norm(p.concepto);
+                if (!arr[k]) { arr[k] = { concepto: p.concepto, grupo: p.grupo, origen: p.origen, meses: [], total: 0, ks: [] }; orden.push(k); }
+                arr[k].meses.push(p.periodo); arr[k].total += p.monto; arr[k].ks.push(p.k);
+            });
+            if (orden.length) {
+                var filasA = orden.map(function (k) { return arr[k]; }).sort(function (a, b) { return b.meses.length - a.meses.length || b.total - a.total; });
+                var totA = filasA.reduce(function (a, x) { return a + x.total; }, 0);
+                w.appendChild(el("div", { class: "pp-cab" }, [el(H === "h3" ? "h4" : "h3", { style: "margin:0;font-size:13px;letter-spacing:.06em;text-transform:uppercase", text: "Lo que venimos arrastrando" }), el("span", { class: "pp-nota", text: "Suma de todos los meses que se deben de cada cuenta" })]));
+                w.appendChild(el("div", { class: "pp-scroll" }, [el("table", { class: "pp-tabla" }, [
+                    el("thead", {}, [el("tr", {}, [el("th", { text: "Cuenta" }), el("th", { class: "is-num", text: "Meses" }), el("th", { text: "Desde" }), el("th", { class: "is-num", text: "Total acumulado" }), editable ? el("th", { text: "" }) : null])]),
+                    el("tbody", {}, filasA.map(function (x) {
+                        var todas = x.ks.every(function (k) { return S.orden.indexOf(k) >= 0; });
+                        return el("tr", { class: x.meses.length > 1 ? "is-arr" : "" }, [
+                            el("td", {}, [el("span", { text: x.concepto }), el("small", { class: "pp-nota", style: "display:block", text: [x.grupo, x.origen].filter(Boolean).join(" · ") })]),
+                            el("td", { class: "is-num", text: String(x.meses.length) }),
+                            el("td", { text: x.meses[0] + (x.meses.length > 1 ? " → " + x.meses[x.meses.length - 1] : "") }),
+                            el("td", { class: "is-num", text: plata(x.total) }),
+                            editable ? el("td", {}, [el("button", { type: "button", class: "pp-btn", text: todas ? "Quitar prioridad" : "Priorizar todos los meses", onclick: function () {
+                                if (todas) S.orden = S.orden.filter(function (k) { return x.ks.indexOf(k) < 0; }); else x.ks.forEach(function (k) { if (S.orden.indexOf(k) < 0) S.orden.push(k); });
+                                guardar(); pintar(); } })]) : null]);
+                    }).concat([el("tr", { class: "is-total" }, [el("td", { text: "Total" }), el("td"), el("td"), el("td", { class: "is-num", text: plata(totA) }), editable ? el("td") : null])]))])]));
+            }
+            /* 3) Todas las cuentas de la planilla, en su orden */
             var tb = el("tbody"), grupo = null, conMes = items.some(function (p) { return p.periodo; });
             items.forEach(function (p) {
                 var gr = [p.origen, conMes ? p.periodo : p.grupo].filter(Boolean).join(" · ");
-                if (gr !== grupo) { grupo = gr; if (grupo) tb.appendChild(el("tr", { class: "is-grupo" }, [el("td", { colspan: "4", text: grupo })])); }
+                if (gr !== grupo) { grupo = gr; if (grupo) { var sub = items.filter(function (q) { return [q.origen, conMes ? q.periodo : q.grupo].filter(Boolean).join(" · ") === gr; }).reduce(function (a, q) { return a + q.monto; }, 0);
+                    tb.appendChild(el("tr", { class: "is-grupo" }, [el("td", { colspan: "3", text: grupo }), el("td", { class: "is-num", text: plata(sub) })])); } }
                 var n = S.orden.indexOf(p.k);
                 var chk = editable ? el("label", { class: "pp-chk" }, [el("input", { type: "checkbox", checked: n >= 0, onchange: function (e) { marcar(p.k, e.target.checked); } }), n >= 0 ? el("span", { class: "pp-nro", text: String(n + 1) }) : el("span", { class: "pp-nota", text: "Prioritario" })])
                     : (n >= 0 ? el("span", { class: "pp-nro", text: String(n + 1) }) : el("span", { class: "pp-nota", text: "—" }));
