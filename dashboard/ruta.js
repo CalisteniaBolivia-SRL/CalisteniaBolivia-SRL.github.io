@@ -36,6 +36,12 @@
     var M = { yo: "", nombre: "", esSup: false, esDir: false, vista: "mi", semana: semanaActual(), config: null, supervisores: [], ruta: null, visitas: [], num: null, propuestas: [] };
     function cfg(k, def) { return M.config && M.config[k] != null ? M.config[k] : def; }
     function asignacion() { return cfg("asignacion", {}) || {}; }
+    /* Turnos: cada supervisor tiene turno mañana, tarde o completo; con plan por día, los dos ven todas las sucursales. */
+    function planDias() { return cfg("plan", {}) || {}; }
+    function modoPlan() { return L.hayPlan(planDias()); }
+    function turnoDe(key) { return (cfg("turnos", {}) || {})[key] || ""; }
+    function horario(key) { return L.horarioTurno(turnoDe(key), M.config || {}); }
+    function nombreTurno(key) { var t = turnoDe(key); return t && L.TURNOS[t] ? L.TURNOS[t].nombre : ""; }
     function norm(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim(); }
 
     /* ---------- datos ---------- */
@@ -100,6 +106,12 @@
         /* Si se arma durante la semana en curso, se reparte desde hoy hasta el sábado (no en días que ya pasaron). */
         var desde = 0;
         if (M.semana === L.lunes(hoyLocal())) { for (var k = 0; k < L.DIAS.length; k++) if (L.fechaDia(M.semana, k) === hoyLocal()) desde = k; }
+        if (modoPlan()) {
+            var rp = L.armarPlan(sucs, sups.map(function (s) { return { key: s.key, nombre: s.nombre }; }), planDias()), pp = [];
+            rp.forEach(function (x) { x.dias.forEach(function (d, i) { d.forEach(function (s, j) { pp.push({ dia: i, orden: j, key_supervisor: x.supervisor.key, supervisor: x.supervisor.nombre, key_sucursal: s.key, sucursal: s.nombre, lat: s.lat == null ? null : Number(s.lat), lon: s.lon == null ? null : Number(s.lon), direccion: s.direccion || "", mapa: s.mapa || "" }); }); }); });
+            var dp = { semana: M.semana, supervisores: rp.map(function (x) { return x.supervisor; }), paradas: pp, armada_por: M.nombre, fecha_on: ahora(), por_plan: true };
+            return col("sup_ruta").doc(M.semana).set(dp).then(function () { M.rutaDoc = dp; M.ruta = paradasARuta(dp); });
+        }
         var as = asignacion(), fijo = sucs.some(function (s) { return as[s.key] && sups.some(function (u) { return u.key === as[s.key]; }); });
         var pesos = {}; if (M.num && M.num.activos) sucs.forEach(function (s) { pesos[s.key] = M.num.activos[norm(s.nombre_erp || s.nombre)] || 0; });
         var r = fijo ? L.armarFijo(sucs, sups.filter(function (u) { return sucs.some(function (s) { return as[s.key] === u.key; }); }).map(function (s) { return { key: s.key, nombre: s.nombre }; }), as, { desde: desde, visitasPorDia: cfg("visitas_por_dia", 2), pesos: pesos })
@@ -125,8 +137,8 @@
         var guardar = function (pos) {
             var d = { semana: M.semana, dia: diaIdx, key_sucursal: s.key, sucursal: s.nombre, key_supervisor: M.yo, supervisor: M.nombre, fecha: ahora(), nota: String(nota).slice(0, 300) };
             if (pos) { d.lat = pos.coords.latitude; d.lon = pos.coords.longitude; if (s.lat != null) d.dist_m = Math.round(L.km({ lat: d.lat, lon: d.lon }, s) * 1000); }
-            return col("sup_visita").doc(M.semana + "_" + diaIdx + "_" + s.key).set(d).then(function () {
-                M.visitas = M.visitas.filter(function (v) { return !(v.key_sucursal === s.key && v.dia === diaIdx); }).concat([d]);
+            return col("sup_visita").doc(M.semana + "_" + diaIdx + "_" + s.key + "_" + M.yo).set(d).then(function () {
+                M.visitas = M.visitas.filter(function (v) { return !(v.key_sucursal === s.key && v.dia === diaIdx && (!v.key_supervisor || v.key_supervisor === M.yo)); }).concat([d]);
                 msg("Visita a " + s.nombre + " registrada" + (d.dist_m != null ? (d.dist_m > 500 ? " (ojo: a " + Math.round(d.dist_m / 100) / 10 + " km de la sucursal)" : " en la sucursal") : "") + ".", "ok"); pintar();
             }, function (e) { msg(errTxt(e), "bad"); });
         };
@@ -135,16 +147,17 @@
     }
 
     /* ---------- vistas ---------- */
-    function visitaDe(key, dia) { return M.visitas.filter(function (v) { return v.key_sucursal === key && (dia == null || v.dia == null || v.dia === dia); })[0]; }
-    function tarjetaDia(dia, i, propio) {
+    function visitaDe(key, dia, sup) { return M.visitas.filter(function (v) { return v.key_sucursal === key && (dia == null || v.dia == null || v.dia === dia) && (!sup || !v.key_supervisor || v.key_supervisor === sup); })[0]; }
+    function tarjetaDia(dia, i, propio, sup) {
         var fecha = L.fechaDia(M.semana, i), hoy = fecha === hoyLocal();
         var c = el("article", { class: "op-card rt-dia" + (hoy ? " is-hoy" : "") }, [el("h3", {}, [L.DIAS[i] + (hoy ? " · hoy" : ""), el("small", { text: fechaCorta(fecha) })])]);
         if (!dia.length) { c.appendChild(el("p", { class: "op-muted", text: "Sin visitas." })); return c; }
         var mapa = L.linkMapa(dia);
         if (mapa && dia.length > 1) c.appendChild(el("a", { class: "op-btn", href: mapa, target: "_blank", rel: "noopener", text: "Ruta del día en Maps" }));
-        var ag = L.agenda(dia, { inicio: cfg("hora_inicio", "08:00"), horas: cfg("horas", 8) });
+        var hor = horario(sup), ag = L.agenda(dia, { inicio: hor.inicio, horas: hor.horas });
+        if (turnoDe(sup)) c.appendChild(el("p", { class: "op-muted", text: "Turno " + hor.nombre.toLowerCase() + " · desde las " + hor.inicio }));
         dia.forEach(function (s, j) {
-            var v = visitaDe(s.key, i), a = ag[j];
+            var v = visitaDe(s.key, i, sup), a = ag[j];
             c.appendChild(el("div", { class: "rt-parada" }, [
                 el("b", { text: (a ? a.llega + "–" + a.sale + " · " : "") + s.nombre }),
                 a && a.traslado ? el("p", { class: "op-muted", text: "Traslado estimado: " + a.traslado + " min" }) : null,
@@ -166,16 +179,16 @@
         var mia = (M.ruta || []).filter(function (r) { return r.supervisor.key === M.yo; })[0];
         if (!mia) { w.appendChild(el("p", { class: "op-vacio", text: M.ruta ? "Esta semana no tenés visitas asignadas." : "Todavía no hay ruta para esta semana." })); return w; }
         var a = L.avance([mia], M.visitas);
-        w.appendChild(el("p", { class: "op-muted", text: a.hechas + " de " + a.total + " sucursales visitadas esta semana." }));
+        w.appendChild(el("p", { class: "op-muted", text: (nombreTurno(M.yo) ? "Turno " + nombreTurno(M.yo).toLowerCase() + ". " : "") + a.hechas + " de " + a.total + " sucursales visitadas esta semana." }));
         w.appendChild(el("div", { class: "rt-barra" }, [el("i", { style: "width:" + a.pct + "%" })]));
         var g = el("div", { class: "rt-dias", style: "margin-top:12px" });
-        mia.dias.forEach(function (d, i) { g.appendChild(tarjetaDia(d, i, true)); });
+        mia.dias.forEach(function (d, i) { g.appendChild(tarjetaDia(d, i, true, M.yo)); });
         w.insertBefore(mapa(misSucursales(M.yo), mia), w.children[2] || null);
         w.appendChild(g);
         return w;
     }
     /* ---------- sucursales fijas del supervisor ---------- */
-    function misSucursales(key) { var as = asignacion(); return activasSuc().filter(function (s) { return key ? as[s.key] === key : true; }); }
+    function misSucursales(key) { if (modoPlan()) return activasSuc(); var as = asignacion(); return activasSuc().filter(function (s) { return key ? as[s.key] === key : true; }); }
     /* Mapa (OpenStreetMap): sus sucursales numeradas en el orden del recorrido y la línea que las une. */
     function mapa(sucs, ruta) {
         var caja = el("div", { class: "op-card", style: "margin:12px 0" }, [el("h2", { text: "Mis sucursales en el mapa" })]);
@@ -231,7 +244,7 @@
         var w = el("div");
         if (!M.num) { w.appendChild(el("p", { class: "op-vacio", text: PY ? "Leyendo las ventas del ERP…" : "Los números salen del sistema de Calistenia: abrí el centro de mando con la sesión de datos activa." })); return w; }
         var f = M.num.fechas, diasMes = +finMes(f.ini).slice(8, 10), dia = +f.h.slice(8, 10);
-        var grupos = M.esSup ? [{ key: M.yo, nombre: M.nombre }] : activosSup();
+        var grupos = M.esSup ? [{ key: M.yo, nombre: M.nombre }] : modoPlan() ? [] : activosSup();
         if (!grupos.length) grupos = [{ key: "", nombre: "Todas las sucursales" }];
         w.appendChild(el("p", { class: "op-muted", text: "Inscripciones (ventas de paquetes) del mes al " + fechaCorta(f.h) + ", comparadas con los mismos días del mes anterior y del año pasado. Meta del mes: el promedio de los últimos 3 meses + " + cfg("crecimiento", 10) + " % (se puede cambiar por sucursal en «Configurar»). Meta de la semana: la parte del mes que le toca." }));
         grupos.forEach(function (g) {
@@ -307,8 +320,8 @@
             var t = el("table", { class: "rt-tabla" }), h = el("tr", {}, [el("th", { text: "Supervisor" })].concat(L.DIAS.map(function (d, i) { return el("th", { text: d.slice(0, 3) + " " + fechaCorta(L.fechaDia(M.semana, i)) }); })));
             t.appendChild(h);
             M.ruta.forEach(function (r) {
-                t.appendChild(el("tr", {}, [el("td", {}, [el("b", { text: r.supervisor.nombre })])].concat(r.dias.map(function (d) {
-                    return el("td", {}, d.map(function (s) { var v = visitaDe(s.key, r.dias.indexOf(d)); return el("div", { class: v ? "rt-ok" : "", text: (v ? "✓ " : "· ") + s.nombre + (v ? " " + hora(v.fecha) : "") }); }));
+                t.appendChild(el("tr", {}, [el("td", {}, [el("b", { text: r.supervisor.nombre }), nombreTurno(r.supervisor.key) ? el("small", { class: "op-muted", style: "display:block", text: "Turno " + nombreTurno(r.supervisor.key).toLowerCase() }) : null])].concat(r.dias.map(function (d, di) {
+                    return el("td", {}, d.map(function (s) { var v = visitaDe(s.key, di, r.supervisor.key); return el("div", { class: v ? "rt-ok" : "", text: (v ? "✓ " : "· ") + s.nombre + (v ? " " + hora(v.fecha) : "") }); }));
                 }))));
             });
             w.appendChild(el("div", { class: "lg-tablewrap", style: "overflow-x:auto;margin-top:12px" }, [t]));
@@ -378,6 +391,7 @@
             ss.appendChild(el("div", { class: "rt-form", style: "margin-top:10px" }, [n, dir, ub, agregar]));
         }
         w.appendChild(ss);
+        if (M.esDir && lista.length) w.appendChild(configTurnos(lista));
         if (M.esDir && lista.length) w.appendChild(configAsignacion(lista));
         return w;
     }
@@ -390,11 +404,75 @@
     }
     function esLink(t) { return /^https?:\/\/[^\s]+$/i.test(String(t || "").trim()); }
     var AYUDA_UB = "Ese link no trae la ubicación (pasa con los links cortos «maps.app.goo.gl»). Lo guardé igual: «Cómo llegar» abre ese link. Para que salga en el mapa, en Google Maps mantené apretado el punto de la sucursal, copiá los números que aparecen (ej. -17.78, -63.18) y pegalos acá.";
+    /* Dirección: turno de cada supervisor y qué sucursales visita cada uno, cada día. Los dos ven todas las sucursales. */
+    function configTurnos(lista) {
+        var sups = activosSup(), sucs = lista.filter(function (s) { return s.activa !== false; });
+        var c = el("section", { class: "op-card", style: "margin-top:12px" }, [el("h2", { text: "Turnos y plan por día" }),
+            el("p", { class: "op-muted", text: "Elegí el turno de cada supervisor y marcá, en cada día, a qué sucursales va cada uno. Los dos ven todas las sucursales y sus números. Si marcás el plan, la ruta de cada semana sale de acá (en vez del reparto por zonas de abajo)." })]);
+        if (!sups.length) { c.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay supervisores: aparecen al abrir la Hoja de ruta con su usuario." })); return c; }
+        var turnos = Object.assign({}, cfg("turnos", {}) || {}), plan = JSON.parse(JSON.stringify(planDias())), th = JSON.parse(JSON.stringify(cfg("turno_horas", {}) || {}));
+        var ordenT = { manana: 0, tarde: 1 }; sups = sups.slice().sort(function (x, y) { return (ordenT[turnos[x.key]] != null ? ordenT[turnos[x.key]] : 2) - (ordenT[turnos[y.key]] != null ? ordenT[turnos[y.key]] : 2); });
+        /* Turno de cada supervisor */
+        var filaT = el("div", { class: "rt-form" });
+        sups.forEach(function (u) {
+            var sel = el("select", { "aria-label": "Turno de " + u.nombre }, [["", "Sin turno (completo)"], ["manana", "Mañana"], ["tarde", "Tarde"]].map(function (o) { return el("option", { value: o[0], text: o[1] }); }));
+            sel.value = turnos[u.key] || ""; sel.addEventListener("change", function () { if (sel.value) turnos[u.key] = sel.value; else delete turnos[u.key]; pintarGrilla(); });
+            filaT.appendChild(el("label", { class: "op-campo" }, [u.nombre, sel]));
+        });
+        c.appendChild(filaT);
+        /* Horario de cada turno */
+        var hor = {};
+        var filaH = el("div", { class: "rt-form", style: "margin-top:8px" });
+        ["manana", "tarde"].forEach(function (t) {
+            var h = L.horarioTurno(t, M.config || {});
+            hor[t] = { ini: el("input", { type: "time", value: h.inicio, "aria-label": "Entrada turno " + h.nombre }), hs: el("input", { type: "number", min: "2", max: "10", value: String(h.horas), "aria-label": "Horas turno " + h.nombre }) };
+            filaH.appendChild(el("label", { class: "op-campo" }, ["Turno " + h.nombre.toLowerCase() + ": entrada", hor[t].ini]));
+            filaH.appendChild(el("label", { class: "op-campo" }, ["Horas del turno " + h.nombre.toLowerCase(), hor[t].hs]));
+        });
+        c.appendChild(filaH);
+        /* Grilla: sucursal × día, un botón por supervisor */
+        var grilla = el("div", { style: "overflow-x:auto;margin-top:12px" }), resumen = el("p", { class: "op-muted" });
+        function sigla(u) { var t = turnos[u.key]; var mismos = sups.filter(function (x) { return turnos[x.key] && turnos[x.key] === t; }).length > 1; return t && !mismos ? (t === "manana" ? "M" : "T") : u.nombre.trim().charAt(0).toUpperCase(); }
+        function etiqueta(u) { return u.nombre.split(" ")[0] + (turnos[u.key] ? " (" + L.TURNOS[turnos[u.key]].nombre.toLowerCase() + ")" : ""); }
+        function pintarGrilla() {
+            grilla.textContent = "";
+            var t = el("table", { class: "rt-tabla rt-plan" }, [el("tr", {}, [el("th", { text: "Sucursal" })].concat(L.DIAS.map(function (d) { return el("th", { text: d.slice(0, 3) }); })))]);
+            sucs.forEach(function (s) {
+                t.appendChild(el("tr", {}, [el("td", {}, [el("b", { text: s.nombre })])].concat(L.DIAS.map(function (dn, d) {
+                    return el("td", {}, sups.map(function (u) {
+                        var on = ((plan[s.key] || {})[String(d)] || []).indexOf(u.key) >= 0;
+                        return el("button", { type: "button", class: "rt-pl" + (on ? " is-on" : ""), "aria-pressed": on ? "true" : "false", title: etiqueta(u), "aria-label": s.nombre + " · " + dn + " · " + etiqueta(u), text: sigla(u), onclick: function () {
+                            var p = plan[s.key] = plan[s.key] || {}, l = p[String(d)] = (p[String(d)] || []).filter(function (k) { return k !== u.key; });
+                            if (!on) l.push(u.key);
+                            if (!l.length) delete p[String(d)]; if (!Object.keys(p).length) delete plan[s.key];
+                            pintarGrilla();
+                        } });
+                    }));
+                }))));
+            });
+            t.appendChild(el("tr", {}, [el("td", { class: "op-muted", text: "Visitas" })].concat(L.DIAS.map(function (dn, d) {
+                return el("td", { class: "op-muted" }, sups.map(function (u) { var n = sucs.filter(function (s) { return ((plan[s.key] || {})[String(d)] || []).indexOf(u.key) >= 0; }).length; return el("div", { text: sigla(u) + ": " + n }); }));
+            }))));
+            grilla.appendChild(t);
+            resumen.textContent = sups.map(function (u) { return etiqueta(u) + " = " + sigla(u) + " · " + sucs.reduce(function (a, s) { return a + Object.keys(plan[s.key] || {}).filter(function (d) { return plan[s.key][d].indexOf(u.key) >= 0; }).length; }, 0) + " visitas en la semana"; }).join("  ·  ");
+        }
+        pintarGrilla(); c.appendChild(resumen); c.appendChild(grilla);
+        function guardar(ev, borrar) {
+            ev.target.disabled = true;
+            ["manana", "tarde"].forEach(function (t) { th[t] = { inicio: hor[t].ini.value || L.TURNOS[t].inicio, horas: Math.max(2, Math.min(10, Number(hor[t].hs.value) || L.TURNOS[t].horas)) }; });
+            M.config = Object.assign({}, M.config || {}, { turnos: turnos, turno_horas: th, plan: borrar ? {} : plan, fecha_mod: ahora(), por: M.nombre });
+            col("sup_config").doc("general").set(M.config).then(function () { return armar(); }).then(function () { msg(borrar ? "Plan borrado: la ruta vuelve al reparto por sucursales de cada supervisor." : "Guardado. La ruta de esta semana ya sigue el plan por día.", "ok"); pintar(); }, function (e) { msg(errTxt(e), "bad"); ev.target.disabled = false; });
+        }
+        c.appendChild(el("div", { class: "op-acc", style: "margin-top:10px" }, [
+            el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar y volver a armar la ruta", onclick: function (ev) { guardar(ev, false); } }),
+            modoPlan() ? el("button", { type: "button", class: "op-btn", text: "Borrar el plan", onclick: function (ev) { if (confirm("¿Borrar el plan por día? La ruta vuelve al reparto de abajo.")) guardar(ev, true); } }) : null]));
+        return c;
+    }
     /* Dirección: qué sucursales tiene cada supervisor, la jornada y las metas. */
     function configAsignacion(lista) {
         var sups = activosSup(), as = Object.assign({}, asignacion());
         var c = el("section", { class: "op-card", style: "margin-top:12px" }, [el("h2", { text: "Sucursales de cada supervisor" }),
-            el("p", { class: "op-muted", text: "Cada supervisor recorre solo sus sucursales, toda la semana; las que tienen más alumnos se visitan más veces. Sin asignar, la ruta reparte todas entre todos." })]);
+            el("p", { class: "op-muted", text: modoPlan() ? "Ahora manda el «Plan por día» de arriba: este reparto se usa solo si borrás el plan. Las metas y el crecimiento sí se usan siempre." : "Cada supervisor recorre solo sus sucursales, toda la semana; las que tienen más alumnos se visitan más veces. Sin asignar, la ruta reparte todas entre todos." })]);
         if (!sups.length) { c.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay supervisores: aparecen al abrir la Hoja de ruta con su usuario." })); return c; }
         var tam = el("input", { type: "text", value: sups.length === 2 ? "5, 6" : "", placeholder: "Ej.: 5, 6", style: "width:90px" });
         c.appendChild(el("div", { class: "op-acc" }, [el("span", { class: "op-muted", text: "Cantidad para " + sups.map(function (s) { return s.nombre.split(" ")[0]; }).join(", ") + ":" }), tam,
