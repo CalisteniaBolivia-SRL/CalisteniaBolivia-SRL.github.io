@@ -71,7 +71,7 @@
         return "https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + dest.lat + "," + dest.lon +
             (pasos.length ? "&waypoints=" + encodeURIComponent(pasos.map(function (x) { return x.lat + "," + x.lon; }).join("|")) : "");
     }
-    function linkSucursal(s) { return conUbicacion(s) ? "https://www.google.com/maps/dir/?api=1&destination=" + s.lat + "," + s.lon : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent((s.nombre || "") + " " + (s.direccion || "")); }
+    function linkSucursal(s) { return !conUbicacion(s) && s.mapa && /^https?:\/\//i.test(s.mapa) ? s.mapa : conUbicacion(s) ? "https://www.google.com/maps/dir/?api=1&destination=" + s.lat + "," + s.lon : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent((s.nombre || "") + " " + (s.direccion || "")); }
 
     /* Avance: visitas registradas contra la ruta. visitas: [{ semana, dia, key_sucursal, key_supervisor }]
        Con sucursales fijas una sucursal puede visitarse varias veces en la semana: cuenta cada parada (día + sucursal). */

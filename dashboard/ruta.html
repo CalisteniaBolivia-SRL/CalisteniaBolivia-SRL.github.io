@@ -18,7 +18,7 @@
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=15"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="ruta-logica.js?v=2"></script>
+<script src="ruta-logica.js?v=3"></script>
 <script>
 /* Supervisores (su ruta), Dirección y Administración (el avance). Siempre con el usuario del ERP. */
 (function () {
@@ -49,6 +49,8 @@
   .rt-chk { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid #17181B; }
   .rt-chk input[type=checkbox] { width: 18px; height: 18px; accent-color: #E30613; }
   .rt-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .rt-form input { font: inherit; background: #0D0E10; color: #FFFFFF; border: 1px solid #3A3E44; padding: 8px 10px; }
+  .rt-suc { justify-content: space-between; } .rt-suc-n { display: flex; gap: 8px; align-items: center; flex: 1; min-width: 0; } .rt-suc-n small { display: block; color: #8D9299; font-size: 12px; }
+  .rt-ed { padding: 4px 10px; } .rt-edit { padding: 10px 0; border-bottom: 1px solid #17181B; } .rt-edit .op-campo { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #8D9299; }
   @media (max-width: 560px) { .rt-form { grid-template-columns: 1fr; } }
   .rt-mal { color: #E5736B; }
   .rt-mapa { height: 340px; border: 1px solid #2B2E33; background: #0D0E10; }
@@ -83,6 +85,6 @@
   <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
   <div id="rt-vista"></div>
 </main>
-<script src="ruta.js?v=2"></script>
+<script src="ruta.js?v=3"></script>
 </body>
 </html>
