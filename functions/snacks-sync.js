@@ -5,7 +5,7 @@
      snk_bo/AAAA-MM · snk_py/AAAA-MM  →  { ventas: { key: { f, s, it: "key_modelo,cantidad,precio[,1];…", a? } }, actualizado }
      bo_snack_mes/AAAA-MM            →  { snacks, alquileres, ventas, fecha }   (Bolivia: totales para los gráficos)
      snk_estado/<pais>               →  hasta qué mes ya se completó la carga histórica
-   Se pone al día cada vez que alguien abre Snacks, el muro o Dirección (como mucho una vez cada 3 minutos) y
+   Se pone al día cada vez que alguien abre Snacks, el muro o Dirección: el mes en curso cada 8 segundos y lo demás cada 3 minutos; y
    avanza la carga histórica desde abril de 2026, de a un mes. Solo lee el ERP; nunca escribe en él.
    ===================================================================================================== */
 const admin = require("firebase-admin");
@@ -110,29 +110,64 @@ async function procesarMes(erp, P, mes, hasta, limite, tipos) {
     return { completo, nuevas: nuevas.length, leidas: Math.min(i, nuevas.length) };
 }
 
+/* Tipos de producto del ERP (para separar alquileres): se guardan 10 minutos en la instancia. */
+const tiposCache = { t: 0, v: null };
+async function tiposBO(erp, P) {
+    if (tiposCache.v && Date.now() - tiposCache.t < 600000) return tiposCache.v;
+    const m = await erp.pedir({ service: "inventario", component: "modelo", type: "getAll", key_empresa: P.key, key_usuario: "" }, 60000);
+    const tipos = {}; valores(m.data).forEach((x) => { if (x && x.key) tipos[x.key] = x.key_tipo_producto; });
+    tiposCache.t = Date.now(); tiposCache.v = tipos; return tipos;
+}
+const CADA_RAPIDA_MS = 8000;     // en vivo: el mes en curso, cada 8 segundos (la regla del muro)
+const CADA_COMPLETA_MS = 180000; // completa (mes anterior e histórico): cada 3 minutos
+const PRESUPUESTO_RAPIDA_MS = 25000;
+
+/* Vuelta rápida: solo las ventas nuevas y anulaciones del mes en curso. Una a la vez y como mucho cada 8 segundos. */
+async function rapida(pais) {
+    const P = PAISES[pais], db = admin.firestore(), est = db.collection("snk_estado").doc(pais), ahora = Date.now();
+    const ok = await db.runTransaction(async (tx) => {
+        const s = await tx.get(est), d = s.exists ? s.data() : {};
+        if (d.corriendo_hasta && d.corriendo_hasta > ahora) return false;
+        if (d.rapida_hasta && d.rapida_hasta > ahora) return false;
+        if (d.ultima_rapida && ahora - d.ultima_rapida < CADA_RAPIDA_MS) return false;
+        tx.set(est, { rapida_hasta: ahora + PRESUPUESTO_RAPIDA_MS + 20000 }, { merge: true });
+        return true;
+    });
+    if (!ok) return { pais, salteado: true };
+    const h = hoy(P.tz), actual = h.slice(0, 7), res = { pais, rapida: true, meses: {} };
+    let erp;
+    try {
+        erp = await conectarERP();
+        const tipos = pais === "bolivia" ? await tiposBO(erp, P) : null;
+        res.meses[actual] = await procesarMes(erp, P, actual, h, ahora + PRESUPUESTO_RAPIDA_MS, tipos);
+        await est.set({ ultima_rapida: Date.now(), rapida_hasta: 0 }, { merge: true });
+    } catch (e) {
+        await est.set({ rapida_hasta: 0, ultima_rapida: Date.now(), error: String(e && e.message || e).slice(0, 200) }, { merge: true });
+        res.error = String(e && e.message || e);
+    } finally { if (erp) erp.cerrar(); }
+    return res;
+}
+
 async function sincronizar(pais) {
     const P = PAISES[pais], db = admin.firestore(), est = db.collection("snk_estado").doc(pais);
-    /* Una sola vuelta a la vez y como mucho cada 3 minutos. */
+    /* Completa: una sola a la vez y como mucho cada 3 minutos. Entre medio, la vuelta rápida (cada 8 segundos). */
     const ahora = Date.now();
     const ok = await db.runTransaction(async (tx) => {
         const s = await tx.get(est), d = s.exists ? s.data() : {};
         if (d.corriendo_hasta && d.corriendo_hasta > ahora) return false;
-        if (d.ultima && ahora - d.ultima < 180000) return false;
+        if (d.ultima && ahora - d.ultima < CADA_COMPLETA_MS) return false;
+        if (d.rapida_hasta && d.rapida_hasta > ahora) return false;
         tx.set(est, { corriendo_hasta: ahora + PRESUPUESTO_MS + 60000 }, { merge: true });
         return true;
     });
-    if (!ok) return { pais, salteado: true };
+    if (!ok) return rapida(pais);
     const limite = ahora + PRESUPUESTO_MS, h = hoy(P.tz), actual = h.slice(0, 7), anterior = mesAnterior(actual);
     const res = { pais, meses: {} };
     let erp;
     try {
         erp = await conectarERP();
         const s = (await est.get()).data() || {};
-        let tipos = null;
-        if (pais === "bolivia") {
-            const m = await erp.pedir({ service: "inventario", component: "modelo", type: "getAll", key_empresa: P.key, key_usuario: "" }, 60000);
-            tipos = {}; valores(m.data).forEach((x) => { if (x && x.key) tipos[x.key] = x.key_tipo_producto; });
-        }
+        const tipos = pais === "bolivia" ? await tiposBO(erp, P) : null;
         /* Primero lo de hoy (mes actual y anterior), después la carga histórica de a un mes. */
         res.meses[actual] = await procesarMes(erp, P, actual, h, limite, tipos);
         if (Date.now() < limite) res.meses[anterior] = await procesarMes(erp, P, anterior, finDeMes(anterior), limite, tipos);
@@ -143,7 +178,7 @@ async function sincronizar(pais) {
             if (!r.completo) break;
             back = mesSiguiente(back);
         }
-        await est.set({ historico: back, ultima: Date.now(), corriendo_hasta: 0, ultimo_resultado: JSON.stringify(res.meses).slice(0, 1500) }, { merge: true });
+        await est.set({ historico: back, ultima: Date.now(), ultima_rapida: Date.now(), corriendo_hasta: 0, ultimo_resultado: JSON.stringify(res.meses).slice(0, 1500) }, { merge: true });
     } catch (e) {
         await est.set({ corriendo_hasta: 0, error: String(e && e.message || e).slice(0, 200), ultima: Date.now() }, { merge: true });
         res.error = String(e && e.message || e);
@@ -151,9 +186,9 @@ async function sincronizar(pais) {
     return res;
 }
 
-exports.snacksSync = onRequest({ region: "southamerica-east1", cors: ORIGENES, maxInstances: 2, timeoutSeconds: 300, memory: "512MiB" }, async (req, res) => {
+exports.snacksSync = onRequest({ region: "southamerica-east1", cors: ORIGENES, maxInstances: 5, timeoutSeconds: 300, memory: "512MiB" }, async (req, res) => {
     const pais = req.query.pais === "paraguay" || (req.body && req.body.pais === "paraguay") ? "paraguay" : "bolivia";
     try { res.json(await sincronizar(pais)); }
     catch (e) { console.error("snacksSync", e); res.status(500).json({ error: "No se pudo poner al día." }); }
 });
-exports._internos = { sincronizar, procesarMes, mesSiguiente, mesAnterior, finDeMes };
+exports._internos = { sincronizar, rapida, procesarMes, mesSiguiente, mesAnterior, finDeMes };

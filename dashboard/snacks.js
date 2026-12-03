@@ -90,7 +90,7 @@
     function lineas(it) { if (Array.isArray(it)) return it; return String(it || "").split(";").filter(Boolean).map(function (x) { var p = x.split(","); return [p[0], Number(p[1]) || 0, Number(p[2]) || 0, p[3] ? 1 : 0]; }); }
     var ultimoSync = 0;
     function pedirSync() {
-        if (Date.now() - ultimoSync < 180000) return Promise.resolve(null); ultimoSync = Date.now();
+        if (Date.now() - ultimoSync < 8000) return Promise.resolve(null); ultimoSync = Date.now();
         return fetch(SYNC + "?pais=" + (PY ? "paraguay" : "bolivia"), { method: "POST" }).then(function (r) { return r.json(); }).catch(function () { return null; });
     }
     function listaVentas() { return Object.keys(D.ventas).map(function (k) { return D.ventas[k]; }).filter(function (v) { return v.f; }); }
@@ -245,6 +245,6 @@
         /* El servidor lee del ERP lo nuevo; al terminar se vuelve a leer el mes en curso. */
         return pedirSync().then(function (r) { if (r && r.meses) return cargarVentas(true).then(pintar); });
     }, function (e) { msg((e && e.message) || "No se pudieron leer las ventas.", "bad"); pintar(); });
-    setInterval(function () { if (document.hidden) return; pedirSync().then(function () { return cargarVentas(true); }).then(pintar, function () {}); }, 120000);
+    setInterval(function () { if (document.hidden) return; pedirSync().then(function () { return cargarVentas(true); }).then(pintar, function () {}); }, 8000);
     setInterval(function () { if (document.hidden) return; cargarCatalogo().then(pintar, function () {}); }, 15 * 60000);
 })();
