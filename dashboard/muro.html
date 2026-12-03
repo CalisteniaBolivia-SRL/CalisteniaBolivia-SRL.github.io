@@ -16,7 +16,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=15"></script>
-<script src="bo-snacks.js?v=4"></script>
+<script src="bo-snacks.js?v=5"></script>
 <script src="fb-comercial.js?v=31"></script>
 <script src="crm-tablero.js?v=2"></script>
 <script src="camaras.js?v=2"></script>
@@ -36,7 +36,7 @@
 })();
 </script>
 <script>window.CM_PAGINA = {"datasets": {"activos": {"tool": "listar_clientes_activos", "args": {"limite": 1}}, "asis_suc_30": {"tool": "reporte_asistencia", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}", "agrupar_por": "sucursal"}}, "ocupacion": {"tool": "ocupacion_por_horario", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}"}}, "por_vencer": {"tool": "clientes_por_vencer", "args": {"dias": 7, "limite": 200}}, "vencidos": {"tool": "clientes_vencidos", "args": {"dias": 30, "limite": 200}}, "ventas_12m": {"tool": "reporte_ventas", "args": {"desde": "{{ini_12m}}", "hasta": "{{hoy}}", "agrupar_por": "mes"}}, "ventas_cajero": {"tool": "reporte_ventas", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "agrupar_por": "cajero"}}, "ventas_hoy_suc": {"tool": "reporte_ventas", "args": {"desde": "{{hoy}}", "hasta": "{{hoy}}", "agrupar_por": "sucursal"}}, "ventas_mesant_suc": {"tool": "reporte_ventas", "args": {"desde": "{{ant_ini}}", "hasta": "{{ant_fin}}", "agrupar_por": "sucursal"}}, "ventas_mes_suc": {"tool": "reporte_ventas", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "agrupar_por": "sucursal"}}, "ventas_paquete": {"tool": "reporte_ventas", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "agrupar_por": "paquete"}}, "ventas_paquete_ant": {"tool": "reporte_ventas", "args": {"desde": "{{ant_ini}}", "hasta": "{{ant_fin}}", "agrupar_por": "paquete"}}, "banco": {"tool": "movimientos_banco", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "limite": 1}}, "facturas": {"tool": "listar_facturas", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "limite": 1}}, "movs_caja": {"tool": "reporte_movimientos_caja", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "agrupar_por": "tipo_movimiento"}}, "prorrogas": {"tool": "listar_prorrogas", "args": {"desde": "{{ini_90}}", "hasta": "{{hoy}}", "limite": 200}}, "ventas_det": {"tool": "listar_ventas", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "limite": 200}}, "cajas": {"tool": "cajas_abiertas", "args": {}}, "comparar": {"tool": "comparar_asistencia", "args": {"a_desde": "{{ini_mes}}", "a_hasta": "{{hoy}}", "b_desde": "{{ant_ini}}", "b_hasta": "{{ant_fin}}"}}, "instructores": {"tool": "asistencia_por_instructor", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}"}}, "molinetes": {"tool": "estado_molinetes", "args": {"horas": 2}}, "sin_asistir": {"tool": "clientes_sin_asistir", "args": {"dias": 14, "limite": 200}}, "asis_30d": {"tool": "reporte_asistencia", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}", "agrupar_por": "dia"}}, "asis_hoy": {"tool": "asistencia_del_dia", "args": {"fecha": "{{hoy}}"}}, "frecuencia": {"tool": "frecuencia_asistencia", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}", "top": 0}}, "ventas_dia": {"tool": "reporte_ventas", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}", "agrupar_por": "dia"}}}, "params": {"hoy": "2026-11-10", "ini_mes": "2026-11-01", "ini_30": "2026-10-12", "ini_12m": "2025-12-01", "ant_ini": "2026-10-01", "ant_fin": "2026-10-10", "ini_90": "2026-08-13"}};</script>
-<script src="dash-motor.js?v=4"></script>
+<script src="dash-motor.js?v=5"></script>
 <script src="periodo.js?v=2"></script>
 <link rel="stylesheet" href="sobrio.css?v=9">
 </head>
@@ -728,19 +728,26 @@ dash.loader('molinetes', { description: 'Una fila por sucursal con el estado de 
 
 <script>(function () {
 
+/* Bolivia: los snacks y alquileres (ERP) se suman a los ingresos, igual que en «Ingresos en vivo». Paraguay ya los trae en el ERP. */
+window.BO_SNACKS_EN_TOTAL = true;
+const SNK = (d, h) => { if (!window.BO_SNACKS || !d || !h) return 0; const t = BO_SNACKS.totales(d, h); return (t.snacks || 0) + (t.alquileres || 0); };
+const snkVer = () => (window.BO_SNACKS ? BO_SNACKS.version() : 0);
+if (window.BO_SNACKS) BO_SNACKS.alCambiar(() => dash.draw());
 dash.calc('c_kpi', {
-  inputs: ['ventas_mes_suc', 'ventas_mesant_suc'],
+  inputs: ['ventas_mes_suc', 'ventas_mesant_suc'], extra: snkVer,
   title: 'Ventas del mes vs. mes anterior',
   description: 'Suma de todas las sucursales en el mes en curso y en los mismos días del mes anterior.',
   fn: (mes, mes_anterior) => {
     const suma = (rows, k) => rows.reduce((a, r) => a + (Number(r[k]) || 0), 0);
-    const ingreso = suma(mes, 'total'), anterior = suma(mes_anterior, 'total'), ventas = suma(mes, 'ventas');
+    const p = dash.params(), paq = suma(mes, 'total'), paqAnt = suma(mes_anterior, 'total'), ventas = suma(mes, 'ventas');
+    const snacks = SNK(p.ini_mes, p.hoy), snacksAnt = SNK(p.ant_ini, p.ant_fin);
+    const ingreso = paq + snacks, anterior = paqAnt + snacksAnt;
     return [{
-      ingreso_mes: ingreso, ingreso_ant: anterior,
+      ingreso_mes: ingreso, ingreso_ant: anterior, paquetes_mes: paq, snacks_mes: snacks,
       var_pct: anterior ? Math.round((ingreso - anterior) / anterior * 100) : null,
-      ventas_mes: ventas, ticket_prom: ventas ? Math.round(ingreso / ventas) : null,
+      ventas_mes: ventas, ticket_prom: ventas ? Math.round(paq / ventas) : null,
       efectivo: suma(mes, 'efectivo'), transferencia: suma(mes, 'transferencia'),
-      pct_transferencia: ingreso ? Math.round(suma(mes, 'transferencia') / ingreso * 100) : null
+      pct_transferencia: paq ? Math.round(suma(mes, 'transferencia') / paq * 100) : null
     }];
   }
 });
@@ -758,10 +765,10 @@ dash.calc('c_pago', {
   }
 });
 dash.calc('c_hoy', {
-  inputs: ['ventas_hoy_suc'],
+  inputs: ['ventas_hoy_suc'], extra: snkVer,
   title: 'Ventas de hoy',
-  description: 'Suma de todas las sucursales hoy.',
-  fn: (hoy) => [{ ingreso_hoy: hoy.reduce((a, r) => a + (Number(r.total) || 0), 0), ventas_hoy: hoy.reduce((a, r) => a + (Number(r.ventas) || 0), 0) }]
+  description: 'Suma de todas las sucursales hoy (paquetes + snacks y alquileres).',
+  fn: (hoy) => { const h = dash.params().hoy; return [{ ingreso_hoy: hoy.reduce((a, r) => a + (Number(r.total) || 0), 0) + SNK(h, h), ventas_hoy: hoy.reduce((a, r) => a + (Number(r.ventas) || 0), 0) }]; }
 });
 dash.calc('c_asis_hoy', {
   inputs: ['asis_hoy', 'asis_30d'],
@@ -1067,10 +1074,12 @@ CB.valor('k_frec_prom', 'frecuencia', 'promedio_dias', CB.dec);
 /* Gráficos */
 dash.draw('ch_ventas_dia', (el) => {
   if (!CB.listo(el, ['ventas_dia'])) return;
-  CB.barV(el, dash.data('ventas_dia').data, {
+  const p = dash.params(), sn = window.BO_SNACKS ? BO_SNACKS.porDia(p.ini_30 || '2000-01-01', p.hoy || '2999-12-31') : {};
+  const filas = dash.data('ventas_dia').data.map((f) => { const d = String(f.grupo).slice(0, 10), s = sn[d] ? (sn[d].snacks || 0) + (sn[d].alquileres || 0) : 0, paq = Number(f.total) || 0; return Object.assign({}, f, { paquetes: paq, snacks: s, total: paq + s }); });
+  CB.barV(el, filas, {
     x: 'grupo', y: 'total', aria: 'Ingresos por día de los últimos 30 días',
     fmtTick: (v) => CB.k(v), fmtX: (s) => String(Number(String(s).slice(8, 10))), fmtX2: CB.inicialDia, muted: (d) => CB.esFinde(d.grupo),
-    tip: (d) => [CB.fDiaLargo(d.grupo), CB.bs(d.total), CB.num(d.ventas) + ' ventas']
+    tip: (d) => [CB.fDiaLargo(d.grupo), CB.bs(d.total), d.snacks ? 'Paquetes ' + CB.bs(d.paquetes) + ' · Snacks ' + CB.bs(d.snacks) : CB.num(d.ventas) + ' ventas']
   });
 });
 dash.draw('ch_ventas_12m', (el) => {

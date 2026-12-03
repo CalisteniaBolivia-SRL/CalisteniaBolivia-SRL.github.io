@@ -22,7 +22,8 @@
 
     function db() { return window.firebase && firebase.apps.length && firebase.auth().currentUser ? firebase.firestore() : null; }
     function listo() { return window.CMFB && CMFB.listo ? CMFB.listo : Promise.resolve(); }
-    function avisar() { oyentes.forEach(function (fn) { try { fn(); } catch (e) {} }); }
+    var version = 0;
+    function avisar() { version++; oyentes.forEach(function (fn) { try { fn(); } catch (e) {} }); }
     /* Lee los meses pedidos (los del mes en curso se vuelven a leer si pasaron 2 minutos). */
     function cargarMeses(meses, forzar) {
         return listo().then(function () {
@@ -90,6 +91,7 @@
     function linea(card, t, paq) {
         var p = card.querySelector(".bo-snack"), sn = t.snacks + t.alquileres;
         if (!p) { p = document.createElement("p"); p.className = "cb-kpi-s bo-snack"; card.appendChild(p); }
+        if (window.BO_SNACKS_EN_TOTAL) { p.textContent = "Incluye " + (t.alquileres ? "snacks y alquileres " : "snacks ") + plata(sn) + (paq != null ? " · paquetes " + plata(paq) : ""); return; }
         p.textContent = "+ " + (t.alquileres ? "Snacks y alquileres " : "Snacks ") + plata(sn) + (paq != null ? " · Total " + plata(paq + sn) : "");
     }
     function pintar() {
@@ -133,7 +135,7 @@
         window.addEventListener("cm-periodo", function () { var r = rango(); Promise.all([arrancar(r.ini, r.hoy), leerPaquetes()]).then(function () { avisar(); }); });
     }
 
-    window.BO_SNACKS = { arrancar: arrancar, totales: totales, porDia: porDia, delMes: delMes, pedirSync: pedirSync, alCambiar: function (fn) { oyentes.push(fn); }, INICIO: INICIO };
+    window.BO_SNACKS = { arrancar: arrancar, totales: totales, porDia: porDia, delMes: delMes, pedirSync: pedirSync, alCambiar: function (fn) { oyentes.push(fn); }, version: function () { return version; }, INICIO: INICIO };
     if (!/accionistas-py\//.test(location.pathname)) {
         if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", enTablero); else enTablero();
     }
