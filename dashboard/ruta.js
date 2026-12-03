@@ -45,7 +45,7 @@
         (doc.supervisores || []).forEach(function (s) { por[s.key] = { supervisor: s, dias: L.DIAS.map(function () { return []; }) }; });
         doc.paradas.slice().sort(function (a, b) { return a.dia - b.dia || a.orden - b.orden; }).forEach(function (p) {
             if (!por[p.key_supervisor]) por[p.key_supervisor] = { supervisor: { key: p.key_supervisor, nombre: p.supervisor }, dias: L.DIAS.map(function () { return []; }) };
-            por[p.key_supervisor].dias[p.dia].push({ key: p.key_sucursal, nombre: p.sucursal, lat: p.lat, lon: p.lon, direccion: p.direccion });
+            por[p.key_supervisor].dias[p.dia].push({ key: p.key_sucursal, nombre: p.sucursal, lat: p.lat, lon: p.lon, direccion: p.direccion, mapa: p.mapa || "" });
         });
         return Object.keys(por).map(function (k) { return por[k]; });
     }
@@ -101,11 +101,11 @@
         var desde = 0;
         if (M.semana === L.lunes(hoyLocal())) { for (var k = 0; k < L.DIAS.length; k++) if (L.fechaDia(M.semana, k) === hoyLocal()) desde = k; }
         var as = asignacion(), fijo = sucs.some(function (s) { return as[s.key] && sups.some(function (u) { return u.key === as[s.key]; }); });
-        var pesos = {}; if (M.num && M.num.activos) sucs.forEach(function (s) { pesos[s.key] = M.num.activos[norm(s.nombre)] || 0; });
+        var pesos = {}; if (M.num && M.num.activos) sucs.forEach(function (s) { pesos[s.key] = M.num.activos[norm(s.nombre_erp || s.nombre)] || 0; });
         var r = fijo ? L.armarFijo(sucs, sups.filter(function (u) { return sucs.some(function (s) { return as[s.key] === u.key; }); }).map(function (s) { return { key: s.key, nombre: s.nombre }; }), as, { desde: desde, visitasPorDia: cfg("visitas_por_dia", 2), pesos: pesos })
             : L.armar(sucs, sups.map(function (s) { return { key: s.key, nombre: s.nombre }; }), L.DIAS.length - desde), paradas = [];
         if (fijo) desde = 0;   // armarFijo ya deja libres los días que pasaron
-        r.forEach(function (x) { x.dias.forEach(function (d, i) { d.forEach(function (s, j) { paradas.push({ dia: i + desde, orden: j, key_supervisor: x.supervisor.key, supervisor: x.supervisor.nombre, key_sucursal: s.key, sucursal: s.nombre, lat: s.lat == null ? null : Number(s.lat), lon: s.lon == null ? null : Number(s.lon), direccion: s.direccion || "" }); }); }); });
+        r.forEach(function (x) { x.dias.forEach(function (d, i) { d.forEach(function (s, j) { paradas.push({ dia: i + desde, orden: j, key_supervisor: x.supervisor.key, supervisor: x.supervisor.nombre, key_sucursal: s.key, sucursal: s.nombre, lat: s.lat == null ? null : Number(s.lat), lon: s.lon == null ? null : Number(s.lon), direccion: s.direccion || "", mapa: s.mapa || "" }); }); }); });
         var doc = { semana: M.semana, supervisores: r.map(function (x) { return x.supervisor; }), paradas: paradas, armada_por: M.nombre, fecha_on: ahora() };
         return col("sup_ruta").doc(M.semana).set(doc).then(function () { M.rutaDoc = doc; M.ruta = paradasARuta(doc); });
     }
@@ -222,7 +222,7 @@
         }).catch(function () {});
     }
     /* En Paraguay hay una sola sucursal: si el nombre no coincide, se toma el total. */
-    function de(mapa0, s) { var k = norm(s.nombre); if (mapa0[k]) return mapa0[k]; var ks = Object.keys(mapa0); return PY && ks.length === 1 ? mapa0[ks[0]] : { ventas: 0, total: 0 }; }
+    function de(mapa0, s) { var k = norm(s.nombre_erp || s.nombre); if (mapa0[k]) return mapa0[k]; var ks = Object.keys(mapa0); return PY && ks.length === 1 ? mapa0[ks[0]] : { ventas: 0, total: 0 }; }
     function metaMes(s) { var man = cfg("metas", {}) || {}; if (man[s.key] > 0) return Number(man[s.key]); return L.metaMensual(de(M.num.tres, s).ventas / 3, cfg("crecimiento", 10)); }
     function pct(a, b) { if (!b) return null; return Math.round((a / b - 1) * 100); }
     function varEl(v) { return el("span", { class: v == null ? "op-muted" : v >= 0 ? "rt-ok" : "rt-mal", text: v == null ? "—" : (v >= 0 ? "▲ +" : "▼ ") + v + " %" }); }
@@ -239,7 +239,7 @@
             if (!sucs.length) { if (M.esSup) w.appendChild(el("p", { class: "op-vacio", text: "Todavía no tenés sucursales asignadas: las asigna Dirección en «Configurar»." })); return; }
             var tot = { mes: 0, meta: 0, sem: 0, metaSem: 0, ant: 0, anio: 0, act: 0 };
             var filas = sucs.map(function (s) {
-                var mes = de(M.num.mes, s).ventas, meta = metaMes(s), sem = de(M.num.semana, s).ventas, metaSem = L.metaSemanal(meta, f.lun), ant = de(M.num.ant, s).ventas, anio = de(M.num.anio, s).ventas, act = M.num.activos[norm(s.nombre)] || 0;
+                var mes = de(M.num.mes, s).ventas, meta = metaMes(s), sem = de(M.num.semana, s).ventas, metaSem = L.metaSemanal(meta, f.lun), ant = de(M.num.ant, s).ventas, anio = de(M.num.anio, s).ventas, act = M.num.activos[norm(s.nombre_erp || s.nombre)] || 0;
                 tot.mes += mes; tot.meta += meta; tot.sem += sem; tot.metaSem += metaSem; tot.ant += ant; tot.anio += anio; tot.act += act;
                 var ritmo = Math.round(meta * dia / diasMes);
                 return el("tr", {}, [el("td", {}, [el("b", { text: s.nombre })]), el("td", { class: "is-n", text: String(act) }),
@@ -331,22 +331,49 @@
             cs.appendChild(el("label", { class: "rt-chk" }, [i, s.nombre]));
         });
         w.appendChild(cs);
-        var ss = el("section", { class: "op-card", style: "margin-top:12px" }, [el("h2", { text: "Sucursales en la ruta" }), el("p", { class: "op-muted", text: PY ? "Agregá cada sucursal con su dirección (y, si querés, el punto de Google Maps)." : "Salen del sistema; vienen marcadas las que vendieron en los últimos 60 días. Desmarcá las cerradas." })]);
+        var ss = el("section", { class: "op-card", style: "margin-top:12px" }, [el("h2", { text: "Sucursales en la ruta" }), el("p", { class: "op-muted", text: (PY ? "Agregá cada sucursal con su dirección (y, si querés, el punto de Google Maps)." : "Salen del sistema; vienen marcadas las que vendieron en los últimos 60 días. Desmarcá las cerradas.") + " Con «Editar» cambiás el nombre, la dirección o la ubicación; después tocá «Volver a armar la ruta» en «Semana»." })]);
         var lista = (M.config && M.config.sucursales) || [];
         var guardarCfg = function () { M.config = M.config || {}; M.config.sucursales = lista; M.config.fecha_mod = ahora(); M.config.por = M.nombre; return col("sup_config").doc("general").set(M.config).then(function () { msg("Guardado. Tocá «Volver a armar la ruta» en «Semana» para aplicarlo.", "ok"); }, function (e) { msg(errTxt(e), "bad"); }); };
-        lista.forEach(function (s) {
-            var i = el("input", { type: "checkbox" }); i.checked = s.activa !== false; i.disabled = !(M.esDir || M.esSup);
+        var puede = M.esDir || M.esSup;
+        lista.forEach(function (s, idx) {
+            var i = el("input", { type: "checkbox", "aria-label": "En la ruta: " + s.nombre }); i.checked = s.activa !== false; i.disabled = !puede;
             i.addEventListener("change", function () { s.activa = i.checked; guardarCfg(); });
-            ss.appendChild(el("label", { class: "rt-chk" }, [i, s.nombre + (s.lat == null ? " (sin ubicación)" : "")]));
+            var fila = el("div", { class: "rt-chk rt-suc" }, [el("label", { class: "rt-suc-n" }, [i, el("span", {}, [el("b", { text: s.nombre }), el("small", { text: (s.direccion ? s.direccion : "Sin dirección") + (s.lat != null ? " · en el mapa" : s.mapa ? " · con link, sin punto en el mapa" : " · sin ubicación") })])])]);
+            if (puede) fila.appendChild(el("button", { type: "button", class: "op-btn rt-ed", text: "Editar", "aria-label": "Editar " + s.nombre, onclick: function () { editarSuc(fila, s, idx); } }));
+            ss.appendChild(fila);
         });
+        /* Editar una sucursal: nombre, dirección y ubicación. La clave no cambia, así sigue con su supervisor, su meta y sus números. */
+        function editarSuc(fila, s, idx) {
+            var n = el("input", { type: "text", maxlength: "60", value: s.nombre, "aria-label": "Nombre" });
+            var dir = el("input", { type: "text", maxlength: "120", value: s.direccion || "", placeholder: "Dirección", "aria-label": "Dirección" });
+            var ub = el("input", { type: "text", maxlength: "300", value: s.lat != null && s.lon != null ? s.lat + ", " + s.lon : (s.mapa || ""), placeholder: "Link de Google Maps o «-17.78, -63.18»", "aria-label": "Ubicación" });
+            var form = el("div", { class: "rt-form rt-edit" }, [el("label", { class: "op-campo" }, ["Nombre", n]), el("label", { class: "op-campo" }, ["Dirección", dir]), el("label", { class: "op-campo", style: "grid-column:1/-1" }, ["Ubicación (link de Google Maps o coordenadas; vacío = sin ubicación)", ub])]);
+            var acc = el("div", { class: "op-acc", style: "grid-column:1/-1" }, [
+                el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar", onclick: function () {
+                    var nom = n.value.trim(); if (nom.length < 3) { msg("Escribí el nombre de la sucursal.", "warn"); return; }
+                    var u = ub.value.trim(), c = ubicacion(u);
+                    if (u && !c && !esLink(u)) { msg("No entiendo esa ubicación: pegá el link de Google Maps o las coordenadas «-17.78, -63.18».", "warn"); return; }
+                    if (nom !== s.nombre && !/^manual-/.test(s.key) && !s.nombre_erp) s.nombre_erp = s.nombre;
+                    s.nombre = nom; s.direccion = dir.value.trim(); s.lat = c ? c[0] : null; s.lon = c ? c[1] : null; s.mapa = esLink(u) ? u : "";
+                    guardarCfg().then(function () { pintar(); if (u && !c) msg(AYUDA_UB, "warn"); });
+                } }),
+                el("button", { type: "button", class: "op-btn", text: "Cancelar", onclick: pintar }),
+                /^manual-/.test(s.key) ? el("button", { type: "button", class: "op-btn", text: "Quitar de la lista", onclick: function () {
+                    if (!confirm("¿Quitar «" + s.nombre + "» de la lista de sucursales?")) return;
+                    lista.splice(idx, 1); guardarCfg().then(pintar);
+                } }) : null]);
+            form.appendChild(acc);
+            fila.parentNode.replaceChild(form, fila); n.focus();
+        }
         if (!lista.length) ss.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay sucursales." }));
         if (M.esDir || M.esSup) {
             var n = el("input", { type: "text", maxlength: "60", placeholder: "Nombre" }), dir = el("input", { type: "text", maxlength: "120", placeholder: "Dirección" }), ub = el("input", { type: "text", maxlength: "300", placeholder: "Link de Google Maps o «-25.28, -57.63» (opcional)" });
             var agregar = el("button", { type: "button", class: "op-btn", text: "Agregar sucursal", onclick: function () {
                 var nom = n.value.trim(); if (nom.length < 3) { msg("Escribí el nombre de la sucursal.", "warn"); return; }
-                var m = /(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/.exec(ub.value) || /@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/.exec(ub.value);
-                lista.push({ key: "manual-" + nom.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), nombre: nom, direccion: dir.value.trim(), lat: m ? Number(m[1]) : null, lon: m ? Number(m[2]) : null, activa: true });
-                guardarCfg().then(pintar);
+                var u = ub.value.trim(), m = ubicacion(u); if (u && !m && !esLink(u)) { msg("No entiendo esa ubicación: pegá el link de Google Maps o las coordenadas «-17.78, -63.18».", "warn"); return; }
+                m = m ? [null, m[0], m[1]] : null;
+                lista.push({ key: "manual-" + nom.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), nombre: nom, direccion: dir.value.trim(), lat: m ? Number(m[1]) : null, lon: m ? Number(m[2]) : null, mapa: esLink(u) ? u : "", activa: true });
+                guardarCfg().then(function () { pintar(); if (u && !m) msg(AYUDA_UB, "warn"); });
             } });
             ss.appendChild(el("div", { class: "rt-form", style: "margin-top:10px" }, [n, dir, ub, agregar]));
         }
@@ -354,6 +381,15 @@
         if (M.esDir && lista.length) w.appendChild(configAsignacion(lista));
         return w;
     }
+    /* Coordenadas desde «-17.78, -63.18» o un link de Google Maps (@lat,lon · !3dlat!4dlon · q=lat,lon). */
+    function ubicacion(t) {
+        t = String(t || ""); try { t = decodeURIComponent(t); } catch (e) {}
+        var m = /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/.exec(t) || /@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/.exec(t) || /[?&](?:q|ll|query|destination|center)=(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/.exec(t) || /(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/.exec(t);
+        if (!m) return null; var la = Number(m[1]), lo = Number(m[2]);
+        return Math.abs(la) <= 90 && Math.abs(lo) <= 180 ? [la, lo] : null;
+    }
+    function esLink(t) { return /^https?:\/\/[^\s]+$/i.test(String(t || "").trim()); }
+    var AYUDA_UB = "Ese link no trae la ubicación (pasa con los links cortos «maps.app.goo.gl»). Lo guardé igual: «Cómo llegar» abre ese link. Para que salga en el mapa, en Google Maps mantené apretado el punto de la sucursal, copiá los números que aparecen (ej. -17.78, -63.18) y pegalos acá.";
     /* Dirección: qué sucursales tiene cada supervisor, la jornada y las metas. */
     function configAsignacion(lista) {
         var sups = activosSup(), as = Object.assign({}, asignacion());
