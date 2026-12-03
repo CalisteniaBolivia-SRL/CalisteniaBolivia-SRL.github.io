@@ -80,6 +80,30 @@ test("crowdfunding: tasa promedio e interés al año de cada monto (dólares y b
 });
 test("punto de equilibrio: total del mes en que estamos y arrastre", () => {
   const h = P.ordenar(P.csv("Detalle,Octubre,Noviembre,Diciembre,Enero 2027\nAlquiler,\"8.500\",\"8.500\",\"8.500\",\"9.000\"\nSueldos,,\"22.000\",\"22.000\",\"22.000\"\nTotal,\"8.500\",\"30.500\",\"30.500\","));
-  assert.deepEqual(P.totalMes(h, new Date(2026, 11, 3)), { periodo: "Diciembre 2026", total: 30500, n: 2, arrastre: 39000, nArr: 3, anterior: "Noviembre 2026", desde: "Octubre 2026" });
+  const m = P.totalMes(h, new Date(2026, 11, 3), "0", null, "Bs");
+  assert.deepEqual([m.periodo, m.total, m.n, m.arrastre, m.nArr, m.anterior, m.desde, m.totalTxt], ["Diciembre 2026", 30500, 2, 39000, 3, "Noviembre 2026", "Octubre 2026", "Bs 30.500"]);
+  // lo pagado ya no suma
+  const pg = P.totalMes(h, new Date(2026, 11, 3), "0", { "0|alquiler|2026-10-01": {}, "0|sueldos|2026-12-01": {} }, "Bs");
+  assert.equal(pg.arrastre, 30500); assert.equal(pg.total, 8500);
   assert.equal(P.totalMes(h, new Date(2027, 5, 3)), null);
+});
+test("meses sin año que cruzan de año: enero y febrero son del año que viene", () => {
+  const h = P.ordenar(P.csv("Detalle,Noviembre,Diciembre,Enero,Febrero\nAlquiler,\"8.500\",\"8.500\",\"9.000\",\"9.000\""));
+  assert.deepEqual(P.pagos(h, "0", { hoy: HOY }).map((p) => p.periodo), ["Noviembre 2026", "Diciembre 2026"]);
+  // en febrero de 2027, la misma planilla: ya llegaron todos
+  assert.deepEqual(P.pagos(h, "0", { hoy: new Date(2027, 1, 10) }).map((p) => p.periodo), ["Noviembre 2026", "Diciembre 2026", "Enero 2027", "Febrero 2027"]);
+  // con un año escrito en alguna columna, manda ese
+  const c = P.ordenar(P.csv("Detalle,Diciembre 2025,Enero,Febrero\nLuz,100,200,300"));
+  assert.deepEqual(P.pagos(c, "0", { hoy: HOY }).map((p) => p.periodo), ["Diciembre 2025", "Enero 2026", "Febrero 2026"]);
+});
+test("gastos que nombran ventas o ingresos sí son cuentas por pagar", () => {
+  const h = P.ordenar(P.csv("Detalle,Diciembre\nAlquiler,\"8.500\"\nComisiones sobre ventas,\"3.000\"\nImpuesto IT sobre ingresos,\"2.000\"\nVentas,\"130.000\"\nIngresos por paquetes,\"120.000\"\nMargen de contribución,40%\nUtilidad neta,\"20.000\""));
+  assert.deepEqual(P.pagos(h, "0", { hoy: HOY }).map((p) => p.concepto), ["Alquiler", "Comisiones sobre ventas", "Impuesto IT sobre ingresos"]);
+});
+test("monedas separadas: la del encabezado, la de la celda o la del país", () => {
+  const h = P.ordenar(P.csv("Inversor,Capital USD,Saldo USD\nAna,\"10.000\",\"8.000\""));
+  assert.equal(P.pagos(h, "cr5", { hoy: HOY, moneda: "Bs" })[0].moneda, "USD");
+  const e = P.ordenar(P.csv("Detalle,Diciembre\nAlquiler,\"8.500\"\nSoftware,\"$120\""));
+  assert.deepEqual(P.pagos(e, "0", { hoy: HOY, moneda: "Bs" }).map((p) => p.moneda), ["Bs", "USD"]);
+  assert.equal(P.textoMonedas([{ moneda: "Bs", monto: 100 }, { moneda: "USD", monto: 50 }, { moneda: "Bs", monto: 20 }]), "Bs 120 + USD 50");
 });

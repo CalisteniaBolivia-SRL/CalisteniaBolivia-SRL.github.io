@@ -96,7 +96,7 @@
             }
             return Math.round(l.reduce(function (a, o) { return a + o.x.n; }, 0) * 100) / 100;
         });
-        var cl = claves(cab, filas, num);
+        var cl = claves(cab, filas, num, titulo);
         /* Tasa promedio de los inversionistas y lo que en teoría se paga al año de intereses: cada monto (capital en
            dólares, en bolivianos…) por la tasa promedio. Si la tasa es mensual, ×12. */
         var tasa = -1; prom.forEach(function (p, j) { if (p && tasa < 0) tasa = j; });
@@ -116,9 +116,9 @@
     /* Cifras clave: filas cuyo concepto es importante (primera columna) y columnas importantes (sumadas). */
     var CLAVE_FILA = /punto de equilibrio|equilibrio|costos? fijos?|gastos? fijos?|costos? variables?|margen|contribuci[oó]n|ventas|ingresos|utilidad|resultado|p[eé]rdida|ganancia|total/i;
     var CLAVE_COL = /saldo|capital|monto|pr[eé]stamo|inter[eé]s|intereses|cuota|deuda|aporte|invers/i;
-    function claves(cab, filas, num) {
+    function claves(cab, filas, num, titulo) {
         var out = [], hoy = new Date(), jMes = -1;
-        cab.forEach(function (h, j) { var f = j ? fechaDe(h, hoy) : null; if (jMes < 0 && f && !f.d && f.y === hoy.getFullYear() && f.m === hoy.getMonth() + 1) jMes = j; });
+        columnasFecha(cab, hoy, 0, titulo).forEach(function (x) { if (jMes < 0 && !x.f.d && x.f.y === hoy.getFullYear() && x.f.m === hoy.getMonth() + 1) jMes = x.j; });
         filas.forEach(function (f) {
             if (!CLAVE_FILA.test(f[0] || "") || out.length >= 8) return;
             /* planilla con un mes por columna: el número del mes en que estamos, si lo tiene */
@@ -149,7 +149,9 @@
        - Planilla con una fecha por fila (cuotas): las cuotas con fecha hasta hoy que no digan «pagado».
        - Si no hay fechas ni saldo: el monto de cada fila de gasto.
        No entran los totales ni los resultados (punto de equilibrio, margen, ventas, utilidad). */
-    var NO_PAGO = /punto de equilibrio|equilibrio|margen|contribuci[oó]n|ventas|ingresos|utilidad|resultado|ganancia|p[eé]rdida|rentabilidad/i;
+    /* Filas de resultados (no son pagos): las que EMPIEZAN con esas palabras. «Comisiones sobre ventas» o «IT sobre
+       ingresos» sí son pagos. */
+    var NO_PAGO = /^\s*(punto de equilibrio|equilibrio|margen|contribuci[oó]n|ventas?|ingresos?|utilidad|resultado|ganancia|p[eé]rdida|rentabilidad|flujo|saldo (inicial|final))\b/i;
     var RESUMEN = /^\s*(total\s+)?(costos?|gastos?|egresos?)(\s+(fijos?|variables?|totales?|mensual(es)?))*\s*$/i;
     var MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
     function norm(s) { return String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
@@ -167,9 +169,27 @@
         if (mm < 0) return null;
         if (x.replace(/[^a-z]/g, "").length > MESES[mm - 1].length + 4) return null;   // «Marzo nuevo local» no es un mes
         r = /(\d{4}|\d{2})\s*$/.exec(x);
-        return ok(r ? anio(+r[1]) : y, mm, null);
+        var f = ok(r ? anio(+r[1]) : y, mm, null); if (f && !r) f.sinAnio = true; return f;
         function anio(n) { return n < 100 ? 2000 + n : n; }
         function ok(a, m, d) { return m >= 1 && m <= 12 && (!d || (d >= 1 && d <= 31)) ? { y: a, m: m, d: d } : null; }
+    }
+    /* Columnas que son meses o fechas, con el año resuelto. Un mes sin año («Enero») toma el año de la columna de al lado:
+       si viene después de «Diciembre 2026» o de un mes mayor, es del año siguiente. Si ninguna columna dice el año, se
+       ubica la secuencia para que el mes en que estamos caiga en el año de hoy (o se usa el año del título). */
+    function columnasFecha(cab, hoy, excluir, titulo) {
+        var cols = cab.map(function (t, j) { return { j: j, f: j === excluir || !j && excluir !== 0 ? null : fechaDe(t, hoy) }; }).filter(function (x) { return x.f; });
+        if (!cols.some(function (x) { return x.f.sinAnio; })) return cols;
+        /* año relativo de cada columna: sube 1 cada vez que el mes vuelve para atrás */
+        var rel = 0, ant = null;
+        cols.forEach(function (x) { if (ant && x.f.m < ant.m && !(x.f.d && x.f.m === ant.m)) rel++; x.rel = rel; ant = x.f; });
+        var conAnio = cols.filter(function (x) { return !x.f.sinAnio; })[0], base;
+        if (conAnio) base = conAnio.f.y - conAnio.rel;
+        else {
+            var hm = hoy.getMonth() + 1, aqui = cols.filter(function (x) { return x.f.m === hm; })[0], tY = /(20\d\d)/.exec(titulo || "");
+            base = aqui ? hoy.getFullYear() - aqui.rel : tY ? +tY[1] : hoy.getFullYear();
+        }
+        cols.forEach(function (x) { if (x.f.sinAnio) x.f = { y: base + x.rel, m: x.f.m, d: x.f.d }; });
+        return cols;
     }
     function llego(f, hoy) {   // ¿ya llegó ese mes o esa fecha?
         var h = hoy.getFullYear() * 100 + hoy.getMonth() + 1, v = f.y * 100 + f.m;
@@ -187,19 +207,20 @@
         /* nombre de la fila: el detalle y, si es otra columna, también la primera (por ejemplo «Ana Pérez · Equipamiento») */
         var nombre = function (f) { var a = (f[0] || "").trim(), b = (f[c] || "").trim(); return c > 0 && a && !numero(a) && a !== b ? a + (b ? " · " + b : "") : b || a; };
         var noEs = function (t) { return !t || /^\s*(sub)?total/i.test(t) || NO_PAGO.test(t); };
-        function agregar(f, t, monto, col, fch) {
+        var MON = opts.moneda || "Bs";
+        function agregar(f, t, monto, col, fch, celda) {
             var k = (hoja || "0") + "|" + norm(t) + (fch ? "|" + iso(fch) : ""); if (vistos[k]) k += "#" + (++vistos[k]); else vistos[k] = 1;
-            out.push({ k: k, concepto: t, grupo: g >= 0 && f[g] ? f[g] : grupo, monto: Math.round(monto * 100) / 100, col: col, periodo: fch ? etiqueta(fch) : "", fecha: fch ? iso(fch) : "", resumen: RESUMEN.test(t) });
+            out.push({ k: k, concepto: t, grupo: g >= 0 && f[g] ? f[g] : grupo, monto: Math.round(monto * 100) / 100, moneda: monedaDe(col, celda, monedaDe(h.titulo, "", MON)), col: col, periodo: fch ? etiqueta(fch) : "", fecha: fch ? iso(fch) : "", resumen: RESUMEN.test(t) });
         }
         var esGrupo = function (f) { var t = (f[c] || f[0] || "").trim(); return t && !f.some(function (v, j) { return j !== c && j !== 0 && numero(v); }) && !numero(t); };
 
         /* A) un mes o una fecha por columna */
-        var cols = cab.map(function (t, j) { return { j: j, f: j === c ? null : fechaDe(t, hoy) }; }).filter(function (x) { return x.f; });
+        var cols = columnasFecha(cab, hoy, c, h.titulo);
         if (cols.length) {
             h.filas.forEach(function (f) {
                 if (esGrupo(f)) { grupo = (f[c] || f[0]).trim(); return; }
                 var t = nombre(f); if (noEs(t) || noEs(f[0] || "")) return;
-                cols.forEach(function (x) { var v = numero(f[x.j]); if (v && !v.pct && v.n > 0 && llego(x.f, hoy)) agregar(f, t, v.n, cab[x.j], x.f); });
+                cols.forEach(function (x) { var v = numero(f[x.j]); if (v && !v.pct && v.n > 0 && llego(x.f, hoy)) agregar(f, t, v.n, cab[x.j], x.f, f[x.j]); });
             });
         } else {
             var cand = cab.map(function (_, j) { return j; }).filter(function (j) { return j !== c && h.num[j] && !/tasa|%|d[ií]as|cantidad/i.test(cab[j]); });
@@ -213,16 +234,16 @@
                 if (esGrupo(f)) { grupo = (f[c] || f[0]).trim(); return; }
                 var t = nombre(f); if (noEs(t)) return;
                 if (saldo != null) {   // B) lo que queda por debitar
-                    var s = numero(f[saldo]); if (s && !s.pct && s.n > 0) agregar(f, t, s.n, cab[saldo], null); return;
+                    var s = numero(f[saldo]); if (s && !s.pct && s.n > 0) agregar(f, t, s.n, cab[saldo], null, f[saldo]); return;
                 }
                 if (m < 0) return;
                 var v = numero(f[m]); if (!v || v.pct || v.n <= 0) return;
                 if (fcol >= 0) {   // C) una fecha por fila: solo hasta hoy y sin «pagado»
                     var fe = fechaDe(f[fcol], hoy);
                     if (!fe || !llego(fe, hoy) || (est >= 0 && /pagad|cancelad|abonad|debitad/i.test(f[est] || ""))) return;
-                    agregar(f, t, v.n, cab[m], fe); return;
+                    agregar(f, t, v.n, cab[m], fe, f[m]); return;
                 }
-                agregar(f, t, v.n, cab[m], null);   // D) el monto de la fila
+                agregar(f, t, v.n, cab[m], null, f[m]);   // D) el monto de la fila
             });
         }
         /* Si hay filas de detalle, las de resumen («Costos fijos 45.000») sobran: ya están sumadas en el detalle. */
@@ -231,16 +252,33 @@
     }
 
     function P_fmtN(n) { return fmt(n); }
+    /* Moneda de un monto: la de la celda («$1.000», «Bs 500») o la del encabezado («Capital USD»); si no dice, la del país. */
+    function monedaDe(enc, celda, def) {
+        var t = String(celda || "") + " " + String(enc || "");
+        if (/us\$|usd|d[oó]lar|\$/i.test(t)) return "USD";
+        if (/\bbs\.?\b|\bbob\b|bolivian/i.test(t)) return "Bs";
+        if (/\bgs\.?\b|\bpyg\b|guaran/i.test(t)) return "Gs";
+        return def;
+    }
+    /* Suma por moneda: «Bs 75.700 + USD 13.000». */
+    function sumaMonedas(l) {
+        var por = {}, orden = [];
+        (l || []).forEach(function (p) { var m = p.moneda || "Bs"; if (!(m in por)) { por[m] = 0; orden.push(m); } por[m] += p.monto; });
+        return orden.map(function (m) { return { moneda: m, total: Math.round(por[m] * 100) / 100 }; });
+    }
+    function textoMonedas(l) { var s = sumaMonedas(l); return s.length ? s.map(function (x) { return x.moneda + " " + fmt(x.total); }).join(" + ") : "0"; }
     /* Total del mes en curso de la planilla del punto de equilibrio (suma de los gastos de la columna de este mes). */
-    function totalMes(h, hoy) {
+    function totalMes(h, hoy, hoja, pagados, moneda) {
         hoy = hoy || new Date();
-        var l = pagos(h, "0", { hoy: hoy }), clave = hoy.getFullYear() + "-" + pad(hoy.getMonth() + 1);
+        var todo = pagos(h, hoja || "0", { hoy: hoy, moneda: moneda }), clave = hoy.getFullYear() + "-" + pad(hoy.getMonth() + 1);
+        if (!todo.some(function (p) { return p.fecha && p.fecha.slice(0, 7) === clave; })) return null;   // la planilla no tiene este mes
+        var l = todo.filter(function (p) { return !(pagados && pagados[p.k]); });   // lo pagado ya no suma
         var del = l.filter(function (p) { return p.fecha && p.fecha.slice(0, 7) === clave; });
-        if (!del.length) return null;
         var antes = l.filter(function (p) { return p.fecha && p.fecha.slice(0, 7) < clave; });
         function nombreMes(d) { return MESES[d.getMonth()].charAt(0).toUpperCase() + MESES[d.getMonth()].slice(1) + " " + d.getFullYear(); }
         return { periodo: MESES[hoy.getMonth()].charAt(0).toUpperCase() + MESES[hoy.getMonth()].slice(1) + " " + hoy.getFullYear(), total: Math.round(del.reduce(function (a, p) { return a + p.monto; }, 0) * 100) / 100, n: del.length,
             arrastre: Math.round(antes.reduce(function (a, p) { return a + p.monto; }, 0) * 100) / 100, nArr: antes.length,
+            totalTxt: textoMonedas(del), arrastreTxt: textoMonedas(antes),
             anterior: nombreMes(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)),
             desde: antes.length ? nombreMes(new Date(+antes.map(function (p) { return p.fecha; }).sort()[0].slice(0, 4), +antes.map(function (p) { return p.fecha; }).sort()[0].slice(5, 7) - 1, 1)) : "" };
     }
@@ -253,6 +291,6 @@
         return (neg ? "−" : "") + t + (pct ? " %" : "");
     }
 
-    var API = { idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes };
+    var API = { idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PUNTOS = API;
 })(this);
