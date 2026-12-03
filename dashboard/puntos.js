@@ -81,7 +81,9 @@
         var cl = h.claves.slice();
         if (a.id === "equilibrio") {
             var m = P.totalMes(h);
-            if (m) cl.unshift({ t: "Total de " + m.periodo, n: m.total, fuerte: true, suma: true, nota: m.n + " cuentas este mes" + (m.arrastre ? " · arrastre de meses anteriores " + P.fmt(m.arrastre) : "") });
+            if (m) cl.unshift({ t: "Total de " + m.periodo, n: m.total, fuerte: true, suma: true, nota: m.n + " cuentas este mes" },
+                /* al lado: todo lo que se debe del mes anterior para atrás */
+                { t: "Suma de cuentas por pagar de meses anteriores", n: m.arrastre, fuerte: true, suma: true, nota: m.nArr ? m.desde + " → " + m.anterior + " · " + m.nArr + " cuentas" : "Nada pendiente de meses anteriores" });
         }
         /* lo importante del crowdfunding arriba: tasa promedio e interés al año, después los totales */
         return cl.sort(function (x, y) { return (y.fuerte ? 1 : 0) - (x.fuerte ? 1 : 0); });
