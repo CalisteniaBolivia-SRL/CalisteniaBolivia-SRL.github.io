@@ -97,7 +97,18 @@
             return Math.round(l.reduce(function (a, o) { return a + o.x.n; }, 0) * 100) / 100;
         });
         var cl = claves(cab, filas, num);
-        prom.forEach(function (p, j) { if (p) cl.push({ t: (/tasa/i.test(cab[j]) ? cab[j] : "Tasa") + " promedio", n: totales[j], pct: true, col: cab[j], suma: true, prom: true }); });
+        /* Tasa promedio de los inversionistas y lo que en teoría se paga al año de intereses: cada monto (capital en
+           dólares, en bolivianos…) por la tasa promedio. Si la tasa es mensual, ×12. */
+        var tasa = -1; prom.forEach(function (p, j) { if (p && tasa < 0) tasa = j; });
+        if (tasa >= 0) {
+            var t = totales[tasa], mensual = /mensual|mes\b/i.test(cab[tasa]);
+            cl.push({ t: "Tasa de interés promedio" + (mensual ? " (mensual)" : ""), n: t, pct: true, col: cab[tasa], suma: true, prom: true, fuerte: true });
+            cab.forEach(function (h, j) {
+                if (!j || !num[j] || prom[j] || totales[j] == null || !/capital|monto|pr[eé]stamo|aporte|invers/i.test(h) || /tasa|%|inter/i.test(h)) return;
+                cl.push({ t: "Interés al año · " + h, n: Math.round(totales[j] * t / 100 * (mensual ? 12 : 1) * 100) / 100, col: h, suma: true, fuerte: true,
+                    nota: P_fmtN(totales[j]) + " × " + P_fmtN(t) + " %" + (mensual ? " × 12" : "") });
+            });
+        }
         return { titulo: titulo, cab: cab, filas: filas, num: num, totales: totales, prom: prom, claves: cl };
     }
 
@@ -106,15 +117,18 @@
     var CLAVE_FILA = /punto de equilibrio|equilibrio|costos? fijos?|gastos? fijos?|costos? variables?|margen|contribuci[oó]n|ventas|ingresos|utilidad|resultado|p[eé]rdida|ganancia|total/i;
     var CLAVE_COL = /saldo|capital|monto|pr[eé]stamo|inter[eé]s|intereses|cuota|deuda|aporte|invers/i;
     function claves(cab, filas, num) {
-        var out = [];
+        var out = [], hoy = new Date(), jMes = -1;
+        cab.forEach(function (h, j) { var f = j ? fechaDe(h, hoy) : null; if (jMes < 0 && f && !f.d && f.y === hoy.getFullYear() && f.m === hoy.getMonth() + 1) jMes = j; });
         filas.forEach(function (f) {
             if (!CLAVE_FILA.test(f[0] || "") || out.length >= 8) return;
+            /* planilla con un mes por columna: el número del mes en que estamos, si lo tiene */
+            if (jMes > 0) { var xm = numero(f[jMes]); if (xm) { out.push({ t: f[0], n: xm.n, pct: xm.pct, col: cab[jMes] }); return; } }
             for (var j = 1; j < f.length; j++) { var x = numero(f[j]); if (x) { out.push({ t: f[0], n: x.n, pct: x.pct, col: cab[j] }); break; } }
         });
         cab.forEach(function (h, j) {
             if (j === 0 || !num[j] || !CLAVE_COL.test(h) || /tasa|%/i.test(h)) return;
             var l = filas.filter(function (f) { return !/^\s*(sub)?total/i.test(f[0] || ""); }).map(function (f) { return numero(f[j]); }).filter(Boolean);
-            if (l.length && !l.every(function (x) { return x.pct; })) out.push({ t: "Total " + h.toLowerCase(), n: Math.round(l.reduce(function (a, x) { return a + x.n; }, 0) * 100) / 100, col: h, suma: true });
+            if (l.length && !l.every(function (x) { return x.pct; })) out.push({ t: "Total " + h.toLowerCase(), n: Math.round(l.reduce(function (a, x) { return a + x.n; }, 0) * 100) / 100, col: h, suma: true, fuerte: /capital|monto|pr[eé]stamo|aporte|invers/i.test(h) && !/inter/i.test(h) });
         });
         return out;
     }
@@ -216,6 +230,17 @@
         return out.map(function (p) { delete p.resumen; return p; });
     }
 
+    function P_fmtN(n) { return fmt(n); }
+    /* Total del mes en curso de la planilla del punto de equilibrio (suma de los gastos de la columna de este mes). */
+    function totalMes(h, hoy) {
+        hoy = hoy || new Date();
+        var l = pagos(h, "0", { hoy: hoy }), clave = hoy.getFullYear() + "-" + pad(hoy.getMonth() + 1);
+        var del = l.filter(function (p) { return p.fecha && p.fecha.slice(0, 7) === clave; });
+        if (!del.length) return null;
+        return { periodo: MESES[hoy.getMonth()].charAt(0).toUpperCase() + MESES[hoy.getMonth()].slice(1) + " " + hoy.getFullYear(), total: Math.round(del.reduce(function (a, p) { return a + p.monto; }, 0) * 100) / 100, n: del.length,
+            arrastre: Math.round(l.filter(function (p) { return p.fecha && p.fecha.slice(0, 7) < clave; }).reduce(function (a, p) { return a + p.monto; }, 0) * 100) / 100 };
+    }
+
     function fmt(n, pct) {
         if (n == null || !isFinite(n)) return "—";
         var neg = n < 0, v = Math.abs(n), dec = pct || (v < 100 && v % 1) ? 2 : 0;
@@ -224,6 +249,6 @@
         return (neg ? "−" : "") + t + (pct ? " %" : "");
     }
 
-    var API = { idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe };
+    var API = { idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PUNTOS = API;
 })(this);
