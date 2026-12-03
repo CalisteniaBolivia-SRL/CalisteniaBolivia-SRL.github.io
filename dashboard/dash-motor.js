@@ -104,7 +104,7 @@
         var entradas = c.inputs.map(function (i) { return datos(i); });
         if (entradas.some(function (d) { return d.status === "error" || d.status === "missing"; })) return { status: "error", data: null };
         if (entradas.some(function (d) { return d.status !== "ok"; })) return { status: "loading", data: null };
-        var firma = entradas.map(function (d) { return d.version || 0; }).join(",");
+        var firma = entradas.map(function (d) { return d.version || 0; }).join(",") + (c.extra ? "|" + c.extra() : "");
         if (c.firma !== firma) {
             try {
                 c.valor = c.fn.apply(null, entradas.map(function (d) { return Array.isArray(d.data) ? d.data : (d.data == null ? [] : d.data); }));
@@ -157,7 +157,7 @@
     window.dash = {
         data: datos,
         loader: function (id, def) { cargadores[id] = def.fn; },
-        calc: function (id, def) { calculos[id] = { inputs: def.inputs || [], fn: def.fn, title: def.title }; },
+        calc: function (id, def) { calculos[id] = { inputs: def.inputs || [], fn: def.fn, title: def.title, extra: def.extra }; },
         draw: function (nombre, fn) { if (fn) dibujos[nombre] = fn; programar(); },
         onData: function (fn) { alCambiar.push(fn); programar(); },
         params: function () { return Object.assign({}, params); },
