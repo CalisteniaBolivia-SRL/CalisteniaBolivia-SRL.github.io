@@ -30,7 +30,7 @@
         { id: "crowdfunding", nombre: "Crowdfunding", ayuda: "Préstamos con terceros que generan intereses: quién puso, cuánto, a qué tasa, cuotas y saldo." },
         { id: "tercero", nombre: "Tercer archivo", ayuda: "El que necesites: flujo de caja, presupuesto, proyección. Ponele el nombre que quieras." }
     ];
-    var S = { admin: false, nombre: "", vista: "resumen", cfg: {}, hojas: {}, leyendo: {}, cxp: null, cxpErr: null, ultima: null };
+    var S = { pagados: {}, admin: false, nombre: "", vista: "resumen", cfg: {}, hojas: {}, leyendo: {}, cxp: null, cxpErr: null, ultima: null };
 
     function nombreDe(a) { return (a.id === "tercero" && S.cfg.tercero_nombre) || a.nombre; }
     function enlacesDe(a) { return P.enlaces(S.cfg[a.id] || ""); }
@@ -47,7 +47,9 @@
             }).catch(function (e) { return { url: u, error: /privada|Failed to fetch|NetworkError|Load failed/i.test(e.message) ? "No se pudo leer: la planilla no está compartida como «Cualquier persona con el enlace · Lector»." : e.message }; });
         })).then(function (r) { S.hojas[a.id] = r; S.leyendo[a.id] = false; S.ultima = new Date(); });
     }
-    function leerTodo() { return Promise.all(ARCH.map(leerArchivo).concat([leerCxp()])); }
+    /* lo que el contador o Administración marcó como pagado (sale de los totales) */
+    function leerPagados() { return db().collection((PY ? "py_" : "") + "sede_costo").doc("prioridad_pagos").get().then(function (d) { S.pagados = (d.exists && d.data().pagados) || {}; }, function () {}); }
+    function leerTodo() { return Promise.all(ARCH.map(leerArchivo).concat([leerCxp(), leerPagados()])); }
 
     /* ---------- cuentas por pagar del sistema ---------- */
     function leerCxp() {
@@ -71,19 +73,19 @@
         if (!claves.length) return null;
         return el("div", { class: "pe-kpis" }, claves.slice(0, max || 8).map(function (c, i) {
             var fuerte = c.fuerte || /equilibrio/i.test(c.t) || (i === 0 && c.suma);
-            return el("div", { class: "pe-kpi" + (fuerte ? " is-fuerte" : "") + (c.n < 0 ? " is-bad" : "") }, [el("span", { text: c.t }), el("b", { text: P.fmt(c.n, c.pct) }), c.nota ? el("small", { text: c.nota }) : c.col && !c.suma && !/^columna|^%$/i.test(c.col) ? el("small", { text: c.col }) : null]);
+            return el("div", { class: "pe-kpi" + (fuerte ? " is-fuerte" : "") + (c.n < 0 ? " is-bad" : "") }, [el("span", { text: c.t }), el("b", { text: c.txt || P.fmt(c.n, c.pct) }), c.nota ? el("small", { text: c.nota }) : c.col && !c.suma && !/^columna|^%$/i.test(c.col) ? el("small", { text: c.col }) : null]);
         }));
     }
     /* La columna del detalle (Detalle, Concepto, Motivo, Inversor…) queda fija al recorrer la tabla hacia el costado.
        Si no es la primera, pasa a ser la segunda y quedan fijas las dos (la primera suele decir quién o qué). */
     /* Punto de equilibrio: siempre primero el total del mes en que estamos (y lo que viene de meses anteriores). */
-    function clavesDe(a, h) {
+    function clavesDe(a, h, url) {
         var cl = h.claves.slice();
         if (a.id === "equilibrio") {
-            var m = P.totalMes(h);
-            if (m) cl.unshift({ t: "Total de " + m.periodo, n: m.total, fuerte: true, suma: true, nota: m.n + " cuentas este mes" },
+            var m = P.totalMes(h, new Date(), "eq" + (P.gidDe(url) || "0"), S.pagados, MON);
+            if (m) cl.unshift({ t: "Total de " + m.periodo, n: m.total, txt: m.totalTxt, fuerte: true, suma: true, nota: m.n + " cuentas este mes" },
                 /* al lado: todo lo que se debe del mes anterior para atrás */
-                { t: "Suma de cuentas por pagar de meses anteriores", n: m.arrastre, fuerte: true, suma: true, nota: m.nArr ? m.desde + " → " + m.anterior + " · " + m.nArr + " cuentas" : "Nada pendiente de meses anteriores" });
+                { t: "Suma de cuentas por pagar de meses anteriores", n: m.arrastre, txt: m.arrastreTxt, fuerte: true, suma: true, nota: m.nArr ? m.desde + " → " + m.anterior + " · " + m.nArr + " cuentas" : "Nada pendiente de meses anteriores" });
         }
         /* lo importante del crowdfunding arriba: tasa promedio e interés al año, después los totales */
         return cl.sort(function (x, y) { return (y.fuerte ? 1 : 0) - (x.fuerte ? 1 : 0); });
@@ -124,7 +126,7 @@
             sec.appendChild(el("div", { class: "pe-cab" }, [el("h2", { text: tit }), el("span", {}, [el("a", { href: r.url, target: "_blank", rel: "noopener", text: "Abrir en Google Sheets ↗" }), el("span", { class: "pe-hora", text: S.ultima ? " · leído " + hora(S.ultima) : "" })])]));
             if (r.error) { sec.appendChild(el("p", { class: "op-msg is-bad", text: r.error })); w.appendChild(sec); return; }
             if (!r.hoja.filas.length) { sec.appendChild(el("p", { class: "pe-vacio", text: "La pestaña está vacía." })); w.appendChild(sec); return; }
-            var k = kpis(clavesDe(a, r.hoja), 10); if (k) sec.appendChild(k);
+            var k = kpis(clavesDe(a, r.hoja, r.url), 10); if (k) sec.appendChild(k);
             sec.appendChild(tabla(r.hoja));
             w.appendChild(sec);
         });
@@ -169,7 +171,7 @@
         var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
         ARCH.forEach(function (a) {
             var hs = S.hojas[a.id] || [], cl = [];
-            hs.forEach(function (r) { if (r.hoja) cl = cl.concat(clavesDe(a, r.hoja)); });
+            hs.forEach(function (r) { if (r.hoja) cl = cl.concat(clavesDe(a, r.hoja, r.url)); });
             var err = hs.filter(function (r) { return r.error; })[0];
             var sec = el("section", { class: "op-card" }, [el("div", { class: "pe-cab" }, [el("h2", { text: nombreDe(a) }), el("button", { type: "button", class: "op-link", text: "Ver la planilla ordenada →", onclick: function () { S.vista = a.id; pintar(); } })])]);
             if (!enlacesDe(a).length) sec.appendChild(el("p", { class: "op-muted", text: "Sin planilla enlazada. " + a.ayuda }));
@@ -180,16 +182,15 @@
             w.appendChild(sec);
         });
         /* Cuentas por pagar: lo que se debe hasta hoy según las planillas (el detalle y las prioridades, en su pestaña). */
-        var items = PE_PAGAR.deHojas({ equilibrio: S.hojas.equilibrio || [], crowdfunding: S.hojas.crowdfunding || [] }), hoyK = (function (d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2); })(new Date());
-        var suma = function (l) { return l.reduce(function (a, p) { return a + p.monto; }, 0); };
+        var items = PE_PAGAR.deHojas({ equilibrio: S.hojas.equilibrio || [], crowdfunding: S.hojas.crowdfunding || [] }).filter(function (p) { return !S.pagados[p.k]; }), hoyK = (function (d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2); })(new Date());
         var mes = items.filter(function (p) { return p.fecha && p.fecha.slice(0, 7) === hoyK; }), antes = items.filter(function (p) { return p.fecha && p.fecha.slice(0, 7) < hoyK; }), cf = items.filter(function (p) { return p.origen === "Crowdfunding"; });
         var cx = el("section", { class: "op-card" }, [el("div", { class: "pe-cab" }, [el("h2", { text: "Cuentas por pagar hasta hoy" }), el("button", { type: "button", class: "op-link", text: "Ver prioridades de pago →", onclick: function () { S.vista = "cxp"; pintar(); } })])]);
         if (!items.length) cx.appendChild(el("p", { class: "op-muted", text: S.hojas.equilibrio || S.hojas.crowdfunding ? "No hay nada por pagar hasta hoy en las planillas." : "Leyendo…" }));
         else cx.appendChild(el("div", { class: "pe-kpis" }, [
-            el("div", { class: "pe-kpi is-fuerte" }, [el("span", { text: "Total por pagar" }), el("b", { text: P.fmt(suma(items)) }), el("small", { text: items.length + " cuentas" })]),
-            el("div", { class: "pe-kpi" }, [el("span", { text: "De este mes" }), el("b", { text: P.fmt(suma(mes)) }), el("small", { text: mes.length + " cuentas" })]),
-            el("div", { class: "pe-kpi" + (antes.length ? " is-bad" : "") }, [el("span", { text: "Arrastre de meses anteriores" }), el("b", { text: P.fmt(suma(antes)) }), el("small", { text: antes.length + " cuentas" })]),
-            el("div", { class: "pe-kpi" }, [el("span", { text: "Crowdfunding por debitar" }), el("b", { text: P.fmt(suma(cf)) })])
+            el("div", { class: "pe-kpi is-fuerte" }, [el("span", { text: "Total por pagar" }), el("b", { text: P.textoMonedas(items) }), el("small", { text: items.length + " cuentas" })]),
+            el("div", { class: "pe-kpi" }, [el("span", { text: "De este mes" }), el("b", { text: P.textoMonedas(mes) }), el("small", { text: mes.length + " cuentas" })]),
+            el("div", { class: "pe-kpi" + (antes.length ? " is-bad" : "") }, [el("span", { text: "Arrastre de meses anteriores" }), el("b", { text: P.textoMonedas(antes) }), el("small", { text: antes.length + " cuentas" })]),
+            el("div", { class: "pe-kpi" }, [el("span", { text: "Crowdfunding por debitar" }), el("b", { text: P.textoMonedas(cf) })])
         ]));
         w.appendChild(cx);
         return w;
@@ -231,7 +232,7 @@
         var l = [["resumen", "Resumen"]].concat(ARCH.map(function (a) { return [a.id, nombreDe(a)]; }), [["cxp", "Cuentas por pagar"]], S.admin ? [["config", "Enlazar planillas"]] : []);
         l.forEach(function (x) {
             var b = el("button", { type: "button", role: "tab", class: S.vista === x[0] ? "is-on" : "", "aria-selected": S.vista === x[0] ? "true" : "false", text: x[1] });
-            b.onclick = function () { S.vista = x[0]; pintar(); }; t.appendChild(b);
+            b.onclick = function () { S.vista = x[0]; pintar(); if (x[0] !== "cxp" && x[0] !== "config") leerPagados().then(pintar); }; t.appendChild(b);
         });
         var r = el("button", { type: "button", class: "op-link", style: "margin-left:auto", text: "↻ Actualizar ahora", onclick: function () { msg("Leyendo las planillas…"); leerTodo().then(function () { msg("Actualizado " + hora(S.ultima) + ".", "ok"); pintar(); }); } });
         t.appendChild(r);

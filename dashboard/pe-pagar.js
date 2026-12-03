@@ -50,6 +50,8 @@
             ".pp-tabla tr.is-prio td { background:rgba(227,6,19,.08); } .pp-tabla tr.is-prio td:first-child { box-shadow:inset 3px 0 0 #E30613; }",
             ".pp-tabla tr.is-total td { font-weight:700; border-top:2px solid #2B2E33; } .pp-tabla tr.is-arr td:first-child span { font-weight:700; }",
             ".pp-btn { background:transparent; color:inherit; border:1px solid #3A3D42; padding:5px 10px; cursor:pointer; font-size:12px; white-space:nowrap; } .pp-btn:hover { border-color:#E30613; }",
+            ".pp-btn.is-pagar { border-color:#2F5D46; color:#6FBF95; } .pp-btn.is-pagar:hover { border-color:#6FBF95; background:rgba(111,191,149,.08); }",
+            ".pp-pagados summary { cursor:pointer; font-size:13px; color:#A4A8AF; padding:6px 0; } .pp-pagados[open] summary { margin-bottom:8px; }",
             ".pp-tabla tr.is-grupo td { color:#A4A8AF; font-size:11px; letter-spacing:.06em; text-transform:uppercase; font-weight:700; background:#1B1D21; }",
             ".pp-chk { display:inline-flex; align-items:center; gap:6px; cursor:pointer; white-space:nowrap; } .pp-chk input { width:18px; height:18px; accent-color:#E30613; }",
             ".pp-nro { display:inline-block; min-width:24px; padding:2px 6px; background:#E30613; color:#fff; font-weight:800; text-align:center; }",
@@ -87,7 +89,7 @@
         var out = [], hoy = new Date();
         ORIGENES.forEach(function (o) {
             var l = [];
-            ((por && por[o[0]]) || []).forEach(function (r) { if (r && r.hoja) l = l.concat(P.pagos(r.hoja, o[0].slice(0, 2) + (P.gidDe(r.url) || "0"), { hoy: hoy })); });
+            ((por && por[o[0]]) || []).forEach(function (r) { if (r && r.hoja) l = l.concat(P.pagos(r.hoja, o[0].slice(0, 2) + (P.gidDe(r.url) || "0"), { hoy: hoy, moneda: PY ? "Gs" : "Bs" })); });
             l.forEach(function (p, i) { p.origen = o[1]; p._i = i; });
             l.sort(function (a, b) { return (a.fecha || "9") < (b.fecha || "9") ? -1 : (a.fecha || "9") > (b.fecha || "9") ? 1 : a._i - b._i; });
             out = out.concat(l.map(function (p) { delete p._i; return p; }));
@@ -100,11 +102,13 @@
     function montar(cont, opts) {
         opts = opts || {};
         var editable = CMFB.tieneRolPais("direccion") || CMFB.tieneRolPais("administracion");
-        var S = { cargado: false, items: null, orden: [], guardado: null, error: null, sinEnlace: false, msg: "", tono: "" };
+        /* «Pagado» lo marcan Dirección, Administración y el contador */
+        var paga = editable || CMFB.tieneRolPais("contabilidad");
+        var S = { cargado: false, items: null, orden: [], pagados: {}, guardado: null, error: null, sinEnlace: false, msg: "", tono: "" };
         var H = opts.titulo || "h3";
 
         function cargar() {
-            var pPrio = refPrio().get().then(function (d) { var x = d.exists ? d.data() : {}; S.orden = x.orden || []; S.guardado = x; }, function (e) { S.error = errTxt(e); });
+            var pPrio = refPrio().get().then(function (d) { var x = d.exists ? d.data() : {}; S.orden = x.orden || []; S.pagados = x.pagados || {}; S.guardado = x; }, function (e) { S.error = errTxt(e); });
             var pItems;
             if (!editable) pItems = Promise.resolve();
             else if (opts.hojas) pItems = Promise.resolve().then(function () { var hs = opts.hojas(); if (hs) S.items = deHojas(hs); S.sinEnlace = opts.sinEnlace ? opts.sinEnlace() : false; var e = hs && [].concat(hs.equilibrio || [], hs.crowdfunding || []).filter(function (r) { return r.error; })[0]; S.error = e && !(S.items || []).length ? e.error : null; });
@@ -113,8 +117,8 @@
                 S.cargado = true; pintar();
                 /* Si la planilla cambió, se actualiza la copia que ve el contador (sin tocar el orden). */
                 if (editable && S.items && S.items.length && !S.error) {
-                    var a = JSON.stringify(S.items.map(function (p) { return [p.k, p.concepto, p.grupo || "", p.monto, p.periodo || ""]; })),
-                        b = JSON.stringify(((S.guardado && S.guardado.items) || []).map(function (p) { return [p.k, p.concepto, p.grupo || "", p.monto, p.periodo || ""]; }));
+                    var a = JSON.stringify(S.items.map(function (p) { return [p.k, p.concepto, p.grupo || "", p.monto, p.periodo || "", p.moneda || ""]; })),
+                        b = JSON.stringify(((S.guardado && S.guardado.items) || []).map(function (p) { return [p.k, p.concepto, p.grupo || "", p.monto, p.periodo || "", p.moneda || ""]; }));
                     if (a !== b) guardar(true);
                 }
             });
@@ -128,12 +132,12 @@
             items.forEach(function (p) { porK[p.k] = p; });
             var d = {
                 orden: S.orden, fecha: new Date().toISOString(), por: (window.CM_USUARIO && CM_USUARIO.nombre) || CMFB.nombre() || "",
-                items: items.map(function (p) { return { k: p.k, concepto: p.concepto, grupo: p.grupo || "", monto: p.monto, col: p.col || "", periodo: p.periodo || "", fecha: p.fecha || "", origen: p.origen || "" }; }),
+                items: items.map(function (p) { return { k: p.k, concepto: p.concepto, grupo: p.grupo || "", monto: p.monto, moneda: p.moneda || "", col: p.col || "", periodo: p.periodo || "", fecha: p.fecha || "", origen: p.origen || "" }; }),
                 /* las prioritarias que ya no están en la planilla se guardan igual, para no perderlas */
                 viejas: S.orden.filter(function (k) { return !porK[k]; }).map(function (k) { return viejaDe(k); }).filter(Boolean)
             };
             if (!callado) { S.msg = "Guardando…"; S.tono = ""; pintarMsg(); }
-            refPrio().set(d).then(function () { S.guardado = d; if (callado) return; S.msg = "Guardado · " + fecha(d.fecha) + " · el contador ya ve este orden"; S.tono = "ok"; pintarMsg(); },
+            refPrio().set(d, { merge: true }).then(function () { S.guardado = Object.assign({}, S.guardado, d); if (callado) return; S.msg = "Guardado · " + fecha(d.fecha) + " · el contador ya ve este orden"; S.tono = "ok"; pintarMsg(); },
                 function (e) { S.msg = errTxt(e); S.tono = "bad"; pintarMsg(); });
         }
         function viejaDe(k) {
@@ -147,6 +151,19 @@
             if (si && i < 0) S.orden.push(k); else if (!si && i >= 0) S.orden.splice(i, 1);
             guardar(); pintar();
         }
+        /* Pagado: sale de la lista (y de los totales y el arrastre); queda en «Pagado» para deshacerlo si fue un error. */
+        function pagar(p) {
+            var x = { fecha: new Date().toISOString(), por: (window.CM_USUARIO && CM_USUARIO.nombre) || CMFB.nombre() || "", concepto: p.concepto, periodo: p.periodo || "", monto: p.monto, moneda: p.moneda || "", origen: p.origen || "" };
+            S.pagados[p.k] = x; pintar();
+            var d = { pagados: {} }; d.pagados[p.k] = x;
+            refPrio().set(d, { merge: true }).then(function () { S.msg = "Pagado: " + p.concepto + (p.periodo ? " · " + p.periodo : ""); S.tono = "ok"; pintarMsg(); },
+                function (e) { delete S.pagados[p.k]; pintar(); S.msg = errTxt(e); S.tono = "bad"; pintarMsg(); });
+        }
+        function deshacer(k) {
+            var x = S.pagados[k]; delete S.pagados[k]; pintar();
+            refPrio().update(new firebase.firestore.FieldPath("pagados", k), firebase.firestore.FieldValue.delete()).then(function () { S.msg = "Volvió a la lista de cuentas por pagar."; S.tono = "ok"; pintarMsg(); },
+                function (e) { S.pagados[k] = x; pintar(); S.msg = errTxt(e); S.tono = "bad"; pintarMsg(); });
+        }
         function mover(k, d) {
             var i = S.orden.indexOf(k), j = i + d; if (i < 0 || j < 0 || j >= S.orden.length) return;
             S.orden.splice(i, 1); S.orden.splice(j, 0, k); guardar(); pintar();
@@ -154,7 +171,9 @@
 
         var msgEl = el("p", { class: "pp-msg", role: "status", "aria-live": "polite" });
         function pintarMsg() { msgEl.textContent = S.msg; msgEl.className = "pp-msg" + (S.tono ? " is-" + S.tono : ""); }
-        function plata(n) { return P.fmt(Math.round((n || 0) * 100) / 100); }
+        function plata(n, m) { return (m ? m + " " : "") + P.fmt(Math.round((n || 0) * 100) / 100); }
+        var MON = PY ? "Gs" : "Bs";
+        function pagadoBtn(p) { return paga ? el("button", { type: "button", class: "pp-btn is-pagar", title: "Marcar como pagado", "aria-label": "Pagado: " + p.concepto + (p.periodo ? " " + p.periodo : ""), text: "✓ Pagado", onclick: function () { pagar(p); } }) : null; }
 
         function pintar() {
             cont.textContent = "";
@@ -162,24 +181,26 @@
             w.appendChild(el("div", { class: "pp-cab" }, [el(H, { class: H === "h3" ? "cb-h3" : "", text: "Prioridades de pago · cuentas por pagar hasta hoy" }),
                 window.PE_PAGAR_LINK === false ? null : el("a", { href: "puntos.html" + (PY ? "?pais=paraguay" : ""), text: "Ver la planilla en Puntos de equilibrio →" })]));
             w.appendChild(el("p", { class: "pp-nota", text: editable
-                ? "Todo lo que se debe hasta hoy: de «Punto de equilibrio», cada número de los meses que ya llegaron; de «Crowdfunding», lo que queda por debitar. Primero lo más viejo. Marcá «Prioritario» en lo que hay que pagar primero y ordenalo con ↑ ↓: queda numerado para el contador."
-                : "Orden de pago que marcó Dirección o Administración. Pagá primero la 1, después la 2, y así." }));
+                ? "Todo lo que se debe hasta hoy: de «Punto de equilibrio», cada número de los meses que ya llegaron; de «Crowdfunding», lo que queda por debitar. Primero lo más viejo. Marcá «Prioritario» en lo que hay que pagar primero y ordenalo con ↑ ↓: queda numerado para el contador. Cuando se paga, «✓ Pagado» lo saca de la lista."
+                : "Orden de pago que marcó Dirección o Administración. Pagá primero la 1, después la 2, y así. Cuando pagues, tocá «✓ Pagado»." }));
             cont.appendChild(w);
             if (!S.cargado) { w.appendChild(el("p", { class: "pp-nota", text: "Cargando…" })); return; }
             if (S.error && !lista().length) { w.appendChild(el("p", { class: "pp-msg is-bad", text: S.error })); return; }
             if (editable && S.items === null) { w.appendChild(el("p", { class: "pp-nota", text: "Leyendo la planilla…" })); return; }
-            var items = lista();
-            if (!items.length) {
+            var todas = lista(), items = todas.filter(function (p) { return !S.pagados[p.k]; });
+            if (!todas.length) {
                 w.appendChild(el("p", { class: "pp-vacio", text: editable
                     ? (S.sinEnlace ? "Todavía no están enlazadas las planillas «Punto de equilibrio» y «Crowdfunding». Enlazalas en Puntos de equilibrio → «Enlazar planillas»." : "Las planillas se leyeron y no hay nada por pagar hasta hoy.")
                     : "Todavía no hay prioridades de pago marcadas." }));
                 return;
             }
-            var prio = S.orden.map(itemDe).filter(Boolean), total = items.reduce(function (a, p) { return a + p.monto; }, 0), tPrio = prio.reduce(function (a, p) { return a + p.monto; }, 0);
+            var mon = function (p) { return p.moneda || MON; };
+            var prio = S.orden.map(itemDe).filter(function (p) { return p && !S.pagados[p.k]; });
+            var resto = items.filter(function (p) { return S.orden.indexOf(p.k) < 0; });
             w.appendChild(el("div", { class: "pp-kpis" }, [
-                el("div", { class: "pp-kpi is-fuerte" }, [el("span", { text: "Prioritarias" }), el("b", { text: plata(tPrio) }), el("small", { class: "pp-nota", text: prio.length + (prio.length === 1 ? " cuenta" : " cuentas") })]),
-                el("div", { class: "pp-kpi" }, [el("span", { text: "Por pagar hasta hoy" }), el("b", { text: plata(total) }), el("small", { class: "pp-nota", text: items.length + " cuentas" })]),
-                el("div", { class: "pp-kpi" }, [el("span", { text: "Resto" }), el("b", { text: plata(total - tPrio) }), el("small", { class: "pp-nota", text: (items.length - prio.length) + " sin prioridad" })])
+                el("div", { class: "pp-kpi is-fuerte" }, [el("span", { text: "Prioritarias" }), el("b", { text: P.textoMonedas(prio) }), el("small", { class: "pp-nota", text: prio.length + (prio.length === 1 ? " cuenta" : " cuentas") })]),
+                el("div", { class: "pp-kpi" }, [el("span", { text: "Por pagar hasta hoy" }), el("b", { text: P.textoMonedas(items) }), el("small", { class: "pp-nota", text: items.length + " cuentas" })]),
+                el("div", { class: "pp-kpi" }, [el("span", { text: "Resto" }), el("b", { text: P.textoMonedas(resto) }), el("small", { class: "pp-nota", text: resto.length + " sin prioridad" })])
             ]));
             /* 1) Las prioritarias, numeradas */
             if (!prio.length) w.appendChild(el("p", { class: "pp-vacio", text: editable ? "Ninguna marcada como prioritaria todavía. Marcalas en la lista de abajo." : "Todavía no hay prioridades de pago marcadas." }));
@@ -187,53 +208,65 @@
                 var falta = editable && S.items && !S.items.some(function (x) { return x.k === p.k; });
                 return el("li", {}, [el("span", { class: "pp-n", text: String(i + 1) }),
                     el("span", { class: "pp-con" }, [el("b", { text: p.concepto }), el("small", { text: [p.periodo, p.grupo, p.origen, falta ? "ya no está en la planilla" : ""].filter(Boolean).join(" · ") })]),
-                    el("span", { class: "pp-monto", text: plata(p.monto) }),
-                    editable ? el("span", { class: "pp-mov" }, [
+                    el("span", { class: "pp-monto", text: plata(p.monto, mon(p)) }),
+                    el("span", { class: "pp-mov" }, [pagadoBtn(p)].concat(editable ? [
                         el("button", { type: "button", title: "Subir", "aria-label": "Subir " + p.concepto, text: "↑", disabled: i === 0, onclick: function () { mover(p.k, -1); } }),
                         el("button", { type: "button", title: "Bajar", "aria-label": "Bajar " + p.concepto, text: "↓", disabled: i === prio.length - 1, onclick: function () { mover(p.k, 1); } }),
                         el("button", { type: "button", title: "Quitar de prioritarias", "aria-label": "Quitar " + p.concepto, text: "✕", onclick: function () { marcar(p.k, false); } })
-                    ]) : el("span")]);
+                    ] : []))]);
             })));
             /* 2) Lo que venimos arrastrando: cada cuenta con la suma de todos los meses que se deben */
-            var arr = {}, orden = [];
+            var arr = {}, ordenA = [];
             items.forEach(function (p) {
                 if (!p.periodo) return;
-                var k = (p.origen || "") + "|" + P.norm(p.concepto);
-                if (!arr[k]) { arr[k] = { concepto: p.concepto, grupo: p.grupo, origen: p.origen, meses: [], total: 0, ks: [] }; orden.push(k); }
+                var k = (p.origen || "") + "|" + P.norm(p.concepto) + "|" + mon(p);
+                if (!arr[k]) { arr[k] = { concepto: p.concepto, grupo: p.grupo, origen: p.origen, moneda: mon(p), meses: [], total: 0, ks: [] }; ordenA.push(k); }
                 arr[k].meses.push(p.periodo); arr[k].total += p.monto; arr[k].ks.push(p.k);
             });
-            if (orden.length) {
-                var filasA = orden.map(function (k) { return arr[k]; }).sort(function (a, b) { return b.meses.length - a.meses.length || b.total - a.total; });
-                var totA = filasA.reduce(function (a, x) { return a + x.total; }, 0);
+            if (ordenA.length) {
+                var filasA = ordenA.map(function (k) { return arr[k]; }).sort(function (a, b) { return b.meses.length - a.meses.length || b.total - a.total; });
                 w.appendChild(el("div", { class: "pp-cab" }, [el(H === "h3" ? "h4" : "h3", { style: "margin:0;font-size:13px;letter-spacing:.06em;text-transform:uppercase", text: "Lo que venimos arrastrando" }), el("span", { class: "pp-nota", text: "Suma de todos los meses que se deben de cada cuenta" })]));
                 w.appendChild(el("div", { class: "pp-scroll" }, [el("table", { class: "pp-tabla" }, [
                     el("thead", {}, [el("tr", {}, [el("th", { text: "Cuenta" }), el("th", { class: "is-num", text: "Meses" }), el("th", { text: "Desde" }), el("th", { class: "is-num", text: "Total acumulado" }), editable ? el("th", { text: "" }) : null])]),
                     el("tbody", {}, filasA.map(function (x) {
-                        var todas = x.ks.every(function (k) { return S.orden.indexOf(k) >= 0; });
+                        var todasP = x.ks.every(function (k) { return S.orden.indexOf(k) >= 0; });
                         return el("tr", { class: x.meses.length > 1 ? "is-arr" : "" }, [
                             el("td", {}, [el("span", { text: x.concepto }), el("small", { class: "pp-nota", style: "display:block", text: [x.grupo, x.origen].filter(Boolean).join(" · ") })]),
                             el("td", { class: "is-num", text: String(x.meses.length) }),
                             el("td", { text: x.meses[0] + (x.meses.length > 1 ? " → " + x.meses[x.meses.length - 1] : "") }),
-                            el("td", { class: "is-num", text: plata(x.total) }),
-                            editable ? el("td", {}, [el("button", { type: "button", class: "pp-btn", text: todas ? "Quitar prioridad" : "Priorizar todos los meses", onclick: function () {
-                                if (todas) S.orden = S.orden.filter(function (k) { return x.ks.indexOf(k) < 0; }); else x.ks.forEach(function (k) { if (S.orden.indexOf(k) < 0) S.orden.push(k); });
+                            el("td", { class: "is-num", text: plata(x.total, x.moneda) }),
+                            editable ? el("td", {}, [el("button", { type: "button", class: "pp-btn", text: todasP ? "Quitar prioridad" : "Priorizar todos los meses", onclick: function () {
+                                if (todasP) S.orden = S.orden.filter(function (k) { return x.ks.indexOf(k) < 0; }); else x.ks.forEach(function (k) { if (S.orden.indexOf(k) < 0) S.orden.push(k); });
                                 guardar(); pintar(); } })]) : null]);
-                    }).concat([el("tr", { class: "is-total" }, [el("td", { text: "Total" }), el("td"), el("td"), el("td", { class: "is-num", text: plata(totA) }), editable ? el("td") : null])]))])]));
+                    }).concat([el("tr", { class: "is-total" }, [el("td", { text: "Total" }), el("td"), el("td"), el("td", { class: "is-num", text: P.textoMonedas(filasA.map(function (x) { return { moneda: x.moneda, monto: x.total }; })) }), editable ? el("td") : null])]))])]));
             }
-            /* 3) Todas las cuentas de la planilla, en su orden */
+            /* 3) Todas las cuentas, por origen y mes, con su subtotal */
             var tb = el("tbody"), grupo = null, conMes = items.some(function (p) { return p.periodo; });
+            var claveG = function (q) { return [q.origen, conMes ? q.periodo : q.grupo].filter(Boolean).join(" · "); };
             items.forEach(function (p) {
-                var gr = [p.origen, conMes ? p.periodo : p.grupo].filter(Boolean).join(" · ");
-                if (gr !== grupo) { grupo = gr; if (grupo) { var sub = items.filter(function (q) { return [q.origen, conMes ? q.periodo : q.grupo].filter(Boolean).join(" · ") === gr; }).reduce(function (a, q) { return a + q.monto; }, 0);
-                    tb.appendChild(el("tr", { class: "is-grupo" }, [el("td", { colspan: "3", text: grupo }), el("td", { class: "is-num", text: plata(sub) })])); } }
-                var n = S.orden.indexOf(p.k);
+                var gr = claveG(p);
+                if (gr !== grupo) { grupo = gr; if (grupo) tb.appendChild(el("tr", { class: "is-grupo" }, [el("td", { colspan: "2", text: grupo }), el("td", { class: "is-num", colspan: "2", text: P.textoMonedas(items.filter(function (q) { return claveG(q) === gr; })) })])); }
+                var n = prio.indexOf(p);
                 var chk = editable ? el("label", { class: "pp-chk" }, [el("input", { type: "checkbox", checked: n >= 0, onchange: function (e) { marcar(p.k, e.target.checked); } }), n >= 0 ? el("span", { class: "pp-nro", text: String(n + 1) }) : el("span", { class: "pp-nota", text: "Prioritario" })])
                     : (n >= 0 ? el("span", { class: "pp-nro", text: String(n + 1) }) : el("span", { class: "pp-nota", text: "—" }));
-                tb.appendChild(el("tr", { class: n >= 0 ? "is-prio" : "" }, [el("td", {}, [chk]), el("td", {}, [el("span", { text: p.concepto }), conMes && p.grupo ? el("small", { class: "pp-nota", style: "display:block", text: p.grupo }) : null]), el("td", { text: p.periodo || p.col || "" }), el("td", { class: "is-num", text: plata(p.monto) })]));
+                tb.appendChild(el("tr", { class: n >= 0 ? "is-prio" : "" }, [el("td", {}, [chk]),
+                    el("td", {}, [el("span", { text: p.concepto }), el("small", { class: "pp-nota", style: "display:block", text: [conMes ? p.grupo : "", conMes ? "" : p.periodo].filter(Boolean).join(" · ") || null })]),
+                    el("td", { class: "is-num", text: plata(p.monto, mon(p)) }), el("td", {}, [pagadoBtn(p)])]));
             });
-            w.appendChild(el("div", { class: "pp-scroll" }, [el("table", { class: "pp-tabla" }, [el("thead", {}, [el("tr", {}, [el("th", { text: editable ? "Prioridad" : "N°" }), el("th", { text: "Cuenta (detalle)" }), el("th", { text: "Mes / columna" }), el("th", { class: "is-num", text: "Monto" })])]), tb])]));
+            if (items.length) w.appendChild(el("div", { class: "pp-scroll" }, [el("table", { class: "pp-tabla" }, [el("thead", {}, [el("tr", {}, [el("th", { text: editable ? "Prioridad" : "N°" }), el("th", { text: "Cuenta (detalle)" }), el("th", { class: "is-num", text: "Monto" }), el("th", { text: "" })])]), tb])]));
+            else w.appendChild(el("p", { class: "pp-vacio", text: "Todo pagado hasta hoy." }));
+            /* 4) Lo pagado (para deshacer si fue un error) */
+            var pag = Object.keys(S.pagados).map(function (k) { return Object.assign({ k: k }, S.pagados[k]); }).sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; });
+            if (pag.length) {
+                var det = el("details", { class: "pp-pagados" }, [el("summary", { text: "Pagado (" + pag.length + ") · " + P.textoMonedas(pag.map(function (x) { return { moneda: x.moneda || MON, monto: x.monto }; })) })]);
+                det.appendChild(el("div", { class: "pp-scroll", style: "max-height:320px" }, [el("table", { class: "pp-tabla" }, [el("thead", {}, [el("tr", {}, [el("th", { text: "Cuenta" }), el("th", { class: "is-num", text: "Monto" }), el("th", { text: "Pagado" }), el("th", { text: "" })])]),
+                    el("tbody", {}, pag.slice(0, 60).map(function (x) { return el("tr", {}, [el("td", {}, [el("span", { text: x.concepto || "" }), el("small", { class: "pp-nota", style: "display:block", text: [x.periodo, x.origen].filter(Boolean).join(" · ") })]),
+                        el("td", { class: "is-num", text: plata(x.monto, x.moneda || MON) }), el("td", { class: "pp-nota", text: fecha(x.fecha) + (x.por ? " · " + x.por : "") }),
+                        el("td", {}, [paga ? el("button", { type: "button", class: "pp-btn", text: "Deshacer", onclick: function () { deshacer(x.k); } }) : null])]); }))])]));
+                w.appendChild(det);
+            }
             var g = S.guardado;
-            if (!editable && g && g.fecha) w.appendChild(el("p", { class: "pp-nota", text: "Actualizado " + fecha(g.fecha) + (g.por ? " · " + g.por : "") }));
+            if (!editable && g && g.fecha) w.appendChild(el("p", { class: "pp-nota", text: "Lista actualizada " + fecha(g.fecha) + (g.por ? " · " + g.por : "") }));
             w.appendChild(msgEl); pintarMsg();
         }
 
