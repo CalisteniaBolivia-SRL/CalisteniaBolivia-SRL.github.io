@@ -56,7 +56,7 @@
     function ordenar(filas) {
         filas = (filas || []).map(function (f) { return f.map(function (x) { return String(x == null ? "" : x).trim(); }); })
             .filter(function (f) { return f.some(function (x) { return x !== ""; }); });
-        if (!filas.length) return { titulo: "", cab: [], filas: [], num: [], totales: [], claves: [] };
+        if (!filas.length) return { titulo: "", cab: [], filas: [], num: [], totales: [], prom: [], claves: [] };
         var ancho = Math.max.apply(null, filas.map(function (f) { return f.length; }));
         filas = filas.map(function (f) { while (f.length < ancho) f.push(""); return f; });
         /* columnas vacías fuera */
@@ -79,13 +79,26 @@
         var esTotal = function (f) { return /^\s*(sub)?total/i.test(f[0] || ""); };
         /* Solo se suma una lista de cosas parecidas (préstamos, gastos); no una hoja de conceptos (ingresos, costos, equilibrio). */
         var lista = !filas.some(function (f) { return !esTotal(f) && CLAVE_FILA.test(f[0] || ""); });
+        var cuerpo = filas.filter(function (f) { return !esTotal(f); });
+        /* columna de lo que puso cada uno (capital, monto, préstamo…): pesa en la tasa promedio */
+        var peso = -1; cab.forEach(function (h, j) { if (peso < 0 && j && num[j] && /capital|monto|pr[eé]stamo|aporte|invers/i.test(h) && !/tasa|%|inter/i.test(h)) peso = j; });
+        var prom = cab.map(function () { return false; });
         var totales = cab.map(function (_, j) {
             if (!lista || !num[j] || j === 0) return null;
-            var l = filas.filter(function (f) { return !esTotal(f); }).map(function (f) { return numero(f[j]); }).filter(Boolean);
-            if (!l.length || l.every(function (x) { return x.pct; })) return null;
-            return Math.round(l.reduce(function (a, x) { return a + x.n; }, 0) * 100) / 100;
+            var l = cuerpo.map(function (f) { return { x: numero(f[j]), f: f }; }).filter(function (o) { return o.x; });
+            if (!l.length) return null;
+            /* Tasas (%): no se suman; va el promedio, ponderado por el capital si lo hay. */
+            if (l.every(function (o) { return o.x.pct; }) || /tasa/i.test(cab[j])) {
+                var sp = 0, sw = 0;
+                l.forEach(function (o) { var w = peso >= 0 && numero(o.f[peso]) ? numero(o.f[peso]).n : 1; sp += o.x.n * w; sw += w; });
+                if (!sw) return null; prom[j] = true;
+                return Math.round(sp / sw * 100) / 100;
+            }
+            return Math.round(l.reduce(function (a, o) { return a + o.x.n; }, 0) * 100) / 100;
         });
-        return { titulo: titulo, cab: cab, filas: filas, num: num, totales: totales, claves: claves(cab, filas, num) };
+        var cl = claves(cab, filas, num);
+        prom.forEach(function (p, j) { if (p) cl.push({ t: (/tasa/i.test(cab[j]) ? cab[j] : "Tasa") + " promedio", n: totales[j], pct: true, col: cab[j], suma: true, prom: true }); });
+        return { titulo: titulo, cab: cab, filas: filas, num: num, totales: totales, prom: prom, claves: cl };
     }
 
     var SIN_SUMA = /contacto|tel[eé]fono|celular|whatsapp|\bnit\b|\bc\.?i\.?\b|carnet|c[oó]digo|^n[°ºo]\.?$|^#$|n[uú]mero de|nro|cuenta bancaria|^a[nñ]o$/i;
@@ -115,35 +128,89 @@
         return 0;
     }
 
-    /* ---------- cuentas por pagar de la planilla del punto de equilibrio ----------
-       Cada fila de gasto con monto (alquiler, sueldos, servicios, préstamos…), en el orden de la planilla.
+    /* ---------- cuentas por pagar: todo lo que la planilla muestra como debido hasta hoy ----------
+       - Planilla con un mes (o una fecha) por columna (punto de equilibrio, cuotas del crowdfunding): cada número de un
+         mes que ya llegó (hasta el mes y el día de hoy) es una cuenta por pagar: «Alquiler · Octubre 2026».
+       - Planilla con una columna «Saldo» / «Pendiente» / «Por pagar» (crowdfunding): lo que queda por debitar.
+       - Planilla con una fecha por fila (cuotas): las cuotas con fecha hasta hoy que no digan «pagado».
+       - Si no hay fechas ni saldo: el monto de cada fila de gasto.
        No entran los totales ni los resultados (punto de equilibrio, margen, ventas, utilidad). */
     var NO_PAGO = /punto de equilibrio|equilibrio|margen|contribuci[oó]n|ventas|ingresos|utilidad|resultado|ganancia|p[eé]rdida|rentabilidad/i;
     var RESUMEN = /^\s*(total\s+)?(costos?|gastos?|egresos?)(\s+(fijos?|variables?|totales?|mensual(es)?))*\s*$/i;
-    function norm(s) { return String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
+    var MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+    function norm(s) { return String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
+    function pad(n) { return (n < 10 ? "0" : "") + n; }
+    /* Un encabezado o una celda que es un mes o una fecha → { y, m (1-12), d|null }. «Octubre», «oct-26», «Octubre 2026»,
+       «10/2026», «2026-10», «15/10/2026», «2026-10-15». Sin año: el año de hoy. */
+    function fechaDe(t, hoy) {
+        var x = norm(t), y = hoy.getFullYear(), r;
+        if (!x) return null;
+        if ((r = /^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?/.exec(x))) return ok(+r[1], +r[2], r[3] ? +r[3] : null);
+        if ((r = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/.exec(x))) return ok(anio(+r[3]), +r[2], +r[1]);
+        if ((r = /^(\d{1,2})[\/-](\d{4})$/.exec(x))) return ok(+r[2], +r[1], null);
+        var mm = -1;
+        MESES.forEach(function (n, i) { if (mm < 0 && (x.indexOf(n) === 0 || new RegExp("^" + n.slice(0, 3) + "(\\b|[^a-z]|$)").test(x) || (n === "septiembre" && /^set/.test(x)))) mm = i + 1; });
+        if (mm < 0) return null;
+        if (x.replace(/[^a-z]/g, "").length > MESES[mm - 1].length + 4) return null;   // «Marzo nuevo local» no es un mes
+        r = /(\d{4}|\d{2})\s*$/.exec(x);
+        return ok(r ? anio(+r[1]) : y, mm, null);
+        function anio(n) { return n < 100 ? 2000 + n : n; }
+        function ok(a, m, d) { return m >= 1 && m <= 12 && (!d || (d >= 1 && d <= 31)) ? { y: a, m: m, d: d } : null; }
+    }
+    function llego(f, hoy) {   // ¿ya llegó ese mes o esa fecha?
+        var h = hoy.getFullYear() * 100 + hoy.getMonth() + 1, v = f.y * 100 + f.m;
+        if (v !== h) return v < h;
+        return !f.d || f.d <= hoy.getDate();
+    }
+    function etiqueta(f) { return (f.d ? f.d + " " : "") + MESES[f.m - 1].charAt(0).toUpperCase() + MESES[f.m - 1].slice(1) + " " + f.y; }
+    function iso(f) { return f.y + "-" + pad(f.m) + "-" + pad(f.d || 1); }
+
     function pagos(h, hoja, opts) {
         if (!h || !h.cab || !h.filas.length) return [];
-        var cab = h.cab, c = fija(cab), m = -1, g = -1;
+        opts = opts || {};
+        var hoy = opts.hoy || new Date(), cab = h.cab, c = fija(cab), g = -1, out = [], vistos = {}, grupo = "";
         cab.forEach(function (t, j) { if (g < 0 && j !== c && /categor|rubro|grupo|tipo|clasif/i.test(t) && !h.num[j]) g = j; });
-        var cand = cab.map(function (_, j) { return j; }).filter(function (j) { return j !== c && h.num[j] && !/tasa|%|fecha|d[ií]a|n[°ºo]\.?$|^#$|cantidad/i.test(cab[j]); });
-        /* Planilla con un mes por columna: se toma el mes actual (si no está, el primero). */
-        var MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-        var esMes = function (t) { return MESES.some(function (x) { return norm(t).indexOf(x) >= 0 || norm(t).indexOf(x.slice(0, 3) + " ") === 0 || norm(t) === x.slice(0, 3); }); };
-        var mesHoy = MESES[(opts && opts.mes != null ? opts.mes : new Date().getMonth())];
-        var deMes = cand.filter(function (j) { return esMes(cab[j]); });
-        if (deMes.length) { deMes.forEach(function (j) { if (m < 0 && (norm(cab[j]).indexOf(mesHoy) >= 0 || norm(cab[j]).slice(0, 3) === mesHoy.slice(0, 3))) m = j; }); if (m < 0) m = deMes[0]; }
-        cand.forEach(function (j) { if (m < 0 && /monto|importe|total|mensual|costo|valor|pagar|saldo|cuota|bs|usd|gs|\$/i.test(cab[j])) m = j; });
-        if (m < 0) m = cand[0] == null ? -1 : cand[0];
-        if (m < 0) return [];
-        var out = [], grupo = "", vistos = {};
-        h.filas.forEach(function (f) {
-            var t = (f[c] || "").trim(), x = numero(f[m]);
-            var sinNumeros = !f.some(function (v, j) { return j !== c && numero(v); });
-            if (t && sinNumeros && !numero(t)) { grupo = t; return; }   // fila título de un grupo («Costos fijos»)
-            if (!t || !x || x.pct || x.n <= 0 || /^\s*(sub)?total/i.test(t) || NO_PAGO.test(t)) return;
-            var k = (hoja || "0") + "|" + norm(t); if (vistos[k]) k += "#" + (++vistos[k]); else vistos[k] = 1;
-            out.push({ k: k, concepto: t, grupo: g >= 0 && f[g] ? f[g] : grupo, monto: x.n, col: cab[m], resumen: RESUMEN.test(t) });
-        });
+        /* nombre de la fila: el detalle y, si es otra columna, también la primera (por ejemplo «Ana Pérez · Equipamiento») */
+        var nombre = function (f) { var a = (f[0] || "").trim(), b = (f[c] || "").trim(); return c > 0 && a && !numero(a) && a !== b ? a + (b ? " · " + b : "") : b || a; };
+        var noEs = function (t) { return !t || /^\s*(sub)?total/i.test(t) || NO_PAGO.test(t); };
+        function agregar(f, t, monto, col, fch) {
+            var k = (hoja || "0") + "|" + norm(t) + (fch ? "|" + iso(fch) : ""); if (vistos[k]) k += "#" + (++vistos[k]); else vistos[k] = 1;
+            out.push({ k: k, concepto: t, grupo: g >= 0 && f[g] ? f[g] : grupo, monto: Math.round(monto * 100) / 100, col: col, periodo: fch ? etiqueta(fch) : "", fecha: fch ? iso(fch) : "", resumen: RESUMEN.test(t) });
+        }
+        var esGrupo = function (f) { var t = (f[c] || f[0] || "").trim(); return t && !f.some(function (v, j) { return j !== c && j !== 0 && numero(v); }) && !numero(t); };
+
+        /* A) un mes o una fecha por columna */
+        var cols = cab.map(function (t, j) { return { j: j, f: j === c ? null : fechaDe(t, hoy) }; }).filter(function (x) { return x.f; });
+        if (cols.length) {
+            h.filas.forEach(function (f) {
+                if (esGrupo(f)) { grupo = (f[c] || f[0]).trim(); return; }
+                var t = nombre(f); if (noEs(t) || noEs(f[0] || "")) return;
+                cols.forEach(function (x) { var v = numero(f[x.j]); if (v && !v.pct && v.n > 0 && llego(x.f, hoy)) agregar(f, t, v.n, cab[x.j], x.f); });
+            });
+        } else {
+            var cand = cab.map(function (_, j) { return j; }).filter(function (j) { return j !== c && h.num[j] && !/tasa|%|d[ií]as|cantidad/i.test(cab[j]); });
+            var saldo = cand.filter(function (j) { return /saldo|pendiente|por pagar|por debitar|adeudado|deuda/i.test(cab[j]); })[0];
+            var fcol = -1; cab.forEach(function (t, j) { if (fcol < 0 && /fecha|vence|vencimiento|pago|d[ií]a de/i.test(t) && h.filas.some(function (f) { return fechaDe(f[j], hoy); })) fcol = j; });
+            var est = -1; cab.forEach(function (t, j) { if (est < 0 && /estado|pagad|situaci/i.test(t)) est = j; });
+            var m = -1;
+            cand.forEach(function (j) { if (m < 0 && /cuota|monto|importe|total|mensual|costo|valor|pagar|bs|usd|gs|\$/i.test(cab[j])) m = j; });
+            if (m < 0 && cand.length) m = cand[0];
+            h.filas.forEach(function (f) {
+                if (esGrupo(f)) { grupo = (f[c] || f[0]).trim(); return; }
+                var t = nombre(f); if (noEs(t)) return;
+                if (saldo != null) {   // B) lo que queda por debitar
+                    var s = numero(f[saldo]); if (s && !s.pct && s.n > 0) agregar(f, t, s.n, cab[saldo], null); return;
+                }
+                if (m < 0) return;
+                var v = numero(f[m]); if (!v || v.pct || v.n <= 0) return;
+                if (fcol >= 0) {   // C) una fecha por fila: solo hasta hoy y sin «pagado»
+                    var fe = fechaDe(f[fcol], hoy);
+                    if (!fe || !llego(fe, hoy) || (est >= 0 && /pagad|cancelad|abonad|debitad/i.test(f[est] || ""))) return;
+                    agregar(f, t, v.n, cab[m], fe); return;
+                }
+                agregar(f, t, v.n, cab[m], null);   // D) el monto de la fila
+            });
+        }
         /* Si hay filas de detalle, las de resumen («Costos fijos 45.000») sobran: ya están sumadas en el detalle. */
         if (out.some(function (p) { return !p.resumen; })) out = out.filter(function (p) { return !p.resumen; });
         return out.map(function (p) { delete p.resumen; return p; });
@@ -157,6 +224,6 @@
         return (neg ? "−" : "") + t + (pct ? " %" : "");
     }
 
-    var API = { idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm };
+    var API = { idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PUNTOS = API;
 })(this);

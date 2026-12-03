@@ -91,7 +91,7 @@
             }));
         }));
         var hayTot = h.totales.some(function (x) { return x != null; }) && !h.filas.some(function (f) { return /^\s*total/i.test(f[0] || ""); });
-        if (hayTot) tb.appendChild(el("tr", { class: "is-total" }, orden.map(function (j, pos) { return el("td", { class: cls(j, pos), text: pos === 0 ? "Total" : h.totales[j] != null ? P.fmt(h.totales[j]) : "" }); })));
+        if (hayTot) tb.appendChild(el("tr", { class: "is-total" }, orden.map(function (j, pos) { return el("td", { class: cls(j, pos), text: pos === 0 ? "Total" : h.totales[j] != null ? (h.prom && h.prom[j] ? P.fmt(h.totales[j], true) + " promedio" : P.fmt(h.totales[j])) : "" }); })));
         var t = el("table", { class: "pe-tabla" }, [thead, tb]);
         if (nFijas > 1) requestAnimationFrame(function () {   // la segunda columna fija empieza donde termina la primera
             var c = t.querySelector("th.is-fija0"); if (!c) return; var w = c.getBoundingClientRect().width;
@@ -126,7 +126,7 @@
         var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
         var c = el("section", { class: "op-card" }); w.appendChild(c);
         window.PE_PAGAR_LINK = false;
-        PE_PAGAR.montar(c, { titulo: "h2", hojas: function () { return S.hojas.equilibrio; }, sinEnlace: function () { return !enlacesDe(ARCH[0]).length; } });
+        PE_PAGAR.montar(c, { titulo: "h2", hojas: function () { return S.hojas.equilibrio || S.hojas.crowdfunding ? { equilibrio: S.hojas.equilibrio || [], crowdfunding: S.hojas.crowdfunding || [] } : null; }, sinEnlace: function () { return !enlacesDe(ARCH[0]).length && !enlacesDe(ARCH[1]).length; } });
         if (!PY && S.cxp && S.cxp.n) w.appendChild(vistaCxp(false));
         return w;
     }
