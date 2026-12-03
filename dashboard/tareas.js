@@ -163,7 +163,10 @@
         /* Comentarios y decisiones */
         var notas = t.notas || [];
         box.appendChild(el("div", { class: "tk-notas" }, [el("b", { text: "Comentarios y decisiones" })].concat(notas.length ? notas.map(function (n) {
-            return el("div", { class: "tk-nota" + (n.direccion ? " is-dir" : "") }, [el("span", { text: (n.quien || "") + (n.direccion ? " · Dirección" : "") + " · " + cuando(n.fecha) }), el("p", { text: n.texto })]);
+            var caja = el("div", { class: "tk-nota" + (n.direccion ? " is-dir" : "") }, [el("span", { text: (n.quien || "") + (n.direccion ? " · Dirección" : "") + " · " + cuando(n.fecha) + (n.editado ? " · editado " + cuando(n.editado) : "") }), el("p", { text: n.texto })]);
+            /* Editar: quien lo escribió, o Dirección. */
+            if (n.uid === T.uid || T.esDir) caja.appendChild(el("button", { type: "button", class: "op-link tk-ed", text: "Editar", "aria-label": "Editar comentario", onclick: function () { editarNota(t, n, caja); } }));
+            return caja;
         }) : [el("p", { class: "op-vacio", text: "Todavía sin comentarios." })])));
         var nueva = el("textarea", { rows: "2", maxlength: "1000", placeholder: T.esDir ? "Tu comentario o decisión (ej.: aprobado, comprar la de Bs 1.200)" : "Avance o comentario" });
         box.appendChild(nueva);
@@ -183,6 +186,31 @@
 
     /* ---------- escritura ---------- */
     function sello() { return { fecha_edicion: new Date().toISOString(), editado_por: T.uid }; }
+    /* Cambia el texto de un comentario. Se relee la tarea para no pisar comentarios que otro haya agregado recién. */
+    function editarNota(t, n, caja) {
+        var area = el("textarea", { rows: "3", maxlength: "1000", "aria-label": "Comentario" }); area.value = n.texto || "";
+        caja.textContent = "";
+        caja.appendChild(area);
+        caja.appendChild(el("div", { class: "op-acc" }, [
+            el("button", { type: "button", class: "op-btn", text: "Guardar", onclick: function (ev) {
+                var txt = area.value.trim(); if (!txt) { msg("El comentario no puede quedar vacío.", "warn"); return; }
+                ev.target.disabled = true;
+                var ref = col().doc(t.key);
+                firebase.firestore().runTransaction(function (tx) {
+                    return tx.get(ref).then(function (d) {
+                        var hay = false, l = ((d.exists && d.data().notas) || []).map(function (x) {
+                            if (!hay && x.fecha === n.fecha && (x.uid || "") === (n.uid || "") && x.texto === n.texto) { hay = true; return Object.assign({}, x, { texto: txt.slice(0, 1000), editado: new Date().toISOString(), editado_por: T.nombre }); }
+                            return x;
+                        });
+                        if (!hay) throw new Error("El comentario cambió mientras lo editabas. Volvé a abrir la tarea.");
+                        tx.update(ref, Object.assign({ notas: l }, sello()));
+                    });
+                }).then(function () { msg("Comentario editado.", "ok"); return cargar(); }, function (e) { msg("No se pudo guardar: " + errTxt(e), "bad"); pintar(); });
+            } }),
+            el("button", { type: "button", class: "op-link", text: "Cancelar", onclick: function () { pintar(); } })
+        ]));
+        area.focus();
+    }
     function guardarCampos(t, cambios, aviso) {
         return col().doc(t.key).update(Object.assign({}, cambios, sello())).then(function () { if (aviso) msg(aviso, "ok"); return cargar(); }, function (e) { msg("No se pudo guardar: " + errTxt(e), "bad"); pintar(); });
     }
