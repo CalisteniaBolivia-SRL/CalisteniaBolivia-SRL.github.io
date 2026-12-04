@@ -213,4 +213,4 @@ exports.snacksSync = onRequest({ region: "southamerica-east1", cors: ORIGENES, m
     try { res.json(await sincronizar(pais)); }
     catch (e) { console.error("snacksSync", e); res.status(500).json({ error: "No se pudo poner al día." }); }
 });
-exports._internos = { sincronizar, rapida, procesarMes, mesSiguiente, mesAnterior, finDeMes };
+exports._internos = { sincronizar, rapida, procesarMes, mesSiguiente, mesAnterior, finDeMes, conectarERP, lineas, valores, PAISES };
