@@ -45,6 +45,28 @@
   .as-grande-in b { font-size: 18px; } .as-grande-in small { color: #A4A8AF; font-size: 13px; }
   .as-cerrar { align-self: flex-end; }
   @media (max-width: 420px) { .as-grilla { grid-template-columns: repeat(2, 1fr); } }
+  .as-sucs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+  .as-suc { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; font: inherit; color: #FFFFFF; background: #101113; border: 1px solid #25272B; padding: 12px; cursor: pointer; min-height: 120px; }
+  .as-suc:hover, .as-suc:focus-visible { border-color: #E30613; outline: none; }
+  .as-suc b { font-size: 15px; } .as-suc-n { font-size: 30px; font-weight: 700; line-height: 1.1; margin-top: 4px; }
+  .as-suc small { font-size: 11px; color: #8D9299; }
+  .as-suc-ahora { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #A4A8AF; margin: 6px 0 2px; }
+  .as-suc-ahora i { width: 8px; height: 8px; background: #3A3E44; display: inline-block; }
+  .as-suc.is-viva .as-suc-ahora { color: #FFFFFF; } .as-suc.is-viva .as-suc-ahora i { background: #E30613; }
+  .as-volver { margin-bottom: 8px; }
+  .as-tit { margin: 4px 0 10px; font-size: 20px; letter-spacing: .04em; text-transform: uppercase; }
+  .as-horas { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+  .as-hora { display: grid; grid-template-columns: 110px 1fr 90px; align-items: center; gap: 10px; font: inherit; color: #D6D8DC; background: #101113; border: 1px solid #25272B; padding: 9px 12px; cursor: pointer; text-align: left; }
+  .as-hora b { font-size: 14px; color: #FFFFFF; } .as-cant { font-size: 13px; text-align: right; }
+  .as-barra { height: 8px; background: #17181B; } .as-barra i { display: block; height: 100%; background: #6F747B; }
+  .as-hora.is-on { border-color: #FFFFFF; background: #17181B; }
+  .as-hora.is-actual { border-color: #E30613; box-shadow: inset 4px 0 0 #E30613; background: #1A1112; grid-template-columns: 110px 1fr 90px; }
+  .as-hora.is-actual .as-barra i { background: #E30613; }
+  .as-vivo { grid-column: 1 / -1; order: -1; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #E30613; }
+  .as-det { border-top: 1px solid #25272B; padding-top: 12px; }
+  .as-det-tit { margin: 0 0 10px; font-size: 15px; } .as-det-tit small { color: #8D9299; font-weight: 400; }
+  .as-det-tit.is-actual { color: #FFFFFF; border-left: 4px solid #E30613; padding-left: 8px; }
+  @media (max-width: 480px) { .as-hora { grid-template-columns: 92px 1fr 74px; gap: 8px; } .as-sucs { grid-template-columns: repeat(2, 1fr); } }
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
 </head>
@@ -55,30 +77,20 @@
     <div>
       <span class="op-eyebrow" id="as-eyebrow">Calistenia Company · Bolivia · Supervisores</span>
       <h1 class="op-titulo">Quién entrena</h1>
-      <p class="op-muted">Al llegar a una sucursal, mirá quiénes entraron con su nombre y su foto, y fijate que sean los alumnos que están en clase.</p>
+      <p class="op-muted">Todas las sucursales en vivo. Tocá una para ver sus horas: la hora actual está marcada en rojo. Tocá la hora y salen los alumnos con nombre y foto, para verificar que son los que están pasando la clase. Se actualiza solo cada 8 segundos.</p>
     </div>
   </header>
   <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
   <div id="as-vista"></div>
 </main>
-<script src="alumnos-sede.js?v=2"></script>
+<script src="alumnos-sede.js?v=3"></script>
 <script>
 (function () {
     var PY = window.CM_PAIS === "paraguay", $ = function (id) { return document.getElementById(id); };
     if (PY) $("as-eyebrow").textContent = "Calistenia Company · Paraguay · Supervisores";
     var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
     $("cm-salir").onclick = function () { if (window.CM) CM.cerrarSesion(); try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
-    var v = $("as-vista"), ini = (/[?&]suc=([^&#]+)/.exec(location.search) || [])[1];
-    if (!ini) try { ini = localStorage.getItem("as_suc") || ""; } catch (e) {}
-    function poner(sucs) { v.textContent = ""; v.appendChild(ALUMNOS_SEDE.vista({ sucursales: sucs, inicial: ini ? decodeURIComponent(ini) : "", pais: PY ? "paraguay" : "bolivia" })); }
-    if (PY || !window.CM || !CM.llamar) { poner([]); return; }
-    $("op-estado").textContent = "Cargando sucursales…";
-    CM.llamar("listar_sucursales", {}).then(function (r) {
-        if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } }
-        var l = ((r && (r.result || r.filas)) || []).filter(function (s) { return !s.tipo_tienda && s.estado_app !== 0 && !/oficina/i.test(s.descripcion || ""); })
-            .map(function (s) { return { key: s.key, nombre: String(s.descripcion || "").trim() }; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
-        $("op-estado").textContent = ""; poner(l);
-    }, function (e) { $("op-estado").textContent = "No se pudieron leer las sucursales: " + ((e && e.message) || e); });
+    ALUMNOS_SEDE.montar($("as-vista"), { pais: PY ? "paraguay" : "bolivia" });
 })();
 </script>
 </body>
