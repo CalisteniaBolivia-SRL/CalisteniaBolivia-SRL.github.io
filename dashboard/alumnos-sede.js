@@ -116,12 +116,12 @@
             });
         }
         function ciclo() { timer = setTimeout(function () { if (!w.isConnected) return; if (document.hidden) return ciclo(); cargar(false).then(ciclo, ciclo); }, CADA); }
-        sel.onchange = function () { estado.suc = sel.value; estado.lista = null; cargar(true); };
+        sel.onchange = function () { estado.suc = sel.value; try { localStorage.setItem("as_suc", sel.value); } catch (e) {} estado.lista = null; cargar(true); };
         ran.onchange = function () { estado.rango = ran.value; try { localStorage.setItem("as_rango", ran.value); } catch (e) {} estado.lista = null; cargar(true); };
         bus.oninput = function () { estado.filtro = bus.value.trim(); if (estado.lista) dibujar(); };
         setTimeout(function () { cargar(true).then(ciclo, ciclo); }, 0);
         return w;
     }
 
-    window.ALUMNOS_SEDE = { vista: vista, entradas: entradas, FOTO: FOTO, version: 1 };
+    window.ALUMNOS_SEDE = { vista: vista, entradas: entradas, FOTO: FOTO, version: 2 };
 })();
