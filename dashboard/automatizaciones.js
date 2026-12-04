@@ -45,11 +45,14 @@
     ];
 
     /* ---------- conexión del servidor con Calistenia (Bolivia, una sola vez, Dirección) ---------- */
-    var REDIRECT = location.origin + location.pathname;
+    /* Calistenia solo acepta volver a una dirección local: el navegador termina en 127.0.0.1 («no se puede acceder»)
+       y el director pega esa dirección acá. Nada corre en su computadora. */
+    var REDIRECT = window.CM_AUTO_VUELTA || "http://127.0.0.1:8765/centro-de-mando";
     function azar(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return b64(a); }
     function b64(bytes) { var s = ""; for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
     function form(o) { return Object.keys(o).map(function (k) { return encodeURIComponent(k) + "=" + encodeURIComponent(o[k]); }).join("&"); }
     function conectar() {
+        var ventana = null; try { ventana = window.open("about:blank", "_blank"); } catch (e) {}
         var cli = null; try { cli = JSON.parse(localStorage.getItem("auto_cliente") || "null"); } catch (e) {}
         var reg = cli && cli.redirect === REDIRECT ? Promise.resolve(cli.id) : fetch(CAL + "/mcp/register", { method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ client_name: "Centro de mando · automatizaciones", redirect_uris: [REDIRECT], token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], scope: SCOPES }) })
@@ -59,9 +62,29 @@
             var v = azar(48), st = azar(24);
             return crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)).then(function (h) {
                 localStorage.setItem("auto_pkce", JSON.stringify({ v: v, st: st, id: id }));
-                location.href = CAL + "/mcp/authorize?" + form({ response_type: "code", client_id: id, redirect_uri: REDIRECT, scope: SCOPES, state: st, code_challenge: b64(new Uint8Array(h)), code_challenge_method: "S256", resource: "https://calistenia.servisofts.com/mcp" });
+                var u = CAL + "/mcp/authorize?" + form({ response_type: "code", client_id: id, redirect_uri: REDIRECT, scope: SCOPES, state: st, code_challenge: b64(new Uint8Array(h)), code_challenge_method: "S256", resource: "https://calistenia.servisofts.com/mcp" });
+                if (ventana && !ventana.closed) ventana.location.href = u; else location.href = u;
+                pintar();
+                msg("Se abrió Calistenia en otra pestaña. Entrá, autorizá y después pegá abajo la dirección donde terminó.", "warn");
             });
-        }).catch(function (e) { msg(e.message, "bad"); });
+        }).catch(function (e) { if (ventana && !ventana.closed) ventana.close(); msg(e.message, "bad"); });
+    }
+    /* Lo que el director pega: la dirección completa de la pestaña donde terminó Calistenia (o solo el código). */
+    function pegado(texto) {
+        texto = String(texto || "").trim();
+        var q = null;
+        try { q = new URL(texto).searchParams; } catch (e) { q = new URLSearchParams(texto.indexOf("?") >= 0 ? texto.slice(texto.indexOf("?") + 1) : texto.indexOf("=") >= 0 ? texto : "code=" + texto); }
+        return terminar(q, true);
+    }
+    function cajaPegar() {
+        var p = null; try { p = JSON.parse(localStorage.getItem("auto_pkce") || "null"); } catch (e) {}
+        if (!p) return null;
+        var inp = el("input", { type: "text", placeholder: "http://127.0.0.1:8765/centro-de-mando?code=…", "aria-label": "Dirección donde terminó Calistenia" });
+        inp.style.cssText = "flex:1;min-width:220px;font:inherit;font-size:13px;padding:6px 8px;background:#0D0E10;color:#FFFFFF;border:1px solid #3A3E44;border-radius:0";
+        var b = el("button", { type: "button", class: "op-btn is-rojo", text: "Terminar conexión", onclick: function () { if (!inp.value.trim()) { inp.focus(); return; } b.disabled = true; pegado(inp.value).then(cargar); } });
+        return el("div", {}, [
+            el("p", { class: "op-muted", text: "Paso final: después de autorizar, la pestaña de Calistenia muestra «No se puede acceder a este sitio» (127.0.0.1). Es normal. Copiá la dirección completa de esa pestaña (la barra de arriba) y pegala acá." }),
+            el("div", { class: "op-acc" }, [inp, b])]);
     }
     function llamar(cuerpo) {
         var u = firebase.auth().currentUser; if (!u) return Promise.reject(new Error("Tu sesión venció: volvé a entrar."));
@@ -71,10 +94,14 @@
     function vuelta() {
         var q = new URLSearchParams(location.search);
         if (!q.get("code") && !q.get("error")) return Promise.resolve();
-        var p = null; try { p = JSON.parse(localStorage.getItem("auto_pkce") || "null"); } catch (e) {}
         history.replaceState(null, "", location.pathname + (PY ? "?pais=paraguay" : ""));
+        return terminar(q, false);
+    }
+    function terminar(q, pegada) {
+        var p = null; try { p = JSON.parse(localStorage.getItem("auto_pkce") || "null"); } catch (e) {}
+        if ((!q.get("code") || /\s/.test(q.get("code"))) && !q.get("error")) { msg("En lo que pegaste no está el código de Calistenia. Copiá la dirección completa de la pestaña.", "bad"); return Promise.resolve(); }
         if (q.get("error")) { msg("Calistenia no autorizó: " + (q.get("error_description") || q.get("error")), "bad"); return Promise.resolve(); }
-        if (!p || p.st !== q.get("state")) { msg("La respuesta de Calistenia no coincide. Probá de nuevo.", "bad"); return Promise.resolve(); }
+        if (!p || (q.get("state") ? p.st !== q.get("state") : !pegada)) { msg("La respuesta de Calistenia no coincide. Probá de nuevo.", "bad"); return Promise.resolve(); }
         msg("Conectando el servidor con Calistenia…");
         return llamar({ pais: "bolivia", accion: "conectar", code: q.get("code"), verifier: p.v, client_id: p.id, redirect_uri: REDIRECT })
             .then(function () { localStorage.removeItem("auto_pkce"); msg("Listo: el servidor quedó conectado con Calistenia. Las automatizaciones ya corren solas.", "ok"); }, function (e) { msg(e.message, "bad"); });
@@ -120,6 +147,7 @@
                 el("span", { class: "op-muted", text: cx.conectado ? "Desde " + cuando(cx.fecha) + (cx.por ? " · " + cx.por : "") : (cx.caida ? "Se cortó el " + cuando(cx.caida) + ". " : "") + "Sin esta conexión, en Bolivia las automatizaciones no pueden leer los datos." })]);
             if (dir) linea.appendChild(el("button", { type: "button", class: "op-btn" + (cx.conectado ? "" : " is-rojo"), text: cx.conectado ? "Volver a conectar" : "Conectar con Calistenia", onclick: conectar }));
             s.appendChild(linea);
+            var cp = dir && cajaPegar(); if (cp) s.appendChild(cp);
         }
         var pausa = S.cfg.pausa || {}, t = el("table", { class: "op-tabla" }, [el("thead", {}, [el("tr", {}, [el("th", { text: "Automatización" }), el("th", { text: "Cuándo" }), el("th", { text: "Última vez" }), el("th", { text: "" })])])]), tb = el("tbody");
         TAREAS.forEach(function (x) {

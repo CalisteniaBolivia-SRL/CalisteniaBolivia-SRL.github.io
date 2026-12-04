@@ -26,6 +26,8 @@ const SNK = require("./snacks-sync")._internos;
 
 const REGION = "southamerica-east1";
 const ORIGENES = ["https://calisteniabolivia-srl.github.io"].concat(process.env.ORIGEN_EXTRA ? [process.env.ORIGEN_EXTRA] : []);
+/* Calistenia solo acepta direcciones de vuelta locales (127.0.0.1): el navegador cae ahí y el director pega la dirección en el tablero. */
+const VUELTAS = ORIGENES.concat(["http://127.0.0.1:8765"]);
 const CAL = process.env.CAL_MCP_BASE || "https://calistenia.servisofts.com";   // en pruebas: un MCP simulado
 const MCP = "https://calistenia.servisofts.com/mcp", MCP_URL = CAL + "/mcp", TOKEN_URL = CAL + "/mcp/token";
 const KEY_PY = "3433c7d4-a626-44de-b825-f924334e679c";
@@ -419,7 +421,7 @@ async function atender(b, t) {
     const pais = b.pais === "paraguay" ? "paraguay" : "bolivia";
     if (b.accion === "conectar") {
         if (!/^[\w.~-]{8,2048}$/.test(String(b.code || "")) || !/^[\w.~-]{43,128}$/.test(String(b.verifier || "")) || !/^[\w.:-]{4,200}$/.test(String(b.client_id || ""))) return { status: 400, cuerpo: { error: "Faltan datos de la conexión." } };
-        if (ORIGENES.every((o) => String(b.redirect_uri || "").indexOf(o + "/") !== 0)) return { status: 400, cuerpo: { error: "Dirección de vuelta no válida." } };
+        if (VUELTAS.every((o) => String(b.redirect_uri || "").indexOf(o + "/") !== 0)) return { status: 400, cuerpo: { error: "Dirección de vuelta no válida." } };
         const r = await fetch(TOKEN_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: formulario({ grant_type: "authorization_code", code: b.code, redirect_uri: b.redirect_uri, client_id: b.client_id, code_verifier: b.verifier, resource: MCP }) });
         if (!r.ok) return { status: 400, cuerpo: { error: "Calistenia no aceptó la conexión (" + r.status + "). Probá de nuevo." } };
         const d = await r.json();

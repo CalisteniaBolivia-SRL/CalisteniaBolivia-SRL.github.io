@@ -7,7 +7,7 @@ Hecho, en los dos países: alertas de caja y molinete (cada 15 min), renovacione
 cola de las ATC (07:30), caja contra banco por sucursal como tareas (07:30), cierre del día (22:30) y entrenador del mes
 (día 1, con la propuesta dentro de Plan de clases). Nada sale a un cliente sin el «sí» de Dirección o la Jefa de ATC.
 Falta:
-1. **Conectar el servidor con Calistenia** (Dirección, una vez): Automatizaciones → «Conectar con Calistenia». Sin eso, en Bolivia no corren.
+1. **Conectar el servidor con Calistenia** (Dirección, una vez): Automatizaciones → «Conectar con Calistenia», autorizar y pegar la dirección donde termina la pestaña (Calistenia solo acepta volver a 127.0.0.1). Sin eso, en Bolivia no corren.
 2. **ManyChat**: con la clave y los flujos cargados en Redes, las renovaciones se aprueban todas juntas. Mientras, botón WhatsApp uno por uno.
    Si se activa además el «recordatorio automático» de Redes, un cliente podría recibir los dos mensajes: usar uno solo.
 3. **Canal de alertas**: hoy se ven en la pantalla. Cuando ManyChat esté conectado, mandar las alertas y el cierre por WhatsApp al director.
