@@ -14,6 +14,16 @@ service cloud.firestore {
     function soloCampos(campos) { return request.resource.data.keys().hasOnly(campos); }
     function texto(c, max) { return !(c in request.resource.data) || request.resource.data[c] == null || (request.resource.data[c] is string && request.resource.data[c].size() <= max); }
 
+    // ---------- Capital Corp · Vista general (holding.html): solo Dirección General (su usuario del ERP) ----------
+    function dueno() { return sesion() && yo() in ['8f44fa04-0d56-453d-98a9-7af3fc13862d']; }
+    match /hold_cfg/{d} {
+      allow read: if dueno();
+      allow write: if dueno() && d == 'general' && soloCampos(['cambio', 'actualizado', 'por'])
+        && request.resource.data.cambio is map && request.resource.data.cambio.keys().hasOnly(['BOB', 'PYG'])
+        && request.resource.data.cambio.BOB is number && request.resource.data.cambio.BOB > 0
+        && request.resource.data.cambio.PYG is number && request.resource.data.cambio.PYG > 0 && texto('por', 120);
+    }
+
     // ---------- Automatizaciones (functions/auto.js): las escribe el servidor; acá se ven, se aprueban y se resuelven ----------
     // srv_mcp guarda la conexión del servidor con Calistenia: nadie la lee ni la escribe desde el navegador.
     match /srv_mcp/{d} { allow read, write: if false; }
@@ -52,8 +62,8 @@ service cloud.firestore {
     // ---------- Snacks: ventas del ERP por mes, las escribe solo el servidor (snacksSync) ----------
     function veSnacks() { return permiso('jefe_atc') || permiso('administracion') || permiso('direccion') || permiso('muro') || permiso('accionistas') || permiso('contabilidad') || permiso('marketing'); }
     function veSnacksPY() { return permisoPY('jefe_atc') || permisoPY('administracion') || permisoPY('direccion') || permisoPY('muro') || permisoPY('accionistas'); }
-    match /snk_bo/{mes} { allow read: if veSnacks(); allow write: if false; }
-    match /snk_py/{mes} { allow read: if veSnacksPY(); allow write: if false; }
+    match /snk_bo/{mes} { allow read: if veSnacks() || dueno(); allow write: if false; }
+    match /snk_py/{mes} { allow read: if veSnacksPY() || dueno(); allow write: if false; }
     match /snk_estado/{pais} { allow read: if veSnacks() || veSnacksPY(); allow write: if false; }
 
     // ---------- Snacks de Bolivia por mes (bo-snacks.js): total de snacks y alquileres del ERP de cada mes cerrado ----------

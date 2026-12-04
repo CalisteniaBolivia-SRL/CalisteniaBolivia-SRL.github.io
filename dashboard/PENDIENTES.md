@@ -119,3 +119,8 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 ## Un solo ingreso (en curso)
 - Hoy el MCP de Calistenia (`calistenia.servisofts.com/mcp/authorize`) pide usuario y contraseña después del portal. Es de Servisofts (pedido 2 en `docs/pedidos-servisofts.md`).
 - Alternativa propia: un puente en Firebase que lea el MCP con un usuario de Calistenia solo lectura, guardado como secreto, y entregue a cada persona solo lo de sus permisos. Así nadie vuelve a ingresar. Necesita que Dirección cree ese usuario y lo autorice una vez.
+
+## Capital Corp · Vista general (holding.html)
+- Hecho: grupo en USD + una fila por empresa (Calistenia Bolivia, Calistenia Paraguay, S&P), solo para Dirección General (usuario del ERP), tipo de cambio editable (hold_cfg/general).
+- Falta: S&P todavía no tiene ventas ni cajas en el ERP (la fila lo avisa). Otras empresas de Capital Corp que no están en el ERP: decir cuáles y de dónde salen sus números.
+- Tipo de cambio inicial: Bs 6,96 y Gs 7.800 por USD; revisarlo en la página.

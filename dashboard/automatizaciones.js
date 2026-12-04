@@ -45,7 +45,9 @@
     ];
 
     /* ---------- conexión del servidor con Calistenia (Bolivia, una sola vez, Dirección) ---------- */
-    var REDIRECT = location.origin + location.pathname;
+    /* Calistenia solo acepta volver a la portada del centro de mando (/dashboard/). La portada ve el «auto~» del
+       state y reenvía la respuesta a esta página (index.html, primer script). En pruebas se cambia con CM_AUTO_VUELTA. */
+    var REDIRECT = window.CM_AUTO_VUELTA || location.origin + "/dashboard/";
     function azar(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return b64(a); }
     function b64(bytes) { var s = ""; for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
     function form(o) { return Object.keys(o).map(function (k) { return encodeURIComponent(k) + "=" + encodeURIComponent(o[k]); }).join("&"); }
@@ -56,7 +58,7 @@
             .then(function (r) { if (!r.ok) throw new Error("Calistenia no registró la conexión (" + r.status + ")."); return r.json(); })
             .then(function (d) { localStorage.setItem("auto_cliente", JSON.stringify({ id: d.client_id, redirect: REDIRECT })); return d.client_id; });
         return reg.then(function (id) {
-            var v = azar(48), st = azar(24);
+            var v = azar(48), st = "auto~" + azar(24);
             return crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)).then(function (h) {
                 localStorage.setItem("auto_pkce", JSON.stringify({ v: v, st: st, id: id }));
                 location.href = CAL + "/mcp/authorize?" + form({ response_type: "code", client_id: id, redirect_uri: REDIRECT, scope: SCOPES, state: st, code_challenge: b64(new Uint8Array(h)), code_challenge_method: "S256", resource: "https://calistenia.servisofts.com/mcp" });
