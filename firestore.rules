@@ -14,6 +14,41 @@ service cloud.firestore {
     function soloCampos(campos) { return request.resource.data.keys().hasOnly(campos); }
     function texto(c, max) { return !(c in request.resource.data) || request.resource.data[c] == null || (request.resource.data[c] is string && request.resource.data[c].size() <= max); }
 
+    // ---------- Automatizaciones (functions/auto.js): las escribe el servidor; acá se ven, se aprueban y se resuelven ----------
+    // srv_mcp guarda la conexión del servidor con Calistenia: nadie la lee ni la escribe desde el navegador.
+    match /srv_mcp/{d} { allow read, write: if false; }
+    function veAuto(p) { return (p == 'bolivia' && (permiso('direccion') || permiso('administracion') || permiso('jefe_atc') || permiso('contabilidad') || permiso('supervision')))
+      || (p == 'paraguay' && (permisoPY('direccion') || permisoPY('administracion') || permisoPY('jefe_atc') || permisoPY('contabilidad') || permisoPY('supervision') || permiso('direccion'))); }
+    function dirAuto(p) { return (p == 'bolivia' && permiso('direccion')) || (p == 'paraguay' && (permisoPY('direccion') || permiso('direccion'))); }
+    function renovAuto(p) { return (p == 'bolivia' && (permiso('jefe_atc') || permiso('direccion') || permiso('administracion')))
+      || (p == 'paraguay' && (permisoPY('jefe_atc') || permisoPY('direccion') || permisoPY('administracion') || permiso('direccion'))); }
+    function bancoAuto(p) { return (p == 'bolivia' && (permiso('contabilidad') || permiso('administracion') || permiso('direccion')))
+      || (p == 'paraguay' && (permisoPY('contabilidad') || permisoPY('administracion') || permisoPY('direccion') || permiso('direccion'))); }
+    function entrenAuto(p) { return (p == 'bolivia' && (permiso('direccion') || permiso('supervision') || permiso('rrhh') || permiso('administracion')))
+      || (p == 'paraguay' && (permisoPY('direccion') || permisoPY('supervision') || permisoPY('rrhh') || permisoPY('administracion') || permiso('direccion'))); }
+    function cierreAuto(p) { return (p == 'bolivia' && (permiso('direccion') || permiso('administracion') || permiso('contabilidad')))
+      || (p == 'paraguay' && (permisoPY('direccion') || permisoPY('administracion') || permisoPY('contabilidad') || permiso('direccion'))); }
+    function cambiaSolo(c) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(c); }
+    function renovCambio() { return cambiaSolo(['estado', 'canal', 'enviado_por', 'fecha_envio']) && request.resource.data.enviado_por == yo()
+      && request.resource.data.estado in ['enviado', 'descartado'] && resource.data.estado == 'pendiente'; }
+    function tareaCambio() { return cambiaSolo(['estado', 'nota', 'hecho_por', 'fecha_hecho']) && request.resource.data.hecho_por == yo()
+      && request.resource.data.estado == 'hecha' && texto('nota', 300); }
+    match /auto_estado/{pais} { allow read: if veAuto(pais); allow write: if false; }
+    match /auto_cfg/{pais} {
+      allow read: if veAuto(pais);
+      allow write: if dirAuto(pais) && soloCampos(['pausa', 'por', 'fecha', 'abre', 'cierra', 'caja_horas', 'caja_cierre', 'molinete_desde', 'molinete_hasta', 'renov_desde', 'renov_hasta', 'vencidos_dias', 'cola_por_sucursal', 'tolerancia_bs', 'tolerancia_pct']);
+    }
+    match /auto_alerta/{id} { allow read: if veAuto('bolivia'); allow write: if false; }
+    match /py_auto_alerta/{id} { allow read: if veAuto('paraguay'); allow write: if false; }
+    match /auto_cierre/{id} { allow read: if cierreAuto('bolivia'); allow write: if false; }
+    match /py_auto_cierre/{id} { allow read: if cierreAuto('paraguay'); allow write: if false; }
+    match /auto_renov/{id} { allow read: if renovAuto('bolivia'); allow update: if renovAuto('bolivia') && renovCambio(); }
+    match /py_auto_renov/{id} { allow read: if renovAuto('paraguay'); allow update: if renovAuto('paraguay') && renovCambio(); }
+    match /auto_tarea/{id} { allow read: if bancoAuto('bolivia'); allow update: if bancoAuto('bolivia') && tareaCambio(); }
+    match /py_auto_tarea/{id} { allow read: if bancoAuto('paraguay'); allow update: if bancoAuto('paraguay') && tareaCambio(); }
+    match /auto_entrenador/{mes} { allow read: if entrenAuto('bolivia'); allow write: if false; }
+    match /py_auto_entrenador/{mes} { allow read: if entrenAuto('paraguay'); allow write: if false; }
+
     // ---------- Snacks: ventas del ERP por mes, las escribe solo el servidor (snacksSync) ----------
     function veSnacks() { return permiso('jefe_atc') || permiso('administracion') || permiso('direccion') || permiso('muro') || permiso('accionistas') || permiso('contabilidad') || permiso('marketing'); }
     function veSnacksPY() { return permisoPY('jefe_atc') || permisoPY('administracion') || permisoPY('direccion') || permisoPY('muro') || permisoPY('accionistas'); }

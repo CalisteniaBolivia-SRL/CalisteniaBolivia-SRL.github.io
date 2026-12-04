@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Automatizaciones · Calistenia Company</title>
+<link rel="icon" href="../images/132458707.png">
+<link rel="stylesheet" href="tablero-base.css?v=1">
+<link rel="stylesheet" href="operaciones.css?v=7">
+<script src="pais.js?v=21"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=2"></script>
+<script src="cm-firebase.js?v=15"></script>
+<script>
+/* Dirección, Administración, Jefa de ATC, Contabilidad y Supervisores. Siempre con el usuario del ERP. */
+(function () {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+    if (!s || !(s.vence > Date.now()) || !Array.isArray(s.tableros)) { location.replace("./"); return; }
+    var py = /[?&]pais=paraguay\b/.test(location.search);
+    var t = s.tableros.concat(py ? (s.tableros_py || []) : []);
+    if (!["direccion", "administracion", "jefe_atc", "contabilidad", "supervision"].some(function (x) { return t.indexOf(x) >= 0; })) { location.replace("./?sin=automatizaciones"); return; }
+    window.CM_USUARIO = s;
+})();
+</script>
+<style>
+  #au-vista { display: flex; flex-direction: column; gap: 14px; }
+  .au-alerta, .au-tarea { display: grid; grid-template-columns: minmax(150px, auto) 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #2B2E33; font-size: 13px; }
+  .au-tarea input { font: inherit; font-size: 13px; padding: 6px 8px; background: #0D0E10; color: #FFFFFF; border: 1px solid #3A3E44; border-radius: 0; min-width: 180px; }
+  .au-texto { margin: 0; white-space: pre-wrap; font: 14px/1.6 inherit; font-family: inherit; color: #FFFFFF; background: #0D0E10; border-left: 3px solid #E30613; padding: 10px 14px; }
+  #au-vista select { font: inherit; font-size: 13px; padding: 6px 8px; background: #0D0E10; color: #FFFFFF; border: 1px solid #3A3E44; border-radius: 0; }
+  #au-vista a.op-btn { text-decoration: none; display: inline-block; }
+  @media (max-width: 640px) { .au-alerta, .au-tarea { grid-template-columns: 1fr; gap: 4px; } .op-tabla th:nth-child(3), .op-tabla td:nth-child(3) { min-width: 180px; } }
+</style>
+<link rel="stylesheet" href="sobrio.css?v=9">
+</head>
+<body>
+<div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#automatizaciones">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>
+<main class="op" lang="es">
+  <header class="op-top">
+    <div>
+      <span class="op-eyebrow">Calistenia Company · Bolivia · Automatizaciones</span>
+      <h1 class="op-titulo">Automatizaciones</h1>
+      <p class="op-muted">Lo que el sistema hace solo, todos los días: alertas de caja y molinete, cierre del día, renovaciones, vencidos a la cola de las ATC, caja contra banco y entrenador del mes. Acá ves cómo va, aprobás lo que sale a los clientes y resolvés lo pendiente.</p>
+    </div>
+  </header>
+  <p class="op-msg" id="op-estado" role="status" aria-live="polite">Cargando…</p>
+  <div id="au-vista"></div>
+</main>
+<script src="manychat-envio.js?v=2"></script>
+<script src="automatizaciones.js?v=1"></script>
+<script>
+(function () {
+    var qn = document.getElementById("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
+    document.getElementById("cm-salir").onclick = function () { if (window.CM) CM.cerrarSesion(); try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
+})();
+</script>
+</body>
+</html>

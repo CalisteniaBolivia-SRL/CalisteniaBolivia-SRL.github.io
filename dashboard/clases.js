@@ -198,8 +198,10 @@
 
     /* ---------- trabajador del mes ---------- */
     function cargarMes() {
-        return Promise.all([docs(col("cl_ganador").where("mes", "==", M.mes)), col("cl_premio").doc(M.mes).get()]).then(function (a) {
-            M.ganadores = a[0]; M.premio = a[1].exists ? Object.assign({ items: parse(a[1].data().json, []) }, a[1].data()) : null;
+        /* Propuesta automática del mes (Automatizaciones · entrenador del mes): si no se puede leer, se sigue sin ella. */
+        var prop = col("auto_entrenador").doc(M.mes).get().then(function (d) { return d.exists ? d.data() : null; }, function () { return null; });
+        return Promise.all([docs(col("cl_ganador").where("mes", "==", M.mes)), col("cl_premio").doc(M.mes).get(), prop]).then(function (a) {
+            M.ganadores = a[0]; M.premio = a[1].exists ? Object.assign({ items: parse(a[1].data().json, []) }, a[1].data()) : null; M.propuesta = a[2];
         });
     }
     function selectorMes(alCambiar) {
@@ -240,8 +242,20 @@
             };
             var ver = g ? el("button", { type: "button", class: "op-btn", text: "Ver el arte", onclick: function () { M.arte = g; pintar(); } }) : null;
             card.appendChild(el("div", { class: "pc-ganador" }, [el("b", { text: s }), sel, mot, el("div", { class: "op-acc" }, [btn, ver])]));
+            var pr = propuestaDe(s);
+            if (pr) {
+                var quien = gente.filter(function (p) { return (p.key_entrenador && p.key_entrenador === pr.key_entrenador) || C.slug(p.nombre) === C.slug(pr.nombre); })[0];
+                card.appendChild(el("div", { class: "op-acc" }, [el("span", { class: "op-muted", text: "Propuesta automática: " + pr.nombre + " · " + pr.motivo }),
+                    quien && sel.value !== quien.id ? el("button", { type: "button", class: "op-btn", text: "Usar la propuesta", disabled: !M.puedeArmar, onclick: function () { sel.value = quien.id; if (!mot.value.trim()) mot.value = pr.motivo; mot.focus(); } }) : null,
+                    quien ? null : el("span", { class: "op-muted", text: "(no está cargado en el Diamante con esta sucursal)" })]));
+            }
         });
         if (M.arte) v.appendChild(seccionArte(M.arte));
+    }
+    function propuestaDe(suc) {
+        var p = M.propuesta && M.propuesta.sucursales; if (!p) return null;
+        var k = Object.keys(p).filter(function (x) { return C.slug(x) === C.slug(suc); })[0];
+        return k ? p[k].propuesto : null;
     }
     function seccionArte(g) {
         var sec = el("section", { class: "op-card" }, [el("h2", { text: "Arte de " + g.nombre + " · " + g.sucursal })]);

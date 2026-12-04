@@ -259,3 +259,9 @@ exports.manychat = require("./manychat").manychat;
 
 /* Envíos de WhatsApp por ManyChat desde el CRM (un ManyChat por país). */
 exports.manychatEnviar = require("./manychat-envio").manychatEnviar;
+
+/* Automatizaciones (cierre del día, renovaciones, alertas, caja contra banco, entrenador del mes). */
+const auto = require("./auto");
+exports.auto = auto.auto;
+exports.autoAgenda = auto.autoAgenda;
+exports.autoAlertas = auto.autoAlertas;
