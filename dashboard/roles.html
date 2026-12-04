@@ -12,7 +12,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=15"></script>
-<script src="modulos.js?v=33"></script>
+<script src="modulos.js?v=34"></script>
 <script>
 (function () {
     var s = null;
@@ -112,7 +112,7 @@
       var a = el("div", "rl-area"); a.appendChild(el("h3", "", g.nombre));
       var grid = el("div", "rl-mods");
       g.mods.forEach(function (m) {
-        var lb = el("label"), i = el("input"); i.type = "checkbox"; i.checked = marcados.indexOf(m.id) >= 0 || (m.alias && marcados.indexOf(m.alias) >= 0);
+        var lb = el("label"), i = el("input"); i.type = "checkbox"; i.checked = marcados.indexOf(m.id) >= 0 || (m.alias && marcados.indexOf(m.alias) >= 0) || (m.tambien || []).some(function (t) { return marcados.indexOf(t) >= 0; });
         i.onchange = function () { var k = marcados.indexOf(m.id); if (i.checked && k < 0) marcados.push(m.id); if (!i.checked && k >= 0) marcados.splice(k, 1); msg.textContent = "Sin guardar"; msg.className = "rl-msg"; };
         var tx = el("span"); tx.appendChild(document.createTextNode(({ jefe_atc: "Atención al Cliente · Jefe", atc: "Atención al Cliente · ATC" })[m.id] || m.nombre)); tx.appendChild(el("small", "", (M.CORTO && M.CORTO[m.id]) || m.que || ""));
         if (pais === "paraguay" && !m.datosPY) tx.appendChild(el("small", "", "Paraguay: falta conectar sus datos"));
