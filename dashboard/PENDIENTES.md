@@ -57,6 +57,7 @@ Después:
 6. **Arqueo de personas y alerta de asistencia**: identificar las cámaras de entrenamiento de cada sucursal; cada pocos minutos contar personas en esas cámaras (foto + conteo) y comparar con las entradas registradas en el ERP (molinete y manuales) de esa sucursal en la última hora; si hay más personas que registros, alerta con la foto (posible clase sin registrar). Mostrarlo en el muro.
 
 ## Paraguay: mismo centro de mando que Bolivia, a su escala (en curso)
+- «Quién está entrenando» (Hoja de ruta): en Paraguay muestra el aviso hasta que el ERP registre las entradas de los alumnos (molinete o manual) con su foto.
 Decidido por el director: misma línea, mismos módulos, al nivel de Paraguay (1 sucursal). En Paraguay **sí** se registra asistencia en el ERP y **sí** va a tener Atención al Cliente.
 
 Ya hecho:
