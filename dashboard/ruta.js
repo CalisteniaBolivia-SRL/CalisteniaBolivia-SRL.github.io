@@ -167,20 +167,12 @@
                 v ? el("span", { class: "rt-ok", text: "✓ Visitada " + fechaCorta(v.fecha) + " " + hora(v.fecha) + (v.supervisor && v.key_supervisor !== M.yo ? " · " + v.supervisor : "") + (v.nota ? " · " + v.nota : "") }) : null,
                 el("div", { class: "op-acc" }, [
                     el("a", { class: "op-btn", href: L.linkSucursal(s), target: "_blank", rel: "noopener", text: "Cómo llegar" }),
-                    el("button", { type: "button", class: "op-btn", text: "Quién está entrenando", onclick: function () { verSede(s.key); } }),
                     propio && M.esSup && !v ? el("button", { type: "button", class: "op-btn is-fuerte", text: "Marcar visitada", onclick: function () { marcar(s, i); } }) : null
                 ])
             ]));
         });
         if (propio && ag.cierre && dia.length) c.appendChild(el("p", { class: "op-muted", text: ag.cierre.desde + "–" + ag.cierre.hasta + " · Reporte del día y seguimiento de metas" }));
         return c;
-    }
-    /* ---------- quién está entrenando (nombre y foto de los alumnos que entraron) ---------- */
-    function verSede(key) { M.sedeSuc = key; M.vista = "sede"; pintar(); try { window.scrollTo(0, 0); } catch (e) {} }
-    function vistaSede() {
-        if (!window.ALUMNOS_SEDE) return el("p", { class: "op-vacio", text: "No se pudo cargar esta parte. Recargá la página." });
-        var sucs = activasSuc().length ? activasSuc() : ((M.config && M.config.sucursales) || []);
-        return ALUMNOS_SEDE.vista({ sucursales: sucs, inicial: M.sedeSuc, pais: PY ? "paraguay" : "bolivia" });
     }
     function vistaMia() {
         var w = el("div");
@@ -520,7 +512,7 @@
     }
     function tabs() {
         var t = $("rt-tabs"); t.textContent = "";
-        [M.esSup ? ["mi", "Mi ruta"] : null, ["sede", "Quién entrena"], [ "numeros", M.esSup ? "Mis números" : "Números" ], ["semana", "Semana"], ["propuestas", "Propuestas"], (M.esDir || M.esSup) ? ["config", "Configurar"] : null].filter(Boolean).forEach(function (x) {
+        [M.esSup ? ["mi", "Mi ruta"] : null, [ "numeros", M.esSup ? "Mis números" : "Números" ], ["semana", "Semana"], ["propuestas", "Propuestas"], (M.esDir || M.esSup) ? ["config", "Configurar"] : null].filter(Boolean).forEach(function (x) {
             var b = el("button", { type: "button", role: "tab", class: M.vista === x[0] ? "is-on" : "", "aria-selected": M.vista === x[0] ? "true" : "false", text: x[1] });
             b.addEventListener("click", function () { M.vista = x[0]; pintar(); }); t.appendChild(b);
         });
@@ -529,7 +521,7 @@
         tabs();
         $("rt-sem").textContent = "Semana del " + fechaCorta(M.semana) + " al " + fechaCorta(L.fechaDia(M.semana, 5));
         var v = $("rt-vista"); v.textContent = "";
-        v.appendChild(M.vista === "mi" ? vistaMia() : M.vista === "config" ? vistaConfig() : M.vista === "sede" ? vistaSede() : M.vista === "numeros" ? vistaNumeros() : M.vista === "propuestas" ? vistaPropuestas() : vistaSemana());
+        v.appendChild(M.vista === "mi" ? vistaMia() : M.vista === "config" ? vistaConfig() :  M.vista === "numeros" ? vistaNumeros() : M.vista === "propuestas" ? vistaPropuestas() : vistaSemana());
     }
     function irSemana(delta) {
         var d = new Date(M.semana + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 7 * delta); M.semana = d.toISOString().slice(0, 10);
