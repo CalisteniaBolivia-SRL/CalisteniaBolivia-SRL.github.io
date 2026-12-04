@@ -86,8 +86,8 @@
             });
         });
     }
-    /* Productos de una venta: el servidor los guarda como texto "key_modelo,cantidad,precio[,1 si es alquiler];…". */
-    function lineas(it) { if (Array.isArray(it)) return it; return String(it || "").split(";").filter(Boolean).map(function (x) { var p = x.split(","); return [p[0], Number(p[1]) || 0, Number(p[2]) || 0, p[3] ? 1 : 0]; }); }
+    /* Productos de una venta: el servidor los guarda como texto "key_modelo,cantidad,precio[,1 alquiler | 2 paquete u otro servicio, no se suma];…". */
+    function lineas(it) { if (Array.isArray(it)) return it; return String(it || "").split(";").filter(Boolean).map(function (x) { var p = x.split(","); return [p[0], Number(p[1]) || 0, Number(p[2]) || 0, Number(p[3]) || 0]; }); }
     var ultimoSync = 0;
     function pedirSync() {
         if (Date.now() - ultimoSync < 8000) return Promise.resolve(null); ultimoSync = Date.now();

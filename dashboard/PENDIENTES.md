@@ -56,6 +56,8 @@ Falta (lo está gestionando el director):
 Después:
 6. **Arqueo de personas y alerta de asistencia**: identificar las cámaras de entrenamiento de cada sucursal; cada pocos minutos contar personas en esas cámaras (foto + conteo) y comparar con las entradas registradas en el ERP (molinete y manuales) de esa sucursal en la última hora; si hay más personas que registros, alerta con la foto (posible clase sin registrar). Mostrarlo en el muro.
 
+- ✓ Snacks Bolivia: desde nov-2026 el ERP también registra los paquetes (tipo «PAQUETES DE CALISTENIA», clase servicio). La suma de snacks ahora toma solo productos de clase inventario (o tipos con «snack» en el nombre) y aparte los alquileres; los paquetes se marcan con 2 y no se suman (ya salen del sistema de Calistenia).
+
 ## Paraguay: mismo centro de mando que Bolivia, a su escala (en curso)
 - «Quién está entrenando» (Hoja de ruta): en Paraguay muestra el aviso hasta que el ERP registre las entradas de los alumnos (molinete o manual) con su foto.
 Decidido por el director: misma línea, mismos módulos, al nivel de Paraguay (1 sucursal). En Paraguay **sí** se registra asistencia en el ERP y **sí** va a tener Atención al Cliente.

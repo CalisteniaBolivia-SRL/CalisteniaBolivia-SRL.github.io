@@ -45,8 +45,8 @@
         if (Date.now() - ultimoPedido < CADA_MS) return Promise.resolve(); ultimoPedido = Date.now();
         return fetch(SYNC + "?pais=bolivia", { method: "POST" }).then(function (r) { return r.json(); }).catch(function () { return null; });
     }
-    /* Productos de una venta: el servidor los guarda como texto "key_modelo,cantidad,precio[,1 si es alquiler];…". */
-    function lineas(it) { if (Array.isArray(it)) return it; return String(it || "").split(";").filter(Boolean).map(function (x) { var p = x.split(","); return [p[0], Number(p[1]) || 0, Number(p[2]) || 0, p[3] ? 1 : 0]; }); }
+    /* Productos de una venta: el servidor los guarda como texto "key_modelo,cantidad,precio[,1 alquiler | 2 paquete u otro servicio, no se suma];…". */
+    function lineas(it) { if (Array.isArray(it)) return it; return String(it || "").split(";").filter(Boolean).map(function (x) { var p = x.split(","); return [p[0], Number(p[1]) || 0, Number(p[2]) || 0, Number(p[3]) || 0]; }); }
     function esAlquiler(l) { return l[3] === 1; }   // el servidor marca las líneas de alquiler
     function recorrer(desde, hasta, fn) {
         Object.keys(docs).forEach(function (m) {
@@ -57,13 +57,13 @@
     /* Totales de un rango (fechas AAAA-MM-DD, inclusive), con lo leído. */
     function totales(desde, hasta) {
         var r = { snacks: 0, alquileres: 0, ventas: 0 };
-        recorrer(desde, hasta, function (v) { r.ventas++; lineas(v.it).forEach(function (l) { var m = l[1] * l[2]; if (esAlquiler(l)) r.alquileres += m; else r.snacks += m; }); });
+        recorrer(desde, hasta, function (v) { var ls = lineas(v.it); if (ls.some(function (l) { return l[3] !== 2; })) r.ventas++; ls.forEach(function (l) { var m = l[1] * l[2]; if (esAlquiler(l)) r.alquileres += m; else if (l[3] !== 2) r.snacks += m; }); });
         r.snacks = Math.round(r.snacks); r.alquileres = Math.round(r.alquileres); r.completo = desde >= INICIO;
         return r;
     }
     function porDia(desde, hasta) {
         var m = {};
-        recorrer(desde, hasta, function (v, d) { var x = m[d] || (m[d] = { snacks: 0, alquileres: 0, ventas: 0 }); x.ventas++; lineas(v.it).forEach(function (l) { var s = l[1] * l[2]; if (esAlquiler(l)) x.alquileres += s; else x.snacks += s; }); });
+        recorrer(desde, hasta, function (v, d) { var x = m[d] || (m[d] = { snacks: 0, alquileres: 0, ventas: 0 }); var ls = lineas(v.it); if (ls.some(function (l) { return l[3] !== 2; })) x.ventas++; ls.forEach(function (l) { var s = l[1] * l[2]; if (esAlquiler(l)) x.alquileres += s; else if (l[3] !== 2) x.snacks += s; }); });
         return m;
     }
     /* Snacks + alquileres de un mes completo (totales que guarda el servidor). */
