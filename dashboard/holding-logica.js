@@ -53,9 +53,13 @@
         });
         r.variacion = r.ant > 0 ? Math.round((r.mes - r.ant) / r.ant * 100) : null;
         r.ticket = r.n > 0 ? r.mes / r.n : null;
-        /* Proyección: el ritmo de los días cerrados (sin hoy, que va por la mitad) más lo de hoy. */
+        /* Proyección: si hay mes pasado, se usa su forma (lo vendido hasta hoy × cuánto creció el mes pasado
+           desde este mismo día hasta el final). Así las renovaciones de los primeros días no la inflan.
+           Sin mes pasado: el ritmo de los días cerrados (sin hoy, que va por la mitad). */
         var cerrados = r.dias - 1;
-        r.proyeccion = cerrados > 0 ? Math.round((r.mes - r.hoy) / cerrados * r.diasMes) : null;
+        if (r.ant > 0 && r.antMes > 0) { r.proyeccion = Math.round(r.mes * r.antMes / r.ant); r.metodoProy = "mes_pasado"; }
+        else if (cerrados > 0) { r.proyeccion = Math.round((r.mes - r.hoy) / cerrados * r.diasMes); r.metodoProy = "ritmo"; }
+        else { r.proyeccion = null; r.metodoProy = null; }
         if (r.proyeccion != null && r.proyeccion < r.mes) r.proyeccion = r.mes;
         return r;
     }

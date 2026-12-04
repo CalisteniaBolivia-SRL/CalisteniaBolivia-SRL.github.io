@@ -207,7 +207,7 @@
             kpi("Hoy", usd(t.hoy), "lo vendido hoy en todas las empresas"),
             kpi("Mes a la fecha", usd(t.mes), "del 1 a hoy"),
             kpi("Contra el mes pasado", variacion(t.variacion), "mismo tramo: " + usd(t.ant), tono(t.variacion)),
-            kpi("Proyección del mes", usd(t.proyeccion), "al ritmo de los días cerrados"),
+            kpi("Proyección del mes", usd(t.proyeccion), "según cómo vino el mes pasado"),
             kpi("Ventas del mes", t.n ? String(t.n).replace(/\B(?=(\d{3})+(?!\d))/g, ".") : "—", t.ticket ? "ticket promedio " + usd(t.ticket) : "")]));
         v.appendChild(grupo);
 

@@ -16,7 +16,9 @@ test("periodos, mismo tramo y meses", () => {
 test("resumen: hoy, mes, variación, ticket y proyección", () => {
   const r = H.resumen({ "2026-12-01": 100, "2026-12-02": 100, "2026-12-03": 100, "2026-12-04": 20, "2026-11-01": 100, "2026-11-04": 100, "2026-11-20": 500 }, "2026-12-04");
   assert.equal(r.hoy, 20); assert.equal(r.mes, 320); assert.equal(r.ant, 200); assert.equal(r.antMes, 700);
-  assert.equal(r.variacion, 60); assert.equal(r.proyeccion, 3100);
+  assert.equal(r.variacion, 60); assert.equal(r.proyeccion, 1120); assert.equal(r.metodoProy, "mes_pasado");
+  const rl = H.resumen({ "2026-12-01": 100, "2026-12-02": 100, "2026-12-03": 100, "2026-12-04": 20 }, "2026-12-04");
+  assert.equal(rl.proyeccion, 3100); assert.equal(rl.metodoProy, "ritmo");
   const r2 = H.resumen({ "2026-12-01": { t: 300, n: 3 }, "2026-12-02": { t: 100, n: 1 } }, "2026-12-02");
   assert.equal(r2.n, 4); assert.equal(r2.ticket, 100);
 });
