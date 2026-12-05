@@ -122,7 +122,8 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 
 ## Capital Corp · Vista general (holding.html)
 - Hecho: grupo en USD + una fila por empresa (Calistenia Bolivia, Calistenia Paraguay, S&P), solo para Dirección General (usuario del ERP), tipo de cambio editable (hold_cfg/general).
-- Falta: S&P todavía no tiene ventas ni cajas en el ERP (la fila lo avisa). Otras empresas de Capital Corp que no están en el ERP: decir cuáles y de dónde salen sus números.
+- Empresas: Calistenia Bolivia, Calistenia Paraguay, S&P Desarrolladora (ERP) y Pavelcorp (dic 2026, sin fuente: no está en el ERP).
+- Falta: S&P Desarrolladora todavía no tiene ventas ni cajas en el ERP (la fila lo avisa). Pavelcorp: crear su empresa en el ERP o definir de dónde salen sus números, y su moneda (quedó en USD).
 - Tipo de cambio inicial: Bs 6,96 y Gs 7.800 por USD; revisarlo en la página.
 
 ## Rediseño «Sala de control» (dirección A, dic 2026) · `dashboard/sala.css` + `dashboard/sala.js`

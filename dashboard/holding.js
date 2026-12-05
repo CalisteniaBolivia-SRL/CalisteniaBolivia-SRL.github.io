@@ -70,6 +70,7 @@
                 return { d: H.datosPy(docs, a[1]) };
             });
         },
+        sin_fuente: function (e) { return Promise.resolve({ d: null, aviso: "Todavía no está en el ERP. Cuando tenga su empresa en el ERP (o se defina de dónde salen sus números), se suma acá sola." }); },
         erp: function (e, hoy) {
             if (!window.ERP || !ERP.pedir) return Promise.resolve({ d: null, aviso: "No se pudo abrir el ERP." });
             var desde = H.mesesHasta(hoy, MESES_ATRAS)[0] + "-01";

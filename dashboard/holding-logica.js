@@ -15,7 +15,9 @@
     var EMPRESAS = [
         { id: "calistenia_bo", nombre: "Calistenia Bolivia", corto: "Bolivia", rubro: "Gimnasios · Bolivia", moneda: "BOB", tz: "America/La_Paz", fuente: "calistenia_bo", href: "./?empresa=calistenia&pais=bolivia", pais: "bolivia", color: "#338ced" },
         { id: "calistenia_py", nombre: "Calistenia Paraguay", corto: "Paraguay", rubro: "Gimnasios · Paraguay", moneda: "PYG", tz: "America/Asuncion", fuente: "erp_py", href: "./?empresa=calistenia&pais=paraguay", pais: "paraguay", color: "#e76624" },
-        { id: "sp", nombre: "S&P", corto: "S&P", rubro: "Empresa del grupo · ERP", moneda: "PYG", tz: "America/La_Paz", fuente: "erp", key_erp: "0e6be641-9ab9-46e0-977c-ccb132342bdc", color: "#00a888" }
+        { id: "sp", nombre: "S&P Desarrolladora", corto: "S&P", rubro: "Desarrolladora · ERP", moneda: "PYG", tz: "America/La_Paz", fuente: "erp", key_erp: "0e6be641-9ab9-46e0-977c-ccb132342bdc", color: "#00a888" },
+        /* Pavelcorp todavía no está en el ERP: la fila aparece con el aviso hasta que se conecte su fuente. */
+        { id: "pavelcorp", nombre: "Pavelcorp", corto: "Pavelcorp", rubro: "Empresa del grupo · sin conectar", moneda: "USD", tz: "America/La_Paz", fuente: "sin_fuente", color: "#9085e9" }
     ];
     var MONEDAS = { BOB: { corto: "Bs" }, PYG: { corto: "Gs" }, USD: { corto: "USD" } };
     /* Unidades de cada moneda por 1 dólar. Dirección los cambia en la página (hold_cfg/general). */
