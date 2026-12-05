@@ -75,3 +75,21 @@ a.sala-kpi:hover { background: var(--s-panel); }
 #ho-vista > section { background: var(--s-negro) !important; border-color: var(--s-linea) !important; }
 #ho-vista .op-fila .op-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 640px) { #ho-vista .op-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } #ho-vista .op-kpis > :last-child:nth-child(odd) { grid-column: span 2; } #ho-vista .op-fila .op-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } #ho-vista .op-fila .op-kpis > :last-child:nth-child(odd) { grid-column: auto; } }
+
+/* =====================================================================================================
+   Tableros y muro (todas las páginas con sobrio.css): mismas fichas de números que el portal.
+   Fondo negro, línea fina, sin bordes de color al costado, títulos chicos en minúscula normal.
+   El número va en rojo solo cuando hay un problema (is-bad); ámbar si hay que mirarlo (is-warn).
+   ===================================================================================================== */
+:is(.cb-kpi, .op-kpi, .co-kpi, .lg-kpi, .crm-kpi, .fd-kpi, .rp-kpi, .pe-kpi, .rf-kpi, .sn-kpi, .pp-kpi) {
+    background: var(--s-negro) !important; border: 1px solid var(--s-linea) !important; border-radius: 0 !important; box-shadow: none !important;
+}
+:is(.cb-kpi, .op-kpi, .co-kpi, .lg-kpi, .crm-kpi, .fd-kpi, .rp-kpi, .pe-kpi, .rf-kpi, .sn-kpi, .pp-kpi) > :first-child { text-transform: none !important; letter-spacing: 0 !important; }
+:is(.cb-kpi-l, .co-kpi h3, .lg-kpi h3, .rf-kpi-t) { font-size: 13px !important; color: var(--s-plata-2) !important; font-weight: 500 !important; }
+.op-kpi > span:first-child, .crm-kpi > span:first-child { font-size: 13px !important; color: var(--s-plata-2) !important; }
+:is(.cb-kpi-v, .co-kpi-v, .lg-kpi-v, .rf-kpi-v) { font-weight: 600 !important; letter-spacing: -.01em !important; }
+:is(.cb-kpi, .op-kpi, .co-kpi, .lg-kpi, .crm-kpi).is-bad { border-top: 2px solid var(--sala-rojo) !important; }
+.cb-kpi.is-bad .cb-kpi-v, .op-kpi.is-bad b, .co-kpi.is-bad .co-kpi-v, .lg-kpi.is-bad .lg-kpi-v, .crm-kpi.is-bad b { color: var(--sala-rojo) !important; }
+.cb-kpi.is-warn .cb-kpi-v, .op-kpi.is-warn b, .co-kpi.is-warn .co-kpi-v, .lg-kpi.is-warn .lg-kpi-v, .crm-kpi.is-warn b { color: var(--s-aviso) !important; }
+:is(.cb-kpi, .op-kpi, .co-kpi, .lg-kpi, .crm-kpi).is-ok { border-top-color: var(--s-linea) !important; }
+a:is(.cb-kpi, .op-kpi):hover { background: var(--s-panel) !important; }
