@@ -170,7 +170,7 @@
                 var h = s.querySelector("h2"); if (!h) return;
                 if (!s.id) s.id = "sala-ho-" + i;
                 var t = h.textContent.trim(); t = t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
-                if (/sucursal/i.test(t)) t = "Sucursales de Bolivia"; else if (/mes pasado\?/i.test(t)) t = "Contra el mes pasado"; else t = t.replace(/ · .*/, "");
+                if (/sucursal/i.test(t)) t = "Sucursales de " + (/paraguay/i.test(t) ? "Paraguay" : "Bolivia"); else if (/mes pasado\?/i.test(t)) t = "Contra el mes pasado"; else t = t.replace(/ · .*/, "");
                 items.push({ id: s.id, texto: t.replace(/s&p/i, "S&P") });
             });
             armarRiel(riel, items, "Capital Corp");
