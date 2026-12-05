@@ -46,7 +46,39 @@ service cloud.firestore {
     match /auto_estado/{pais} { allow read: if veAuto(pais); allow write: if false; }
     match /auto_cfg/{pais} {
       allow read: if veAuto(pais);
-      allow write: if dirAuto(pais) && soloCampos(['pausa', 'por', 'fecha', 'abre', 'cierra', 'caja_horas', 'caja_cierre', 'molinete_desde', 'molinete_hasta', 'renov_desde', 'renov_hasta', 'vencidos_dias', 'cola_por_sucursal', 'tolerancia_bs', 'tolerancia_pct']);
+      allow write: if dirAuto(pais) && soloCampos(['pausa', 'por', 'fecha', 'abre', 'cierra', 'caja_horas', 'caja_cierre', 'molinete_desde', 'molinete_hasta', 'renov_desde', 'renov_hasta', 'vencidos_dias', 'cola_por_sucursal', 'tolerancia_bs', 'tolerancia_pct',
+        'mandato', 'vigia_desde', 'vigia_hasta', 'vigia_ventas_desde', 'vigia_ventas_pct', 'vigia_anul_monto', 'vigia_cambio_dias', 'riesgo_dias'])
+        && (!('mandato' in request.resource.data) || request.resource.data.mandato is map);
+    }
+    // Vigía, resumen de la mañana y clientes en riesgo (los escribe el servidor).
+    match /auto_control/{id} { allow read: if dirAuto('bolivia'); allow write: if false; }
+    match /py_auto_control/{id} { allow read: if dirAuto('paraguay'); allow write: if false; }
+    match /auto_manana/{id} { allow read: if cierreAuto('bolivia'); allow write: if false; }
+    match /py_auto_manana/{id} { allow read: if cierreAuto('paraguay'); allow write: if false; }
+    match /auto_riesgo/{id} { allow read: if renovAuto('bolivia'); allow write: if false; }
+    match /py_auto_riesgo/{id} { allow read: if renovAuto('paraguay'); allow write: if false; }
+    // Bitácora de decisiones de Dirección (la memoria del asistente Capital). Nadie la borra: se marca hecha o descartada.
+    function decisionValida() {
+      return soloCampos(['texto', 'responsable', 'vence', 'estado', 'origen', 'por', 'por_nombre', 'fecha', 'nota', 'hecho_por', 'fecha_hecho'])
+        && request.resource.data.texto is string && request.resource.data.texto.size() > 0 && request.resource.data.texto.size() <= 500
+        && texto('responsable', 80) && texto('vence', 10) && texto('nota', 300) && texto('por_nombre', 80)
+        && request.resource.data.estado in ['abierta', 'hecha', 'descartada'] && request.resource.data.origen in ['capital', 'pantalla'];
+    }
+    match /cm_decision/{id} {
+      allow read: if dirAuto('bolivia');
+      allow create: if dirAuto('bolivia') && decisionValida() && request.resource.data.por == yo() && request.resource.data.estado == 'abierta';
+      allow update: if dirAuto('bolivia') && decisionValida() && request.resource.data.por == resource.data.por && request.resource.data.origen == resource.data.origen;
+    }
+    match /py_cm_decision/{id} {
+      allow read: if dirAuto('paraguay');
+      allow create: if dirAuto('paraguay') && decisionValida() && request.resource.data.por == yo() && request.resource.data.estado == 'abierta';
+      allow update: if dirAuto('paraguay') && decisionValida() && request.resource.data.por == resource.data.por && request.resource.data.origen == resource.data.origen;
+    }
+    // Avisos al teléfono: cada director guarda el suyo; solo el servidor los usa para mandar.
+    match /cm_push/{id} {
+      allow read, delete: if sesion() && resource.data.uid == yo();
+      allow create, update: if sesion() && request.resource.data.uid == yo() && request.resource.data.pais in ['bolivia', 'paraguay'] && dirAuto(request.resource.data.pais)
+        && soloCampos(['uid', 'pais', 'token', 'nombre', 'ua', 'fecha']) && request.resource.data.token is string && request.resource.data.token.size() <= 4096 && texto('ua', 300) && texto('nombre', 80);
     }
     match /auto_alerta/{id} { allow read: if veAuto('bolivia'); allow write: if false; }
     match /py_auto_alerta/{id} { allow read: if veAuto('paraguay'); allow write: if false; }

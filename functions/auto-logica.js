@@ -16,7 +16,13 @@ const CFG = {
     molinete_desde: 7, molinete_hasta: 21,   // en este horario, 2 horas sin ninguna entrada es alerta
     renov_desde: 3, renov_hasta: 7,          // se avisa a quienes vencen dentro de 3 a 7 días (una sola vez por vencimiento)
     vencidos_dias: 30, cola_por_sucursal: 120,
-    tolerancia_bs: 50, tolerancia_pct: 2
+    tolerancia_bs: 50, tolerancia_pct: 2,
+    vigia_desde: 9, vigia_hasta: 21,          // el vigía mira cada hora en este horario
+    vigia_ventas_desde: 15,                   // desde esta hora compara las ventas del día con un día normal
+    vigia_ventas_pct: 35,                     // menos de este % de un día normal (mismo día de la semana) es alerta
+    vigia_anul_monto: 300,                    // anulaciones del día que suman esto o más (en Bs o Gs ×1000) son alerta alta
+    vigia_cambio_dias: 30,                    // un cambio manual de fecha de 30 días o más es alerta
+    riesgo_dias: 10                           // clientes con plan vigente que no vienen hace 10 días o más
 };
 function cfgDe(d) { const c = Object.assign({}, CFG); Object.keys(d || {}).forEach((k) => { if (k in CFG && d[k] != null && d[k] !== "") c[k] = typeof CFG[k] === "number" ? Number(d[k]) : String(d[k]); }); return c; }
 
@@ -165,5 +171,116 @@ function textoCierre(r, pais) {
     return l.join("\n");
 }
 
+/* =====================================================================================================
+   Vigía, resumen de la mañana y clientes en riesgo (dic 2026, «que avise él»). Las mismas reglas en los dos
+   países; lo que un país todavía no tiene en el ERP simplemente no se revisa (queda el aviso en la pantalla).
+   ===================================================================================================== */
+const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+function diaSemana(iso) { return DIAS[new Date(String(iso).slice(0, 10) + "T12:00:00Z").getUTCDay()]; }
+function nombreMes(m) { return MESES[(+String(m).slice(5, 7) || 1) - 1]; }
+function promedio(l) { const v = (l || []).map(Number).filter((n) => isFinite(n) && n > 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; }
+function pctTxt(a, b) { if (!(b > 0)) return ""; const r = Math.round((a / b - 1) * 100); return (r >= 0 ? "+" : "") + r + " %"; }
+function montoMin(c, pais) { return pais === "paraguay" ? c.vigia_anul_monto * 1000 : c.vigia_anul_monto; }
+
+/* Ventas del día. hoy = { total, n } hasta ahora; base = totales del mismo día de la semana de las 4 semanas anteriores.
+   Sin ninguna venta cargada a la hora de revisar: alerta alta (en Paraguay suele ser que no se cargan en el ERP). */
+function vigiaVentas(hoy, base, ahora, pais, cfg) {
+    const c = cfgDe(cfg);
+    if (ahora.hora < c.vigia_ventas_desde) return [];
+    const t = Number(hoy && hoy.total) || 0, n = Number(hoy && hoy.n) || 0, b = promedio(base), dia = diaSemana(ahora.fecha);
+    const id = "vig_ventas_" + ahora.fecha, desde = ahora.fecha + "T" + ahora.hm;
+    if (!n && !t) return [{ id, tipo: "vigia", etiqueta: "Ventas", nivel: "alta", sucursal: "Todas", desde,
+        texto: "Hoy no hay ninguna venta cargada hasta las " + ahora.hm + (b ? " (un " + dia + " normal cierra con " + plata(b, pais) + ")" : "") + "." + (pais === "paraguay" ? " ¿Se están cargando las ventas en el ERP?" : " ¿Se están registrando en el sistema?") }];
+    if (!b || t >= b * c.vigia_ventas_pct / 100) return [];
+    return [{ id, tipo: "vigia", etiqueta: "Ventas", nivel: t < b * 0.15 ? "alta" : "media", sucursal: "Todas", desde,
+        texto: "Ventas de hoy muy por debajo de lo normal: " + plata(t, pais) + " en " + n + (n === 1 ? " venta" : " ventas") + " a las " + ahora.hm + "; un " + dia + " normal cierra con " + plata(b, pais) + "." }];
+}
+
+/* Control: ventas anuladas hoy (una alerta con el detalle) y cambios manuales de fecha grandes (una por cliente).
+   elim: filas de reporte_paquetes_eliminados; cambios: filas de reporte_cambios_fecha. */
+function vigiaControl(elim, cambios, fecha, pais, cfg) {
+    const c = cfgDe(cfg), out = [];
+    const hoyE = (elim || []).filter((x) => String(x.fecha_eliminacion || "").slice(0, 10) === fecha);
+    if (hoyE.length) {
+        const tot = hoyE.reduce((a, x) => a + (Number(x.monto) || 0), 0), sucs = Array.from(new Set(hoyE.map((x) => String(x.sucursal || "").trim()).filter(Boolean)));
+        const det = hoyE.slice(0, 4).map((x) => (nombreBonito(x.paquete) || "Paquete") + " " + plata(x.monto, pais) + " en " + String(x.sucursal || "—").trim() + " por " + (nombreBonito(x.responsable) || "—") +
+            (String(x.motivo || "").trim() ? " («" + String(x.motivo).trim().slice(0, 70) + "»)" : " (sin motivo)"));
+        out.push({ id: "vig_anul_" + fecha, tipo: "vigia", etiqueta: "Anulaciones", nivel: tot >= montoMin(c, pais) || hoyE.length >= 3 ? "alta" : "media", sucursal: sucs.length === 1 ? sucs[0] : "Varias",
+            desde: fecha + "T" + String(hoyE[hoyE.length - 1].fecha_eliminacion || "").slice(11, 16),
+            texto: hoyE.length + (hoyE.length === 1 ? " venta anulada" : " ventas anuladas") + " hoy por " + plata(tot, pais) + ": " + det.join("; ") + (hoyE.length > 4 ? "; y " + (hoyE.length - 4) + " más." : ".") });
+    }
+    (cambios || []).forEach((x) => {
+        if (String(x.fecha_on || "").slice(0, 10) !== fecha || x.origen !== "cambio_fecha" || Math.abs(Number(x.dias) || 0) < c.vigia_cambio_dias) return;
+        out.push({ id: "vig_fecha_" + slug(x.key_cliente || x.cliente) + "_" + fecha, tipo: "vigia", etiqueta: "Cambio de fecha", nivel: "media", sucursal: String(x.sucursal || "—").trim(), desde: String(x.fecha_on).slice(0, 16),
+            texto: "Le movieron " + Math.abs(Number(x.dias)) + " días el plan a " + nombreBonito(x.cliente) + (x.paquete ? " (" + nombreBonito(x.paquete) + ")" : "") + ": vencía el " + corta(x.fecha_fin_anterior) + ", ahora vence el " + corta(x.fecha_fin_nueva) +
+                ". Lo hizo " + (nombreBonito(x.responsable) || "—") + (String(x.descripcion || "").trim() ? " («" + String(x.descripcion).trim().slice(0, 70) + "»)." : ", sin motivo escrito.") });
+    });
+    return out;
+}
+
+/* Cajas cerradas hoy con monto de cierre 0 (no se contó el efectivo). cajas: [{ cajero, fecha_cierre, monto_cierre }]. */
+function vigiaCajasCero(cajas, fecha) {
+    const l = (cajas || []).filter((x) => x && "monto_cierre" in x && String(x.fecha_cierre || "").slice(0, 10) === fecha && !(Number(x.monto_cierre) > 0));
+    if (!l.length) return [];
+    const quien = Array.from(new Set(l.map((x) => nombreBonito(x.cajero) || "sin cajero")));
+    return [{ id: "vig_caja0_" + fecha, tipo: "vigia", etiqueta: "Cierre de caja", nivel: "media", sucursal: String(l[0].sucursal || "Todas").trim(), desde: fecha + "T" + String(l[0].fecha_cierre).slice(11, 16),
+        texto: (l.length === 1 ? "Una caja se cerró" : l.length + " cajas se cerraron") + " hoy con monto de cierre 0: no se contó el efectivo al cerrar (" + quien.join(", ") + ")." }];
+}
+
+/* Decisiones de la bitácora con fecha vencida y todavía abiertas. */
+function vigiaDecisiones(lista, fecha) {
+    return (lista || []).filter((d) => d && d.estado === "abierta" && d.vence && String(d.vence).slice(0, 10) < fecha).map((d) => ({
+        id: "vig_dec_" + slug(d.id), tipo: "vigia", etiqueta: "Decisión", nivel: "media", sucursal: d.responsable ? String(d.responsable).slice(0, 60) : "Dirección", desde: String(d.vence).slice(0, 10) + "T00:00",
+        texto: "Venció el " + corta(d.vence) + " sin marcarse hecha: «" + String(d.texto || "").slice(0, 160) + "»" + (d.responsable ? " · a cargo de " + d.responsable : "") + "." }));
+}
+
+/* Proyección del mes (la misma que la vista del grupo): si el mes pasado tiene datos, «como vino el mes pasado»
+   (mes × mes pasado completo ÷ mes pasado al mismo día); si no, al ritmo de los días cerrados. Nunca menos de lo hecho. */
+function proyeccion(mes, ant, antMes, dia, diasMes) {
+    mes = Number(mes) || 0;
+    if (ant > 0 && antMes > 0) return { valor: Math.max(mes, Math.round(mes * antMes / ant)), metodo: "mes_pasado" };
+    if (dia > 0) return { valor: Math.max(mes, Math.round(mes / dia * diasMes)), metodo: "ritmo" };
+    return { valor: mes, metodo: "ritmo" };
+}
+
+/* Clientes en riesgo: plan vigente y sin venir hace N días (clientes_sin_asistir). Los que vencen antes, primero. */
+function riesgo(filas, pais) {
+    const por = {}, l = (filas || []).filter((x) => x && x.cliente);
+    l.forEach((x) => { const s = String(x.sucursal || "Sin sucursal").trim(); por[s] = (por[s] || 0) + 1; });
+    const lista = l.slice().sort((a, b) => String(a.fecha_fin).localeCompare(String(b.fecha_fin)) || (Number(b.dias_sin_venir) || 0) - (Number(a.dias_sin_venir) || 0)).slice(0, 300)
+        .map((x) => ({ key_usuario: x.key_usuario || null, cliente: nombreBonito(x.cliente), sucursal: String(x.sucursal || "").trim(), paquete: x.paquete || "", fecha_fin: String(x.fecha_fin || "").slice(0, 10),
+            dias_sin_venir: Number(x.dias_sin_venir) || 0, nunca_vino: !!x.no_vino_con_este_paquete, wa: telefonoWa(x.telefono, pais) || null }));
+    return { total: l.length, nunca_vinieron: l.filter((x) => x.no_vino_con_este_paquete).length, por_sucursal: por, lista };
+}
+function mensajeRiesgo(c) {
+    const n = primerNombre(c.cliente);
+    return "Hola" + (n ? " " + n : "") + ", te escribimos de Calistenia" + (c.sucursal ? " " + c.sucursal : "") + ". Hace unos días que no te vemos y tu plan sigue activo" + (c.fecha_fin ? " hasta el " + corta(c.fecha_fin) : "") +
+        ". ¿Todo bien? Te guardamos lugar en la clase que te quede mejor esta semana.";
+}
+
+/* Resumen de la mañana: texto corto para el director (llega al teléfono). */
+function textoManana(r, pais) {
+    const l = [];
+    if (r.ayer) l.push("Ayer (" + diaSemana(r.ayer.fecha) + " " + corta(r.ayer.fecha) + "): " + plata(r.ayer.total, pais) + (r.ayer.n != null ? " en " + r.ayer.n + (r.ayer.n === 1 ? " venta" : " ventas") : "") +
+        (r.ayer.base > 0 ? " (" + pctTxt(r.ayer.total, r.ayer.base) + " contra el " + diaSemana(r.ayer.fecha) + " anterior)" : "") + ".");
+    if (r.mes) l.push(nombreMes(r.mes.mes).replace(/^./, (m) => m.toUpperCase()) + " al " + corta(r.mes.hasta) + ": " + plata(r.mes.total, pais) + (r.mes.ant > 0 ? " (" + pctTxt(r.mes.total, r.mes.ant) + " contra el mismo tramo de " + nombreMes(r.mes.mes_ant) + ")" : "") +
+        (r.mes.cerrado ? ". Mes cerrado." : ". Si sigue así, cierra en " + plata(r.mes.proyeccion, pais) + (r.mes.metodo === "mes_pasado" ? " (según cómo vino " + nombreMes(r.mes.mes_ant) + ")" : " (al ritmo de lo que va)") + "."));
+    const p = [];
+    if (r.alertas) p.push(r.alertas + (r.alertas === 1 ? " alerta abierta" : " alertas abiertas"));
+    if (r.renov) p.push(r.renov + (r.renov === 1 ? " renovación esperando" : " renovaciones esperando") + " tu «sí»");
+    if (r.banco) p.push(r.banco + (r.banco === 1 ? " diferencia" : " diferencias") + " caja contra banco");
+    if (r.dec_vencidas) p.push(r.dec_vencidas + (r.dec_vencidas === 1 ? " decisión vencida" : " decisiones vencidas"));
+    if (r.dec_hoy) p.push(r.dec_hoy + (r.dec_hoy === 1 ? " decisión vence hoy" : " decisiones vencen hoy"));
+    l.push(p.length ? "Para resolver hoy: " + p.join(" · ") + "." : "Nada pendiente para resolver hoy.");
+    if (r.riesgo) {
+        const top = Object.keys(r.riesgo.por_sucursal || {}).map((k) => [k, r.riesgo.por_sucursal[k]]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+        l.push("Clientes en riesgo: " + miles(r.riesgo.total, pais) + " con el plan vigente que no vienen hace " + r.riesgo.dias + " días o más" + (top.length ? " (más en " + top.map((x) => x[0] + " " + x[1]).join(", ") + ")" : "") + ".");
+    } else if (r.aviso_riesgo) l.push(r.aviso_riesgo);
+    if (r.errores && r.errores.length) l.push("No se pudo leer: " + r.errores.length + (r.errores.length === 1 ? " dato." : " datos."));
+    return l.join("\n");
+}
+
 module.exports = { PAISES, CFG, cfgDe, local, sumarDias, mesAnterior, finDeMes, norm, slug, nombreBonito, primerNombre, corta, plata, minutos,
-    alertasCaja, alertasMolinete, conciliar, puntajes, telefonoWa, mensajeRenov, mensajeVencido, GUION_VENCIDO, textoCierre };
+    alertasCaja, alertasMolinete, conciliar, puntajes, telefonoWa, mensajeRenov, mensajeVencido, GUION_VENCIDO, textoCierre,
+    diaSemana, nombreMes, vigiaVentas, vigiaControl, vigiaCajasCero, vigiaDecisiones, proyeccion, riesgo, mensajeRiesgo, textoManana };

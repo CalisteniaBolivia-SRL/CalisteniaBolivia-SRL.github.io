@@ -4,6 +4,8 @@
    - Estado de cada automatización, «Correr ahora» y pausar (Dirección). Bolivia: conectar el servidor con Calistenia.
    - Alertas abiertas (cajas y molinetes) · Cierre del día · Renovaciones por aprobar (nada sale sin un «sí») ·
      Vencidos en la cola de las ATC · Caja contra banco (tareas) · Entrenador del mes (propuesta).
+   - Dic 2026 («que avise él»): mandato del asistente y avisos al teléfono, resumen de la mañana, vigía (sus alertas van
+     con las demás), bitácora de decisiones (la memoria de Capital) y clientes en riesgo de no renovar.
    ===================================================================================================== */
 (function () {
     "use strict";
@@ -41,8 +43,12 @@
         { id: "renovaciones", nombre: "Renovaciones y vencidos", cuando: "Todos los días, 07:30", que: "Arma los mensajes de renovación (esperan tu «sí») y pasa los vencidos de 30 días a la cola de cada sucursal para las ATC." },
         { id: "banco", nombre: "Caja contra banco", cuando: "Todos los días, 07:30 (el día anterior)", que: "Transferencias, QR y efectivo cobrados contra lo que entró al banco, por sucursal. Cada diferencia queda como tarea." },
         { id: "cierre", nombre: "Cierre del día", cuando: "Todos los días, 22:30", que: "Resumen del día para el director: ventas, asistencia, cajas, alertas y renovaciones." },
-        { id: "entrenador", nombre: "Entrenador del mes", cuando: "El día 1, 08:30", que: "Puntaje de cada entrenador del mes anterior y la propuesta por sucursal (la usás en Plan de clases)." }
+        { id: "entrenador", nombre: "Entrenador del mes", cuando: "El día 1, 08:30", que: "Puntaje de cada entrenador del mes anterior y la propuesta por sucursal (la usás en Plan de clases)." },
+        { id: "vigia", nombre: "Vigía", cuando: "Cada hora, de 9:30 a 21:30", que: "Ventas del día muy por debajo de lo normal o sin cargar, ventas anuladas, cambios de fecha de 30 días o más, cajas cerradas en 0 y decisiones vencidas. Lo grave te llega al teléfono." },
+        { id: "riesgo", nombre: "Clientes en riesgo", cuando: "Todos los días, 07:30", que: "Clientes con el plan vigente que no vienen hace 10 días o más: los que probablemente no renueven." },
+        { id: "manana", nombre: "Resumen de la mañana", cuando: "Todos los días, 07:30", que: "Ayer, el mes y cómo va a cerrar, lo que hay que resolver hoy y los clientes en riesgo. Te llega al teléfono." }
     ];
+    var ETIQ = { caja: "Caja", molinete: "Molinete" };
 
     /* ---------- conexión del servidor con Calistenia (Bolivia, una sola vez, Dirección) ---------- */
     /* Calistenia solo acepta volver a la portada del centro de mando (/dashboard/). La portada ve el «auto~» del
@@ -93,9 +99,16 @@
             lee(docs(col("auto_renov").where("estado", "==", "pendiente"))),
             lee(docs(col("auto_tarea").where("estado", "==", "pendiente"))),
             lee(docs(col("auto_entrenador").orderBy("mes", "desc").limit(1))),
-            lee(docs(col("com_cola").where("grupo", "==", "auto")))
+            lee(docs(col("com_cola").where("grupo", "==", "auto"))),
+            lee(docs(col("auto_manana").orderBy("fecha", "desc").limit(7))),
+            lee(docs(col("auto_riesgo").orderBy("fecha", "desc").limit(1))),
+            lee(docs(col("cm_decision").orderBy("fecha", "desc").limit(200))),
+            lee(docs(db().collection("cm_push").where("uid", "==", (firebase.auth().currentUser || {}).uid || "-"))),
+            rol("direccion") ? lee(docs(col("auto_control").where("estado", "==", "abierta"))) : Promise.resolve(null)
         ]).then(function (a) {
             S.estado = a[0] || {}; S.cfg = a[1] || {}; S.alertas = a[2]; S.cierres = a[3]; S.renov = a[4]; S.tareas = a[5]; S.entrenador = a[6] && a[6][0]; S.cola = a[7];
+            S.mananas = a[8]; S.riesgo = a[9] ? a[9][0] || null : undefined; S.decisiones = a[10]; S.push = a[11] || [];
+            if (S.alertas && a[12]) S.alertas = S.alertas.concat(a[12]);
             pintar();
         });
     }
@@ -105,8 +118,12 @@
     function pintar() {
         var v = $("au-vista"); v.textContent = "";
         var dir = rol("direccion");
-        v.appendChild(vistaEstado(dir));
+        if (dir) v.appendChild(vistaMandato());
+        if (S.mananas) v.appendChild(vistaManana());
         if (S.alertas) v.appendChild(vistaAlertas());
+        if (S.decisiones && dir) v.appendChild(vistaDecisiones());
+        if (S.riesgo !== undefined) v.appendChild(vistaRiesgo());
+        v.appendChild(vistaEstado(dir));
         if (S.cierres) v.appendChild(vistaCierre());
         if (S.renov) v.appendChild(vistaRenov());
         if (S.cola) v.appendChild(vistaCola());
@@ -143,9 +160,9 @@
     }
 
     function vistaAlertas() {
-        var s = seccion("alertas", "Alertas abiertas · " + S.alertas.length, S.alertas.length ? "Se cierran solas cuando el problema se resuelve (la caja se cierra, el molinete vuelve a registrar)." : "Sin alertas: cajas y molinetes en orden.", S.alertas.length > 0);
+        var s = seccion("alertas", "Alertas abiertas · " + S.alertas.length, S.alertas.length ? "Se cierran solas cuando el problema se resuelve (la caja se cierra, el molinete vuelve a registrar, las ventas se cargan, la decisión se marca hecha)." : "Sin alertas: cajas, molinetes, ventas y decisiones en orden.", S.alertas.length > 0);
         S.alertas.sort(function (a, b) { return (a.nivel === "alta" ? 0 : 1) - (b.nivel === "alta" ? 0 : 1) || String(a.sucursal).localeCompare(String(b.sucursal)); }).forEach(function (a) {
-            s.appendChild(el("div", { class: "au-alerta" }, [el("span", { class: "op-chip " + (a.nivel === "alta" ? "is-bad" : "is-warn"), text: (a.tipo === "caja" ? "Caja" : "Molinete") + " · " + a.sucursal }), el("span", { text: a.texto }), el("span", { class: "op-muted", text: "desde " + cuando(a.primera) })]));
+            s.appendChild(el("div", { class: "au-alerta" }, [el("span", { class: "op-chip " + (a.nivel === "alta" ? "is-bad" : "is-warn"), text: (a.etiqueta || ETIQ[a.tipo] || "Alerta") + " · " + a.sucursal }), el("span", { text: a.texto }), el("span", { class: "op-muted", text: "desde " + cuando(a.primera) })]));
         });
         return s;
     }
@@ -254,6 +271,154 @@
         t.appendChild(tb); s.appendChild(el("div", { style: "overflow-x:auto" }, [t]));
         s.appendChild(el("div", { class: "op-acc" }, [el("a", { class: "op-btn", href: "clases.html" + (PY ? "?pais=paraguay" : "") + "#ganador", text: "Elegir en Plan de clases" })]));
         return s;
+    }
+
+    /* ---------- Mandato del asistente y avisos al teléfono (Dirección) ---------- */
+    var MANDATO = [
+        { que: "Leer los datos de los dos países (ventas, cajas, asistencia, clientes) y avisarte lo que ve", como: "Solo" },
+        { id: "push_alertas", que: "Mandarte al teléfono las alertas graves apenas aparecen (ventas sin cargar, caja sin cerrar, molinete caído, anulaciones grandes)", como: "Solo" },
+        { id: "push_manana", que: "Mandarte el resumen de la mañana (07:30)", como: "Solo" },
+        { id: "push_cierre", que: "Mandarte el cierre del día (22:30)", como: "Solo" },
+        { que: "Pasar los vencidos a la cola de las ATC y armar las listas de renovación y de clientes en riesgo", como: "Solo (se pausa en la tabla de abajo)" },
+        { que: "Anotar en la bitácora lo que le decís a Capital («anotá que…», «recordame…»)", como: "Solo" },
+        { que: "Mandar mensajes a clientes (renovaciones, vencidos, en riesgo)", como: "Siempre con tu «sí» o el de la Jefa de ATC" },
+        { que: "Escribir en el ERP o en Calistenia (ventas, cajas, anulaciones, cambios de fecha) o abrir puertas", como: "Nunca" }
+    ];
+    var FALTA = PY ? ["Las ventas de Paraguay casi no se cargan en el ERP: el vigía avisa cada día que no haya ventas, pero sin ellas no hay comparación ni proyección confiable.",
+        "La asistencia y los molinetes de Paraguay no están en el ERP: sin eso no hay clientes en riesgo ni alertas de molinete.",
+        "Los movimientos de banco y los gastos de Paraguay no están en el ERP (caja contra banco y resultado del mes).",
+        "Proverbios (Pavelcorp Paraguay): falta reconectar el ERP con esa empresa para que el asistente la vea."]
+        : ["Los gastos no están cargados en el ERP: el asistente ve lo que entra, no lo que sale (no puede decir la utilidad del mes).",
+        "Sueldos, publicidad (Meta) y préstamos: no están conectados.",
+        "Proverbios (Pavelcorp Paraguay): falta reconectar el ERP con esa empresa para que el asistente la vea."];
+    var FB_VER = "10.12.2";
+    function cargarScript(src) { return new Promise(function (ok, mal) { if (document.querySelector('script[src="' + src + '"]')) return ok(); var e = document.createElement("script"); e.src = src; e.onload = ok; e.onerror = function () { mal(new Error("No se pudo cargar el módulo de avisos.")); }; document.head.appendChild(e); }); }
+    function registro() {
+        if (!("serviceWorker" in navigator) || !("Notification" in window) || !("PushManager" in window)) return Promise.reject(new Error("Este navegador no recibe avisos. En iPhone: primero «Compartir → Agregar a pantalla de inicio» y abrí el centro de mando desde ese ícono."));
+        return navigator.serviceWorker.register("avisos-sw.js?v=1", { scope: "./" }).then(function () { return navigator.serviceWorker.ready; });
+    }
+    function activarAvisos() {
+        return Notification.requestPermission().then(function (p) {
+            if (p !== "granted") throw new Error("El navegador no dio permiso para avisos: activalo en el candado de la barra de direcciones y volvé a tocar.");
+            return Promise.all([cargarScript("https://www.gstatic.com/firebasejs/" + FB_VER + "/firebase-messaging-compat.js"), registro()]);
+        }).then(function (r) { return firebase.messaging().getToken({ serviceWorkerRegistration: r[1] }); })
+          .then(function (token) {
+            if (!token) throw new Error("No se pudo activar los avisos en este navegador.");
+            return crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)).then(function (h) {
+                var id = b64(new Uint8Array(h)).slice(0, 32) + "_" + PAIS;
+                try { localStorage.setItem("cm_push_" + PAIS, id); } catch (e) {}
+                return db().collection("cm_push").doc(id).set({ uid: firebase.auth().currentUser.uid, pais: PAIS, token: token, nombre: String((window.CM_USUARIO && CM_USUARIO.nombre) || "").slice(0, 80), ua: navigator.userAgent.slice(0, 300), fecha: new Date().toISOString() });
+            });
+        });
+    }
+    function probarAviso() {
+        return registro().then(function (reg) { return reg.showNotification("Centro de mando · " + (PY ? "Paraguay" : "Bolivia"), { body: "Así te van a llegar los avisos del asistente.", icon: "app/icono-192.png", tag: "prueba" }); });
+    }
+    function equipo(ua) { ua = String(ua || ""); return (/iPhone|iPad/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android" : /Mac OS/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "Equipo") + (/Edg\//.test(ua) ? " · Edge" : /Chrome\//.test(ua) ? " · Chrome" : /Safari\//.test(ua) ? " · Safari" : /Firefox\//.test(ua) ? " · Firefox" : ""); }
+    function vistaMandato() {
+        var m = S.cfg.mandato || {}, s = seccion("mandato", "Mandato del asistente", "Qué hace solo y qué necesita tu «sí». Lo que apagás acá deja de llegarte al teléfono (sigue en esta pantalla).");
+        var t = el("table", { class: "op-tabla" }, [el("thead", {}, [el("tr", {}, [el("th", { text: "Qué" }), el("th", { text: "Cómo" }), el("th", { text: "" })])])]), tb = el("tbody");
+        MANDATO.forEach(function (x) {
+            var acc = el("div", { class: "op-acc" });
+            if (x.id) {
+                var on = m[x.id] !== false, b = el("button", { type: "button", class: "op-btn" + (on ? "" : " is-rojo"), text: on ? "Apagar" : "Encender" });
+                b.onclick = function () { var n = Object.assign({}, m); n[x.id] = !on; b.disabled = true; db().collection("auto_cfg").doc(PAIS).set({ mandato: n, por: CMFB.usuarioKey(), fecha: new Date().toISOString() }, { merge: true }).then(cargar, function (er) { msg(er.message, "bad"); b.disabled = false; }); };
+                acc.appendChild(b);
+            }
+            var como = x.id && m[x.id] === false ? "Apagado" : x.como;
+            tb.appendChild(el("tr", {}, [el("td", { text: x.que }), el("td", {}, [el("span", { class: "op-chip " + (/^Nunca|Apagado/.test(como) ? "is-bad" : /sí/.test(como) ? "is-warn" : "is-ok"), text: como })]), el("td", {}, [acc])]));
+        });
+        t.appendChild(tb); s.appendChild(el("div", { style: "overflow-x:auto" }, [t]));
+        /* Avisos a este teléfono */
+        var mio = null; try { mio = localStorage.getItem("cm_push_" + PAIS); } catch (e) {}
+        var aqui = S.push.filter(function (p) { return p.id === mio && p.pais === PAIS; })[0], otros = S.push.filter(function (p) { return p.pais === PAIS && p !== aqui; });
+        var est = el("p", { class: "op-msg", role: "status" }), zona = el("div", { class: "op-acc" });
+        zona.appendChild(el("span", { class: "op-chip " + (aqui ? "is-ok" : ""), text: aqui ? "Este equipo recibe los avisos de " + (PY ? "Paraguay" : "Bolivia") : "Este equipo no recibe avisos" }));
+        var bA = el("button", { type: "button", class: "op-btn" + (aqui ? "" : " is-rojo"), text: aqui ? "Volver a activar" : "Recibir avisos en este equipo" });
+        bA.onclick = function () { bA.disabled = true; est.className = "op-msg"; est.textContent = "Activando…"; activarAvisos().then(function () { est.className = "op-msg is-ok"; est.textContent = "Listo: los avisos de " + (PY ? "Paraguay" : "Bolivia") + " te llegan a este equipo."; return cargar(); }, function (e) { est.className = "op-msg is-bad"; est.textContent = e.message; bA.disabled = false; }); };
+        zona.appendChild(bA);
+        if (aqui) {
+            zona.appendChild(el("button", { type: "button", class: "op-btn", text: "Probar", onclick: function () { probarAviso().then(function () { est.className = "op-msg is-ok"; est.textContent = "Te mandé un aviso de prueba a este equipo."; }, function (e) { est.className = "op-msg is-bad"; est.textContent = e.message; }); } }));
+            zona.appendChild(el("button", { type: "button", class: "op-btn", text: "Dejar de recibir", onclick: function () { db().collection("cm_push").doc(aqui.id).delete().then(function () { try { localStorage.removeItem("cm_push_" + PAIS); } catch (e) {} return cargar(); }, function (e) { msg(e.message, "bad"); }); } }));
+        }
+        s.appendChild(el("h3", { text: "Avisos a tu teléfono" }));
+        s.appendChild(el("p", { class: "op-muted", text: "Activalo en cada teléfono o computadora donde quieras recibirlos (abrí esta pantalla ahí). Bolivia y Paraguay se activan por separado. En iPhone, primero agregá el centro de mando a la pantalla de inicio." }));
+        s.appendChild(zona); s.appendChild(est);
+        if (otros.length) s.appendChild(el("p", { class: "op-muted", text: "También recibís en: " + otros.map(function (p) { return equipo(p.ua) + " (desde " + corta(p.fecha) + ")"; }).join(" · ") + "." }));
+        s.appendChild(el("h3", { text: "Lo que el asistente todavía no ve" }));
+        s.appendChild(el("ul", { class: "op-muted" }, FALTA.map(function (x) { return el("li", { text: x }); })));
+        return s;
+    }
+
+    /* ---------- Resumen de la mañana ---------- */
+    function vistaManana() {
+        var s = seccion("manana", "Resumen de la mañana", "Lo arma el sistema a las 07:30 y te llega al teléfono.");
+        if (!S.mananas.length) { s.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay resúmenes. El primero sale mañana a las 07:30 (o tocá «Correr ahora» en «Resumen de la mañana»)." })); return s; }
+        var sel = el("select", { "aria-label": "Día" }, S.mananas.map(function (c, i) { return el("option", { value: i, text: corta(c.fecha) + (c.fecha === hoy() ? " · hoy" : "") }); }));
+        var caja = el("div");
+        function uno() { var c = S.mananas[+sel.value]; caja.textContent = ""; caja.appendChild(el("pre", { class: "au-texto", text: c.texto || "" })); if ((c.errores || []).length) caja.appendChild(el("p", { class: "op-msg is-warn", text: "Datos que no se pudieron leer: " + c.errores.join(" · ") })); }
+        sel.onchange = uno; s.appendChild(el("div", { class: "op-acc" }, [sel])); s.appendChild(caja); uno();
+        return s;
+    }
+
+    /* ---------- Bitácora de decisiones (la memoria de Capital) ---------- */
+    function vistaDecisiones() {
+        var abiertas = S.decisiones.filter(function (d) { return d.estado === "abierta"; }).sort(function (a, b) { return String(a.vence || "9999").localeCompare(String(b.vence || "9999")); });
+        var cerradas = S.decisiones.filter(function (d) { return d.estado !== "abierta"; }).slice(0, 15), h = hoy();
+        var venc = abiertas.filter(function (d) { return d.vence && d.vence < h; }).length;
+        var s = seccion("decisiones", "Decisiones y encargos · " + abiertas.length + " abiertas" + (venc ? " · " + venc + (venc === 1 ? " vencida" : " vencidas") : ""), "Lo que decidís o encargás, con quién y para cuándo. También se anota hablándole a Capital («anotá que…»). Si vence sin marcarse hecha, el vigía te avisa.", venc > 0);
+        var tx = el("input", { type: "text", maxlength: 500, placeholder: "Qué se decidió o se encargó", "aria-label": "Decisión", style: "flex:1;min-width:240px" });
+        var rs = el("input", { type: "text", maxlength: 80, placeholder: "A cargo de", "aria-label": "Responsable" }), vc = el("input", { type: "date", "aria-label": "Para cuándo" });
+        var bt = el("button", { type: "button", class: "op-btn is-rojo", text: "Anotar" });
+        bt.onclick = function () {
+            var t = tx.value.trim(); if (!t) { tx.focus(); return; }
+            bt.disabled = true;
+            col("cm_decision").add({ texto: t.slice(0, 500), responsable: rs.value.trim().slice(0, 80) || null, vence: vc.value || null, estado: "abierta", origen: "pantalla", por: firebase.auth().currentUser.uid, por_nombre: String((window.CM_USUARIO && CM_USUARIO.nombre) || "").slice(0, 80), fecha: new Date().toISOString() })
+                .then(cargar, function (e) { msg(e.message, "bad"); bt.disabled = false; });
+        };
+        [tx, rs, vc].forEach(function (x) { x.style.font = "inherit"; x.style.fontSize = "13px"; x.style.padding = "6px 8px"; x.style.background = "#0D0E10"; x.style.color = "#FFFFFF"; x.style.border = "1px solid #3A3E44"; x.style.borderRadius = "0"; });
+        s.appendChild(el("div", { class: "op-acc" }, [tx, rs, vc, bt]));
+        function cerrar(d, estado) { return col("cm_decision").doc(d.id).update({ estado: estado, hecho_por: CMFB.usuarioKey(), fecha_hecho: new Date().toISOString() }).then(cargar, function (e) { msg(e.message, "bad"); }); }
+        if (!abiertas.length) s.appendChild(el("p", { class: "op-vacio", text: "Nada abierto." }));
+        abiertas.forEach(function (d) {
+            var v = d.vence && d.vence < h, chip = d.vence ? (v ? "Vencida · " + corta(d.vence) : d.vence === h ? "Vence hoy" : "Para el " + corta(d.vence)) : "Sin fecha";
+            s.appendChild(el("div", { class: "au-alerta" }, [el("span", { class: "op-chip " + (v ? "is-bad" : d.vence === h ? "is-warn" : ""), text: chip }),
+                el("span", {}, [el("b", { text: d.texto }), el("div", { class: "op-muted", text: (d.responsable ? "A cargo de " + d.responsable + " · " : "") + (d.origen === "capital" ? "dicho a Capital" : "anotado") + " el " + corta(d.fecha) + (d.por_nombre ? " por " + d.por_nombre : "") })]),
+                el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Hecha", onclick: function () { cerrar(d, "hecha"); } }), el("button", { type: "button", class: "op-btn", text: "Descartar", onclick: function () { cerrar(d, "descartada"); } })])]));
+        });
+        if (cerradas.length) s.appendChild(el("p", { class: "op-muted", text: "Últimas cerradas: " + cerradas.map(function (d) { return (d.estado === "hecha" ? "✓ " : "✗ ") + d.texto.slice(0, 60); }).join(" · ") }));
+        return s;
+    }
+
+    /* ---------- Clientes en riesgo de no renovar ---------- */
+    function vistaRiesgo() {
+        var r = S.riesgo, s = seccion("riesgo", "Clientes en riesgo" + (r && !r.sin_datos ? " · " + r.total : ""), "Tienen el plan vigente pero no vienen hace " + ((r && r.dias) || 10) + " días o más: son los que probablemente no renueven. Una llamada o un mensaje ahora vale más que recuperarlos vencidos.");
+        if (!r) { s.appendChild(el("p", { class: "op-vacio", text: "Sale mañana a las 07:30 (o tocá «Correr ahora» en «Clientes en riesgo»)." })); return s; }
+        if (r.sin_datos) { s.appendChild(el("p", { class: "op-msg is-warn", text: r.aviso })); return s; }
+        var ks = Object.keys(r.por_sucursal || {}).sort(function (a, b) { return r.por_sucursal[b] - r.por_sucursal[a]; });
+        s.appendChild(el("div", { class: "op-acc" }, ks.map(function (k) { return el("span", { class: "op-chip", text: k + " · " + r.por_sucursal[k] }); })));
+        if (r.nunca_vinieron) s.appendChild(el("p", { class: "op-muted", text: r.nunca_vinieron + " compraron el plan y todavía no vinieron ni una vez con él." }));
+        var sel = el("select", { "aria-label": "Sucursal" }, [el("option", { value: "", text: "Todas las sucursales" })].concat(ks.map(function (k) { return el("option", { value: k, text: k }); })));
+        var caja = el("div"), puede = rol("jefe_atc") || rol("direccion") || rol("administracion");
+        function lista() {
+            caja.textContent = "";
+            var l = (r.lista || []).filter(function (x) { return !sel.value || x.sucursal === sel.value; });
+            var t = el("table", { class: "op-tabla" }, [el("thead", {}, [el("tr", {}, [el("th", { text: "Cliente" }), el("th", { text: "Sin venir" }), el("th", { text: "Vence" }), el("th", { text: "" })])])]), tb = el("tbody");
+            l.slice(0, 150).forEach(function (x) {
+                tb.appendChild(el("tr", {}, [el("td", {}, [el("b", { text: x.cliente }), el("div", { class: "op-muted", text: x.sucursal + (x.paquete ? " · " + x.paquete : "") })]),
+                    el("td", { text: x.nunca_vino ? "No vino con este plan" : x.dias_sin_venir + " días" }), el("td", { text: corta(x.fecha_fin) }),
+                    el("td", {}, [puede && x.wa ? el("a", { class: "op-btn", href: "https://wa.me/" + x.wa + "?text=" + encodeURIComponent(mensajeRiesgo(x)), target: "_blank", rel: "noopener", text: "WhatsApp" }) : el("span", { class: "op-muted", text: x.wa ? "" : "sin teléfono" })])]));
+            });
+            t.appendChild(tb); caja.appendChild(el("div", { style: "overflow-x:auto" }, [t]));
+            if (l.length > 150) caja.appendChild(el("p", { class: "op-muted", text: "Se muestran los primeros 150 (los que vencen antes)." }));
+            if (r.total > (r.lista || []).length) caja.appendChild(el("p", { class: "op-muted", text: "La lista guarda los " + (r.lista || []).length + " que vencen antes de un total de " + r.total + "." }));
+        }
+        sel.onchange = lista; s.appendChild(el("div", { class: "op-acc" }, [sel])); s.appendChild(caja); lista();
+        return s;
+    }
+    function mensajeRiesgo(c) {
+        var n = String(c.cliente || "").split(" ")[0];
+        return "Hola" + (n ? " " + n : "") + ", te escribimos de Calistenia" + (c.sucursal ? " " + c.sucursal : "") + ". Hace unos días que no te vemos y tu plan sigue activo" + (c.fecha_fin ? " hasta el " + corta(c.fecha_fin) : "") + ". ¿Todo bien? Te guardamos lugar en la clase que te quede mejor esta semana.";
     }
 
     /* ---------- arranque ---------- */

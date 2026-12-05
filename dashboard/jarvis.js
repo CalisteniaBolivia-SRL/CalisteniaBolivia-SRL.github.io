@@ -465,6 +465,56 @@
     HERR.clientes_por_vencer = function (a) { return vencimientos("clientes_por_vencer", a); };
     HERR.clientes_vencidos = function (a) { return vencimientos("clientes_vencidos", a); };
 
+    /* Vigía, memoria y riesgo (dic 2026): lo que el servidor deja en la base del centro de mando. */
+    function base() { if (!window.firebase || !firebase.apps.length) throw new Error("Falta la sesión del centro de mando."); return firebase.firestore(); }
+    function sinPermiso(que) { return function (e) { if (e && e.code === "permission-denied") throw new Error("Este usuario no tiene permiso para ver " + que + "."); throw e; }; }
+    var PRE = PY ? "py_" : "";
+    HERR.alertas = function () {
+        var db = base();
+        var nada = function () { return { docs: [] }; };
+        return Promise.all([db.collection(PRE + "auto_alerta").where("estado", "==", "abierta").get(), db.collection(PRE + "auto_manana").orderBy("fecha", "desc").limit(1).get().catch(nada),
+            db.collection(PRE + "auto_control").where("estado", "==", "abierta").get().catch(nada)]).then(function (r) {
+            var l = r[0].docs.concat(r[2].docs).map(function (d) { return d.data(); }).sort(function (a, b) { return (a.nivel === "alta" ? 0 : 1) - (b.nivel === "alta" ? 0 : 1); });
+            var m = r[1].docs[0] ? r[1].docs[0].data() : null;
+            tarjeta({ titulo: "Para resolver", sub: (PY ? "Paraguay" : "Bolivia") + " · " + l.length + (l.length === 1 ? " alerta abierta" : " alertas abiertas"),
+                lista: l.slice(0, 8).map(function (a) { return [(a.etiqueta || (a.tipo === "caja" ? "Caja" : "Molinete")) + " · " + a.sucursal, a.nivel === "alta" ? "Urgente" : ""]; }), nota: l.length ? null : "Todo en orden." });
+            return recortar({ alertas: l.map(function (a) { return { que: a.etiqueta || a.tipo, nivel: a.nivel, sucursal: a.sucursal, texto: a.texto }; }), resumen_de_la_manana: m ? { fecha: m.fecha, texto: m.texto } : null });
+        }, sinPermiso("las alertas"));
+    };
+    HERR.decisiones = function (a) {
+        var db = base(), b = String((a && a.buscar) || "").toLowerCase(), h = hoyLocal();
+        return db.collection(PRE + "cm_decision").orderBy("fecha", "desc").limit(200).get().then(function (r) {
+            var l = r.docs.map(function (d) { return d.data(); }).filter(function (d) { return !b || (String(d.texto) + " " + String(d.responsable || "")).toLowerCase().indexOf(b) >= 0; });
+            var ab = l.filter(function (d) { return d.estado === "abierta"; }).sort(function (x, y) { return String(x.vence || "9999").localeCompare(String(y.vence || "9999")); });
+            tarjeta({ titulo: "Decisiones y encargos", sub: ab.length + " abiertas" + (b ? " · «" + b + "»" : ""),
+                lista: ab.slice(0, 8).map(function (d) { return [d.texto + (d.responsable ? " · " + d.responsable : ""), d.vence ? (d.vence < h ? "Vencida " : "") + fechaCorta(d.vence) : "Sin fecha"]; }), nota: ab.length ? null : "Nada abierto." });
+            return recortar({ hoy: h, abiertas: ab.map(function (d) { return { texto: d.texto, responsable: d.responsable || null, vence: d.vence || null, vencida: !!(d.vence && d.vence < h), anotada: String(d.fecha || "").slice(0, 10) }; }),
+                cerradas_recientes: l.filter(function (d) { return d.estado !== "abierta"; }).slice(0, 20).map(function (d) { return { texto: d.texto, estado: d.estado, responsable: d.responsable || null, cerrada: String(d.fecha_hecho || "").slice(0, 10) }; }) });
+        }, sinPermiso("la bitácora de decisiones (solo Dirección)"));
+    };
+    HERR.anotar_decision = function (a) {
+        var db = base(), t = String((a && a.texto) || "").trim().slice(0, 500), v = /^\d{4}-\d{2}-\d{2}$/.test(String(a && a.vence || "")) ? a.vence : null;
+        if (!t) return Promise.reject(new Error("Falta qué anotar."));
+        var u = firebase.auth().currentUser; if (!u) return Promise.reject(new Error("Falta la sesión del centro de mando."));
+        var nombre = ""; try { nombre = (JSON.parse(localStorage.getItem("cb_centro_mando") || "{}").nombre || "").slice(0, 80); } catch (e) {}
+        return db.collection(PRE + "cm_decision").add({ texto: t, responsable: String((a && a.responsable) || "").trim().slice(0, 80) || null, vence: v, estado: "abierta", origen: "capital", por: u.uid, por_nombre: nombre, fecha: new Date().toISOString() }).then(function () {
+            tarjeta({ titulo: "Anotado", sub: "Bitácora de decisiones", lista: [[t, (a.responsable ? a.responsable + " · " : "") + (v ? fechaCorta(v) : "sin fecha")]] });
+            return { ok: true, anotado: t, responsable: a.responsable || null, vence: v };
+        }, sinPermiso("anotar en la bitácora (solo Dirección)"));
+    };
+    HERR.clientes_en_riesgo = function () {
+        var db = base();
+        return db.collection(PRE + "auto_riesgo").orderBy("fecha", "desc").limit(1).get().then(function (r) {
+            var x = r.docs[0] ? r.docs[0].data() : null;
+            if (!x) return { sin_datos: "Todavía no corrió la revisión de clientes en riesgo (sale cada mañana a las 07:30)." };
+            if (x.sin_datos) return { sin_datos_paraguay: true, aviso: x.aviso };
+            var suc = Object.keys(x.por_sucursal || {}).map(function (k) { return { nombre: k, n: x.por_sucursal[k] }; }).sort(function (p, q) { return q.n - p.n; });
+            tarjeta({ titulo: "Clientes en riesgo", sub: "Plan vigente, sin venir hace " + x.dias + " días o más · " + fechaCorta(x.fecha), grande: num(x.total),
+                barras: suc.length > 1 ? barras(suc, function (s) { return s.n; }, function (s) { return s.nombre; }, num) : null });
+            return recortar({ fecha: x.fecha, dias: x.dias, total: x.total, nunca_vinieron_con_este_plan: x.nunca_vinieron, por_sucursal: suc, primeros_que_vencen: (x.lista || []).slice(0, 40).map(function (c) { return { cliente: c.cliente, sucursal: c.sucursal, vence: c.fecha_fin, dias_sin_venir: c.dias_sin_venir }; }) });
+        }, sinPermiso("los clientes en riesgo"));
+    };
+
     /* Pendientes del equipo (base del centro de mando): lo que no se puede leer por permisos, simplemente no se cuenta. */
     function pendientes() {
         if (!window.firebase || !firebase.apps.length) return Promise.reject(new Error("Falta la sesión del centro de mando."));
@@ -600,6 +650,8 @@
     /* ---------- arranque ---------- */
     $("jv-boton").onclick = function () { J.abierto ? terminar() : abrir(); };
     $("jv-mudo").onclick = function () { J.mudo = !J.mudo; this.textContent = J.mudo ? "Activar micrófono" : "Silenciar micrófono"; this.classList.toggle("is-on", J.mudo); };
+    /* Escribirle a Capital (cuando no se puede hablar): va como pregunta y responde igual, con voz y en pantalla. */
+    if ($("jv-form")) $("jv-form").onsubmit = function (e) { e.preventDefault(); var i = $("jv-texto"), t = i.value.trim(); if (!t) return; i.value = ""; preguntar(t); };
     $("jv-full").onclick = function () { var d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen && d.requestFullscreen()); };
     document.addEventListener("keydown", function (e) { if (e.code === "Space" && e.target === document.body) { e.preventDefault(); J.abierto ? terminar() : abrir(); } });
     if (PY) { var pp = $("jv-pais"); if (pp) pp.textContent = "Paraguay"; }
