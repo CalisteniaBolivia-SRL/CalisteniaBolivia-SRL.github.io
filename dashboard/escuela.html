@@ -21,16 +21,19 @@
     var t = window.CM_PAIS === "paraguay" ? (s.tableros_py || []).concat(dir ? ["direccion"] : []) : s.tableros;
     function tiene(l) { return l.some(function (x) { return t.indexOf(x) >= 0; }); }
     if (!tiene(["atencion", "atc", "jefe_atc", "administracion", "direccion"])) { location.replace("./?sin=atencion"); return; }
+    /* El ERP de cada país, para los productos de caja (bebidas, snacks, suplementos, ropa). */
+    window.ERP_KEY_EMPRESA = window.CM_PAIS === "paraguay" ? "3433c7d4-a626-44de-b825-f924334e679c" : "d4118f82-0b0a-44e3-8525-73df48be69db";
     window.CM_USUARIO = s; window.ESC_JEFE = tiene(["jefe_atc", "administracion", "direccion"]);
 })();
 </script>
+<script src="../accionistas-py/erp.js?v=3"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
 <script>window.CM_FB_SIN_BARRA = true;</script>
 <script src="cm-firebase.js?v=15"></script>
-<script src="escuela-logica.js?v=1"></script>
+<script src="escuela-logica.js?v=2"></script>
 <script src="escuela-contenido.js?v=1"></script>
 <link rel="stylesheet" href="sobrio.css?v=9">
 <link rel="stylesheet" href="sala.css?v=2">
@@ -100,6 +103,6 @@
   <p class="op-msg" id="op-estado"></p>
   <section id="es-cuerpo"></section>
 </main>
-<script src="escuela.js?v=1"></script>
+<script src="escuela.js?v=2"></script>
 </body>
 </html>

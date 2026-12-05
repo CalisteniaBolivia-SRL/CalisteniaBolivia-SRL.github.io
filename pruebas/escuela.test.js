@@ -52,3 +52,16 @@ test("contenido: cada familia del catálogo tiene su manual y nada trae precios"
     C.PRACTICA.forEach(q => assert.ok(q.correcta >= 0 && q.correcta < q.opciones.length));
     assert.ok(!/\b(Bs|Gs)\.? ?\d/.test(JSON.stringify(C)));
 });
+test("productos de caja del ERP: snacks, suplementos y ropa por nombre", () => {
+    const T = { t1: 1 };
+    const filas = L.deInventario([
+        { descripcion: "Agua Dasani 500 ml", precio_venta: 5, key_tipo_producto: "t1" }, { descripcion: "Crokwhey Brigadeiro", precio_venta: 9, key_tipo_producto: "t1" },
+        { descripcion: "Proteína Landerfit Vainilla", precio_venta: 90, key_tipo_producto: "t1" }, { descripcion: "Creatina Landerfit", precio_venta: 80, key_tipo_producto: "t1" },
+        { descripcion: "Polera Mujer MM", precio_venta: 60, key_tipo_producto: "t1" }, { descripcion: "Plan Total", precio_venta: 300, key_tipo_producto: "otro" },
+        { descripcion: "Dado de baja", precio_venta: 5, key_tipo_producto: "t1", estado: 0 }], T);
+    const cat = L.limpiar(filas), f = n => cat.find(p => p.nombre === n).familia;
+    assert.equal(cat.length, 5);
+    assert.equal(f("Agua Dasani 500 ml"), "snacks"); assert.equal(f("Crokwhey Brigadeiro"), "snacks");
+    assert.equal(f("Proteína Landerfit Vainilla"), "suplementos"); assert.equal(f("Creatina Landerfit"), "suplementos");
+    assert.equal(f("Polera Mujer MM"), "ropa"); assert.ok(cat.every(p => p.tienda));
+});

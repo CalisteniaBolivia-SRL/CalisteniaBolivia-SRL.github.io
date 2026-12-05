@@ -72,6 +72,12 @@
         var ps = L.deFamilia(cat, f);
         if (!ps.length) return el("p", { class: "op-muted", text: cat.length ? "Hoy no hay productos de este tipo cargados en el sistema. El precio se consulta en caja." : "La lista de precios todavía no está cargada. Consultá el precio en caja antes de decirlo." });
         var act = elegido[f] || ps.filter(function (x) { return x.caja; })[0] || ps[0];
+        if (ps.every(function (p) { return p.tienda; })) return el("div", { class: "op-scroll" }, [el("table", { class: "es-tabla" }, [
+            el("thead", {}, [el("tr", {}, [el("th", { text: "Producto" }), el("th", { class: "n", text: "Precio" })])]),
+            el("tbody", {}, ps.slice().sort(function (a, b) { return a.nombre.localeCompare(b.nombre); }).map(function (p) {
+                var tr = el("tr", { class: p === act && f !== "snacks" ? "is-on" : "" }, [el("td", { text: p.nombre }), el("td", { class: "n", text: plata(p.precio) })]);
+                tr.onclick = function () { elegido[f] = p; pintar(); }; return tr;
+            }))])]);
         return el("div", { class: "op-scroll" }, [el("table", { class: "es-tabla" }, [
             el("thead", {}, [el("tr", {}, [el("th", { text: "Producto" }), el("th", { class: "n", text: "Precio" }), el("th", { class: "n", text: "Por día" }), el("th", { text: "Cómo decirlo" })])]),
             el("tbody", {}, ps.map(function (p) {
@@ -100,7 +106,7 @@
             bloque("Mensaje de WhatsApp", [frase(F.whatsapp, f, true)]),
             bloque("Errores que hacen perder la venta", [lista(F.errores, f)])];
     }
-    function fichaSnacks() { return [el("div", { class: "op-card es-card is-rojo" }, [el("h2", { text: C.SNACKS.titulo }), el("p", { text: C.SNACKS.corto })]), bloque("Cómo se vende", [lista(C.SNACKS.puntos, "mensual")])]; }
+    function fichaSnacks() { return [el("div", { class: "op-card es-card is-rojo" }, [el("h2", { text: C.SNACKS.titulo }), el("p", { text: C.SNACKS.corto })]), bloque("Cómo se vende", [lista(C.SNACKS.puntos, "mensual")]), bloque("Precios de hoy", [tablaProductos("snacks")])]; }
     function vManual() {
         var items = C.FAMILIAS.map(function (F) { return { id: F.id, titulo: F.titulo, corto: F.corto }; }).concat([{ id: "snacks", titulo: C.SNACKS.titulo, corto: C.SNACKS.corto }]);
         var menu = el("div", { class: "es-menu" }, items.map(function (i) {
@@ -231,24 +237,35 @@
         pintar();
     }
     function filas(r) { return Array.isArray(r) ? r : r && (r.filas || r.result || r.paquetes || r.data) || []; }
+    /* Tipos de producto del ERP que se venden en caja (bebidas, snacks, suplementos, ropa), por país. */
+    var TIPOS_TIENDA = PY ? { "1bf01e71-083c-446d-b09a-d7dc61a3d6e2": 1, "db414590-f5cc-4d6e-8441-fa61b3a1aaac": 1, "c4b02287-3626-4d2f-bba7-6e9f3c0a0c16": 1 }
+        : { "dc95dfb6-5908-4621-98c5-1e00316694cb": 1, "86835887-f3a8-4b6b-b2ce-66376cbc46ec": 1, "5ac86232-f2d7-41fd-8f95-cb82c50c21df": 1, "3afe5e2a-14c1-45f1-b72a-65dd2b0211ee": 1 };
+    function tiendaERP() {
+        var E = window.ERP; if (!E || !E.pedir || !S.key_usuario) return Promise.resolve([]);
+        return E.pedir({ version: "1.0", service: "inventario", component: "modelo", type: "getAll", key_empresa: E.KEY_EMPRESA, key_usuario: S.key_usuario }, 60000).then(function (m) {
+            var d = m && m.data || {}, l = Array.isArray(d) ? d : Object.keys(d).map(function (k) { return d[k]; });
+            return L.deInventario(l, TIPOS_TIENDA);
+        }).catch(function () { return []; });
+    }
     function cargar() {
         var CM = window.CM, FB = window.CMFB;
         var guardado = FB ? FB.listo.then(function () { return col("com_config").doc("catalogo_ventas").get(); }).then(function (d) { return d.exists ? d.data() : null; }).catch(function () { return null; }) : Promise.resolve(null);
-        var vivo = CM && CM.conSesion && CM.conSesion() ? CM.llamar("listar_paquetes", {}).then(function (r) { return L.limpiar(filas(r)); }).catch(function () { return []; }) : Promise.resolve([]);
+        var planes = CM && CM.conSesion && CM.conSesion() ? CM.llamar("listar_paquetes", {}).then(filas).catch(function () { return []; }) : Promise.resolve([]);
         guardado.then(function (g) { if (g && Array.isArray(g.items) && !cat.length) usar(g.items, "guardado", g.fecha); });
-        vivo.then(function (v) {
-            if (v.length) {
-                usar(v, "vivo"); estado("");
+        Promise.all([planes, tiendaERP(), guardado]).then(function (a) {
+            var p = L.limpiar(a[0]), t = L.limpiar(a[1]), g = a[2] && Array.isArray(a[2].items) ? a[2].items : [];
+            /* Lo que no llegó en vivo se completa con la lista guardada: planes por un lado, productos de caja por otro. */
+            var gp = g.filter(function (x) { return !x.tienda; }), gt = g.filter(function (x) { return x.tienda; });
+            var todo = (p.length ? p : gp).concat(t.length ? t : gt);
+            if (todo.length) {
+                usar(todo, p.length ? "vivo" : "guardado", a[2] && a[2].fecha); estado("");
                 /* Quien dirige al equipo deja la lista guardada para las ATC que no tienen los datos conectados. */
-                if (JEFE && FB) FB.listo.then(function () { return col("com_config").doc("catalogo_ventas").set({ items: v, fecha: Date.now(), por: S.nombre || "" }); }).catch(function () {});
-                return;
+                if (JEFE && FB && p.length) FB.listo.then(function () { return col("com_config").doc("catalogo_ventas").set({ items: todo, fecha: Date.now(), por: S.nombre || "" }); }).catch(function () {});
             }
-            guardado.then(function (g) {
-                if (g && Array.isArray(g.items) && g.items.length) return;
-                var conectar = JEFE && !PY && CM && !CM.conSesion();
-                estado("La lista de precios todavía no está cargada: el manual se puede usar igual, y el precio se confirma en caja." + (conectar ? " Para cargarla, conectá los datos de Calistenia." : JEFE ? "" : " Avisale a tu Jefa de ATC para que abra esta pantalla y quede cargada."), "is-warn");
-                if (conectar) { var b = el("button", { type: "button", class: "es-mini", text: "Conectar datos", style: "margin-left:8px" }); b.onclick = function () { CM.iniciarSesion("escuela.html"); }; $("op-estado").appendChild(b); }
-            });
+            if (p.length || gp.length) return;
+            var conectar = JEFE && !PY && CM && !CM.conSesion();
+            estado("La lista de precios de los planes todavía no está cargada: el manual se puede usar igual, y el precio se confirma en caja." + (conectar ? " Para cargarla, conectá los datos de Calistenia." : JEFE ? "" : " Avisale a tu Jefa de ATC para que abra esta pantalla y quede cargada."), "is-warn");
+            if (conectar) { var b = el("button", { type: "button", class: "es-mini", text: "Conectar datos", style: "margin-left:8px" }); b.onclick = function () { CM.iniciarSesion("escuela.html"); }; $("op-estado").appendChild(b); }
         });
     }
 
