@@ -11,7 +11,7 @@
     function norm(t) { return String(t == null ? "" : t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim(); }
 
     var NO_SE_VENDE = /\bprueba|\bborrar|no tocar|\bbeca\b|caso especial|\bespecial\b|garantia|^sala \d|alquiler/;
-    var SUPLEMENTO = /whey|creatina|\bbca|proteina|pre ?entreno|prework|psicopata|quemador|proabdomen|albumina|colageno|\bmaca\b|espirulina|guarana|ginseng|matcha|curcuma/;
+    var SUPLEMENTO = /\bwhey|creatina|\bbca|proteina|pre ?entreno|prework|psicopata|quemador|proabdomen|albumina|colageno|\bmaca\b|espirulina|guarana|ginseng|matcha|curcuma/;
     var CUIDADO = /\bcinta\b|\bvenda\b|aerosol/;
     var ROPA = /\bpolera|\btaza\b/;
     var TIENDA = /marketplace|store|nutrition|suplementos|insumos|sascha/;
@@ -38,6 +38,8 @@
     function familia(p) {
         var n = norm(p.descripcion || p.nombre), d = diasDe(p), pers = Number(p.participantes) || 1;
         if (!n || NO_SE_VENDE.test(n) || !(Number(p.precio) > 0)) return null;
+        /* Lo que viene del inventario de caja (bebidas, snacks, tienda): por nombre; lo que no es suplemento ni ropa es snack. */
+        if (p.tienda) return ROPA.test(n) ? "ropa" : CUIDADO.test(n) ? "cuidado" : SUPLEMENTO.test(n) ? "suplementos" : "snacks";
         if (esTienda(p)) return ROPA.test(n) ? "ropa" : CUIDADO.test(n) ? "cuidado" : "suplementos";
         if (/personalizad/.test(n) || /personalizad/.test(norm((p.servicios || []).join(" ")))) return "personalizado";
         if (/campamento|\bkids\b|\bnin[oa]s?\b/.test(n)) return "ninos";
@@ -61,9 +63,18 @@
             var k = norm(nombre) + "|" + precio; if (vistos[k]) return; vistos[k] = 1;
             var suc = {}; (p.sucursales || []).forEach(function (s) { s = String(s || "").trim(); if (s) suc[s] = 1; });
             out.push({ nombre: nombre, precio: precio, dias: diasDe(p), personas: Number(p.participantes) || 1, familia: f,
-                caja: p.vendible_en_caja !== false, app: p.visible_en_app === true, sucursales: Object.keys(suc).length });
+                caja: p.vendible_en_caja !== false, app: p.visible_en_app === true, sucursales: Object.keys(suc).length, tienda: !!p.tienda });
         });
         return out.sort(function (a, b) { return a.familia.localeCompare(b.familia) || a.precio - b.precio || a.nombre.localeCompare(b.nombre); });
+    }
+
+    /* Productos de caja del ERP (inventario/modelo getAll) → filas para limpiar(). tipos: { key_tipo_producto: true } del país. */
+    function deInventario(modelos, tipos) {
+        return (modelos || []).filter(function (x) {
+            if (!x || Number(x.estado == null ? 1 : x.estado) <= 0) return false;
+            var tp = x.tipo_producto || {};
+            return !!(tipos && tipos[x.key_tipo_producto]) || (!tipos && tp.tipo === "inventario");
+        }).map(function (x) { return { descripcion: String(x.descripcion || "").trim(), precio: Number(x.precio_venta) || 0, tienda: true }; });
     }
 
     function deFamilia(cat, f) { return (cat || []).filter(function (p) { return p.familia === f; }); }
@@ -104,6 +115,6 @@
         return String(texto || "").replace(/\{(\w+)\}/g, function (m, k) { var v = datos && datos[k]; return v == null || v === "" ? "____" : String(v); });
     }
 
-    var API = { norm: norm, diasDe: diasDe, familia: familia, limpiar: limpiar, deFamilia: deFamilia, referencias: referencias, cuentas: cuentas, nota: nota, rellenar: rellenar };
+    var API = { norm: norm, diasDe: diasDe, familia: familia, limpiar: limpiar, deInventario: deInventario, deFamilia: deFamilia, referencias: referencias, cuentas: cuentas, nota: nota, rellenar: rellenar };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.ESCUELA_LOGICA = API;
 })(typeof window !== "undefined" ? window : this);
