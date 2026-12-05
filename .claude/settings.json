@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh api repos/CalisteniaBolivia-SRL/CalisteniaBolivia-SRL.github.io/pulls*)"
+    ]
+  }
+}
