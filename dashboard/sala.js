@@ -63,7 +63,7 @@
             var items = [];
             var k = document.getElementById("sala-kpis-" + sufijo); if (k && !k.hidden) items.push({ id: k.id, texto: "Resumen" });
             var hoy = document.getElementById("hoy-" + pais);
-            if (hoy && !hoy.hidden) { var urg = hoy.querySelectorAll(".cm-hoy-item.is-urgente").length; items.push({ id: hoy.id, texto: "Pendientes", marca: urg ? String(urg) : "" }); }
+            if (hoy && !hoy.hidden) { var urg = 0; Array.prototype.forEach.call(hoy.querySelectorAll(".cm-hoy-item.is-urgente b"), function (b) { urg += Number(b.textContent) || 0; }); items.push({ id: hoy.id, texto: "Pendientes", marca: urg ? String(urg) : "" }); }
             main.querySelectorAll(".cm-area-grupo").forEach(function (g, i) {
                 var t = g.querySelector(".cm-area-tit"); if (!t) return;
                 if (!g.id) g.id = "sala-" + sufijo + "-area-" + i;
@@ -139,15 +139,29 @@
                 cab.appendChild(el("span", "", (py ? "Calistenia Paraguay" : "Calistenia Bolivia") + " · " + dsem + " " + (+hoy.slice(8, 10)) + " · " + hora));
                 var g = el("div", "sala-grilla");
                 function kpi(t, v, armar, href, cls) { var k = el(href ? "a" : "div", "sala-kpi" + (cls ? " " + cls : "")); if (href) k.href = href; k.appendChild(el("span", "", t)); k.appendChild(el("b", "", v)); var s = el("small"); armar(s); k.appendChild(s); g.appendChild(k); return k; }
-                kpi("Hoy", H.plata(r.hoy, moneda), function (s) { if (hace7 > 0) frase(s, variacion(r.hoy, hace7), "vs. el " + dsem + " pasado"); else s.textContent = ventasHoy + (ventasHoy === 1 ? " venta" : " ventas"); });
+                var ventas7 = d.dias[semana] ? d.dias[semana].n : 0;
+                kpi("Hoy", H.plata(r.hoy, moneda), function (s) {
+                    if (!(hace7 > 0)) { s.textContent = ventasHoy + (ventasHoy === 1 ? " venta" : " ventas"); return; }
+                    frase(s, variacion(r.hoy, hace7), "vs. el " + dsem + " pasado");
+                    /* El porqué: qué parte se movió (planes, snacks, alquileres) y cuántas ventas hubo. */
+                    var a = d.dias[hoy] || {}, b = d.dias[semana] || {}, partes = [];
+                    [["membresias", "planes"], ["snacks", "snacks"], ["alquileres", "alquileres"], ["otros", "otros"]].forEach(function (c) {
+                        var x = Number(a[c[0]]) || 0, y = Number(b[c[0]]) || 0; if (x || y) partes.push({ t: c[1], x: x, y: y, dif: x - y });
+                    });
+                    if (partes.length) {
+                        var peor = partes.slice().sort(function (p, q) { return Math.abs(q.dif) - Math.abs(p.dif); })[0];
+                        s.appendChild(document.createElement("br"));
+                        s.appendChild(document.createTextNode("Lo que más cambia: " + peor.t + " " + H.plata(peor.x, moneda) + " (eran " + H.plata(peor.y, moneda) + "). " + ventasHoy + (ventasHoy === 1 ? " venta" : " ventas") + " hoy, eran " + ventas7 + ". El día no terminó."));
+                    }
+                });
                 kpi("Mes a la fecha", H.plata(r.mes, moneda), function (s) { frase(s, r.variacion, "vs. " + mesAnt + " a esta altura"); });
                 kpi("Proyección del mes", r.proyeccion != null ? H.plata(r.proyeccion, moneda) : "—", function (s) { s.textContent = r.metodoProy === "mes_pasado" ? "según cómo vino " + mesAnt : r.metodoProy === "ritmo" ? "al ritmo de los días cerrados" : "falta un día cerrado"; });
                 var pend = kpi("Pendientes", "—", function (s) { s.textContent = "cargando…"; }, "#hoy-" + pais);
                 function contarPend() {
                     var h = document.getElementById("hoy-" + pais), items = h && !h.hidden ? h.querySelectorAll(".cm-hoy-item") : [], n = 0, u = 0;
-                    Array.prototype.forEach.call(items, function (a) { n += Number((a.querySelector("b") || {}).textContent) || 0; if (a.classList.contains("is-urgente")) u++; });
+                    Array.prototype.forEach.call(items, function (a) { n += Number((a.querySelector("b") || {}).textContent) || 0; if (a.classList.contains("is-urgente")) u += Number((a.querySelector("b") || {}).textContent) || 0; });
                     pend.querySelector("b").textContent = h && !h.hidden ? String(n) : "—";
-                    pend.querySelector("small").textContent = !h || h.hidden ? "sin pendientes para tu rol" : n === 0 ? "todo al día" : u ? u + (u === 1 ? " urgente para resolver" : " urgentes para resolver") : "nada urgente";
+                    pend.querySelector("small").textContent = !h || h.hidden ? "sin pendientes para tu rol" : n === 0 ? "todo al día" : u ? u + (u === 1 ? " urgente" : " urgentes") + " de " + n + " para resolver" : "nada urgente";
                     pend.classList.toggle("is-rojo", u > 0);
                 }
                 contarPend();
