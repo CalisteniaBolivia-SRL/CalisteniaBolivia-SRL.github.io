@@ -48,23 +48,76 @@
         var t = el("textarea", {}); t.value = texto; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); hecho(); } catch (e) {} t.remove();
     }
     /* Una frase lista para decir o mandar: texto con los datos puestos + Copiar (+ WhatsApp). */
-    function frase(texto, f, conWa) {
+    function frase(texto, f, conWa, ruta) { return editable(frase0(texto, f, conWa), ruta); }
+    function frase0(texto, f, conWa) {
         var t = L.rellenar(texto, datos(f)), limpio = t.replace(/^«|»$/g, "");
         var b = el("button", { type: "button", class: "es-mini", text: "Copiar" }); b.onclick = function () { copiar(limpio, b); };
         return el("div", { class: "es-frase" }, [el("span", { text: t }), el("div", {}, [b,
             conWa ? el("a", { class: "es-mini", href: "https://wa.me/?text=" + encodeURIComponent(limpio), target: "_blank", rel: "noopener", text: "WhatsApp" }) : null])]);
     }
+    /* ---------- Textos editables por la Jefa de ATC (com_config/escuela_textos; py_com_config en Paraguay) ---------- */
+    var EDITA = !!window.ESC_EDITA, editando = false, abierto = null, textos = {}, ORIG = JSON.parse(JSON.stringify(C));
+    /* "FAMILIAS.mensual.presentar", "OBJECIONES.3.responde", "REGLAS"… → dónde vive ese texto. */
+    function lugar(raiz, ruta) {
+        var ps = ruta.split("."), o = raiz;
+        for (var i = 0; i < ps.length - 1 && o; i++) {
+            var k = ps[i];
+            o = Array.isArray(o) && !/^\d+$/.test(k) ? o.filter(function (x) { return x && x.id === k; })[0] : o[k];
+        }
+        return o ? { o: o, k: ps[ps.length - 1] } : null;
+    }
+    function valor(raiz, ruta) { var l = lugar(raiz, ruta); return l ? l.o[l.k] : undefined; }
+    function poner(ruta, v) { var l = lugar(C, ruta); if (l && l.o[l.k] !== undefined && Array.isArray(l.o[l.k]) === Array.isArray(v)) l.o[l.k] = v; }
+    function aplicarTextos() { Object.keys(textos).forEach(function (r) { poner(r, textos[r]); }); }
+    function guardarTextos() {
+        return window.CMFB.listo.then(function () { return col("com_config").doc("escuela_textos").set({ textos: textos, fecha: Date.now(), por: S.nombre || "" }); });
+    }
+    /* Envuelve un texto del manual: en modo edición le suma «Editar» y, al tocarlo, el cuadro para cambiarlo. */
+    function editable(nodo, ruta) {
+        if (!editando || !ruta) return nodo;
+        var cambiado = textos[ruta] !== undefined;
+        if (abierto !== ruta) {
+            var b = el("button", { type: "button", class: "es-mini es-no-print", text: cambiado ? "Editar (cambiado)" : "Editar" });
+            b.onclick = function () { abierto = ruta; pintar(); };
+            return el("div", { class: "es-edit" }, [nodo, b]);
+        }
+        var act = valor(C, ruta), esLista = Array.isArray(act);
+        var ta = el("textarea", { class: "es-area", rows: String(esLista ? Math.max(4, act.length + 1) : 4) }); ta.value = esLista ? act.join("\n") : String(act || "");
+        var aviso = el("span", { class: "op-msg" });
+        function cerrar() { abierto = null; pintar(); }
+        function guardar(v) {
+            var antes = textos[ruta];
+            if (v === null) delete textos[ruta]; else textos[ruta] = v;
+            aviso.textContent = "Guardando…";
+            guardarTextos().then(function () { poner(ruta, v === null ? JSON.parse(JSON.stringify(valor(ORIG, ruta))) : v); cerrar(); },
+                function () { if (antes === undefined) delete textos[ruta]; else textos[ruta] = antes; aviso.textContent = "No se pudo guardar. Solo la Jefa de ATC puede cambiar los textos."; aviso.className = "op-msg is-bad"; });
+        }
+        var bg = el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar" });
+        bg.onclick = function () {
+            var t = ta.value.replace(/\r/g, "").trim();
+            if (!t) { aviso.textContent = "No puede quedar vacío."; aviso.className = "op-msg is-bad"; return; }
+            if (t.length > 3000) { aviso.textContent = "Es muy largo (máximo 3000 letras)."; aviso.className = "op-msg is-bad"; return; }
+            guardar(esLista ? t.split("\n").map(function (x) { return x.trim(); }).filter(Boolean) : t);
+        };
+        var bc = el("button", { type: "button", class: "op-btn", text: "Cancelar" }); bc.onclick = cerrar;
+        var bo = cambiado ? el("button", { type: "button", class: "op-btn", text: "Volver al original" }) : null; if (bo) bo.onclick = function () { guardar(null); };
+        return el("div", { class: "es-edit is-abierto" }, [ta,
+            el("p", { class: "op-muted", text: (esLista ? "Un punto por renglón. " : "") + "Podés usar {nombre} (cliente), {atc} (vos), {plan}, {precio}, {dia} (precio por día), {pases}, {ahorro}, {mes}: se completan solos. No escribas precios a mano." }),
+            el("div", { class: "es-fila" }, [bg, bc, bo, aviso])]);
+    }
+
     function bloque(titulo, hijos) { return el("div", { class: "op-card es-card" }, [titulo ? el("h3", { text: titulo }) : null].concat(hijos)); }
-    function lista(items, f) { return el("ul", {}, items.map(function (t) { return el("li", { text: L.rellenar(t, datos(f)) }); })); }
+    function lista(items, f, ruta) { return editable(el("ul", {}, items.map(function (t) { return el("li", { text: L.rellenar(t, datos(f)) }); })), ruta); }
+    function parrafo(texto, ruta, f) { return editable(el("p", { text: f ? L.rellenar(texto, datos(f)) : texto }), ruta); }
     function titulo(t) { return el("h2", { class: "es-print-h", text: t }); }
 
     /* ---------- Método ---------- */
     function vMetodo() {
-        var pasos = el("div", { class: "es-grid" }, C.METODO.map(function (m) {
-            return el("div", { class: "op-card es-card" }, [el("h2", {}, [el("span", { class: "es-num", text: String(m.n) }), m.titulo]), el("p", { text: m.que }), frase(m.decir, "mensual")]);
+        var pasos = el("div", { class: "es-grid" }, C.METODO.map(function (m, i) {
+            return el("div", { class: "op-card es-card" }, [el("h2", {}, [el("span", { class: "es-num", text: String(m.n) }), m.titulo]), parrafo(m.que, "METODO." + i + ".que"), frase(m.decir, "mensual", false, "METODO." + i + ".decir")]);
         }));
         return [titulo("El método: 6 pasos"), el("p", { class: "op-muted", text: "Toda venta sigue estos 6 pasos, en este orden. Si te saltás uno, el cliente dice «lo voy a pensar»." }), pasos,
-            bloque("Reglas de oro", [lista(C.REGLAS, "mensual")])];
+            bloque("Reglas de oro", [lista(C.REGLAS, "mensual", "REGLAS")])];
     }
 
     /* ---------- Manual por producto ---------- */
@@ -93,20 +146,20 @@
             }))])]);
     }
     function fichaFamilia(F) {
-        var f = F.id;
-        return [el("div", { class: "op-card es-card is-rojo" }, [el("h2", { text: F.titulo }), el("p", { text: F.objetivo }), el("p", {}, [el("b", { text: "Para quién: " }), F.paraQuien]),
-                F.regla ? el("p", { class: "es-regla", text: F.regla }) : null]),
+        var f = F.id, R = "FAMILIAS." + f + ".";
+        return [el("div", { class: "op-card es-card is-rojo" }, [el("h2", { text: F.titulo }), parrafo(F.objetivo, R + "objetivo"), editable(el("p", {}, [el("b", { text: "Para quién: " }), F.paraQuien]), R + "paraQuien"),
+                F.regla ? editable(el("p", { class: "es-regla", text: F.regla }), R + "regla") : null]),
             bloque("Precios de hoy y cómo decirlos", [tablaProductos(f)]),
-            bloque("1 · Preguntá antes de ofrecer", [lista(F.preguntas, f)]),
-            bloque("2 · Presentalo así", [frase(F.presentar, f)]),
-            bloque("3 · Por qué le conviene", [lista(F.argumentos, f)]),
-            bloque("4 · Si te dice que no", F.objeciones.map(function (o) { return el("div", { class: "es-obj" }, [el("b", { text: "«" + o[0] + "»" }), frase(o[1], f)]); })),
-            bloque("5 · Cerrá", [frase(F.cierre, f)]),
-            bloque("6 · Sumá a la venta", [el("p", { text: L.rellenar(F.sumar, datos(f)) })]),
-            bloque("Mensaje de WhatsApp", [frase(F.whatsapp, f, true)]),
-            bloque("Errores que hacen perder la venta", [lista(F.errores, f)])];
+            bloque("1 · Preguntá antes de ofrecer", [lista(F.preguntas, f, R + "preguntas")]),
+            bloque("2 · Presentalo así", [frase(F.presentar, f, false, R + "presentar")]),
+            bloque("3 · Por qué le conviene", [lista(F.argumentos, f, R + "argumentos")]),
+            bloque("4 · Si te dice que no", F.objeciones.map(function (o, i) { return el("div", { class: "es-obj" }, [editable(el("b", { text: "«" + o[0] + "»" }), R + "objeciones." + i + ".0"), frase(o[1], f, false, R + "objeciones." + i + ".1")]); })),
+            bloque("5 · Cerrá", [frase(F.cierre, f, false, R + "cierre")]),
+            bloque("6 · Sumá a la venta", [parrafo(F.sumar, R + "sumar", f)]),
+            bloque("Mensaje de WhatsApp", [frase(F.whatsapp, f, true, R + "whatsapp")]),
+            bloque("Errores que hacen perder la venta", [lista(F.errores, f, R + "errores")])];
     }
-    function fichaSnacks() { return [el("div", { class: "op-card es-card is-rojo" }, [el("h2", { text: C.SNACKS.titulo }), el("p", { text: C.SNACKS.corto })]), bloque("Cómo se vende", [lista(C.SNACKS.puntos, "mensual")]), bloque("Precios de hoy", [tablaProductos("snacks")])]; }
+    function fichaSnacks() { return [el("div", { class: "op-card es-card is-rojo" }, [el("h2", { text: C.SNACKS.titulo }), el("p", { text: C.SNACKS.corto })]), bloque("Cómo se vende", [lista(C.SNACKS.puntos, "mensual", "SNACKS.puntos")]), bloque("Precios de hoy", [tablaProductos("snacks")])]; }
     function vManual() {
         var items = C.FAMILIAS.map(function (F) { return { id: F.id, titulo: F.titulo, corto: F.corto }; }).concat([{ id: "snacks", titulo: C.SNACKS.titulo, corto: C.SNACKS.corto }]);
         var menu = el("div", { class: "es-menu" }, items.map(function (i) {
@@ -142,7 +195,8 @@
             var q = L.norm(filtro);
             var v = C.OBJECIONES.filter(function (o) { return !q || L.norm(o.dice + " " + o.idea + " " + o.responde).indexOf(q) >= 0; });
             return el("div", { class: "es-grid", id: "es-obj-lista" }, v.length ? v.map(function (o) {
-                return el("div", { class: "op-card es-card" }, [el("h2", { text: "«" + o.dice + "»" }), el("p", {}, [el("b", { text: "La idea: " }), o.idea]), frase(o.responde, "mensual"), el("p", { class: "op-muted", text: L.rellenar(o.plan, datos("mensual")) })]);
+                var R = "OBJECIONES." + C.OBJECIONES.indexOf(o) + ".";
+                return el("div", { class: "op-card es-card" }, [el("h2", { text: "«" + o.dice + "»" }), editable(el("p", {}, [el("b", { text: "La idea: " }), o.idea]), R + "idea"), frase(o.responde, "mensual", false, R + "responde"), editable(el("p", { class: "op-muted", text: L.rellenar(o.plan, datos("mensual")) }), R + "plan")]);
             }) : [el("p", { class: "op-vacio", text: "No hay una respuesta con esa palabra. Probá con otra." })]);
         }
         return [titulo("Respuestas a objeciones"), el("p", { class: "op-muted", text: "Una objeción no es un «no»: es una duda. Escuchá, dale la razón, respondé y volvé a cerrar." }), inp, listaObj()];
@@ -151,7 +205,7 @@
     /* ---------- Mensajes ---------- */
     function vMensajes() {
         return [titulo("Mensajes de WhatsApp"), el("p", { class: "op-muted", text: "Escribí arriba el nombre del cliente y el mensaje sale listo. Copialo o abrilo en WhatsApp." }),
-            el("div", { class: "es-grid" }, C.MENSAJES.map(function (m) { return el("div", { class: "op-card es-card" }, [el("h2", { text: m.titulo }), frase(m.texto, "mensual", true)]); }))];
+            el("div", { class: "es-grid" }, C.MENSAJES.map(function (m, i) { return el("div", { class: "op-card es-card" }, [el("h2", { text: m.titulo }), frase(m.texto, "mensual", true, "MENSAJES." + i + ".texto")]); }))];
     }
 
     /* ---------- Práctica ---------- */
@@ -221,7 +275,7 @@
     }
     /* Imprimir: el manual entero (método, todas las familias, objeciones y mensajes) en una sola tirada. */
     function imprimir() {
-        var c = $("es-cuerpo"), antes = fam; c.textContent = "";
+        var c = $("es-cuerpo"), antes = fam; c.textContent = ""; editando = false; abierto = null; botonEditar();
         vMetodo().forEach(function (n) { c.appendChild(n); });
         C.FAMILIAS.forEach(function (F) { fam = F.id; c.appendChild(titulo(F.titulo)); fichaFamilia(F).forEach(function (n) { if (n) c.appendChild(n); }); });
         c.appendChild(titulo(C.SNACKS.titulo)); fichaSnacks().forEach(function (n) { c.appendChild(n); });
@@ -269,10 +323,25 @@
         });
     }
 
+    function botonEditar() {
+        var b = $("es-editar"); if (!b) return;
+        b.hidden = !EDITA; b.textContent = editando ? "Terminar de editar" : "Editar textos"; b.className = "op-btn" + (editando ? " is-rojo" : "");
+        var a = $("es-edit-aviso"); if (a) a.hidden = !editando;
+    }
+    function cargarTextos() {
+        if (!window.CMFB) return;
+        window.CMFB.listo.then(function () { return col("com_config").doc("escuela_textos").get(); }).then(function (d) {
+            var t = d.exists && d.data().textos; if (!t || typeof t !== "object") return;
+            textos = t; aplicarTextos(); if (!abierto) pintar();
+        }).catch(function () {});
+    }
+
     document.addEventListener("DOMContentLoaded", function () {
+        if ($("es-editar")) $("es-editar").onclick = function () { editando = !editando; abierto = null; botonEditar(); pintar(); };
+        botonEditar(); cargarTextos();
         $("cm-quien").textContent = S.nombre || "";
         $("es-imprimir").onclick = imprimir;
-        $("es-cliente").oninput = function () { if (tab !== "practica" && tab !== "equipo") pintar(); };
+        $("es-cliente").oninput = function () { if (tab !== "practica" && tab !== "equipo" && !abierto) pintar(); };
         var h = (location.hash || "").slice(1); if (TABS.some(function (t) { return t[0] === h; })) tab = h;
         pintar(); cargar();
     });
