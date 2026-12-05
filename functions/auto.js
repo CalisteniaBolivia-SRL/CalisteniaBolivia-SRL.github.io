@@ -11,6 +11,13 @@
       banco, por sucursal; cada diferencia queda como tarea (auto_tarea).
    5. P1 · Entrenador del mes: el día 1, puntaje de cada entrenador del mes anterior y la propuesta por sucursal
       (auto_entrenador/AAAA-MM), que Plan de clases muestra al elegir al trabajador del mes.
+   6. Vigía (cada hora, 9 a 21): ventas del día muy por debajo de lo normal o sin cargar y cajas cerradas en 0
+      (auto_alerta, tipo «vigia»); ventas anuladas, cambios de fecha grandes y decisiones de la bitácora vencidas
+      (auto_control: nombran a personas del equipo, solo las ve Dirección).
+   7. Clientes en riesgo (07:30): plan vigente y no vienen hace 10 días o más (auto_riesgo/AAAA-MM-DD).
+   8. Resumen de la mañana (07:30): ayer, el mes y su proyección, lo pendiente y el riesgo (auto_manana/AAAA-MM-DD).
+   Avisos al teléfono (cm_push): alertas altas nuevas, resumen de la mañana y cierre del día, según el mandato que
+   Dirección deja en la pantalla (auto_cfg/<pais>.mandato).
    Datos: Bolivia = MCP de Calistenia (conexión propia del servidor, la conecta Dirección una vez) + ERP S-ERP;
    Paraguay = ERP S-ERP de Calistenia Paraguay + lo que el centro de mando ya guarda (py_ventas). Lo que Paraguay
    todavía no tiene (asistencia, molinetes, banco) queda con el aviso. Las colecciones de Paraguay llevan «py_».
@@ -31,7 +38,8 @@ const MCP = "https://calistenia.servisofts.com/mcp", MCP_URL = CAL + "/mcp", TOK
 const KEY_PY = "3433c7d4-a626-44de-b825-f924334e679c";
 const TIPOS_PY = { "cdb00245-a58c-4149-9c3a-abe76cc5a28a": "membresias", "1bf01e71-083c-446d-b09a-d7dc61a3d6e2": "snacks", "1d233c1e-c81d-429f-8510-4bb52eda4aa9": "alquileres" };
 const SUC_PY = "Multiplaza";
-const TAREAS = ["cierre", "alertas", "renovaciones", "banco", "entrenador"];
+const TAREAS = ["cierre", "alertas", "renovaciones", "banco", "entrenador", "vigia", "riesgo", "manana"];
+const SITIO = "https://calisteniabolivia-srl.github.io/dashboard/";
 
 const db = () => admin.firestore();
 const col = (pais, n) => db().collection(L.PAISES[pais].prefijo + n);
@@ -148,6 +156,15 @@ function fuenteBolivia() {
         async porVencer(dias) { return m.todas("clientes_por_vencer", { dias }, 2000); },
         async vencidos(dias) { return m.todas("clientes_vencidos", { dias }, 4000); },
         async instructores(desde, hasta) { const r = await m.llamar("asistencia_por_instructor", { desde, hasta }); return (r && r.entrenadores) || []; },
+        /* Vigía y resumen de la mañana. */
+        async ventasDia(fecha) { const r = await m.llamar("reporte_ventas", { desde: fecha, hasta: fecha, agrupar_por: "sucursal" }), t = (r && r.totales) || {}, f = (r && r.filas) || [];
+            return { total: Number(t.total) || f.reduce((a, x) => a + (Number(x.total) || 0), 0), n: f.reduce((a, x) => a + (Number(x.ventas) || 0), 0) }; },
+        async ventasPorDia(desde, hasta) { const r = await m.llamar("reporte_ventas", { desde, hasta, agrupar_por: "dia" }), o = {}; ((r && r.filas) || []).forEach((x) => { o[String(x.grupo || x.fecha || "").slice(0, 10)] = Number(x.total) || 0; }); return o; },
+        async ventasTotal(desde, hasta) { const r = await m.llamar("reporte_ventas", { desde, hasta, agrupar_por: "mes" }), t = (r && r.totales) || {}; return Number(t.total) || ((r && r.filas) || []).reduce((a, x) => a + (Number(x.total) || 0), 0); },
+        async eliminados(fecha) { return m.todas("reporte_paquetes_eliminados", { desde: fecha, hasta: fecha }, 600); },
+        async cambios(fecha) { return m.todas("reporte_cambios_fecha", { desde: fecha, hasta: fecha }, 600); },
+        async sinAsistir(dias) { return m.todas("clientes_sin_asistir", { dias }, 4000); },
+        cajasCerradas: null,
         async snacks(fecha) {
             try { await SNK.rapida("bolivia"); } catch (e) {}
             const d = await db().collection("snk_bo").doc(fecha.slice(0, 7)).get(), vs = (d.exists && d.data().ventas) || {};
@@ -202,7 +219,20 @@ function fuenteParaguay() {
             return SNK.valores(r.data).filter((c) => c && !c.fecha_cierre && c.estado_caja !== "cerrada" && Number(c.estado == null ? 1 : c.estado) > 0)
                 .map((c) => ({ key_caja: c.key, sucursal: SUC_PY, apertura: String(c.fecha_on || "").slice(0, 19), cajero: u[c.key_usuario] || "", tipo: null }));
         },
-        molinetes: null, banco: null, asistencia: null, instructores: null,
+        molinetes: null, banco: null, asistencia: null, instructores: null, eliminados: null, cambios: null, sinAsistir: null,
+        /* Vigía y resumen de la mañana: las ventas del ERP que el centro de mando ya guarda (snk_py) por día. */
+        async ventasPorDia(desde, hasta) {
+            try { await SNK.rapida("paraguay"); } catch (e) {}
+            const meses = []; for (let m = desde.slice(0, 7); m <= hasta.slice(0, 7) && meses.length < 4; m = siguienteMes(m)) meses.push(m);
+            const o = {}, docs = await db().getAll(...meses.map((m) => db().collection("snk_py").doc(m)));
+            docs.forEach((d) => { const vs = (d.exists && d.data().ventas) || {}; Object.keys(vs).forEach((k) => { const v = vs[k], f = String(v.f || "").slice(0, 10); if (v.a || f < desde || f > hasta) return; SNK.lineas(v.it).forEach((l) => { o[f] = (o[f] || 0) + l[1] * l[2]; }); }); });
+            return o;
+        },
+        async ventasTotal(desde, hasta) { const o = await this.ventasPorDia(desde, hasta); return Object.keys(o).reduce((a, k) => a + o[k], 0); },
+        async cajasCerradas(fecha) {
+            const r = await pedir({ service: "caja", component: "caja", type: "getAllCajasByEmpresa", key_empresa: KEY_PY, fecha_inicio: L.sumarDias(fecha, -1), fecha_fin: fecha }, 60000), u = await nombres();
+            return SNK.valores(r.data).filter((c) => c && c.fecha_cierre).map((c) => Object.assign({ cajero: u[c.key_usuario] || "", sucursal: SUC_PY, fecha_cierre: String(c.fecha_cierre).replace(" ", "T") }, "monto_cierre" in c ? { monto_cierre: c.monto_cierre } : {}));
+        },
         async ventasDia(fecha) {
             try { await SNK.rapida("paraguay"); } catch (e) {}
             const d = await db().collection("snk_py").doc(fecha.slice(0, 7)).get(), vs = (d.exists && d.data().ventas) || {}, mo = await tipos();
@@ -215,6 +245,7 @@ function fuenteParaguay() {
         cerrar() { if (erp) erp.cerrar(); erp = null; }
     };
 }
+function siguienteMes(m) { let y = +m.slice(0, 4), mm = +m.slice(5, 7) + 1; if (mm > 12) { mm = 1; y++; } return y + "-" + String(mm).padStart(2, "0"); }
 const fuente = (pais) => pais === "paraguay" ? fuenteParaguay() : fuenteBolivia();
 async function config(pais) { const d = await db().collection("auto_cfg").doc(pais).get(); const raw = d.exists ? d.data() : {}; return Object.assign(L.cfgDe(raw), { pausa: raw.pausa || {} }); }
 
@@ -227,16 +258,17 @@ async function alertas(pais) {
         const revisado = ["caja"];
         if (F.molinetes) { lista = lista.concat(L.alertasMolinete(await F.molinetes(), ahora, c)); revisado.push("molinete"); }
         const C = col(pais, "auto_alerta"), abiertas = await C.where("estado", "==", "abierta").get(), ids = {}, b = db().batch(), ts = ahoraISO();
-        let nuevas = 0;
+        let nuevas = 0; const altas = [];
         const refs = lista.map((a) => C.doc(a.id)), prev = refs.length ? await db().getAll(...refs) : [];
         lista.forEach((a, i) => {
             ids[a.id] = 1;
-            if (!prev[i].exists) { nuevas++; b.set(refs[i], Object.assign({}, a, { estado: "abierta", fecha: ahora.fecha, primera: ts, ultima: ts })); }
+            if (!prev[i].exists) { nuevas++; if (a.nivel === "alta") altas.push(a); b.set(refs[i], Object.assign({}, a, { estado: "abierta", fecha: ahora.fecha, primera: ts, ultima: ts })); }
             else b.set(refs[i], { texto: a.texto, nivel: a.nivel, estado: "abierta", ultima: ts, resuelta: null }, { merge: true });
         });
         let resueltas = 0;
         abiertas.forEach((d) => { if (!ids[d.id] && revisado.indexOf(d.data().tipo) >= 0) { resueltas++; b.update(d.ref, { estado: "resuelta", resuelta: ts }); } });
         await b.commit();
+        await avisarAlertas(pais, altas);
         return { abiertas: lista.length, nuevas, resueltas, sin_molinetes: !F.molinetes };
     } finally { if (F.cerrar) F.cerrar(); }
 }
@@ -275,6 +307,7 @@ async function cierre(pais, fecha) {
     Object.keys(r).forEach((k) => { if (r[k] === undefined) delete r[k]; });
     r.texto = L.textoCierre(r, pais); r.generado = ahoraISO();
     await col(pais, "auto_cierre").doc(fecha).set(r);
+    await avisar(pais, "cierre", "Cierre del día · " + P.nombre, r.texto, "automatizaciones.html#au-cierre");
     return { ventas: r.ventas_total, visitas: r.visitas == null ? null : r.visitas, errores: (r.errores || []).length };
 }
 
@@ -365,7 +398,119 @@ async function entrenador(pais, mes) {
     return { sucursales: Object.keys(s).length };
 }
 
-const FN = { cierre, alertas, renovaciones, banco, entrenador };
+/* ======================= Avisos al teléfono (notificaciones del navegador, Firebase Cloud Messaging) =======================
+   cm_push/<id> = { uid, pais, token, nombre, ua, fecha }: lo guarda cada director al tocar «Recibir avisos en este
+   teléfono». El mandato (auto_cfg/<pais>.mandato) decide qué se avisa: push_alertas, push_manana, push_cierre. */
+async function avisar(pais, tipo, titulo, cuerpo, ruta) {
+    try {
+        const c = await config(pais);
+        if ((c.mandato || {})["push_" + tipo] === false) return 0;
+        const q = await db().collection("cm_push").where("pais", "==", pais).get(), ds = q.docs.filter((d) => d.data().token);
+        if (!ds.length) return 0;
+        const link = SITIO + ruta.replace(/(#|$)/, pais === "paraguay" ? (ruta.indexOf("?") >= 0 ? "&" : "?") + "pais=paraguay$1" : "$1");
+        const r = await admin.messaging().sendEach(ds.map((d) => ({ token: d.data().token,
+            webpush: { notification: { title: String(titulo).slice(0, 120), body: String(cuerpo || "").slice(0, 900), icon: SITIO + "app/icono-192.png", tag: tipo + "_" + pais }, fcmOptions: { link } } })));
+        const b = db().batch(); let malos = 0;
+        r.responses.forEach((x, i) => { const cod = (x.error && x.error.code) || ""; if (!x.success && /not-registered|invalid-registration-token|invalid-argument/.test(cod)) { b.delete(ds[i].ref); malos++; } });
+        if (malos) await b.commit();
+        return r.successCount;
+    } catch (e) { console.error("avisar", pais, tipo, e && e.message); return 0; }
+}
+async function avisarAlertas(pais, altas) {
+    if (!altas || !altas.length) return 0;
+    const P = L.PAISES[pais];
+    return avisar(pais, "alertas", (altas.length === 1 ? "Alerta · " : altas.length + " alertas · ") + P.nombre, altas.slice(0, 4).map((a) => (a.etiqueta || (a.tipo === "caja" ? "Caja" : "Molinete")) + " · " + a.sucursal + ": " + a.texto).join("\n"), "automatizaciones.html#au-alertas");
+}
+
+/* 6 · Vigía. Sus alertas van con las demás (auto_alerta) y se cierran solas cuando dejan de aparecer. */
+async function vigia(pais) {
+    const F = fuente(pais), c = await config(pais), P = L.PAISES[pais], ahora = L.local(P.tz), errores = [];
+    const seguro = async (fn) => { try { return await fn(); } catch (e) { if (e.sinConexion) throw e; errores.push(String(e.message).slice(0, 160)); return null; } };
+    let lista = [];
+    try {
+        const hoy = await seguro(() => F.ventasDia(ahora.fecha));
+        if (hoy) {
+            const fechas = [7, 14, 21, 28].map((d) => L.sumarDias(ahora.fecha, -d)), pd = (await seguro(() => F.ventasPorDia(fechas[3], fechas[0]))) || {};
+            lista = lista.concat(L.vigiaVentas({ total: hoy.total, n: hoy.n }, fechas.map((f) => pd[f] || 0), ahora, pais, c));
+        }
+        if (F.eliminados) {
+            const [e, cf] = [await seguro(() => F.eliminados(ahora.fecha)), await seguro(() => F.cambios(ahora.fecha))];
+            lista = lista.concat(L.vigiaControl(e || [], cf || [], ahora.fecha, pais, c));
+        }
+        if (F.cajasCerradas) { const cc = await seguro(() => F.cajasCerradas(ahora.fecha)); if (cc) lista = lista.concat(L.vigiaCajasCero(cc, ahora.fecha)); }
+    } finally { if (F.cerrar) F.cerrar(); }
+    const dec = await seguro(async () => (await col(pais, "cm_decision").where("estado", "==", "abierta").get()).docs.map((d) => Object.assign({ id: d.id }, d.data())));
+    if (dec) lista = lista.concat(L.vigiaDecisiones(dec, ahora.fecha));
+    /* Ventas y cajas van con las alertas de todos (auto_alerta); anulaciones, cambios de fecha y decisiones nombran a
+       personas del equipo: van a auto_control, que solo ve Dirección. */
+    const CONTROL = { "Anulaciones": 1, "Cambio de fecha": 1, "Decisión": 1 };
+    const altas = [], r1 = await guardarVigia(col(pais, "auto_alerta"), lista.filter((a) => !CONTROL[a.etiqueta]), ahora, altas);
+    const r2 = await guardarVigia(col(pais, "auto_control"), lista.filter((a) => CONTROL[a.etiqueta]), ahora, altas);
+    await avisarAlertas(pais, altas);
+    return { abiertas: lista.length, nuevas: r1.nuevas + r2.nuevas, resueltas: r1.resueltas + r2.resueltas, errores: errores.length };
+}
+async function guardarVigia(C, lista, ahora, altas) {
+    const ts = ahoraISO(), ids = {}, b = db().batch();
+    const refs = lista.map((a) => C.doc(a.id)), prev = refs.length ? await db().getAll(...refs) : [];
+    let nuevas = 0, resueltas = 0;
+    lista.forEach((a, i) => {
+        ids[a.id] = 1;
+        const antes = prev[i].exists ? prev[i].data() : null;
+        if (!antes || antes.estado !== "abierta") { nuevas++; if (a.nivel === "alta") altas.push(a); b.set(refs[i], Object.assign({}, a, { estado: "abierta", fecha: ahora.fecha, primera: (antes && antes.primera) || ts, ultima: ts, resuelta: null })); }
+        else b.set(refs[i], { texto: a.texto, nivel: a.nivel, etiqueta: a.etiqueta, estado: "abierta", ultima: ts, resuelta: null }, { merge: true });
+    });
+    (await C.where("estado", "==", "abierta").get()).forEach((d) => { if (!ids[d.id] && d.data().tipo === "vigia") { resueltas++; b.update(d.ref, { estado: "resuelta", resuelta: ts }); } });
+    await b.commit();
+    return { nuevas, resueltas };
+}
+
+/* 7 · Clientes en riesgo de no renovar. */
+async function riesgoTarea(pais, fecha) {
+    const F = fuente(pais), c = await config(pais), P = L.PAISES[pais];
+    fecha = fecha || L.local(P.tz).fecha;
+    const ref = col(pais, "auto_riesgo").doc(fecha);
+    if (!F.sinAsistir) {
+        if (F.cerrar) F.cerrar();
+        await ref.set({ fecha, sin_datos: true, aviso: "Paraguay todavía no registra la asistencia en el ERP: sin eso no se puede saber quién dejó de venir. Se activa solo cuando la tenga.", generado: ahoraISO() });
+        return { sin_datos: true };
+    }
+    const r = L.riesgo(await F.sinAsistir(c.riesgo_dias), pais);
+    await ref.set(Object.assign({ fecha, dias: c.riesgo_dias, generado: ahoraISO() }, r));
+    return { total: r.total, sucursales: Object.keys(r.por_sucursal).length };
+}
+
+/* 8 · Resumen de la mañana. */
+async function manana(pais, fecha) {
+    const F = fuente(pais), P = L.PAISES[pais];
+    fecha = fecha || L.local(P.tz).fecha;
+    const r = { fecha, pais, moneda: P.moneda }, errores = [];
+    const seguro = async (fn) => { try { return await fn(); } catch (e) { if (e.sinConexion) throw e; errores.push(String(e.message).slice(0, 160)); return null; } };
+    const ayer = L.sumarDias(fecha, -1), mes = ayer.slice(0, 7), mesAnt = L.mesAnterior(mes), diaN = +ayer.slice(8, 10);
+    const finAnt = L.finDeMes(mesAnt), hastaAnt = mesAnt + "-" + String(Math.min(diaN, +finAnt.slice(8, 10))).padStart(2, "0");
+    try {
+        const ay = await seguro(() => F.ventasDia(ayer));
+        if (ay) { const base = await seguro(() => F.ventasPorDia(L.sumarDias(ayer, -7), L.sumarDias(ayer, -7))); r.ayer = { fecha: ayer, total: Math.round(ay.total), n: ay.n, base: Math.round((base || {})[L.sumarDias(ayer, -7)] || 0) }; }
+        const tot = await seguro(() => F.ventasTotal(mes + "-01", ayer)), ant = await seguro(() => F.ventasTotal(mesAnt + "-01", hastaAnt)), antMes = await seguro(() => F.ventasTotal(mesAnt + "-01", finAnt));
+        if (tot != null) {
+            const diasMes = +L.finDeMes(mes).slice(8, 10), pr = L.proyeccion(tot, ant, antMes, diaN, diasMes);
+            r.mes = { mes, mes_ant: mesAnt, hasta: ayer, total: Math.round(tot), ant: Math.round(ant || 0), ant_mes: Math.round(antMes || 0), proyeccion: pr.valor, metodo: pr.metodo, cerrado: ayer === L.finDeMes(mes) };
+        }
+    } finally { if (F.cerrar) F.cerrar(); }
+    const [al, ctl, ren, tar, dec, rg] = await Promise.all([col(pais, "auto_alerta").where("estado", "==", "abierta").get(), col(pais, "auto_control").where("estado", "==", "abierta").get(), col(pais, "auto_renov").where("estado", "==", "pendiente").get(),
+        col(pais, "auto_tarea").where("estado", "==", "pendiente").get(), col(pais, "cm_decision").where("estado", "==", "abierta").get(), col(pais, "auto_riesgo").doc(fecha).get()]);
+    r.alertas = al.size + ctl.size; r.renov = ren.size; r.banco = tar.size;
+    const ds = dec.docs.map((d) => d.data()).filter((d) => d.vence);
+    r.dec_vencidas = ds.filter((d) => String(d.vence).slice(0, 10) < fecha).length; r.dec_hoy = ds.filter((d) => String(d.vence).slice(0, 10) === fecha).length;
+    if (rg.exists && !rg.data().sin_datos) r.riesgo = { total: rg.data().total, dias: rg.data().dias, por_sucursal: rg.data().por_sucursal || {} };
+    else if (rg.exists) r.aviso_riesgo = "Clientes en riesgo: Paraguay todavía no registra la asistencia en el ERP.";
+    if (errores.length) r.errores = errores;
+    r.texto = L.textoManana(r, pais); r.generado = ahoraISO();
+    await col(pais, "auto_manana").doc(fecha).set(r);
+    await avisar(pais, "manana", "Buen día · " + P.nombre, r.texto, "automatizaciones.html#au-manana");
+    return { ventas_ayer: r.ayer ? r.ayer.total : null, proyeccion: r.mes ? r.mes.proyeccion : null, errores: errores.length };
+}
+
+const FN = { cierre, alertas, renovaciones, banco, entrenador, vigia, riesgo: riesgoTarea, manana };
 /* Corre una tarea y deja su estado en auto_estado/<pais> (lo ve la pantalla de Automatizaciones). */
 async function correr(tarea, pais, arg) {
     const est = db().collection("auto_estado").doc(pais), ini = Date.now();
@@ -391,7 +536,10 @@ async function agenda(fechaReal) {
         if (h.hora === 7) {
             if (!p.renovaciones) await unaVez(pais, "renovaciones", h.fecha, () => correr("renovaciones", pais, h.fecha));
             if (!p.banco) await unaVez(pais, "banco", h.fecha, () => correr("banco", pais));
+            if (!p.riesgo) await unaVez(pais, "riesgo", h.fecha, () => correr("riesgo", pais, h.fecha));
+            if (!p.manana) await unaVez(pais, "manana", h.fecha, () => correr("manana", pais, h.fecha));
         }
+        if (!p.vigia && h.hora >= c.vigia_desde && h.hora <= c.vigia_hasta) await correr("vigia", pais).catch(() => {});
         if (h.hora === 8 && h.dia === 1 && !p.entrenador) await unaVez(pais, "entrenador", h.mes, () => correr("entrenador", pais));
         if (h.hora === 22 && !p.cierre) await unaVez(pais, "cierre", h.fecha, () => correr("cierre", pais, h.fecha));
     }
@@ -450,4 +598,4 @@ exports.auto = onRequest({ region: REGION, cors: ORIGENES, maxInstances: 2, time
 });
 exports.autoAgenda = onSchedule({ schedule: "30 * * * *", timeZone: "America/La_Paz", region: REGION, timeoutSeconds: 540, memory: "512MiB", retryCount: 1 }, async () => { await agenda(new Date()); });
 exports.autoAlertas = onSchedule({ schedule: "5,20,35,50 * * * *", timeZone: "America/La_Paz", region: REGION, timeoutSeconds: 240, memory: "256MiB", retryCount: 0 }, async () => { await vueltaAlertas(new Date()); });
-exports._internos = { correr, agenda, vueltaAlertas, atender, acceso, clienteMcp, FN };
+exports._internos = { correr, agenda, vueltaAlertas, atender, acceso, clienteMcp, FN, avisar };

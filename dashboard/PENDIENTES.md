@@ -14,6 +14,17 @@ Falta:
 4. **Paraguay**: molinetes, caja contra banco y entrenador del mes esperan la asistencia y los movimientos de banco en el ERP (ya quedan con el aviso).
    Las renovaciones de Paraguay salen de `py_ventas`, que se pone al día cuando Dirección abre un tablero de Paraguay.
 
+## El asistente que avisa solo (dic 2026) · Automatizaciones + Capital
+Hecho, en los dos países: mandato del asistente, avisos al teléfono (notificaciones del navegador), vigía cada hora
+(ventas flojas o sin cargar, anulaciones, cambios de fecha grandes, cajas cerradas en 0, decisiones vencidas), resumen
+de la mañana con proyección, clientes en riesgo, bitácora de decisiones (memoria de Capital) y escribirle a Capital.
+Falta:
+1. **Publicar funciones y reglas** (`auto`, `autoAgenda`, `liveToken` y `firestore.rules`): necesita el código de Google.
+   Sin eso la pantalla se ve pero el servidor no corre el vigía, la mañana ni el riesgo, y la bitácora no guarda.
+2. **Activar los avisos** en el teléfono del director (Automatizaciones → «Recibir avisos en este equipo»), uno por país.
+3. **Paraguay**: clientes en riesgo y comparación de ventas esperan la asistencia y la carga de ventas en el ERP (ya con aviso).
+4. **Lo que todavía no ve**: gastos (los dos ERP), banco y asistencia de Paraguay, sueldos, Meta, Proverbios (reconectar el ERP).
+
 ## Hoja de ruta «como Smart Fit» (adaptada a Calistenia, nov 2026)
 Hecho: **Tablero de sedes** (`dashboard/sedes.html`): cada sede medida igual (alumnos, ticket, ingreso por alumno, mezcla
 de planes, visitas por alumno, molinete, crecimiento, año de apertura y punto de equilibrio Bs 600.000 del mes).

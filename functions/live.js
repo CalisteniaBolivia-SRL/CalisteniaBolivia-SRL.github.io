@@ -67,6 +67,14 @@ function herramientas() {
         { name: "terminar_conversacion", description: "Cierra la conversación (como apretar Terminar). Llamala cuando la persona agradece y cierra o se despide: «gracias Capital», «eso es todo», «listo», «nada más», «chau», «hasta luego». Antes, despedite en tres a cinco palabras.",
           parameters: { type: "OBJECT", properties: {} } },
         { name: "referidos", description: "Programa de referidos del mes: cuántos se anotaron, cuántos se vendieron, pagos por confirmar y los referidores que más traen.",
+          parameters: { type: "OBJECT", properties: {} } },
+        { name: "alertas", description: "Lo que hay que resolver ahora: alertas abiertas del vigía (cajas sin cerrar, molinetes caídos, ventas muy bajas o sin cargar, ventas anuladas, cambios de fecha grandes, cajas cerradas en cero, decisiones vencidas) y el resumen de esta mañana. Úsala para «¿qué tengo que resolver?», «¿hay algo raro?», «¿alguna alerta?», «¿cómo arrancamos el día?».",
+          parameters: { type: "OBJECT", properties: {} } },
+        { name: "decisiones", description: "Tu memoria: la bitácora de decisiones y encargos de Dirección (qué se decidió, a cargo de quién, para cuándo, y si se cumplió). Las vencidas primero. Úsala para «¿qué decidimos sobre…?», «¿qué tengo pendiente?», «¿qué le encargué a…?», «¿cómo va lo de…?».",
+          parameters: { type: "OBJECT", properties: { buscar: { type: "STRING", description: "Palabra para filtrar (opcional)" } } } },
+        { name: "anotar_decision", description: "Anota en la bitácora una decisión, un encargo o un recordatorio que diga el director («anotá que…», «recordame…», «decidimos…», «que Fulano haga tal cosa para el viernes»). Si dice para cuándo, pasá la fecha. Después confirmá en una frase lo anotado.",
+          parameters: { type: "OBJECT", properties: { texto: { type: "STRING", description: "La decisión o el encargo, en una frase clara" }, responsable: { type: "STRING", description: "A cargo de quién (opcional)" }, vence: { type: "STRING", description: "Para cuándo, AAAA-MM-DD (opcional)" } }, required: ["texto"] } },
+        { name: "clientes_en_riesgo", description: "Clientes con el plan vigente que no vienen hace 10 días o más (los que probablemente no renueven), por sucursal, de la revisión de esta mañana. Úsala para «¿quién se nos está yendo?», «¿quién dejó de venir?», «¿qué clientes están en riesgo?».",
           parameters: { type: "OBJECT", properties: {} } }
     ] }];
 }
@@ -85,6 +93,7 @@ function instrucciones(o) {
         "Si nadie te habla, no digas nada: no rellenes silencios.",
         "Lo que consultas con las herramientas aparece solo en la pantalla como tarjeta. Por eso di solo lo importante (el total, el mejor y el peor, la diferencia) y, si hay más detalle, di «lo tiene en pantalla». Nunca leas listas largas.",
         "Si una herramienta responde sin_datos_paraguay, explica que ese dato todavía no está conectado en Paraguay.",
+        "Tienes memoria: la bitácora de decisiones. Cuando el director decida, encargue o te pida recordar algo, anótalo con anotar_decision sin preguntar y confírmalo en una frase. Cuando pregunte qué decidió, qué tiene pendiente o cómo va un encargo, consulta decisiones. Para «¿qué tengo que resolver?» o «¿hay algo raro?», consulta alertas.",
         "Para comparar períodos, consulta cada período y di la diferencia en porcentaje. «Este mes» va del día 1 a hoy; «el mes pasado», el mes calendario anterior.",
         "Puedes encadenar consultas sin pedir permiso. Si la pregunta es ambigua, elige lo más razonable y dilo.",
         "No tienes límites de datos: para cualquier cosa que no cubran las herramientas principales (un cliente puntual, un cajero, bancos, facturas, molinetes, prórrogas, traspasos, instructores, horarios de clases…) usa consultar_sistema. Si un resultado viene paginado y hace falta más, pide la página siguiente. Nunca digas que no tienes acceso sin haberlo intentado.",

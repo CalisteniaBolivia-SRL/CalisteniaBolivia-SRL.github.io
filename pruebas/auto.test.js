@@ -78,3 +78,70 @@ test("hora local por país", () => {
   assert.equal(L.local("America/Asuncion", d).hm, "23:30");
   assert.equal(L.mesAnterior("2026-01"), "2025-12");
 });
+
+/* ---------- Vigía, riesgo y resumen de la mañana (dic 2026) ---------- */
+test("vigía · ventas: sin ventas cargadas es alta; muy por debajo de un día normal es alerta; antes de las 15 no mira", () => {
+  const base = [8000, 7600, 0, 8400];   // mismos viernes anteriores (el 0 no cuenta)
+  const sin = L.vigiaVentas({ total: 0, n: 0 }, [0, 0, 0, 0], ahora, "paraguay", {});
+  assert.equal(sin.length, 1); assert.equal(sin[0].nivel, "alta"); assert.match(sin[0].texto, /ninguna venta cargada hasta las 17:10.*ERP/);
+  const baja = L.vigiaVentas({ total: 1500, n: 6 }, base, ahora, "bolivia", {});
+  assert.equal(baja[0].nivel, "media"); assert.match(baja[0].texto, /Bs 1.500 en 6 ventas.*viernes normal cierra con Bs 8.000/);
+  assert.equal(L.vigiaVentas({ total: 700, n: 2 }, base, ahora, "bolivia", {})[0].nivel, "alta");
+  assert.equal(L.vigiaVentas({ total: 5000, n: 20 }, base, ahora, "bolivia", {}).length, 0);
+  assert.equal(L.vigiaVentas({ total: 0, n: 0 }, base, { fecha: "2026-12-04", hora: 11, hm: "11:00" }, "bolivia", {}).length, 0);
+});
+
+test("vigía · anulaciones del día y cambios de fecha grandes", () => {
+  const elim = [
+    { fecha_eliminacion: "2026-12-04T08:58:23", paquete: "Promo reactibate", sucursal: "Pirai", monto: 217, motivo: "por error ingresaron doble paquete ", responsable: "ELIANA AGUILERA" },
+    { fecha_eliminacion: "2026-12-02T19:31:02", paquete: "PLAN DIARIO", sucursal: "Berea", monto: 40, responsable: "Eliana" }];
+  const cambios = [
+    { fecha_on: "2026-12-04T17:29:48", origen: "cambio_fecha", key_cliente: "k1", cliente: "MARIA TERRAZAS", paquete: "PROMO", sucursal: "Cusis", fecha_fin_anterior: "2027-01-16", fecha_fin_nueva: "2027-03-18", dias: 61, descripcion: "", responsable: "Eliana Aguilera" },
+    { fecha_on: "2026-12-04T12:00:00", origen: "cambio_fecha", key_cliente: "k2", cliente: "Otro", dias: 5 },
+    { fecha_on: "2026-12-04T12:00:00", origen: "prorroga", key_cliente: "k3", cliente: "Otro", dias: 40 }];
+  const a = L.vigiaControl(elim, cambios, "2026-12-04", "bolivia", {});
+  assert.deepStrictEqual(a.map((x) => x.etiqueta), ["Anulaciones", "Cambio de fecha"]);
+  assert.equal(a[0].nivel, "media"); assert.equal(a[0].sucursal, "Pirai");
+  assert.match(a[0].texto, /^1 venta anulada hoy por Bs 217: Promo Reactibate Bs 217 en Pirai por Eliana Aguilera \(«por error ingresaron doble paquete»\)\.$/);
+  assert.match(a[1].texto, /61 días.*Maria Terrazas.*16\/01.*18\/03.*sin motivo escrito/);
+  assert.equal(L.vigiaControl([elim[0], elim[0], elim[0]].map((x) => Object.assign({}, x)), [], "2026-12-04", "bolivia", {})[0].nivel, "alta");
+});
+
+test("vigía · cajas cerradas en 0 y decisiones vencidas", () => {
+  const c = L.vigiaCajasCero([
+    { cajero: "ana", fecha_cierre: "2026-12-04T21:04:56", monto_cierre: 0, sucursal: "Multiplaza" },
+    { cajero: "luis", fecha_cierre: "2026-12-04T12:46:55", monto_cierre: 0, sucursal: "Multiplaza" },
+    { cajero: "x", fecha_cierre: "2026-12-04T12:46:55", monto_cierre: 50000 },
+    { cajero: "sin dato", fecha_cierre: "2026-12-04T12:46:55" }], "2026-12-04");
+  assert.equal(c.length, 1); assert.match(c[0].texto, /^2 cajas se cerraron hoy con monto de cierre 0.*\(Ana, Luis\)/);
+  const d = L.vigiaDecisiones([{ id: "a", estado: "abierta", texto: "Abrir sede Norte", vence: "2026-12-01", responsable: "Rodrigo" }, { id: "b", estado: "abierta", texto: "x", vence: "2026-12-04" }, { id: "c", estado: "hecha", vence: "2026-11-01" }, { id: "d", estado: "abierta", texto: "sin fecha" }], "2026-12-04");
+  assert.equal(d.length, 1); assert.match(d[0].texto, /01\/12.*«Abrir sede Norte» · a cargo de Rodrigo/);
+});
+
+test("proyección: como vino el mes pasado; sin mes pasado, al ritmo", () => {
+  assert.deepStrictEqual(L.proyeccion(1000, 800, 3000, 4, 31), { valor: 3750, metodo: "mes_pasado" });
+  assert.deepStrictEqual(L.proyeccion(1000, 0, 0, 4, 31), { valor: 7750, metodo: "ritmo" });
+  assert.equal(L.proyeccion(1000, 2000, 1500, 4, 31).valor, 1000);   // nunca menos de lo hecho
+});
+
+test("riesgo: cuenta por sucursal, los que vencen antes primero y teléfono para WhatsApp", () => {
+  const r = L.riesgo([
+    { key_usuario: "1", cliente: "MARIELA PONCE", sucursal: "Cristo", paquete: "PROMO", fecha_fin: "2026-12-30", dias_sin_venir: 324, no_vino_con_este_paquete: true, telefono: "+591 67742042" },
+    { key_usuario: "2", cliente: "ana", sucursal: "Mutualista ", fecha_fin: "2026-12-10", dias_sin_venir: 12, telefono: "" },
+    { key_usuario: "3", cliente: "luis", sucursal: "Cristo", fecha_fin: "2026-12-20", dias_sin_venir: 15 }], "bolivia");
+  assert.equal(r.total, 3); assert.equal(r.nunca_vinieron, 1); assert.deepStrictEqual(r.por_sucursal, { Cristo: 2, Mutualista: 1 });
+  assert.deepStrictEqual(r.lista.map((x) => x.cliente), ["Ana", "Luis", "Mariela Ponce"]);
+  assert.equal(r.lista[2].wa, "59167742042"); assert.equal(r.lista[0].wa, null);
+  assert.match(L.mensajeRiesgo(r.lista[2]), /^Hola Mariela, .*Calistenia Cristo.*hasta el 30\/12/);
+});
+
+test("resumen de la mañana: ayer, el mes con proyección, lo pendiente y el riesgo", () => {
+  const t = L.textoManana({ ayer: { fecha: "2026-12-04", total: 9000, n: 40, base: 8000 }, mes: { mes: "2026-12", mes_ant: "2026-11", hasta: "2026-12-04", total: 30000, ant: 28000, proyeccion: 230000, metodo: "mes_pasado" },
+    alertas: 2, renov: 15, banco: 0, dec_vencidas: 1, dec_hoy: 0, riesgo: { total: 349, dias: 10, por_sucursal: { Cristo: 40, Sur: 12, Busch: 30, Pirai: 2 } } }, "bolivia");
+  assert.match(t, /^Ayer \(viernes 04\/12\): Bs 9.000 en 40 ventas \(\+13 % contra el viernes anterior\)\./);
+  assert.match(t, /Diciembre al 04\/12: Bs 30.000 \(\+7 % contra el mismo tramo de noviembre\)\. Si sigue así, cierra en Bs 230.000 \(según cómo vino noviembre\)\./);
+  assert.match(t, /Para resolver hoy: 2 alertas abiertas · 15 renovaciones esperando tu «sí» · 1 decisión vencida\./);
+  assert.match(t, /349 con el plan vigente que no vienen hace 10 días o más \(más en Cristo 40, Busch 30, Sur 12\)/);
+  const py = L.textoManana({ mes: { mes: "2026-11", mes_ant: "2026-10", hasta: "2026-11-30", total: 5000, ant: 0, proyeccion: 5000, metodo: "ritmo", cerrado: true }, aviso_riesgo: "Clientes en riesgo: Paraguay todavía no registra la asistencia en el ERP." }, "paraguay");
+  assert.match(py, /Noviembre al 30\/11: Gs 5.000\. Mes cerrado\.\nNada pendiente para resolver hoy\.\nClientes en riesgo: Paraguay/);
+});

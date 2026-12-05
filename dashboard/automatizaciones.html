@@ -33,6 +33,8 @@
   .au-texto { margin: 0; white-space: pre-wrap; font: 14px/1.6 inherit; font-family: inherit; color: #FFFFFF; background: #0D0E10; border-left: 3px solid #E30613; padding: 10px 14px; }
   #au-vista select { font: inherit; font-size: 13px; padding: 6px 8px; background: #0D0E10; color: #FFFFFF; border: 1px solid #3A3E44; border-radius: 0; }
   #au-vista a.op-btn { text-decoration: none; display: inline-block; }
+  #au-vista h3 { margin: 14px 0 4px; font-size: 14px; }
+  #au-vista ul.op-muted { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
   @media (max-width: 640px) { .au-alerta, .au-tarea { grid-template-columns: 1fr; gap: 4px; } .op-tabla th:nth-child(3), .op-tabla td:nth-child(3) { min-width: 180px; } }
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
@@ -45,14 +47,14 @@
     <div>
       <span class="op-eyebrow">Calistenia Company · Bolivia · Automatizaciones</span>
       <h1 class="op-titulo">Automatizaciones</h1>
-      <p class="op-muted">Lo que el sistema hace solo, todos los días: alertas de caja y molinete, cierre del día, renovaciones, vencidos a la cola de las ATC, caja contra banco y entrenador del mes. Acá ves cómo va, aprobás lo que sale a los clientes y resolvés lo pendiente.</p>
+      <p class="op-muted">Lo que el sistema hace solo, todos los días: vigía y alertas, resumen de la mañana y cierre del día (te llegan al teléfono), decisiones y encargos, clientes en riesgo, renovaciones, vencidos a la cola de las ATC, caja contra banco y entrenador del mes. Acá ves cómo va, aprobás lo que sale a los clientes y resolvés lo pendiente.</p>
     </div>
   </header>
   <p class="op-msg" id="op-estado" role="status" aria-live="polite">Cargando…</p>
   <div id="au-vista"></div>
 </main>
 <script src="manychat-envio.js?v=2"></script>
-<script src="automatizaciones.js?v=2"></script>
+<script src="automatizaciones.js?v=3"></script>
 <script>
 (function () {
     var qn = document.getElementById("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
