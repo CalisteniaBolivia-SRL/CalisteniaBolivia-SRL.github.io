@@ -64,10 +64,14 @@
             var meses = H.mesesHasta(hoy, MESES_ATRAS);
             var modelos = S.modelosPy ? Promise.resolve(S.modelosPy) : !window.ERP || !ERP.modelos ? Promise.resolve({})
                 : conTiempo(ERP.modelos((window.CM_USUARIO && CM_USUARIO.key_usuario) || ""), 40000).then(function (m) { S.modelosPy = m; return m; }, function () { return {}; });
-            return Promise.all([sync("paraguay").then(function () { return docsDe("snk_py", meses); }), modelos]).then(function (a) {
+            /* Nombres de las sucursales de Paraguay (ERP), para la tabla por sucursal. */
+            var sucs = S.sucPy ? Promise.resolve(S.sucPy) : !window.ERP || !ERP.pedir ? Promise.resolve({})
+                : conTiempo(ERP.pedir({ version: "1.0", service: "empresa", component: "sucursal", type: "getAll", key_empresa: ERP.KEY_EMPRESA, key_usuario: (window.CM_USUARIO && CM_USUARIO.key_usuario) || "" }, 30000), 32000)
+                    .then(function (r) { var o = {}; lista(r && r.data).forEach(function (x) { if (x && x.key) o[x.key] = String(x.descripcion || "").trim(); }); if (Object.keys(o).length) S.sucPy = o; return o; }, function () { return {}; });
+            return Promise.all([sync("paraguay").then(function () { return docsDe("snk_py", meses); }), modelos, sucs]).then(function (a) {
                 var docs = a[0].filter(Boolean);
                 if (!docs.length) return { d: null, aviso: "Todavía no hay ventas guardadas del ERP de Paraguay." };
-                return { d: H.datosPy(docs, a[1]) };
+                return { d: H.datosPy(docs, a[1], hoy, a[2]) };
             });
         },
         sin_fuente: function (e) { return Promise.resolve({ d: null, aviso: "Todavía no está en el ERP. Cuando tenga su empresa en el ERP (o se defina de dónde salen sus números), se suma acá sola." }); },
@@ -98,7 +102,10 @@
             return Promise.resolve().then(function () { return LEER[e.fuente](e, hoy); }).then(function (x) { return Object.assign({ empresa: e, hoy: hoy }, x); }, function () { return { empresa: e, hoy: hoy, d: null, aviso: "No se pudo leer." }; });
         }));
         var oper = Promise.all(["bolivia", "paraguay"].map(leerOperacion)).then(function (a) { return { bolivia: a[0], paraguay: a[1] }; }, function () { return {}; });
-        Promise.all([empresas, oper]).then(function (a) {
+        /* Tipos de cambio de cada día (los guarda el servidor desde los bancos centrales): hold_tc/AAAA-MM. */
+        var mesesTc = H.mesesHasta(H.hoyEn("America/La_Paz"), MESES_ATRAS + 1);
+        var tc = docsDe("hold_tc", mesesTc).then(function (ds) { S.cambio.tc = H.unirTc(ds.map(function (d, i) { return d ? Object.assign({ mes: mesesTc[i] }, d) : null; })); }, function () {});
+        Promise.all([empresas, oper, tc]).then(function (a) {
             S.filas = a[0].map(function (f) { if (f.d) f.r = H.resumen(f.d.dias, f.hoy); return f; }); S.oper = a[1]; S.leido = new Date(); msg(""); pintar();
         }).catch(function () { msg("No se pudo armar la vista. Se reintenta en 3 minutos.", "bad"); }).then(function () { S.cargando = false; }, function () { S.cargando = false; });
     }
@@ -196,6 +203,64 @@
         return caja;
     }
 
+    function num(v, dec) { return v == null || isNaN(v) ? "—" : Number(v).toFixed(dec).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+    function pts(v) { return v == null ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + String(Math.abs(v)).replace(".", ",") + " %"; }
+    function guardarCfg(o) {
+        var base = { cambio: { BOB: S.cambio.BOB, PYG: S.cambio.PYG }, modo: S.cambio.modo === "oficial" ? "oficial" : "ref", actualizado: new Date().toISOString(), por: (window.CM_USUARIO && CM_USUARIO.nombre) || "" };
+        return db().collection("hold_cfg").doc("general").set(Object.assign(base, o), { merge: true });
+    }
+    function fechaCorta(f) { return f ? f.slice(8, 10) + "/" + f.slice(5, 7) : ""; }
+
+    /* Tipo de cambio y su efecto: cuánto creció cada empresa en su moneda, cuánto en dólares y cuánto se ganó o
+       perdió solo porque la moneda se movió; cómo viene cada moneda (hoy, 30 días, promedio y cierre de cada mes). */
+    function seccionCambio(t, hoyRef) {
+        var c = S.cambio, hayBanco = Object.keys(c.tc || {}).length > 0;
+        var sc = seccion("Tipo de cambio y su efecto", "Cada venta se pasa a dólares con el cambio del banco central de ese día. Los meses cerrados quedan fijos: no cambian aunque el dólar se mueva después.");
+        if (!hayBanco) sc.appendChild(el("p", { class: "op-msg is-warn", text: "Todavía no llegó ningún tipo de cambio del banco central: por ahora todo se convierte con el cambio de respaldo y el efecto da cero. El servidor lo trae solo cada día." }));
+
+        /* a) Efecto en cada empresa */
+        var con = S.filas.filter(function (f) { return f.r && f.empresa.moneda !== "USD"; }), te = el("tbody");
+        con.forEach(function (f) {
+            var x = f.fx, e = f.empresa;
+            te.appendChild(el("tr", {}, [el("td", {}, [el("span", { class: "ho-emp" }, [el("i", { class: "ho-muestra", style: "--c:" + e.color }), el("b", { text: e.nombre })])]),
+                el("td", { text: x ? pts(x.local) : "—" }), el("td", { text: x ? pts(x.usd) : "—" }),
+                el("td", {}, [x ? el("span", { class: "op-chip is-" + (x.efecto > 0.05 ? "ok" : x.efecto < -0.05 ? "bad" : "warn"), text: pts(x.efecto) }) : "—"]),
+                el("td", { text: x ? (x.monto < -0.5 ? "perdió " + usd(-x.monto) : x.monto > 0.5 ? "ganó " + usd(x.monto) : "sin efecto") : "sin mes pasado para comparar" }),
+                el("td", { text: x && x.tcMes ? H.MONEDAS[e.moneda].corto + " " + num(x.tcAnt, e.moneda === "PYG" ? 0 : 2) + " → " + num(x.tcMes, e.moneda === "PYG" ? 0 : 2) : "—" })]));
+        });
+        sc.appendChild(el("h3", { text: "Negocio contra moneda · mes a la fecha contra el mismo tramo del mes pasado" }));
+        sc.appendChild(el("div", { class: "op-scroll" }, [el("table", { class: "op-tabla" }, [el("thead", {}, [el("tr", {}, ["Empresa", "Creció en su moneda", "Creció en dólares", "Efecto del cambio", "En plata", "Cambio promedio"].map(function (x) { return el("th", { text: x }); }))]), te])]));
+        if (Math.abs(t.efecto) > 0.5) sc.appendChild(el("p", { class: "op-muted", text: "Grupo: por el movimiento de las monedas, este mes " + (t.efecto < 0 ? "valen " + usd(-t.efecto) + " menos" : "valen " + usd(t.efecto) + " más") + " las mismas ventas que al cambio del mes pasado." }));
+
+        /* b) Cómo viene cada moneda */
+        sc.appendChild(el("h3", { text: "Cómo viene cada moneda contra el dólar" }));
+        var MON = [["BOB", "Boliviano", 2, "oficial del BCB"], ["PYG", "Guaraní", 0, "referencial del BCP"]];
+        var movs = MON.map(function (m) { return H.movimiento(m[0], c, hoyRef, MESES_ATRAS); });
+        var cab = ["Moneda", "Hoy", "Hace 30 días", "En 30 días"].concat(movs[0].meses.map(function (x) { return x.nombre + (x.enCurso ? " (en curso)" : ""); }));
+        var tm = el("tbody");
+        MON.forEach(function (m, i) {
+            var mv = movs[i], d = m[2];
+            tm.appendChild(el("tr", {}, [el("td", {}, [el("b", { text: m[1] }), el("br"), el("span", { class: "op-muted", text: mv.hoy.origen === "banco" ? m[3] + " · dato del " + fechaCorta(mv.hoy.fecha) : "cambio de respaldo" })]),
+                el("td", { text: num(mv.hoy.v, d) }), el("td", { text: mv.hace30.origen === "banco" ? num(mv.hace30.v, d) : "—" }),
+                el("td", {}, [mv.var30 == null ? "—" : el("span", { class: "op-chip is-" + (mv.var30 > 0.5 ? "bad" : mv.var30 < -0.5 ? "ok" : "warn"), text: mv.var30 > 0 ? "perdió " + String(mv.var30).replace(".", ",") + " %" : mv.var30 < 0 ? "ganó " + String(-mv.var30).replace(".", ",") + " %" : "igual" })])]
+                .concat(mv.meses.map(function (x) { return el("td", {}, x.dias ? [el("span", { text: num(x.prom, d) }), el("br"), el("span", { class: "op-muted", text: "cierre " + num(x.cierre, d) })] : [el("span", { class: "op-muted", text: "sin dato" })]); }))));
+        });
+        sc.appendChild(el("div", { class: "op-scroll" }, [el("table", { class: "op-tabla" }, [el("thead", {}, [el("tr", {}, cab.map(function (x) { return el("th", { text: x }); }))]), tm])]));
+        sc.appendChild(el("p", { class: "op-muted", text: "Unidades de cada moneda por 1 dólar. En cada mes: el promedio (con el que se convierten las ventas cuando solo hay total del mes) y el de cierre (el último día publicado, para valuar saldos)." }));
+
+        /* c) Bolivia: de dónde sale su dólar */
+        sc.appendChild(el("p", { class: "op-muted", text: "Bolivia: desde el 27/06/2026 el Banco Central publica cada día el tipo de cambio oficial según las operaciones reales de los bancos (ya no es el 6,96 fijo); ese es el que se usa. Antes de esa fecha se usa el valor referencial de venta que publicaba el mismo banco. Paraguay: cotización referencial diaria del Banco Central del Paraguay." }));
+
+        /* d) Lectura */
+        var lect = [];
+        con.forEach(function (f) { var x = f.fx; if (!x) return;
+            if (x.efecto <= -2) lect.push(f.empresa.nombre + ": la moneda perdió valor y te sacó " + String(-x.efecto).replace(".", ",") + " puntos de crecimiento en dólares. Revisá los precios (cobrás menos en dólares sin haberlo decidido) y no dejes caja quieta en " + H.MONEDAS[f.empresa.moneda].corto + ".");
+            else if (x.efecto >= 2) lect.push(f.empresa.nombre + ": la moneda se fortaleció y sumó " + String(x.efecto).replace(".", ",") + " puntos en dólares. Buen momento para pasar excedentes a dólares o pagar lo que debas en dólares."); });
+        movs.forEach(function (mv, i) { if (mv.varPeriodo != null && Math.abs(mv.varPeriodo) >= 5) lect.push(MON[i][1] + ": contra el promedio de " + mv.desde + " " + (mv.varPeriodo > 0 ? "perdió " : "ganó ") + String(Math.abs(mv.varPeriodo)).replace(".", ",") + " % contra el dólar. " + (mv.varPeriodo > 0 ? "Todo costo en dólares (equipos, regalías) sale ese tanto más caro: medí la rentabilidad en dólares." : "Lo que debas en dólares hoy sale más barato de pagar.")); });
+        if (lect.length) { sc.appendChild(el("h3", { text: "Qué mirar" })); sc.appendChild(el("ul", { class: "ho-lectura" }, lect.map(function (x) { return el("li", { text: x }); }))); }
+        return sc;
+    }
+
     /* ---------- pantalla ---------- */
     function pintar() {
         var v = $("ho-vista"); v.textContent = "";
@@ -203,11 +268,12 @@
         var hoyRef = H.hoyEn("America/La_Paz");
 
         /* 1. Grupo */
-        var grupo = seccion("Grupo · en dólares", t.empresas + " de " + S.filas.length + " empresas con datos · USD 1 = Bs " + String(S.cambio.BOB).replace(".", ",") + " = Gs " + H.plata(S.cambio.PYG, "PYG").replace("Gs ", ""), "is-rojo");
+        var tBo = H.tasaDia("BOB", hoyRef, S.cambio), tPy = H.tasaDia("PYG", hoyRef, S.cambio), hayTc = tBo.origen === "banco" || tPy.origen === "banco";
+        var grupo = seccion("Grupo · en dólares", t.empresas + " de " + S.filas.length + " empresas con datos · USD 1 = Bs " + num(tBo.v, 2) + " = Gs " + num(tPy.v, 0) + (hayTc ? " · cada día con el cambio de ese día" : " · cambio cargado a mano"), "is-rojo");
         grupo.appendChild(el("div", { class: "op-kpis" }, [
             kpi("Hoy", usd(t.hoy), "lo vendido hoy en todas las empresas"),
             kpi("Mes a la fecha", usd(t.mes), "del 1 a hoy"),
-            kpi("Contra el mes pasado", variacion(t.variacion), "mismo tramo: " + usd(t.ant), tono(t.variacion)),
+            kpi("Contra el mes pasado", variacion(t.variacion), "mismo tramo: " + usd(t.ant) + (t.variacionSinCambio != null && t.variacionSinCambio !== t.variacion ? " · sin el efecto del cambio: " + variacion(t.variacionSinCambio) : ""), tono(t.variacion)),
             kpi("Proyección del mes", usd(t.proyeccion), "según cómo vino el mes pasado"),
             kpi("Ventas del mes", t.n ? String(t.n).replace(/\B(?=(\d{3})+(?!\d))/g, ".") : "—", t.ticket ? "ticket promedio " + usd(t.ticket) : "")]));
         v.appendChild(grupo);
@@ -267,19 +333,20 @@
         sx.appendChild(el("div", { class: "op-scroll" }, [el("table", { class: "op-tabla" }, [el("thead", {}, [el("tr", {}, ["Empresa"].concat(H.MEZCLA.map(function (k) { return NOM[k]; })).map(function (x) { return el("th", { text: x }); }))]), tx])]));
         v.appendChild(sx);
 
-        /* 7. Bolivia por sucursal */
-        var bo = S.filas.filter(function (f) { return f.empresa.id === "calistenia_bo" && f.d && f.d.sucursales && f.d.sucursales.length; })[0];
-        if (bo) {
-            var su = bo.d.sucursales, maxS = Math.max.apply(null, su.map(function (s) { return s.mes; }).concat([1]));
-            var ss = seccion("Calistenia Bolivia · por sucursal", "Paquetes del mes (del 1 a hoy) contra el mismo tramo del mes pasado. Snacks y alquileres no están acá.");
-            var ts = el("tbody");
+        /* 7. Calistenia por sucursal: Bolivia y Paraguay, mismo formato. */
+        S.filas.filter(function (f) { return f.empresa.pais; }).forEach(function (fs) {
+            var su = fs.d && fs.d.sucursales, mo = fs.empresa.moneda, esBo = fs.empresa.id === "calistenia_bo";
+            var ss = seccion(fs.empresa.nombre + " · por sucursal", esBo ? "Paquetes del mes (del 1 a hoy) contra el mismo tramo del mes pasado. Snacks y alquileres no están acá."
+                : "Todo lo vendido en el mes (del 1 a hoy) contra el mismo tramo del mes pasado, según el ERP.");
+            if (!su || !su.length) { ss.appendChild(el("p", { class: "op-muted", text: !fs.d ? (fs.aviso || "Sin datos.") : "Todavía no hay ventas por sucursal en este tramo." })); v.appendChild(ss); return; }
+            var maxS = Math.max.apply(null, su.map(function (s) { return s.mes; }).concat([1])), ts = el("tbody");
             su.forEach(function (s) {
-                ts.appendChild(el("tr", {}, [el("td", {}, [el("b", { text: s.nombre }), el("div", { class: "ho-pista" }, [el("i", { style: "width:" + Math.round(s.mes / maxS * 100) + "%;--c:" + bo.empresa.color })])]),
-                    el("td", { text: H.plata(s.mes, "BOB") }), el("td", { text: H.plata(s.ant, "BOB") }), el("td", {}, [el("span", { class: "op-chip is-" + (tono(s.variacion) || "warn"), text: variacion(s.variacion) })]), el("td", { text: String(s.n || "—") })]));
+                ts.appendChild(el("tr", {}, [el("td", {}, [el("b", { text: s.nombre }), el("div", { class: "ho-pista" }, [el("i", { style: "width:" + Math.round(s.mes / maxS * 100) + "%;--c:" + fs.empresa.color })])]),
+                    el("td", { text: H.plata(s.mes, mo) }), el("td", { text: H.plata(s.ant, mo) }), el("td", {}, [el("span", { class: "op-chip is-" + (tono(s.variacion) || "warn"), text: variacion(s.variacion) })]), el("td", { text: String(s.n || "—") })]));
             });
             ss.appendChild(el("div", { class: "op-scroll" }, [el("table", { class: "op-tabla" }, [el("thead", {}, [el("tr", {}, ["Sucursal", "Mes a la fecha", "Mismo tramo mes pasado", "Variación", "Ventas"].map(function (x) { return el("th", { text: x }); }))]), ts])]));
             v.appendChild(ss);
-        }
+        });
 
         /* 8. Operación: lo que dejan las Automatizaciones en cada país */
         var so = seccion("Operación · Calistenia", "Lo que dejaron las Automatizaciones: alertas de caja y molinete, renovaciones esperando tu «sí» y diferencias de caja contra banco.");
@@ -297,23 +364,25 @@
         so.appendChild(og);
         v.appendChild(so);
 
-        /* 9. Tipo de cambio: lo fija Dirección y queda guardado. */
+        /* 9. Tipo de cambio y su efecto */
+        v.appendChild(seccionCambio(t, hoyRef));
+
+        /* 10. Cambio de respaldo: solo se usa los días en que no llegó el dato del banco central. */
         var bob = el("input", { type: "number", step: "0.01", min: "0.01", value: String(S.cambio.BOB), "aria-label": "Bolivianos por dólar" });
         var pyg = el("input", { type: "number", step: "1", min: "1", value: String(S.cambio.PYG), "aria-label": "Guaraníes por dólar" });
         var bt = el("button", { type: "button", class: "op-btn", text: "Guardar", onclick: function () {
             var c = { BOB: Number(bob.value), PYG: Number(pyg.value) };
             if (!(c.BOB > 0) || !(c.PYG > 0)) { msg("Poné un tipo de cambio mayor a cero.", "bad"); return; }
             bt.disabled = true;
-            db().collection("hold_cfg").doc("general").set({ cambio: c, actualizado: new Date().toISOString(), por: (window.CM_USUARIO && CM_USUARIO.nombre) || "" }, { merge: true })
-                .then(function () { S.cambio = Object.assign({}, H.CAMBIO, c); msg("Tipo de cambio guardado.", "ok"); pintar(); }, function () { bt.disabled = false; msg("No se pudo guardar el tipo de cambio.", "bad"); });
+            guardarCfg({ cambio: c }).then(function () { S.cambio.BOB = c.BOB; S.cambio.PYG = c.PYG; msg("Tipo de cambio de respaldo guardado.", "ok"); pintar(); }, function () { bt.disabled = false; msg("No se pudo guardar el tipo de cambio.", "bad"); });
         } });
-        v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Tipo de cambio" }), el("p", { class: "op-muted", text: "Cuántas unidades de cada moneda vale 1 dólar. Se usa solo para sumar el grupo." }),
+        v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Cambio de respaldo" }), el("p", { class: "op-muted", text: "Se usa solo para los días en que no hay dato del banco central (por ejemplo, antes de que empezara el registro)." }),
             el("div", { class: "op-acc ho-cambio" }, [el("label", {}, ["Bs por USD ", bob]), el("label", {}, ["Gs por USD ", pyg]), bt])]));
         v.appendChild(el("p", { class: "op-muted", text: "Actualizado " + S.leido.toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit" }) + " · se actualiza solo cada 3 minutos." }));
     }
 
     function arrancar() {
-        db().collection("hold_cfg").doc("general").get().then(function (d) { var c = d.exists && d.data().cambio; if (c) S.cambio = Object.assign({}, H.CAMBIO, c); }, function () {})
+        db().collection("hold_cfg").doc("general").get().then(function (d) { var x = d.exists ? d.data() : {}; if (x.cambio) Object.assign(S.cambio, x.cambio); if (x.modo === "oficial" || x.modo === "ref") S.cambio.modo = x.modo; }, function () {})
             .then(cargar);
         setInterval(function () { if (!document.hidden) cargar(); }, 180000);
         var w0 = window.innerWidth, reloj = null;
