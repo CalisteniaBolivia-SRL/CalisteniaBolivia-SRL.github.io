@@ -149,3 +149,11 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 - Hecho (05/12): bebidas, snacks, suplementos y ropa salen del inventario del ERP de cada país (Paraguay: tipo «Snacks y Bebidas»; Bolivia: Bebida, SNACK, Proteinas y Tienda).
 - Hecho (05/12): la Jefa de ATC edita los textos del manual desde la pantalla (`com_config/escuela_textos`, `py_com_config/escuela_textos`; cada país los suyos). No se editan los títulos ni la práctica.
 - Idea: sumar el producto estrella del mes, y que la Jefa pueda agregar casos a la práctica.
+
+## Revisión del portal (dic 2026): qué se hizo y qué queda
+- Hecho: «urgentes» del Resumen y del menú cuentan las cosas urgentes (no los renglones), así coincide con «Hoy». Cada pendiente de «Hoy» dice quién lo resuelve y hace cuánto espera el más viejo; en rojo si pasó su plazo (referidos 1 h; pagos, tareas urgentes y denuncias 24 h; decisiones 48 h; fallas y sugerencias 72 h). El número de «Hoy» del Resumen explica qué parte cambió (planes, snacks, alquileres) y cuántas ventas hubo.
+- Falta: escalamiento automático cuando un pendiente pasa su plazo (aviso al jefe por push desde `functions/auto.js`).
+- Falta: retención y bajas del mes en la primera línea del Resumen (hoy solo en el muro, pantalla 9).
+- Falta decidir (Dirección): unir Dirección General + Ingresos en vivo + Tablero de sedes en una sola vista; unir Marketing con Ventas en un flujo Adquisición → Cierre → Retención. Cambia lo que ve cada rol.
+- Falta: muro «por excepción» (neutro cuando todo está bien, rojo solo lo que rompe su umbral): hay que definir el umbral de cada número.
+- Falta dato: MRR (no hay cobro recurrente: todo plan es una venta manual), CAC (no está el gasto de publicidad por sede en el ERP) y LTV. Puntaje de salud por sede 0–100: hay que definir los pesos.
