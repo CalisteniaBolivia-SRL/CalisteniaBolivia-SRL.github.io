@@ -24,6 +24,8 @@
     /* El ERP de cada país, para los productos de caja (bebidas, snacks, suplementos, ropa). */
     window.ERP_KEY_EMPRESA = window.CM_PAIS === "paraguay" ? "3433c7d4-a626-44de-b825-f924334e679c" : "d4118f82-0b0a-44e3-8525-73df48be69db";
     window.CM_USUARIO = s; window.ESC_JEFE = tiene(["jefe_atc", "administracion", "direccion"]);
+    /* Los textos del manual los cambia solo quien dirige al equipo (permiso «jefe_atc»; en Paraguay también Dirección). */
+    window.ESC_EDITA = tiene(["jefe_atc"]) || (window.CM_PAIS === "paraguay" && dir);
 })();
 </script>
 <script src="../accionistas-py/erp.js?v=3"></script>
@@ -71,6 +73,9 @@
   .es-nota { font-size: 44px; font-weight: 700; line-height: 1; }
   .es-pista { height: 6px; background: #17181B; } .es-pista i { display: block; height: 100%; background: #E30613; }
   .es-regla { border: 1px solid #D9AE5B; color: #D9AE5B; padding: 8px 12px; font-size: 13px; }
+  .es-edit { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; border: 1px dashed #3A3E44; padding: 8px; }
+  .es-edit > :first-child { align-self: stretch; } .es-edit.is-abierto { border-color: #E30613; }
+  .es-area { width: 100%; box-sizing: border-box; font: inherit; line-height: 1.5; background: #0D0E10; color: #FFFFFF; border: 1px solid #3A3E44; padding: 10px; resize: vertical; }
   .es-print-h { display: none; }
   @media print {
     body, .op, .op-card, .es-frase, .es-menu button, .es-op { background: #FFFFFF !important; color: #000000 !important; }
@@ -93,16 +98,17 @@
       <h1 class="op-titulo">Escuela de ventas</h1>
       <p class="op-muted">Cómo vender cada plan y cada producto: qué preguntar, qué decir, cómo responder y cómo cerrar. Con los precios del sistema.</p>
     </div>
-    <div class="es-fila es-no-print"><button type="button" class="op-btn" id="es-imprimir">Imprimir manual</button></div>
+    <div class="es-fila es-no-print"><button type="button" class="op-btn" id="es-editar" hidden>Editar textos</button><button type="button" class="op-btn" id="es-imprimir">Imprimir manual</button></div>
   </header>
   <div class="es-fila" id="es-cliente-fila">
     <input type="text" id="es-cliente" placeholder="Nombre del cliente (para las frases)" autocomplete="off">
     <span class="op-muted" id="es-origen"></span>
   </div>
+  <p class="op-msg is-warn es-no-print" id="es-edit-aviso" hidden>Estás editando el manual: tocá «Editar» al lado de un texto. Lo que guardes lo ve todo el equipo de este país al instante.</p>
   <nav class="op-tabs" id="es-tabs"></nav>
   <p class="op-msg" id="op-estado"></p>
   <section id="es-cuerpo"></section>
 </main>
-<script src="escuela.js?v=2"></script>
+<script src="escuela.js?v=3"></script>
 </body>
 </html>

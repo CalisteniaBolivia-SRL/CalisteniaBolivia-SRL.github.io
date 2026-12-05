@@ -147,4 +147,5 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 - Hecho: manual de ventas por producto para ATC en Bolivia y Paraguay (método, 13 familias, objeciones, mensajes, práctica con nota, imprimir). Precios en vivo o la última lista guardada por la Jefa (`com_config/catalogo_ventas`, `py_com_config/catalogo_ventas`).
 - Hecho (05/12): publicadas las reglas `com_escuela` / `py_com_escuela`. La nota de cada ATC se guarda al terminar la práctica y la pestaña «Equipo» la muestra a Jefe de ATC, Administración y Dirección.
 - Hecho (05/12): bebidas, snacks, suplementos y ropa salen del inventario del ERP de cada país (Paraguay: tipo «Snacks y Bebidas»; Bolivia: Bebida, SNACK, Proteinas y Tienda).
-- Idea: que la Jefa pueda editar los textos del manual desde la pantalla, y sumar el producto estrella del mes.
+- Hecho (05/12): la Jefa de ATC edita los textos del manual desde la pantalla (`com_config/escuela_textos`, `py_com_config/escuela_textos`; cada país los suyos). No se editan los títulos ni la práctica.
+- Idea: sumar el producto estrella del mes, y que la Jefa pueda agregar casos a la práctica.
