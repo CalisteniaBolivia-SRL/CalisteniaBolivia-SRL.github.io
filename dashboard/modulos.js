@@ -58,6 +58,7 @@
         { id: "snacks", tipo: "tablero", datosPY: true, nombre: "Snacks", quien: { bolivia: "Jefe de ATC · Administración · Dirección", paraguay: "Jefe de ATC · Administración · Dirección" }, rol: "Ventas, stock y compras de snacks", que: "Qué se vende más, cuánto se gana, stock por sucursal, qué comprar y consejos para mover el inventario", permisos: ["jefe_atc", "administracion", "direccion"], href: function (p) { return url("snacks.html", p); } },
         { id: "jefe_atc", datosPY: true, tipo: "tablero", nombre: "Jefe de ATC", quien: { bolivia: "Eliana Aguilera" }, rol: "Dirige al equipo de atención al cliente", que: "Asigna listas y campañas, sigue cómo vende cada ATC, lo que gana, las comisiones a pagar y el control de caja", permisos: ["jefe_atc"], href: function (p) { return url("comercial.html?vista=jefe", p); } },
         { id: "atc", datosPY: true, tipo: "tablero", nombre: "Atención al Cliente", quien: { bolivia: "ATC de cada sucursal", paraguay: "ATC" }, rol: "Llamar, escribir y cerrar ventas", que: "Tu lista del día con Llamar y WhatsApp, tus seguimientos y lo que vas ganando por cada cliente que vuelve", permisos: ["atencion", "atc"], href: function (p) { return url("comercial.html?vista=atc", p); } },
+        { id: "escuela_ventas", tambien: ["atc", "jefe_atc"], tipo: "tablero", datosPY: true, nombre: "Escuela de ventas", quien: { bolivia: "ATC · Jefe de ATC · Administración · Dirección", paraguay: "ATC · Jefe de ATC · Administración · Dirección" }, rol: "Aprender a vender cada plan y producto", que: "Manual por producto con los precios del sistema: qué preguntar, qué decir, respuestas a objeciones, mensajes listos y práctica con nota", permisos: ["atencion", "atc", "jefe_atc", "administracion", "direccion"], href: function (p) { return url("escuela.html", p); } },
         { id: "legal", tipo: "tablero", nombre: "Legal", quien: { bolivia: "Asesoría legal · Dirección", paraguay: "Asesoría legal · Dirección" }, rol: "Contratos, permisos y casos", que: "Vencimientos de contratos y licencias, procesos con su bitácora y calendario de plazos", permisos: ["legal"], datosPY: true, href: function (p) { return url("legal.html", p); } }
     ];
     /* Qué se ve por defecto mientras Dirección no edite el checklist: todo, en los dos países. En Paraguay, lo que todavía
@@ -108,7 +109,7 @@
         { id: "personas", nombre: "Personas" }
     ];
     var AREA_DE = { ingresos: "direccion", sedes: "direccion", franquicias: "direccion", puntos: "direccion", asistente: "direccion", automatizaciones: "direccion", direccion: "direccion", reportes: "direccion",
-        atc: "ventas", jefe_atc: "ventas", snacks: "ventas", ref_ventas: "ventas", referidos: "ventas",
+        atc: "ventas", escuela_ventas: "ventas", jefe_atc: "ventas", snacks: "ventas", ref_ventas: "ventas", referidos: "ventas",
         marketing: "marketing", meta: "marketing", redes: "marketing", creativo: "marketing",
         supervision: "operaciones", plan_clases: "operaciones", ruta: "operaciones", entrenando: "operaciones", mantenimiento: "operaciones",
         administracion: "administracion", tareas: "administracion", cobros_qr: "administracion", contabilidad: "administracion", legal: "administracion",
@@ -116,10 +117,10 @@
     /* Pedido del director: cada módulo con su propia tarjeta, igual en Bolivia y Paraguay. (Antes Denuncias, Sugerencias,
        Tareas, ATC y Referidos nuevos se escondían dentro de otro tablero; siguen también como pestaña ahí adentro.) */
     var DENTRO = {};
-    var ORDEN = ["direccion", "automatizaciones", "ingresos", "sedes", "franquicias", "puntos", "asistente", "reportes", "atc", "jefe_atc", "ref_ventas", "snacks", "administracion", "tareas", "cobros_qr", "contabilidad", "legal",
+    var ORDEN = ["direccion", "automatizaciones", "ingresos", "sedes", "franquicias", "puntos", "asistente", "reportes", "atc", "escuela_ventas", "jefe_atc", "ref_ventas", "snacks", "administracion", "tareas", "cobros_qr", "contabilidad", "legal",
         "supervision", "plan_clases", "ruta", "entrenando", "mantenimiento", "marketing", "meta", "redes", "creativo", "rrhh", "carrera", "mi_entrenamiento", "mi_carrera", "denuncias", "sugerencias"];
     var CORTO = { ingresos: "Lo que entra, en vivo", sedes: "Cada sede medida igual", franquicias: "Modelo, regalías e inversionistas", puntos: "Equilibrio, préstamos y deudas", asistente: "Preguntale lo que quieras, por voz", automatizaciones: "Alertas, cierre del día y renovaciones solas", direccion: "Semáforo de todas las áreas", reportes: "Control y auditoría",
-        atc: "Tu lista para llamar y vender", jefe_atc: "Tu equipo, tus clientes, referidos y comisiones", ref_ventas: "Llamar y cobrar a los referidos", snacks: "Qué se vende, stock y qué comprar", referidos: "Tu código y lo que ganás",
+        atc: "Tu lista para llamar y vender", escuela_ventas: "Cómo vender cada plan y producto", jefe_atc: "Tu equipo, tus clientes, referidos y comisiones", ref_ventas: "Llamar y cobrar a los referidos", snacks: "Qué se vende, stock y qué comprar", referidos: "Tu código y lo que ganás",
         marketing: "Ventas, paquetes y campañas", meta: "Qué hacer para llegar a la meta", redes: "Respuestas en Instagram y Facebook", creativo: "Piezas y videos con IA",
         supervision: "Sucursales, entrenadores y reemplazos", plan_clases: "Clases de la semana y trabajador del mes", ruta: "Visitas de la semana a cada sucursal", entrenando: "Nombre y foto de los que están en clase", mantenimiento: "Checklist de sucursales y fallas",
         administracion: "Cajas, ingresos y comisiones", tareas: "Pendientes por prioridad", cobros_qr: "Los QR de cada sucursal", contabilidad: "Caja contra banco y fiscalización", legal: "Contratos, permisos y casos",
