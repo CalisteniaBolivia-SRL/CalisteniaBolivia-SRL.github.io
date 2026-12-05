@@ -142,3 +142,9 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 - Hecho: portal (Bolivia y Paraguay) y vista del grupo: barra lateral de secciones, Resumen con 4 números y su comparación escrita, pendientes en filas con el rojo solo en lo urgente.
 - Hecho (2.ª etapa): las fichas de números de todos los tableros y del muro con el mismo formato (sala.css en todas las páginas).
 - Falta: revisar módulo por módulo títulos y textos largos para que lo primero que se lea sea la conclusión.
+
+## Escuela de ventas (escuela.html, dic 2026)
+- Hecho: manual de ventas por producto para ATC en Bolivia y Paraguay (método, 13 familias, objeciones, mensajes, práctica con nota, imprimir). Precios en vivo o la última lista guardada por la Jefa (`com_config/catalogo_ventas`, `py_com_config/catalogo_ventas`).
+- Falta: publicar las reglas `com_escuela` / `py_com_escuela` (ya escritas en `firestore.rules`). Hasta entonces la nota queda solo en el equipo de cada ATC y la pestaña «Equipo» avisa que no está activada.
+- Falta (Paraguay): el ERP solo entrega las membresías; suplementos, ropa y snacks muestran «consultá en caja».
+- Idea: que la Jefa pueda editar los textos del manual desde la pantalla, y sumar el producto estrella del mes.

@@ -421,6 +421,14 @@ service cloud.firestore {
         && request.resource.data.meta_mensual == 0 && request.resource.data.estado == 1 && texto('nombre', 120));
       allow update, delete: if central();
     }
+    // Escuela de ventas: cada ATC guarda su propia nota de la práctica; la ve quien dirige al equipo.
+    match /com_escuela/{uid} {
+      allow read: if central() || permiso('administracion') || permiso('direccion') || (esATC() && uid == yo());
+      allow create, update: if veComercial() && uid == yo()
+        && soloCampos(['nombre', 'pct', 'bien', 'total', 'aprobado', 'mejor', 'intentos', 'fecha'])
+        && request.resource.data.pct is int && request.resource.data.pct >= 0 && request.resource.data.pct <= 100
+        && request.resource.data.mejor is int && request.resource.data.mejor >= 0 && request.resource.data.mejor <= 100;
+    }
     // Planilla de ATC por sucursal (la usa el Jefe de ATC para ubicar sola a cada ATC nueva).
     match /com_config/{id} {
       // El checklist de módulos por país lo lee cualquier usuario del centro de mando (arma su portal).
@@ -860,6 +868,14 @@ service cloud.firestore {
     function soyATCPY() {
       return esATCPY() && exists(/databases/$(database)/documents/py_com_ejecutiva/$(yo()))
         && get(/databases/$(database)/documents/py_com_ejecutiva/$(yo())).data.estado > 0;
+    }
+    // Escuela de ventas: cada ATC guarda su propia nota de la práctica; la ve quien dirige al equipo.
+    match /py_com_escuela/{uid} {
+      allow read: if centralPY() || permisoPY('administracion') || permisoPY('direccion') || (esATCPY() && uid == yo());
+      allow create, update: if veComercialPY() && uid == yo()
+        && soloCampos(['nombre', 'pct', 'bien', 'total', 'aprobado', 'mejor', 'intentos', 'fecha'])
+        && request.resource.data.pct is int && request.resource.data.pct >= 0 && request.resource.data.pct <= 100
+        && request.resource.data.mejor is int && request.resource.data.mejor >= 0 && request.resource.data.mejor <= 100;
     }
     match /py_com_config/{id} {
       allow read: if veComercialPY();
