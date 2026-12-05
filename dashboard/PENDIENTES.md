@@ -154,6 +154,8 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 - Hecho: «urgentes» del Resumen y del menú cuentan las cosas urgentes (no los renglones), así coincide con «Hoy». Cada pendiente de «Hoy» dice quién lo resuelve y hace cuánto espera el más viejo; en rojo si pasó su plazo (referidos 1 h; pagos, tareas urgentes y denuncias 24 h; decisiones 48 h; fallas y sugerencias 72 h). El número de «Hoy» del Resumen explica qué parte cambió (planes, snacks, alquileres) y cuántas ventas hubo.
 - Falta: escalamiento automático cuando un pendiente pasa su plazo (aviso al jefe por push desde `functions/auto.js`).
 - Falta: retención y bajas del mes en la primera línea del Resumen (hoy solo en el muro, pantalla 9).
-- Falta decidir (Dirección): unir Dirección General + Ingresos en vivo + Tablero de sedes en una sola vista; unir Marketing con Ventas en un flujo Adquisición → Cierre → Retención. Cambia lo que ve cada rol.
+- Hecho (05/12): «Vista ejecutiva» (`ejecutiva.html`): Dirección General, Ingresos en vivo y Tablero de sedes como pestañas de una sola vista; en el portal queda una sola tarjeta. Las tres páginas siguen existiendo (enlaces viejos funcionan).
+- Falta (Vista ejecutiva): el Semáforo de áreas no tiene datos de Paraguay (en Paraguay esa pestaña no aparece). Filtros comunes a las tres pestañas (período, sede).
+- Falta decidir (Dirección): unir Marketing con Ventas en un flujo Adquisición → Cierre → Retención. Cambia lo que ve cada rol.
 - Falta: muro «por excepción» (neutro cuando todo está bien, rojo solo lo que rompe su umbral): hay que definir el umbral de cada número.
 - Falta dato: MRR (no hay cobro recurrente: todo plan es una venta manual), CAC (no está el gasto de publicidad por sede en el ERP) y LTV. Puntaje de salud por sede 0–100: hay que definir los pesos.
