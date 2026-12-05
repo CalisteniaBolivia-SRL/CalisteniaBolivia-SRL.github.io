@@ -58,8 +58,6 @@
   .ho-oper { display: flex; flex-direction: column; gap: 10px; } .ho-oper h3 { margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; }
   .ho-cierre { white-space: pre-wrap; font: 13px/1.55 inherit; font-family: inherit; color: #FFFFFF; background: #0D0E10; border-left: 3px solid #E30613; padding: 8px 12px; margin: 6px 0 0; }
   @media (max-width: 640px) { .op-fila { grid-template-columns: 1fr; } }
-  .ho-cambio label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
-  .ho-cambio input { font: inherit; font-size: 13px; padding: 6px 8px; width: 110px; background: #0D0E10; color: #FFFFFF; border: 1px solid #3A3E44; border-radius: 0; }
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
 <link rel="stylesheet" href="sala.css?v=2">
@@ -77,8 +75,8 @@
   <p class="op-msg" id="op-estado" role="status" aria-live="polite">Cargando…</p>
   <div id="ho-vista"></div>
 </main>
-<script src="holding.js?v=5"></script>
-<script src="sala.js?v=1"></script>
+<script src="holding.js?v=6"></script>
+<script src="sala.js?v=2"></script>
 <script>
 (function () {
     var qn = document.getElementById("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
