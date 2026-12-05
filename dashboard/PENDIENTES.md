@@ -124,3 +124,7 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 - Hecho: grupo en USD + una fila por empresa (Calistenia Bolivia, Calistenia Paraguay, S&P), solo para Dirección General (usuario del ERP), tipo de cambio editable (hold_cfg/general).
 - Falta: S&P todavía no tiene ventas ni cajas en el ERP (la fila lo avisa). Otras empresas de Capital Corp que no están en el ERP: decir cuáles y de dónde salen sus números.
 - Tipo de cambio inicial: Bs 6,96 y Gs 7.800 por USD; revisarlo en la página.
+
+## Rediseño «Sala de control» (dirección A, dic 2026) · `dashboard/sala.css` + `dashboard/sala.js`
+- Hecho: portal (Bolivia y Paraguay) y vista del grupo: barra lateral de secciones, Resumen con 4 números y su comparación escrita, pendientes en filas con el rojo solo en lo urgente.
+- Falta: pasar el mismo criterio módulo por módulo (muro y tableros por área), sin tocar cómo se calculan los datos.

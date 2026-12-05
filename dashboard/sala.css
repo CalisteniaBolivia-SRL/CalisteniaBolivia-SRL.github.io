@@ -1,0 +1,77 @@
+/* =====================================================================================================
+   «Sala de control» (dirección A del rediseño, dic 2026). Se carga después de sobrio.css en el portal y en
+   la vista del grupo. Oscuro, denso y quieto: barra lateral para moverse, números grandes arriba con su
+   comparación escrita, pendientes en filas finas y el rojo #E30613 solo para lo que hay que resolver.
+   Mismo archivo para Bolivia y Paraguay.
+   ===================================================================================================== */
+:root { --sala-top: 0px; --sala-rojo: #E30613; --sala-sube: #8FCB9E; --sala-baja: #FF7A72; }
+
+/* ---------- Marco: barra lateral + contenido ---------- */
+.sala-marco { max-width: 1440px; margin: 0 auto; display: grid; grid-template-columns: 196px minmax(0, 1fr); }
+.sala-marco:has(> main[hidden]) { display: none; }
+.sala-marco > main { margin: 0 !important; max-width: none !important; width: auto; min-width: 0; }
+.sala-riel { position: sticky; top: var(--sala-top); align-self: start; height: calc(100vh - var(--sala-top)); overflow-y: auto;
+    display: flex; flex-direction: column; padding: 32px 0 24px; border-right: 1px solid var(--s-linea); background: var(--s-negro); }
+.sala-riel a { display: block; padding: 9px 20px 9px 18px; border-left: 2px solid transparent; color: var(--s-plata-2); text-decoration: none;
+    font-size: 14px; line-height: 1.3; font-weight: 500; }
+.sala-riel a:hover, .sala-riel a:focus-visible { color: var(--s-blanco); background: var(--s-panel); outline: none; }
+.sala-riel a.is-on { color: var(--s-blanco); border-left-color: var(--sala-rojo); }
+.sala-riel small { display: block; padding: 18px 20px 6px; font-size: 12px; color: var(--s-plata-3); }
+.sala-riel a b { float: right; font-weight: 600; color: var(--sala-rojo); }
+
+@media (max-width: 1000px) {
+    .sala-marco { display: block; }
+    .sala-riel { z-index: 8; flex-direction: row; height: auto; overflow-x: auto; overflow-y: hidden; padding: 0 12px; border-right: 0;
+        border-bottom: 1px solid var(--s-linea); scrollbar-width: none; }
+    .sala-riel::-webkit-scrollbar { display: none; }
+    .sala-riel small { display: none; }
+    .sala-riel a { flex: none; padding: 13px 12px 11px; border-left: 0; border-bottom: 2px solid transparent; white-space: nowrap; }
+    .sala-riel a.is-on { border-bottom-color: var(--sala-rojo); }
+    .sala-riel a b { float: none; margin-left: 6px; }
+}
+[id^="sala-"], .cm-block, #ho-vista > section { scroll-margin-top: calc(var(--sala-top) + 64px); }
+
+/* ---------- Portal: encabezado más bajo, todo más cerca ---------- */
+.sala-marco .cm { gap: 2.25rem !important; padding-top: 2rem !important; }
+.sala-marco .cm-hero h1 { font-size: clamp(28px, 3.6vw, 38px) !important; margin: .2rem 0 .3rem; }
+.sala-marco .cm-hero .cm-lead { margin: 0; }
+
+/* ---------- Números grandes ---------- */
+.sala-kpis { gap: 12px !important; }
+.sala-kpis__cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; }
+.sala-kpis__cab h2 { margin: 0; font-size: clamp(1.3rem, 3vw, 1.7rem) !important; letter-spacing: .04em; }
+.sala-kpis__cab span { color: var(--s-plata-2); font-size: 14px; }
+.sala-grilla { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--s-linea); border: 1px solid var(--s-linea); }
+.sala-kpi { background: var(--s-negro); padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 4px; min-width: 0; color: inherit; text-decoration: none; }
+a.sala-kpi:hover { background: var(--s-panel); }
+.sala-kpi span { font-size: 13px; color: var(--s-plata-2); }
+.sala-kpi b { font-size: clamp(24px, 2.6vw, 32px); font-weight: 600; letter-spacing: -.01em; line-height: 1.1; color: var(--s-blanco); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sala-kpi small { font-size: 13px; color: var(--s-plata-2); line-height: 1.35; }
+.sala-kpi .sube { color: var(--sala-sube); }
+.sala-kpi .baja { color: var(--sala-baja); }
+.sala-kpi.is-rojo b { color: var(--sala-rojo); }
+.sala-kpis__nota { margin: 0; font-size: 13px; color: var(--s-plata-3); }
+@media (max-width: 760px) { .sala-grilla { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sala-kpi { padding: 14px; } }
+
+/* ---------- Pendientes de hoy: filas finas, el rojo solo en lo urgente ---------- */
+.sala-marco .cm-hoy-lista { gap: 0 !important; border-top: 1px solid var(--s-linea); }
+.sala-marco .cm-hoy-item { border: 0 !important; border-bottom: 1px solid var(--s-linea) !important; background: none !important; padding: 12px 4px !important; }
+.sala-marco .cm-hoy-item:hover { background: var(--s-panel) !important; }
+.sala-marco .cm-hoy-item b { font-size: 1.35rem !important; color: var(--s-blanco); }
+.sala-marco .cm-hoy-item.is-urgente b, .sala-marco .cm-hoy-item.is-urgente i { color: var(--sala-rojo) !important; }
+.sala-marco .cm-hoy-item.is-urgente i::before { content: "Resolver "; font-size: 13px; font-weight: 600; }
+
+/* ---------- Áreas: tarjetas más bajas, el borde se enciende al pasar ---------- */
+.sala-marco .cm-card.cm-card--corta { background: var(--s-negro) !important; }
+.sala-marco .cm-card.cm-card--corta:hover { background: var(--s-panel) !important; border-color: var(--s-plata-3) !important; }
+
+/* ---------- Vista del grupo ---------- */
+.sala-marco .op { padding-top: 28px; }
+#ho-vista .op-kpis { gap: 1px; background: var(--s-linea); border: 1px solid var(--s-linea); }
+#ho-vista .op-kpi { border: 0 !important; background: var(--s-negro) !important; padding: 14px 16px; }
+#ho-vista .op-kpi span { text-transform: none; letter-spacing: 0; font-size: 13px; }
+#ho-vista .op-kpi b { font-size: clamp(22px, 2.4vw, 28px); font-weight: 600; }
+#ho-vista .op-kpi.is-bad b { color: var(--sala-rojo); }
+#ho-vista > section { background: var(--s-negro) !important; border-color: var(--s-linea) !important; }
+#ho-vista .op-fila .op-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 640px) { #ho-vista .op-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } #ho-vista .op-kpis > :last-child:nth-child(odd) { grid-column: span 2; } #ho-vista .op-fila .op-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } #ho-vista .op-fila .op-kpis > :last-child:nth-child(odd) { grid-column: auto; } }
