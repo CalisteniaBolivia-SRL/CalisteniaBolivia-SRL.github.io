@@ -12,7 +12,10 @@ const { defineSecret, defineString } = require("firebase-functions/params");
 
 if (!admin.apps.length) admin.initializeApp();
 const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY");
-const MODELO = defineString("GEMINI_LIVE_MODEL", { default: "gemini-3.8-live" });
+/* gemini-4-live: el reemplazo que Google recomienda para gemini-3.8-live, que cambiaba de timbre entre una respuesta
+   y otra. Igual de rápido. Si Google no lo acepta, se usa el anterior para que Capital nunca quede sin funcionar. */
+const MODELO = defineString("GEMINI_LIVE_MODEL", { default: "gemini-4-live" });
+const RESPALDO = "gemini-3.8-live";
 const VOZ = defineString("GEMINI_LIVE_VOZ", { default: "Charon" });
 const ORIGENES = ["https://calisteniabolivia-srl.github.io"].concat(process.env.ORIGEN_EXTRA ? [process.env.ORIGEN_EXTRA] : []);
 const PERMITIDOS = ["muro", "direccion", "accionistas"];
@@ -125,8 +128,8 @@ function frenado(uid) {
 function setupDe(o) {
     return {
         model: "models/" + o.modelo,
-        /* Una sola voz: voz fija (Charon), idioma fijo y temperatura baja, que es lo que hace que el modelo de audio
-           cambie de timbre o de acento a mitad de la conversación. */
+        /* Una sola voz: la misma voz (Charon) y el idioma fijo en cada sesión, como pide Google para que no cambie;
+           temperatura baja para que tampoco cambie el tono. */
         generationConfig: { responseModalities: ["AUDIO"], temperature: 0.4, speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: o.voz } }, languageCode: "es-US" } },
         systemInstruction: { parts: [{ text: instrucciones(o) }] },
         tools: herramientas()
@@ -152,9 +155,15 @@ exports.liveToken = onRequest({ region: "southamerica-east1", cors: ORIGENES, se
     const b = req.body || {};
     const pais = b.pais === "paraguay" ? "paraguay" : "bolivia";
     const hoy = new Date().toLocaleDateString("es-BO", { timeZone: pais === "paraguay" ? "America/Asuncion" : "America/La_Paz", weekday: "long", year: "numeric", month: "long", day: "numeric" });
-    const o = { modelo: MODELO.value() || "gemini-3.8-live", voz: VOZ.value() || "Charon", pais, hoy, nombre: String(t.nombre || "").slice(0, 80) };
+    const o = { modelo: MODELO.value() || "gemini-4-live", voz: VOZ.value() || "Charon", pais, hoy, nombre: String(t.nombre || "").slice(0, 80) };
     try {
-        const token = await crearToken(o, GEMINI_API_KEY.value());
+        let token;
+        try { token = await crearToken(o, GEMINI_API_KEY.value()); }
+        catch (e) {
+            if (o.modelo === RESPALDO || !(e.status >= 400 && e.status < 500)) throw e;
+            console.error("liveToken: " + o.modelo + " rechazado, se usa " + RESPALDO, e.message);
+            o.modelo = RESPALDO; token = await crearToken(o, GEMINI_API_KEY.value());
+        }
         return res.json({ token, modelo: o.modelo, setup: setupDe(o) });
     } catch (e) {
         console.error("liveToken", e.message);
