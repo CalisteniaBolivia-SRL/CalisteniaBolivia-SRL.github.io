@@ -50,17 +50,54 @@ test("ERP: cobros de caja sin anuladas", () => {
 });
 
 test("grupo en dólares, series y escala", () => {
-  const filas = [{ empresa: { moneda: "BOB" }, r: { hoy: 696, mes: 6960, ant: 3480, proyeccion: 20880, n: 10 }, d: { dias: { "2026-12-01": { t: 6960 } }, meses: { "2026-12": 6960, "2026-11": 6960 } } },
-    { empresa: { moneda: "PYG" }, r: { hoy: 0, mes: 7800000, ant: 7800000, proyeccion: null, n: 10 }, d: { dias: { "2026-12-02": { t: 7800000 }, "2026-11-01": { t: 780000 } }, meses: {} } }, { empresa: { moneda: "PYG" }, r: null, d: null }];
+  const f = (moneda, dias, meses) => { const x = { empresa: { moneda, tz: "America/La_Paz" }, hoy: "2026-12-02", d: { dias, meses: meses || {} } }; x.r = H.resumen(dias, x.hoy); return x; };
+  const filas = [f("BOB", { "2026-12-01": { t: 6960, n: 10 }, "2026-11-01": { t: 3480, n: 1 } }, { "2026-12": 6960, "2026-11": 6960 }),
+    f("PYG", { "2026-12-02": { t: 7800000, n: 10 }, "2026-11-01": { t: 780000, n: 1 }, "2026-11-02": { t: 7020000, n: 1 } }), { empresa: { moneda: "PYG" }, r: null, d: null }];
   const t = H.consolidar(filas, { BOB: 6.96, PYG: 7800 });
   assert.equal(Math.round(t.mes), 2000); assert.equal(t.empresas, 2); assert.equal(t.variacion, 33); assert.equal(Math.round(t.ticket), 100);
   assert.equal(filas[0].peso, 50);
   const dias = H.serieDias(filas, { BOB: 6.96, PYG: 7800 }, "2026-12-02");
   assert.equal(dias.length, 2); assert.equal(Math.round(dias[1].total), 1000); assert.equal(dias[0].partes.length, 3);
   const ac = H.acumulados(filas, { BOB: 6.96, PYG: 7800 }, "2026-12-02");
-  assert.equal(Math.round(ac.este[1].v), 2000); assert.equal(ac.ant.length, 30); assert.equal(Math.round(ac.ant[0].v), 100);
+  assert.equal(Math.round(ac.este[1].v), 2000); assert.equal(ac.ant.length, 30); assert.equal(Math.round(ac.ant[0].v), 600);
   const m = H.serieMeses(filas, { BOB: 6.96, PYG: 7800 }, "2026-12-02", 6);
-  assert.equal(m.length, 6); assert.ok(m[5].enCurso); assert.equal(Math.round(m[4].total), 1000);
+  assert.equal(m.length, 6); assert.ok(m[5].enCurso); assert.equal(Math.round(m[4].total), 2000);
   assert.deepStrictEqual(H.escala(1730), { max: 2000, marcas: [0, 500, 1000, 1500, 2000] });
   assert.equal(H.plata(1234567, "PYG"), "Gs 1.234.567"); assert.equal(H.corto(12500), "12,5 mil");
+});
+
+test("cada día con su tipo de cambio, promedio y cierre del mes", () => {
+  const c = { BOB: 6.96, PYG: 7800, tc: { "2026-11-03": { bo: 6.96, br: 10, py: 7000 }, "2026-11-28": { bo: 6.96, br: 12, py: 7200 }, "2026-12-01": { bo: 6.96, br: 12.5, py: 8000 } } };
+  assert.equal(H.tasaDia("PYG", "2026-11-03", c).v, 7000);
+  assert.deepStrictEqual(H.tasaDia("PYG", "2026-11-30", c), { v: 7200, fecha: "2026-11-28", origen: "banco" });   // domingo: el último publicado
+  assert.equal(H.tasaDia("PYG", "2026-10-01", c).origen, "manual"); assert.equal(H.tasaDia("PYG", "2026-10-01", c).v, 7800);
+  assert.equal(H.tasaDia("BOB", "2026-12-05", c).v, 12.5);
+  assert.equal(H.tasaDia("BOB", "2026-12-05", Object.assign({}, c, { modo: "oficial" })).v, 6.96);
+  assert.equal(H.tasaDia("USD", "2026-12-05", c).v, 1);
+  const m = H.tasaMes("PYG", "2026-11", c); assert.equal(m.prom, 7100); assert.equal(m.cierre, 7200); assert.equal(m.n, 2);
+  assert.equal(H.tasaMes("PYG", "2026-10", c).origen, "manual");
+  assert.equal(H.aUsd(8000, "PYG", c, "2026-12-01"), 1); assert.equal(H.aUsd(7100, "PYG", c, "2026-11"), 1); assert.equal(H.aUsd(7800, "PYG", c), 1);
+  assert.equal(H.brecha(c, "2026-12-05").pct, 79.6);
+  assert.deepStrictEqual(H.unirTc([{ mes: "2026-12", dias: { "01": { py: 8000 }, x: 1 } }, null]), { "2026-12-01": { py: 8000 } });
+});
+
+test("efecto del tipo de cambio: el negocio crece igual en guaraníes y menos en dólares", () => {
+  const c = { BOB: 6.96, PYG: 7800, tc: { "2026-11-01": { py: 7000 }, "2026-12-01": { py: 8000 } } };
+  const dias = { "2026-11-01": { t: 7000000, n: 1 }, "2026-12-01": { t: 8000000, n: 1 } };
+  const fila = { empresa: { moneda: "PYG", tz: "America/Asuncion" }, hoy: "2026-12-02", d: { dias, meses: {} } }; fila.r = H.resumen(dias, fila.hoy);
+  const t = H.consolidar([fila], c);
+  assert.equal(Math.round(fila.ru.mes), 1000); assert.equal(Math.round(fila.ru.ant), 1000);
+  assert.equal(fila.fx.local, 14.3); assert.equal(fila.fx.usd, 0); assert.equal(fila.fx.efecto, -14.3);
+  assert.equal(Math.round(fila.fx.monto), -143);   // a Gs 7.000 habrían sido USD 1.143
+  assert.equal(t.variacion, 0); assert.equal(t.variacionSinCambio, 14);
+  const mv = H.movimiento("PYG", c, "2026-12-02", 3);
+  assert.equal(mv.hoy.v, 8000); assert.equal(mv.varPeriodo, 14.3); assert.equal(mv.meses.length, 3); assert.equal(mv.meses[1].cierre, 7000);
+  assert.equal(Math.round(H.mesUsd(fila, "2026-11", c)), 1000);
+});
+
+test("Paraguay por sucursal", () => {
+  const docs = [{ ventas: { a: { f: "2026-12-01T10:00", s: "s1", t: 100 }, b: { f: "2026-11-01T10:00", s: "s1", t: 50 }, c: { f: "2026-12-02T10:00", s: "s2", t: 30 }, d: { f: "2026-11-20T10:00", s: "s2", t: 999 }, e: { f: "2026-12-01T10:00", s: "s1", t: 5, a: 1 } } }];
+  const d = H.datosPy(docs, {}, "2026-12-02", { s1: "Multiplaza" });
+  assert.deepStrictEqual(d.sucursales.map((s) => [s.nombre, s.mes, s.ant, s.n, s.variacion]), [["Multiplaza", 100, 50, 1, 100], ["Sucursal sin nombre", 30, 0, 1, null]]);
+  assert.equal(H.datosPy(docs, {}).sucursales, null);
 });

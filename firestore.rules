@@ -18,11 +18,14 @@ service cloud.firestore {
     function dueno() { return sesion() && yo() in ['8f44fa04-0d56-453d-98a9-7af3fc13862d']; }
     match /hold_cfg/{d} {
       allow read: if dueno();
-      allow write: if dueno() && d == 'general' && soloCampos(['cambio', 'actualizado', 'por'])
+      allow write: if dueno() && d == 'general' && soloCampos(['cambio', 'modo', 'actualizado', 'por'])
+        && (!('modo' in request.resource.data) || request.resource.data.modo in ['ref', 'oficial'])
         && request.resource.data.cambio is map && request.resource.data.cambio.keys().hasOnly(['BOB', 'PYG'])
         && request.resource.data.cambio.BOB is number && request.resource.data.cambio.BOB > 0
         && request.resource.data.cambio.PYG is number && request.resource.data.cambio.PYG > 0 && texto('por', 120);
     }
+    // Tipos de cambio de cada día (banco central de cada país): los escribe solo el servidor.
+    match /hold_tc/{mes} { allow read: if dueno(); allow write: if false; }
 
     // ---------- Automatizaciones (functions/auto.js): las escribe el servidor; acá se ven, se aprueban y se resuelven ----------
     // srv_mcp guarda la conexión del servidor con Calistenia: nadie la lee ni la escribe desde el navegador.

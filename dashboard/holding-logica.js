@@ -20,8 +20,9 @@
         { id: "pavelcorp", nombre: "Pavelcorp", corto: "Pavelcorp", rubro: "Empresa del grupo · sin conectar", moneda: "USD", tz: "America/La_Paz", fuente: "sin_fuente", color: "#9085e9" }
     ];
     var MONEDAS = { BOB: { corto: "Bs" }, PYG: { corto: "Gs" }, USD: { corto: "USD" } };
-    /* Unidades de cada moneda por 1 dólar. Dirección los cambia en la página (hold_cfg/general). */
-    var CAMBIO = { BOB: 6.96, PYG: 7800, USD: 1 };
+    /* Unidades de cada moneda por 1 dólar: respaldo para los días sin dato del banco central (hold_cfg/general).
+       Bolivia dejó el 6,96 fijo el 26/06/2026; estos son los valores de diciembre de 2026. */
+    var CAMBIO = { BOB: 12.09, PYG: 6300, USD: 1 };
     /* Tipos de producto del ERP de Calistenia Paraguay. */
     var TIPOS_PY = { "cdb00245-a58c-4149-9c3a-abe76cc5a28a": "membresias", "1bf01e71-083c-446d-b09a-d7dc61a3d6e2": "snacks", "1d233c1e-c81d-429f-8510-4bb52eda4aa9": "alquileres" };
     var MEZCLA = ["membresias", "snacks", "alquileres", "otros"];
@@ -79,8 +80,8 @@
 
     /* Calistenia Paraguay: snk_py/AAAA-MM (el servidor guarda TODAS las ventas del ERP) → { ventas: { k: { f, it, a? } } }.
        modelos: key_modelo → key_tipo_producto (ERP), para separar membresías, snacks y alquileres. */
-    function datosPy(docs, modelos) {
-        var dias = {}, meses = {};
+    function datosPy(docs, modelos, hoy, nombres) {
+        var dias = {}, meses = {}, p = hoy ? periodos(hoy) : null, suc = {};
         (docs || []).forEach(function (d) {
             var vs = (d && d.ventas) || {};
             Object.keys(vs).forEach(function (k) {
@@ -89,9 +90,17 @@
                 if (v.it != null) lineas(v.it).forEach(function (l) { var mo = l[1] * l[2], c = TIPOS_PY[(modelos || {})[l[0]]] || "otros"; x[c] += mo; t += mo; });
                 else { t = Number(v.t) || 0; x.otros += t; }
                 x.t += t; x.n++; meses[f.slice(0, 7)] = (meses[f.slice(0, 7)] || 0) + t;
+                /* Por sucursal: mismo corte que Bolivia (del 1 a hoy contra el mismo tramo del mes pasado). */
+                if (p) {
+                    var ks = String(v.s || ""), z = suc[ks] || (suc[ks] = { nombre: (nombres || {})[ks] || (ks ? "Sucursal sin nombre" : "Sin sucursal"), mes: 0, ant: 0, n: 0 });
+                    if (f >= p.ini && f <= hoy) { z.mes += t; z.n++; } else if (f >= p.antIni && f <= p.antHasta) z.ant += t;
+                }
             });
         });
-        return { dias: dias, meses: meses, sucursales: null };
+        var lista = Object.keys(suc).map(function (k) { return suc[k]; }).filter(function (z) { return z.mes || z.ant; });
+        lista.forEach(function (z) { z.variacion = z.ant > 0 ? Math.round((z.mes - z.ant) / z.ant * 100) : null; });
+        lista.sort(function (a, b) { return b.mes - a.mes; });
+        return { dias: dias, meses: meses, sucursales: p ? lista : null };
     }
     function filasDe(rep) { var f = rep && (rep.filas || rep.grupos || rep.datos) || []; return Array.isArray(f) ? f : []; }
     /* Calistenia Bolivia: paquetes del sistema de Calistenia (reporte_ventas por día, por mes y por sucursal) más snacks y
@@ -137,17 +146,77 @@
     /* Compatibilidad: solo el total por día. */
     function soloTotales(dias) { var m = {}; Object.keys(dias || {}).forEach(function (d) { m[d] = dias[d].t; }); return m; }
 
-    function aUsd(monto, moneda, cambio) { var c = Number((cambio || CAMBIO)[moneda]) || CAMBIO[moneda] || 1; return monto == null ? null : monto / c; }
-    /* filas: [{ empresa, r (resumen) | null }] → total del grupo en USD (solo empresas con datos). */
+    /* ---------- Tipo de cambio por fecha ----------
+       cambio = { BOB, PYG (los que carga Dirección, de respaldo), modo: "ref" | "oficial", tc: { "AAAA-MM-DD": { bo, br, py } } }
+       bo = tipo de cambio oficial del Banco Central de Bolivia (6,96 fijo hasta el 26/06/2026; desde el 27/06/2026, el
+       que publica cada día) · br = valor referencial de venta del BCB (1/12/2025 al 26/06/2026) · py = referencial del BCP.
+       Bolivia usa br cuando existe (lo que costaba de verdad el dólar) y si no, bo.
+       Cada venta se pasa a dólares con el cambio de SU día; un día sin dato (fin de semana, feriado) usa el último
+       publicado antes. Sin ningún dato del banco central, vale el que cargó Dirección. */
+    function campoTc(moneda, cambio) { return moneda === "PYG" ? "py" : moneda === "BOB" ? ((cambio && cambio.modo) === "oficial" ? "bo" : "br") : null; }
+    function ordenTc(cambio) {
+        if (!cambio || !cambio.tc) return [];
+        if (cambio._orden && cambio._de === cambio.tc) return cambio._orden;
+        cambio._de = cambio.tc; return (cambio._orden = Object.keys(cambio.tc).sort());
+    }
+    function valorTc(x, moneda, campo) { var v = x && Number(x[campo]); if (!(v > 0) && moneda === "BOB" && x) v = Number(x.br) > 0 ? Number(x.br) : Number(x.bo); return v > 0 ? v : null; }
+    function manual(moneda, cambio) { return Number((cambio || CAMBIO)[moneda]) || CAMBIO[moneda] || 1; }
+    /* Cambio de un día (AAAA-MM-DD): { v, fecha (de qué día es el dato), origen: "banco" | "manual" }. */
+    function tasaDia(moneda, fecha, cambio) {
+        var campo = campoTc(moneda, cambio);
+        if (!campo || moneda === "USD") return { v: 1, fecha: fecha, origen: "banco" };
+        var l = ordenTc(cambio), a = 0, b = l.length - 1, i = -1;
+        while (a <= b) { var m = (a + b) >> 1; if (l[m] <= fecha) { i = m; a = m + 1; } else b = m - 1; }
+        for (; i >= 0; i--) { var v = valorTc(cambio.tc[l[i]], moneda, campo); if (v) return { v: v, fecha: l[i], origen: "banco" }; }
+        return { v: manual(moneda, cambio), fecha: null, origen: "manual" };
+    }
+    /* Cambio de un mes (AAAA-MM): promedio de sus días publicados (hasta «hasta», si se pasa) y el de cierre (el último). */
+    function tasaMes(moneda, mes, cambio, hasta) {
+        var campo = campoTc(moneda, cambio);
+        if (!campo || moneda === "USD") return { prom: 1, cierre: 1, n: 0, origen: "banco" };
+        var s = 0, n = 0, ult = null;
+        ordenTc(cambio).forEach(function (f) { if (f.slice(0, 7) !== mes || (hasta && f > hasta)) return; var v = valorTc(cambio.tc[f], moneda, campo); if (v) { s += v; n++; ult = v; } });
+        if (n) return { prom: s / n, cierre: ult, n: n, origen: "banco" };
+        var t = tasaDia(moneda, hasta && hasta.slice(0, 7) === mes ? hasta : mes + "-" + String(diasDelMes(mes + "-01")).padStart(2, "0"), cambio);
+        return { prom: t.v, cierre: t.v, n: 0, origen: t.origen };
+    }
+    /* fecha: AAAA-MM-DD (cambio de ese día), AAAA-MM (promedio del mes) o nada (el que cargó Dirección). */
+    function aUsd(monto, moneda, cambio, fecha) {
+        if (monto == null) return null;
+        var c = !fecha ? manual(moneda, cambio) : fecha.length === 7 ? tasaMes(moneda, fecha, cambio).prom : tasaDia(moneda, fecha, cambio).v;
+        return monto / c;
+    }
+    /* Los números de una empresa en dólares, cada día con su cambio. */
+    function resumenUsd(f, cambio) {
+        var m = {}, mo = f.empresa.moneda, dias = (f.d && f.d.dias) || {};
+        Object.keys(dias).forEach(function (d) { m[d] = { t: aUsd(dias[d].t, mo, cambio, d), n: dias[d].n }; });
+        return resumen(m, f.hoy || hoyEn(f.empresa.tz));
+    }
+    /* Efecto del tipo de cambio en el mes a la fecha contra el mismo tramo del mes pasado.
+       local: cuánto creció el negocio en su moneda · usd: cuánto creció en dólares · efecto: la diferencia (puntos).
+       monto: dólares ganados (+) o perdidos (−) solo porque la moneda se movió = lo vendido este mes en dólares
+       menos lo que valdría al cambio del mes pasado. */
+    function efectoCambio(r, ru) {
+        if (!r || !ru || !(r.ant > 0) || !(ru.ant > 0)) return null;
+        var local = (r.mes - r.ant) / r.ant * 100, usd = (ru.mes - ru.ant) / ru.ant * 100, alAnterior = r.mes * ru.ant / r.ant;
+        return { local: Math.round(local * 10) / 10, usd: Math.round(usd * 10) / 10, efecto: Math.round((usd - local) * 10) / 10, monto: ru.mes - alAnterior,
+            tcMes: ru.mes > 0 ? r.mes / ru.mes : null, tcAnt: r.ant / ru.ant };
+    }
+    /* filas: [{ empresa, r (resumen) | null, d, hoy }] → total del grupo en USD (solo empresas con datos). */
     function consolidar(filas, cambio) {
-        var t = { hoy: 0, mes: 0, ant: 0, proyeccion: 0, n: 0, empresas: 0 };
+        var t = { hoy: 0, mes: 0, ant: 0, proyeccion: 0, n: 0, empresas: 0, efecto: 0, sinCambio: 0 };
         filas.forEach(function (f) {
-            if (!f.r) return; var mo = f.empresa.moneda; t.empresas++;
-            t.hoy += aUsd(f.r.hoy, mo, cambio); t.mes += aUsd(f.r.mes, mo, cambio); t.ant += aUsd(f.r.ant, mo, cambio); t.n += f.r.n || 0;
-            t.proyeccion += aUsd(f.r.proyeccion != null ? f.r.proyeccion : f.r.mes, mo, cambio);
+            if (!f.r) return; t.empresas++;
+            var ru = f.ru = resumenUsd(f, cambio);
+            t.hoy += ru.hoy; t.mes += ru.mes; t.ant += ru.ant; t.n += f.r.n || 0;
+            t.proyeccion += ru.proyeccion != null ? ru.proyeccion : ru.mes;
+            f.fx = efectoCambio(f.r, ru);
+            if (f.fx) { t.efecto += f.fx.monto; t.sinCambio += ru.mes - f.fx.monto; } else t.sinCambio += ru.mes;
         });
-        filas.forEach(function (f) { if (f.r) f.peso = t.mes > 0 ? Math.round(aUsd(f.r.mes, f.empresa.moneda, cambio) / t.mes * 100) : 0; });
+        filas.forEach(function (f) { if (f.r) f.peso = t.mes > 0 ? Math.round(f.ru.mes / t.mes * 100) : 0; });
         t.variacion = t.ant > 0 ? Math.round((t.mes - t.ant) / t.ant * 100) : null;
+        /* Lo que habría crecido el grupo si las monedas no se hubieran movido. */
+        t.variacionSinCambio = t.ant > 0 ? Math.round((t.sinCambio - t.ant) / t.ant * 100) : null;
         t.ticket = t.n > 0 ? t.mes / t.n : null;
         return t;
     }
@@ -156,7 +225,7 @@
         var n = +hoy.slice(8, 10), mes = hoy.slice(0, 8), l = [];
         for (var i = 1; i <= n; i++) {
             var f = mes + String(i).padStart(2, "0"), x = { fecha: f, partes: [], total: 0 };
-            filas.forEach(function (fi) { var d = fi.d && fi.d.dias[f], v = d ? aUsd(d.t, fi.empresa.moneda, cambio) : 0; x.partes.push({ empresa: fi.empresa, v: v }); x.total += v; });
+            filas.forEach(function (fi) { var d = fi.d && fi.d.dias[f], v = d ? aUsd(d.t, fi.empresa.moneda, cambio, f) : 0; x.partes.push({ empresa: fi.empresa, v: v }); x.total += v; });
             l.push(x);
         }
         return l;
@@ -164,7 +233,7 @@
     /* Acumulado del mes día a día, este mes contra el mes pasado (USD, todo el grupo). */
     function acumulados(filas, cambio, hoy) {
         var ma = mesAnterior(hoy.slice(0, 7)), nAnt = diasDelMes(ma + "-01"), n = +hoy.slice(8, 10), este = [], ant = [], a = 0, b = 0;
-        var suma = function (f) { return filas.reduce(function (s, fi) { var d = fi.d && fi.d.dias[f]; return s + (d ? aUsd(d.t, fi.empresa.moneda, cambio) : 0); }, 0); };
+        var suma = function (f) { return filas.reduce(function (s, fi) { var d = fi.d && fi.d.dias[f]; return s + (d ? aUsd(d.t, fi.empresa.moneda, cambio, f) : 0); }, 0); };
         for (var i = 1; i <= Math.max(n, nAnt); i++) {
             var dd = String(i).padStart(2, "0");
             if (i <= n) { a += suma(hoy.slice(0, 8) + dd); este.push({ dia: i, v: a }); }
@@ -172,13 +241,43 @@
         }
         return { este: este, ant: ant, diasMes: diasDelMes(hoy) };
     }
+    /* Un mes de una empresa en dólares: si están sus días, cada día con su cambio; si solo está el total del mes
+       (meses viejos de Bolivia), con el promedio del mes. */
+    function mesUsd(fi, mes, cambio) {
+        var dias = (fi.d && fi.d.dias) || {}, s = 0, hay = false, local = 0;
+        Object.keys(dias).forEach(function (d) { if (d.slice(0, 7) !== mes) return; hay = true; local += dias[d].t; s += aUsd(dias[d].t, fi.empresa.moneda, cambio, d); });
+        var total = fi.d && fi.d.meses[mes];
+        if (hay && (!total || local >= total * 0.98)) return s;
+        return total ? aUsd(total, fi.empresa.moneda, cambio, mes) : 0;
+    }
     /* Últimos n meses en USD por empresa. */
     function serieMeses(filas, cambio, hoy, n) {
         return mesesHasta(hoy, n).map(function (m) {
             var x = { mes: m, nombre: nombreMes(m), partes: [], total: 0, enCurso: m === hoy.slice(0, 7) };
-            filas.forEach(function (fi) { var v = fi.d && fi.d.meses[m] ? aUsd(fi.d.meses[m], fi.empresa.moneda, cambio) : 0; x.partes.push({ empresa: fi.empresa, v: v }); x.total += v; });
+            filas.forEach(function (fi) { var v = mesUsd(fi, m, cambio); x.partes.push({ empresa: fi.empresa, v: v }); x.total += v; });
             return x;
         });
+    }
+    /* Cómo se movió cada moneda: hoy, hace 30 días y al cierre de cada uno de los últimos n meses.
+       variacion > 0 = hoy hacen falta MÁS unidades por dólar (la moneda perdió valor). */
+    function movimiento(moneda, cambio, hoy, n) {
+        var h = tasaDia(moneda, hoy, cambio), d30 = new Date(Date.UTC(+hoy.slice(0, 4), +hoy.slice(5, 7) - 1, +hoy.slice(8, 10)) - 30 * 86400000).toISOString().slice(0, 10), a = tasaDia(moneda, d30, cambio);
+        var meses = mesesHasta(hoy, n).map(function (m) { var t = tasaMes(moneda, m, cambio, m === hoy.slice(0, 7) ? hoy : null); return { mes: m, nombre: nombreMes(m), prom: t.prom, cierre: t.cierre, dias: t.n, enCurso: m === hoy.slice(0, 7) }; });
+        var con = meses.filter(function (x) { return x.dias; }), primero = con[0];
+        return { hoy: h, hace30: a, var30: h.origen === "banco" && a.origen === "banco" && a.v > 0 ? Math.round((h.v - a.v) / a.v * 1000) / 10 : null,
+            varPeriodo: primero && h.origen === "banco" ? Math.round((h.v - primero.prom) / primero.prom * 1000) / 10 : null, desde: primero ? primero.nombre : null, meses: meses };
+    }
+    /* Bolivia: cuánto más caro es el dólar referencial que el oficial (en %). */
+    function brecha(cambio, hoy) {
+        var l = ordenTc(cambio), i;
+        for (i = l.length - 1; i >= 0; i--) { if (l[i] > hoy) continue; var x = cambio.tc[l[i]], o = Number(x.bo), r = Number(x.br); if (o > 0 && r > 0) return { oficial: o, ref: r, fecha: l[i], pct: Math.round((r - o) / o * 1000) / 10 }; }
+        return null;
+    }
+    /* Junta los documentos hold_tc/AAAA-MM ({ dias: { "DD": { bo, br, py } } }) en un solo mapa por fecha. */
+    function unirTc(docs) {
+        var tc = {};
+        (docs || []).forEach(function (d) { if (!d || !d.mes || !d.dias) return; Object.keys(d.dias).forEach(function (dd) { if (/^\d{2}$/.test(dd) && d.dias[dd]) tc[d.mes + "-" + dd] = d.dias[dd]; }); });
+        return tc;
     }
     /* Escala "linda" para el eje: máximo redondeado y 4 marcas. */
     function escala(max) {
@@ -197,7 +296,7 @@
 
     var API = { DUENOS: DUENOS, EMPRESAS: EMPRESAS, MONEDAS: MONEDAS, CAMBIO: CAMBIO, TIPOS_PY: TIPOS_PY, MEZCLA: MEZCLA, esDueno: esDueno, hoyEn: hoyEn, periodos: periodos,
         mismoDiaMesAnterior: mismoDiaMesAnterior, mesAnterior: mesAnterior, mesesHasta: mesesHasta, nombreMes: nombreMes, resumen: resumen, mezcla: mezcla, lineas: lineas,
-        datosPy: datosPy, datosBo: datosBo, datosErp: datosErp, soloTotales: soloTotales, aUsd: aUsd, consolidar: consolidar, serieDias: serieDias, acumulados: acumulados,
+        datosPy: datosPy, datosBo: datosBo, datosErp: datosErp, soloTotales: soloTotales, aUsd: aUsd, tasaDia: tasaDia, tasaMes: tasaMes, resumenUsd: resumenUsd, efectoCambio: efectoCambio, mesUsd: mesUsd, movimiento: movimiento, brecha: brecha, unirTc: unirTc, consolidar: consolidar, serieDias: serieDias, acumulados: acumulados,
         serieMeses: serieMeses, escala: escala, plata: plata, corto: corto };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.HOLD = API;
 })(this);

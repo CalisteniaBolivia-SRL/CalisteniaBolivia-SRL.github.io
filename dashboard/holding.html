@@ -8,7 +8,7 @@
 <link rel="icon" href="../images/132458707.png">
 <link rel="stylesheet" href="tablero-base.css?v=1">
 <link rel="stylesheet" href="operaciones.css?v=7">
-<script src="holding-logica.js?v=4"></script>
+<script src="holding-logica.js?v=5"></script>
 <script>
 /* Solo Dirección General, siempre con su usuario del ERP. */
 (function () {
@@ -50,6 +50,9 @@
   .ho-tip { position: absolute; z-index: 5; pointer-events: none; background: #0D0E10; border: 1px solid #3A3E44; padding: 8px 10px; font-size: 12px; min-width: 150px; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
   .ho-tip div { display: flex; align-items: center; gap: 6px; } .ho-tip div b { margin-left: auto; padding-left: 12px; font-weight: 600; }
   .ho-tip .ho-tip-t { color: #A4A8AF; margin-bottom: 4px; }
+  #ho-vista .op-card h3 { font-size: 14px; font-weight: 600; margin: 18px 0 8px; color: #F3F4F5; }
+  #ho-vista .op-btn.is-on { background: #F3F4F5; color: #0D0E10; border-color: #F3F4F5; }
+  .ho-lectura { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.5; color: #C9CCD1; } .ho-lectura li + li { margin-top: 6px; }
   .ho-tabla summary { cursor: pointer; font-size: 12px; color: #A4A8AF; margin-top: 6px; }
   .ho-pista { height: 4px; background: #23262A; margin-top: 4px; min-width: 80px; } .ho-pista i { display: block; height: 100%; background: var(--c); }
   .ho-oper { display: flex; flex-direction: column; gap: 10px; } .ho-oper h3 { margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; }
@@ -74,7 +77,7 @@
   <p class="op-msg" id="op-estado" role="status" aria-live="polite">Cargando…</p>
   <div id="ho-vista"></div>
 </main>
-<script src="holding.js?v=4"></script>
+<script src="holding.js?v=5"></script>
 <script src="sala.js?v=1"></script>
 <script>
 (function () {

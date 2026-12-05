@@ -12,9 +12,10 @@ const { defineSecret, defineString } = require("firebase-functions/params");
 
 if (!admin.apps.length) admin.initializeApp();
 const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY");
-/* gemini-4-live: el reemplazo que Google recomienda para gemini-3.8-live, que cambiaba de timbre entre una respuesta
-   y otra. Igual de rápido. Si Google no lo acepta, se usa el anterior para que Capital nunca quede sin funcionar. */
-const MODELO = defineString("GEMINI_LIVE_MODEL", { default: "gemini-4-live" });
+/* Modelo y voz. Con voz de catálogo (Charon) va gemini-3.8-live: suena mejor que gemini-4-live con esa voz.
+   Con voz propia (GEMINI_LIVE_VOZ = «voice_…») va gemini-4-live, que es el que la acepta y la mantiene igual.
+   Si Google rechaza algo, se vuelve a gemini-3.8-live con Charon para que Capital nunca quede sin funcionar. */
+const MODELO = defineString("GEMINI_LIVE_MODEL", { default: "gemini-3.8-live" });
 const RESPALDO = "gemini-3.8-live";
 const VOZ = defineString("GEMINI_LIVE_VOZ", { default: "Charon" });
 const ORIGENES = ["https://calisteniabolivia-srl.github.io"].concat(process.env.ORIGEN_EXTRA ? [process.env.ORIGEN_EXTRA] : []);
@@ -125,12 +126,17 @@ function frenado(uid) {
     return ++u.n > 120;
 }
 
+/* Voz propia de Capital (grabada en Google AI Studio, id «voice_…» o «voicekey_…»): es la única voz que Google mantiene
+   igual en toda la conversación. Solo funciona con gemini-4-live. Si no hay voz propia, va la voz de catálogo. */
+function vozPropia(v) { return /^voice(key)?_/.test(String(v || "")); }
+function vozDe(v) { return vozPropia(v) ? { voice: v } : { prebuiltVoiceConfig: { voiceName: v } }; }
+
 function setupDe(o) {
     return {
         model: "models/" + o.modelo,
         /* Una sola voz: la misma voz (Charon) y el idioma fijo en cada sesión, como pide Google para que no cambie;
            temperatura baja para que tampoco cambie el tono. */
-        generationConfig: { responseModalities: ["AUDIO"], temperature: 0.4, speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: o.voz } }, languageCode: "es-US" } },
+        generationConfig: { responseModalities: ["AUDIO"], temperature: 0.4, speechConfig: { voiceConfig: vozDe(o.voz), languageCode: "es-US" } },
         systemInstruction: { parts: [{ text: instrucciones(o) }] },
         tools: herramientas()
     };
@@ -155,14 +161,16 @@ exports.liveToken = onRequest({ region: "southamerica-east1", cors: ORIGENES, se
     const b = req.body || {};
     const pais = b.pais === "paraguay" ? "paraguay" : "bolivia";
     const hoy = new Date().toLocaleDateString("es-BO", { timeZone: pais === "paraguay" ? "America/Asuncion" : "America/La_Paz", weekday: "long", year: "numeric", month: "long", day: "numeric" });
-    const o = { modelo: MODELO.value() || "gemini-4-live", voz: VOZ.value() || "Charon", pais, hoy, nombre: String(t.nombre || "").slice(0, 80) };
+    const o = { modelo: MODELO.value() || RESPALDO, voz: VOZ.value() || "Charon", pais, hoy, nombre: String(t.nombre || "").slice(0, 80) };
+    if (vozPropia(o.voz)) o.modelo = "gemini-4-live";
     try {
         let token;
         try { token = await crearToken(o, GEMINI_API_KEY.value()); }
         catch (e) {
             if (o.modelo === RESPALDO || !(e.status >= 400 && e.status < 500)) throw e;
-            console.error("liveToken: " + o.modelo + " rechazado, se usa " + RESPALDO, e.message);
-            o.modelo = RESPALDO; token = await crearToken(o, GEMINI_API_KEY.value());
+            console.error("liveToken: " + o.modelo + " / " + o.voz + " rechazado, se usa " + RESPALDO + " / Charon", e.message);
+            o.modelo = RESPALDO; if (vozPropia(o.voz)) o.voz = "Charon";
+            token = await crearToken(o, GEMINI_API_KEY.value());
         }
         return res.json({ token, modelo: o.modelo, setup: setupDe(o) });
     } catch (e) {
@@ -171,4 +179,4 @@ exports.liveToken = onRequest({ region: "southamerica-east1", cors: ORIGENES, se
     }
 });
 
-exports._internos = { setupDe, crearToken, instrucciones, herramientas, CONSULTAS };
+exports._internos = { vozDe, setupDe, crearToken, instrucciones, herramientas, CONSULTAS };

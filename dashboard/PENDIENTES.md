@@ -135,7 +135,8 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 - Hecho: grupo en USD + una fila por empresa (Calistenia Bolivia, Calistenia Paraguay, S&P), solo para Dirección General (usuario del ERP), tipo de cambio editable (hold_cfg/general).
 - Empresas: Calistenia Bolivia, Calistenia Paraguay, S&P Desarrolladora (ERP) y Pavelcorp (dic 2026, sin fuente: no está en el ERP).
 - Falta: S&P Desarrolladora todavía no tiene ventas ni cajas en el ERP (la fila lo avisa). Pavelcorp: crear su empresa en el ERP o definir de dónde salen sus números, y su moneda (quedó en USD).
-- Tipo de cambio inicial: Bs 6,96 y Gs 7.800 por USD; revisarlo en la página.
+- Tipo de cambio (dic 2026): el servidor (`functions/cambio.js`, función `cambioDia`, 9:10, 14:10 y 20:10) guarda en `hold_tc/AAAA-MM` el cambio de cada día del BCB (oficial; referencial de venta hasta el 26/06/2026) y del BCP (referencial). Cada venta se convierte con el cambio de su día; sección «Tipo de cambio y su efecto» (crecimiento en moneda local, en dólares, efecto en plata, promedio y cierre de cada mes). Sucursales de Bolivia y de Paraguay.
+- Publicado el 05/12: `cambioDia` y las reglas; el servidor de Google lee bien los dos bancos. Falta (tipo de cambio): Saldos (caja, bancos, deudas) valuados al cierre de mes y resultado por diferencia de cambio: hoy la vista solo tiene ingresos. Gastos y ganancia por empresa. Si el BCP bloquea al servidor (Cloudflare), sumar un respaldo marcado como no oficial.
 
 ## Rediseño «Sala de control» (dirección A, dic 2026) · `dashboard/sala.css` + `dashboard/sala.js`
 - Hecho: portal (Bolivia y Paraguay) y vista del grupo: barra lateral de secciones, Resumen con 4 números y su comparación escrita, pendientes en filas con el rojo solo en lo urgente.
