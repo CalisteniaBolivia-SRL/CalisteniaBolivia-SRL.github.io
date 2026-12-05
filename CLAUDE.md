@@ -35,6 +35,13 @@ dos veces. Prácticamente siempre son apps gemelas.»
   `LISTOS` de `pais.js` cuando corresponda. Sin datos de Paraguay conectados, en Paraguay muestra el aviso.
 - Ver la skill `.claude/skills/centro-de-mando-paises/SKILL.md` para el paso a paso.
 
+## Regla permanente: publicar solo, sin pedirle nada al director
+Palabras del director: «Nunca más me pidas hacerlo. Vos tenés como regla hacerlo siempre automáticamente.»
+- Al terminar un cambio: commit, push a la rama de trabajo, crear el PR y **aceptarlo (merge) uno mismo** con
+  `gh api repos/CalisteniaBolivia-SRL/CalisteniaBolivia-SRL.github.io/pulls...` (permitido en `.claude/settings.json`).
+- No pedirle al director que entre a GitHub ni que apriete «Merge». Después se verifica que `main` tenga el cambio.
+- Si el sistema igual bloquea el merge, decírselo claro en una línea (qué PR quedó esperando); no buscar otro camino.
+
 ## Otras reglas
 - Datos de clientes y cifras: nunca en el repositorio (es público). Van en Firestore con reglas (`firestore.rules`).
 - Reglas de Firestore: se publican con la API de firebaserules (ruleset + release `cloud.firestore`).
