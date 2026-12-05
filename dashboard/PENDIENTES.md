@@ -127,4 +127,5 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 
 ## Rediseño «Sala de control» (dirección A, dic 2026) · `dashboard/sala.css` + `dashboard/sala.js`
 - Hecho: portal (Bolivia y Paraguay) y vista del grupo: barra lateral de secciones, Resumen con 4 números y su comparación escrita, pendientes en filas con el rojo solo en lo urgente.
-- Falta: pasar el mismo criterio módulo por módulo (muro y tableros por área), sin tocar cómo se calculan los datos.
+- Hecho (2.ª etapa): las fichas de números de todos los tableros y del muro con el mismo formato (sala.css en todas las páginas).
+- Falta: revisar módulo por módulo títulos y textos largos para que lo primero que se lea sea la conclusión.
