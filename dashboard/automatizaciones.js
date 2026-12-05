@@ -159,11 +159,27 @@
         return s;
     }
 
+    /* Listas largas: se ven de a 10 y se sigue con «Ver 10 más», para que la página no quede eterna.
+       Lo que ya se abrió queda abierto aunque la pantalla se actualice sola. */
+    var VISTO = {}, TRAMO = 10;
+    function deATramos(clave, items, donde) {
+        var b = el("button", { type: "button", class: "op-btn au-mas" });
+        function poner() {
+            var n = Math.max(TRAMO, VISTO[clave] || 0), quedan = items.length - n;
+            items.forEach(function (e, i) { e.hidden = i >= n; });
+            b.hidden = quedan <= 0; b.textContent = "Ver " + Math.min(TRAMO, quedan) + " más · quedan " + quedan;
+        }
+        b.onclick = function () { VISTO[clave] = Math.max(TRAMO, VISTO[clave] || 0) + TRAMO; poner(); };
+        poner(); if (items.length > TRAMO) donde.appendChild(b);
+    }
+    function hijos(s, clase) { return Array.prototype.slice.call(s.querySelectorAll(clase)); }
+
     function vistaAlertas() {
         var s = seccion("alertas", "Alertas abiertas · " + S.alertas.length, S.alertas.length ? "Se cierran solas cuando el problema se resuelve (la caja se cierra, el molinete vuelve a registrar, las ventas se cargan, la decisión se marca hecha)." : "Sin alertas: cajas, molinetes, ventas y decisiones en orden.", S.alertas.length > 0);
         S.alertas.sort(function (a, b) { return (a.nivel === "alta" ? 0 : 1) - (b.nivel === "alta" ? 0 : 1) || String(a.sucursal).localeCompare(String(b.sucursal)); }).forEach(function (a) {
             s.appendChild(el("div", { class: "au-alerta" }, [el("span", { class: "op-chip " + (a.nivel === "alta" ? "is-bad" : "is-warn"), text: (a.etiqueta || ETIQ[a.tipo] || "Alerta") + " · " + a.sucursal }), el("span", { text: a.texto }), el("span", { class: "op-muted", text: "desde " + cuando(a.primera) })]));
         });
+        deATramos("alertas", hijos(s, ".au-alerta"), s);
         return s;
     }
 
@@ -179,6 +195,7 @@
                 var t = el("table", { class: "op-tabla" }, [el("thead", {}, [el("tr", {}, [el("th", { text: "Sucursal" }), el("th", { class: "is-n", text: "Ventas" }), el("th", { class: "is-n", text: MON })])])]), tb = el("tbody");
                 c.sucursales.forEach(function (x) { tb.appendChild(el("tr", {}, [el("td", { text: x.nombre }), el("td", { class: "is-n", text: x.ventas }), el("td", { class: "is-n", text: plata(x.total) })])); });
                 t.appendChild(tb); caja.appendChild(el("div", { style: "overflow-x:auto" }, [t]));
+                deATramos("tabla1" + (typeof sel !== "undefined" && sel ? ":" + sel.value : ""), hijos(tb, "tr"), caja);
             }
             if ((c.errores || []).length) caja.appendChild(el("p", { class: "op-msg is-warn", text: "Datos que no se pudieron leer: " + c.errores.join(" · ") }));
         }
@@ -230,6 +247,7 @@
                 el("td", { text: corta(r.fecha_fin) + " · " + (r.dias <= 0 ? "hoy" : r.dias === 1 ? "mañana" : "en " + r.dias + " días") }), el("td", { class: "op-muted", text: r.mensaje }), el("td", {}, [acc])]));
         });
         t.appendChild(tb); s.appendChild(el("div", { style: "overflow-x:auto" }, [t]));
+        deATramos("tabla2" + (typeof sel !== "undefined" && sel ? ":" + sel.value : ""), hijos(tb, "tr"), s);
         if (l.length > 300) s.appendChild(el("p", { class: "op-muted", text: "Se muestran los primeros 300 (los que vencen antes)." }));
         return s;
     }
@@ -255,6 +273,7 @@
             b.onclick = function () { b.disabled = true; col("auto_tarea").doc(x.id).update({ estado: "hecha", nota: nota.value.trim().slice(0, 300), hecho_por: CMFB.usuarioKey(), fecha_hecho: new Date().toISOString() }).then(cargar, function (e) { msg(e.message, "bad"); b.disabled = false; }); };
             s.appendChild(el("div", { class: "au-tarea" }, [el("span", { class: "op-chip " + (x.diferencia < 0 ? "is-bad" : "is-warn"), text: corta(x.fecha) + " · " + x.sucursal }), el("span", { text: x.texto }), el("div", { class: "op-acc" }, puede ? [nota, b] : [])]));
         });
+        deATramos("banco", hijos(s, ".au-tarea"), s);
         return s;
     }
 
@@ -269,6 +288,7 @@
                 el("td", { class: "op-muted", text: (x.ranking || []).slice(1, 3).map(function (r) { return r.nombre + " (" + r.puntaje + ")"; }).join(" · ") || "—" })]));
         });
         t.appendChild(tb); s.appendChild(el("div", { style: "overflow-x:auto" }, [t]));
+        deATramos("tabla3" + (typeof sel !== "undefined" && sel ? ":" + sel.value : ""), hijos(tb, "tr"), s);
         s.appendChild(el("div", { class: "op-acc" }, [el("a", { class: "op-btn", href: "clases.html" + (PY ? "?pais=paraguay" : "") + "#ganador", text: "Elegir en Plan de clases" })]));
         return s;
     }
@@ -329,6 +349,7 @@
             tb.appendChild(el("tr", {}, [el("td", { text: x.que }), el("td", {}, [el("span", { class: "op-chip " + (/^Nunca|Apagado/.test(como) ? "is-bad" : /sí/.test(como) ? "is-warn" : "is-ok"), text: como })]), el("td", {}, [acc])]));
         });
         t.appendChild(tb); s.appendChild(el("div", { style: "overflow-x:auto" }, [t]));
+        deATramos("tabla4" + (typeof sel !== "undefined" && sel ? ":" + sel.value : ""), hijos(tb, "tr"), s);
         /* Avisos a este teléfono */
         var mio = null; try { mio = localStorage.getItem("cm_push_" + PAIS); } catch (e) {}
         var aqui = S.push.filter(function (p) { return p.id === mio && p.pais === PAIS; })[0], otros = S.push.filter(function (p) { return p.pais === PAIS && p !== aqui; });
@@ -386,6 +407,7 @@
                 el("span", {}, [el("b", { text: d.texto }), el("div", { class: "op-muted", text: (d.responsable ? "A cargo de " + d.responsable + " · " : "") + (d.origen === "capital" ? "dicho a Capital" : "anotado") + " el " + corta(d.fecha) + (d.por_nombre ? " por " + d.por_nombre : "") })]),
                 el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Hecha", onclick: function () { cerrar(d, "hecha"); } }), el("button", { type: "button", class: "op-btn", text: "Descartar", onclick: function () { cerrar(d, "descartada"); } })])]));
         });
+        deATramos("decisiones", hijos(s, ".au-alerta"), s);
         if (cerradas.length) s.appendChild(el("p", { class: "op-muted", text: "Últimas cerradas: " + cerradas.map(function (d) { return (d.estado === "hecha" ? "✓ " : "✗ ") + d.texto.slice(0, 60); }).join(" · ") }));
         return s;
     }
@@ -410,6 +432,7 @@
                     el("td", {}, [puede && x.wa ? el("a", { class: "op-btn", href: "https://wa.me/" + x.wa + "?text=" + encodeURIComponent(mensajeRiesgo(x)), target: "_blank", rel: "noopener", text: "WhatsApp" }) : el("span", { class: "op-muted", text: x.wa ? "" : "sin teléfono" })])]));
             });
             t.appendChild(tb); caja.appendChild(el("div", { style: "overflow-x:auto" }, [t]));
+            deATramos("tabla5" + (typeof sel !== "undefined" && sel ? ":" + sel.value : ""), hijos(tb, "tr"), caja);
             if (l.length > 150) caja.appendChild(el("p", { class: "op-muted", text: "Se muestran los primeros 150 (los que vencen antes)." }));
             if (r.total > (r.lista || []).length) caja.appendChild(el("p", { class: "op-muted", text: "La lista guarda los " + (r.lista || []).length + " que vencen antes de un total de " + r.total + "." }));
         }
