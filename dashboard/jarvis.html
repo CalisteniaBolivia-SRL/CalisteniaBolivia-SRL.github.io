@@ -84,9 +84,6 @@
   .jv-btn.is-fuerte { background: #F3F4F5; color: #050506; border-color: #F3F4F5; min-width: 180px; }
   .jv-btn.is-fuerte.is-on { background: var(--rojo); color: #FFFFFF; border-color: var(--rojo); }
   .jv-btn.is-on:not(.is-fuerte) { border-color: var(--rojo); }
-  .jv-form { display: flex; gap: 8px; width: min(560px, 100%); }
-  .jv-form input { flex: 1; min-width: 0; font: inherit; font-size: 15px; color: #F3F4F5; background: #0D0E10; border: 1px solid #34373C; padding: 11px 14px; border-radius: 0; }
-  .jv-form input:focus { outline: none; border-color: #C4C8CE; }
   .jv-aviso { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); background: #121315; border: 1px solid #C76A62; padding: 10px 16px; margin: 0; max-width: min(92vw, 640px); z-index: 5; }
   @keyframes entra { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
   @media (max-width: 900px) {
@@ -124,11 +121,10 @@
       <button type="button" class="jv-btn" id="jv-mudo">Silenciar micrófono</button>
       <button type="button" class="jv-btn" id="jv-full">Pantalla completa</button>
     </div>
-    <form class="jv-form" id="jv-form" autocomplete="off"><input type="text" id="jv-texto" maxlength="500" placeholder="O escríbale a Capital…" aria-label="Escribirle a Capital"><button type="submit" class="jv-btn">Enviar</button></form>
   </footer>
 </main>
 <p class="jv-aviso" id="jv-aviso" role="alert" hidden></p>
 <script>(function(){var a=document.getElementById("jv-volver");if(/[?&]pais=paraguay\b/.test(location.search))a.href="./?pais=paraguay";})();</script>
-<script src="jarvis.js?v=10"></script>
+<script src="jarvis.js?v=11"></script>
 </body>
 </html>

@@ -17,7 +17,7 @@ Falta:
 ## El asistente que avisa solo (dic 2026) · Automatizaciones + Capital
 Hecho, en los dos países: mandato del asistente, avisos al teléfono (notificaciones del navegador), vigía cada hora
 (ventas flojas o sin cargar, anulaciones, cambios de fecha grandes, cajas cerradas en 0, decisiones vencidas), resumen
-de la mañana con proyección, clientes en riesgo, bitácora de decisiones (memoria de Capital) y escribirle a Capital.
+de la mañana con proyección, clientes en riesgo, bitácora de decisiones (memoria de Capital). (El campo para escribirle a Capital se quitó: Capital es solo voz.)
 Falta:
 1. **Publicar funciones y reglas** (`auto`, `autoAgenda`, `liveToken` y `firestore.rules`): necesita el código de Google.
    Sin eso la pantalla se ve pero el servidor no corre el vigía, la mañana ni el riesgo, y la bitácora no guarda.

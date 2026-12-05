@@ -651,7 +651,6 @@
     $("jv-boton").onclick = function () { J.abierto ? terminar() : abrir(); };
     $("jv-mudo").onclick = function () { J.mudo = !J.mudo; this.textContent = J.mudo ? "Activar micrófono" : "Silenciar micrófono"; this.classList.toggle("is-on", J.mudo); };
     /* Escribirle a Capital (cuando no se puede hablar): va como pregunta y responde igual, con voz y en pantalla. */
-    if ($("jv-form")) $("jv-form").onsubmit = function (e) { e.preventDefault(); var i = $("jv-texto"), t = i.value.trim(); if (!t) return; i.value = ""; preguntar(t); };
     $("jv-full").onclick = function () { var d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen && d.requestFullscreen()); };
     document.addEventListener("keydown", function (e) { if (e.code === "Space" && e.target === document.body) { e.preventDefault(); J.abierto ? terminar() : abrir(); } });
     if (PY) { var pp = $("jv-pais"); if (pp) pp.textContent = "Paraguay"; }
