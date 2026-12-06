@@ -25,7 +25,7 @@
         { id: "m_caja", tipo: "pantalla", num: "9", nombre: "Caja y molinetes", que: "Cajas abiertas, movimientos y molinetes", permisos: ["muro"], href: function (p) { return url("muro.html", p, "#p9"); } },
         { id: "m_camaras", tipo: "pantalla", num: "0", nombre: "Cámaras", que: "Todas las cámaras de todas las sucursales, girando solas", permisos: ["muro"], href: function (p) { return url("muro.html", p, "#p10"); } },
         /* ---------- Tableros ---------- */
-        { id: "ejecutiva", tambien: ["direccion", "ingresos", "sedes"], tipo: "tablero", datosPY: true, nombre: "Vista ejecutiva", quien: { bolivia: "Dirección · Accionistas · Administración", paraguay: "Dirección · Accionistas · Administración" }, rol: "Áreas, ingresos y sedes en un solo lugar", que: "Una sola vista con pestañas: semáforo de las áreas, ingresos en vivo y tablero de sedes. Cada pestaña según el permiso de cada persona", permisos: ["direccion", "accionistas", "administracion", "contabilidad"], href: function (p) { return url("ejecutiva.html", p); } },
+        { id: "ejecutiva", tambien: ["direccion", "ingresos", "sedes"], tipo: "tablero", datosPY: true, nombre: "Pulso ejecutivo", quien: { bolivia: "Dirección · Accionistas · Administración", paraguay: "Dirección · Accionistas · Administración" }, rol: "Áreas, ingresos, sedes y equilibrio en un solo lugar", que: "Una sola vista con pestañas: semáforo de las áreas, ingresos en vivo, tablero de sedes y puntos de equilibrio. Cada pestaña según el permiso de cada persona", permisos: ["direccion", "accionistas", "administracion", "contabilidad"], href: function (p) { return url("ejecutiva.html", p); } },
         { id: "ingresos", tipo: "tablero", nombre: "Ingresos en vivo", quien: { bolivia: "Dirección · Accionistas", paraguay: "Dirección · Accionistas" }, rol: "Cierres semanales y mensuales", que: "Membresías, snacks y alquileres, actualizados cada 8 segundos", permisos: ["direccion", "accionistas"], datosPY: true, soloPY: false,
           href: function (p) { return p === "paraguay" ? "../accionistas-py/" : "../accionistas-py/?pais=bolivia"; } },
         { id: "sedes", tipo: "tablero", datosPY: true, nombre: "Tablero de sedes", quien: { bolivia: "Dirección · Administración · Accionistas", paraguay: "Dirección · Administración · Accionistas" }, rol: "Cada sede medida igual", que: "Alumnos, ticket, ingreso por alumno, mezcla de planes, uso, molinetes, crecimiento, año de apertura y el punto de equilibrio del mes", permisos: ["direccion", "administracion", "contabilidad", "accionistas"], href: function (p) { return url("sedes.html", p); } },
@@ -101,28 +101,30 @@
     function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 
     /* Áreas del portal: cada tablero va en el espacio de su área laboral, con una sola línea que dice para qué sirve. */
+    /* Seis módulos maestros (pedido de Dirección, dic 2026). Cinco agrupan los tableros; el sexto, «Torre de control», es el muro. */
     var AREAS = [
-        { id: "ventas", nombre: "Ventas y clientes" },
-        { id: "direccion", nombre: "Dirección" },
-        { id: "administracion", nombre: "Administración" },
-        { id: "operaciones", nombre: "Operaciones" },
-        { id: "marketing", nombre: "Marketing" },
-        { id: "personas", nombre: "Personas" }
+        { id: "pulso", nombre: "Pulso ejecutivo" },
+        { id: "comercial", nombre: "Motor comercial" },
+        { id: "retencion", nombre: "Retención y experiencia" },
+        { id: "operaciones", nombre: "Operaciones y sedes" },
+        { id: "talento", nombre: "Talento y desempeño" }
     ];
-    var AREA_DE = { ingresos: "direccion", sedes: "direccion", franquicias: "direccion", puntos: "direccion", asistente: "direccion", automatizaciones: "direccion", direccion: "direccion", reportes: "direccion",
-        atc: "ventas", escuela_ventas: "ventas", jefe_atc: "ventas", snacks: "ventas", ref_ventas: "ventas", referidos: "ventas",
-        marketing: "marketing", meta: "marketing", redes: "marketing", creativo: "marketing",
-        supervision: "operaciones", plan_clases: "operaciones", ruta: "operaciones", entrenando: "operaciones", mantenimiento: "operaciones",
-        administracion: "administracion", tareas: "administracion", cobros_qr: "administracion", contabilidad: "administracion", legal: "administracion",
-        rrhh: "personas", carrera: "personas", mi_entrenamiento: "personas", mi_carrera: "personas", denuncias: "personas", sugerencias: "personas" };
+    var AREA_DE = { ejecutiva: "pulso", ingresos: "pulso", sedes: "pulso", direccion: "pulso", puntos: "pulso", franquicias: "pulso", asistente: "pulso", reportes: "pulso", contabilidad: "pulso",
+        marketing: "comercial", meta: "comercial", redes: "comercial", creativo: "comercial", jefe_atc: "comercial", ref_ventas: "comercial", referidos: "comercial", escuela_ventas: "comercial", snacks: "comercial",
+        atc: "retencion", sugerencias: "retencion", entrenando: "retencion",
+        automatizaciones: "operaciones", supervision: "operaciones", ruta: "operaciones", plan_clases: "operaciones", mantenimiento: "operaciones", administracion: "operaciones", tareas: "operaciones", cobros_qr: "operaciones", legal: "operaciones",
+        rrhh: "talento", carrera: "talento", mi_entrenamiento: "talento", mi_carrera: "talento", denuncias: "talento" };
     /* Pedido del director: cada módulo con su propia tarjeta, igual en Bolivia y Paraguay. (Antes Denuncias, Sugerencias,
        Tareas, ATC y Referidos nuevos se escondían dentro de otro tablero; siguen también como pestaña ahí adentro.) */
     /* Dirección General, Ingresos en vivo y Tablero de sedes viven como pestañas de la Vista ejecutiva. */
-    var DENTRO = { direccion: "ejecutiva", ingresos: "ejecutiva", sedes: "ejecutiva" };
-    var ORDEN = ["ejecutiva", "direccion", "automatizaciones", "ingresos", "sedes", "franquicias", "puntos", "asistente", "reportes", "atc", "escuela_ventas", "jefe_atc", "ref_ventas", "snacks", "administracion", "tareas", "cobros_qr", "contabilidad", "legal",
-        "supervision", "plan_clases", "ruta", "entrenando", "mantenimiento", "marketing", "meta", "redes", "creativo", "rrhh", "carrera", "mi_entrenamiento", "mi_carrera", "denuncias", "sugerencias"];
-    var CORTO = { ejecutiva: "Áreas, ingresos y sedes en un solo lugar", ingresos: "Lo que entra, en vivo", sedes: "Cada sede medida igual", franquicias: "Modelo, regalías e inversionistas", puntos: "Equilibrio, préstamos y deudas", asistente: "Preguntale lo que quieras, por voz", automatizaciones: "Alertas, cierre del día y renovaciones solas", direccion: "Semáforo de todas las áreas", reportes: "Control y auditoría",
-        atc: "Tu lista para llamar y vender", escuela_ventas: "Cómo vender cada plan y producto", jefe_atc: "Tu equipo, tus clientes, referidos y comisiones", ref_ventas: "Llamar y cobrar a los referidos", snacks: "Qué se vende, stock y qué comprar", referidos: "Tu código y lo que ganás",
+    var DENTRO = { direccion: "ejecutiva", ingresos: "ejecutiva", sedes: "ejecutiva", puntos: "ejecutiva" };
+    var ORDEN = ["ejecutiva", "direccion", "ingresos", "sedes", "puntos", "franquicias", "contabilidad", "asistente", "reportes",
+        "jefe_atc", "ref_ventas", "marketing", "meta", "redes", "creativo", "escuela_ventas", "snacks", "referidos",
+        "atc", "entrenando", "sugerencias",
+        "automatizaciones", "supervision", "ruta", "plan_clases", "mantenimiento", "administracion", "tareas", "cobros_qr", "legal",
+        "rrhh", "carrera", "mi_entrenamiento", "mi_carrera", "denuncias"];
+    var CORTO = { ejecutiva: "Áreas, ingresos, sedes y equilibrio", ingresos: "Lo que entra, en vivo", sedes: "Cada sede medida igual", franquicias: "Modelo, regalías e inversionistas", puntos: "Equilibrio, préstamos y deudas", asistente: "Preguntale lo que quieras, por voz", automatizaciones: "Alertas, cierre del día y renovaciones solas", direccion: "Semáforo de todas las áreas", reportes: "Control y auditoría",
+        atc: "Tu lista para llamar y vender", escuela_ventas: "Cómo vender cada plan y producto", jefe_atc: "Tu equipo, tus clientes, referidos y comisiones", ref_ventas: "Llamar y cobrar a los referidos", snacks: "Qué se vende, stock y qué comprar", referidos: "Mis referidos: tu código y lo que ganás",
         marketing: "Ventas, paquetes y campañas", meta: "Qué hacer para llegar a la meta", redes: "Respuestas en Instagram y Facebook", creativo: "Piezas y videos con IA",
         supervision: "Sucursales, entrenadores y reemplazos", plan_clases: "Clases de la semana y trabajador del mes", ruta: "Visitas de la semana a cada sucursal", entrenando: "Nombre y foto de los que están en clase", mantenimiento: "Checklist de sucursales y fallas",
         administracion: "Cajas, ingresos y comisiones", tareas: "Pendientes por prioridad", cobros_qr: "Los QR de cada sucursal", contabilidad: "Caja contra banco y fiscalización", legal: "Contratos, permisos y casos",
@@ -156,16 +158,17 @@
             /* Lo que ya está adentro de otro tablero (como pestaña) no se repite como tarjeta, si ese tablero está a la vista. */
             var porId = {}; tabs.forEach(function (m) { porId[m.id] = m; });
             var propios = tabs.filter(function (m) {
-                if (m.todos) return false;
+                /* «Mis referidos» dejó la barra de arriba: vive en Motor comercial. Lo demás de todo el personal, solo si no hay otro tablero. */
+                if (m.todos && m.id !== "referidos") return false;
                 var padre = porId[DENTRO[m.id]];
                 return !(padre && (pais !== "paraguay" || padre.datosPY));
             });
             var lista = propios.length ? propios : tabs;
             /* Dirección ve primero su área; dentro de cada área, primero lo de todos los días. */
-            var areas = perms.indexOf("direccion") >= 0 || perms.indexOf("todo") >= 0 ? [AREAS[1]].concat(AREAS.filter(function (a) { return a.id !== "direccion"; })) : AREAS;
+            var areas = AREAS;   /* el mismo orden para todos: cada persona ve solo los maestros donde tiene algo */
             var pos = function (m) { var i = ORDEN.indexOf(m.id); return i < 0 ? 99 : i; };
             areas.forEach(function (ar) {
-                var deArea = lista.filter(function (m) { return (AREA_DE[m.id] || "direccion") === ar.id; }).sort(function (a, b) { return pos(a) - pos(b); });
+                var deArea = lista.filter(function (m) { return (AREA_DE[m.id] || "pulso") === ar.id; }).sort(function (a, b) { return pos(a) - pos(b); });
                 if (!deArea.length) return;
                 var g = el("section", "cm-area-grupo");
                 if (propios.length > 3) g.appendChild(el("h3", "cm-area-tit", ar.nombre));

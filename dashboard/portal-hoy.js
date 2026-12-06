@@ -31,9 +31,9 @@
         { dueno: "ATC", sinReloj: true, roles: ["atencion", "atc"], texto: function (n) { return n === 1 ? "cliente en tu lista para llamar" : "clientes en tu lista para llamar"; }, href: "comercial.html?vista=atc",
           contar: function (db, pre, uid) { return db.collection(pre + "com_asignacion").where("key_ejecutiva", "==", uid).get().then(function (q) { return R(todos(q).filter(function (x) { return x.lote && Number(x.estado == null ? 1 : x.estado) > 0; })); }); } },
         /* Referidos: a la Jefa de ATC, los nuevos que nadie tomó (para asignar); a cada ATC, solo los que tiene asignados. */
-        { dueno: "Jefa de ATC", plazo: 1, roles: ["jefe_atc"], urgente: true, texto: function (n) { return n === 1 ? "referido nuevo sin asignar" : "referidos nuevos sin asignar"; }, href: "referidos-ventas.html",
+        { dueno: "Jefa de ATC", plazo: 5 / 60, roles: ["jefe_atc"], urgente: true, texto: function (n) { return n === 1 ? "referido nuevo sin asignar" : "referidos nuevos sin asignar"; }, href: "referidos-ventas.html",
           contar: function (db, pre) { return db.collection(pre + "ref_inscripcion").where("fecha_on", ">=", hace(14)).get().then(function (q) { return R(todos(q).filter(function (x) { return !x.seguimiento && x.estado !== "rechazada"; })); }); } },
-        { dueno: "ATC", plazo: 1, roles: ["atencion", "atc"], soloSin: "jefe_atc", urgente: true, texto: function (n) { return n === 1 ? "referido asignado a vos para llamar" : "referidos asignados a vos para llamar"; }, href: "referidos-ventas.html",
+        { dueno: "ATC", plazo: 5 / 60, roles: ["atencion", "atc"], soloSin: "jefe_atc", urgente: true, texto: function (n) { return n === 1 ? "referido asignado a vos para llamar" : "referidos asignados a vos para llamar"; }, href: "referidos-ventas.html",
           contar: function (db, pre, uid) { return db.collection(pre + "ref_inscripcion").where("tomado_por", "==", uid).get().then(function (q) { var d14 = hace(14); return R(todos(q).filter(function (x) { return (x.seguimiento === "tomado" || x.seguimiento === "no_contesta") && String(x.fecha_on) >= d14; })); }); } },
         { dueno: "Administración", plazo: 24, roles: ["jefe_atc", "administracion", "direccion"], urgente: true, texto: function (n) { return n === 1 ? "pago de referido por confirmar" : "pagos de referidos por confirmar"; }, href: "referidos-ventas.html",
           contar: function (db, pre) { return db.collection(pre + "ref_pago").where("estado", "==", "por_confirmar").get().then(function (q) { return R(todos(q)); }); } },
@@ -79,7 +79,7 @@
                     a.href = x.a.href + (py ? (x.a.href.indexOf("?") >= 0 ? "&" : "?") + "pais=paraguay" : "");
                     a.appendChild(el("b", "", String(x.n)));
                     var tx = el("span", "", x.a.texto(x.n)), e = x.desde && !x.a.sinReloj ? espera(x.desde) : null, vencido = !!(e && x.a.plazo && e.horas > x.a.plazo);
-                    var reloj = el("small", "cm-hoy-reloj" + (vencido ? " is-vencido" : ""), x.a.dueno + (e ? " · el más viejo espera " + e.texto + (vencido ? " (pasó el plazo de " + (x.a.plazo < 48 ? x.a.plazo + " h" : x.a.plazo / 24 + " días") + ")" : "") : ""));
+                    var reloj = el("small", "cm-hoy-reloj" + (vencido ? " is-vencido" : ""), x.a.dueno + (e ? " · el más viejo espera " + e.texto + (vencido ? " (pasó el plazo de " + (x.a.plazo < 1 ? Math.round(x.a.plazo * 60) + " min" : x.a.plazo < 48 ? x.a.plazo + " h" : x.a.plazo / 24 + " días") + ")" : "") : ""));
                     tx.appendChild(reloj); a.appendChild(tx);
                     a.appendChild(el("i", "", "→"));
                     ul.appendChild(a);

@@ -12,7 +12,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=15"></script>
-<script src="modulos.js?v=38"></script>
+<script src="modulos.js?v=39"></script>
 <script>
 (function () {
     var s = null;
@@ -83,10 +83,10 @@
     return t;
   }
   function grupos() {
-    var out = [{ id: "muro", nombre: "Muro de pantallas", mods: ELEGIBLES.filter(function (m) { return m.tipo === "pantalla"; }) }];
+    var out = [{ id: "muro", nombre: "Torre de control (muro)", mods: ELEGIBLES.filter(function (m) { return m.tipo === "pantalla"; }) }];
     var pos = function (m) { var i = (M.ORDEN || []).indexOf(m.id); return i < 0 ? 99 : i; };
     M.AREAS.forEach(function (a) {
-      var ms = ELEGIBLES.filter(function (m) { return m.tipo === "tablero" && (M.AREA_DE[m.id] || "direccion") === a.id; }).sort(function (x, y) { return pos(x) - pos(y); });
+      var ms = ELEGIBLES.filter(function (m) { return m.tipo === "tablero" && (M.AREA_DE[m.id] || "pulso") === a.id; }).sort(function (x, y) { return pos(x) - pos(y); });
       if (ms.length) out.push({ id: a.id, nombre: a.nombre, mods: ms });
     });
     return out;

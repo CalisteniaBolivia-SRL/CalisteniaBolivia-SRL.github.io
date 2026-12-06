@@ -160,3 +160,10 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 - Falta decidir (Dirección): unir Marketing con Ventas en un flujo Adquisición → Cierre → Retención. Cambia lo que ve cada rol.
 - Falta: muro «por excepción» (neutro cuando todo está bien, rojo solo lo que rompe su umbral): hay que definir el umbral de cada número.
 - Falta dato: MRR (no hay cobro recurrente: todo plan es una venta manual), CAC (no está el gasto de publicidad por sede en el ERP) y LTV. Puntaje de salud por sede 0–100: hay que definir los pesos.
+
+## Seis módulos maestros (dic 2026)
+- Hecho (06/12): el portal agrupa todo en Pulso ejecutivo, Motor comercial, Retención y experiencia, Operaciones y sedes, Talento y desempeño, y Torre de control (el muro). Pulso ejecutivo suma la pestaña Puntos de equilibrio y el acceso a Capital Corp (USD). «Mis referidos» salió de la barra de arriba (vive en Motor comercial). Referidos sin asignar: plazo de 5 minutos.
+- Falta (cada maestro como UNA pantalla con pestañas, como Pulso ejecutivo): Motor comercial (embudo único Lead → Contacto → Cierre), Retención, Operaciones, Talento. Hoy son grupos de tarjetas.
+- Falta (Torre de control): muro por excepción (neutro y rojo solo al romper un umbral) y cámaras a pedido; definir umbrales.
+- Falta dato o definición: MRR y cobro recurrente (no existe: cada plan es una venta manual), CAC (gasto de publicidad por sede), LTV, Score de salud 0–100 (pesos), bonos atados al score, selector hasta nivel Sede en Pulso ejecutivo.
+- Falta: escalamiento automático al vencer un plazo; vistas por rol las decide Dirección en roles.html (ya filtra los maestros).

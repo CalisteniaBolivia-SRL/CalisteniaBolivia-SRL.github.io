@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Vista ejecutiva · Calistenia Company</title>
+<title>Pulso ejecutivo · Calistenia Company</title>
 <link rel="icon" href="../images/132458707.png">
 <link rel="stylesheet" href="tablero-base.css?v=1">
 <link rel="stylesheet" href="operaciones.css?v=7">
@@ -26,8 +26,10 @@
     if (!py && tiene(["direccion"])) tabs.push({ id: "semaforo", nombre: "Semáforo de áreas", src: "direccion.html?embebido=1" });
     if (tiene(["direccion", "accionistas"])) tabs.push({ id: "ingresos", nombre: "Ingresos en vivo", src: "../accionistas-py/?embebido=1" + (py ? "" : "&pais=bolivia") });
     if (tiene(["direccion", "administracion", "contabilidad", "accionistas"])) tabs.push({ id: "sedes", nombre: "Sedes", src: "sedes.html?embebido=1" + q });
+    if (tiene(["direccion", "administracion"])) tabs.push({ id: "equilibrio", nombre: "Puntos de equilibrio", src: "puntos.html?embebido=1" + q });
     if (!tabs.length) { location.replace("./?sin=direccion"); return; }
     window.CM_USUARIO = s; window.EJ_TABS = tabs;
+    window.EJ_GRUPO = s.key_usuario === "8f44fa04-0d56-453d-98a9-7af3fc13862d";
     window.EJ_OTRO = dir || (s.tableros_py || []).length ? (py ? { nombre: "Bolivia", href: "ejecutiva.html" } : { nombre: "Paraguay", href: "ejecutiva.html?pais=paraguay" }) : null;
     /* Bolivia lee los datos de Calistenia: la sesión se pide acá, una vez, y sirve para todas las pestañas. */
     if (!py && window.CM && !window.CM.conSesion()) window.CM.iniciarSesion("ejecutiva.html" + location.hash);
@@ -48,8 +50,8 @@
   <header class="op-top">
     <div>
       <p class="op-eyebrow">Calistenia Company · Bolivia · Dirección</p>
-      <h1 class="op-titulo">Vista ejecutiva</h1>
-      <p class="op-muted">Todo lo de Dirección en un solo lugar: cómo está cada área, cuánto entra y cómo rinde cada sede.</p>
+      <h1 class="op-titulo">Pulso ejecutivo</h1>
+      <p class="op-muted">Todo lo de Dirección en un solo lugar: cómo está cada área, cuánto entra, cómo rinde cada sede y cuánto falta para el equilibrio.</p>
     </div>
     <div class="ej-fila" id="ej-paises"></div>
   </header>
@@ -64,6 +66,7 @@
     var py = window.CM_PAIS === "paraguay";
     document.getElementById("cm-quien").textContent = S.nombre || "";
     var paises = document.getElementById("ej-paises");
+    if (window.EJ_GRUPO) { var gr = document.createElement("a"); gr.className = "ej-pais"; gr.textContent = "Capital Corp (USD)"; gr.href = "holding.html"; paises.appendChild(gr); }
     if (window.EJ_OTRO) {
         [{ nombre: py ? "Paraguay" : "Bolivia", href: null }, window.EJ_OTRO].sort(function (a, b) { return a.nombre.localeCompare(b.nombre); }).forEach(function (p) {
             var a = document.createElement(p.href ? "a" : "span"); a.className = "ej-pais" + (p.href ? "" : " is-on"); a.textContent = p.nombre;
@@ -94,7 +97,7 @@
         Object.keys(marcos).forEach(function (k) { marcos[k].hidden = k !== actual; });
         ajustar(f);
         if (location.hash.slice(1) !== actual) history.replaceState(null, "", location.pathname + location.search + "#" + actual);
-        Array.prototype.forEach.call(paises.querySelectorAll("a"), function (a) { a.href = a.href.replace(/#.*$/, "") + "#" + actual; });
+        Array.prototype.forEach.call(paises.querySelectorAll('a[href^="ejecutiva"], a[href*="/ejecutiva"]'), function (a) { a.href = a.href.replace(/#.*$/, "") + "#" + actual; });
     }
     abrir((location.hash || "").slice(1));
     window.addEventListener("hashchange", function () { var h = location.hash.slice(1); if (h && h !== actual) abrir(h); });
