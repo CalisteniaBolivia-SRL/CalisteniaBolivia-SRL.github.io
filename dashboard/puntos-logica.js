@@ -291,6 +291,58 @@
         return (neg ? "−" : "") + t + (pct ? " %" : "");
     }
 
-    var API = { idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
+    /* ---------- egresos por sede, de la planilla de punto de equilibrio ----------
+       Lee la grilla tal cual viene (filas de textos) y busca lo que cuesta cada sede por mes:
+       A) una columna por sede: toma la fila «Total egresos / gastos / costos»; si no hay, suma las filas de gasto
+          (sin ingresos, ventas, márgenes ni totales).
+       B) una fila por sede: toma la columna de egresos / gastos / costos (la que diga «total», si hay).
+       sedes: [{ clave, nombre }]. Devuelve { clave: { monto, de } } solo para las sedes que encontró. */
+    var TOTAL_EGR = /^\s*(total\s+(de\s+)?)?(egresos?|gastos?|costos?)(\s+(totales?|mensual(es)?|del mes|operativos?|fijos? y variables?))*\s*:?\s*$/i;
+    var COL_EGR = /egreso|gasto|costo/i;
+    function egresosPorSede(grillas, sedes) {
+        var out = {}, lista = (sedes || []).map(function (x) { return { clave: x.clave, n: norm(x.nombre) }; }).filter(function (x) { return x.n.length >= 3; });
+        function sedeDe(t) {
+            var v = norm(t); if (!v || v.length > 45 || numero(t)) return null;
+            var m = lista.filter(function (x) { return v === x.n || (" " + v + " ").indexOf(" " + x.n + " ") >= 0; });
+            return m.length === 1 ? m[0].clave : null;
+        }
+        function rotulo(f) { for (var j = 0; j < f.length; j++) { var t = String(f[j] || "").trim(); if (t && !numero(t)) return t; } return ""; }
+        function poner(k, monto, de) { if (monto > 0 && !out[k]) out[k] = { monto: Math.round(monto), de: de }; }
+        (grillas || []).forEach(function (g) {
+            var filas = (g || []).map(function (f) { return (f || []).map(function (x) { return String(x == null ? "" : x).trim(); }); });
+            for (var i = 0; i < filas.length; i++) {
+                var cols = {}, n = 0;
+                filas[i].forEach(function (t, j) { var k = sedeDe(t); if (k && j > 0 && cols[k] == null) { cols[k] = j; n++; } });
+                if (!n) continue;
+                /* A) columnas por sede: filas de abajo hasta el próximo encabezado de sedes */
+                var fin = filas.length;
+                for (var q = i + 1; q < filas.length; q++) if (filas[q].some(function (t, j) { return j > 0 && sedeDe(t); })) { fin = q; break; }
+                var tot = null, suma = {}, hubo = false;
+                for (q = i + 1; q < fin; q++) {
+                    var r = rotulo(filas[q]); if (!r) continue;
+                    if (TOTAL_EGR.test(r)) { if (!tot || /^\s*total/i.test(r)) tot = { f: filas[q], r: r }; continue; }
+                    if (/^\s*(sub)?total/i.test(r) || NO_PAGO.test(r) || /alumn|ticket|precio|%/i.test(r)) continue;
+                    Object.keys(cols).forEach(function (k) { var v = numero(filas[q][cols[k]]); if (v && !v.pct && v.n > 0) { suma[k] = (suma[k] || 0) + v.n; hubo = true; } });
+                }
+                Object.keys(cols).forEach(function (k) {
+                    var v = tot && numero(tot.f[cols[k]]);
+                    if (v && !v.pct && v.n > 0) poner(k, v.n, "fila «" + tot.r + "»");
+                    else if (!tot && hubo && suma[k]) poner(k, suma[k], "suma de las filas de gasto");
+                });
+            }
+            /* B) una fila por sede */
+            var cab = -1, col = -1;
+            for (i = 0; i < filas.length; i++) {
+                var cs = []; filas[i].forEach(function (t, j) { if (j > 0 && COL_EGR.test(t) && !numero(t)) cs.push(j); });
+                if (cs.length) { cab = i; col = cs.filter(function (j) { return /total/i.test(filas[i][j]); })[0]; if (col == null) col = cs[cs.length - 1]; continue; }
+                if (cab < 0) continue;
+                var k = sedeDe(filas[i][0]) || sedeDe(rotulo(filas[i]));
+                if (k) { var v = numero(filas[i][col]); if (v && !v.pct && v.n > 0) poner(k, v.n, "columna «" + filas[cab][col] + "»"); }
+            }
+        });
+        return out;
+    }
+
+    var API = { egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PUNTOS = API;
 })(this);
