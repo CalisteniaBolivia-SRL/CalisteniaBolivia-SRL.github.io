@@ -2,7 +2,7 @@
    Automatizaciones del centro de mando (Bolivia y Paraguay, las mismas para los dos países).
    1. A3 · Cierre del día: a las 22:30 de cada país, resumen para el director (auto_cierre/AAAA-MM-DD).
    2. V1 · Renovaciones: cada mañana, quienes vencen en 3 a 7 días quedan en una cola con su mensaje de WhatsApp
-      (auto_renov). NO se manda nada solo: Dirección o la Jefa de ATC aprueban y se envía (ManyChat o WhatsApp).
+      (auto_renov). Si el envío automático está encendido en Redes (mc_cfg), sale solo por ManyChat, sin aprobación.
       V2 · Vencidos de los últimos 30 días: entran solos a la cola de cada sucursal (com_cola) con su mensaje y guion;
       cada ATC los toma desde su pantalla, como la cola del Plan de hoy.
    3. A1 + O1 · Alertas: cada 15 minutos, cajas abiertas de más o sin cerrar y molinetes caídos o sin entradas
@@ -30,6 +30,7 @@ const { onSchedule } = require("firebase-functions/v2/scheduler");
 if (!admin.apps.length) admin.initializeApp();
 const L = require("./auto-logica");
 const SNK = require("./snacks-sync")._internos;
+const MC = require("./manychat-envio")._internos;
 
 const REGION = "southamerica-east1";
 const ORIGENES = ["https://calisteniabolivia-srl.github.io"].concat(process.env.ORIGEN_EXTRA ? [process.env.ORIGEN_EXTRA] : []);
@@ -334,6 +335,27 @@ async function renovaciones(pais, fecha) {
         /* Los que vencieron sin que se apruebe el mensaje: se sacan de la cola. */
         const viejos = (await R.where("estado", "==", "pendiente").get()).docs.filter((d) => String(d.data().fecha_fin || "") < fecha);
         if (viejos.length) { const b = db().batch(); viejos.slice(0, 450).forEach((d) => b.update(d.ref, { estado: "vencio_sin_enviar" })); await b.commit(); }
+
+        /* Envío automático (sin aprobación): si en Redes está encendido el recordatorio (mc_cfg/<pais>.auto), lo que
+           está en cola sale por ManyChat. No repite: un documento por vencimiento y 7 días sin repetir por teléfono. */
+        let autoEnv = null;
+        try {
+            const mc = await db().collection("mc_cfg").doc(pais).get(); let a = {};
+            try { a = JSON.parse((mc.exists && mc.data().auto) || "{}"); } catch (e) { a = {}; }
+            if (a.activo && a.ns) {
+                const pend = (await R.where("estado", "==", "pendiente").get()).docs.filter((d) => d.data().wa && String(d.data().fecha_fin || "") >= fecha).slice(0, 300);
+                if (pend.length) {
+                    const res = await MC.enviar(db(), { pais, flow_ns: a.ns, campana: "por-vencer", contactos: pend.map((d) => ({ nombre: d.data().cliente, telefono: d.data().wa })) }, "auto", {});
+                    if (res.status === 200) {
+                        const mal = {}; res.cuerpo.errores.forEach((e) => { mal[e.nombre] = 1; });
+                        const b = db().batch(); let n = 0;
+                        pend.forEach((d) => { if (mal[String(d.data().cliente || "").slice(0, 60)] || n >= 450) return; n++; b.update(d.ref, { estado: "enviado", canal: "manychat-auto", enviado_por: "auto", fecha_envio: ahoraISO() }); });
+                        await b.commit(); autoEnv = { enviados: res.cuerpo.enviados, errores: res.cuerpo.errores.length };
+                    } else autoEnv = { error: res.error };
+                }
+            }
+        } catch (e) { autoEnv = { error: String(e.message).slice(0, 200) }; }
+        if (autoEnv) console.log("renovaciones auto", pais, JSON.stringify(autoEnv));
 
         /* V2: vencidos de los últimos 30 días → cola de su sucursal (sin pisar lo que armó la Jefa de ATC). */
         const ven = await F.vencidos(c.vencidos_dias), porSuc = {};

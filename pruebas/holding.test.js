@@ -121,3 +121,16 @@ test("escala del score de salud: estado y bono del supervisor", function () {
     assert.strictEqual(H.estadoScore("x"), null);
     assert.strictEqual(H.estadoScore(140).estado, "Óptimo");
 });
+
+test("proyección por calendario, MRR aproximado y alerta de precios", () => {
+  // noviembre 2026: lunes a sábado 100, domingo 0. Diciembre igual hasta el 6 (domingo).
+  const dias = {}; let d = new Date("2026-11-01T12:00:00Z");
+  while (d.toISOString().slice(0, 10) <= "2026-12-06") { const f = d.toISOString().slice(0, 10); dias[f] = { t: d.getUTCDay() === 0 ? 0 : 100, n: 1, membresias: d.getUTCDay() === 0 ? 0 : 80 }; d.setUTCDate(d.getUTCDate() + 1); }
+  const r = H.resumen(dias, "2026-12-06");
+  // nov: 25 días hábiles; dic: 27. Sin calendario daría 500*2500/500 = 2500; con calendario, 2700.
+  assert.equal(r.metodoProy, "mes_pasado"); assert.ok(r.proyeccion > 2680 && r.proyeccion <= 2700); assert.equal(r.ajusteCal, 8);
+  const f = { empresa: { moneda: "USD", tz: "America/La_Paz" }, d: { dias }, hoy: "2026-12-06" };
+  assert.equal(Math.round(H.recurrenteUsd(f, {})), 80 * 26);
+  assert.deepStrictEqual(H.alertaPrecios({ var30: 12.5, varPeriodo: 3 }), { pct: 12.5, contra: "en 30 días" });
+  assert.equal(H.alertaPrecios({ var30: 4, varPeriodo: null }), null);
+});

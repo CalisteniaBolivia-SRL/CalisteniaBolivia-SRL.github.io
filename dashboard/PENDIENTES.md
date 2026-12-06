@@ -210,3 +210,10 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 - Hecho: el lector busca el costo real en la pestaña «Historial» de la planilla de detalle de cada rubro (ahí figura lo ya pagado, p. ej. el alquiler de Cusis). Si no la puede leer, usa lo pendiente y avisa de qué rubros.
 - Falta (Administración): compartir las planillas de detalle (Alquileres, Servicios, Proveedores Fijos, Proveedores Temporales, Dieta) como «Cualquier persona con el enlace · Lector». Hoy son privadas y el tablero no las puede leer.
 - Falta: Paraguay necesita su planilla P.E. con las mismas pestañas; hasta entonces el resultado por sucursal muestra el aviso.
+
+## Capital Corp · vista general: cuatro ajustes (dic 2026)
+- Hecho (06/12): alerta de precios cuando una moneda pierde más de 10 % contra el dólar (30 días o contra el promedio del primer mes mostrado). Falta: que llegue también al teléfono (push desde `functions/cambio.js`).
+- Hecho: columnas «Costo del mes» y «Margen a hoy» por sucursal cuando hay planilla de costos (Bolivia). Paraguay las muestra cuando tenga su planilla. Falta: Score de salud (pilares y pesos sin definir).
+- Hecho: renovaciones sin aprobación manual. La pantalla de Automatizaciones manda sola la cola cuando el envío automático está encendido en Redes. En `functions/auto.js` quedó el envío desde el servidor (07:30, sin que nadie abra nada): FALTA DESPLEGAR las funciones (necesita acceso de Google al proyecto).
+- Falta confirmar: que ManyChat tenga la clave y un mensaje aprobado cargados en Redes para cada país, y el envío automático encendido.
+- Hecho: cabecera con MRR en USD (aprox.: membresías cobradas en 30 días; un plan de varios meses cuenta entero el mes que se cobra) en lugar del ticket promedio; proyección corregida por calendario (peso de cada día de la semana). Falta: MRR exacto prorrateando planes de varios meses.
