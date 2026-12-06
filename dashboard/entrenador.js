@@ -68,7 +68,7 @@
                 function (e) { msg(errTxt(e), "bad"); b.disabled = false; });
         };
         v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Cargar una marca" }),
-            el("p", { class: "op-muted", text: "Vos viste la marca, vos la cargás. Sale en el Muro de récords de la sucursal con el nombre del alumno. Plancha, parada de manos y L-sit van en segundos (2 minutos = 120)." }),
+            el("p", { class: "op-muted", text: "Vos viste la marca, vos la cargás. Sale en el Muro de récords de la sucursal con el nombre y la foto del alumno: escribí nombre y apellido como están en el sistema, así el muro encuentra su foto. Plancha, parada de manos y L-sit van en segundos (2 minutos = 120)." }),
             el("datalist", { id: "me-sedes" }, sedes.map(function (x) { return el("option", { value: x }); })),
             el("div", { class: "me-form" }, [el("label", {}, ["Alumno", alumno]), el("label", {}, ["Categoría", sexo]), el("label", {}, ["Ejercicio", ej]), el("label", {}, ["Marca", marca]), el("label", {}, ["Sucursal", suc])]),
             el("div", { class: "op-acc" }, [b])]));

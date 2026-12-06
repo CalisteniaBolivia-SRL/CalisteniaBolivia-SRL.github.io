@@ -48,6 +48,22 @@
             return { ejercicio: e, H: lista(cat.H), M: lista(cat.M) };
         }).filter(function (t) { return t.H.length || t.M.length; });
     }
-    var API = { EJERCICIOS: EJERCICIOS, SEDES: SEDES, norm: norm, mismaSede: mismaSede, ejercicio: ejercicio, formato: formato, revisar: revisar, tableros: tableros };
+    /* Foto del alumno: el entrenador escribe el nombre; acá se busca su key entre los clientes de la sucursal
+       ([{ key, nombre }]). Vale si el nombre es igual, o si todas las palabras escritas están en el nombre de UN solo
+       cliente (dos o más palabras). Si hay duda, sin foto: nunca la foto de otra persona. */
+    function indiceClientes(clientes) {
+        var ex = {}, l = [];
+        (clientes || []).forEach(function (c) { var n = norm(c.nombre); if (!n || !c.key) return; if (ex[n] && ex[n] !== c.key) ex[n] = "?"; else ex[n] = c.key; l.push({ key: c.key, w: n.split(" ") }); });
+        return { ex: ex, l: l };
+    }
+    function buscarKey(alumno, idx) {
+        var n = norm(alumno); if (!n || !idx) return null;
+        if (idx.ex[n]) return idx.ex[n] === "?" ? null : idx.ex[n];
+        var w = n.split(" "); if (w.length < 2) return null;
+        var hallados = {}, cant = 0;
+        idx.l.forEach(function (c) { if (w.every(function (x) { return c.w.indexOf(x) >= 0; }) && !hallados[c.key]) { hallados[c.key] = 1; cant++; } });
+        return cant === 1 ? Object.keys(hallados)[0] : null;
+    }
+    var API = { indiceClientes: indiceClientes, buscarKey: buscarKey, EJERCICIOS: EJERCICIOS, SEDES: SEDES, norm: norm, mismaSede: mismaSede, ejercicio: ejercicio, formato: formato, revisar: revisar, tableros: tableros };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.RECORDS = API;
 })(typeof window !== "undefined" ? window : globalThis);
