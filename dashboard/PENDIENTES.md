@@ -7,6 +7,7 @@ Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca va
 - ✓ En la app (`app-red-social`): flujo `.github/workflows/vista-previa.yml` (cada push a `prueba-apk`) y `scripts/vista-previa/`.
 - Falta: secreto `VISTA_PREVIA_TOKEN` en `app-red-social` (token con escritura en este repositorio) para que se publique solo. Mientras tanto se publica a mano.
 - Paraguay: falta la app de clientes de Paraguay en el repositorio; el módulo muestra el aviso.
+- ✓ (06/12) En la vista previa: **Explorar → Entrenador personal** (qué incluye, entrenadores por sucursal, horarios y pago de ejemplo con tarjeta o QR). Para producción falta: instalar el servidor (`listo-para-instalar`), que cada entrenador cargue sus horarios y **publicar el paquete Personalizado en la tienda web de S-ERP** para cobrar con tarjeta (el QR usa el cobro que ya existe).
 - Cada versión pesa ~30 MB en este repositorio: si crece mucho, mover la vista previa a otro repositorio o a Firebase Hosting.
 
 ## Automatizaciones (dic 2026) · `dashboard/automatizaciones.html` + `functions/auto.js`
