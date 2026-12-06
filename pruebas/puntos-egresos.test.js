@@ -37,3 +37,15 @@ test("planilla P.E. por pestañas: lo de la sede va a la sede y lo demás se rep
     assert.strictEqual(r.sedes.cristo.monto, 1800); assert.strictEqual(r.total, 3000);
     assert.deepStrictEqual(r.comunes.map((c) => c.concepto), ["Planilla · Entrenadores", "Planilla · Oficina", "Proveedores Temporales · Maquina", "Servicios de oficina"]);
 });
+
+test("planilla P.E.: usa el Historial del detalle (costo real) cuando es la misma lista y no una planilla ajena", () => {
+    const hoy = new Date(2026, 11, 6), cab = ["Link de Detalle  Fecha de Pago", "Alquiler Sucursales", "https://docs.google.com/spreadsheets/d/AAAAAAAAAAAAAAAAAAAAAAAAA/edit?gid=1 Clasificacion", "Noviembre (2026)", "Diciembre (2026)", "TOTAL"];
+    const tab = { nombre: "1.Alquileres", filas: [cab, ["25", "Cristo", "Dueño Uno", "0", "1000", "1000"], ["25", "Mutualista", "Dueño Dos", "0", "-", "0"]] };
+    const hist = [["Fecha de Pago", "Alquiler Sucursales", "Clasificacion", "Noviembre (2026)", "Diciembre (2026)", "TOTAL"], ["25", "Cristo", "Dueño Uno", "1000", "1000", "2000"], ["25", "Mutualista", "Dueño Dos", "700", "700", "1400"]];
+    const ajena = [["Fecha de Pago", "Clasificacion", "Noviembre (2026)", "Diciembre (2026)"], ["7", "Sistema", "9000", "9000"]];
+    assert.ok(/AAAAAAAA/.test(P.detalleDe(tab.filas)));
+    const r = P.elegirPE(tab, [ajena, hist], SEDES.slice(0, 2), hoy);
+    assert.strictEqual(r.real, true); assert.deepStrictEqual(r.filas.map((f) => f.monto), [1000, 700]);
+    const r2 = P.elegirPE(tab, [ajena, []], SEDES.slice(0, 2), hoy);
+    assert.strictEqual(r2.real, false); assert.deepStrictEqual(r2.filas.map((f) => f.monto), [1000]);
+});

@@ -203,3 +203,10 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 - Para acomodar en la planilla (pedir a Administración): planilla de Entrenadores, ATC y Limpieza por sucursal (hoy es un solo renglón por área); sucursal de cada proveedor fijo o temporal cuando corresponda a una sola sede; llenar 7.Créditos y 8.Préstamos (vacías); Cusis sin alquiler.
 - Los archivos de detalle (un proveedor por pestaña) son privados: el tablero no los puede leer; alcanza con el archivo principal.
 - Falta: reparto por ingresos o por alumnos en vez de partes iguales (si Dirección lo prefiere); Paraguay necesita su planilla con las mismas pestañas; reemplazar todo cuando el ERP entregue los costos reales.
+
+## Costo real por sede (Historial) y resultado por sucursal en Ingresos en vivo (dic 2026)
+- Hecho (06/12): Ingresos en vivo muestra «Resultado por sucursal · mes en curso» (ingresos del mes a hoy contra el costo del mes de la planilla). Bolivia y Paraguay.
+- Hecho: el Tablero de sedes ya no tiene carga manual de costos; el costo sale solo de la planilla.
+- Hecho: el lector busca el costo real en la pestaña «Historial» de la planilla de detalle de cada rubro (ahí figura lo ya pagado, p. ej. el alquiler de Cusis). Si no la puede leer, usa lo pendiente y avisa de qué rubros.
+- Falta (Administración): compartir las planillas de detalle (Alquileres, Servicios, Proveedores Fijos, Proveedores Temporales, Dieta) como «Cualquier persona con el enlace · Lector». Hoy son privadas y el tablero no las puede leer.
+- Falta: Paraguay necesita su planilla P.E. con las mismas pestañas; hasta entonces el resultado por sucursal muestra el aviso.
