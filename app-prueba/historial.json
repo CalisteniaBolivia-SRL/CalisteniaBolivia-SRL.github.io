@@ -1,5 +1,12 @@
 [
   {
+    "fecha": "2026-12-06T05:16:56.210Z",
+    "version": "2.0.72",
+    "rama": "prueba-apk",
+    "commit": "46bbac5",
+    "mensaje": "Vista previa: probar la publicación automática con la llave de la organización"
+  },
+  {
     "fecha": "2026-12-06T05:06:05.181Z",
     "version": "2.0.72",
     "rama": "prueba-apk",

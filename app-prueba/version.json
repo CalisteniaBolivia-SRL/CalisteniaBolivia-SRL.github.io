@@ -1,10 +1,14 @@
 {
-  "fecha": "2026-12-06T05:06:05.181Z",
+  "fecha": "2026-12-06T05:16:56.210Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "5e2cdd4",
-  "mensaje": "Vista previa: secreto VISTA_PREVIA_TOKEN cargado, publicación automática",
+  "commit": "46bbac5",
+  "mensaje": "Vista previa: probar la publicación automática con la llave de la organización",
   "cambios": [
+    {
+      "fecha": "2026-12-06T05:13:57+00:00",
+      "texto": "Vista previa: probar la publicación automática con la llave de la organización"
+    },
     {
       "fecha": "2026-12-06T04:54:11+00:00",
       "texto": "Vista previa: secreto VISTA_PREVIA_TOKEN cargado, publicación automática"
@@ -60,11 +64,7 @@
     {
       "fecha": "2026-11-20T04:20:20+00:00",
       "texto": "Agregar ruleta de premios sorpresa para usuarios con paquete activo"
-    },
-    {
-      "fecha": "2026-11-13T23:29:00-04:00",
-      "texto": "c<mbios"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · 5e2cdd4"
+  "resumen": "2.0.72 · prueba-apk · 46bbac5"
 }
