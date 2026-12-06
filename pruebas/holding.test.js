@@ -101,3 +101,15 @@ test("Paraguay por sucursal", () => {
   assert.deepStrictEqual(d.sucursales.map((s) => [s.nombre, s.mes, s.ant, s.n, s.variacion]), [["Multiplaza", 100, 50, 1, 100], ["Sucursal sin nombre", 30, 0, 1, null]]);
   assert.equal(H.datosPy(docs, {}).sucursales, null);
 });
+
+test("retención y bajas del Resumen", () => {
+    assert.deepEqual(H.retencion(900, 100), { activos: 900, bajas: 100, pct: 90 });
+    assert.equal(H.retencion(0, 0), null);
+    const docs = [{ ventas: {
+        a: { f: "2026-11-20", cl: "c1", dm: 30 },                      // vence 20/12: activo
+        b: { f: "2026-10-20", cl: "c2", dm: 30 },                      // venció 19/11 y no renovó: baja
+        c: { f: "2026-10-01", cl: "c3", dm: 30 }, d: { f: "2026-11-25", cl: "c3", dm: 30 },   // renovó: activo
+        e: { f: "2026-08-01", cl: "c4", dm: 30 },                      // se fue hace más de 30 días: no cuenta
+        f: { f: "2026-11-30", cl: "c5", dm: 30, anul: 1 }, g: { f: "2026-12-01", cl: "c6", dm: 0 } } }];
+    assert.deepEqual(H.clientesPy(docs, "2026-12-06", 30), { activos: 2, bajas: 1 });
+});

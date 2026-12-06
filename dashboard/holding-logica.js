@@ -294,7 +294,30 @@
     /* Corto para ejes: 12,5 mil · 1,2 M */
     function corto(n) { if (!n) return "0"; if (n >= 1e6) return (Math.round(n / 1e5) / 10).toString().replace(".", ",") + " M"; if (n >= 1e3) return (Math.round(n / 100) / 10).toString().replace(".", ",") + " mil"; return String(Math.round(n)); }
 
-    var API = { DUENOS: DUENOS, EMPRESAS: EMPRESAS, MONEDAS: MONEDAS, CAMBIO: CAMBIO, TIPOS_PY: TIPOS_PY, MEZCLA: MEZCLA, esDueno: esDueno, hoyEn: hoyEn, periodos: periodos,
+    /* Retención: de los que tenían plan (los activos de hoy más los que vencieron en el tramo y no renovaron), cuántos siguen. */
+    function retencion(activos, bajas) {
+        activos = Number(activos); bajas = Number(bajas);
+        if (!(activos >= 0) || !(bajas >= 0) || activos + bajas <= 0) return null;
+        return { activos: activos, bajas: bajas, pct: Math.round(activos / (activos + bajas) * 1000) / 10 };
+    }
+    /* Paraguay: activos y bajas desde las ventas del ERP (py_ventas). Cuenta el último plan de cada cliente:
+       activo si vence hoy o después; baja si venció en los últimos «dias» días y no compró otro. */
+    function clientesPy(docs, hoy, dias) {
+        var fin = {}, desde = new Date(Date.parse(hoy + "T12:00:00Z") - (dias || 30) * 864e5).toISOString().slice(0, 10);
+        (docs || []).forEach(function (d) {
+            var vs = (d && d.ventas) || {};
+            Object.keys(vs).forEach(function (k) {
+                var v = vs[k]; if (!v || !v.f || v.a || v.anul || !v.cl || !(v.dm > 0)) return;
+                var f = new Date(Date.parse(String(v.f).slice(0, 10) + "T12:00:00Z") + v.dm * 864e5).toISOString().slice(0, 10);
+                if (!fin[v.cl] || fin[v.cl] < f) fin[v.cl] = f;
+            });
+        });
+        var act = 0, baj = 0;
+        Object.keys(fin).forEach(function (c) { if (fin[c] >= hoy) act++; else if (fin[c] >= desde) baj++; });
+        return { activos: act, bajas: baj };
+    }
+
+    var API = { retencion: retencion, clientesPy: clientesPy, DUENOS: DUENOS, EMPRESAS: EMPRESAS, MONEDAS: MONEDAS, CAMBIO: CAMBIO, TIPOS_PY: TIPOS_PY, MEZCLA: MEZCLA, esDueno: esDueno, hoyEn: hoyEn, periodos: periodos,
         mismoDiaMesAnterior: mismoDiaMesAnterior, mesAnterior: mesAnterior, mesesHasta: mesesHasta, nombreMes: nombreMes, resumen: resumen, mezcla: mezcla, lineas: lineas,
         datosPy: datosPy, datosBo: datosBo, datosErp: datosErp, soloTotales: soloTotales, aUsd: aUsd, tasaDia: tasaDia, tasaMes: tasaMes, resumenUsd: resumenUsd, efectoCambio: efectoCambio, mesUsd: mesUsd, movimiento: movimiento, brecha: brecha, unirTc: unirTc, consolidar: consolidar, serieDias: serieDias, acumulados: acumulados,
         serieMeses: serieMeses, escala: escala, plata: plata, corto: corto };

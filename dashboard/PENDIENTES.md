@@ -153,7 +153,8 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 ## Revisión del portal (dic 2026): qué se hizo y qué queda
 - Hecho: «urgentes» del Resumen y del menú cuentan las cosas urgentes (no los renglones), así coincide con «Hoy». Cada pendiente de «Hoy» dice quién lo resuelve y hace cuánto espera el más viejo; en rojo si pasó su plazo (referidos 1 h; pagos, tareas urgentes y denuncias 24 h; decisiones 48 h; fallas y sugerencias 72 h). El número de «Hoy» del Resumen explica qué parte cambió (planes, snacks, alquileres) y cuántas ventas hubo.
 - Falta: escalamiento automático cuando un pendiente pasa su plazo (aviso al jefe por push desde `functions/auto.js`).
-- Falta: retención y bajas del mes en la primera línea del Resumen (hoy solo en el muro, pantalla 9).
+- Hecho (06/12): Retención y Bajas de 30 días en el Resumen del portal (Bolivia: clientes activos y vencidos de Calistenia; Paraguay: último plan de cada cliente en `py_ventas`).
+- Falta (retención): las bajas cuentan también pases de un día, semanales y becas que vencieron; separar «planes del mes o más» para un número más justo. En Paraguay `py_ventas` solo lo lee Dirección: los demás roles no ven esas dos fichas.
 - Hecho (05/12): «Vista ejecutiva» (`ejecutiva.html`): Dirección General, Ingresos en vivo y Tablero de sedes como pestañas de una sola vista; en el portal queda una sola tarjeta. Las tres páginas siguen existiendo (enlaces viejos funcionan).
 - Falta (Vista ejecutiva): el Semáforo de áreas no tiene datos de Paraguay (en Paraguay esa pestaña no aparece). Filtros comunes a las tres pestañas (período, sede).
 - Falta decidir (Dirección): unir Marketing con Ventas en un flujo Adquisición → Cierre → Retención. Cambia lo que ve cada rol.

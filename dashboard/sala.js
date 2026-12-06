@@ -98,6 +98,14 @@
         var cfg = window.CM_FIREBASE_CONFIG || {}, u = window.CM_SNACKS_SYNC || ("https://southamerica-east1-" + (cfg.projectId || "centro-de-comando-a57cf") + ".cloudfunctions.net/snacksSync");
         return Promise.race([fetch(u + "?pais=" + pais, { method: "POST" }).catch(function () {}), new Promise(function (r) { setTimeout(r, 8000); })]);
     }
+    /* Activos y bajas de 30 días. Bolivia: Calistenia (clientes activos y vencidos). Paraguay: ventas del ERP guardadas (py_ventas). */
+    function total(r) { if (typeof r === "string") r = JSON.parse(r); if (r && r.result && r.total == null) r = r.result; var t = r && Number(r.total); if (!(t >= 0)) throw new Error("sin total"); return t; }
+    function clientes(pais, hoy) {
+        if (pais === "paraguay") return firebase.firestore().collection("py_ventas").get().then(function (q) { return H.clientesPy(q.docs.map(function (d) { return d.data(); }), hoy, 30); });
+        if (!window.CM || !CM.conSesion || !CM.conSesion()) return Promise.reject(new Error("sin Calistenia"));
+        return Promise.all([conTiempo(CM.llamar("listar_clientes_activos", { limite: 1 }), 45000).then(total), conTiempo(CM.llamar("clientes_vencidos", { dias: 30, limite: 1 }), 45000).then(total)])
+            .then(function (a) { return { activos: a[0], bajas: a[1] }; });
+    }
     function leer(pais, hoy) {
         var p = H.periodos(hoy), meses = [H.mesAnterior(hoy.slice(0, 7)), hoy.slice(0, 7)];
         if (pais === "paraguay") return sync("paraguay").then(function () { return docs("snk_py", meses); }).then(function (ds) { return H.datosPy(ds.filter(Boolean), {}); });
@@ -156,6 +164,19 @@
                 });
                 kpi("Mes a la fecha", H.plata(r.mes, moneda), function (s) { frase(s, r.variacion, "vs. " + mesAnt + " a esta altura"); });
                 kpi("Proyección del mes", r.proyeccion != null ? H.plata(r.proyeccion, moneda) : "—", function (s) { s.textContent = r.metodoProy === "mes_pasado" ? "según cómo vino " + mesAnt : r.metodoProy === "ritmo" ? "al ritmo de los días cerrados" : "falta un día cerrado"; });
+                /* Retención y bajas (30 días): aparecen cuando llega el dato; si la persona no tiene permiso para leerlo, no se muestran. */
+                var kRet = kpi("Retención · 30 días", "—", function (s) { s.textContent = "cargando…"; }, py ? "muro.html?pais=paraguay#p8" : "muro.html#p8");
+                var kBaj = kpi("Bajas · 30 días", "—", function (s) { s.textContent = "cargando…"; }, py ? "comercial.html?pais=paraguay" : "comercial.html");
+                g.classList.add("is-6");
+                clientes(pais, hoy).then(function (c) {
+                    var rt = c && H.retencion(c.activos, c.bajas); if (!rt) throw new Error("sin dato");
+                    var n = function (x) { return Number(x).toLocaleString("es"); };
+                    kRet.querySelector("b").textContent = String(rt.pct).replace(".", ",") + " %";
+                    kRet.querySelector("small").textContent = n(rt.activos) + " activos hoy · de cada 100 con plan, siguen " + Math.round(rt.pct);
+                    kBaj.querySelector("b").textContent = n(rt.bajas);
+                    kBaj.querySelector("small").textContent = rt.bajas === 0 ? "nadie dejó vencer su plan" : "se les venció el plan y no renovaron: llamarlos";
+                    kBaj.classList.toggle("is-rojo", rt.pct < 85);
+                }).catch(function () { kRet.remove(); kBaj.remove(); g.classList.remove("is-6"); });
                 var pend = kpi("Pendientes", "—", function (s) { s.textContent = "cargando…"; }, "#hoy-" + pais);
                 function contarPend() {
                     var h = document.getElementById("hoy-" + pais), items = h && !h.hidden ? h.querySelectorAll(".cm-hoy-item") : [], n = 0, u = 0;
