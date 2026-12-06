@@ -16,7 +16,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=15"></script>
-<script src="franquicias-logica.js?v=3"></script>
+<script src="franquicias-logica.js?v=4"></script>
 <script>
 /* Dirección y Administración ven todo; cada franquiciado (inversionista) ve solo lo suyo en «Mi franquicia». */
 (function () {
@@ -53,6 +53,8 @@
   @media (max-width: 900px) { .fr-dos { grid-template-columns: 1fr; } }
   @media (max-width: 900px) { .fr-tars { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 640px) { .fr-form { grid-template-columns: 1fr; } }
+.fr-formula{border-left:3px solid #E30613;padding:10px 12px;background:rgba(255,255,255,.04);font-weight:700;margin:8px 0}
+.fr-aviso{border:1px solid #E30613;padding:8px 10px;margin:8px 0 0;font-size:.9rem}
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
 <link rel="stylesheet" href="sala.css?v=3">
@@ -71,6 +73,6 @@
   <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
   <div id="fr-vista" style="display:flex;flex-direction:column;gap:14px"></div>
 </main>
-<script src="franquicias.js?v=5"></script>
+<script src="franquicias.js?v=6"></script>
 </body>
 </html>

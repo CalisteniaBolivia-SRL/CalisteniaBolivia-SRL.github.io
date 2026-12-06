@@ -29,3 +29,18 @@ test("franquiciado: utilidad, payback, retorno y punto de equilibrio", () => {
   assert.equal(F.franquiciado({ costos: 20000 }).paybackMeses, null);
   const n = f.ingresosPara(24); assert.ok(F.franquiciado({ ingresos: n }).paybackMeses <= 24);
 });
+
+test("inmueble (formato McDonald's): renta = el mayor entre la base y el % de ventas; banco, flujo y contrato", () => {
+  assert.deepStrictEqual(F.renta(10000, 1500, 12), { base: 1500, porcentual: 1200, renta: 1500, aplica: "base" });
+  assert.equal(F.renta(20000, 1500, 12).renta, 2400); assert.equal(F.renta(20000, 1500, 12).aplica, "porcentual");
+  assert.equal(F.cuotaPrestamo(120000, 0, 10), 1000); assert.equal(F.cuotaPrestamo(100000, 12, 1), 8884.88);
+  assert.equal(F.saldoPrestamo(120000, 0, 10, 60), 60000); assert.equal(F.saldoPrestamo(100000, 12, 1, 12), 0);
+  const i = F.inmueble({ inm_precio: 100000, inm_obra: 20000, inm_financiado: 50, inm_tasa: 0, inm_plazo: 10, inm_gastos: 1, inm_renta_base: 10, inm_renta_pct: 12, ingresos: 10000, inm_alquiler: 800, inm_contrato: 20, inm_plusvalia: 0 });
+  assert.equal(i.inversion, 120000); assert.equal(i.propio, 60000); assert.equal(i.rentaBase, 1000); assert.equal(i.renta, 1200); assert.equal(i.aplica, "porcentual");
+  assert.equal(i.cuotaBanco, 500); assert.equal(i.gastos, 100); assert.equal(i.flujoMes, 600); assert.equal(i.cobertura, 2.4); assert.equal(i.rendimiento, 11);
+  assert.equal(i.retornoPropio, 12); assert.equal(i.ocupacion, 12); assert.equal(i.ingresosQuiebre, 8334);
+  assert.equal(i.contrato.saldoDeuda, 0); assert.equal(i.contrato.ganancia, 1200 * 240 - 500 * 120 - 100 * 240 - 60000 + 100000);
+  assert.equal(i.franquiciado.diferencia, 400); assert.equal(i.franquiciado.utilidadMes, i.franquiciado.utilidadAntes - 400);
+  const l = F.liquidacion(20000, false, null, { base: 1500, pct: 12 }); assert.equal(l.renta, 2400); assert.equal(l.total, 2000 + 400 + 2400);
+  assert.equal(F.liquidacion(20000, false).renta, 0);
+});

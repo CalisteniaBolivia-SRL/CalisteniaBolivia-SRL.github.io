@@ -54,8 +54,8 @@
         }, 600);
     }
     function vistaModelo() {
-        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" }), m = M.modelo, resF = el("div"), resC = el("div");
-        function calc() { calcF(); calcC(); }
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" }), m = M.modelo, resF = el("div"), resC = el("div"), resI = el("div");
+        function calc() { calcF(); calcC(); calcI(); }
         function campo(k, label, pre, post, step, ayuda) {
             var i = el("input", { type: "number", min: "0", step: step, inputmode: "decimal", value: String(m[k]), "aria-label": label });
             var ver = pre === "USD" ? el("small", { class: "fr-ver", text: usd(m[k]) }) : null;
@@ -126,6 +126,55 @@
             resC.appendChild(el("p", { class: "op-muted", text: "Calculado sobre ingresos de " + usd(c.ingresos) + " por mes de una sede." }));
         }
         w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Resultado para Calistenia Company" }), resC]));
+
+        /* ===== 3. El inmueble: lo compramos y se lo alquilamos (formato McDonald's) ===== */
+        w.appendChild(el("div", { class: "fr-parte" }, [el("span", { text: "3" }), el("div", {}, [el("h2", { text: "El inmueble: lo compramos nosotros y se lo alquilamos" }), el("p", { class: "op-muted", text: "Formato McDonald's: la casa matriz es dueña del local. El franquiciado paga regalías y, aparte, una renta. El banco se paga con la renta y el inmueble queda para Calistenia Company." })])]));
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "La fórmula" }),
+            el("p", { class: "fr-formula", text: "Renta del mes = el MAYOR entre la renta base y el % de renta sobre los ingresos brutos" }),
+            el("p", { class: "op-muted", text: "Renta base = (compra + obra) × rendimiento anual exigido ÷ 12. Si la sede vende mucho, paga el porcentaje; si vende poco, igual paga la base. Así la cuota del banco siempre queda cubierta." }),
+            el("h3", { class: "fr-h3", text: "Compra del inmueble" }),
+            el("div", { class: "fr-form" }, [
+                campo("inm_precio", "Precio de compra (terreno + local)", "USD", "", "1000"),
+                campo("inm_obra", "Obra y adecuación a cargo nuestro", "USD", "", "1000"),
+                campo("inm_financiado", "Parte financiada con banco", "", "% de la inversión", "5"),
+                campo("inm_tasa", "Tasa del banco", "", "% anual", "0.25"),
+                campo("inm_plazo", "Plazo del préstamo", "", "años", "1"),
+                campo("inm_gastos", "Impuestos, seguro y mantenimiento del dueño", "", "% anual del inmueble", "0.1")
+            ]),
+            el("h3", { class: "fr-h3", text: "Renta al franquiciado" }),
+            el("div", { class: "fr-form" }, [
+                campo("inm_renta_base", "Renta base: rendimiento anual exigido", "", "% anual sobre la inversión", "0.5", "Tiene que ser mayor que la tasa del banco."),
+                campo("inm_renta_pct", "Renta porcentual", "", "% de los ingresos brutos", "0.5"),
+                campo("inm_alquiler", "Alquiler que hoy paga el franquiciado", "USD", "", "100", "Ya está dentro de sus costos operativos: se reemplaza por la renta."),
+                campo("inm_plusvalia", "Plusvalía del inmueble", "", "% anual", "0.5"),
+                campo("inm_contrato", "Duración del contrato de franquicia", "", "años", "1")
+            ])]));
+        function calcI() {
+            var i = F.inmueble(m), ct = i.contrato, fq = i.franquiciado; resI.textContent = "";
+            function p1(n) { return n == null ? "—" : pct(Math.round(n * 10) / 10); }
+            resI.appendChild(el("div", { class: "fr-tars" }, [
+                tarjeta("Renta que cobramos por mes", usd(i.renta), i.aplica === "porcentual" ? "Aplica el " + pct(m.inm_renta_pct) + " de los ingresos (" + usd(i.rentaPorcentual) + "), mayor que la base de " + usd(i.rentaBase) : "Aplica la renta base; el " + pct(m.inm_renta_pct) + " de los ingresos sería " + usd(i.rentaPorcentual), i.ingresosQuiebre ? "Desde " + usd(i.ingresosQuiebre) + " de ingresos por mes pasa a pagar el porcentaje" : null, "fuerte"),
+                tarjeta("Nos queda del inmueble por mes", usd(i.flujoMes), "Renta " + usd(i.renta) + " − banco " + usd(i.cuotaBanco) + " − gastos " + usd(i.gastos), usd(i.flujoAnio) + " por año", i.flujoMes > 0 ? "ok" : "bad"),
+                tarjeta("Cobertura del banco", i.cobertura == null ? "Sin deuda" : String(i.cobertura).replace(".", ",") + " veces", i.cobertura == null ? "Compra con capital propio" : "renta / cuota del banco", i.cobertura != null && i.cobertura < 1.25 ? "Ajustada: conviene 1,25 o más" : null, i.cobertura != null && i.cobertura < 1 ? "bad" : null),
+                tarjeta("Retorno sobre nuestro capital", p1(i.retornoPropio), "Ponemos " + usd(i.propio) + " · el banco " + usd(i.prestamo), "Rendimiento del inmueble " + p1(i.rendimiento) + " anual"),
+                tarjeta("Total por sede por mes", usd(i.porSedeMes), "Regalías y fees " + usd(i.regaliasMes) + " + inmueble " + usd(i.flujoMes))
+            ]));
+            var fa = [["Inversión total (compra + obra)", i.inversion], ["Préstamo del banco", i.prestamo], ["Capital propio", i.propio], ["Renta cobrada en " + ct.anios + " años", ct.rentaTotal], ["Pagado al banco", -ct.pagadoBanco], ["Impuestos, seguro y mantenimiento", -ct.gastosTotal], ["Valor del inmueble al final", ct.valorInmueble], ["Deuda que queda", -ct.saldoDeuda], ["Ganancia total del inmueble", ct.ganancia]];
+            var ff = [["Alquiler que paga hoy", fq.alquilerHoy], ["Renta que nos paga", fq.renta], ["Diferencia por mes", fq.diferencia], ["Le quedaba por mes", fq.utilidadAntes], ["Le queda por mes", fq.utilidadMes]];
+            function tabla(filas) { return el("table", { class: "fr-tabla" }, [el("tbody", {}, filas.map(function (x, n) { return el("tr", { class: n === filas.length - 1 ? "fr-tot" : "" }, [el("td", { text: x[0] }), el("td", { class: x[1] < 0 ? "fr-mal" : "", text: usd(x[1]) })]); }))]); }
+            resI.appendChild(el("div", { class: "fr-dos" }, [
+                el("div", {}, [el("h3", { class: "fr-h3", text: "Calistenia Company como dueña · contrato de " + ct.anios + " años" }), tabla(fa)]),
+                el("div", {}, [el("h3", { class: "fr-h3", text: "Cómo le queda al franquiciado" }), tabla(ff),
+                    el("p", { class: "op-muted", text: "Payback: " + (fq.paybackMeses ? fq.paybackMeses + " meses" : "no recupera") + (fq.paybackAntes ? " (alquilando a un tercero: " + fq.paybackAntes + " meses)" : "") + ". La renta es el " + p1(i.ocupacion) + " de lo que factura." })])
+            ]));
+            var av = [];
+            if (m.inm_renta_base <= m.inm_tasa && i.prestamo > 0) av.push("El rendimiento exigido (" + pct(m.inm_renta_base) + ") no supera la tasa del banco (" + pct(m.inm_tasa) + "): la renta base no paga el préstamo.");
+            if (i.flujoMes < 0) av.push("Con estos números la renta no cubre banco y gastos: faltan " + usd(-i.flujoMes) + " por mes.");
+            if (i.ocupacion != null && i.ocupacion > 15) av.push("La renta pasa el 15 % de los ingresos del franquiciado: es pesada para un gimnasio.");
+            if (fq.utilidadMes <= 0) av.push("Con esta renta el franquiciado no gana: nadie firma así.");
+            av.forEach(function (t) { resI.appendChild(el("p", { class: "fr-aviso", text: "⚠ " + t })); });
+        }
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Resultado del inmueble" }), resI]));
         calc();
         return w;
     }

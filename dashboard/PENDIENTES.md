@@ -41,7 +41,7 @@ Sigue, en orden de impacto:
 5. ✓ (revisión) **Seguridad de molinetes**: el tablero avisa si alguno tiene IP pública (hoy ninguno). Falta: revisar con el técnico que ningún molinete ni lector de huella tenga IP pública ni puerto
    abierto a internet, y activar doble factor (MFA) en el sistema y en el S-ERP. 6 de 11 sedes registran todo a mano:
    reparar o instalar molinetes en Berea, Santos Dumont, Equipetrol, Sur, Piraí y Guaracachi.
-6. ✓ (sistema) **Franquicias**: `franquicias.html` con el modelo (USD 25.000 + 10 % regalías + 5,5 % back office), simulador, franquiciados, liquidación mensual y tablero del inversionista. Falta: manual de operación para el franquiciado. Antes: el mismo centro de mando por franquicia (un «país» más en `pais.js`), con el Tablero de
+6. ✓ (sistema) **Franquicias**: `franquicias.html` con el modelo (USD 25.000 + 10 % regalías + 5,5 % back office), simulador, franquiciados, liquidación mensual y tablero del inversionista. Modelo con la parte 3 «El inmueble» (compra con banco + renta = mayor entre base y % de ingresos, formato McDonald's). Falta: manual de operación para el franquiciado; definir con Dirección los valores reales (rendimiento exigido, % de renta, tasa del banco por país) y, cuando haya un local comprado, cargar la renta por franquicia para que entre en la liquidación mensual (la fórmula `liquidacion(…, inm)` ya está). Antes: el mismo centro de mando por franquicia (un «país» más en `pais.js`), con el Tablero de
    sedes comparable desde el primer día y un manual de operación.
 7. ✓ (datos) **Convenios corporativos tipo TotalPass**: el tablero muestra ventas, renovación y empresas que más compran. Falta: el reporte de convenios ya existe; armar la oferta para empresas y medir
    check-ins por convenio.
