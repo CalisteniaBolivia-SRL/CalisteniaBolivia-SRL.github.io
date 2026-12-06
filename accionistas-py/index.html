@@ -238,6 +238,15 @@ footer { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; font-size: 12p
     <div class="tbl-wrap" id="tb-mes"></div>
   </section>
 
+  <section class="card" aria-labelledby="t-mov">
+    <div class="card__h">
+      <h2 id="t-mov">Altas y bajas por mes</h2>
+      <p>¿Falta atraer gente o se van los mismos que entran?</p>
+    </div>
+    <p class="nota" style="margin:0">Alta: la primera compra del alumno. Baja: se le terminó el último plan y no renovó.</p>
+    <div class="tbl-wrap" id="mov-tabla"></div>
+  </section>
+
   <section class="card" aria-labelledby="t-suc">
     <div class="card__h">
       <h2 id="t-suc">Comparativa de sucursales</h2>
@@ -251,7 +260,7 @@ footer { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; font-size: 12p
     <p class="nota" id="suc-nota" style="margin:8px 0 0"></p>
     <div class="tbl-wrap" id="suc-tabla"></div>
     <h3 class="suc-h3">Mes a mes</h3>
-    <p class="nota" style="margin:0">Cada mes del año elegido contra el mismo mes del año con el que se compara. Toca un mes para verlo arriba.</p>
+    <p class="nota" style="margin:0">Cada mes del año elegido contra el mismo mes del otro año, o contra el mes anterior si así se eligió arriba. Toca un mes para verlo arriba.</p>
     <div class="tbl-wrap" id="suc-meses"></div>
   </section>
 
@@ -425,7 +434,7 @@ footer { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; font-size: 12p
       if (v.otros) hayOtros = true;
     });
     CATS = hayOtros ? CATS_BASE.concat([CAT_OTROS]) : CATS_BASE.slice();
-    return Object.keys(porDia).sort().map(function (k) { return porDia[k]; });
+    return plegar(Object.keys(porDia).sort().map(function (k) { return porDia[k]; }));
   }
 
   /* ================= Memoria compartida (abre al instante en cualquier equipo) =================
@@ -583,7 +592,7 @@ footer { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; font-size: 12p
         d.snacks += v.snacks || 0; d.alquileres += v.alquileres || 0; d.ventas += v.ventas || 0; if (v.alquileres) hayAlq = true;
       });
       CATS = hayAlq ? CATS_BASE.slice() : CATS_BASE.slice(0, 2);
-      return Object.keys(porDia).sort().map(function (d) { return porDia[d]; });
+      return plegar(Object.keys(porDia).sort().map(function (d) { return porDia[d]; }));
     };
     vuelta = function () {
       if (ocupado || document.hidden) return; ocupado = true;
@@ -645,6 +654,14 @@ footer { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; font-size: 12p
   function lunes(d) { var x = new Date(d); var w = (x.getDay() + 6) % 7; x.setDate(x.getDate() - w); return x; }
   function vacio() { return { membresias: 0, snacks: 0, alquileres: 0, otros: 0, ventas: 0 }; }
   function sumar(dst, o) { ["membresias", "snacks", "alquileres", "otros"].forEach(function (k) { dst[k] += o[k] || 0; }); dst.ventas += o.ventas || 0; }
+  /* Una categoría que pesa menos del 1 % del total (hoy, snacks en Paraguay) no ocupa columna: se suma a «Otros». */
+  function plegar(lista) {
+    var t = 0, sn = 0; lista.forEach(function (d) { t += (d.membresias || 0) + (d.snacks || 0) + (d.alquileres || 0) + (d.otros || 0); sn += d.snacks || 0; });
+    if (!(sn > 0) || sn / t >= 0.01 || !CATS.some(function (c) { return c.k === "snacks"; })) return lista;
+    lista.forEach(function (d) { d.otros = (d.otros || 0) + (d.snacks || 0); d.snacks = 0; });
+    CATS = CATS.filter(function (c) { return c.k !== "snacks" && c.k !== "otros"; }).concat([{ k: "otros", n: "Otros (con snacks)", c: "--s-otros" }]);
+    return lista;
+  }
   function total(o) { return CATS.reduce(function (s, c) { return s + o[c.k]; }, 0); }
   function diaCorto(d) { return d.getDate() + " " + MES3[d.getMonth()]; }
   function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
@@ -701,10 +718,11 @@ footer { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; font-size: 12p
 
     var mesAct = meses[meses.length - 1], mesAnt = meses[meses.length - 2];
     var primer = dias.length ? fechaLocal(dias[0].fecha) : hoy;
-    $("datos-al").textContent = "Datos al " + hoy.getDate() + " de " + MESES[hoy.getMonth()] + " de " + hoy.getFullYear();
+    $("datos-al").textContent = "Datos al " + hoy.getDate() + " de " + MESES[hoy.getMonth()] + " de " + hoy.getFullYear() + " · total desde " + diaCorto(primer) + " " + primer.getFullYear() + ": " + gs(total(acum));
     $("kpis").innerHTML = [
-      ["Total desde el inicio", gs(total(acum)), "Desde " + diaCorto(primer) + " " + primer.getFullYear() + " · " + acum.ventas.toLocaleString(LOC) + " ventas"],
-      [semAct.enCurso ? "Semana actual (en curso)" : "Última semana", gs(total(semAct)), semAct.titulo + (semanas.length > 1 ? " · anterior: " + gs(total(semanas[semanas.length - 2])) : "")],
+      [BO ? "Bajas · 30 días" : "Bajas del mes", MOV.bajas == null ? "…" : MOV.txt, MOV.bajas == null ? "Contando…" : MOV.sub],
+      [semAct.enCurso ? "Semana actual (en curso)" : "Última semana", gs(total(semAct)), semAct.titulo + (semanas.length > 1 ? " · anterior: " + gs(total(semanas[semanas.length - 2])) : "") +
+        (semAct.alquileres > 0 ? " · sin alquileres: " + gs(total(semAct) - semAct.alquileres) + (semanas.length > 1 ? " (anterior " + gs(total(semanas[semanas.length - 2]) - semanas[semanas.length - 2].alquileres) + ")" : "") : "")],
       [cap(mesAct.titulo) + (mesAct.enCurso ? " (en curso)" : ""), gs(total(mesAct)), mesAnt ? cap(mesAnt.titulo) + ": " + gs(total(mesAnt)) : ""],
       ["Alumnos con membresía", ALUM.total == null ? "…" : ALUM.total.toLocaleString(LOC), ALUM.total == null ? "Contando…" : "Con paquete vigente hoy" + (ALUM.top ? " · más en " + ALUM.top : "")]
     ].map(function (k) { return '<div class="kpi"><div class="kpi__l">' + k[0] + '</div><div class="kpi__v">' + k[1] + '</div><div class="kpi__s">' + k[2] + "</div></div>"; }).join("");
@@ -834,6 +852,52 @@ footer { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; font-size: 12p
   /* ================= Alumnos con membresía vigente =================
      Bolivia: clientes con paquete vigente hoy, del sistema de Calistenia (por sucursal).
      Paraguay: del ERP, cada cliente con su última membresía (fecha de venta + días del paquete) que todavía no venció. */
+  /* Altas y bajas. Paraguay: del ERP, por cliente (alta = su primera compra; baja = se le terminó el último plan y no renovó).
+     Bolivia: bajas de los últimos 30 días del sistema de Calistenia; las altas nuevas todavía no vienen en ese sistema. */
+  var MOV = { bajas: null, txt: "", sub: "", meses: null };
+  function leerMovimiento() {
+    if (BO) {
+      if (!window.CM || !CM.conSesion || !CM.conSesion() || ALUM.total == null) return Promise.resolve();
+      return CM.llamar("clientes_vencidos", { dias: 30, limite: 1 }).then(function (r) {
+        if (typeof r === "string") r = JSON.parse(r); if (r && r.result && r.total == null) r = r.result;
+        if (!r || r.total == null) return;
+        var b = Number(r.total) || 0, base = b + ALUM.total;
+        MOV.bajas = b; MOV.txt = b.toLocaleString(LOC) + (base ? " (" + (b / base * 100).toFixed(1).replace(".", ",") + " %)" : "");
+        MOV.sub = "Se les terminó el plan y no renovaron · incluye pases del día";
+      }).catch(function () {});
+    }
+    var h = hoyPY(), cl = {};
+    Object.keys(ventas).forEach(function (k) {
+      var v = ventas[k]; if (!v || !v.f || v.anul || !v.cl || !(v.dm > 0)) return;
+      var f = new Date(v.f + "T12:00:00"); f.setDate(f.getDate() + v.dm); var fin = f.toISOString().slice(0, 10);
+      var c = cl[v.cl] || (cl[v.cl] = { alta: v.f, fin: fin });
+      if (v.f < c.alta) c.alta = v.f; if (fin > c.fin) c.fin = fin;
+    });
+    var ms = {}, orden = [];
+    var y = +INICIO.slice(0, 4), m = +INICIO.slice(5, 7), tope = h.slice(0, 7);
+    while (y + "-" + pad2(m) <= tope) { var id = y + "-" + pad2(m); ms[id] = { id: id, altas: 0, bajas: 0, base: 0 }; orden.push(id); m++; if (m > 12) { m = 1; y++; } }
+    Object.keys(cl).forEach(function (k) {
+      var c = cl[k], a = c.alta.slice(0, 7), b = c.fin.slice(0, 7);
+      if (ms[a]) ms[a].altas++;
+      if (c.fin < h && ms[b]) ms[b].bajas++;
+      orden.forEach(function (id) { if (c.alta < id + "-01" && c.fin >= id + "-01") ms[id].base++; });
+    });
+    MOV.meses = orden.map(function (id) { return ms[id]; });
+    var act = ms[h.slice(0, 7)] || { altas: 0, bajas: 0, base: 0 };
+    MOV.bajas = act.bajas; MOV.txt = act.bajas.toLocaleString(LOC) + (act.base ? " (" + (act.bajas / act.base * 100).toFixed(1).replace(".", ",") + " %)" : "");
+    MOV.sub = "Altas nuevas: " + act.altas + " · neto " + (act.altas - act.bajas >= 0 ? "+" : "−") + Math.abs(act.altas - act.bajas) + " · el mes sigue en curso";
+    return Promise.resolve();
+  }
+  function pintarMovimiento() {
+    var k = document.querySelector("#kpis .kpi");
+    if (k && MOV.bajas != null) { k.querySelector(".kpi__v").textContent = MOV.txt; k.querySelector(".kpi__s").textContent = MOV.sub; }
+    var caja = $("mov-tabla"); if (!caja) return;
+    if (!MOV.meses) { caja.innerHTML = '<p class="nota">' + (BO ? "Bolivia: el sistema de Calistenia todavía no entrega las altas nuevas por mes. Arriba se ven las bajas de los últimos 30 días." : "Contando…") + "</p>"; return; }
+    caja.innerHTML = "<table><thead><tr><th>Mes</th><th>Alumnos al empezar</th><th>Altas nuevas</th><th>Bajas</th><th>Neto</th><th>Bajas %</th></tr></thead><tbody>" + MOV.meses.slice().reverse().map(function (x) {
+      var n = x.altas - x.bajas, enCurso = x.id === hoyPY().slice(0, 7);
+      return "<tr><td>" + cap(MESES[+x.id.slice(5) - 1]) + " " + x.id.slice(0, 4) + (enCurso ? " (en curso)" : "") + "</td><td>" + x.base + "</td><td>" + x.altas + "</td><td>" + x.bajas + "</td><td><span class=\"" + (n >= 0 ? "delta-up" : "delta-down") + "\">" + (n >= 0 ? "+" : "−") + Math.abs(n) + "</span></td><td>" + (x.base ? (x.bajas / x.base * 100).toFixed(1).replace(".", ",") + " %" : "—") + "</td></tr>";
+    }).join("") + "</tbody></table>";
+  }
   var ALUM = { total: null, porSuc: {}, top: "", leido: 0 };
   function leerAlumnos() {
     if (Date.now() - ALUM.leido < 10 * 60000) return Promise.resolve();
@@ -881,14 +945,26 @@ footer { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; font-size: 12p
     function cortar(r, y) { if (!corte) return r; var mm = +corte.slice(0, 2), dd = +corte.slice(3, 5), dim = new Date(y, mm, 0).getDate(); var f = y + "-" + corte.slice(0, 2) + "-" + pad2(Math.min(dd, dim)); return { ini: r.ini, fin: f < r.fin ? f : r.fin, cortado: true }; }
     return { a: cortar(ra, ya), b: cortar(rb, yb), corte: corte };
   }
+  /* Sede con menos de un año de datos: se compara cada mes contra el mes anterior (no contra un año en cero). */
+  function esMom() { return String(COMP.b) === "mom"; }
+  function tramosMom(ya, m) {
+    var h = hoyPY(), ra = rangoComp(ya, m), yp = m === 0 ? ya - 1 : ya, mp = m === 0 ? 11 : m - 1, rb = rangoComp(yp, mp), corte = null;
+    if (ra.ini <= h && ra.fin >= h) {
+      corte = h.slice(5); var dd = +h.slice(8, 10), dim = new Date(yp, mp + 1, 0).getDate();
+      ra = { ini: ra.ini, fin: h }; rb = { ini: rb.ini, fin: yp + "-" + pad2(mp + 1) + "-" + pad2(Math.min(dd, dim)) };
+    }
+    return { a: ra, b: rb, corte: corte, mp: mp, yp: yp };
+  }
   function nombresPY() {
     if (COMP.nombresPY) return Promise.resolve(COMP.nombresPY);
     if (!window.ERP) return Promise.resolve({});
-    return ERP.pedir({ version: "1.0", service: "empresa", component: "sucursal", type: "getAll", key_empresa: ERP.KEY_EMPRESA }, 30000).then(function (r) {
+    if (COMP.nombresP) return COMP.nombresP;
+    /* Un solo pedido para todos (antes salían 26 a la vez y «Mes a mes» quedaba esperando); si el ERP tarda, se sigue sin nombres. */
+    return COMP.nombresP = Promise.race([new Promise(function (ok) { setTimeout(function () { ok({}); }, 8000); }), ERP.pedir({ version: "1.0", service: "empresa", component: "sucursal", type: "getAll", key_empresa: ERP.KEY_EMPRESA }, 30000).then(function (r) {
       var d = (r && r.data) || {}, l = Array.isArray(d) ? d : Object.keys(d).map(function (k) { return d[k]; }), n = {};
       l.forEach(function (x) { if (x && x.key) n[x.key] = String(x.descripcion || "").trim(); });
       COMP.nombresPY = n; return n;
-    }).catch(function () { return {}; });
+    }).catch(function () { return {}; })]).then(function (n) { COMP.nombresP = null; return n; });
   }
   /* Total por sucursal de un tramo: { nombre: { total, ventas } } */
   function porSucursal(r) {
@@ -926,22 +1002,25 @@ footer { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; font-size: 12p
   }
   function compOpciones() {
     var anios = compAnios();
-    if (COMP.a == null) { COMP.a = anios[0]; COMP.b = anios[1] != null ? anios[1] : anios[0] - 1; }
+    if (COMP.a == null) { COMP.a = anios[0]; COMP.b = anios[1] != null ? anios[1] : "mom"; if (COMP.b === "mom") COMP.m = +hoyPY().slice(5, 7) - 1; }
     $("suc-a").innerHTML = anios.map(function (y) { return "<option>" + y + "</option>"; }).join("");
-    $("suc-b").innerHTML = anios.concat([anios[anios.length - 1] - 1]).filter(function (y, i, l) { return l.indexOf(y) === i; }).map(function (y) { return "<option>" + y + "</option>"; }).join("");
+    $("suc-b").innerHTML = anios.concat([anios[anios.length - 1] - 1]).filter(function (y, i, l) { return l.indexOf(y) === i; }).map(function (y) { return "<option>" + y + "</option>"; }).join("") + '<option value="mom">el mes anterior</option>';
     $("suc-a").value = String(COMP.a); $("suc-b").value = String(COMP.b);
     var ultimoMes = COMP.a === +hoyPY().slice(0, 4) ? +hoyPY().slice(5, 7) - 1 : 11;
     $("suc-m").innerHTML = '<option value="">Año completo</option>' + MESES.slice(0, ultimoMes + 1).map(function (n, i) { return '<option value="' + i + '">' + cap(n) + "</option>"; }).join("");
     if (COMP.m !== "" && +COMP.m > ultimoMes) COMP.m = "";
+    if (esMom() && COMP.m === "") COMP.m = ultimoMes;
     $("suc-m").value = String(COMP.m);
   }
   function compTabla() {
-    var ya = COMP.a, yb = COMP.b, m = COMP.m === "" ? "" : +COMP.m, t = tramos(ya, yb, m);
-    var titulo = m === "" ? "Año " + ya + " contra " + yb : cap(MESES[m]) + " " + ya + " contra " + cap(MESES[m]) + " " + yb;
-    $("suc-nota").textContent = titulo + (t.corte ? " · hasta el " + (+t.corte.slice(3)) + " de " + MESES[+t.corte.slice(0, 2) - 1] + " en los dos años, para comparar lo mismo" : "") +
+    var mom = esMom(), ya = COMP.a, yb = COMP.b, m = COMP.m === "" ? "" : +COMP.m, t = mom ? tramosMom(ya, m) : tramos(ya, yb, m);
+    var titulo = mom ? cap(MESES[m]) + " " + ya + " contra " + cap(MESES[t.mp]) + " " + t.yp : m === "" ? "Año " + ya + " contra " + yb : cap(MESES[m]) + " " + ya + " contra " + cap(MESES[m]) + " " + yb;
+    if (mom) yb = cap(MES3[t.mp]) + " " + t.yp;
+    var cabA = mom ? cap(MES3[m]) + " " + ya : ya;
+    $("suc-nota").textContent = titulo + (t.corte ? (mom ? " · los dos meses hasta el día " + (+t.corte.slice(3)) + ", para comparar lo mismo" : " · hasta el " + (+t.corte.slice(3)) + " de " + MESES[+t.corte.slice(0, 2) - 1] + " en los dos años, para comparar lo mismo") : "") +
       (BO ? " · Bolivia: ventas de paquetes por sucursal (los snacks se venden en el ERP)." : " · Paraguay: todas las ventas del ERP; hay datos desde abril de 2026.");
     $("suc-tabla").innerHTML = '<p class="nota">Cargando…</p>';
-    var pedido = ya + "|" + yb + "|" + m;
+    var pedido = COMP.a + "|" + COMP.b + "|" + m;
     Promise.all([porSucursal(t.a), porSucursal(t.b)]).then(function (r) {
       if (pedido !== COMP.a + "|" + COMP.b + "|" + (COMP.m === "" ? "" : +COMP.m)) return;
       var A = r[0], B = r[1], nombres = Object.keys(A).concat(Object.keys(B)).filter(function (n, i, l) { return l.indexOf(n) === i; });
@@ -952,7 +1031,7 @@ footer { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; font-size: 12p
         return "<tr><td>" + n + "</td><td>" + gs(b) + "</td><td><b>" + gs(a) + "</b></td><td>" + (a - b >= 0 ? "+" : "−") + gs(Math.abs(a - b)) + "</td><td>" + varTxt(a, b) + "</td>" + (conAlum ? "<td>" + (ALUM.porSuc[n] != null ? ALUM.porSuc[n].toLocaleString(LOC) : "—") + "</td>" : "") + "</tr>";
       });
       if (!nombres.length) { $("suc-tabla").innerHTML = '<p class="nota">Sin ventas en ese período.</p>'; return; }
-      $("suc-tabla").innerHTML = "<table><thead><tr><th>Sucursal</th><th>" + yb + "</th><th>" + ya + "</th><th>Diferencia</th><th>Variación</th>" + (conAlum ? "<th>Alumnos hoy</th>" : "") + "</tr></thead><tbody>" + filas.join("") +
+      $("suc-tabla").innerHTML = "<table><thead><tr><th>Sucursal</th><th>" + yb + "</th><th>" + cabA + "</th><th>Diferencia</th><th>Variación</th>" + (conAlum ? "<th>Alumnos hoy</th>" : "") + "</tr></thead><tbody>" + filas.join("") +
         "</tbody><tfoot><tr><td>Total</td><td>" + gs(tb) + "</td><td>" + gs(ta) + "</td><td>" + (ta - tb >= 0 ? "+" : "−") + gs(Math.abs(ta - tb)) + "</td><td>" + varTxt(ta, tb) + "</td>" + (conAlum ? "<td>" + ALUM.total.toLocaleString(LOC) + "</td>" : "") + "</tr></tfoot></table>";
     }, function (e) { $("suc-tabla").innerHTML = '<p class="nota">No se pudo leer: ' + ((e && e.message) || "error") + "</p>"; });
   }
@@ -961,7 +1040,7 @@ footer { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; font-size: 12p
     for (var m = 0; m <= ultimo; m++) ms.push(m);
     $("suc-meses").innerHTML = '<p class="nota">Cargando mes a mes…</p>';
     var pedido = ya + "|" + yb;
-    Promise.all(ms.map(function (m) { var t = tramos(ya, yb, m); return Promise.all([porSucursal(t.a), porSucursal(t.b)]); })).then(function (rs) {
+    Promise.all(ms.map(function (m) { var t = esMom() ? tramosMom(ya, m) : tramos(ya, yb, m); return Promise.all([porSucursal(t.a), porSucursal(t.b)]); })).then(function (rs) {
       if (pedido !== COMP.a + "|" + COMP.b) return;
       var nombres = {}; rs.forEach(function (r) { [r[0], r[1]].forEach(function (o) { Object.keys(o).forEach(function (n) { nombres[n] = (nombres[n] || 0) + ((r[0][n] || {}).total || 0); }); }); });
       var lista = Object.keys(nombres).sort(function (x, y) { return nombres[y] - nombres[x]; });
@@ -973,7 +1052,7 @@ footer { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; font-size: 12p
       var tot = "<tr><td><b>Total</b></td>" + rs.map(function (r) { var a = 0, b = 0; Object.keys(r[0]).forEach(function (n) { a += r[0][n].total; }); Object.keys(r[1]).forEach(function (n) { b += r[1][n].total; }); return "<td><b>" + corto(a) + "</b><small>" + varTxt(a, b) + "</small></td>"; }).join("") + "</tr>";
       $("suc-meses").innerHTML = "<table><thead>" + cab + "</thead><tbody>" + cuerpo + "</tbody><tfoot>" + tot + "</tfoot></table>";
       $("suc-meses").querySelectorAll("th button").forEach(function (bt) { bt.onclick = function () { COMP.m = bt.getAttribute("data-m"); $("suc-m").value = COMP.m; compTabla(); $("suc-meses").querySelectorAll("th").forEach(function (th) { th.classList.toggle("is-sel", th.querySelector("button") === bt); }); $("t-suc").scrollIntoView({ behavior: "smooth", block: "start" }); }; });
-    }, function (e) { $("suc-meses").innerHTML = '<p class="nota">No se pudo leer: ' + ((e && e.message) || "error") + "</p>"; });
+    }).catch(function (e) { $("suc-meses").innerHTML = '<p class="nota">No se pudo leer: ' + ((e && e.message) || "error") + "</p>"; });
   }
   function compIniciar() {
     leerAlumnos().then(function () {
@@ -981,12 +1060,14 @@ footer { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; font-size: 12p
       var k = document.querySelectorAll("#kpis .kpi"), u = k[k.length - 1];
       if (u) { u.querySelector(".kpi__v").textContent = ALUM.total.toLocaleString(LOC); u.querySelector(".kpi__s").textContent = "Con paquete vigente hoy" + (ALUM.top ? " · más en " + ALUM.top : ""); }
       if (COMP.listo && !ALUM.pintado) { ALUM.pintado = true; compTabla(); }
-    });
+      return leerMovimiento();
+    }).then(pintarMovimiento, pintarMovimiento);
+    pintarMovimiento();
     if (COMP.listo || !$("suc-a")) return; COMP.listo = true;
     compOpciones();
     $("suc-a").onchange = function () { COMP.a = +this.value; compOpciones(); compTabla(); compMeses(); };
-    $("suc-b").onchange = function () { COMP.b = +this.value; compTabla(); compMeses(); };
-    $("suc-m").onchange = function () { COMP.m = this.value; compTabla(); compMeses(); };
+    $("suc-b").onchange = function () { COMP.b = this.value === "mom" ? "mom" : +this.value; compOpciones(); compTabla(); compMeses(); };
+    $("suc-m").onchange = function () { COMP.m = this.value; if (esMom() && COMP.m === "") { compOpciones(); } compTabla(); compMeses(); };
     compTabla(); compMeses();
   }
 
