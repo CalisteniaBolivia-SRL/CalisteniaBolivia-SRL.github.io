@@ -2,7 +2,7 @@
    Seguimiento de clientes activos · lo trabaja SOLO la Jefa de ATC (área «Mi atención directa»).
    Son clientes que todavía tienen plan: no se reparten a las ATC. La idea es que se sientan atendidos:
    que renueven, contar su experiencia y saber por qué dejaron de venir.
-   - 4 listas: vencen hoy o mañana · vencen en 2 a 7 días · pagaron y no vinieron · 14+ días sin venir.
+   - 4 listas: vencen hoy o mañana · vencen en 2 a 7 días · pagaron y no vinieron · radar de bajas (7+ días sin venir, por nivel).
    - Sin mensaje armado: la Jefa escribe UN mensaje para cada lista y el sistema saluda a cada cliente con su nombre
      («Hola, ¿cómo estás?» → «Hola Ana, ¿cómo estás?»). Se envía por WhatsApp cliente por cliente.
    - Cada lista tiene su promo y un paquete exclusivo
@@ -69,12 +69,25 @@
           dato: function (c) { return "Pagó el " + corta(c.fecha_inicio) + " y todavía no vino · plan hasta " + corta(c.fecha_fin); },
           orden: function (c) { return String(c.fecha_inicio || ""); },
           positivo: "Viene esta semana" },
-        { id: "riesgo", titulo: "14 días o más sin venir", sub: "Tienen plan, dejaron de venir", fuente: "sinAsistir", tono: "",
+        /* Radar de bajas: el molinete avisa 2 o 3 semanas antes de que el alumno deje de renovar.
+           Amarillo 7–9 días · Naranja 10–13 (ATC llama, plazo 24 h) · Rojo 14 o más (pasa al supervisor). */
+        { id: "riesgo", titulo: "Radar de bajas · 7 días o más sin venir", sub: "Tienen plan, dejaron de venir", fuente: "sinAsistir", tono: "rojo",
           filtro: function (c) { return c.no_vino_con_este_paquete !== true; },
-          dato: function (c) { return "No viene hace " + (c.dias_sin_venir || "14+") + " días · plan hasta " + corta(c.fecha_fin); },
-          orden: function (c) { return pad(Math.min(99, Number(c.dias_sin_venir) || 0)); },
+          dato: function (c) { var n = nivel(c.dias_sin_venir); return n.nombre + " · no viene hace " + (c.dias_sin_venir || "7+") + " días · " + n.toca + " · plan hasta " + corta(c.fecha_fin); },
+          orden: function (c) { return pad(999 - Math.min(999, Number(c.dias_sin_venir) || 0)); },
+          extra: function (cl) { var r = 0, n = 0, a = 0; cl.forEach(function (x) { var d = Number(x.dias) || 0; if (d >= 14) r++; else if (d >= 10) n++; else a++; }); return r + " en rojo · " + n + " en naranja · " + a + " en amarillo"; },
+          base: "Hola, notamos que esta semana no te vimos por las barras y queríamos saber si está todo bien. A veces la semana se complica con el trabajo o los horarios. ¿Te esperamos en estos días o necesitás que te ayudemos a ajustar tu horario de entreno?",
+          guion: [
+            ["Amarillo · 7 a 9 días · WhatsApp", "Mandá el mensaje de la lista. Es cálido, no comercial: no se cobra ni se presiona. Si responde «vuelvo esta semana», anotá «Lo va a pensar» y revisá en 3 días. Si dice que se le complicó el horario, pasale los horarios."],
+            ["Naranja · 10 a 13 días · llamada de 60 a 90 segundos (plazo: 24 horas)", "1. «Hola {nombre}, te habla … de Calistenia Company. Te llamo cortito, no es nada administrativo: vi que hace unos días no venís a entrenar y quería saber si está todo bien.»\n2. Escuchá sin interrumpir: «¿Fue tema de horarios, cansancio o pasó algo en alguna clase que podamos mejorar?»\n3. Si es falta de tiempo: «Te entiendo. Para que no pierdas el ritmo, ¿te reservo un cupo mañana en el horario de las … y le aviso al coach que vas?»\n   Si es dolor o lesión: «Qué bueno que me avisás. Los coaches adaptan la rutina para trabajar otras zonas. Vení esta semana, hablás 5 minutos con el coach antes de empezar y lo ajustamos.»\n4. «Listo {nombre}, te dejo anotado para el … a las … ¡Te esperamos!»\nSi no contesta: audio de WhatsApp de 20 segundos como máximo, con el mismo tono. Nunca leer como robot."],
+            ["Rojo · 14 días o más · llama el supervisor", "1. «Hola {nombre}, soy …, supervisor en Calistenia Company. Vi que llevás dos semanas sin poder venir y quería comunicarme personalmente para ver cómo te ayudamos a retomar.»\n2. Si es motivación o está estancado: «Quiero regalarte una sesión técnica de 20 minutos mano a mano con nuestro coach líder esta semana, sin costo. ¿Te sirve el … o el …?»\n   Si es viaje, lesión o mucho trabajo: «No pierdas tu plan: te puedo autorizar una pausa de 15 días para que retomes cuando estés liberado. ¿Lo activamos?»\n3. Si confirma que no sigue: «Entiendo, cero problema. Solo para ayudarnos a mejorar: ¿el motivo principal fue horario, presupuesto o algo del servicio? Las puertas quedan abiertas.»\nObligatorio: elegir el motivo antes de cerrar."]
+          ],
           positivo: "Vuelve" }
     ];
+    function nivel(d) {
+        d = Number(d) || 0;
+        return d >= 14 ? { id: "rojo", nombre: "ROJO", toca: "llama el supervisor" } : d >= 10 ? { id: "naranja", nombre: "NARANJA", toca: "llamar hoy" } : { id: "amarillo", nombre: "AMARILLO", toca: "mandar WhatsApp" };
+    }
     var LISTA = {}; LISTAS.forEach(function (l) { LISTA[l.id] = l; });
     var RESULTADOS = [["renueva", null], ["lo_piensa", "Lo va a pensar"], ["no_contesta", "No contesta"], ["no_renueva", "No renueva"], ["numero_errado", "Número equivocado"]];
     var MOTIVOS = [["horario", "Horario"], ["precio", "Precio"], ["salud", "Lesión o salud"], ["viaje_trabajo", "Viaje o trabajo"], ["experiencia", "No le gustó la clase o la atención"],
@@ -110,7 +123,7 @@
     function cargar() {
         if (F.cargando) return;
         F.cargando = true; F.errores = {}; pintar();
-        var fuentes = [["porVencer", "clientes_por_vencer", { dias: 7 }], ["sinAsistir", "clientes_sin_asistir", { dias: 14 }]];
+        var fuentes = [["porVencer", "clientes_por_vencer", { dias: 7 }], ["sinAsistir", "clientes_sin_asistir", { dias: 7 }]];
         var p = fuentes.map(function (f) {
             return todas(f[1], f[2]).then(function (l) { F.datos[f[0]] = l; }).catch(function (e) {
                 if (e && e.sinSesion) { var av = document.getElementById("cm-sesion"); if (av) av.hidden = false; }
@@ -151,7 +164,7 @@
         return u;
     }
     function estadoDe(c) { var u = ultimoDe(c.lista, c.key); return !u ? "pendiente" : CIERRA[u.resultado] ? "hecho" : "seguir"; }
-    function config(l) { var c = F.config[l.id] || {}; return { mensaje: c.mensaje || "", promo: c.promo || "", paquete_key: c.paquete_key || "", paquete_nombre: c.paquete_nombre || "", editado_por: c.editado_por || null, fecha_edicion: c.fecha_edicion || null, guardado: !!F.config[l.id] }; }
+    function config(l) { var c = F.config[l.id] || {}; return { mensaje: c.mensaje || l.base || "", promo: c.promo || "", paquete_key: c.paquete_key || "", paquete_nombre: c.paquete_nombre || "", editado_por: c.editado_por || null, fecha_edicion: c.fecha_edicion || null, guardado: !!F.config[l.id] }; }
     /* El nombre del cliente va siempre en el saludo, se escriba como se escriba el mensaje:
        «Hola, ¿cómo estás?» → «Hola Ana, ¿cómo estás?» · «¡Buenas tardes! …» → «¡Buenas tardes Ana! …»
        · sin saludo → «Hola Ana, …» · {nombre} en cualquier lugar también funciona. */
@@ -210,7 +223,7 @@
             grid.appendChild(el("article", { class: "fd-card" + (l.tono && pend ? " is-" + l.tono : "") }, [
                 el("div", { class: "fd-card-n", text: sin ? "—" : miles(cl.length) }),
                 el("h3", { class: "fd-card-t", text: l.titulo }),
-                el("p", { class: "fd-card-s", text: sin ? "En " + (PY ? "Paraguay" : "este país") + " todavía no llegan las asistencias del ERP. La lista ya está lista: se llena sola cuando llegue ese dato." : err ? "No se pudo leer: " + err : l.sub + " · " + (pend ? pend + " por atender" : cl.length ? "todos atendidos" : "nadie hoy") }),
+                el("p", { class: "fd-card-s", text: sin ? "En " + (PY ? "Paraguay" : "este país") + " todavía no llegan las asistencias del ERP. La lista ya está lista: se llena sola cuando llegue ese dato." : err ? "No se pudo leer: " + err : (l.extra && cl.length ? l.extra(cl) : l.sub) + " · " + (pend ? pend + " por atender" : cl.length ? "todos atendidos" : "nadie hoy") }),
                 !sin && cl.length ? el("div", { class: "fd-sucs", "aria-label": "Por sucursal" }, porSucursal(cl).slice(0, 8).map(function (x) {
                     return el("button", { type: "button", class: "fd-suc-chip", title: "Abrir solo " + x[0], onclick: function () { abrir(l.id, x[0]); } }, [x[0] + " ", el("b", { text: String(x[1]) })]);
                 })) : null,
@@ -240,6 +253,9 @@
         box.appendChild(el("h3", { class: "fd-h3", text: l.titulo + (F.suc ? " · " + bonito(F.suc) : "") }));
         F.vivas = [];
         box.appendChild(formMensaje(l));
+        if (l.guion) box.appendChild(el("details", { class: "fd-guion" }, [el("summary", { text: "Guiones: qué decir en cada nivel" })].concat(l.guion.map(function (g) {
+            return el("div", { class: "fd-guion-n" }, [el("b", { text: g[0] }), el("p", { class: "fd-previa-c", text: g[1] })]);
+        }))));
         box.appendChild(formConfig(l));
         var todos = clientesDe(l), pend = [], hechos = [];
         var sucs = porSucursal(todos);
@@ -304,7 +320,7 @@
         var previa = el("p", { class: "fd-ejemplo" });
         var pintarPrevia = function () { previa.textContent = area.value.trim() ? personalizar(area.value, ej) : "Todavía no escribiste el mensaje."; };
         pintarPrevia();
-        var estado = el("span", { class: "fd-msj-estado", text: cf.mensaje ? "Guardado" + (cf.editado_por ? " por " + cf.editado_por : "") + (cf.fecha_edicion ? " el " + corta(cf.fecha_edicion) : "") : "Sin guardar" });
+        var estado = el("span", { class: "fd-msj-estado", text: (F.config[l.id] || {}).mensaje ? "Guardado" + (cf.editado_por ? " por " + cf.editado_por : "") + (cf.fecha_edicion ? " el " + corta(cf.fecha_edicion) : "") : (l.base && !(F.config[l.id] || {}).mensaje ? "Mensaje sugerido · se puede cambiar" : "Sin guardar") });
         area.addEventListener("input", function () {
             F.msgLista[l.id] = area.value; pintarPrevia(); estado.textContent = area.value.trim() === (cf.mensaje || "") ? estado.textContent : "Cambios sin guardar";
             F.vivas.forEach(function (v) { if (v.lista === l.id) v.actualizar(); });

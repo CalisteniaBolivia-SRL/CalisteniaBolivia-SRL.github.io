@@ -461,3 +461,7 @@
 #co-contenido .ml-correo-t svg { width: 15px; height: 15px; }
 #co-contenido .ml-correo-in { font: inherit; background: #0D0E10; color: #FFFFFF; border: 1px solid var(--ml-line2, #3A3E44); border-radius: 0; padding: 7px 9px; min-width: 0; flex: 1 1 200px; }
 #co-contenido .ml-correo-in:focus { outline: none; border-color: #FFFFFF; }
+
+.fd-guion { margin-top: 12px; border-top: 1px solid #2a2c30; padding-top: 10px; }
+.fd-guion summary { cursor: pointer; font-weight: 600; }
+.fd-guion-n { margin-top: 12px; }
