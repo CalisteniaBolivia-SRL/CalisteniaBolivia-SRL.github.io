@@ -167,3 +167,12 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 - Falta (Torre de control): muro por excepción (neutro y rojo solo al romper un umbral) y cámaras a pedido; definir umbrales.
 - Falta dato o definición: MRR y cobro recurrente (no existe: cada plan es una venta manual), CAC (gasto de publicidad por sede), LTV, Score de salud 0–100 (pesos), bonos atados al score, selector hasta nivel Sede en Pulso ejecutivo.
 - Falta: escalamiento automático al vencer un plazo; vistas por rol las decide Dirección en roles.html (ya filtra los maestros).
+
+## Matriz de permisos y score con bono (dic 2026)
+- Hecho (06/12): plantillas por rol en roles.html (Dirección, Supervisor, ATC / Ventas, Coach) según la matriz de privilegio mínimo. Candado de descargas: solo Dirección baja CSV / Excel (pais.js; es un freno en pantalla, no impide leer los datos a quien ya los ve). Escala del score con bono cargada (holding-logica `estadoScore`).
+- Falta decidir (Dirección): los pilares del Score de salud y cuánto pesa cada uno. Sin eso no se calcula ni se paga bono.
+- Falta: alcance por zona (supervisor = sus 4 sedes; ATC y coach = su sede). Hoy cada tablero filtra por sucursal a su manera; hace falta la tabla supervisor → sedes y aplicarla en todos.
+- Falta: niveles Total / Operar / Lectura dentro de cada módulo (hoy un rol ve el módulo o no lo ve).
+- Falta: en la plantilla Supervisor, Pulso ejecutivo queda bloqueado hasta que exista la vista «solo Score de mis sedes».
+- Cero borrado: en Firestore el historial ya no se borra (reglas). Caja y bajas de alumnos viven en el ERP de Servisofts: el registro de correcciones depende de ellos.
+- Bandeja HOY por rol: hoy filtra por permisos; falta «solo escalados» para Dirección y clases del día para el coach.

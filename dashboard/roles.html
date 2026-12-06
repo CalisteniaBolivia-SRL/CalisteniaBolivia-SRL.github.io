@@ -52,6 +52,7 @@
   .rl-msg { color: #A4A8AF; font-size: 14px; }
   .rl-msg.is-ok { color: #6FBF95; } .rl-msg.is-bad { color: #E5736B; }
   .rl-sep { color: #A4A8AF; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin: 10px 0 0; }
+.rl-sel{font:inherit;padding:8px 10px;border:1px solid #444;background:#111;color:#fff;border-radius:0}
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
 <link rel="stylesheet" href="sala.css?v=3">
@@ -99,6 +100,13 @@
       n.appendChild(b);
     });
   }
+  /* Matriz de permisos de Dirección: privilegio mínimo. Punto de partida por tipo de rol; se ajusta y se guarda. */
+  var PLANTILLAS = [
+    { id: "direccion", nombre: "Dirección General (todo)", todo: true },
+    { id: "supervisor", nombre: "Supervisor", mods: ["ref_ventas", "meta", "atc", "sugerencias", "entrenando", "supervision", "ruta", "plan_clases", "mantenimiento", "automatizaciones", "carrera", "m_asis_hoy", "m_asis_30", "m_retencion", "m_caja", "m_camaras"] },
+    { id: "atc", nombre: "ATC / Ventas", mods: ["ref_ventas", "escuela_ventas", "atc", "sugerencias", "entrenando", "mantenimiento"] },
+    { id: "coach", nombre: "Coach", mods: ["entrenando", "mantenimiento"] }
+  ];
   function tarjeta(key, nombre, d) {
     var cfg = d.cfg[key], gente = d.gente[key] || [];
     var det = el("details", "rl-rol"), sum = el("summary");
@@ -113,7 +121,7 @@
       var a = el("div", "rl-area"); a.appendChild(el("h3", "", g.nombre));
       var grid = el("div", "rl-mods");
       g.mods.forEach(function (m) {
-        var lb = el("label"), i = el("input"); i.type = "checkbox"; i.checked = marcados.indexOf(m.id) >= 0 || (m.alias && marcados.indexOf(m.alias) >= 0) || (m.tambien || []).some(function (t) { return marcados.indexOf(t) >= 0; });
+        var lb = el("label"), i = el("input"); i.type = "checkbox"; i.value = m.id; i.checked = marcados.indexOf(m.id) >= 0 || (m.alias && marcados.indexOf(m.alias) >= 0) || (m.tambien || []).some(function (t) { return marcados.indexOf(t) >= 0; });
         i.onchange = function () { var k = marcados.indexOf(m.id); if (i.checked && k < 0) marcados.push(m.id); if (!i.checked && k >= 0) marcados.splice(k, 1); msg.textContent = "Sin guardar"; msg.className = "rl-msg"; };
         var tx = el("span"); tx.appendChild(document.createTextNode(({ jefe_atc: "Atención al Cliente · Jefe", atc: "Atención al Cliente · ATC" })[m.id] || m.nombre)); tx.appendChild(el("small", "", (M.CORTO && M.CORTO[m.id]) || m.que || ""));
         if (pais === "paraguay" && !m.datosPY) tx.appendChild(el("small", "", "Paraguay: falta conectar sus datos"));
@@ -121,6 +129,16 @@
       });
       a.appendChild(grid); cuerpo.appendChild(a);
     });
+    var pl = el("div", "rl-acc"), sel = el("select", "rl-sel");
+    sel.appendChild(new Option("Aplicar plantilla…", ""));
+    PLANTILLAS.forEach(function (p) { sel.appendChild(new Option(p.nombre, p.id)); });
+    sel.onchange = function () {
+      var p = PLANTILLAS.filter(function (x) { return x.id === sel.value; })[0]; if (!p) return;
+      marcados = ELEGIBLES.filter(function (m) { return p.todo || p.mods.indexOf(m.id) >= 0; }).map(function (m) { return m.id; });
+      cuerpo.querySelectorAll(".rl-mods input").forEach(function (i) { i.checked = marcados.indexOf(i.value) >= 0; });
+      msg.textContent = "Plantilla «" + p.nombre + "» marcada. Revisá y apretá Guardar."; msg.className = "rl-msg"; sel.value = "";
+    };
+    pl.appendChild(sel); cuerpo.insertBefore(pl, cuerpo.querySelector(".rl-area"));
     var acc = el("div", "rl-acc"), guardar = el("button", "rl-btn", "Guardar"), quitar = el("button", "rl-btn is-sec", "Volver a los permisos del ERP"), msg = el("span", "rl-msg");
     guardar.type = quitar.type = "button"; quitar.disabled = !cfg;
     guardar.onclick = function () {
