@@ -4,6 +4,10 @@
    - La función «creativo» (Claude como Director Creativo Senior) devuelve el paquete completo; se muestra acá con
      un botón «Copiar» en cada prompt, «Generar imagen» en los de imagen, «Pedir cambios» y descarga en texto.
    - Historial: cada paquete queda en Firestore (mkt_creativo / py_mkt_creativo) para volver a abrirlo.
+   - FÁBRICA DE CONTENIDO: «Nuevo pedido» tiene una vista rápida para ATC (idea + foto/video real + fecha y hora →
+     «Generar y enviar a revisión»); lo demás va en «Opciones avanzadas». La pestaña «Calendario» muestra cada pieza con
+     su estado (Pendiente → Corregir → Aprobado → Publicado): Dirección ve la vista previa exacta, pide correcciones en
+     una frase o aprueba. Todo pasa por la función «creativo» (acciones rapido, subida, calendario, corregir, aprobar…).
    ===================================================================================================== */
 (function () {
     "use strict";
@@ -42,12 +46,18 @@
     ];
     var TIPOS = { texto: "Texto / guion (ChatGPT, Claude, Gemini)", imagen: "Imagen (Midjourney, Firefly, Gemini, Canva)", video: "Video (Runway, Kling, Veo)", voz: "Voz (ElevenLabs)", musica: "Música (Suno, Udio, librería)", edicion: "Edición (CapCut, Descript)" };
 
-    var M = { vista: "nuevo", actual: null, form: null, cargando: false, historial: null };
+    var M = { vista: "nuevo", actual: null, form: null, cargando: false, historial: null, cal: null, calError: "", filtro: "", abierta: null, reloj: null };
+    function api(cuerpo) {
+        if (!URL_FN) return Promise.reject(new Error("Falta configurar Firebase."));
+        return firebase.auth().currentUser.getIdToken().then(function (tk) {
+            return fetch(URL_FN, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify(Object.assign({ pais: PY ? "paraguay" : "bolivia" }, cuerpo)) });
+        }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(cuerpo.accion && (r.status === 404 || d.error === "Escribí qué necesitás.") ? "La fábrica de contenido todavía no está instalada en el servidor. Mientras tanto podés usar «Opciones avanzadas → Crear el paquete completo»." : d.error || (r.status === 404 ? "La fábrica de contenido todavía no está instalada en el servidor." : "El estudio no respondió (" + r.status + ").")); return d; }); });
+    }
 
     /* ---------- pestañas ---------- */
     function tabs() {
         var t = $("cr-tabs"); t.textContent = "";
-        [["nuevo", "Nuevo pedido"], ["resultado", "Resultado"], ["historial", "Historial"]].forEach(function (x) {
+        [["nuevo", "Nuevo pedido"], ["calendario", "Calendario"], ["resultado", "Paquete"], ["historial", "Historial"]].forEach(function (x) {
             if (x[0] === "resultado" && !M.actual) return;
             var b = el("button", { type: "button", role: "tab", class: M.vista === x[0] ? "is-on" : "", "aria-selected": M.vista === x[0] ? "true" : "false", text: x[1] });
             b.addEventListener("click", function () { M.vista = x[0]; pintar(); });
@@ -57,46 +67,124 @@
     function pintar() {
         tabs();
         var v = $("cr-vista"); v.textContent = "";
-        if (M.vista === "historial") v.appendChild(historial());
+        if (M.vista !== "calendario") { clearTimeout(M.reloj); M.reloj = null; }
+        if (M.vista === "calendario") v.appendChild(calendario());
+        else if (M.vista === "historial") v.appendChild(historial());
         else if (M.vista === "resultado" && M.actual) v.appendChild(resultado(M.actual));
         else v.appendChild(formulario());
     }
 
     /* ---------- pedido ---------- */
+    var REDES = [["instagram", "Instagram"], ["facebook", "Facebook"], ["tiktok", "TikTok"], ["youtube", "YouTube Shorts"], ["whatsapp", "Estados de WhatsApp"]];
+    var TIPOS_ARCHIVO = ["image/jpeg", "image/png", "image/webp", "video/mp4", "video/quicktime"];
+    function dosD(n) { return (n < 10 ? "0" : "") + n; }
     function formulario() {
         var f0 = M.form || {};
-        var ped = el("textarea", { rows: "5", maxlength: "3000", placeholder: "Ej.: Reel para que los clientes que no renovaron vuelvan esta semana. Tono motivador, nada de culpa. Promo: 2x1 en el plan mensual.", id: "cr-pedido" });
+        var manana = new Date(Date.now() + 86400000);
+        var ped = el("textarea", { rows: "4", maxlength: "3000", placeholder: "Ej.: Esta semana 2x1 en el plan mensual para los que vuelven. Que escriban por WhatsApp.", id: "cr-pedido" });
         ped.value = f0.pedido || "";
         var sel = function (ops, v) { return el("select", {}, ops.map(function (o) { return el("option", { value: o[0], text: o[1], selected: o[0] === (v || "") }); })); };
-        var formato = sel(FORMATOS, f0.formato), plataforma = sel(PLATAFORMAS, f0.plataforma);
         var inp = function (v, ph, max) { var i = el("input", { type: "text", maxlength: String(max), placeholder: ph }); i.value = v || ""; return i; };
-        var duracion = inp(f0.duracion, "Ej.: 20 s", 40), objetivo = inp(f0.objetivo, "Ej.: que escriban por WhatsApp / que vengan a la clase de prueba", 300);
+        /* vista rápida */
+        var archivos = el("input", { type: "file", multiple: true, accept: TIPOS_ARCHIVO.join(",") });
+        var listaArch = el("p", { class: "op-muted cal-arch", text: "Opcional. Una foto, o de 1 a 3 videos crudos del celular: la fábrica los recorta, les pone subtítulos, música y el cierre de la marca." });
+        archivos.addEventListener("change", function () {
+            var fs = Array.prototype.slice.call(archivos.files || []);
+            listaArch.textContent = fs.length ? fs.map(function (x) { return x.name + " (" + Math.max(1, Math.round(x.size / 1048576)) + " MB)"; }).join(" · ") : "Opcional. Una foto, o de 1 a 3 videos crudos del celular.";
+        });
+        var dia = el("input", { type: "date", required: true, min: new Date().getFullYear() + "-" + dosD(new Date().getMonth() + 1) + "-" + dosD(new Date().getDate()) });
+        dia.value = f0.dia || (manana.getFullYear() + "-" + dosD(manana.getMonth() + 1) + "-" + dosD(manana.getDate()));
+        var hora = el("input", { type: "time", required: true }); hora.value = f0.hora || "19:00";
+        var redes = REDES.map(function (r) { var c = el("input", { type: "checkbox", value: r[0] }); c.checked = f0.redes ? f0.redes.indexOf(r[0]) >= 0 : (r[0] === "instagram" || r[0] === "facebook"); return c; });
+        var btnRapido = el("button", { type: "submit", class: "op-btn is-rojo", text: "Generar y enviar a revisión" });
+        /* opciones avanzadas */
+        var tipo = sel([["auto", "Que lo decida la fábrica"], ["grafica", "Gráfica (feed + historia)"], ["video", "Video vertical (reel)"]], f0.tipo || "auto");
+        var sonido = sel([["voz", "Voz en off + música"], ["original", "Sonido original de mis clips + música"]], f0.sonido || "voz");
         var oferta = inp(f0.oferta, "Ej.: 2x1 plan mensual hasta el 30/11 (" + (PY ? "Gs" : "Bs") + " …)", 500), publico = inp(f0.publico, "Ej.: ex clientes de 20 a 35 años", 300);
-        var extra = el("textarea", { rows: "3", maxlength: "1500", placeholder: "Cualquier otra indicación: sucursal, entrenador o alumno que aparece, qué evitar, referencias…" }); extra.value = f0.extra || "";
-        var btn = el("button", { type: "submit", class: "op-btn is-rojo", text: "Crear el paquete" });
-        var ideas = el("div", { class: "cr-ideas" }, [el("span", { class: "op-muted", text: "Ideas rápidas:" })].concat(IDEAS.map(function (i) {
+        var extra = el("textarea", { rows: "2", maxlength: "1500", placeholder: "Sucursal, entrenador o alumno que aparece, qué evitar…" }); extra.value = f0.extra || "";
+        var formato = sel(FORMATOS, f0.formato), plataforma = sel(PLATAFORMAS, f0.plataforma);
+        var duracion = inp(f0.duracion, "Ej.: 20 s", 40), objetivo = inp(f0.objetivo, "Ej.: que escriban por WhatsApp / que vengan a la clase de prueba", 300);
+        var btnPaquete = el("button", { type: "button", class: "op-btn", text: "Crear el paquete completo" });
+        var ideas = el("div", { class: "cr-ideas" }, [el("span", { class: "op-muted", text: "Idea rápida:" })].concat(IDEAS.map(function (i) {
             return el("button", { type: "button", class: "op-btn", text: i[0], onclick: function () { ped.value = i[1]; formato.value = i[2]; plataforma.value = i[3]; ped.focus(); } });
         })));
+        var leer = function () {
+            return { pedido: ped.value.trim(), dia: dia.value, hora: hora.value, redes: redes.filter(function (c) { return c.checked; }).map(function (c) { return c.value; }), tipo: tipo.value, sonido: sonido.value,
+                formato: formato.value, plataforma: plataforma.value, duracion: duracion.value.trim(), objetivo: objetivo.value.trim(), oferta: oferta.value.trim(), publico: publico.value.trim(), extra: extra.value.trim() };
+        };
         var f = el("form", { class: "op-card cr-form" }, [
             ideas,
-            el("label", { class: "op-campo" }, ["¿Qué necesitás? *", ped]),
-            el("div", { class: "cr-grid" }, [
-                el("label", { class: "op-campo" }, ["Formato", formato]), el("label", { class: "op-campo" }, ["Plataforma", plataforma]),
-                el("label", { class: "op-campo" }, ["Duración", duracion]), el("label", { class: "op-campo" }, ["Objetivo", objetivo]),
-                el("label", { class: "op-campo" }, ["Oferta / precio", oferta]), el("label", { class: "op-campo" }, ["Público", publico])
-            ]),
-            el("label", { class: "op-campo" }, ["Indicaciones extra", extra]),
-            el("p", { class: "op-muted", text: "Lo que no completes, el Director Creativo lo asume y te dice qué asumió. Tarda entre 1 y 3 minutos." }),
-            el("div", { class: "op-acc" }, [btn])
+            el("label", { class: "op-campo" }, ["Contame qué querés anunciar *", ped]),
+            el("label", { class: "op-campo" }, ["Foto o videos reales del gimnasio", archivos]), listaArch,
+            el("div", { class: "cr-grid" }, [el("label", { class: "op-campo" }, ["¿Qué día se publica? *", dia]), el("label", { class: "op-campo" }, ["¿A qué hora? *", hora])]),
+            el("div", { class: "cal-redes" }, [el("span", { class: "op-muted", text: "¿Dónde?" })].concat(REDES.map(function (r, i) { return el("label", {}, [redes[i], " " + r[1]]); }))),
+            el("div", { class: "op-acc" }, [btnRapido]),
+            el("p", { class: "op-muted", text: "La fábrica arma la pieza terminada (con la plantilla, la tipografía y el logo de la marca) y la deja en el Calendario como «Pendiente» para que Dirección la apruebe. Tarda de 1 a 5 minutos." }),
+            el("details", { class: "cal-avanzadas" }, [
+                el("summary", { text: "Opciones avanzadas" }),
+                el("div", { class: "cr-grid" }, [
+                    el("label", { class: "op-campo" }, ["Tipo de pieza", tipo]), el("label", { class: "op-campo" }, ["Sonido del video", sonido]), el("label", { class: "op-campo" }, ["Oferta / precio", oferta]),
+                    el("label", { class: "op-campo" }, ["Público", publico])
+                ]),
+                el("label", { class: "op-campo" }, ["Indicaciones extra", extra]),
+                el("h3", { class: "cal-sub", text: "Paquete completo del Director Creativo" }),
+                el("p", { class: "op-muted", text: "Para campañas grandes: estrategia, guion por segundos, dirección de arte y los prompts para producir afuera. No pasa por el calendario. Tarda entre 1 y 3 minutos." }),
+                el("div", { class: "cr-grid" }, [
+                    el("label", { class: "op-campo" }, ["Formato", formato]), el("label", { class: "op-campo" }, ["Plataforma", plataforma]),
+                    el("label", { class: "op-campo" }, ["Duración", duracion]), el("label", { class: "op-campo" }, ["Objetivo", objetivo])
+                ]),
+                el("div", { class: "op-acc" }, [btnPaquete])
+            ])
         ]);
         f.addEventListener("submit", function (e) {
             e.preventDefault();
-            var datos = { pedido: ped.value.trim(), formato: formato.value, plataforma: plataforma.value, duracion: duracion.value.trim(), objetivo: objetivo.value.trim(), oferta: oferta.value.trim(), publico: publico.value.trim(), extra: extra.value.trim() };
-            if (datos.pedido.length < 5) { msg("Escribí qué necesitás.", "bad"); ped.focus(); return; }
-            M.form = datos;
-            pedir(datos, btn);
+            var d = leer();
+            if (d.pedido.length < 5) { msg("Contame qué querés anunciar.", "bad"); ped.focus(); return; }
+            if (!d.dia || !d.hora) { msg("Elegí el día y la hora de publicación.", "bad"); return; }
+            if (!d.redes.length) { msg("Marcá al menos una red.", "bad"); return; }
+            var fs = Array.prototype.slice.call(archivos.files || []);
+            var videos = fs.filter(function (x) { return /^video\//.test(x.type); });
+            if (fs.some(function (x) { return TIPOS_ARCHIVO.indexOf(x.type) < 0; })) { msg("Ese archivo no sirve. Subí una foto (JPG o PNG) o videos (MP4 o MOV).", "bad"); return; }
+            if (videos.length && videos.length !== fs.length) { msg("Subí o una foto o hasta 3 videos, no las dos cosas juntas.", "bad"); return; }
+            if (videos.length > 3 || (!videos.length && fs.length > 1)) { msg("Subí una sola foto, o hasta 3 videos.", "bad"); return; }
+            M.form = d;
+            enviarRapido(d, fs, btnRapido);
+        });
+        btnPaquete.addEventListener("click", function () {
+            var d = leer();
+            if (d.pedido.length < 5) { msg("Escribí qué necesitás.", "bad"); ped.focus(); return; }
+            M.form = d;
+            pedir({ pedido: d.pedido, formato: d.formato, plataforma: d.plataforma, duracion: d.duracion, objetivo: d.objetivo, oferta: d.oferta, publico: d.publico, extra: d.extra }, btnPaquete);
         });
         return f;
+    }
+    /* Sube un archivo directo al almacenamiento con el enlace de subida que entrega la función. */
+    function subirArchivo(file, alAvanzar) {
+        return api({ accion: "subida", nombre: file.name, tipo: file.type, tamano: file.size }).then(function (s) {
+            return new Promise(function (ok, mal) {
+                var x = new XMLHttpRequest();
+                x.open("PUT", s.url); x.setRequestHeader("Content-Type", file.type);
+                x.upload.onprogress = function (e) { if (e.lengthComputable) alAvanzar(e.loaded / e.total); };
+                x.onload = function () { if (x.status >= 200 && x.status < 300) ok({ ruta: s.ruta, tipo: file.type }); else mal(new Error("No se pudo subir " + file.name + " (" + x.status + ").")); };
+                x.onerror = function () { mal(new Error("Se cortó la subida de " + file.name + ". Revisá la conexión y probá de nuevo.")); };
+                x.send(file);
+            });
+        });
+    }
+    function enviarRapido(d, files, btn) {
+        if (M.cargando) return;
+        M.cargando = true; btn.disabled = true;
+        var media = [], cadena = Promise.resolve();
+        files.forEach(function (file, i) {
+            cadena = cadena.then(function () { return subirArchivo(file, function (p) { msg("Subiendo " + (i + 1) + " de " + files.length + ": " + Math.round(p * 100) + " %"); }); }).then(function (m) { media.push(m); });
+        });
+        cadena.then(function () {
+            msg("Enviando a la fábrica…");
+            return api({ accion: "rapido", idea: d.pedido, media: media, fecha: new Date(d.dia + "T" + d.hora + ":00").toISOString(), redes: d.redes, tipo: d.tipo, sonido: d.sonido, oferta: d.oferta, publico: d.publico, extra: d.extra });
+        }).then(function (r) {
+            M.form = null; M.cal = null; M.abierta = r.id; M.vista = "calendario"; msg("Listo: la fábrica está armando la pieza. Cuando termine queda «Pendiente» de revisión.", "ok"); pintar(); window.scrollTo(0, 0);
+        }, function (e) { msg(e.message || String(e), "bad"); })
+            .then(function () { M.cargando = false; btn.disabled = false; });
     }
     var FRASES = ["Pensando el concepto…", "Buscando el gancho de los primeros 3 segundos…", "Armando la dirección de arte…", "Escribiendo el guion por segundos…", "Preparando los prompts para cada IA…", "Revisando el checklist y las pruebas A/B…"];
     function pedir(datos, btn) {
@@ -321,7 +409,7 @@
             wrap.appendChild(el("p", { class: "op-muted", text: "Cargando…" }));
             col().orderBy("fecha", "desc").limit(40).get().then(function (q) {
                 M.historial = q.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }); if (M.vista === "historial") pintar();
-            }, function (e) { wrap.textContent = ""; wrap.appendChild(el("p", { class: "op-msg is-bad", text: e && e.code === "permission-denied" ? "Tu usuario no tiene permiso de Marketing o Dirección para ver el historial." : String(e && e.message || e) })); });
+            }, function (e) { wrap.textContent = ""; wrap.appendChild(el("p", { class: "op-msg is-bad", text: e && e.code === "permission-denied" ? "El historial de paquetes lo ven Marketing y Dirección." : String(e && e.message || e) })); });
             return wrap;
         }
         if (!M.historial.length) { wrap.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay paquetes." })); return wrap; }
@@ -337,13 +425,166 @@
         return wrap;
     }
 
+    /* ---------- calendario: revisión, aprobación y publicación ---------- */
+    var ESTADOS = { generando: "Generando", pendiente: "Pendiente", corregir: "Corregir", aprobado: "Aprobado", publicado: "Publicado", error: "Error" };
+    var DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+    function fh(ms) { if (!ms) return "Sin fecha"; var d = new Date(ms); return dosD(d.getDate()) + "/" + dosD(d.getMonth() + 1) + " " + dosD(d.getHours()) + ":" + dosD(d.getMinutes()); }
+    function enFabrica(p) { return p.estado === "generando" || p.estado === "corregir"; }
+    function tocaPublicar(p) { return p.estado === "aprobado" && p.fecha_publicacion && p.fecha_publicacion <= Date.now(); }
+    function chip(p) { return el("span", { class: "cal-chip is-" + p.estado + (tocaPublicar(p) ? " is-toca" : ""), text: tocaPublicar(p) ? "Toca publicar" : ESTADOS[p.estado] || p.estado }); }
+    function cargarCal(silencio) {
+        clearTimeout(M.reloj); M.reloj = null;
+        return api({ accion: "calendario" }).then(function (r) { M.cal = r; M.calError = ""; }, function (e) { M.calError = e.message || String(e); if (!M.cal) M.cal = null; })
+            .then(function () {
+                if (M.vista !== "calendario") return;
+                /* Si alguien está escribiendo una corrección o un enlace, no se le borra: solo se reprograma la próxima lectura. */
+                var a = document.activeElement, escribiendo = silencio && a && /^(TEXTAREA|INPUT)$/.test(a.tagName) && $("cr-vista").contains(a);
+                if (!escribiendo) pintar(); else programar();
+            });
+    }
+    function programar() {
+        clearTimeout(M.reloj);
+        if (M.vista !== "calendario" || !M.cal) return;
+        M.reloj = setTimeout(function () { if (document.hidden) programar(); else cargarCal(true); }, M.cal.piezas.some(enFabrica) ? 6000 : 60000);
+    }
+    function hacer(cuerpo, btn, okMsg) {
+        if (btn) btn.disabled = true;
+        msg("Guardando…");
+        return api(cuerpo).then(function () { msg(okMsg || "", okMsg ? "ok" : ""); return cargarCal(); }, function (e) { msg(e.message || String(e), "bad"); if (btn) btn.disabled = false; });
+    }
+    function calendario() {
+        var wrap = el("div", { class: "cal" });
+        if (!M.cal) {
+            if (M.calError) { wrap.appendChild(el("p", { class: "op-msg is-bad", text: M.calError })); wrap.appendChild(el("button", { type: "button", class: "op-btn", text: "Reintentar", onclick: function () { M.calError = ""; pintar(); } })); return wrap; }
+            wrap.appendChild(el("p", { class: "op-muted", text: "Cargando el calendario…" })); cargarCal(); return wrap;
+        }
+        programar();
+        var piezas = M.cal.piezas, abierta = M.abierta && piezas.filter(function (p) { return p.id === M.abierta; })[0];
+        if (abierta) { wrap.appendChild(detalle(abierta)); return wrap; }
+        M.abierta = null;
+        var cuenta = function (e) { return piezas.filter(function (p) { return e === "toca" ? tocaPublicar(p) : p.estado === e; }).length; };
+        var filtros = [["", "Todas (" + piezas.length + ")"], ["pendiente", "Pendiente (" + cuenta("pendiente") + ")"], ["corregir", "Corregir (" + cuenta("corregir") + ")"], ["aprobado", "Aprobado (" + cuenta("aprobado") + ")"], ["publicado", "Publicado (" + cuenta("publicado") + ")"]];
+        wrap.appendChild(el("div", { class: "cal-filtros" }, filtros.map(function (x) {
+            return el("button", { type: "button", class: "op-btn" + (M.filtro === x[0] ? " is-on" : ""), text: x[1], onclick: function () { M.filtro = x[0]; pintar(); } });
+        }).concat([el("button", { type: "button", class: "op-btn", text: "Actualizar", onclick: function () { cargarCal(); } })])));
+        if (cuenta("toca")) wrap.appendChild(el("p", { class: "op-msg is-warn", text: cuenta("toca") + (cuenta("toca") === 1 ? " pieza aprobada ya llegó a su hora: abrila, descargala, publicala y marcala como publicada." : " piezas aprobadas ya llegaron a su hora: abrilas, descargalas, publicalas y marcalas como publicadas.") }));
+        if (M.cal.aprueba && cuenta("pendiente")) wrap.appendChild(el("p", { class: "op-msg", text: "Tenés " + cuenta("pendiente") + (cuenta("pendiente") === 1 ? " pieza esperando" : " piezas esperando") + " tu aprobación." }));
+        var lista = piezas.filter(function (p) { return !M.filtro || p.estado === M.filtro; });
+        if (!lista.length) { wrap.appendChild(el("p", { class: "op-vacio", text: piezas.length ? "No hay piezas en ese estado." : "Todavía no hay piezas. Creá la primera en «Nuevo pedido»." })); return wrap; }
+        var hoy0 = new Date(); hoy0.setHours(0, 0, 0, 0);
+        var grupos = {}, orden = [];
+        lista.forEach(function (p) { var d = new Date(p.fecha_publicacion || 0); d.setHours(0, 0, 0, 0); var k = d.getTime(); if (!grupos[k]) { grupos[k] = []; orden.push(k); } grupos[k].push(p); });
+        /* Primero lo que viene (de hoy en adelante); lo pasado, al final y de lo más nuevo a lo más viejo. */
+        orden.sort(function (a, b) { var fa = a >= hoy0.getTime(), fb = b >= hoy0.getTime(); return fa !== fb ? (fa ? -1 : 1) : fa ? a - b : b - a; });
+        orden.forEach(function (k) {
+            var d = new Date(k), dif = Math.round((k - hoy0.getTime()) / 86400000);
+            wrap.appendChild(el("h2", { class: "cal-dia", text: (dif === 0 ? "Hoy · " : dif === 1 ? "Mañana · " : "") + DIAS[d.getDay()] + " " + dosD(d.getDate()) + "/" + dosD(d.getMonth() + 1) }));
+            wrap.appendChild(el("div", { class: "cal-lista" }, grupos[k].map(function (p) {
+                var A = p.archivos || {}, mini = (A.tapa || A.feed || {}).url;
+                return el("button", { type: "button", class: "cal-item", onclick: function () { M.abierta = p.id; msg(""); pintar(); window.scrollTo(0, 0); } }, [
+                    mini ? el("img", { src: mini, alt: "", loading: "lazy" }) : el("span", { class: "cal-sinimg", text: enFabrica(p) ? "…" : "—" }),
+                    el("span", { class: "cal-txt" }, [el("b", { text: p.titulo || p.idea.slice(0, 70) }), el("small", { text: fh(p.fecha_publicacion).slice(6) + " · " + (p.tipo === "video" ? "Video" : p.tipo === "grafica" ? "Gráfica" : "Pieza") + " · " + p.redes.map(nombreRed).join(", ") }),
+                        enFabrica(p) && p.avance ? el("small", { text: p.avance + "…" }) : null]),
+                    chip(p)
+                ]);
+            })));
+        });
+        return wrap;
+    }
+    function nombreRed(r) { var x = REDES.filter(function (y) { return y[0] === r; })[0]; return x ? x[1] : r; }
+    function bajar(url, nombre, texto) { return el("a", { class: "op-btn", href: url, download: nombre, target: "_blank", rel: "noopener", text: texto }); }
+    function detalle(p) {
+        var A = p.archivos || {}, c = p.copy || {}, aprueba = M.cal.aprueba, auto = M.cal.publicacion_automatica;
+        var wrap = el("div", { class: "cal-det" });
+        wrap.appendChild(el("div", { class: "op-acc cr-cab" }, [
+            el("button", { type: "button", class: "op-btn", text: "← Calendario", onclick: function () { M.abierta = null; msg(""); pintar(); } }),
+            el("h2", { class: "cr-titulo", text: p.titulo || "Pieza" }), chip(p)
+        ]));
+        /* vista previa exacta */
+        var prev = el("div", { class: "cal-prev" });
+        if (A.video) {
+            prev.appendChild(el("video", { class: "cr-video-out", src: A.video.url, poster: A.tapa ? A.tapa.url : null, controls: true, playsinline: true, preload: "metadata" }));
+            prev.appendChild(el("div", { class: "op-acc" }, [bajar(A.video.url, "pieza.mp4", "Descargar el video")]));
+        } else if (A.feed) {
+            prev.appendChild(el("div", { class: "cal-imgs" }, [
+                el("figure", {}, [el("img", { src: A.feed.url, alt: "Pieza para el feed" }), el("figcaption", { text: "Feed (4:5)" })]),
+                A.historia ? el("figure", { class: "is-historia" }, [el("img", { src: A.historia.url, alt: "Pieza para historias" }), el("figcaption", { text: "Historia / estado (9:16)" })]) : null
+            ]));
+            prev.appendChild(el("div", { class: "op-acc" }, [bajar(A.feed.url, "pieza-feed.jpg", "Descargar feed"), A.historia ? bajar(A.historia.url, "pieza-historia.jpg", "Descargar historia") : null]));
+        } else if (enFabrica(p)) {
+            var paso = p.paso || [1, 1];
+            prev.appendChild(el("div", { class: "cal-espera" }, [el("p", { text: (p.avance || "Trabajando") + "…" }), el("div", { class: "cr-prog" }, [el("i", { style: "width:" + Math.round((paso[0] - 0.5) / paso[1] * 100) + "%" })]), el("p", { class: "op-muted", text: "Paso " + paso[0] + " de " + paso[1] + ". Podés cerrar esta pantalla: sigue sola." })]));
+        } else prev.appendChild(el("p", { class: "op-vacio", text: "Sin vista previa." }));
+        /* datos y copy */
+        var info = el("div", { class: "cal-info" });
+        info.appendChild(el("p", { class: "cal-cuando" }, [el("b", { text: "Se publica: " }), fh(p.fecha_publicacion) + " · " + p.redes.map(nombreRed).join(", ")]));
+        info.appendChild(el("p", { class: "op-muted", text: "Pedido de " + (p.autor || "—") + ": «" + p.idea + "»" + (p.media ? " · con " + p.media + (p.media === 1 ? " archivo real" : " archivos reales") : "") + (p.version > 1 ? " · versión " + p.version : "") }));
+        if (enFabrica(p) && (A.video || A.feed)) info.appendChild(el("p", { class: "op-msg", text: (p.avance || "Aplicando la corrección") + "… Lo que ves es la versión anterior." }));
+        if (p.estado === "error") info.appendChild(el("div", { class: "cal-caja is-mal" }, [el("p", { text: "La fábrica se trabó: " + p.error }), el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn is-rojo", text: "Reintentar", onclick: function (e) { hacer({ accion: "reintentar", id: p.id }, e.currentTarget, "Reintentando…"); } })])]));
+        if (c.texto) {
+            var completo = c.texto + (c.hashtags && c.hashtags.length ? "\n\n" + c.hashtags.join(" ") : "");
+            info.appendChild(el("div", { class: "cal-caja" }, [el("div", { class: "op-acc cr-cab" }, [el("b", { text: "Texto de la publicación" }), btnCopiar(completo)]), el("pre", { class: "cal-copy", text: completo })]));
+        }
+        if (c.titular) info.appendChild(el("div", { class: "cal-caja" }, [el("b", { text: "En la pieza" }), dato("Titular", c.titular), dato("Apoyo", c.apoyo), dato("Llamado", c.cta),
+            c.bloques && c.bloques.length ? el("ol", { class: "cr-lista" }, c.bloques.map(function (b) { return el("li", {}, [el("b", { text: b.texto_pantalla }), b.voz ? " — " + b.voz : ""]); })) : null]));
+        if (c.supuestos && c.supuestos.length) info.appendChild(el("div", { class: "cal-caja is-aviso" }, [el("b", { text: "Lo que asumió la fábrica (revisalo)" }), lista(c.supuestos)]));
+        if (p.avisos && p.avisos.length) info.appendChild(el("div", { class: "cal-caja is-aviso" }, [lista(p.avisos)]));
+        if (p.correcciones.length) info.appendChild(el("div", { class: "cal-caja" }, [el("b", { text: "Correcciones pedidas" }), el("ul", { class: "cr-lista" }, p.correcciones.map(function (x) { return el("li", { text: "«" + x.texto + "» — " + x.por + ", " + fh(x.fecha) }); }))]));
+        /* acciones según el estado */
+        var acc = el("div", { class: "cal-caja cal-acc" });
+        var reprogramar = function () {
+            var d = new Date(p.fecha_publicacion || Date.now());
+            var dia = el("input", { type: "date" }), hora = el("input", { type: "time" });
+            dia.value = d.getFullYear() + "-" + dosD(d.getMonth() + 1) + "-" + dosD(d.getDate()); hora.value = dosD(d.getHours()) + ":" + dosD(d.getMinutes());
+            return el("div", { class: "cal-fecha" }, [el("span", { class: "op-muted", text: "Cambiar fecha:" }), dia, hora, el("button", { type: "button", class: "op-btn", text: "Guardar fecha", onclick: function (e) {
+                if (!dia.value || !hora.value) return; hacer({ accion: "reprogramar", id: p.id, fecha: new Date(dia.value + "T" + hora.value + ":00").toISOString() }, e.currentTarget, "Fecha cambiada.");
+            } })]);
+        };
+        var borrar = function () { return el("button", { type: "button", class: "op-btn", text: "Borrar la pieza", onclick: function (e) { if (confirm("¿Borrar esta pieza del calendario?")) hacer({ accion: "eliminar", id: p.id }, e.currentTarget, "Pieza borrada.").then(function () { M.abierta = null; }); } }); };
+        if (p.estado === "pendiente") {
+            var corr = el("textarea", { rows: "2", maxlength: "1000", placeholder: "¿Qué hay que corregir? Ej.: cambiá el precio a " + (PY ? "Gs 250.000" : "Bs 250") + " · el titular más corto · otra foto" });
+            acc.appendChild(el("b", { text: aprueba ? "Tu revisión" : "Esperando la revisión de Dirección" }));
+            if (aprueba) acc.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn is-rojo", text: "Aprobar y dejar en cola", onclick: function (e) { hacer({ accion: "aprobar", id: p.id }, e.currentTarget, "Aprobada. Queda bloqueada y en cola para " + fh(p.fecha_publicacion) + "."); } })]));
+            acc.appendChild(el("label", { class: "op-campo" }, ["Corregir (la IA rehace solo eso)", corr]));
+            acc.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Enviar corrección", onclick: function (e) {
+                if (corr.value.trim().length < 3) { msg("Escribí qué hay que cambiar.", "bad"); corr.focus(); return; }
+                hacer({ accion: "corregir", id: p.id, texto: corr.value.trim() }, e.currentTarget, "Corrección enviada: la fábrica rehace solo esa parte.");
+            } }), borrar()]));
+            acc.appendChild(reprogramar());
+        } else if (p.estado === "aprobado") {
+            acc.appendChild(el("b", { text: "Aprobada por " + (p.aprobado_por || "Dirección") + " · bloqueada" }));
+            var manual = p.redes.filter(function (r) { return !auto || r === "whatsapp"; });
+            if (auto) acc.appendChild(el("p", { class: "op-muted", text: "Se publica sola el " + fh(p.fecha_publicacion) + " en " + p.redes.filter(function (r) { return r !== "whatsapp"; }).map(nombreRed).join(", ") + "." + (p.publicacion_error ? " Último intento falló: " + p.publicacion_error : "") }));
+            if (p.redes.indexOf("whatsapp") >= 0) acc.appendChild(el("p", { class: "op-muted", text: "Estados de WhatsApp no permite publicar desde un sistema: descargá la pieza y subila desde el celular (o mandala por difusión de WhatsApp Business)." }));
+            if (!auto) {
+                acc.appendChild(el("p", { class: "op-muted", text: (tocaPublicar(p) ? "Ya es la hora. " : "Cuando llegue la hora: ") + "descargá la pieza, copiá el texto, publicala y pegá acá el enlace de cada red." }));
+                var campos = manual.filter(function (r) { return r !== "whatsapp"; }).map(function (r) { var i = el("input", { type: "url", placeholder: "https://… enlace de la publicación en " + nombreRed(r), "data-red": r }); return el("label", { class: "op-campo" }, [nombreRed(r), i]); });
+                campos.forEach(function (x) { acc.appendChild(x); });
+                acc.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn is-rojo", text: "Marcar como publicada", onclick: function (e) {
+                    var links = {}; Array.prototype.forEach.call(acc.querySelectorAll("input[data-red]"), function (i) { if (i.value.trim()) links[i.getAttribute("data-red")] = i.value.trim(); });
+                    hacer({ accion: "publicado", id: p.id, links: links }, e.currentTarget, "Marcada como publicada.");
+                } })]));
+            }
+            if (aprueba) { acc.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Devolver a revisión", onclick: function (e) { hacer({ accion: "desaprobar", id: p.id }, e.currentTarget, "Volvió a «Pendiente»."); } })])); acc.appendChild(reprogramar()); }
+        } else if (p.estado === "publicado") {
+            var links = (p.publicado && p.publicado.links) || {}, ks = Object.keys(links);
+            acc.appendChild(el("b", { text: "Publicada el " + fh(p.publicado && p.publicado.fecha) + (p.publicado && p.publicado.modo === "automatico" ? " · sola" : "") }));
+            acc.appendChild(ks.length ? el("ul", { class: "cr-lista" }, ks.map(function (k) { return el("li", {}, [nombreRed(k) + ": ", el("a", { class: "op-link", href: links[k], target: "_blank", rel: "noopener", text: links[k] })]); })) : el("p", { class: "op-muted", text: "Sin enlaces guardados." }));
+        } else if (p.estado === "error") {
+            acc.appendChild(el("div", { class: "op-acc" }, [borrar()]));
+        } else acc.appendChild(el("p", { class: "op-muted", text: "La fábrica está trabajando en esta pieza." }));
+        info.appendChild(acc);
+        wrap.appendChild(el("div", { class: "cal-cuerpo" }, [prev, info]));
+        return wrap;
+    }
+
     /* ---------- arranque ---------- */
     $("op-eyebrow").textContent = "Calistenia Company · " + (PY ? "Paraguay" : "Bolivia") + " · Marketing";
     var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
     $("cm-salir").onclick = function () { if (window.CM) CM.cerrarSesion(); if (window.CMFB) CMFB.salir(); try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
     (window.CMFB ? CMFB.listo : Promise.resolve()).then(function () {
         if (!window.CMFB || !CMFB.sesionVigente()) { msg("Salí del centro de mando y volvé a entrar con tu usuario del ERP para usar este módulo.", "bad"); return; }
-        if (!CMFB.tieneRolPais("marketing") && !CMFB.tieneRolPais("direccion")) { msg("Este módulo es de Marketing y Dirección" + (PY ? " de Paraguay" : "") + ". Tu usuario del ERP no tiene ese permiso en /centro_mando.", "bad"); return; }
+        if (!CMFB.tieneRolPais("marketing") && !CMFB.tieneRolPais("direccion") && !CMFB.tieneRolPais("jefe_atc")) { msg("Este módulo es de Marketing, Jefe de ATC y Dirección" + (PY ? " de Paraguay" : "") + ". Tu usuario del ERP no tiene ese permiso en /centro_mando.", "bad"); return; }
         msg(""); pintar();
     });
 })();

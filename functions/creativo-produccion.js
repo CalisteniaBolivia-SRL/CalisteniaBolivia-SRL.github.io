@@ -1,6 +1,7 @@
 /* «Estudio creativo» · producción del contenido (Bolivia y Paraguay).
    Toma un paquete creativo ya armado y FABRICA las piezas, todo con Google Cloud (Vertex AI) del proyecto:
-     - imagen:  pieza gráfica terminada, con su titular y CTA en la imagen (Gemini imagen).
+     - imagen:  pieza gráfica terminada: la IA hace solo la foto de fondo (sin texto) y la plantilla fija de la marca
+                (creativo-plantilla.js) le pone el titular, el CTA y el logo real.
      - escena:  una imagen vertical por bloque del guion, para el reel con imágenes animadas (económico).
      - clip:    un video vertical por bloque del guion (Veo), para el reel con video IA.
      - voz:     la voz en off del guion (Text-to-Speech, voz en español).
@@ -17,6 +18,7 @@ const os = require("os");
 const fs = require("fs/promises");
 const crypto = require("crypto");
 const { execFile } = require("child_process");
+const plantilla = require("./creativo-plantilla");
 
 const PROYECTO = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || "centro-de-comando-a57cf";
 const BUCKET = process.env.CREATIVO_BUCKET || (PROYECTO + ".firebasestorage.app");
@@ -146,9 +148,17 @@ const PASOS = {
             base = (pr ? pr.prompt : pieza.idea) + "\n\n" + estilo(p);
             ar = aspecto(pieza.formato || (pr && pr.relacion_aspecto));
             nombre = pieza.nombre || ("Pieza " + (paso.i + 1));
-            base += "\n\nThis is the FINISHED social media graphic for Calistenia Company. Render this Spanish text exactly as written (same spelling and accents), in bold condensed uppercase sans-serif, white, high contrast, perfectly legible on a phone:" +
-                "\nHEADLINE: \"" + t(pieza.titular, 80) + "\"" + (pieza.texto_apoyo ? "\nSUPPORTING LINE (smaller): \"" + t(pieza.texto_apoyo, 120) + "\"" : "") + (pieza.cta ? "\nCALL TO ACTION (smaller, on a solid red #E30613 bar with square corners): \"" + t(pieza.cta, 60) + "\"" : "") +
-                "\nKeep generous safe margins, square corners, no logos, no watermarks and no other text.";
+            /* Plantilla fija: la IA entrega solo la foto de fondo, SIN texto ni logo; el titular, el CTA y el logo los pone el sistema. */
+            base += "\n\nPhotograph only: absolutely NO text, letters, numbers, captions, watermarks or logos anywhere in the image. Keep the main subject in the upper two thirds; the lower third stays darker and uncluttered (text is added later).";
+            const fondo = await generarImagen(base, ar === "16:9" || ar === "1:1" || ar === "9:16" ? ar : "4:5");
+            const dir = await fs.mkdtemp(path.join(os.tmpdir(), "pieza-"));
+            try {
+                const ent = path.join(dir, "fondo." + ext(fondo.mime)), sal = path.join(dir, "pieza.jpg");
+                await fs.writeFile(ent, fondo.buffer);
+                await plantilla.componer(ent, { titular: pieza.titular, apoyo: pieza.texto_apoyo, cta: pieza.cta }, ar, sal, dir);
+                const f = await subir(carpeta(d, id) + "imagen-" + (paso.i + 1) + ".jpg", await fs.readFile(sal), "image/jpeg");
+                return { "resultados.imagenes": FieldValue.arrayUnion(Object.assign({ i: paso.i, nombre, aspecto: ar, plantilla: true }, f)) };
+            } finally { await fs.rm(dir, { recursive: true, force: true }).catch(() => {}); }
         } else {
             const pr = pi[paso.i];
             base = pr.prompt + "\n\n" + estilo(p); ar = aspecto(pr.relacion_aspecto); nombre = pr.para_que || ("Imagen " + (paso.i + 1));
@@ -301,4 +311,4 @@ exports.creativoProduccion = onDocumentWritten({ document: "mkt_produccion/{id}"
     }
 });
 
-exports._internos = { ass, planificar, tramo, duraciones, aspecto, textoPantalla, PASOS, M: { M_IMAGEN, M_VIDEO, M_MUSICA, VOZ, BUCKET } };
+exports._internos = { generarImagen, generarVoz, generarMusica, subir, bajar, ffmpeg, duracion, ext, estilo, BUCKET, ass, planificar, tramo, duraciones, aspecto, textoPantalla, PASOS, M: { M_IMAGEN, M_VIDEO, M_MUSICA, VOZ, BUCKET } };

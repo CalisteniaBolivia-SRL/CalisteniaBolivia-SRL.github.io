@@ -3,7 +3,8 @@
    concepto, dirección de arte, guion por tiempos, piezas gráficas, copies, prompts listos para cada IA
    (imagen, video, voz, edición), checklist y pruebas A/B. Se puede pedir cambios sobre el último paquete.
    Opcional: genera la imagen de un prompt con Gemini (clave GEMINI_API_KEY) para verla ahí mismo.
-   Cada paquete queda en Firestore (mkt_creativo / py_mkt_creativo). Acceso: permisos «marketing» o «direccion». */
+   Cada paquete queda en Firestore (mkt_creativo / py_mkt_creativo). Acceso: permisos «marketing», «jefe_atc» o «direccion».
+   Fábrica de contenido (creativo-fabrica.js): pedido rápido → pieza terminada → revisión de Dirección → calendario. */
 const { onRequest } = require("firebase-functions/v2/https");
 const { defineSecret } = require("firebase-functions/params");
 const admin = require("firebase-admin");
@@ -11,6 +12,7 @@ const { FieldValue } = require("firebase-admin/firestore");
 const AnthropicSDK = require("@anthropic-ai/sdk");
 const Anthropic = AnthropicSDK.default || AnthropicSDK;
 const produccion = require("./creativo-produccion");
+const fabrica = require("./creativo-fabrica");
 
 const ANTHROPIC_API_KEY = defineSecret("ANTHROPIC_API_KEY");
 const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY");
@@ -18,7 +20,7 @@ const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY");
 const MODELO = process.env.CREATIVO_MODELO || "claude-opus-5-5";
 const MODELO_IMAGEN = process.env.CREATIVO_IMAGEN || "gemini-2.5-flash-image";
 const ORIGENES = ["https://calisteniabolivia-srl.github.io"].concat(process.env.ORIGEN_EXTRA ? [process.env.ORIGEN_EXTRA] : []);
-const PERMITIDOS = ["marketing", "direccion"];
+const PERMITIDOS = ["marketing", "direccion", "jefe_atc"];
 
 const S = { type: "string" };
 const L = { type: "array", items: S };
@@ -103,10 +105,11 @@ function armarPedido(c, pais) {
     return contenido;
 }
 
-async function crearPaquete(c, pais, opciones) {
-    const cliente = (opciones && opciones.cliente) || new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 480000, maxRetries: 1 });
-    const pedido = { model: MODELO, max_tokens: 32000, thinking: { type: "adaptive" }, output_config: { effort: "medium", format: { type: "json_schema", schema: ESQUEMA } },
-        system: sistema(), messages: [{ role: "user", content: armarPedido(c, pais) }] };
+/* Pedido a Claude con salida JSON según un esquema. Lo usan el paquete completo y la fábrica de piezas. */
+async function pedirJSON(o) {
+    const cliente = o.cliente || new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 480000, maxRetries: 1 });
+    const pedido = { model: MODELO, max_tokens: o.max || 32000, thinking: { type: "adaptive" }, output_config: { effort: o.esfuerzo || "medium", format: { type: "json_schema", schema: o.esquema } },
+        system: o.sistema, messages: [{ role: "user", content: o.contenido }] };
     if (/^claude-(opus|sonnet|fable)/.test(MODELO)) { pedido.betas = ["server-side-fallback-2026-07-01"]; pedido.fallbacks = "default"; }
     const r = await cliente.beta.messages.stream(pedido).finalMessage();
     if (r.stop_reason === "refusal") throw Object.assign(new Error("El modelo no quiso trabajar este pedido. Reformulalo."), { publico: true });
@@ -114,7 +117,11 @@ async function crearPaquete(c, pais, opciones) {
     const texto = (r.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
     let p;
     try { p = JSON.parse(texto); } catch (e) { throw Object.assign(new Error("La respuesta no tuvo el formato esperado. Probá de nuevo."), { publico: true }); }
-    return { paquete: p, modelo: r.model || MODELO };
+    return { json: p, modelo: r.model || MODELO };
+}
+async function crearPaquete(c, pais, opciones) {
+    const r = await pedirJSON({ cliente: opciones && opciones.cliente, esquema: ESQUEMA, sistema: sistema(), contenido: armarPedido(c, pais) });
+    return { paquete: r.json, modelo: r.modelo };
 }
 
 /* Imagen con Gemini: devuelve { mime, datos (base64) } o un error claro. */
@@ -157,7 +164,10 @@ async function verificar(req, pais) {
         const tab = Array.isArray(t.tableros) ? t.tableros : [];
         const tabPY = Array.isArray(t.tableros_py) ? t.tableros_py : [];
         const ok = pais === "paraguay" ? (tab.indexOf("direccion") >= 0 || PERMITIDOS.some((p) => tabPY.indexOf(p) >= 0)) : PERMITIDOS.some((p) => tab.indexOf(p) >= 0);
-        return ok ? t : null;
+        if (!ok) return null;
+        /* Dirección del país (o la dirección general): la única que aprueba piezas en el calendario. */
+        t.es_direccion = tab.indexOf("direccion") >= 0 || (pais === "paraguay" && tabPY.indexOf("direccion") >= 0);
+        return t;
     } catch (e) { return null; }
 }
 const uso = new Map();
@@ -172,11 +182,15 @@ exports.creativo = onRequest({ region: "southamerica-east1", cors: ORIGENES, sec
     const c = req.body || {};
     const pais = c.pais === "paraguay" ? "paraguay" : "bolivia";
     const t = await verificar(req, pais);
-    if (!t) return res.status(401).json({ error: "Entrá al centro de mando con un usuario del ERP con permiso de Marketing o Dirección" + (pais === "paraguay" ? " en Paraguay" : "") + "." });
+    if (!t) return res.status(401).json({ error: "Entrá al centro de mando con un usuario del ERP con permiso de Marketing, Jefe de ATC o Dirección" + (pais === "paraguay" ? " en Paraguay" : "") + "." });
     try {
         if (c.accion === "imagen") {
             if (frenado(t.uid, 1)) return res.status(429).json({ error: "Muchos pedidos seguidos. Esperá unos minutos." });
             return res.json(await imagen(c.prompt, c.aspecto));
+        }
+        if (fabrica.ACCIONES.indexOf(c.accion) >= 0) {
+            if (frenado(t.uid, c.accion === "rapido" || c.accion === "corregir" ? 3 : c.accion === "subida" ? 0.5 : 0)) return res.status(429).json({ error: "Muchos pedidos seguidos. Esperá unos minutos." });
+            return res.json(await fabrica.accion(c, pais, t, String(req.get("origin") || ORIGENES[0])));
         }
         if (c.accion === "producir") {
             if (frenado(t.uid, 5)) return res.status(429).json({ error: "Muchos pedidos seguidos. Esperá unos minutos." });
@@ -209,8 +223,8 @@ exports.creativo = onRequest({ region: "southamerica-east1", cors: ORIGENES, sec
         return res.json({ id: ref ? ref.id : null, paquete: r.paquete, modelo: r.modelo });
     } catch (e) {
         console.error("creativo", e.status || "", e.message);
-        return res.status(502).json({ error: e.publico ? e.message : "El estudio creativo no respondió. Probá de nuevo en un momento." });
+        return res.status(e.publico && e.codigo ? e.codigo : 502).json({ error: e.publico ? e.message : "El estudio creativo no respondió. Probá de nuevo en un momento." });
     }
 });
 
-exports._internos = { ESQUEMA, sistema, marca, armarPedido, completar };
+exports._internos = { ESQUEMA, sistema, marca, armarPedido, completar, pedirJSON, txt };

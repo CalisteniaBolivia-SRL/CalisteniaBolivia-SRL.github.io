@@ -247,6 +247,9 @@ exports.igConectar = require("./redes-ig").igConectar;
 exports.creativo = require("./creativo").creativo;
 /* Producción del contenido del Estudio creativo (imágenes, voz, música, video y reel), paso a paso. */
 exports.creativoProduccion = require("./creativo-produccion").creativoProduccion;
+/* Fábrica de contenido del Estudio creativo: pieza terminada con plantilla de marca, revisión y calendario; cola de publicación. */
+exports.creativoFabrica = require("./creativo-fabrica").creativoFabrica;
+exports.creativoPublicar = require("./creativo-fabrica").creativoPublicar;
 
 /* Snacks: el servidor lee las ventas del ERP (Bolivia y Paraguay) y las guarda por mes (snacks-sync.js). */
 exports.snacksSync = require("./snacks-sync").snacksSync;
