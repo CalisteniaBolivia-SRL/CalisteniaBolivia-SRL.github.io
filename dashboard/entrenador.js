@@ -49,9 +49,47 @@
         ]);
     }
 
+    /* Récords de alumnos: el entrenador carga la marca desde el celular y sale en el Muro de récords de la sucursal. */
+    function vistaRecords(v) {
+        var R = window.RECORDS, sedes = R.SEDES[PY ? "paraguay" : "bolivia"], ult = M.ultRec || {};
+        var alumno = el("input", { type: "text", maxlength: 80, placeholder: "Nombre y apellido", autocomplete: "off" });
+        var sexo = el("select", {}, [el("option", { value: "", text: "Elegí…" }), el("option", { value: "H", text: "Hombres" }), el("option", { value: "M", text: "Mujeres" })]);
+        var ej = el("select", {}, R.EJERCICIOS.map(function (e) { return el("option", { value: e.id, text: e.nombre + (e.u === "seg" ? " (segundos)" : " (repeticiones)") }); }));
+        var marca = el("input", { type: "number", inputmode: "numeric", min: "1", step: "1", placeholder: "Ej.: 15" });
+        var suc = el("input", { type: "text", maxlength: 80, list: "me-sedes", value: ult.sucursal || (M.persona && M.persona.sucursal) || "", placeholder: "Sucursal" });
+        if (ult.ejercicio) ej.value = ult.ejercicio;
+        var b = el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar marca" });
+        b.onclick = function () {
+            var d = { uid: M.yo, por: (M.nombre || "").slice(0, 120), alumno: alumno.value.trim().replace(/\s+/g, " ").slice(0, 80), sexo: sexo.value, ejercicio: ej.value, marca: Number(marca.value), sucursal: suc.value.trim().slice(0, 80), fecha: hoy(), ts: ahora() };
+            var mal = R.revisar(d); if (mal) { msg(mal, "warn"); return; }
+            if (!confirm(d.alumno + " · " + R.ejercicio(d.ejercicio).nombre + ": " + R.formato(d.marca, d.ejercicio) + " en " + d.sucursal + ". Va a salir en la pantalla de la sucursal. ¿Está bien?")) return;
+            b.disabled = true;
+            col("rec_marca").add(d).then(function (ref) { M.ultRec = { sucursal: d.sucursal, ejercicio: d.ejercicio }; (M.recs = M.recs || []).unshift(Object.assign({ id: ref.id }, d)); msg("Marca guardada. Ya sale en el muro de " + d.sucursal + ".", "ok"); pintar(); },
+                function (e) { msg(errTxt(e), "bad"); b.disabled = false; });
+        };
+        v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Cargar una marca" }),
+            el("p", { class: "op-muted", text: "Vos viste la marca, vos la cargás. Sale en el Muro de récords de la sucursal con el nombre del alumno. Plancha, parada de manos y L-sit van en segundos (2 minutos = 120)." }),
+            el("datalist", { id: "me-sedes" }, sedes.map(function (x) { return el("option", { value: x }); })),
+            el("div", { class: "me-form" }, [el("label", {}, ["Alumno", alumno]), el("label", {}, ["Categoría", sexo]), el("label", {}, ["Ejercicio", ej]), el("label", {}, ["Marca", marca]), el("label", {}, ["Sucursal", suc])]),
+            el("div", { class: "op-acc" }, [b])]));
+        var lista = el("section", { class: "op-card" }, [el("h2", { text: "Mis últimas marcas cargadas" })]);
+        v.appendChild(lista);
+        var pintarLista = function () {
+            if (!M.recs.length) { lista.appendChild(el("p", { class: "op-vacio", text: "Todavía no cargaste ninguna." })); return; }
+            M.recs.slice(0, 30).forEach(function (r) {
+                var e = R.ejercicio(r.ejercicio);
+                lista.appendChild(el("div", { class: "me-dia" }, [el("b", { text: String(r.fecha).slice(8, 10) + "/" + String(r.fecha).slice(5, 7) }), el("span", { text: r.alumno + " · " + (e ? e.nombre : r.ejercicio) + ": " + R.formato(r.marca, e) + " · " + r.sucursal }),
+                    el("button", { type: "button", class: "op-btn", text: "Borrar", onclick: function () { if (!confirm("¿Borrar esta marca? Sale del muro.")) return; col("rec_marca").doc(r.id).delete().then(function () { M.recs = M.recs.filter(function (x) { return x.id !== r.id; }); msg("Marca borrada.", "ok"); pintar(); }, function (er) { msg(errTxt(er), "bad"); }); } })]));
+            });
+        };
+        if (M.recs) pintarLista();
+        else docs(col("rec_marca").where("uid", "==", M.yo)).then(function (l) { M.recs = l.sort(function (a, b) { return String(b.ts).localeCompare(String(a.ts)); }); pintarLista(); },
+            function (e) { M.recs = null; lista.appendChild(el("p", { class: "op-msg is-warn", text: e && e.code === "permission-denied" ? "Todavía no está habilitado guardar marcas en la base (falta publicar el permiso). Avisale a Dirección." : errTxt(e) })); });
+    }
+
     function tabs() {
         var t = $("me-tabs"); t.textContent = "";
-        [["hoy", "Hoy"], ["semana", "Mi semana"], ["premios", "Premios y reconocimientos"], ["foto", "Mi foto"]].forEach(function (x) {
+        [["hoy", "Hoy"], ["semana", "Mi semana"], ["records", "Récords de alumnos"], ["premios", "Premios y reconocimientos"], ["foto", "Mi foto"]].forEach(function (x) {
             var on = M.vista === x[0], b = el("button", { type: "button", role: "tab", class: on ? "is-on" : "", "aria-selected": on ? "true" : "false", text: x[1] });
             b.onclick = function () { M.vista = x[0]; pintar(); }; t.appendChild(b);
         });
@@ -60,7 +98,7 @@
         tabs(); var v = $("me-vista"); v.textContent = "";
         var gane = M.misPremios.filter(function (g) { return g.mes >= mesAnterior(hoy().slice(0, 7)); })[0];
         if (gane && M.vista !== "premios") v.appendChild(el("button", { type: "button", class: "op-msg is-ok", style: "text-align:left;cursor:pointer;border:0", onclick: function () { M.vista = "premios"; pintar(); } }, ["🏆 ¡Sos el trabajador del mes de " + gane.sucursal + "! Tocá acá para bajar tu arte."]));
-        ({ hoy: vistaHoy, semana: vistaSemana, premios: vistaPremios, foto: vistaFoto }[M.vista] || vistaHoy)(v);
+        ({ hoy: vistaHoy, semana: vistaSemana, records: vistaRecords, premios: vistaPremios, foto: vistaFoto }[M.vista] || vistaHoy)(v);
         v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "También tenés" }), el("div", { class: "me-links" }, [
             el("a", { class: "op-btn", href: "denuncia.html" + SUF, text: "Denuncia anónima" })])]));
     }
@@ -188,7 +226,7 @@
     /* ---------- arranque ---------- */
     if (PY) $("me-eyebrow").textContent = "Calistenia Company · Paraguay · Entrenadores";
     $("cm-salir").onclick = function () { if (window.CM) CM.cerrarSesion(); if (window.CMFB) CMFB.salir(); try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
-    var h0 = (location.hash || "").replace("#", ""); if (["hoy", "semana", "premios", "foto"].indexOf(h0) >= 0) M.vista = h0;
+    var h0 = (location.hash || "").replace("#", ""); if (["hoy", "semana", "records", "premios", "foto"].indexOf(h0) >= 0) M.vista = h0;
     CMFB.listo.then(function () {
         var cl = (CMFB.estado && CMFB.estado.claims) || {}, personal = !!(CMFB.estado && CMFB.estado.usuario && cl.ref === 1 && Number(cl.vence) > Date.now());
         if (!CMFB.sesionVigente() && !personal) {

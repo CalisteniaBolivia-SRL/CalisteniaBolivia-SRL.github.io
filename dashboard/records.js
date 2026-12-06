@@ -29,7 +29,16 @@
     var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
     $("cm-salir").onclick = function () { if (window.CM) CM.cerrarSesion(); try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
 
-    if (PY) { vista.appendChild(el("p", { class: "op-vacio", text: "Paraguay: el sistema todavía no registra las entradas de los alumnos (molinete o registro manual). Cuando el ERP las tenga, el muro de récords aparece acá igual que en Bolivia." })); return; }
+    var R = window.RECORDS, suc = (/[?&]suc=([^&]+)/.exec(location.search) || [])[1]; suc = suc ? decodeURIComponent(suc).slice(0, 80) : null;
+    var QP = PY ? "pais=paraguay&" : "";
+    /* Marcas cargadas por los entrenadores: (py_)rec_marca. Si no se pueden leer, el muro sigue con la constancia. */
+    function marcas() {
+        var listo = window.CMFB && CMFB.listo ? CMFB.listo : Promise.resolve();
+        return Promise.resolve(listo).then(function () {
+            if (!window.firebase || !firebase.apps.length || !firebase.auth().currentUser) return [];
+            return firebase.firestore().collection((PY ? "py_" : "") + "rec_marca").get().then(function (q) { return q.docs.map(function (d) { return d.data(); }); });
+        }).catch(function () { return []; });
+    }
 
     function sucursales() {
         return CM.llamar("listar_sucursales", {}).then(parse).then(function (r) {
@@ -39,14 +48,16 @@
     }
     function elegir() {
         msg("Leyendo las sucursales…");
-        sucursales().then(function (l) {
+        /* Paraguay: el ERP no registra entradas; las sucursales salen de las marcas cargadas. */
+        (PY ? marcas().then(function (ms) { var v = {}; ms.forEach(function (m) { var k = R.norm(m.sucursal); if (k && !v[k]) v[k] = { nombre: String(m.sucursal).trim() }; }); return Object.keys(v).sort().map(function (k) { return v[k]; }); }) : sucursales()).then(function (l) {
             msg("");
-            if (!l.length) { vista.appendChild(el("p", { class: "op-vacio", text: "Tu usuario no tiene sucursales para mostrar." })); return; }
-            vista.appendChild(el("div", { class: "rc-sucs" }, l.map(function (s) { return el("button", { type: "button", class: "rc-suc", text: s.nombre, onclick: function () { location.search = "?sede=" + encodeURIComponent(s.key); } }); })));
+            if (!l.length) { vista.appendChild(el("p", { class: "op-vacio", text: PY ? "Paraguay: todavía no hay marcas cargadas. Cuando los entrenadores carguen la primera desde «Mi entrenamiento → Récords de alumnos», acá aparece su sucursal. (La constancia no está: el ERP de Paraguay no registra las entradas.)" : "Tu usuario no tiene sucursales para mostrar." })); return; }
+            vista.appendChild(el("div", { class: "rc-sucs" }, l.map(function (s) { return el("button", { type: "button", class: "rc-suc", text: s.nombre, onclick: function () { location.search = "?" + QP + (s.key ? "sede=" + encodeURIComponent(s.key) : "suc=" + encodeURIComponent(s.nombre)); } }); })));
         }, function (e) { msg("No se pudieron leer las sucursales: " + e.message, "bad"); });
     }
 
     function top(desde, hasta) {
+        if (PY || !sede) return Promise.resolve(null);
         return CM.llamar("frecuencia_asistencia", { desde: desde, hasta: hasta, key_sucursal: sede, top: 10 }).then(parse)
             .then(function (r) { return (r.mas_constantes || []).map(function (x) { return { key: x.key_usuario, nombre: nombre(x.cliente), n: Number(x.dias_que_vino) || 0 }; }).filter(function (x) { return x.n > 0; }); }, function () { return null; });
     }
@@ -68,7 +79,12 @@
     function pintar(nombreSede, tabs, i, leido) {
         var t = tabs[i], caja = el("div", { class: "rc-muro" });
         caja.appendChild(el("div", { class: "rc-cab" }, [el("div", {}, [el("small", { text: "Calistenia Company" }), el("h1", {}, ["Muro de ", el("span", { text: "récords" })])]), el("div", { class: "rc-sede", text: nombreSede })]));
-        if (!t) { caja.appendChild(el("div", { class: "rc-cuerpo" }, [el("p", { class: "rc-vacio", text: "Todavía no hay entradas registradas en esta sucursal." })])); }
+        if (!t) { caja.appendChild(el("div", { class: "rc-cuerpo" }, [el("p", { class: "rc-vacio", text: "Todavía no hay récords en esta sucursal. Pedile a tu entrenador que cargue tu marca." })])); }
+        else if (t.ejercicio) {
+            caja.appendChild(el("h2", { class: "rc-tit" }, ["Récord de " + t.ejercicio.nombre, el("small", { text: "las mejores marcas de la sucursal" })]));
+            var cat = function (tit, l) { return el("div", { class: "rc-cat" }, [el("h3", { text: tit }), l.length ? el("ol", { class: "rc-lista" }, l.map(function (a, j) { return el("li", {}, [el("i", { text: (j + 1) + "." }), el("b", { text: nombre(a.alumno) }), el("span", { text: R.formato(a.marca, t.ejercicio) })]); })) : el("p", { class: "rc-sin", text: "Sin marcas todavía. ¿Quién se anima?" })]); };
+            caja.appendChild(el("div", { class: "rc-cats" }, [cat("Hombres", t.H), cat("Mujeres", t.M)]));
+        }
         else {
             caja.appendChild(el("h2", { class: "rc-tit" }, [t.t, el("small", { text: t.sub })]));
             var orden = [t.l[1], t.l[0], t.l[2]], puesto = [2, 1, 3];
@@ -76,22 +92,24 @@
                 el("div", { class: "rc-podio" }, orden.map(function (a, j) { return a ? el("div", { class: "rc-top is-" + puesto[j] }, [foto(a), el("div", { class: "rc-dat" }, [el("div", { class: "rc-puesto", text: puesto[j] + ".º puesto" }), el("div", { class: "rc-nom", text: a.nombre }), el("div", { class: "rc-num" }, [String(a.n), el("small", { text: a.n === 1 ? "día" : "días" })])])]) : el("div"); })),
                 el("ol", { class: "rc-lista" }, t.l.slice(3, 10).map(function (a, j) { return el("li", {}, [el("i", { text: (j + 4) + "." }), el("b", { text: a.nombre }), el("span", { text: a.n + " días" })]); }))]));
         }
-        caja.appendChild(el("div", { class: "rc-pie" }, [el("span", { text: "¿Querés estar acá? Vení a entrenar: cada día cuenta. Actualizado " + leido }), el("div", { class: "rc-puntos" }, tabs.map(function (_, j) { return el("i", { class: j === i ? "is-on" : "" }); }))]));
+        caja.appendChild(el("div", { class: "rc-pie" }, [el("span", { text: "¿Querés estar acá? Vení a entrenar y pedile a tu entrenador que cargue tu marca. Actualizado " + leido }), el("div", { class: "rc-puntos" }, tabs.map(function (_, j) { return el("i", { class: j === i ? "is-on" : "" }); }))]));
         vista.textContent = ""; vista.appendChild(caja);
-        vista.appendChild(el("button", { type: "button", class: "rc-salir", text: "Cambiar de sucursal", onclick: function () { location.search = ""; } }));
+        vista.appendChild(el("button", { type: "button", class: "rc-salir", text: "Cambiar de sucursal", onclick: function () { location.search = PY ? "?pais=paraguay" : ""; } }));
     }
     function tele() {
         document.body.classList.add("rc-tele");
         var giro = null, nombreSede = "";
         function cargar() {
-            return Promise.all([nombreSede ? Promise.resolve(null) : sucursales().catch(function () { return []; }), tableros()]).then(function (a) {
+            return Promise.all([nombreSede || suc ? Promise.resolve(null) : sucursales().catch(function () { return []; }), tableros(), marcas()]).then(function (a) {
+                if (suc) nombreSede = suc;
                 if (a[0]) { var s = a[0].filter(function (x) { return x.key === sede; })[0]; nombreSede = s ? s.nombre : ""; }
-                var tabs = a[1], i = 0, leido = new Intl.DateTimeFormat("es-BO", { timeZone: "America/La_Paz", hour: "2-digit", minute: "2-digit" }).format(new Date());
+                /* una pantalla de constancia, después los récords de cada ejercicio */
+                var tabs = a[1].concat(nombreSede ? R.tableros(a[2], nombreSede, 5) : []), i = 0, leido = new Intl.DateTimeFormat("es-BO", { timeZone: "America/La_Paz", hour: "2-digit", minute: "2-digit" }).format(new Date());
                 msg(""); clearInterval(giro); pintar(nombreSede, tabs, 0, leido);
                 if (tabs.length > 1) giro = setInterval(function () { i = (i + 1) % tabs.length; pintar(nombreSede, tabs, i, leido); }, GIRO);
             }, function (e) { msg("No se pudo leer: " + e.message + ". Se reintenta solo.", "bad"); });
         }
         msg("Armando el muro…"); cargar(); setInterval(cargar, REFRESCO);
     }
-    if (sede) tele(); else elegir();
+    if (sede || suc) tele(); else elegir();
 })();
