@@ -1074,7 +1074,7 @@ service cloud.firestore {
     function veRecl() { return permiso('direccion') || permiso('rrhh'); }
     match /rh_candidato/{id} {
       allow read, delete: if veRecl();
-      allow create, update: if veRecl() && soloCampos(['nombre', 'telefono', 'correo', 'ciudad', 'cargo', 'cargo_otro', 'experiencia_anios', 'experiencia', 'estudios', 'carrera', 'habilidades', 'disponibilidad', 'pretension', 'fuente', 'referido_por', 'sucursal', 'estado', 'calificacion', 'notas', 'cv', 'fecha', 'creado_por', 'creado_nombre', 'actualizado', 'actualizado_por'])
+      allow create, update: if veRecl() && soloCampos(['nombre', 'telefono', 'correo', 'ciudad', 'cargo', 'cargo_otro', 'experiencia_anios', 'experiencia', 'estudios', 'carrera', 'colegio', 'universidad', 'habilidades', 'disponibilidad', 'pretension', 'fuente', 'referido_por', 'sucursal', 'estado', 'calificacion', 'notas', 'cv', 'fecha', 'creado_por', 'creado_nombre', 'actualizado', 'actualizado_por'])
         && request.resource.data.nombre is string && request.resource.data.nombre.size() >= 3 && request.resource.data.nombre.size() <= 120
         && request.resource.data.cargo in ['entrenador', 'atc', 'ventas', 'supervisor', 'administracion', 'marketing', 'mantenimiento', 'sistemas', 'otro']
         && request.resource.data.estado in ['nuevo', 'preseleccion', 'entrevista', 'oferta', 'contratado', 'reserva', 'descartado']
@@ -1082,7 +1082,7 @@ service cloud.firestore {
         && request.resource.data.experiencia_anios is int && request.resource.data.experiencia_anios >= 0 && request.resource.data.experiencia_anios <= 60
         && request.resource.data.habilidades is list && request.resource.data.habilidades.size() <= 20
         && request.resource.data.disponibilidad is list && request.resource.data.disponibilidad.size() <= 5
-        && texto('telefono', 40) && texto('correo', 120) && texto('ciudad', 80) && texto('cargo_otro', 80) && texto('experiencia', 2000) && texto('carrera', 120)
+        && texto('telefono', 40) && texto('correo', 120) && texto('ciudad', 80) && texto('cargo_otro', 80) && texto('experiencia', 2000) && texto('carrera', 120) && texto('colegio', 120) && texto('universidad', 120)
         && texto('referido_por', 120) && texto('sucursal', 80) && texto('notas', 3000) && texto('estudios', 30) && texto('fuente', 30)
         && request.resource.data.actualizado == request.time && request.resource.data.actualizado_por == yo();
       match /cv/{n} {
@@ -1140,7 +1140,7 @@ service cloud.firestore {
     function veReclPY() { return permisoPY('direccion') || permisoPY('rrhh'); }
     match /py_rh_candidato/{id} {
       allow read, delete: if veReclPY();
-      allow create, update: if veReclPY() && soloCampos(['nombre', 'telefono', 'correo', 'ciudad', 'cargo', 'cargo_otro', 'experiencia_anios', 'experiencia', 'estudios', 'carrera', 'habilidades', 'disponibilidad', 'pretension', 'fuente', 'referido_por', 'sucursal', 'estado', 'calificacion', 'notas', 'cv', 'fecha', 'creado_por', 'creado_nombre', 'actualizado', 'actualizado_por'])
+      allow create, update: if veReclPY() && soloCampos(['nombre', 'telefono', 'correo', 'ciudad', 'cargo', 'cargo_otro', 'experiencia_anios', 'experiencia', 'estudios', 'carrera', 'colegio', 'universidad', 'habilidades', 'disponibilidad', 'pretension', 'fuente', 'referido_por', 'sucursal', 'estado', 'calificacion', 'notas', 'cv', 'fecha', 'creado_por', 'creado_nombre', 'actualizado', 'actualizado_por'])
         && request.resource.data.nombre is string && request.resource.data.nombre.size() >= 3 && request.resource.data.nombre.size() <= 120
         && request.resource.data.cargo in ['entrenador', 'atc', 'ventas', 'supervisor', 'administracion', 'marketing', 'mantenimiento', 'sistemas', 'otro']
         && request.resource.data.estado in ['nuevo', 'preseleccion', 'entrevista', 'oferta', 'contratado', 'reserva', 'descartado']
@@ -1148,7 +1148,7 @@ service cloud.firestore {
         && request.resource.data.experiencia_anios is int && request.resource.data.experiencia_anios >= 0 && request.resource.data.experiencia_anios <= 60
         && request.resource.data.habilidades is list && request.resource.data.habilidades.size() <= 20
         && request.resource.data.disponibilidad is list && request.resource.data.disponibilidad.size() <= 5
-        && texto('telefono', 40) && texto('correo', 120) && texto('ciudad', 80) && texto('cargo_otro', 80) && texto('experiencia', 2000) && texto('carrera', 120)
+        && texto('telefono', 40) && texto('correo', 120) && texto('ciudad', 80) && texto('cargo_otro', 80) && texto('experiencia', 2000) && texto('carrera', 120) && texto('colegio', 120) && texto('universidad', 120)
         && texto('referido_por', 120) && texto('sucursal', 80) && texto('notas', 3000) && texto('estudios', 30) && texto('fuente', 30)
         && request.resource.data.actualizado == request.time && request.resource.data.actualizado_por == yo();
       match /cv/{n} {

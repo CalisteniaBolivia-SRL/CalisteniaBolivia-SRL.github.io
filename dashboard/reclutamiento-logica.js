@@ -31,19 +31,21 @@
     /* Todo lo que se puede buscar de un perfil, en un solo texto llano. */
     function textoDe(c) {
         return llano([c.nombre, c.telefono, c.correo, c.ciudad, CARGOS[c.cargo] || c.cargo, c.cargo_otro, (c.habilidades || []).join(" "), c.experiencia, c.notas,
-            ESTUDIOS[c.estudios], c.carrera, c.sucursal, FUENTES[c.fuente], c.referido_por].join(" "));
+            ESTUDIOS[c.estudios], c.carrera, c.colegio, c.universidad, c.sucursal, FUENTES[c.fuente], c.referido_por].join(" "));
     }
     /* Filtra y ordena. Todas las palabras buscadas tienen que estar (en cualquier orden). f: { texto, cargo, estado,
-       ciudad, exp_min, estudios_min, disponibilidad, calif_min, con_cv, orden }. estado «proceso» = los que siguen en carrera. */
+       ciudad, colegio, universidad, exp_min, estudios_min, disponibilidad, calif_min, con_cv, orden }. estado «proceso» = los que siguen en carrera. */
     function filtrar(lista, f) {
         f = f || {};
-        var palabras = llano(f.texto).split(" ").filter(Boolean), ciudad = llano(f.ciudad);
+        var palabras = llano(f.texto).split(" ").filter(Boolean), ciudad = llano(f.ciudad), colegio = llano(f.colegio), universidad = llano(f.universidad);
         var expMin = num(f.exp_min), califMin = num(f.calif_min), estMin = ORDEN_ESTUDIOS.indexOf(f.estudios_min);
         var out = (lista || []).filter(function (c) {
             if (f.cargo && c.cargo !== f.cargo) return false;
             if (f.estado === "proceso") { if (EN_PROCESO.indexOf(c.estado) < 0) return false; }
             else if (f.estado && c.estado !== f.estado) return false;
             if (ciudad && llano(c.ciudad).indexOf(ciudad) < 0) return false;
+            if (colegio && llano(c.colegio).indexOf(colegio) < 0) return false;
+            if (universidad && llano(c.universidad).indexOf(universidad) < 0) return false;
             if (expMin && num(c.experiencia_anios) < expMin) return false;
             if (estMin >= 0 && ORDEN_ESTUDIOS.indexOf(c.estudios) < estMin) return false;
             if (f.disponibilidad && (c.disponibilidad || []).indexOf(f.disponibilidad) < 0) return false;
@@ -86,6 +88,12 @@
         for (var i = 0; i < texto.length; i += t) out.push(texto.slice(i, i + t));
         return out;
     }
+    /* Colegios o universidades ya cargados, sin repetir (para sugerirlos al escribir y que todos los nombren igual). */
+    function distintos(lista, campo) {
+        var vistos = {}, out = [];
+        (lista || []).forEach(function (c) { var x = String(c[campo] || "").replace(/\s+/g, " ").trim(), k = llano(x); if (k && !vistos[k]) { vistos[k] = 1; out.push(x); } });
+        return out.sort(function (a, b) { return llano(a).localeCompare(llano(b)); });
+    }
     function archivoValido(a) {
         if (!a) return "Elegí un archivo.";
         if (!TIPOS_CV[a.type]) return "El currículum tiene que ser PDF, Word (.doc o .docx) o una foto (JPG o PNG).";
@@ -96,6 +104,6 @@
 
     var API = { CARGOS: CARGOS, ESTADOS: ESTADOS, EN_PROCESO: EN_PROCESO, ESTUDIOS: ESTUDIOS, ORDEN_ESTUDIOS: ORDEN_ESTUDIOS, DISPONIBILIDAD: DISPONIBILIDAD, FUENTES: FUENTES,
         TIPOS_CV: TIPOS_CV, MAX_CV: MAX_CV, TAM_PARTE: TAM_PARTE, llano: llano, num: num, etiquetas: etiquetas, textoDe: textoDe, filtrar: filtrar, resumen: resumen,
-        duplicado: duplicado, partir: partir, archivoValido: archivoValido };
+        duplicado: duplicado, distintos: distintos, partir: partir, archivoValido: archivoValido };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.ReclutamientoLogica = API;
 })(typeof window !== "undefined" ? window : this);

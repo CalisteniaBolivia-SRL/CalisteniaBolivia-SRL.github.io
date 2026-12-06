@@ -2,8 +2,8 @@ const test = require("node:test"); const assert = require("node:assert");
 const R = require("../dashboard/reclutamiento-logica.js");
 
 const L = [
-  { key: "a", nombre: "José Pérez", telefono: "+591 70011223", correo: "jose@correo.com", ciudad: "Santa Cruz", cargo: "entrenador", estado: "nuevo", experiencia_anios: 3, estudios: "tecnico", habilidades: ["Muscle-up", "Primeros auxilios"], disponibilidad: ["manana", "tarde"], calificacion: 4, cv: { partes: 2 }, _ms: 5000 },
-  { key: "b", nombre: "Ana Rojas", telefono: "76543210", ciudad: "Montero", cargo: "atc", estado: "entrevista", experiencia_anios: 1, estudios: "universitario", habilidades: ["Excel", "Ventas por WhatsApp"], disponibilidad: ["completo"], calificacion: 5, _ms: 9000 },
+  { key: "a", nombre: "José Pérez", telefono: "+591 70011223", correo: "jose@correo.com", ciudad: "Santa Cruz", cargo: "entrenador", estado: "nuevo", colegio: "Colegio La Salle", universidad: "UAGRM", experiencia_anios: 3, estudios: "tecnico", habilidades: ["Muscle-up", "Primeros auxilios"], disponibilidad: ["manana", "tarde"], calificacion: 4, cv: { partes: 2 }, _ms: 5000 },
+  { key: "b", nombre: "Ana Rojas", telefono: "76543210", ciudad: "Montero", cargo: "atc", estado: "entrevista", colegio: "Don Bosco", universidad: "Universidad Católica (UCB)", experiencia_anios: 1, estudios: "universitario", habilidades: ["Excel", "Ventas por WhatsApp"], disponibilidad: ["completo"], calificacion: 5, _ms: 9000 },
   { key: "c", nombre: "Luis Gómez", ciudad: "Santa Cruz", cargo: "entrenador", estado: "descartado", experiencia_anios: 6, estudios: "secundaria", habilidades: [], disponibilidad: ["noche"], calificacion: 2, notas: "No llegó a la entrevista", _ms: 1000 }
 ];
 
@@ -25,6 +25,14 @@ test("filtros: cargo, estado (y «en proceso»), ciudad, experiencia, estudios m
   assert.deepEqual(R.filtrar(L, { calif_min: 4 }).map((c) => c.key), ["b", "a"]);
   assert.deepEqual(R.filtrar(L, { con_cv: true }).map((c) => c.key), ["a"]);
   assert.deepEqual(R.filtrar(L, { cargo: "entrenador", exp_min: 5 }).map((c) => c.key), ["c"]);
+});
+test("colegio y universidad: por parte del nombre o sigla, sin tildes, y también en la búsqueda por palabra", () => {
+  assert.deepEqual(R.filtrar(L, { colegio: "salle" }).map((c) => c.key), ["a"]);
+  assert.deepEqual(R.filtrar(L, { universidad: "catolica" }).map((c) => c.key), ["b"]);
+  assert.deepEqual(R.filtrar(L, { universidad: "ucb", colegio: "bosco" }).map((c) => c.key), ["b"]);
+  assert.equal(R.filtrar(L, { universidad: "uagrm", colegio: "bosco" }).length, 0);
+  assert.deepEqual(R.filtrar(L, { texto: "uagrm" }).map((c) => c.key), ["a"]);
+  assert.deepEqual(R.distintos(L.concat([{ colegio: "colegio la salle" }]), "colegio"), ["Colegio La Salle", "Don Bosco"]);
 });
 test("orden: más reciente por defecto; por calificación, experiencia o nombre", () => {
   assert.deepEqual(R.filtrar(L, {}).map((c) => c.key), ["b", "a", "c"]);
