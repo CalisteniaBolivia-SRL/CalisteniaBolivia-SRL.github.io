@@ -201,13 +201,20 @@
                 if (auto && conApi.length && !toca(p)) acc.appendChild(el("p", { class: "lg-muted", text: "Sale sola el " + fh(p.fecha_publicacion) + " en " + conApi.map(function (r) { return red(r); }).join(", ") + "." }));
                 if (p.publicacion_error) acc.appendChild(el("p", { class: "lg-msg is-bad", text: "El publicador falló: " + p.publicacion_error }));
                 if (p.redes.indexOf("whatsapp") >= 0) acc.appendChild(el("p", { class: "lg-muted", text: "Estados de WhatsApp: se sube a mano desde el celular con «Descargar para Estado»." }));
-                if (!auto || toca(p)) {
-                    acc.appendChild(el("p", { class: "lg-muted", text: (toca(p) ? "Ya es la hora. " : "Cuando llegue la hora: ") + "descargá la pieza, copiá el texto, publicala y pegá el enlace de cada red." }));
-                    conApi.forEach(function (r) { acc.appendChild(el("label", {}, [red(r), el("input", { type: "url", placeholder: "https://…", "data-red": r })])); });
-                    acc.appendChild(el("button", { type: "button", class: "lg-primario", text: "Marcar como publicada", onclick: function (e) {
+                /* Con el publicador conectado sale sola (pasa cada 5 minutos): no se pide nada. El formulario a mano queda
+                   a la vista solo si no hay publicador o si falló; si no, plegado por si alguien ya la subió. */
+                var saleSola = auto && conApi.length && !p.publicacion_error;
+                if (saleSola && toca(p)) acc.appendChild(el("p", { class: "lg-msg is-ok", text: "Ya es la hora: está saliendo sola en " + conApi.map(function (r) { return red(r); }).join(", ") + ". El publicador pasa cada 5 minutos; no hace falta hacer nada." }));
+                if (!auto && conApi.length) acc.appendChild(el("p", { class: "lg-msg is-warn", text: "No sale sola porque en este país todavía no está conectado el publicador automático. Se conecta una sola vez en Configuración → Publicador automático → «Conectar para publicar». Mientras tanto se publica a mano." }));
+                if (conApi.length) {
+                    var mano = el("div", { class: "cp-caja-mano" });
+                    if (!saleSola) mano.appendChild(el("p", { class: "lg-muted", text: (toca(p) ? "Ya es la hora. " : "Cuando llegue la hora: ") + "descargá la pieza, copiá el texto y publicala. Si querés, pegá acá el enlace de la publicación ya subida para que quede guardado (no es obligatorio)." }));
+                    conApi.forEach(function (r) { mano.appendChild(el("label", {}, ["Enlace de la publicación ya subida en " + red(r) + " (opcional)", el("input", { type: "url", placeholder: "https://…", "data-red": r })])); });
+                    mano.appendChild(el("button", { type: "button", class: "lg-primario", text: "Marcar como publicada", onclick: function (e) {
                         var links = {}; Array.prototype.forEach.call(acc.querySelectorAll("input[data-red]"), function (i) { if (i.value.trim()) links[i.getAttribute("data-red")] = i.value.trim(); });
                         hacer({ accion: "publicado", id: p.id, links: links }, e.currentTarget, "Marcada como publicada.");
                     } }));
+                    acc.appendChild(saleSola ? el("details", {}, [el("summary", { text: "Ya la publiqué a mano" }), mano]) : mano);
                 }
                 if (aprueba) { acc.appendChild(el("div", { class: "cp-acc" }, [el("button", { type: "button", class: "lg-btn", text: "Devolver a revisión", onclick: function (e) { hacer({ accion: "desaprobar", id: p.id }, e.currentTarget, "Volvió a revisión."); } })])); acc.appendChild(reprogramar()); }
             } else if (p.estado === "publicado") {
