@@ -1,5 +1,12 @@
 [
   {
+    "fecha": "2026-12-06T05:41:00.763Z",
+    "version": "2.0.72",
+    "rama": "prueba-apk",
+    "commit": "5c177db",
+    "mensaje": "Vista previa: servidor simulado para ruleta y entrenamiento personalizado"
+  },
+  {
     "fecha": "2026-12-06T05:22:40.742Z",
     "version": "2.0.72",
     "rama": "prueba-apk",

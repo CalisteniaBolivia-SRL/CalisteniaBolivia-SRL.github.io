@@ -1,10 +1,15 @@
 {
-  "fecha": "2026-12-06T05:22:40.742Z",
+  "fecha": "2026-12-06T05:41:00.763Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "dd3abbf",
-  "mensaje": "Vista previa: nueva prueba de publicación automática",
+  "commit": "5c177db",
+  "demo": true,
+  "mensaje": "Vista previa: servidor simulado para ruleta y entrenamiento personalizado",
   "cambios": [
+    {
+      "fecha": "2026-12-06T05:34:30Z",
+      "texto": "Vista previa: servidor simulado para ruleta y entrenamiento personalizado"
+    },
     {
       "fecha": "2026-12-06T05:20:32Z",
       "texto": "Vista previa: nueva prueba de publicación automática"
@@ -60,11 +65,7 @@
     {
       "fecha": "2026-11-20T04:20:20Z",
       "texto": "Docs ruleta: implementación en servidor/ERP y pasos de despliegue"
-    },
-    {
-      "fecha": "2026-11-20T04:20:20Z",
-      "texto": "Ruleta: giros por meses de paquete, tipos de premio y Mis premios"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · dd3abbf"
+  "resumen": "2.0.72 · prueba-apk · 5c177db"
 }
