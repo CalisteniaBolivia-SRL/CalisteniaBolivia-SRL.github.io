@@ -85,3 +85,4 @@
 .rs-subtabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; } .rs-subtabs .is-on { border-color: #F2F2F2; color: #fff; }
 .rs-pieza { border-left: 2px solid #5B9BE0; padding-left: 8px; }
 .rs-fila label[hidden] { display: none; }
+.rs-meta { display: flex; flex-direction: column; gap: 8px; border-left: 2px solid #2B2E33; padding-left: 12px; } .rs-meta[hidden] { display: none; }

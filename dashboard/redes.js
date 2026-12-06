@@ -388,23 +388,63 @@
     /* Publicador automático (solo Admin): la clave se guarda en el servidor y no se vuelve a mostrar. */
     function seccionPublicador() {
         var PN = PAISES[estado.pais], D = cal && cal.datos(), pub = D && D.publicador;
-        var est = el("p", { class: "lg-muted", text: !D ? (cal && cal.error() ? cal.error() : "Cargando…") : pub ? "Conectado con " + (pub.proveedor === "ayrshare" ? "Ayrshare" : "webhook") + (pub.desde ? " desde el " + String(pub.desde).slice(0, 10) : "") + (pub.por ? " (" + pub.por + ")" : "") + (pub.proveedor === "ayrshare" ? ". Redes vinculadas: " + ((pub.redes || []).map(function (r) { return cal.redNombre(r); }).join(", ") || "ninguna todavía") + "." : ".") : "Sin conectar: las piezas aprobadas quedan como «Toca publicar» y se suben a mano." });
+        var NOMBRE = { meta: "Meta directo", ayrshare: "Ayrshare", webhook: "webhook" };
+        var redesDe = function (l) { return (l || []).map(function (r) { return cal.redNombre(r); }).join(", "); };
+        var est = el("p", { class: "lg-muted", text: !D ? (cal && cal.error() ? cal.error() : "Cargando…") : pub ? "Conectado con " + (NOMBRE[pub.proveedor] || pub.proveedor) + (pub.desde ? " desde el " + String(pub.desde).slice(0, 10) : "") + (pub.por ? " (" + pub.por + ")" : "") +
+            (pub.proveedor === "meta" ? ". Publica en: " + Object.keys(pub.cuentas || {}).map(function (r) { return cal.redNombre(r) + " " + pub.cuentas[r].nombre; }).join(" · ") + "." : pub.proveedor === "ayrshare" ? ". Redes vinculadas: " + (redesDe(pub.redes) || "ninguna todavía") + "." : ".")
+            : "Sin publicador: las piezas aprobadas avisan «Toca publicar» a su hora y se suben a mano." });
         if (!D && cal && !cal.error()) cal.cargar().then(function () { if (estado.pestana === "config") pintar(); });
-        var prov = el("select", {}, [el("option", { value: "ayrshare", text: "Ayrshare (Instagram, Facebook, TikTok y YouTube Shorts)" }), el("option", { value: "webhook", text: "Webhook propio (n8n o Make)" })]);
+        var prov = el("select", {}, [el("option", { value: "meta", text: "Meta directo (Instagram y Facebook, sin costo)" }), el("option", { value: "ayrshare", text: "Ayrshare (Instagram, Facebook, TikTok y YouTube Shorts)" }), el("option", { value: "webhook", text: "Webhook propio (n8n o Make)" })]);
+        if (pub && NOMBRE[pub.proveedor]) prov.value = pub.proveedor;
         var clave = el("input", { type: "password", autocomplete: "off", maxlength: 300, placeholder: "API Key de Ayrshare de " + PN });
         var perfil = el("input", { type: "password", autocomplete: "off", maxlength: 300, placeholder: "Profile Key (solo si usás un perfil por país)" });
         var url = el("input", { type: "url", maxlength: 400, placeholder: "https://… dirección del webhook" });
-        var fUrl = el("label", { hidden: true }, ["Dirección del webhook", url]), fPerfil = el("label", {}, ["Perfil de " + PN + " (opcional)", perfil]);
-        prov.onchange = function () { var w = prov.value === "webhook"; fUrl.hidden = !w; fPerfil.hidden = w; clave.placeholder = w ? "Clave que espera el webhook (opcional)" : "API Key de Ayrshare de " + PN; };
+        var fClave = el("label", {}, ["Clave", clave]), fUrl = el("label", {}, ["Dirección del webhook", url]), fPerfil = el("label", {}, ["Perfil de " + PN + " (opcional)", perfil]);
+        /* Meta directo: se conecta con Facebook (con el permiso de publicar) y se elige qué cuenta publica. */
+        var selIG = el("select", {}), selFB = el("select", {}), resMeta = el("p", { class: "lg-muted", "aria-live": "polite" });
+        var llenar = function (sel, red, cuentas) {
+            sel.innerHTML = ""; var aptas = cuentas.filter(function (x) { return x.red === red && x.publica; }), hay = cuentas.filter(function (x) { return x.red === red; }).length;
+            sel.appendChild(el("option", { value: "no", text: aptas.length ? "No publicar en " + cal.redNombre(red) : hay ? "Falta el permiso de publicar" : "Sin cuenta conectada" }));
+            aptas.forEach(function (x) { sel.appendChild(el("option", { value: x.id, text: x.nombre })); });
+            var ya = pub && pub.proveedor === "meta" && pub.cuentas && pub.cuentas[red];
+            sel.value = ya && aptas.some(function (x) { return x.id === ya.id; }) ? ya.id : aptas.length === 1 ? aptas[0].id : "no";
+        };
+        var cargarCuentas = function () {
+            resMeta.textContent = "Buscando las cuentas de " + PN + "…";
+            cal.api({ accion: "publicador_cuentas" }).then(function (r) {
+                var c = r.cuentas || []; llenar(selIG, "instagram", c); llenar(selFB, "facebook", c);
+                var aptas = c.filter(function (x) { return x.publica; }).length;
+                resMeta.textContent = !c.length ? "Todavía no hay cuentas de " + PN + " conectadas. Tocá «Conectar para publicar»." : !aptas ? "Las cuentas de " + PN + " están conectadas para responder, pero falta el permiso de publicar. Tocá «Conectar para publicar» y aceptá todo." : "Elegí qué cuenta publica en cada red y tocá «Guardar y probar».";
+            }, function (e) { resMeta.textContent = e.message; });
+        };
+        var btnMeta = el("button", { type: "button", class: "rs-ig" }, ["Conectar para publicar"]);
+        btnMeta.onclick = function () {
+            btnMeta.disabled = true; resMeta.textContent = "Abriendo Facebook…";
+            var u = window.firebase && firebase.auth().currentUser;
+            (u ? u.getIdToken() : Promise.reject(new Error("Tu sesión venció: salí y volvé a entrar con tu usuario del ERP."))).then(function (t) {
+                return fetch(PUENTE_IG, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ pais: estado.pais, publicar: true }) });
+            }).then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.url) throw new Error(j.error || "No se pudo abrir la conexión (" + r.status + ")."); return j.url; }); })
+                .then(function (u2) { location.href = u2; })
+                .catch(function (e) { resMeta.textContent = textoError(e); btnMeta.disabled = false; });
+        };
+        var cajaMeta = el("div", { class: "rs-meta" }, [
+            el("p", { class: "lg-muted", text: "1. Tocá el botón y entrá con el usuario de Facebook que administra la página y el Instagram de " + PN + ". Aceptá todos los permisos (incluye «crear contenido»). 2. Elegí la cuenta de cada red. TikTok y el Estado de WhatsApp siguen a mano." }),
+            el("div", { class: "rs-acc" }, [btnMeta]),
+            el("div", { class: "rs-fila" }, [el("label", {}, ["Instagram de " + PN, selIG]), el("label", {}, ["Página de Facebook de " + PN, selFB])]),
+            resMeta]);
+        var ver = function () { var v = prov.value; cajaMeta.hidden = v !== "meta"; fClave.hidden = v === "meta"; fUrl.hidden = v !== "webhook"; fPerfil.hidden = v !== "ayrshare"; clave.placeholder = v === "webhook" ? "Clave que espera el webhook (opcional)" : "API Key de Ayrshare de " + PN; };
+        prov.onchange = ver; ver();
+        if (D && !D.sin_servidor) cargarCuentas();
         var llamar = function (cuerpo, btn, ok) { btn.disabled = true; cal.api(cuerpo).then(function (r) { avisar(ok(r)); clave.value = ""; perfil.value = ""; return cal.cargar(); }, function (e) { avisar(e.message, "bad"); }).then(function () { btn.disabled = false; if (estado.pestana === "config") pintar(); }); };
-        var redesTxt = function (r) { return (r.redes || []).length ? " Redes vinculadas: " + r.redes.map(function (x) { return cal.redNombre(x); }).join(", ") + "." : " Todavía no hay redes vinculadas en Ayrshare: vinculalas en su panel (Social Accounts)."; };
+        var redesTxt = function (r) { return r.proveedor === "meta" ? " Publica en: " + redesDe(r.redes) + "." : r.proveedor !== "ayrshare" ? "" : (r.redes || []).length ? " Redes vinculadas: " + redesDe(r.redes) + "." : " Todavía no hay redes vinculadas en Ayrshare: vinculalas en su panel (Social Accounts)."; };
         return el("section", { class: "rs-form" }, [el("h3", { class: "lg-h3", text: "Publicador automático · " + PN }),
-            el("p", { class: "lg-muted", text: "Con el publicador conectado, cada pieza aprobada en el Calendario sale sola a su hora y queda con el enlace de la publicación. Cada país usa su propia cuenta (o su propio perfil), así nunca se publica lo de un país en las redes del otro. Estados de WhatsApp no se puede automatizar: siempre se sube a mano." }),
+            el("p", { class: "lg-muted", text: "Con el publicador conectado, cada pieza aprobada en el Calendario sale sola a su hora y queda con el enlace de la publicación. Cada país usa sus propias cuentas, así nunca se publica lo de un país en las redes del otro. Estados de WhatsApp no se puede automatizar: siempre se sube a mano." }),
             est,
-            el("div", { class: "rs-fila" }, [el("label", {}, ["Servicio", prov]), el("label", {}, ["Clave", clave]), fPerfil, fUrl]),
+            el("div", { class: "rs-fila" }, [el("label", {}, ["Servicio", prov]), fClave, fPerfil, fUrl]),
+            cajaMeta,
             el("div", { class: "rs-acc" }, [
-                el("button", { type: "button", class: "lg-primario", onclick: function (e) { llamar({ accion: "publicador_guardar", proveedor: prov.value, clave: clave.value.trim(), perfil: perfil.value.trim(), url: url.value.trim() }, e.currentTarget, function (r) { return "Publicador de " + PN + " conectado." + (r.proveedor === "ayrshare" ? redesTxt(r) : ""); }); } }, ["Guardar y probar"]),
-                pub ? el("button", { type: "button", class: "lg-btn", onclick: function (e) { llamar({ accion: "publicador_probar" }, e.currentTarget, function (r) { return "La conexión responde." + (r.proveedor === "ayrshare" ? redesTxt(r) : ""); }); } }, ["Probar la conexión"]) : null,
+                el("button", { type: "button", class: "lg-primario", onclick: function (e) { llamar(prov.value === "meta" ? { accion: "publicador_guardar", proveedor: "meta", cuentas: { instagram: selIG.value, facebook: selFB.value } } : { accion: "publicador_guardar", proveedor: prov.value, clave: clave.value.trim(), perfil: perfil.value.trim(), url: url.value.trim() }, e.currentTarget, function (r) { return "Publicador de " + PN + " conectado." + redesTxt(r); }); } }, ["Guardar y probar"]),
+                pub ? el("button", { type: "button", class: "lg-btn", onclick: function (e) { llamar({ accion: "publicador_probar" }, e.currentTarget, function (r) { return "La conexión responde." + redesTxt(r); }); } }, ["Probar la conexión"]) : null,
                 pub ? el("button", { type: "button", class: "lg-btn", onclick: function (e) { if (window.confirm("¿Desconectar el publicador de " + PN + "? Las piezas aprobadas pasarán a publicarse a mano.")) llamar({ accion: "publicador_quitar" }, e.currentTarget, function () { return "Publicador desconectado."; }); } }, ["Desconectar"]) : null
             ])]);
     }
