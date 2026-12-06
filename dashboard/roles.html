@@ -12,7 +12,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=15"></script>
-<script src="modulos.js?v=39"></script>
+<script src="modulos.js?v=40"></script>
 <script>
 (function () {
     var s = null;
@@ -103,9 +103,9 @@
   /* Matriz de permisos de Dirección: privilegio mínimo. Punto de partida por tipo de rol; se ajusta y se guarda. */
   var PLANTILLAS = [
     { id: "direccion", nombre: "Dirección General (todo)", todo: true },
-    { id: "supervisor", nombre: "Supervisor", mods: ["ref_ventas", "meta", "atc", "sugerencias", "entrenando", "supervision", "ruta", "plan_clases", "mantenimiento", "automatizaciones", "carrera", "m_asis_hoy", "m_asis_30", "m_retencion", "m_caja", "m_camaras"] },
-    { id: "atc", nombre: "ATC / Ventas", mods: ["ref_ventas", "escuela_ventas", "atc", "sugerencias", "entrenando", "mantenimiento"] },
-    { id: "coach", nombre: "Coach", mods: ["entrenando", "mantenimiento"] }
+    { id: "supervisor", nombre: "Supervisor", mods: ["ref_ventas", "meta", "atc", "sugerencias", "entrenando", "records", "supervision", "ruta", "plan_clases", "mantenimiento", "automatizaciones", "carrera", "m_asis_hoy", "m_asis_30", "m_retencion", "m_caja", "m_camaras"] },
+    { id: "atc", nombre: "ATC / Ventas", mods: ["ref_ventas", "escuela_ventas", "atc", "sugerencias", "entrenando", "records", "mantenimiento"] },
+    { id: "coach", nombre: "Coach", mods: ["entrenando", "records", "mantenimiento"] }
   ];
   function tarjeta(key, nombre, d) {
     var cfg = d.cfg[key], gente = d.gente[key] || [];

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Muro de récords · Calistenia Company</title>
+<link rel="icon" href="../images/132458707.png">
+<link rel="stylesheet" href="tablero-base.css?v=1">
+<link rel="stylesheet" href="operaciones.css?v=7">
+<script src="pais.js?v=24"></script>
+<script src="cm-mcp.js?v=3"></script>
+<script>
+/* Pantalla para la tele de cada sucursal. Siempre con el usuario del ERP (ATC de la sucursal, supervisor, Jefa de ATC, Administración o Dirección). */
+(function () {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+    if (!s || !(s.vence > Date.now()) || !Array.isArray(s.tableros)) { location.replace("./"); return; }
+    var py = /[?&]pais=paraguay\b/.test(location.search);
+    var t = s.tableros.concat(py ? (s.tableros_py || []) : []);
+    if (!["supervision", "direccion", "administracion", "jefe_atc", "atc", "muro"].some(function (x) { return t.indexOf(x) >= 0; })) { location.replace("./?sin=atc"); return; }
+    window.CM_USUARIO = s;
+    if (!py && window.CM && !window.CM.conSesion()) window.CM.iniciarSesion(location.pathname.split("/").pop() + location.search);
+})();
+</script>
+<style>
+  .rc-sucs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  .rc-suc { font: inherit; font-size: 17px; font-weight: 700; color: #FFFFFF; background: #101113; border: 1px solid #25272B; padding: 22px 14px; cursor: pointer; text-align: left; }
+  .rc-suc:hover, .rc-suc:focus-visible { border-color: #E30613; outline: none; }
+  /* --- la tele --- */
+  body.rc-tele { background: #000000; overflow: hidden; }
+  body.rc-tele .cm-barra, body.rc-tele .op-top, body.rc-tele #op-estado:empty { display: none; }
+  body.rc-tele main.op { max-width: none; padding: 0; }
+  .rc-muro { height: 100vh; display: flex; flex-direction: column; padding: 3vh 3vw; box-sizing: border-box; color: #FFFFFF; }
+  .rc-cab { display: flex; align-items: flex-end; justify-content: space-between; gap: 2vw; border-bottom: 4px solid #E30613; padding-bottom: 1.6vh; }
+  .rc-cab small { display: block; font-size: 1.9vh; letter-spacing: .18em; text-transform: uppercase; color: #A4A8AF; }
+  .rc-cab h1 { margin: 0; font-size: 6vh; line-height: 1; letter-spacing: .03em; text-transform: uppercase; }
+  .rc-cab h1 span { color: #E30613; }
+  .rc-sede { font-size: 3.4vh; font-weight: 700; text-transform: uppercase; text-align: right; }
+  .rc-tit { margin: 2.4vh 0 1.8vh; font-size: 3.6vh; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+  .rc-tit small { font-size: 2.1vh; color: #A4A8AF; font-weight: 400; text-transform: none; letter-spacing: 0; margin-left: 1vw; }
+  .rc-cuerpo { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.15fr 1fr; gap: 3vw; }
+  .rc-podio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4vw; align-items: start; }
+  .rc-top { background: #101113; border: 1px solid #25272B; display: flex; flex-direction: column; min-height: 0; }
+  .rc-top.is-1 { border-color: #E30613; }
+  .rc-top .rc-foto { aspect-ratio: 1 / 1; background: #17181B; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 7vh; font-weight: 700; color: #3A3E44; }
+  .rc-top .rc-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .rc-top .rc-dat { padding: 1.4vh 1vw 1.8vh; }
+  .rc-puesto { font-size: 2vh; font-weight: 700; letter-spacing: .12em; color: #A4A8AF; } .rc-top.is-1 .rc-puesto { color: #E30613; }
+  .rc-nom { font-size: 2.7vh; font-weight: 700; line-height: 1.15; margin: .4vh 0; overflow-wrap: anywhere; }
+  .rc-num { font-size: 4.6vh; font-weight: 700; line-height: 1; } .rc-num small { font-size: 1.9vh; font-weight: 400; color: #A4A8AF; margin-left: .5vw; }
+  .rc-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .9vh; justify-content: flex-start; }
+  .rc-lista li { display: grid; grid-template-columns: 4.2vw 1fr auto; align-items: center; gap: 1vw; background: #101113; border: 1px solid #25272B; padding: 1.3vh 1.2vw; font-size: 2.7vh; }
+  .rc-lista li i { font-style: normal; font-weight: 700; color: #A4A8AF; } .rc-lista li b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rc-lista li span { font-weight: 700; }
+  .rc-pie { display: flex; justify-content: space-between; gap: 2vw; padding-top: 1.4vh; font-size: 1.8vh; color: #8D9299; }
+  .rc-puntos { display: flex; gap: .6vw; align-items: center; } .rc-puntos i { width: 2.4vw; height: .7vh; background: #25272B; display: block; } .rc-puntos i.is-on { background: #E30613; }
+  .rc-vacio { font-size: 3vh; color: #A4A8AF; align-self: center; grid-column: 1 / -1; text-align: center; }
+  .rc-salir { position: fixed; right: 1vw; bottom: 1vh; opacity: 0; font: inherit; font-size: 12px; background: #101113; color: #FFFFFF; border: 1px solid #3A3E44; padding: 6px 10px; cursor: pointer; }
+  .rc-muro:hover ~ .rc-salir, .rc-salir:hover, .rc-salir:focus-visible { opacity: 1; }
+  @media (max-width: 800px), (orientation: portrait) { body.rc-tele { overflow: auto; } .rc-muro { height: auto; min-height: 100vh; } .rc-cuerpo { grid-template-columns: 1fr; } .rc-cab h1 { font-size: 4vh; } .rc-lista li { grid-template-columns: 40px 1fr auto; } .rc-puntos i { width: 24px; } }
+</style>
+<link rel="stylesheet" href="sobrio.css?v=9">
+</head>
+<body>
+<div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#records">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>
+<main class="op" lang="es">
+  <header class="op-top">
+    <div>
+      <span class="op-eyebrow" id="rc-eyebrow">Calistenia Company · Bolivia · Pantalla de sucursal</span>
+      <h1 class="op-titulo">Muro de récords</h1>
+      <p class="op-muted">Elegí la sucursal y dejá esta página abierta en la tele, en pantalla completa (F11). Gira sola entre los tableros y se actualiza cada 30 minutos.</p>
+    </div>
+  </header>
+  <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
+  <div id="rc-vista"></div>
+</main>
+<script src="records.js?v=1"></script>
+</body>
+</html>

@@ -217,3 +217,9 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 - Hecho: renovaciones sin aprobación manual. La pantalla de Automatizaciones manda sola la cola cuando el envío automático está encendido en Redes. En `functions/auto.js` quedó el envío desde el servidor (07:30, sin que nadie abra nada): FALTA DESPLEGAR las funciones (necesita acceso de Google al proyecto).
 - Falta confirmar: que ManyChat tenga la clave y un mensaje aprobado cargados en Redes para cada país, y el envío automático encendido.
 - Hecho: cabecera con MRR en USD (aprox.: membresías cobradas en 30 días; un plan de varios meses cuenta entero el mes que se cobra) en lugar del ticket promedio; proyección corregida por calendario (peso de cada día de la semana). Falta: MRR exacto prorrateando planes de varios meses.
+
+## Muro de récords · pantalla de cada sucursal (dic 2026)
+- Hecho (06/12): `records.html?sede=<key>` para la tele de la sucursal: los más constantes del mes, campeones del mes pasado y del año, con foto (frecuencia_asistencia por sucursal). Bolivia. Paraguay muestra el aviso: el ERP no registra entradas.
+- Falta decidir (Dirección): récords de marcas (dominadas, muscle ups, fondos, plancha…): cuáles ejercicios, categorías (hombres/mujeres, niveles) y quién los carga (entrenadores). El sistema no guarda marcas: hay que crear la carga y publicar reglas de Firestore.
+- Falta decidir: si los alumnos deben autorizar aparecer con nombre y foto en la pantalla.
+- Falta probar en una tele real con el usuario de una ATC (permiso del módulo de asistencia en el ERP).
