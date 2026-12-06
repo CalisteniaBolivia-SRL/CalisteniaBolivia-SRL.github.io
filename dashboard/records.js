@@ -1,0 +1,97 @@
+/* =====================================================================================================
+   Muro de récords · pantalla para la tele de cada sucursal (records.html?sede=<key>).
+   Hoy muestra los récords de CONSTANCIA, que salen solos del sistema (frecuencia_asistencia por sucursal):
+   los más constantes del mes, los campeones del mes pasado y los más constantes del año, con foto.
+   Los récords de marcas (dominadas, muscle ups…) no existen en el sistema: se suman cuando se defina cuáles
+   son y quién los carga (ver PENDIENTES).
+   - Bolivia: MCP de Calistenia Bolivia. Paraguay: el ERP todavía no registra las entradas → aviso.
+   ===================================================================================================== */
+(function () {
+    "use strict";
+    var PY = window.CM_PAIS === "paraguay", $ = function (id) { return document.getElementById(id); };
+    var FOTO = "https://calistenia.servisofts.com/images/usuario/", GIRO = 20000, REFRESCO = 30 * 60000;
+    var MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+    function el(tag, attrs, hijos) {
+        var e = document.createElement(tag);
+        Object.keys(attrs || {}).forEach(function (k) { var v = attrs[k]; if (k === "text") e.textContent = v; else if (k === "class") e.className = v; else if (k.indexOf("on") === 0 && typeof v === "function") e.addEventListener(k.slice(2), v); else if (v != null && v !== false) e.setAttribute(k, v); });
+        (hijos || []).forEach(function (h) { if (h != null && h !== false) e.appendChild(typeof h === "string" ? document.createTextNode(h) : h); });
+        return e;
+    }
+    function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); }
+    function parse(r) { if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } } r = r || {}; if (r.error) throw new Error(typeof r.error === "string" ? r.error : r.error.message || "Error del sistema"); return r; }
+    function hoyBO() { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/La_Paz", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()).slice(0, 10); }
+    function finMes(m) { return m + "-" + String(new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate()).padStart(2, "0"); }
+    function mesAnt(m) { var y = +m.slice(0, 4), mm = +m.slice(5, 7) - 1; if (mm < 1) { mm = 12; y--; } return y + "-" + String(mm).padStart(2, "0"); }
+    function nombre(n) { return String(n || "").toLowerCase().replace(/(^|\s)\S/g, function (x) { return x.toUpperCase(); }).trim(); }
+    var sede = (/[?&]sede=([A-Za-z0-9_-]{1,64})/.exec(location.search) || [])[1] || null, vista = $("rc-vista");
+
+    if (PY) $("rc-eyebrow").textContent = "Calistenia Company · Paraguay · Pantalla de sucursal";
+    var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
+    $("cm-salir").onclick = function () { if (window.CM) CM.cerrarSesion(); try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
+
+    if (PY) { vista.appendChild(el("p", { class: "op-vacio", text: "Paraguay: el sistema todavía no registra las entradas de los alumnos (molinete o registro manual). Cuando el ERP las tenga, el muro de récords aparece acá igual que en Bolivia." })); return; }
+
+    function sucursales() {
+        return CM.llamar("listar_sucursales", {}).then(parse).then(function (r) {
+            return ((r.result || r.filas) || []).filter(function (s) { return !s.tipo_tienda && s.estado_app !== 0 && !/oficina/i.test(s.descripcion || ""); })
+                .map(function (s) { return { key: s.key, nombre: String(s.descripcion || "").trim() }; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
+        });
+    }
+    function elegir() {
+        msg("Leyendo las sucursales…");
+        sucursales().then(function (l) {
+            msg("");
+            if (!l.length) { vista.appendChild(el("p", { class: "op-vacio", text: "Tu usuario no tiene sucursales para mostrar." })); return; }
+            vista.appendChild(el("div", { class: "rc-sucs" }, l.map(function (s) { return el("button", { type: "button", class: "rc-suc", text: s.nombre, onclick: function () { location.search = "?sede=" + encodeURIComponent(s.key); } }); })));
+        }, function (e) { msg("No se pudieron leer las sucursales: " + e.message, "bad"); });
+    }
+
+    function top(desde, hasta) {
+        return CM.llamar("frecuencia_asistencia", { desde: desde, hasta: hasta, key_sucursal: sede, top: 10 }).then(parse)
+            .then(function (r) { return (r.mas_constantes || []).map(function (x) { return { key: x.key_usuario, nombre: nombre(x.cliente), n: Number(x.dias_que_vino) || 0 }; }).filter(function (x) { return x.n > 0; }); }, function () { return null; });
+    }
+    function tableros() {
+        var h = hoyBO(), m = h.slice(0, 7), ma = mesAnt(m);
+        return Promise.all([top(m + "-01", h), top(ma + "-01", finMes(ma)), top(h.slice(0, 4) + "-01-01", h)]).then(function (a) {
+            return [
+                { t: "Los más constantes de " + MES[+m.slice(5) - 1], sub: "días entrenados en lo que va del mes", l: a[0] },
+                { t: "Campeones de " + MES[+ma.slice(5) - 1], sub: "los que más vinieron el mes pasado", l: a[1] },
+                { t: "Los más constantes de " + h.slice(0, 4), sub: "días entrenados en el año", l: a[2] }
+            ].filter(function (x) { return x.l && x.l.length; });
+        });
+    }
+    function foto(a) {
+        var c = el("div", { class: "rc-foto" }), img = el("img", { src: FOTO + encodeURIComponent(a.key), alt: "" });
+        img.onerror = function () { img.remove(); c.textContent = a.nombre.slice(0, 1); };
+        c.appendChild(img); return c;
+    }
+    function pintar(nombreSede, tabs, i, leido) {
+        var t = tabs[i], caja = el("div", { class: "rc-muro" });
+        caja.appendChild(el("div", { class: "rc-cab" }, [el("div", {}, [el("small", { text: "Calistenia Company" }), el("h1", {}, ["Muro de ", el("span", { text: "récords" })])]), el("div", { class: "rc-sede", text: nombreSede })]));
+        if (!t) { caja.appendChild(el("div", { class: "rc-cuerpo" }, [el("p", { class: "rc-vacio", text: "Todavía no hay entradas registradas en esta sucursal." })])); }
+        else {
+            caja.appendChild(el("h2", { class: "rc-tit" }, [t.t, el("small", { text: t.sub })]));
+            var orden = [t.l[1], t.l[0], t.l[2]], puesto = [2, 1, 3];
+            caja.appendChild(el("div", { class: "rc-cuerpo" }, [
+                el("div", { class: "rc-podio" }, orden.map(function (a, j) { return a ? el("div", { class: "rc-top is-" + puesto[j] }, [foto(a), el("div", { class: "rc-dat" }, [el("div", { class: "rc-puesto", text: puesto[j] + ".º puesto" }), el("div", { class: "rc-nom", text: a.nombre }), el("div", { class: "rc-num" }, [String(a.n), el("small", { text: a.n === 1 ? "día" : "días" })])])]) : el("div"); })),
+                el("ol", { class: "rc-lista" }, t.l.slice(3, 10).map(function (a, j) { return el("li", {}, [el("i", { text: (j + 4) + "." }), el("b", { text: a.nombre }), el("span", { text: a.n + " días" })]); }))]));
+        }
+        caja.appendChild(el("div", { class: "rc-pie" }, [el("span", { text: "¿Querés estar acá? Vení a entrenar: cada día cuenta. Actualizado " + leido }), el("div", { class: "rc-puntos" }, tabs.map(function (_, j) { return el("i", { class: j === i ? "is-on" : "" }); }))]));
+        vista.textContent = ""; vista.appendChild(caja);
+        vista.appendChild(el("button", { type: "button", class: "rc-salir", text: "Cambiar de sucursal", onclick: function () { location.search = ""; } }));
+    }
+    function tele() {
+        document.body.classList.add("rc-tele");
+        var giro = null, nombreSede = "";
+        function cargar() {
+            return Promise.all([nombreSede ? Promise.resolve(null) : sucursales().catch(function () { return []; }), tableros()]).then(function (a) {
+                if (a[0]) { var s = a[0].filter(function (x) { return x.key === sede; })[0]; nombreSede = s ? s.nombre : ""; }
+                var tabs = a[1], i = 0, leido = new Intl.DateTimeFormat("es-BO", { timeZone: "America/La_Paz", hour: "2-digit", minute: "2-digit" }).format(new Date());
+                msg(""); clearInterval(giro); pintar(nombreSede, tabs, 0, leido);
+                if (tabs.length > 1) giro = setInterval(function () { i = (i + 1) % tabs.length; pintar(nombreSede, tabs, i, leido); }, GIRO);
+            }, function (e) { msg("No se pudo leer: " + e.message + ". Se reintenta solo.", "bad"); });
+        }
+        msg("Armando el muro…"); cargar(); setInterval(cargar, REFRESCO);
+    }
+    if (sede) tele(); else elegir();
+})();
