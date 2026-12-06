@@ -52,15 +52,32 @@
     /* Récords de alumnos: el entrenador carga la marca desde el celular y sale en el Muro de récords de la sucursal. */
     function vistaRecords(v) {
         var R = window.RECORDS, sedes = R.SEDES[PY ? "paraguay" : "bolivia"], ult = M.ultRec || {};
-        var alumno = el("input", { type: "text", maxlength: 80, placeholder: "Nombre y apellido", autocomplete: "off" });
+        /* Alumno: se elige de la lista de la sucursal (la deja el Muro de récords al abrirse en la tele). Si no está, se escribe. */
+        var elegido = null, alumno = el("input", { type: "search", maxlength: 80, placeholder: "Escribí para buscar al alumno", autocomplete: "off" }), sug = el("div", { class: "me-sug" }), nota = el("small", { class: "op-muted" });
+        var lista = [], sedesBD = M.recSedes || [];
+        var deSede = function () { var d = sedesBD.filter(function (x) { return R.mismaSede(x.nombre, suc.value); })[0]; lista = d ? parse(d.json, []) : []; nota.textContent = !suc.value.trim() ? "Elegí primero la sucursal." : lista.length ? lista.length + " alumnos de " + d.nombre + ". Elegilo de la lista: así sale con su foto." : "Todavía no hay lista de alumnos de esta sucursal (aparece cuando el Muro de récords se abre en su tele). Escribí nombre y apellido."; };
+        var sugerir = function () {
+            sug.textContent = ""; var q = R.norm(alumno.value).split(" ").filter(Boolean);
+            if (elegido && elegido[1] !== alumno.value) elegido = null;
+            if (!q.length || elegido || !lista.length) return;
+            lista.filter(function (c) { var n = " " + R.norm(c[1]); return q.every(function (w) { return n.indexOf(" " + w) >= 0; }); }).slice(0, 8).forEach(function (c) {
+                sug.appendChild(el("button", { type: "button", class: "op-btn", text: c[1], onclick: function () { elegido = c; alumno.value = c[1]; sug.textContent = ""; nota.textContent = "Elegido: " + c[1] + "."; } }));
+            });
+        };
+        alumno.addEventListener("input", sugerir);
         var sexo = el("select", {}, [el("option", { value: "", text: "Elegí…" }), el("option", { value: "H", text: "Hombres" }), el("option", { value: "M", text: "Mujeres" })]);
         var ej = el("select", {}, R.EJERCICIOS.map(function (e) { return el("option", { value: e.id, text: e.nombre + (e.u === "seg" ? " (segundos)" : " (repeticiones)") }); }));
         var marca = el("input", { type: "number", inputmode: "numeric", min: "1", step: "1", placeholder: "Ej.: 15" });
         var suc = el("input", { type: "text", maxlength: 80, list: "me-sedes", value: ult.sucursal || (M.persona && M.persona.sucursal) || "", placeholder: "Sucursal" });
         if (ult.ejercicio) ej.value = ult.ejercicio;
+        suc.addEventListener("change", function () { elegido = null; deSede(); sugerir(); }); suc.addEventListener("input", function () { deSede(); });
+        if (M.recSedes) deSede();
+        else col("rec_alumnos").get().then(function (q) { M.recSedes = sedesBD = q.docs.map(function (d) { return d.data(); }); var dl = $("me-sedes"); if (dl && sedesBD.length) { dl.textContent = ""; sedesBD.map(function (x) { return x.nombre; }).sort().forEach(function (n) { dl.appendChild(el("option", { value: n })); }); } deSede(); }, function () { M.recSedes = sedesBD = []; deSede(); });
         var b = el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar marca" });
         b.onclick = function () {
             var d = { uid: M.yo, por: (M.nombre || "").slice(0, 120), alumno: alumno.value.trim().replace(/\s+/g, " ").slice(0, 80), sexo: sexo.value, ejercicio: ej.value, marca: Number(marca.value), sucursal: suc.value.trim().slice(0, 80), fecha: hoy(), ts: ahora() };
+            if (elegido && elegido[1] === alumno.value) d.key = String(elegido[0]).slice(0, 64);
+            else if (lista.length && !confirm("«" + d.alumno + "» no está elegido de la lista: va a salir sin foto. ¿Guardar igual?")) return;
             var mal = R.revisar(d); if (mal) { msg(mal, "warn"); return; }
             if (!confirm(d.alumno + " · " + R.ejercicio(d.ejercicio).nombre + ": " + R.formato(d.marca, d.ejercicio) + " en " + d.sucursal + ". Va a salir en la pantalla de la sucursal. ¿Está bien?")) return;
             b.disabled = true;
@@ -68,23 +85,23 @@
                 function (e) { msg(errTxt(e), "bad"); b.disabled = false; });
         };
         v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Cargar una marca" }),
-            el("p", { class: "op-muted", text: "Vos viste la marca, vos la cargás. Sale en el Muro de récords de la sucursal con el nombre y la foto del alumno: escribí nombre y apellido como están en el sistema, así el muro encuentra su foto. Plancha, parada de manos y L-sit van en segundos (2 minutos = 120)." }),
+            el("p", { class: "op-muted", text: "Vos viste la marca, vos la cargás. Sale en el Muro de récords de la sucursal con el nombre y la foto del alumno: elegí la sucursal y después al alumno de la lista. Plancha, parada de manos y L-sit van en segundos (2 minutos = 120)." }),
             el("datalist", { id: "me-sedes" }, sedes.map(function (x) { return el("option", { value: x }); })),
-            el("div", { class: "me-form" }, [el("label", {}, ["Alumno", alumno]), el("label", {}, ["Categoría", sexo]), el("label", {}, ["Ejercicio", ej]), el("label", {}, ["Marca", marca]), el("label", {}, ["Sucursal", suc])]),
+            el("div", { class: "me-form" }, [el("label", {}, ["Sucursal", suc]), el("label", { style: "grid-column:1/-1" }, ["Alumno", alumno, sug, nota]), el("label", {}, ["Categoría", sexo]), el("label", {}, ["Ejercicio", ej]), el("label", {}, ["Marca", marca])]),
             el("div", { class: "op-acc" }, [b])]));
-        var lista = el("section", { class: "op-card" }, [el("h2", { text: "Mis últimas marcas cargadas" })]);
-        v.appendChild(lista);
+        var caja = el("section", { class: "op-card" }, [el("h2", { text: "Mis últimas marcas cargadas" })]);
+        v.appendChild(caja);
         var pintarLista = function () {
-            if (!M.recs.length) { lista.appendChild(el("p", { class: "op-vacio", text: "Todavía no cargaste ninguna." })); return; }
+            if (!M.recs.length) { caja.appendChild(el("p", { class: "op-vacio", text: "Todavía no cargaste ninguna." })); return; }
             M.recs.slice(0, 30).forEach(function (r) {
                 var e = R.ejercicio(r.ejercicio);
-                lista.appendChild(el("div", { class: "me-dia" }, [el("b", { text: String(r.fecha).slice(8, 10) + "/" + String(r.fecha).slice(5, 7) }), el("span", { text: r.alumno + " · " + (e ? e.nombre : r.ejercicio) + ": " + R.formato(r.marca, e) + " · " + r.sucursal }),
+                caja.appendChild(el("div", { class: "me-dia" }, [el("b", { text: String(r.fecha).slice(8, 10) + "/" + String(r.fecha).slice(5, 7) }), el("span", { text: r.alumno + " · " + (e ? e.nombre : r.ejercicio) + ": " + R.formato(r.marca, e) + " · " + r.sucursal }),
                     el("button", { type: "button", class: "op-btn", text: "Borrar", onclick: function () { if (!confirm("¿Borrar esta marca? Sale del muro.")) return; col("rec_marca").doc(r.id).delete().then(function () { M.recs = M.recs.filter(function (x) { return x.id !== r.id; }); msg("Marca borrada.", "ok"); pintar(); }, function (er) { msg(errTxt(er), "bad"); }); } })]));
             });
         };
         if (M.recs) pintarLista();
         else docs(col("rec_marca").where("uid", "==", M.yo)).then(function (l) { M.recs = l.sort(function (a, b) { return String(b.ts).localeCompare(String(a.ts)); }); pintarLista(); },
-            function (e) { M.recs = null; lista.appendChild(el("p", { class: "op-msg is-warn", text: e && e.code === "permission-denied" ? "Todavía no está habilitado guardar marcas en la base (falta publicar el permiso). Avisale a Dirección." : errTxt(e) })); });
+            function (e) { M.recs = null; caja.appendChild(el("p", { class: "op-msg is-warn", text: e && e.code === "permission-denied" ? "Todavía no está habilitado guardar marcas en la base (falta publicar el permiso). Avisale a Dirección." : errTxt(e) })); });
     }
 
     function tabs() {

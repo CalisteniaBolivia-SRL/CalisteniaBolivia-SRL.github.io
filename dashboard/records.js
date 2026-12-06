@@ -51,7 +51,16 @@
                 return r.siguiente_offset && (r.filas || []).length && acc.length < 3000 ? pag(r.siguiente_offset) : acc;
             });
         };
-        return pag(0).then(function (l) { CLI = { dia: hoyBO(), idx: R.indiceClientes(l) }; return CLI.idx; }).catch(function () { return CLI.idx; });
+        return pag(0).then(function (l) { CLI = { dia: hoyBO(), idx: R.indiceClientes(l), l: l }; return CLI.idx; }).catch(function () { return CLI.idx; });
+    }
+    /* La lista de alumnos de la sucursal queda en la base (rec_alumnos/<sucursal>) para que el entrenador elija al
+       alumno desde su celular (él no tiene acceso al sistema de clientes). Una vez por día, desde esta pantalla. */
+    function publicarAlumnos(nombreSede) {
+        if (PY || !CLI.l || !CLI.l.length || !nombreSede || CLI.publicado === CLI.dia) return;
+        if (!window.firebase || !firebase.apps.length || !firebase.auth().currentUser) return;
+        CLI.publicado = CLI.dia;
+        var vistos = {}, lista = CLI.l.filter(function (c) { if (!c.key || !c.nombre || vistos[c.key]) return false; vistos[c.key] = 1; return true; }).map(function (c) { return [c.key, nombre(c.nombre)]; }).sort(function (a, b) { return a[1].localeCompare(b[1]); });
+        firebase.firestore().collection("rec_alumnos").doc(R.norm(nombreSede).replace(/ /g, "-").slice(0, 60) || "x").set({ nombre: nombreSede, json: JSON.stringify(lista), n: lista.length, fecha: new Date().toISOString() }).catch(function () { CLI.publicado = ""; });
     }
     function sucursales() {
         return CM.llamar("listar_sucursales", {}).then(parse).then(function (r) {
@@ -117,6 +126,7 @@
         function cargar() {
             return Promise.all([nombreSede || suc ? Promise.resolve(null) : sucursales().catch(function () { return []; }), tableros(), marcas(), clientes()]).then(function (a) {
                 if (suc) nombreSede = suc;
+                setTimeout(function () { publicarAlumnos(nombreSede); }, 0);
                 if (a[0]) { var s = a[0].filter(function (x) { return x.key === sede; })[0]; nombreSede = s ? s.nombre : ""; }
                 /* una pantalla de constancia, después los récords de cada ejercicio */
                 var tabs = a[1].concat(nombreSede ? R.tableros(a[2], nombreSede, 5).map(function (x) { x.idx = a[3]; return x; }) : []), i = 0, leido = new Intl.DateTimeFormat("es-BO", { timeZone: "America/La_Paz", hour: "2-digit", minute: "2-digit" }).format(new Date());

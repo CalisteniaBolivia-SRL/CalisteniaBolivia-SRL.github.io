@@ -198,6 +198,15 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // Lista de alumnos de cada sucursal para elegir al cargar una marca: la deja la pantalla del Muro de récords
+    // (usuario con acceso al sistema de clientes); el equipo la lee desde «Mi entrenamiento».
+    match /rec_alumnos/{sede} {
+      allow read: if sesion() || refSesion();
+      allow write: if (permiso('atc') || permiso('atencion') || permiso('jefe_atc') || permiso('supervision') || permiso('administracion') || permiso('direccion') || permiso('muro'))
+        && soloCampos(['nombre', 'json', 'n', 'fecha']) && texto('nombre', 80) && request.resource.data.json is string && request.resource.data.json.size() < 400000
+        && request.resource.data.n is int && texto('fecha', 30);
+    }
+
     // ---------- Plan de clases y Mi entrenamiento (Bolivia): los supervisores arman, cada entrenador ve y marca lo suyo ----------
     match /cl_clase/{id} {
       allow read: if sesion() || refSesion();
