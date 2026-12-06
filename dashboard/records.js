@@ -40,6 +40,19 @@
         }).catch(function () { return []; });
     }
 
+    /* Clientes con paquete vigente de la sucursal (nombre → key), para poner la foto en las marcas. Una vez por día. */
+    var CLI = { dia: "", idx: null };
+    function clientes() {
+        if (PY || !sede) return Promise.resolve(null);
+        if (CLI.idx && CLI.dia === hoyBO()) return Promise.resolve(CLI.idx);
+        var acc = [], pag = function (off) {
+            return CM.llamar("listar_clientes_activos", { key_sucursal: sede, limite: 200, offset: off }).then(parse).then(function (r) {
+                acc = acc.concat((r.filas || []).map(function (f) { return { key: f.key_usuario, nombre: f.cliente }; }));
+                return r.siguiente_offset && (r.filas || []).length && acc.length < 3000 ? pag(r.siguiente_offset) : acc;
+            });
+        };
+        return pag(0).then(function (l) { CLI = { dia: hoyBO(), idx: R.indiceClientes(l) }; return CLI.idx; }).catch(function () { return CLI.idx; });
+    }
     function sucursales() {
         return CM.llamar("listar_sucursales", {}).then(parse).then(function (r) {
             return ((r.result || r.filas) || []).filter(function (s) { return !s.tipo_tienda && s.estado_app !== 0 && !/oficina/i.test(s.descripcion || ""); })
@@ -72,7 +85,9 @@
         });
     }
     function foto(a) {
-        var c = el("div", { class: "rc-foto" }), img = el("img", { src: FOTO + encodeURIComponent(a.key), alt: "" });
+        var c = el("div", { class: "rc-foto" });
+        if (!a.key) { c.textContent = a.nombre.slice(0, 1); return c; }
+        var img = el("img", { src: FOTO + encodeURIComponent(a.key), alt: "" });
         img.onerror = function () { img.remove(); c.textContent = a.nombre.slice(0, 1); };
         c.appendChild(img); return c;
     }
@@ -82,7 +97,7 @@
         if (!t) { caja.appendChild(el("div", { class: "rc-cuerpo" }, [el("p", { class: "rc-vacio", text: "Todavía no hay récords en esta sucursal. Pedile a tu entrenador que cargue tu marca." })])); }
         else if (t.ejercicio) {
             caja.appendChild(el("h2", { class: "rc-tit" }, ["Récord de " + t.ejercicio.nombre, el("small", { text: "las mejores marcas de la sucursal" })]));
-            var cat = function (tit, l) { return el("div", { class: "rc-cat" }, [el("h3", { text: tit }), l.length ? el("ol", { class: "rc-lista" }, l.map(function (a, j) { return el("li", {}, [el("i", { text: (j + 1) + "." }), el("b", { text: nombre(a.alumno) }), el("span", { text: R.formato(a.marca, t.ejercicio) })]); })) : el("p", { class: "rc-sin", text: "Sin marcas todavía. ¿Quién se anima?" })]); };
+            var cat = function (tit, l) { return el("div", { class: "rc-cat" }, [el("h3", { text: tit }), l.length ? el("ol", { class: "rc-lista" }, l.map(function (a, j) { var k = a.key || R.buscarKey(a.alumno, t.idx); return el("li", {}, [el("i", { text: (j + 1) + "." }), foto({ key: k, nombre: nombre(a.alumno) }), el("b", { text: nombre(a.alumno) }), el("span", { text: R.formato(a.marca, t.ejercicio) })]); })) : el("p", { class: "rc-sin", text: "Sin marcas todavía. ¿Quién se anima?" })]); };
             caja.appendChild(el("div", { class: "rc-cats" }, [cat("Hombres", t.H), cat("Mujeres", t.M)]));
         }
         else {
@@ -100,11 +115,11 @@
         document.body.classList.add("rc-tele");
         var giro = null, nombreSede = "";
         function cargar() {
-            return Promise.all([nombreSede || suc ? Promise.resolve(null) : sucursales().catch(function () { return []; }), tableros(), marcas()]).then(function (a) {
+            return Promise.all([nombreSede || suc ? Promise.resolve(null) : sucursales().catch(function () { return []; }), tableros(), marcas(), clientes()]).then(function (a) {
                 if (suc) nombreSede = suc;
                 if (a[0]) { var s = a[0].filter(function (x) { return x.key === sede; })[0]; nombreSede = s ? s.nombre : ""; }
                 /* una pantalla de constancia, después los récords de cada ejercicio */
-                var tabs = a[1].concat(nombreSede ? R.tableros(a[2], nombreSede, 5) : []), i = 0, leido = new Intl.DateTimeFormat("es-BO", { timeZone: "America/La_Paz", hour: "2-digit", minute: "2-digit" }).format(new Date());
+                var tabs = a[1].concat(nombreSede ? R.tableros(a[2], nombreSede, 5).map(function (x) { x.idx = a[3]; return x; }) : []), i = 0, leido = new Intl.DateTimeFormat("es-BO", { timeZone: "America/La_Paz", hour: "2-digit", minute: "2-digit" }).format(new Date());
                 msg(""); clearInterval(giro); pintar(nombreSede, tabs, 0, leido);
                 if (tabs.length > 1) giro = setInterval(function () { i = (i + 1) % tabs.length; pintar(nombreSede, tabs, i, leido); }, GIRO);
             }, function (e) { msg("No se pudo leer: " + e.message + ". Se reintenta solo.", "bad"); });

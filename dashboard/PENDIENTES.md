@@ -229,3 +229,8 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 - Hecho (06/12): reglas de Firestore publicadas (`rec_marca` / `py_rec_marca`). Falta que un entrenador cargue la primera marca real para confirmar.
 - Ejercicios y categorías puestos por defecto (dominadas, fondos, flexiones, muscle ups, plancha, parada de manos, L-sit; hombres/mujeres): Dirección puede cambiarlos.
 - Falta: buscar al alumno en el sistema al cargar (hoy se escribe el nombre) para mostrar su foto y evitar nombres duplicados; lista de sucursales de Paraguay para el desplegable; autorización del alumno para aparecer.
+
+## Muro de récords · foto en las marcas (dic 2026)
+- Hecho (06/12): cada marca sale con la foto del alumno (se busca por nombre entre los clientes vigentes de la sucursal; sin coincidencia única, la inicial). Bolivia.
+- Paraguay: sin foto (el ERP de Paraguay no tiene de dónde leerla todavía); sale la inicial.
+- Falta: alumnos con paquete vencido o vendido en otra sucursal no se encuentran → sin foto. Mejor a futuro: que el entrenador elija al alumno de una lista al cargar.
