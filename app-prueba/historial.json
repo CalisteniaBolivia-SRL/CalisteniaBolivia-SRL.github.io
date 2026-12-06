@@ -1,5 +1,12 @@
 [
   {
+    "fecha": "2026-12-06T06:08:12.992Z",
+    "version": "2.0.72",
+    "rama": "prueba-apk",
+    "commit": "bc8f3a6",
+    "mensaje": "Vista previa: el entrenador personal exige paquete vigente (el real de la cuenta)"
+  },
+  {
     "fecha": "2026-12-06T06:01:56.166Z",
     "version": "2.0.72",
     "rama": "prueba-apk",

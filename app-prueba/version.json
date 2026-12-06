@@ -1,11 +1,19 @@
 {
-  "fecha": "2026-12-06T06:01:56.166Z",
+  "fecha": "2026-12-06T06:08:12.992Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "565a2b2",
+  "commit": "bc8f3a6",
   "demo": true,
-  "mensaje": "Vista previa: entrenador personal desde Explorar con horarios y pago de ejemplo",
+  "mensaje": "Vista previa: el entrenador personal exige paquete vigente (el real de la cuenta)",
   "cambios": [
+    {
+      "fecha": "2026-12-06T06:06:15Z",
+      "texto": "Vista previa: el entrenador personal exige paquete vigente (el real de la cuenta)"
+    },
+    {
+      "fecha": "2026-12-06T06:04:31Z",
+      "texto": "Entrenador personal: solo para socios con paquete vigente"
+    },
     {
       "fecha": "2026-12-06T06:00:10Z",
       "texto": "Vista previa: entrenador personal desde Explorar con horarios y pago de ejemplo"
@@ -57,15 +65,7 @@
     {
       "fecha": "2026-11-25T17:57:10Z",
       "texto": "Buzón de sugerencias para clientes, dirigido a Recursos Humanos"
-    },
-    {
-      "fecha": "2026-11-24T05:04:35Z",
-      "texto": "Docs ruleta: giro semanal, Tu sorpresa y puntos"
-    },
-    {
-      "fecha": "2026-11-24T05:03:50Z",
-      "texto": "Ruleta conectada a 'Tu sorpresa' y a los puntos"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · 565a2b2"
+  "resumen": "2.0.72 · prueba-apk · bc8f3a6"
 }
