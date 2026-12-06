@@ -343,6 +343,68 @@
         return out;
     }
 
-    var API = { egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
+    /* ---------- planilla «P.E.» con una pestaña por rubro (el formato que usa Administración) ----------
+       Pestañas: 1.Alquileres y 2.Servicios Basicos traen una fila por sucursal; 3.Planilla Sueldo, una fila por área
+       (Oficina, Atc, Entrenadores, Limpieza); las demás (proveedores, dietas, créditos, préstamos), una fila por
+       proveedor, sin sucursal. Cada pestaña tiene una columna por mes.
+       filasPE: lee el mes de hoy de cada pestaña → [{ k, tab, sede (clave) | null, comun: texto | null, concepto, monto }]
+       repartirPE: lo de una sucursal va a esa sucursal; lo demás (oficina, planillas por área, proveedores sin
+       sucursal) se reparte en partes iguales entre todas las sucursales. */
+    var TABS_PE = ["1.Alquileres", "2.Servicios Basicos", "3.Planilla Sueldo", "4.Proveedores Fijos", "5.Proveedores Temporales", "6.Dieta o Remuneracion", "7.Creditos Bancarios", "8.Prestamos por Pagar", "9.Finiquito"];
+    function urlTab(url, tab) { var id = idDe(url); return id ? "https://docs.google.com/spreadsheets/d/" + id + "/gviz/tq?tqx=out:csv&sheet=" + encodeURIComponent(tab) : null; }
+    function hashK(t) { var h = 5381; for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0; return "k" + h.toString(36); }
+    function filasPE(tabs, sedes, hoy) {
+        hoy = hoy || new Date();
+        var mes = MESES[hoy.getMonth()], anio = String(hoy.getFullYear()), out = [];
+        var lista = (sedes || []).map(function (x) { return { clave: x.clave, n: norm(x.nombre) }; }).filter(function (x) { return x.n.length >= 3; });
+        function sedeDe(t) { var v = norm(t); if (!v || v.length > 40) return null; var m = lista.filter(function (x) { return v === x.n; }); return m.length === 1 ? m[0].clave : null; }
+        (tabs || []).forEach(function (tb) {
+            var g = (tb.filas || []).map(function (f) { return (f || []).map(function (x) { return String(x == null ? "" : x).trim(); }); });
+            if (!g.length) return;
+            /* la pestaña pedida no existe: Google devuelve la primera (el resumen «DETALLE») */
+            if (/^detalle$/i.test(g[0][0] || "")) return;
+            var col = -1, primerMes = -1;
+            for (var i = 0; i < Math.min(g.length, 4) && col < 0; i++) g[i].forEach(function (t, j) {
+                var v = norm(t); if (primerMes < 0 && MESES.some(function (m) { return v.indexOf(m) >= 0; })) primerMes = j;
+                if (col < 0 && v.indexOf(mes) >= 0 && (v.indexOf(anio) >= 0 || !/\d{4}/.test(v))) col = j;
+            });
+            if (col < 0 || primerMes < 0) return;
+            var nt = norm(tb.nombre), tipo = /alquiler/.test(nt) ? "alquiler" : /servicio/.test(nt) ? "servicio" : /planilla|sueldo/.test(nt) ? "planilla" : "otro";
+            var titulo = String(tb.nombre).replace(/^\d+\./, "").trim();
+            g.forEach(function (f) {
+                var v = numero(f[col]); if (!v || v.pct || !(v.n > 0)) return;
+                var txt = f.slice(0, primerMes).filter(function (t) { return t && !numero(t) && !/^https?:/i.test(t) && !MESES.some(function (m) { return norm(t).indexOf(m) >= 0; }); });
+                if (!txt.length || txt.some(function (t) { return /^\s*total\b/i.test(t); })) return;
+                var sede = null; txt.forEach(function (t) { if (!sede) sede = sedeDe(t); });
+                var todo = norm(txt.join(" ")), comun = null, concepto = titulo;
+                if (!sede) {
+                    if (tipo === "alquiler") return;
+                    if (tipo === "servicio") { if (!/oficina|corporativ/.test(todo)) return; comun = "Servicios de oficina"; }   // sin sucursal ni oficina: es el subtotal de Agua / Luz / Internet
+                    else if (tipo === "planilla") { var area = txt[txt.length - 1]; comun = "Planilla · " + area; }
+                    else if (/dieta|remunera/.test(nt)) comun = titulo;
+                    else comun = titulo + " · " + (txt.filter(function (t) { return !/^\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}$/.test(t); })[0] || txt[0]);
+                }
+                out.push({ k: hashK(nt + "|" + todo), tab: titulo, sede: sede, comun: comun, concepto: concepto, monto: Math.round(v.n * 100) / 100 });
+            });
+        });
+        return out;
+    }
+    function repartirPE(filas, sedes) {
+        var r = { sedes: {}, comunes: [], totalComun: 0, total: 0, porSede: 0 }, cm = {};
+        (sedes || []).forEach(function (x) { r.sedes[x.clave] = { directo: 0, repartido: 0, monto: 0, rubros: {} }; });
+        (filas || []).forEach(function (f) {
+            r.total += f.monto;
+            if (f.sede && r.sedes[f.sede]) { var s = r.sedes[f.sede]; s.directo += f.monto; s.rubros[f.concepto] = (s.rubros[f.concepto] || 0) + f.monto; }
+            else { var c = f.comun || f.concepto; cm[c] = (cm[c] || 0) + f.monto; r.totalComun += f.monto; }
+        });
+        var n = Object.keys(r.sedes).length;
+        r.porSede = n ? r.totalComun / n : 0;
+        Object.keys(r.sedes).forEach(function (k) { var s = r.sedes[k]; s.repartido = Math.round(r.porSede); s.directo = Math.round(s.directo); s.monto = s.directo + s.repartido; });
+        r.comunes = Object.keys(cm).map(function (c) { return { concepto: c, monto: Math.round(cm[c]) }; }).sort(function (a, b) { return b.monto - a.monto; });
+        r.total = Math.round(r.total); r.totalComun = Math.round(r.totalComun); r.porSede = Math.round(r.porSede);
+        return r;
+    }
+
+    var API = { TABS_PE: TABS_PE, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PUNTOS = API;
 })(this);

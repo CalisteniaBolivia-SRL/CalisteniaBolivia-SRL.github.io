@@ -196,3 +196,10 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 - Formatos que entiende: una columna por sede (toma «Total egresos / gastos / costos», o suma las filas de gasto) o una fila por sede con columna de egresos. No entiende todavía: un mes por columna con las sedes en bloques, ni una pestaña por sede.
 - Falta verificar con la planilla real (no se pudo abrir desde acá: el enlace está en la base y es solo de Dirección/Administración). Si alguna sede no aparece, el tablero dice cuál.
 - Falta: llevar el mismo costo a Ingresos en vivo (resultado por sucursal) y al Score de salud.
+
+## Costo por sede · lector de la planilla P.E. por pestañas (dic 2026)
+- Hecho (06/12): el Tablero de sedes lee la planilla «P.E.» de Administración pestaña por pestaña (1.Alquileres, 2.Servicios Basicos, 3.Planilla Sueldo, 4 y 5 Proveedores, 6.Dieta, 7.Créditos, 8.Préstamos) y toma el mes en curso. Alquiler y servicios van a su sucursal; oficina, planillas por área, proveedores, dietas y créditos se reparten en partes iguales entre las sedes. Verificado contra la planilla real de Bolivia: la suma coincide con el total de «Mancomunado» del mes.
+- Ojo: la planilla muestra lo pendiente de pago (lo pagado pasa a 0). El tablero guarda lo más alto leído en el mes por renglón; botón «Volver a leer la planilla de cero» para corregir un error de tipeo.
+- Para acomodar en la planilla (pedir a Administración): planilla de Entrenadores, ATC y Limpieza por sucursal (hoy es un solo renglón por área); sucursal de cada proveedor fijo o temporal cuando corresponda a una sola sede; llenar 7.Créditos y 8.Préstamos (vacías); Cusis sin alquiler.
+- Los archivos de detalle (un proveedor por pestaña) son privados: el tablero no los puede leer; alcanza con el archivo principal.
+- Falta: reparto por ingresos o por alumnos en vez de partes iguales (si Dirección lo prefiere); Paraguay necesita su planilla con las mismas pestañas; reemplazar todo cuando el ERP entregue los costos reales.
