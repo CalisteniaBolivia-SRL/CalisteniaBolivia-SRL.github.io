@@ -21,3 +21,19 @@ test("egresos por sede: una fila por sede con columna de egresos", () => {
 test("egresos por sede: planilla sin sedes no inventa nada", () => {
     assert.deepStrictEqual(P.egresosPorSede([[["Concepto", "Monto"], ["Alquiler", "1000"]]], SEDES), {});
 });
+
+test("planilla P.E. por pestañas: lo de la sede va a la sede y lo demás se reparte en partes iguales", () => {
+    const hoy = new Date(2026, 11, 6), cab = ["Link de Detalle  Fecha de Pago", "Servicio", "https://docs.google.com/x Clasificacion", "Noviembre (2026)", "Diciembre (2026)", "TOTAL"];
+    const tabs = [
+        { nombre: "1.Alquileres", filas: [cab, ["25", "Cristo", "Dueño Uno", "100", " 1.000,00 ", "1100"], ["5", "Mutualista", "Dueño Dos", "-", "500", "500"], ["", "", "TOTAL", "100", "1500", "1600"]] },
+        { nombre: "2.Servicios Basicos", filas: [cab, ["", "Luz", "", "0", "350", "350"], ["", "Oficina", "CRE 1", "0", "50", "50"], ["", "Cristo", "CRE 2", "0", "200", "200"], ["", "Mutualista", "CRE 3", "0", "100", "100"]] },
+        { nombre: "3.Planilla Sueldo", filas: [cab, ["25", "Planilla de Sueldo", "Oficina", "0", "400", "400"], ["25", "Planilla de Sueldo", "Entrenadores", "0", "600", "600"]] },
+        { nombre: "5.Proveedores Temporales", filas: [["Link  Fecha de Pago", "Clasificacion de Cuentas", "https://x Noviembre (2026)", "Diciembre (2026)", "TOTAL"], ["", "Maquina", "10", "150", "160"], ["", "Viejo", "10", "", "10"]] },
+        { nombre: "7.Creditos Bancarios", filas: [["DETALLE", "Enero (2026)", "Diciembre (2026)"], ["Alquileres", "0", "99999"]] }
+    ];
+    const filas = P.filasPE(tabs, SEDES.slice(0, 2), hoy), r = P.repartirPE(filas, SEDES.slice(0, 2));
+    assert.strictEqual(r.sedes.cristo.directo, 1200); assert.strictEqual(r.sedes.mutualista.directo, 600);
+    assert.strictEqual(r.totalComun, 1200); assert.strictEqual(r.porSede, 600);
+    assert.strictEqual(r.sedes.cristo.monto, 1800); assert.strictEqual(r.total, 3000);
+    assert.deepStrictEqual(r.comunes.map((c) => c.concepto), ["Planilla · Entrenadores", "Planilla · Oficina", "Proveedores Temporales · Maquina", "Servicios de oficina"]);
+});

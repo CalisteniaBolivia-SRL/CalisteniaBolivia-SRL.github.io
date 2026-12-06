@@ -171,23 +171,40 @@
        Cada vez que Dirección o Administración abren el tablero se vuelve a leer la planilla y se guarda lo leído en
        (py_)sede_costo/planilla, para que los demás (Contabilidad, Accionistas) vean lo mismo sin tener el enlace. */
     function leerPlanilla(sedes) {
-        var guardado = function () { return colCostos().doc("planilla").get().then(function (d) { return d.exists ? d.data() : null; }, function () { return null; }); };
+        var ref = colCostos().doc("planilla");
+        var guardado = function () { return ref.get().then(function (d) { return d.exists ? d.data() : null; }, function () { return null; }); };
         if (!window.firebase || !firebase.apps.length || !firebase.auth().currentUser || !window.PUNTOS) return Promise.resolve(null);
-        var P = window.PUNTOS;
+        var P = window.PUNTOS, texto = function (u) { return fetch(u + "&_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) { return /^\s*<(!doctype|html)/i.test(t) ? [] : P.csv(t); }, function () { return []; }); };
         return firebase.firestore().collection((PY ? "py_" : "") + "pe_config").doc("archivos").get().then(function (d) {
             var l = P.enlaces((d.exists && d.data().equilibrio) || "");
-            if (!l.length) return guardado();
-            return Promise.all(l.map(function (u) {
-                return fetch(P.urlCsv(u) + "&_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) { return /^\s*<(!doctype|html)/i.test(t) ? [] : P.csv(t); }, function () { return []; });
-            })).then(function (grillas) {
-                var e = P.egresosPorSede(grillas, sedes);
-                if (!Object.keys(e).length) return guardado().then(function (g) { return g || { sedes: {}, fecha: new Date().toISOString(), vacio: true }; });
-                var doc = { sedes: e, fecha: new Date().toISOString() };
-                colCostos().doc("planilla").set(doc).catch(function () {});
-                doc.ahora = true; return doc;
+            if (!l.length) return guardado().then(function (g) { return g || { sedes: {}, sinEnlace: true }; });
+            var hoy = new Date(), mes = hoy.getFullYear() + "-" + String(hoy.getMonth() + 1).padStart(2, "0");
+            return Promise.all([Promise.all(P.TABS_PE.map(function (t) { return texto(P.urlTab(l[0], t)).then(function (f) { return { nombre: t, filas: f }; }); })), guardado()]).then(function (x) {
+                var filas = P.filasPE(x[0], sedes, hoy), g = x[1];
+                if (filas.length) {
+                    /* La planilla muestra lo que falta pagar: una cuenta pagada pasa a 0. Para no perder el costo del mes,
+                       de cada renglón se guarda lo más alto que se leyó en el mes. */
+                    var m = {}; filas.forEach(function (f) { m[f.k] = f; });
+                    if (g && g.mes === mes && g.filas && !S_RELEER) Object.keys(g.filas).forEach(function (k) { var v = g.filas[k]; if (v && (!m[k] || v.monto > m[k].monto)) m[k] = v; });
+                    S_RELEER = false;
+                    var r = P.repartirPE(Object.keys(m).map(function (k) { return m[k]; }), sedes), out = {};
+                    Object.keys(r.sedes).forEach(function (k) { var s = r.sedes[k]; if (s.monto > 0) out[k] = { monto: s.monto, directo: s.directo, repartido: s.repartido, de: "pestañas de la planilla" }; });
+                    var doc = { mes: mes, filas: m, sedes: out, comunes: r.comunes, porSede: r.porSede, totalComun: r.totalComun, total: r.total, fecha: new Date().toISOString() };
+                    ref.set(doc).catch(function () {});
+                    return Object.assign({ ahora: true }, doc);
+                }
+                /* otro formato de planilla: una columna o una fila por sede */
+                return Promise.all(l.map(function (u) { return texto(P.urlCsv(u)); })).then(function (grillas) {
+                    var e = P.egresosPorSede(grillas, sedes);
+                    if (!Object.keys(e).length) return g || { sedes: {}, fecha: new Date().toISOString(), vacio: true };
+                    var doc = { sedes: e, fecha: new Date().toISOString() };
+                    ref.set(doc).catch(function () {});
+                    return Object.assign({ ahora: true }, doc);
+                });
             });
         }, guardado);
     }
+    var S_RELEER = false;
     function costoDe(k, costos, pl) { var x = pl && pl.sedes && pl.sedes[k]; return (x && x.monto) || S.costoTotal((costos || {})[k]); }
 
     /* ---------- costos mensuales por sede (para el margen) ---------- */
@@ -196,12 +213,22 @@
         var sec = el("section", { class: "op-card" }, [el("h2", { text: "Costos mensuales por sede" }), el("p", { class: "sd-nota", text: "Cargá lo que cuesta cada sede por mes (" + MON + "). Con eso el tablero calcula el margen y cuántos alumnos necesita cada una para cubrir sus costos." })]);
         var pl = D.planilla, ps = (pl && pl.sedes) || {}, con = sedes.filter(function (s) { return ps[s.clave]; });
         if (con.length) {
-            sec.appendChild(el("p", { class: "sd-nota", text: "De la planilla de punto de equilibrio (" + (pl.ahora ? "leída recién" : "última lectura: " + String(pl.fecha || "").slice(0, 10)) + "). Se lee sola cada vez que Dirección o Administración abren el tablero; en estas sedes manda la planilla y no lo cargado a mano." }));
-            sec.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "sd-tabla" }, [el("thead", {}, [el("tr", {}, ["Sede", "Egresos del mes", "De dónde salió"].map(function (x) { return el("th", { text: x }); }))]),
-                el("tbody", {}, con.slice().sort(function (a, b) { return a.nombre.localeCompare(b.nombre); }).map(function (s) { return el("tr", {}, [el("td", { text: s.nombre }), el("td", { text: plata(ps[s.clave].monto) }), el("td", { text: ps[s.clave].de || "" })]); }))])]));
+            var porTabs = pl.comunes != null, MESN = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+            sec.appendChild(el("p", { class: "sd-nota", text: "De la planilla de punto de equilibrio" + (pl.mes ? ", " + MESN[+pl.mes.slice(5) - 1] + " de " + pl.mes.slice(0, 4) : "") + " (" + (pl.ahora ? "leída recién" : "última lectura: " + String(pl.fecha || "").slice(0, 10)) + "). Se lee sola cada vez que Dirección o Administración abren el tablero. En estas sedes manda la planilla y no lo cargado a mano." +
+                (porTabs ? " Lo que la planilla asigna a una sucursal (alquiler, agua, luz, internet) va a esa sucursal. Lo que no tiene sucursal (oficina, planillas de sueldos, proveedores, dietas, créditos) se reparte en partes iguales entre las " + sedes.length + " sedes." : "") }));
+            var cab = porTabs ? ["Sede", "Propio de la sede", "Parte de lo común", "Costo del mes"] : ["Sede", "Egresos del mes", "De dónde salió"];
+            sec.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "sd-tabla" }, [el("thead", {}, [el("tr", {}, cab.map(function (x) { return el("th", { text: x }); }))]),
+                el("tbody", {}, con.slice().sort(function (a, b) { return a.nombre.localeCompare(b.nombre); }).map(function (s) { var x = ps[s.clave]; return el("tr", {}, porTabs ? [el("td", { text: s.nombre }), el("td", { text: plata(x.directo) }), el("td", { text: plata(x.repartido) }), el("td", { text: plata(x.monto) })] : [el("td", { text: s.nombre }), el("td", { text: plata(x.monto) }), el("td", { text: x.de || "" })]); }))])]));
+            if (porTabs && pl.comunes.length) {
+                sec.appendChild(el("p", { class: "sd-nota", text: "Lo común que se repartió: " + plata(pl.totalComun) + " en total, " + plata(pl.porSede) + " por sede. Total de la planilla en el mes: " + plata(pl.total) + "." }));
+                sec.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "sd-tabla" }, [el("thead", {}, [el("tr", {}, ["Gasto común (sin sucursal)", "Monto del mes"].map(function (x) { return el("th", { text: x }); }))]),
+                    el("tbody", {}, pl.comunes.map(function (c) { return el("tr", {}, [el("td", { text: c.concepto }), el("td", { text: plata(c.monto) })]); }))])]));
+                sec.appendChild(el("p", { class: "sd-nota", text: "La planilla muestra lo que falta pagar; cuando una cuenta se paga y pasa a cero, acá queda el monto más alto leído en el mes para no perder el costo." }));
+                sec.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Volver a leer la planilla de cero", onclick: function () { S_RELEER = true; msg("Leyendo la planilla…"); cargar().then(function () { msg("Planilla leída de cero.", "ok"); pintar(); }, function () { msg("No se pudo leer.", "bad"); }); } })]));
+            }
             var sin = sedes.filter(function (s) { return !ps[s.clave]; }).map(function (s) { return s.nombre; });
             if (sin.length) sec.appendChild(el("p", { class: "sd-nota", text: "No encontré en la planilla: " + sin.join(", ") + ". Para esas se usa lo cargado abajo. El nombre de la sede tiene que estar escrito igual en la planilla." }));
-        } else sec.appendChild(el("p", { class: "sd-nota", text: pl && pl.vacio ? "Leí la planilla de punto de equilibrio pero no encontré los egresos por sede (una columna o una fila con el nombre de cada sede). Mientras tanto se usa lo cargado abajo." : "Todavía no hay planilla de punto de equilibrio enlazada o compartida; se usa lo cargado abajo." }));
+        } else sec.appendChild(el("p", { class: "sd-nota", text: pl && pl.sinEnlace ? "Falta pegar el enlace de la planilla en Puntos de equilibrio (archivo «Punto de equilibrio»). Mientras tanto se usa lo cargado abajo." : pl && pl.vacio ? "Leí la planilla de punto de equilibrio pero no encontré los egresos por sede. Tiene que estar compartida como «Cualquier persona con el enlace · Lector». Mientras tanto se usa lo cargado abajo." : "Todavía no se pudo leer la planilla de punto de equilibrio; se usa lo cargado abajo." }));
         var filas = sedes.slice().sort(function (a, b) { return a.nombre.localeCompare(b.nombre); }).map(function (s) {
             var o = c[s.clave] || (c[s.clave] = {});
             return el("tr", {}, [el("td", { text: s.nombre })].concat(campos.map(function (f) {
