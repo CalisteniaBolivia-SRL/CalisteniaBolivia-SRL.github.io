@@ -30,7 +30,9 @@ const ORIGENES = ["https://calisteniabolivia-srl.github.io"].concat(process.env.
 const FB_GRAPH = "https://graph.facebook.com/v21.0";
 const PERMISOS = "pages_show_list,pages_read_engagement,pages_manage_metadata,pages_manage_engagement,pages_read_user_content,pages_messaging,instagram_basic,instagram_manage_comments,instagram_manage_messages,business_management";
 /* «Conectar para publicar»: los mismos permisos más los dos que dejan publicar piezas (página e Instagram). */
-const PERMISOS_PUBLICAR = PERMISOS + ",pages_manage_posts,instagram_content_publish";
+const PERMISOS_PUBLICAR = PERMISOS + ",instagram_content_publish";
+/* Publicar también en la página: la app de Meta tiene que tener habilitado pages_manage_posts (si no, Facebook rechaza todo el pedido). */
+const PERMISOS_PUBLICAR_FB = PERMISOS_PUBLICAR + ",pages_manage_posts";
 const RENOVAR_DIAS = 20;
 const ahora = () => new Date().toISOString();
 
@@ -139,7 +141,7 @@ exports.igConectar = onRequest({ region: REGION, cors: ORIGENES, secrets: [IG_AP
         const estado = crypto.randomBytes(24).toString("hex");
         await db.collection("rs_ig_estado").doc(estado).set({ uid: t.uid, pais, fecha: ahora(), vence: Date.now() + 15 * 60000 });
         const url = "https://www.facebook.com/v21.0/dialog/oauth?" + new URLSearchParams({ client_id: IG_APP_ID.value(), redirect_uri: REDIRECCION, response_type: "code",
-            scope: req.body && req.body.publicar === true ? PERMISOS_PUBLICAR : PERMISOS, state: estado, auth_type: "rerequest" }).toString();
+            scope: req.body && req.body.publicar === "facebook" ? PERMISOS_PUBLICAR_FB : req.body && req.body.publicar === true ? PERMISOS_PUBLICAR : PERMISOS, state: estado, auth_type: "rerequest" }).toString();
         return res.json({ url });
     }
     if (req.method !== "GET") return res.status(405).send("No");
