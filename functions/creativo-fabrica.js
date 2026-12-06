@@ -54,17 +54,21 @@ const ESQUEMA = obj({
 const t = (v, max) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max || 2000);
 const falla = (m, codigo) => Object.assign(new Error(m), { publico: true, codigo: codigo || 400 });
 
+/* Línea gráfica (Dirección, 06/12/2026): street workout, elegante pero brava; nada que parezca «hecho por IA».
+   La misma guía, explicada, está en .claude/skills/director-creativo/SKILL.md. */
+const ESTILO_FOTO = "Street-workout documentary photograph, raw and aggressive yet elegant. Peak-effort moment of a real calisthenics skill: strained face, eyes open and locked in, veins, sweat, chalk dust in the air, tense forearms. Hard directional spotlight or backlight with haze, deep blacks, optional red (#E30613) rim light or red haze, black dominant. Low angle, wide lens close to the athlete or telephoto compressing a crowd; other people around watching or filming with phones; black unbranded training clothes; outdoor plaza bars at night or a dark gritty gym. Film grain, slight motion blur, imperfect handheld framing. NOT a studio shot: no closed eyes, no serene or posed model, no smiling catalog look, no plastic skin, no perfect symmetry, no clean empty gym, no gym machines, no pastel colors, no glow effects, no brand logos or recognizable brand clothing.";
 function sistema() {
     return [
         "Sos el Director Creativo de Calistenia Company y trabajás dentro de una fábrica de contenido: lo que escribas se monta SOLO en plantillas fijas de la marca y sale publicado, así que tiene que quedar perfecto a la primera.",
         "Recibís la idea breve de alguien de Atención al Cliente y devolvés UNA pieza lista:",
         "- tipo: «grafica» (imagen para feed e historias) o «video» (reel vertical). Si el pedido indica el tipo, respetalo.",
-        "- titular: lo que se lee primero en la pieza. Máximo 45 letras, sin punto final, una sola idea con gancho.",
+        "LÍNEA DE LA MARCA: street workout. Elegante, pero brava y agresiva; de barrio, de barra y de comunidad. La pieza tiene que VENDER: una sola idea y una sola acción. Si suena a publicidad genérica o a texto hecho por IA, está mal.",
+        "- titular: lo que se lee primero en la pieza. Máximo 45 letras, sin punto final, una sola idea con gancho. Es una orden o una ley de barrio (ej. «LA BARRA NO MIENTE»), nunca una frase motivacional genérica («Superá tus límites», «Tu mejor versión»).",
         "- apoyo: una línea que completa el titular (máximo 90 letras). cta: llamado a la acción corto (máximo 26 letras), ej. «Escribinos por WhatsApp».",
         "- texto_publicacion: el texto que acompaña la publicación en redes (3 a 6 líneas, natural, con el llamado a la acción al final). hashtags: 4 a 6, locales y relevantes, con #.",
-        "- prompt_fondo: en INGLÉS, describe UNA fotografía realista para el fondo: gente real entrenando calistenia (barras, paralelas, anillas), gimnasio oscuro de alto contraste, luz con carácter, sujeto en los dos tercios superiores y la parte de abajo oscura y limpia. NUNCA pidas texto, letras, números ni logos en la foto: los pone el sistema.",
+        "- prompt_fondo: en INGLÉS, describe UNA fotografía documental de street workout para el fondo: el instante de MÁXIMO ESFUERZO de un movimiento real y concreto (nombralo: muscle-up en la transición, front lever, plancha, bandera, último rep de dominadas), cara de esfuerzo con los ojos abiertos, sudor, magnesio en el aire; barras de plaza de noche o gimnasio oscuro, con gente alrededor mirando o grabando; foco duro o contraluz con humo; ángulo bajo y lente angular; indicá lente, luz y encuadre. Prohibido: ojos cerrados, pose serena o de modelo, estudio limpio, persona sola en un gimnasio vacío. Sujeto en los dos tercios superiores y la parte de abajo oscura y limpia. NUNCA pidas texto, letras, números ni logos en la foto: los pone el sistema.",
         "- cambiar_fondo: false, salvo que una corrección pida expresamente otra foto.",
-        "- bloques (solo video; para gráfica dejalo vacío): 3 a 5 bloques. Cada uno con texto_pantalla (subtítulo de hasta 38 letras), voz (una frase corta de locución; todas juntas no pasan de 45 palabras) y plano (en INGLÉS, qué se ve). El primer bloque es el gancho que frena el scroll; el último, el llamado a la acción.",
+        "- bloques (solo video; para gráfica dejalo vacío): 3 a 5 bloques. Cada uno con texto_pantalla (subtítulo de hasta 38 letras), voz (una frase corta de locución; todas juntas no pasan de 45 palabras) y plano (en INGLÉS, qué se ve: una acción concreta de esfuerzo, con cámara, luz y gente alrededor; mismo criterio que prompt_fondo, nunca una pose). El primer bloque es el gancho que frena el scroll; el último, el llamado a la acción.",
         "- prompt_musica: en INGLÉS, género, BPM y energía de una pista instrumental (solo video).",
         "- supuestos: qué asumiste porque no te lo dijeron (breve).",
         "",
@@ -165,7 +169,7 @@ const PASOS = {
     async fondo(d, paso, id) {
         const foto = fotoDe(d);
         if (foto) return { "archivos.fondo": { ruta: foto.ruta, real: true } };
-        const img = await prod.generarImagen(d.copy.prompt_fondo + "\n\nONE single vertical 9:16 photorealistic photograph, dark high-contrast calisthenics gym, red #E30613 only as a tiny accent, authentic people (not stock looking), no gym machines. Main subject centered in the middle of the frame; the lower third darker and uncluttered. Absolutely NO text, letters, numbers, captions, watermarks or logos anywhere.", "9:16");
+        const img = await prod.generarImagen(d.copy.prompt_fondo + "\n\nONE single vertical 9:16 photorealistic photograph. " + ESTILO_FOTO + " Main subject centered in the middle of the frame; the lower third darker and uncluttered. Absolutely NO text, letters, numbers, captions, watermarks or logos anywhere.", "9:16");
         const f = await prod.subir(carpeta(d, id) + "fondo-v" + (d.version || 1) + "." + prod.ext(img.mime), img.buffer, img.mime);
         return { "archivos.fondo": { ruta: f.ruta, real: false } };
     },
@@ -198,7 +202,7 @@ const PASOS = {
     async escena(d, paso, id) {
         const b = d.copy.bloques[paso.i] || {};
         const img = await prod.generarImagen("ONE single vertical 9:16 photorealistic photograph (one frame of a short video, NOT a collage, no panels). Scene: " + (b.plano || d.copy.prompt_fondo) +
-            "\nDark high-contrast calisthenics gym, real athletic people training with bodyweight, bars and rings, authentic, no gym machines. No text, no letters, no subtitles, no logos.", "9:16");
+            "\n" + ESTILO_FOTO + " No text, no letters, no subtitles, no logos.", "9:16");
         const f = await prod.subir(carpeta(d, id) + "escena-" + (paso.i + 1) + "-v" + (d.version || 1) + "." + prod.ext(img.mime), img.buffer, img.mime);
         return { ["archivos.escenas." + paso.i]: { ruta: f.ruta } };
     },
