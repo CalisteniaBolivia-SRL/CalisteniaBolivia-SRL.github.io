@@ -219,7 +219,9 @@
                 if (aprueba) { acc.appendChild(el("div", { class: "cp-acc" }, [el("button", { type: "button", class: "lg-btn", text: "Devolver a revisión", onclick: function (e) { hacer({ accion: "desaprobar", id: p.id }, e.currentTarget, "Volvió a revisión."); } })])); acc.appendChild(reprogramar()); }
             } else if (p.estado === "publicado") {
                 var pu = p.publicado || {}, links = pu.links || {}, n = comentariosDe(p);
-                acc.appendChild(el("b", { text: "Publicada el " + fh(pu.fecha) + (pu.modo === "automatico" ? " · salió sola" : " · a mano") }));
+                var noSalio = Object.keys(pu.fallas || {}).filter(function (k) { return k[0] !== "_"; }), siSalio = Object.keys(links);
+                acc.appendChild(el("b", { text: (noSalio.length ? "Salió solo en " + (siSalio.map(function (k) { return red(k); }).join(", ") || "parte de las redes") + " · NO salió en " + noSalio.map(function (k) { return red(k); }).join(", ") : "Publicada") + " · " + fh(pu.fecha) + (pu.modo === "automatico" ? (noSalio.length ? "" : " · salió sola") : " · a mano") }));
+                if (noSalio.length) acc.appendChild(el("p", { class: "lg-msg is-bad", text: "Falta subir a mano en " + noSalio.map(function (k) { return red(k); }).join(", ") + ": descargá la pieza y copiá el texto de arriba." }));
                 Object.keys(links).forEach(function (k) { acc.appendChild(el("p", {}, [red(k) + ": ", el("a", { href: links[k], target: "_blank", rel: "noopener", text: "ver la publicación ↗" })])); });
                 Object.keys(pu.fallas || {}).forEach(function (k) { acc.appendChild(el("p", { class: "lg-msg is-warn", text: red(k) + " no salió: " + pu.fallas[k] })); });
                 if (idsDe(p).length) acc.appendChild(el("p", { class: "lg-muted", text: n ? n + (n === 1 ? " comentario" : " comentarios") + " de esta pieza en Atención." : "Todavía sin comentarios en Atención." }));
