@@ -54,13 +54,25 @@ hitos («SEGUNDA RONDA.», «EL SIGUIENTE CAPÍTULO.»).
 - **Un solo acento: el rojo de la marca #E30613**, en UN elemento por pieza (el titular, una luz, una prenda, un bloque).
 - Tinte de foto ocasional, en vez del rojo: azul acero frío (industrial, de día) o ámbar de farola (de noche).
 
-**Tipografía**
-- Titulares y pósters: MAYÚSCULAS, grotesca condensada y pesada (Anton, Bebas Neue, Oswald Bold; Arial Black / Saira en las
-  plantillas), con las letras apretadas.
-- Póster de reto: cartel de boxeo antiguo. Titular rojo con contorno negro, subtítulo serif condensado, lista de repeticiones
-  centrada (Alfa Slab One, Cooper Black), firma de marca abajo. Para feed, fotografiado pegado con cinta sobre una pared de cemento.
-- Ropa y merch: letras de universidad arqueadas con contorno (Graduate, Freshman, Varsity Team).
-- Datos chicos (fecha, precio, sucursal): monoespaciada o grotesca pequeña (Space Mono, JetBrains Mono), tipo etiqueta de catálogo.
+**Los cuatro estilos de la marca (elegidos por Dirección el 06/12/2026; son los únicos, para siempre)**
+Dirección vio diez líneas y eligió estas cuatro. Toda pieza gráfica usa una de ellas; no se inventan otras ni se vuelve a
+la plantilla anterior. Se varía entre piezas para que el perfil no se vea repetido.
+
+| Estilo | Letra | Estructura | Cuándo |
+|---|---|---|---|
+| **heroico** | Anton: condensada pesada, gigante | Foto a pantalla completa; titular abajo, de borde a borde; apoyo chico en letra de máquina y CTA en caja roja | El de todos los días: clases, promos, lo que tiene que vender |
+| **equipo** | Graduate: letras de equipo universitario con sombra roja | Número enorme en contorno arriba a la derecha; titular abajo; raya blanca; CTA en caja blanca | Comunidad, equipo, retos con número, rondas, días, cupos |
+| **torre** | Six Caps: altísima y fina | El titular ocupa toda la pieza sobre la foto apagada; CTA en caja roja | Frases cortas y contundentes (hasta 4 palabras) |
+| **calle** | Stardos Stencil (pintura de cajón) + Permanent Marker (marcador) | Carteles torcidos, uno claro y uno oscuro, pegados sobre la foto; frase a marcador rojo; CTA en recuadro | Avisos, convocatorias, tono de barrio |
+
+- Datos chicos (apoyo, fecha, sede): Space Mono en mayúsculas.
+- Un solo rojo por pieza: la caja del CTA (heroico, torre), la sombra de las letras (equipo) o el marcador (calle).
+- El logo va arriba a la izquierda; el titular siempre en mayúsculas.
+- En la fábrica automática los arma `functions/creativo-plantilla.js` (campo `estilo` del copy; `numero` para «equipo»).
+  Para pedir uno en una corrección alcanza con escribir «pasalo al estilo calle».
+- Las tipografías son libres y están en `functions/fuentes/`. Fuera de la fábrica (Canva, Photoshop) se usan las mismas.
+- Formatos especiales que siguen valiendo cuando la pieza se arma a mano: póster de reto tipo cartel de boxeo pegado con
+  cinta en una pared, y ficha de merch con letra de máquina.
 
 **Fotografía y video**
 - **Blanco y negro de alto contraste:** negros aplastados, grano de película, luces duras, piel que brilla de sudor.

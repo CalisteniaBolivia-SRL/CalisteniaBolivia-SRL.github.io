@@ -46,7 +46,7 @@ const S = { type: "string" }, L = { type: "array", items: S };
 const obj = (props) => ({ type: "object", properties: props, required: Object.keys(props), additionalProperties: false });
 const ESQUEMA = obj({
     titulo: S, tipo: { type: "string", enum: ["grafica", "video"] },
-    titular: S, apoyo: S, cta: S, texto_publicacion: S, hashtags: L,
+    titular: S, apoyo: S, cta: S, estilo: { type: "string", enum: plantilla.ESTILOS }, numero: S, texto_publicacion: S, hashtags: L,
     prompt_fondo: S, cambiar_fondo: { type: "boolean" },
     bloques: { type: "array", items: obj({ texto_pantalla: S, voz: S, plano: S }) },
     prompt_musica: S, supuestos: L
@@ -64,6 +64,8 @@ function sistema() {
         "- tipo: «grafica» (imagen para feed e historias) o «video» (reel vertical). Si el pedido indica el tipo, respetalo.",
         "LÍNEA DE LA MARCA: calistenia de élite como cultura de calle, con actitud de marca de ropa urbana premium. Seria, cruda, exclusiva, brava; poco texto y mucha actitud. Blanco y negro con un solo acento rojo. La pieza tiene que VENDER: una sola idea y una sola acción. Si suena a publicidad genérica o a texto hecho por IA, está mal.",
         "- titular: lo que se lee primero en la pieza. Máximo 45 letras, una sola idea con gancho, seca y con punto final, como título de capítulo. Es una orden o una ley de barrio (ej. «LA BARRA NO MIENTE.», «SEGUNDA RONDA.», «EL SIGUIENTE CAPÍTULO.»), nunca una frase motivacional genérica («Superá tus límites», «Tu mejor versión»).",
+        "- estilo: cuál de los CUATRO estilos de la marca lleva la pieza (son los únicos; variá entre piezas y respetá el que pida la persona): «heroico» = foto a pantalla completa con titular condensado gigante abajo; es el de todos los días y el que mejor vende una clase o una promo. «equipo» = letras de equipo universitario con sombra roja y un número enorme; para comunidad, equipo, retos con número, rondas, días, cupos. «torre» = titular altísimo y fino que ocupa toda la pieza; para frases cortas y contundentes (hasta 4 palabras). «calle» = esténcil en carteles torcidos con una frase a marcador rojo; para avisos, convocatorias y tono de barrio.",
+        "- numero: solo para el estilo «equipo»: el número de la pieza en una o dos cifras (la ronda, el día, las repeticiones, los cupos); si no hay ninguno, «01». En los demás estilos dejalo vacío.",
         "- apoyo: una línea que completa el titular (máximo 90 letras). cta: llamado a la acción corto (máximo 26 letras), ej. «Escribinos por WhatsApp».",
         "- texto_publicacion: el texto que acompaña la publicación en redes. Primera línea: un título en MAYÚSCULAS con punto final. Después 3 a 6 frases muy cortas, una por línea, secas (ej. «Sin pausas. Sin excusas.»). Si hay un reto, va en lista de repeticiones (ej. «5 muscle-ups. / 15 dominadas.»). Las fechas, solo si te las dieron, en formato DD.MM.AA. Cierre seco con una sola acción (ej. «Escribinos. ¿Quién sigue?»). Sin emojis, o uno como máximo. hashtags: UNO solo, el de la marca (#CalisteniaCompany).",
         "- prompt_fondo: en INGLÉS, describe UNA fotografía editorial de calistenia de élite, en BLANCO Y NEGRO de alto contraste, para el fondo: el instante de MÁXIMO ESFUERZO de un movimiento real y concreto (nombralo: muscle-up en la transición, front lever, plancha, bandera, último rep de dominadas), cara de esfuerzo con los ojos abiertos, sudor, magnesio en el aire; escenario industrial o de calle (andamios con barras, rejas, túnel, estacionamiento, galpón de cemento, barras de plaza de noche); luz dura de un solo foco, contraluz con humo o flash directo; contrapicado que agranda al atleta, centrado, o uno al frente y el grupo detrás; indicá lente, luz y encuadre. Como mucho UN elemento en rojo (luz, humo o prenda). Prohibido: ojos cerrados, pose serena o sonrisa de modelo, estudio limpio, gimnasio comercial brillante, foto a todo color. Sujeto en los dos tercios superiores y la parte de abajo oscura y limpia. NUNCA pidas texto, letras, números ni logos en la foto: los pone el sistema.",
@@ -95,7 +97,7 @@ function ordenar(j, d) {
     const hayVideo = (d.media || []).some((x) => /^video\//.test(x.tipo));
     const tipo = d.copy ? d.copy.tipo : (d.tipo_pedido === "grafica" || d.tipo_pedido === "video" ? d.tipo_pedido : hayVideo ? "video" : j.tipo === "video" ? "video" : "grafica");
     return {
-        titulo: t(j.titulo, 120), tipo, titular: t(j.titular, 90), apoyo: t(j.apoyo, 140), cta: t(j.cta, 46),
+        titulo: t(j.titulo, 120), tipo, titular: t(j.titular, 90), apoyo: t(j.apoyo, 140), cta: t(j.cta, 46), estilo: plantilla.ESTILOS.indexOf(j.estilo) >= 0 ? j.estilo : "heroico", numero: t(j.numero, 4).replace(/\D/g, "").slice(0, 2),
         texto: String(j.texto_publicacion || "").trim().slice(0, 2200), hashtags: (j.hashtags || []).map((h) => t(h, 40)).filter(Boolean).slice(0, 8),
         prompt_fondo: t(j.prompt_fondo, 1500), prompt_musica: t(j.prompt_musica, 600),
         bloques: tipo === "video" ? (j.bloques || []).slice(0, 5).map((b) => ({ texto_pantalla: t(b.texto_pantalla, 60), voz: t(b.voz, 300), plano: t(b.plano, 500) })) : [],
@@ -119,7 +121,7 @@ function planear(d, nuevo, viejo, cambiarFondo) {
     if (!video) {
         const otraFoto = cambiarFondo && !fotoDe(d);
         if (otraFoto) pasos.push({ tipo: "fondo" });
-        if (otraFoto || ["titular", "apoyo", "cta"].some((k) => nuevo[k] !== viejo[k])) pasos.push({ tipo: "grafica" });
+        if (otraFoto || ["titular", "apoyo", "cta", "estilo", "numero"].some((k) => (nuevo[k] || "") !== (viejo[k] || ""))) pasos.push({ tipo: "grafica" });
         return pasos;
     }
     const cambioVoz = vozDe(nuevo) !== vozDe(viejo), otras = cambiarFondo && !clips;
@@ -179,7 +181,7 @@ const PASOS = {
         const dir = await fs.mkdtemp(path.join(os.tmpdir(), "pieza-"));
         try {
             const ent = await aDisco(fondo.ruta, path.join(dir, "fondo" + path.extname(fondo.ruta)));
-            const textos = { titular: a.copy.titular, apoyo: a.copy.apoyo, cta: a.copy.cta }, v = a.version || 1, cambios = {};
+            const textos = { titular: a.copy.titular, apoyo: a.copy.apoyo, cta: a.copy.cta, estilo: a.copy.estilo, numero: a.copy.numero }, v = a.version || 1, cambios = {};
             for (const x of [["feed", "4:5"], ["historia", "9:16"]]) {
                 const sal = path.join(dir, x[0] + ".jpg");
                 await plantilla.componer(ent, textos, x[1], sal, dir);
