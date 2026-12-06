@@ -223,3 +223,33 @@ a.op-btn { text-decoration: none; display: inline-block; }
 .rv-asignar { font-size: 13px !important; padding: 6px 8px !important; }
 html.embebido .cm-barra, html.embebido .op-top, html.embebido #cm-fb-barra { display: none !important; }
 html.embebido .op { padding-top: 0; }
+
+/* Estudio creativo · fábrica de contenido: formulario rápido y calendario de revisión */
+.cal-arch { margin: -4px 0 0; font-size: 12px; }
+.cal-redes { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 14px; } .cal-redes label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.cal-avanzadas { border-top: 1px solid #2B2E33; padding-top: 10px; } .cal-avanzadas summary { cursor: pointer; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #A4A8AF; }
+.cal-avanzadas[open] { display: flex; flex-direction: column; gap: 10px; } .cal-avanzadas[open] summary { margin-bottom: 4px; }
+.cal-sub { margin: 10px 0 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #A4A8AF; }
+.cal { display: flex; flex-direction: column; gap: 10px; }
+.cal-filtros { display: flex; flex-wrap: wrap; gap: 6px; } .cal-filtros .op-btn { font-size: 12px; padding: 6px 10px; } .cal-filtros .is-on { border-color: #E30613; color: #fff; }
+.cal-dia { margin: 10px 0 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #A4A8AF; font-weight: 600; }
+.cal-lista { display: flex; flex-direction: column; gap: 6px; }
+.cal-item { display: flex; align-items: center; gap: 12px; text-align: left; background: #15171A; border: 1px solid #2B2E33; color: inherit; padding: 8px 12px 8px 8px; cursor: pointer; font: inherit; border-radius: 0; }
+.cal-item:hover, .cal-item:focus-visible { border-color: #5A5F66; }
+.cal-item img, .cal-sinimg { width: 48px; height: 60px; object-fit: cover; background: #0A0A0A; border: 1px solid #2B2E33; flex: none; display: flex; align-items: center; justify-content: center; color: #6B7078; }
+.cal-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; } .cal-txt b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cal-txt small { color: #A4A8AF; font-size: 12px; }
+.cal-chip { flex: none; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; padding: 4px 8px; border: 1px solid #3A3E44; color: #C9CCD1; white-space: nowrap; }
+.cal-chip.is-pendiente { border-color: #D9AE5B; color: #D9AE5B; } .cal-chip.is-corregir, .cal-chip.is-generando { border-color: #6B7078; color: #A4A8AF; }
+.cal-chip.is-aprobado { border-color: #4FA36B; color: #4FA36B; } .cal-chip.is-publicado { background: #F2F2F2; border-color: #F2F2F2; color: #0A0A0A; }
+.cal-chip.is-error, .cal-chip.is-toca { border-color: #E30613; color: #E30613; }
+.cal-cuerpo { display: grid; grid-template-columns: minmax(240px, 420px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.cal-prev { display: flex; flex-direction: column; gap: 8px; position: sticky; top: 8px; }
+.cal-imgs { display: flex; gap: 8px; align-items: flex-start; } .cal-imgs figure { margin: 0; flex: 1.5; min-width: 0; } .cal-imgs figure.is-historia { flex: 1; }
+.cal-imgs img { width: 100%; display: block; border: 1px solid #2B2E33; } .cal-imgs figcaption { font-size: 11px; color: #A4A8AF; margin-top: 4px; }
+.cal-espera { border: 1px solid #2B2E33; padding: 16px; display: flex; flex-direction: column; gap: 10px; } .cal-espera p { margin: 0; }
+.cal-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; } .cal-cuando { margin: 0; font-size: 16px; }
+.cal-caja { border: 1px solid #2B2E33; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; } .cal-caja p { margin: 0; }
+.cal-caja.is-aviso { border-left: 2px solid #D9AE5B; } .cal-caja.is-mal { border-left: 2px solid #E30613; } .cal-acc { border-color: #5A5F66; }
+.cal-copy { margin: 0; white-space: pre-wrap; word-break: break-word; font: 14px/1.5 inherit; font-family: inherit; }
+.cal-fecha { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+@media (max-width: 760px) { .cal-cuerpo { grid-template-columns: 1fr; } .cal-prev { position: static; } .cal-item { flex-wrap: wrap; } }

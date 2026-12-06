@@ -2,6 +2,15 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Estudio creativo → fábrica de contenido (06/12/2026) · `dashboard/creativo.*` + `functions/creativo-*.js`
+- ✓ Bolivia y Paraguay (mismo módulo). Pantalla publicada: formulario rápido para ATC + «Opciones avanzadas», pestaña **Calendario** (Pendiente → Corregir → Aprobado → Publicado), acceso para `jefe_atc`.
+- ✓ Código listo y probado acá: plantilla fija de marca (`creativo-plantilla.js`, logo en `functions/marca/`), editor automático de clips reales, correcciones parciales, aprobación solo de Dirección, cola de publicación.
+- **Falta publicar las funciones** `creativo` (nueva versión), `creativoProduccion`, `creativoFabrica` y `creativoPublicar`, y `firestore.rules` (necesita el código de Google). Hasta entonces el Calendario avisa que la fábrica no está instalada.
+- Al publicar: revisar que la cuenta de servicio de las funciones pueda crear subidas en el bucket (`createResumableUpload`) y hacer una pieza de prueba real en cada país (foto IA, foto real, 2 clips).
+- **Publicación automática** (decisión de Dirección): conectar un publicador y cargar su dirección en `CREATIVO_PUBLICADOR_URL` (+ `CREATIVO_PUBLICADOR_CLAVE`). Opciones: n8n/Make o Ayrshare/Late (pagos, por mes), o la API de Meta directa (gratis, pero hay que pedirle a Meta los permisos `instagram_content_publish` y `pages_manage_posts`; hoy los tokens de «Redes» no los tienen). TikTok y YouTube necesitan su propia app aprobada o el agregador. Estados de WhatsApp: siempre a mano.
+- Subtítulos: hoy salen del guion (texto por bloque). Si se quiere subtitular lo que la persona dice en el clip, falta sumar transcripción (Speech-to-Text).
+- Costos por pieza (Google/Anthropic): gráfica ≈ 1 llamada de texto + 1 imagen; video con clips reales ≈ texto + voz + música; sin clips suma 3 a 5 imágenes.
+
 ## Vista previa de la app (06/12/2026) · `dashboard/app-prueba.html` + `app-prueba/`
 - ✓ Tablero para Dirección con la app de clientes (versión web) antes de producción: teléfono, QR, versión, cambios e historial. Bolivia.
 - ✓ En la app (`app-red-social`): flujo `.github/workflows/vista-previa.yml` (cada push a `prueba-apk`) y `scripts/vista-previa/`.

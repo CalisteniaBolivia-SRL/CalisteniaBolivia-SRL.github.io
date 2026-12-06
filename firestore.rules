@@ -1158,20 +1158,22 @@ service cloud.firestore {
 
     // ---------- Estudio creativo de Marketing: los paquetes los guarda la función «creativo»; Marketing y Dirección los leen ----------
     match /mkt_creativo/{id} {
-      allow read: if permiso('marketing') || permiso('direccion');
+      allow read: if permiso('marketing') || permiso('direccion') || permiso('jefe_atc');
       allow write: if false;
     }
     match /py_mkt_creativo/{id} {
-      allow read: if permisoPY('marketing') || permisoPY('direccion');
+      allow read: if permisoPY('marketing') || permisoPY('direccion') || permisoPY('jefe_atc');
       allow write: if false;
     }
 
     // Producción del Estudio creativo (un documento por producción, campo «pais»): la crea y la avanza la función; la leen Marketing y Dirección del país.
     match /mkt_produccion/{id} {
-      allow read: if (resource.data.pais == 'bolivia' && (permiso('marketing') || permiso('direccion')))
-        || (resource.data.pais == 'paraguay' && (permisoPY('marketing') || permisoPY('direccion')));
+      allow read: if (resource.data.pais == 'bolivia' && (permiso('marketing') || permiso('direccion') || permiso('jefe_atc')))
+        || (resource.data.pais == 'paraguay' && (permisoPY('marketing') || permisoPY('direccion') || permisoPY('jefe_atc')));
       allow write: if false;
     }
+    // Fábrica de contenido (piezas del calendario): todo pasa por la función «creativo», que verifica el permiso y quién aprueba. Nada directo desde el navegador.
+    match /mkt_pieza/{id} { allow read, write: if false; }
 
     // ---------- Referidos: venta en el momento (Bolivia) ----------
     // Oferta pública (paquetes con su precio, % de descuento y datos de cobro): la lee la página de inscripción sin sesión.
