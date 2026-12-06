@@ -1,36 +1,40 @@
 {
-  "fecha": "2026-12-06T05:16:56.210Z",
+  "fecha": "2026-12-06T05:22:40.742Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "46bbac5",
-  "mensaje": "Vista previa: probar la publicación automática con la llave de la organización",
+  "commit": "dd3abbf",
+  "mensaje": "Vista previa: nueva prueba de publicación automática",
   "cambios": [
     {
-      "fecha": "2026-12-06T05:13:57+00:00",
+      "fecha": "2026-12-06T05:20:32Z",
+      "texto": "Vista previa: nueva prueba de publicación automática"
+    },
+    {
+      "fecha": "2026-12-06T05:13:57Z",
       "texto": "Vista previa: probar la publicación automática con la llave de la organización"
     },
     {
-      "fecha": "2026-12-06T04:54:11+00:00",
+      "fecha": "2026-12-06T04:54:11Z",
       "texto": "Vista previa: secreto VISTA_PREVIA_TOKEN cargado, publicación automática"
     },
     {
-      "fecha": "2026-12-06T04:31:59+00:00",
+      "fecha": "2026-12-06T04:31:59Z",
       "texto": "Vista previa: el resumen usa el último cambio real (no el merge)"
     },
     {
-      "fecha": "2026-12-06T04:31:01+00:00",
+      "fecha": "2026-12-06T04:31:01Z",
       "texto": "Vista previa web de la app para el centro de mando"
     },
     {
-      "fecha": "2026-12-06T03:55:34+00:00",
+      "fecha": "2026-12-06T03:55:34Z",
       "texto": "Entrenamiento personalizado: Mi entrenador (alumno) y Panel de entrenador"
     },
     {
-      "fecha": "2026-11-29T00:06:24+00:00",
+      "fecha": "2026-11-29T00:06:24Z",
       "texto": "Precios de Fidelidad y Black con primera cuota, como se pidió"
     },
     {
-      "fecha": "2026-11-28T23:57:41+00:00",
+      "fecha": "2026-11-28T23:57:41Z",
       "texto": "CI Android: modo 'solo APK de prueba' al lanzarlo a mano (no publica en Play)"
     },
     {
@@ -38,33 +42,29 @@
       "texto": "Tienda: primera cuota promocional y aceptación del débito automático"
     },
     {
-      "fecha": "2026-11-25T17:57:10+00:00",
+      "fecha": "2026-11-25T17:57:10Z",
       "texto": "Buzón de sugerencias para clientes, dirigido a Recursos Humanos"
     },
     {
-      "fecha": "2026-11-24T05:04:35+00:00",
+      "fecha": "2026-11-24T05:04:35Z",
       "texto": "Docs ruleta: giro semanal, Tu sorpresa y puntos"
     },
     {
-      "fecha": "2026-11-24T05:03:50+00:00",
+      "fecha": "2026-11-24T05:03:50Z",
       "texto": "Ruleta conectada a 'Tu sorpresa' y a los puntos"
     },
     {
-      "fecha": "2026-11-20T04:20:52+00:00",
+      "fecha": "2026-11-20T04:20:52Z",
       "texto": "Ruleta en el rediseño (diseno) y versión 2.0.72"
     },
     {
-      "fecha": "2026-11-20T04:20:20+00:00",
+      "fecha": "2026-11-20T04:20:20Z",
       "texto": "Docs ruleta: implementación en servidor/ERP y pasos de despliegue"
     },
     {
-      "fecha": "2026-11-20T04:20:20+00:00",
+      "fecha": "2026-11-20T04:20:20Z",
       "texto": "Ruleta: giros por meses de paquete, tipos de premio y Mis premios"
-    },
-    {
-      "fecha": "2026-11-20T04:20:20+00:00",
-      "texto": "Agregar ruleta de premios sorpresa para usuarios con paquete activo"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · 46bbac5"
+  "resumen": "2.0.72 · prueba-apk · dd3abbf"
 }
