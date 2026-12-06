@@ -176,3 +176,11 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 - Falta: en la plantilla Supervisor, Pulso ejecutivo queda bloqueado hasta que exista la vista «solo Score de mis sedes».
 - Cero borrado: en Firestore el historial ya no se borra (reglas). Caja y bajas de alumnos viven en el ERP de Servisofts: el registro de correcciones depende de ellos.
 - Bandeja HOY por rol: hoy filtra por permisos; falta «solo escalados» para Dirección y clases del día para el coach.
+
+## Radar de bajas (dic 2026)
+- Hecho (06/12): en ATC → Mis clientes, la lista «14 días sin venir» pasó a «Radar de bajas · 7 días o más»: amarillo 7–9 (WhatsApp), naranja 10–13 (llamar, plazo 24 h), rojo 14+ (supervisor). Rojo primero. Mensaje sugerido del día 7 y guiones de los tres niveles a la vista. El motivo ya era obligatorio al cerrar un «no renueva». Si el alumno vuelve al molinete sale solo de la lista.
+- Falta: envío automático del WhatsApp del día 7 (hoy lo manda la ATC con un toque). Necesita un número de WhatsApp Business conectado (ManyChat / MyChatBot) y decidir el horario; ahí va también el «no repetir en 21 días» y los botones de respuesta.
+- Falta dato del ERP: fecha de alta del alumno (para el umbral de 5 días de los nuevos), cuentas congeladas o en pausa médica, y promedio de visitas por alumno (caída del 50 %). El MCP hoy da solo días sin venir.
+- Falta: tarea con reloj de 24 h en la Bandeja HOY y subida automática al supervisor (necesita la tabla supervisor → sedes); aviso al coach; puntos «Rescatado» para el pilar de Retención del score.
+- Cobro recurrente: no existe (cada plan es una venta manual), así que «falla el primer cobro» no aplica todavía.
+- Paraguay: el radar quedó igual, pero el ERP de Paraguay todavía no entrega asistencias; muestra el aviso y se llena solo cuando lleguen.
