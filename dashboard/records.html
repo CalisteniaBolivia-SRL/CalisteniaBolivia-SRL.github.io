@@ -23,7 +23,7 @@
     if (!s || !(s.vence > Date.now()) || !Array.isArray(s.tableros)) { location.replace("./"); return; }
     var py = /[?&]pais=paraguay\b/.test(location.search);
     var t = s.tableros.concat(py ? (s.tableros_py || []) : []);
-    if (!["supervision", "direccion", "administracion", "jefe_atc", "atc", "muro"].some(function (x) { return t.indexOf(x) >= 0; })) { location.replace("./?sin=atc"); return; }
+    if (!["supervision", "direccion", "administracion", "jefe_atc", "atc", "atencion", "muro"].some(function (x) { return t.indexOf(x) >= 0; })) { location.replace("./?sin=atc"); return; }
     window.CM_USUARIO = s;
     if (!py && window.CM && !window.CM.conSesion()) window.CM.iniciarSesion(location.pathname.split("/").pop() + location.search);
 })();
