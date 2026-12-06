@@ -238,6 +238,15 @@ footer { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; font-size: 12p
     <div class="tbl-wrap" id="tb-mes"></div>
   </section>
 
+  <section class="card" aria-labelledby="t-res">
+    <div class="card__h">
+      <h2 id="t-res">Resultado por sucursal · mes en curso</h2>
+      <p>Lo que entró en el mes contra lo que cuesta la sucursal</p>
+    </div>
+    <p class="nota" style="margin:0" id="res-nota"></p>
+    <div class="tbl-wrap" id="res-tabla"></div>
+  </section>
+
   <section class="card" aria-labelledby="t-mov">
     <div class="card__h">
       <h2 id="t-mov">Altas y bajas por mes</h2>
@@ -1054,7 +1063,33 @@ footer { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; font-size: 12p
       $("suc-meses").querySelectorAll("th button").forEach(function (bt) { bt.onclick = function () { COMP.m = bt.getAttribute("data-m"); $("suc-m").value = COMP.m; compTabla(); $("suc-meses").querySelectorAll("th").forEach(function (th) { th.classList.toggle("is-sel", th.querySelector("button") === bt); }); $("t-suc").scrollIntoView({ behavior: "smooth", block: "start" }); }; });
     }).catch(function (e) { $("suc-meses").innerHTML = '<p class="nota">No se pudo leer: ' + ((e && e.message) || "error") + "</p>"; });
   }
+  /* Resultado por sucursal del mes: ingresos del mes (a hoy) menos el costo del mes de la planilla de punto de
+     equilibrio, que lee y guarda el Tablero de sedes en (py_)sede_costo/planilla. */
+  var RES = { leido: 0 };
+  function normSede(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim(); }
+  function resultadoSedes() {
+    var caja = $("res-tabla"); if (!caja || Date.now() - RES.leido < 5 * 60000) return;
+    RES.leido = Date.now();
+    var h = hoyPY(), listo = window.CMFB && CMFB.listo ? CMFB.listo : Promise.resolve();
+    var costo = listo.then(function () {
+      if (!window.firebase || !firebase.apps.length || !firebase.auth().currentUser) return null;
+      return firebase.firestore().collection((BO ? "" : "py_") + "sede_costo").doc("planilla").get().then(function (d) { return d.exists ? d.data() : null; });
+    }).catch(function () { return null; });
+    Promise.all([porSucursal({ ini: h.slice(0, 8) + "01", fin: h }), costo]).then(function (r) {
+      var ing = r[0], pl = r[1], cs = (pl && pl.sedes) || {};
+      if (!pl || !Object.keys(cs).length) { caja.innerHTML = ""; $("res-nota").textContent = "Todavía no hay costos por sucursal: los lee el Tablero de sedes de la planilla de punto de equilibrio" + (BO ? "." : " (Paraguay necesita su planilla con las mismas pestañas)."); return; }
+      var claves = {}; Object.keys(ing).forEach(function (n) { claves[normSede(n)] = n; }); Object.keys(cs).forEach(function (k) { if (!claves[k]) claves[k] = k.replace(/(^|\s)\S/g, function (x) { return x.toUpperCase(); }); });
+      var filas = Object.keys(claves).map(function (k) { var i = (ing[claves[k]] || {}).total || 0, c = (cs[k] || {}).monto || 0; return { n: claves[k], i: i, c: c, r: i - c }; }).filter(function (x) { return x.i || x.c; }).sort(function (a, b) { return b.r - a.r; });
+      var ti = 0, tc = 0; filas.forEach(function (x) { ti += x.i; tc += x.c; });
+      var celda = function (x) { return !x.c ? "<td>—</td><td>Sin costo en la planilla</td>" : "<td>" + gs(x.c) + '</td><td><span class="' + (x.r >= 0 ? "delta-up" : "delta-down") + '">' + (x.r >= 0 ? "Ya cubrió · sobra " + gs(x.r) : "Falta " + gs(-x.r)) + "</span></td>"; };
+      caja.innerHTML = "<table><thead><tr><th>Sucursal</th><th>Ingresos del mes a hoy</th><th>Costo del mes</th><th>Resultado a hoy</th></tr></thead><tbody>" + filas.map(function (x) { return "<tr><td>" + x.n + "</td><td>" + gs(x.i) + "</td>" + celda(x) + "</tr>"; }).join("") +
+        "</tbody><tfoot><tr><td>Total</td><td>" + gs(ti) + "</td>" + celda({ c: tc, r: ti - tc }) + "</tr></tfoot></table>";
+      $("res-nota").textContent = "Mes en curso: los ingresos van hasta hoy y el costo es el del mes completo, así que al principio del mes es normal que falte. Costo: planilla de punto de equilibrio (lo propio de la sucursal más su parte de lo común), leída el " + String(pl.fecha || "").slice(0, 10) + "." +
+        (pl.pendientes && pl.pendientes.length ? " Ojo: de " + pl.pendientes.join(", ") + " solo se leyó lo pendiente de pago; puede faltar costo." : "") + (BO ? " Ingresos: paquetes por sucursal (sin snacks)." : "");
+    }).catch(function (e) { $("res-nota").textContent = "No se pudo armar el resultado por sucursal: " + ((e && e.message) || "error"); });
+  }
   function compIniciar() {
+    resultadoSedes();
     leerAlumnos().then(function () {
       if (ALUM.total == null) return;
       var k = document.querySelectorAll("#kpis .kpi"), u = k[k.length - 1];

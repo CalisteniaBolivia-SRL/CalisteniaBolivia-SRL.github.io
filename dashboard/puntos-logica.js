@@ -353,7 +353,7 @@
     var TABS_PE = ["1.Alquileres", "2.Servicios Basicos", "3.Planilla Sueldo", "4.Proveedores Fijos", "5.Proveedores Temporales", "6.Dieta o Remuneracion", "7.Creditos Bancarios", "8.Prestamos por Pagar", "9.Finiquito"];
     function urlTab(url, tab) { var id = idDe(url); return id ? "https://docs.google.com/spreadsheets/d/" + id + "/gviz/tq?tqx=out:csv&sheet=" + encodeURIComponent(tab) : null; }
     function hashK(t) { var h = 5381; for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0; return "k" + h.toString(36); }
-    function filasPE(tabs, sedes, hoy) {
+    function filasPE(tabs, sedes, hoy, conCeros) {
         hoy = hoy || new Date();
         var mes = MESES[hoy.getMonth()], anio = String(hoy.getFullYear()), out = [];
         var lista = (sedes || []).map(function (x) { return { clave: x.clave, n: norm(x.nombre) }; }).filter(function (x) { return x.n.length >= 3; });
@@ -372,7 +372,7 @@
             var nt = norm(tb.nombre), tipo = /alquiler/.test(nt) ? "alquiler" : /servicio/.test(nt) ? "servicio" : /planilla|sueldo/.test(nt) ? "planilla" : "otro";
             var titulo = String(tb.nombre).replace(/^\d+\./, "").trim();
             g.forEach(function (f) {
-                var v = numero(f[col]); if (!v || v.pct || !(v.n > 0)) return;
+                var v = numero(f[col]); if (!v || v.pct || !(v.n > 0)) { if (!conCeros) return; v = { n: 0 }; }
                 var txt = f.slice(0, primerMes).filter(function (t) { return t && !numero(t) && !/^https?:/i.test(t) && !MESES.some(function (m) { return norm(t).indexOf(m) >= 0; }); });
                 if (!txt.length || txt.some(function (t) { return /^\s*total\b/i.test(t); })) return;
                 var sede = null; txt.forEach(function (t) { if (!sede) sede = sedeDe(t); });
@@ -388,6 +388,26 @@
             });
         });
         return out;
+    }
+    /* Enlace a la planilla de detalle que cada pestaña trae arriba («Link de Detalle»). */
+    function detalleDe(filas) {
+        for (var i = 0; i < Math.min((filas || []).length, 3); i++) for (var j = 0; j < filas[i].length; j++) { var m = /https?:\/\/docs\.google\.com\/spreadsheets\/d\/[a-zA-Z0-9_-]{20,}/.exec(String(filas[i][j] || "")); if (m) return m[0]; }
+        return null;
+    }
+    /* La pestaña principal muestra lo que FALTA PAGAR; el costo real del mes está en la pestaña «Historial» de la
+       planilla de detalle. Se usa el Historial solo si es la misma lista (la mitad o más de los renglones coinciden)
+       y suma igual o más que lo pendiente. candidatos: grillas leídas del detalle (Historial, Histrorial…). */
+    function elegirPE(tab, candidatos, sedes, hoy) {
+        var base = filasPE([tab], sedes, hoy, true), kb = {}, nb = 0, sb = 0;
+        base.forEach(function (f) { if (!kb[f.k]) { kb[f.k] = 1; nb++; } sb += f.monto; });
+        var mejor = null;
+        (candidatos || []).forEach(function (g) {
+            var c = filasPE([{ nombre: tab.nombre, filas: g }], sedes, hoy, true), comun = 0, vistos = {}, sc = 0;
+            c.forEach(function (f) { sc += f.monto; if (kb[f.k] && !vistos[f.k]) { vistos[f.k] = 1; comun++; } });
+            if (!c.length || !nb || comun < Math.ceil(nb / 2) || sc < sb - 0.5) return;
+            if (!mejor || sc > mejor.suma) mejor = { suma: sc, filas: c.filter(function (f) { return f.monto > 0; }) };
+        });
+        return mejor ? { real: true, filas: mejor.filas } : { real: false, filas: base.filter(function (f) { return f.monto > 0; }) };
     }
     function repartirPE(filas, sedes) {
         var r = { sedes: {}, comunes: [], totalComun: 0, total: 0, porSede: 0 }, cm = {};
@@ -405,6 +425,6 @@
         return r;
     }
 
-    var API = { TABS_PE: TABS_PE, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
+    var API = { detalleDe: detalleDe, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PUNTOS = API;
 })(this);
