@@ -90,8 +90,12 @@
             contar(db().collection(pre + "auto_alerta").where("estado", "==", "abierta")),
             contar(db().collection(pre + "auto_renov").where("estado", "==", "pendiente")),
             contar(db().collection(pre + "auto_tarea").where("estado", "==", "pendiente")),
-            db().collection(pre + "auto_cierre").orderBy("fecha", "desc").limit(1).get().then(function (q) { return q.empty ? null : q.docs[0].data(); }, function () { return null; })
-        ]).then(function (a) { return { alertas: a[0], renov: a[1], tareas: a[2], cierre: a[3] }; });
+            db().collection(pre + "auto_cierre").orderBy("fecha", "desc").limit(1).get().then(function (q) { return q.empty ? null : q.docs[0].data(); }, function () { return null; }),
+            /* costo del mes por sede (lo deja el Tablero de sedes al leer la planilla de punto de equilibrio) */
+            db().collection(pre + "sede_costo").doc("planilla").get().then(function (d) { return d.exists ? d.data() : null; }, function () { return null; }),
+            /* ¿el recordatorio de renovación sale solo? (Redes → Instagram y WhatsApp) */
+            db().collection("mc_cfg").doc(pais).get().then(function (d) { try { var a = JSON.parse((d.exists && d.data().auto) || "{}"); return !!(a.activo && a.ns); } catch (e) { return false; } }, function () { return null; })
+        ]).then(function (a) { return { alertas: a[0], renov: a[1], tareas: a[2], cierre: a[3], costo: a[4], renovAuto: a[5] }; });
     }
 
     function cargar() {
@@ -274,9 +278,14 @@
             kpi("Hoy", usd(t.hoy), "lo vendido hoy en todas las empresas"),
             kpi("Mes a la fecha", usd(t.mes), "del 1 a hoy"),
             kpi("Contra el mes pasado", variacion(t.variacion), "mismo tramo: " + usd(t.ant) + (t.variacionSinCambio != null && t.variacionSinCambio !== t.variacion ? " · sin el efecto del cambio: " + variacion(t.variacionSinCambio) : ""), tono(t.variacion)),
-            kpi("Proyección del mes", usd(t.proyeccion), "según cómo vino el mes pasado"),
-            kpi("Ventas del mes", t.n ? String(t.n).replace(/\B(?=(\d{3})+(?!\d))/g, ".") : "—", t.ticket ? "ticket promedio " + usd(t.ticket) : "")]));
+            kpi("Proyección del mes", usd(t.proyeccion), "según cómo vino el mes pasado, corregido por calendario (qué días de la semana quedan)"),
+            kpi("MRR · ingreso recurrente", t.mrr > 0 ? usd(t.mrr) : "—", "aprox.: membresías cobradas en los últimos 30 días")]));
         v.appendChild(grupo);
+        /* Alerta de precios: una moneda perdió más de 10 % contra el dólar. */
+        [["BOB", "El boliviano", "Bolivia"], ["PYG", "El guaraní", "Paraguay"]].forEach(function (m) {
+            var a = H.alertaPrecios(H.movimiento(m[0], S.cambio, hoyRef, MESES_ATRAS), 10); if (!a) return;
+            v.appendChild(el("p", { class: "op-msg is-bad", role: "alert", text: "Alerta de precios · " + m[2] + ": " + m[1].toLowerCase() + " perdió " + String(a.pct).replace(".", ",") + " % contra el dólar " + a.contra + ". Con los precios de hoy cobrás ese tanto menos en dólares: toca ajustar la lista de precios de " + m[2] + "." }));
+        });
 
         var ley = leyenda(H.EMPRESAS.map(function (e) { return { color: e.color, nombre: e.corto }; }));
         /* 2. Ingresos por día */
@@ -340,22 +349,30 @@
                 : "Todo lo vendido en el mes (del 1 a hoy) contra el mismo tramo del mes pasado, según el ERP.");
             if (!su || !su.length) { ss.appendChild(el("p", { class: "op-muted", text: !fs.d ? (fs.aviso || "Sin datos.") : "Todavía no hay ventas por sucursal en este tramo." })); v.appendChild(ss); return; }
             var maxS = Math.max.apply(null, su.map(function (s) { return s.mes; }).concat([1])), ts = el("tbody");
+            var pl = (S.oper[fs.empresa.pais] || {}).costo, cs = (pl && pl.sedes) || {}, hayCosto = Object.keys(cs).length > 0;
+            var clave = function (n) { return String(n || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim(); };
             su.forEach(function (s) {
                 ts.appendChild(el("tr", {}, [el("td", {}, [el("b", { text: s.nombre }), el("div", { class: "ho-pista" }, [el("i", { style: "width:" + Math.round(s.mes / maxS * 100) + "%;--c:" + fs.empresa.color })])]),
-                    el("td", { text: H.plata(s.mes, mo) }), el("td", { text: H.plata(s.ant, mo) }), el("td", {}, [el("span", { class: "op-chip is-" + (tono(s.variacion) || "warn"), text: variacion(s.variacion) })]), el("td", { text: String(s.n || "—") })]));
+                    el("td", { text: H.plata(s.mes, mo) }), el("td", { text: H.plata(s.ant, mo) }), el("td", {}, [el("span", { class: "op-chip is-" + (tono(s.variacion) || "warn"), text: variacion(s.variacion) })]), el("td", { text: String(s.n || "—") })].concat(!hayCosto ? [] : (function () {
+                        var c = (cs[clave(s.nombre)] || {}).monto; if (!c) return [el("td", { text: "—" }), el("td", { class: "op-muted", text: "sin costo en la planilla" })];
+                        var res = s.mes - c, pct = s.mes > 0 ? Math.round(res / s.mes * 100) : null;
+                        return [el("td", { text: H.plata(c, mo) }), el("td", {}, [el("span", { class: "op-chip is-" + (res >= 0 ? "ok" : "bad"), text: (res >= 0 ? "sobra " : "falta ") + H.plata(Math.abs(res), mo) + (res >= 0 && pct != null ? " · " + pct + " %" : "") })])];
+                    })())));
             });
-            ss.appendChild(el("div", { class: "op-scroll" }, [el("table", { class: "op-tabla" }, [el("thead", {}, [el("tr", {}, ["Sucursal", "Mes a la fecha", "Mismo tramo mes pasado", "Variación", "Ventas"].map(function (x) { return el("th", { text: x }); }))]), ts])]));
+            ss.appendChild(el("div", { class: "op-scroll" }, [el("table", { class: "op-tabla" }, [el("thead", {}, [el("tr", {}, ["Sucursal", "Mes a la fecha", "Mismo tramo mes pasado", "Variación", "Ventas"].concat(hayCosto ? ["Costo del mes", "Margen a hoy"] : []).map(function (x) { return el("th", { text: x }); }))]), ts])]));
+            ss.appendChild(el("p", { class: "op-muted", text: hayCosto ? "Margen a hoy: lo vendido en el mes menos el costo del mes completo de la sucursal (planilla de punto de equilibrio, leída el " + String(pl.fecha || "").slice(0, 10) + "). Al principio del mes es normal que falte." + (pl.pendientes && pl.pendientes.length ? " Ojo: de " + pl.pendientes.join(", ") + " solo se leyó lo pendiente de pago." : "") + " El Score de salud se suma cuando estén definidos sus pilares."
+                : "Margen y Score de salud: aparecen cuando esta empresa tenga sus costos por sucursal (planilla de punto de equilibrio leída por el Tablero de sedes)." }));
             v.appendChild(ss);
         });
 
         /* 8. Operación: lo que dejan las Automatizaciones en cada país */
-        var so = seccion("Operación · Calistenia", "Lo que dejaron las Automatizaciones: alertas de caja y molinete, renovaciones esperando tu «sí» y diferencias de caja contra banco.");
+        var so = seccion("Operación · Calistenia", "Lo que dejaron las Automatizaciones: alertas de caja y molinete, recordatorios de renovación (salen solos, sin aprobación) y diferencias de caja contra banco.");
         var og = el("div", { class: "op-fila" });
         [["bolivia", "Bolivia", ""], ["paraguay", "Paraguay", "?pais=paraguay"]].forEach(function (p) {
             var o = S.oper[p[0]] || {}, c = el("div", { class: "ho-oper" }, [el("h3", { text: p[1] })]);
             c.appendChild(el("div", { class: "op-kpis" }, [
                 kpi("Alertas abiertas", o.alertas == null ? "—" : String(o.alertas), "caja y molinete", o.alertas ? "bad" : o.alertas === 0 ? "ok" : ""),
-                kpi("Renovaciones", o.renov == null ? "—" : String(o.renov), "mensajes por aprobar", o.renov ? "warn" : ""),
+                kpi("Renovaciones", o.renov == null ? "—" : String(o.renov), o.renovAuto ? "en cola · salen solas por WhatsApp" : o.renovAuto === false ? "sin enviar · falta encender el envío automático en Redes" : "recordatorios en cola", o.renov && !o.renovAuto ? "warn" : ""),
                 kpi("Caja contra banco", o.tareas == null ? "—" : String(o.tareas), "diferencias pendientes", o.tareas ? "warn" : o.tareas === 0 ? "ok" : "")]));
             if (o.cierre && o.cierre.texto) c.appendChild(el("details", { class: "ho-tabla" }, [el("summary", { text: "Último cierre del día · " + String(o.cierre.fecha || "").slice(8, 10) + "/" + String(o.cierre.fecha || "").slice(5, 7) }), el("pre", { class: "ho-cierre", text: o.cierre.texto })]));
             c.appendChild(el("a", { class: "op-btn", href: "automatizaciones.html" + p[2], text: "Abrir Automatizaciones" }));

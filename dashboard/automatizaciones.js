@@ -208,34 +208,28 @@
         var puede = rol("jefe_atc") || rol("direccion") || rol("administracion");
         var l = S.renov.slice().sort(function (a, b) { return String(a.fecha_fin).localeCompare(String(b.fecha_fin)) || String(a.cliente).localeCompare(String(b.cliente)); });
         var conTel = l.filter(function (r) { return r.wa; });
-        var s = seccion("renov", "Renovaciones por aprobar · " + l.length, "Clientes que vencen en los próximos días y todavía no renovaron. El mensaje ya está escrito: aprobá y sale por WhatsApp. Un solo mensaje por vencimiento.");
-        if (!l.length) { s.appendChild(el("p", { class: "op-vacio", text: "Nada pendiente." })); return s; }
-        if (puede && conTel.length) {
-            var zona = el("div", { class: "op-acc" }), est = el("p", { class: "op-msg", role: "status" });
-            var bMc = el("button", { type: "button", class: "op-btn is-rojo", text: "Aprobar y enviar a los " + conTel.length + " por ManyChat" });
-            bMc.onclick = function () {
-                if (!window.MCENV) { msg("No cargó el envío de ManyChat.", "bad"); return; }
-                bMc.disabled = true;
-                MCENV.config().then(function (cfg) {
-                    if (!cfg.flujos.length) { est.className = "op-msg is-warn"; est.textContent = "ManyChat todavía no tiene mensajes cargados (Redes → Instagram y WhatsApp). Mientras tanto, mandalos uno por uno con el botón WhatsApp de cada cliente."; bMc.disabled = false; return; }
-                    var selF = el("select", { "aria-label": "Mensaje de ManyChat" }, cfg.flujos.map(function (f) { return el("option", { value: f.ns, text: f.nombre }); }));
-                    var ir = el("button", { type: "button", class: "op-btn is-fuerte", text: "Sí, enviar" });
-                    ir.onclick = function () {
-                        var f = cfg.flujos.filter(function (x) { return x.ns === selF.value; })[0];
-                        if (!confirm("Sale «" + f.nombre + "» por WhatsApp a " + conTel.length + " clientes. ¿Seguro?")) return;
-                        ir.disabled = true;
-                        MCENV.enviar(conTel.map(function (r) { return { nombre: r.cliente, telefono: r.wa }; }), f.ns, "renovacion-auto", function (n, t) { est.textContent = "Enviando… " + n + " de " + t; })
-                            .then(function (res) {
-                                var b = db().batch(), ahora = new Date().toISOString();
-                                conTel.forEach(function (r) { b.update(col("auto_renov").doc(r.id), { estado: "enviado", canal: "manychat", enviado_por: CMFB.usuarioKey(), fecha_envio: ahora }); });
-                                return b.commit().then(function () { msg("Enviados: " + res.enviados + (res.repetidos ? " · ya lo tenían esta semana: " + res.repetidos : "") + (res.errores.length ? " · con error: " + res.errores.length : "") + ".", res.errores.length ? "warn" : "ok"); return cargar(); });
-                            }, function (e) { est.className = "op-msg is-bad"; est.textContent = e.message; ir.disabled = false; });
-                    };
-                    zona.appendChild(selF); zona.appendChild(ir);
-                });
-            };
-            zona.appendChild(bMc); s.appendChild(zona); s.appendChild(est);
-        }
+        var s = seccion("renov", "Renovaciones · recordatorio automático · " + l.length + " en cola", "Clientes que vencen en los próximos días y todavía no renovaron. El recordatorio sale solo por WhatsApp (ManyChat), sin que nadie lo apruebe. Un solo mensaje por vencimiento.");
+        var est = el("p", { class: "op-msg", role: "status" }); s.appendChild(est);
+        if (window.MCENV) MCENV.config().then(function (cfg) {
+            var a = cfg.auto || {}, f = (cfg.flujos || []).filter(function (x) { return x.ns === a.ns; })[0];
+            if (!a.activo || !a.ns) {
+                est.className = "op-msg is-warn"; est.textContent = "El envío automático está apagado: estos recordatorios no están saliendo. Se enciende una sola vez en Redes → Instagram y WhatsApp (elegís el mensaje aprobado de ManyChat y «Activar»). ";
+                est.appendChild(el("a", { href: "redes.html" + (PAIS === "paraguay" ? "?pais=paraguay" : ""), text: "Abrir Redes" })); return;
+            }
+            est.className = "op-msg is-ok"; est.textContent = "Envío automático encendido" + (f ? " · mensaje «" + f.nombre + "»" : "") + ".";
+            /* Lo que quedó en cola sale ahora, sin preguntar (una vez por visita). El servidor no repite a nadie en 7 días. */
+            if (!puede || !conTel.length || S.renovSaliendo) return;
+            S.renovSaliendo = true; est.textContent += " Mandando " + conTel.length + " en cola…";
+            MCENV.enviar(conTel.map(function (r) { return { nombre: r.cliente, telefono: r.wa }; }), a.ns, "por-vencer", function (n, t) { est.textContent = "Enviando solo… " + n + " de " + t; })
+                .then(function (res) {
+                    var mal = {}; (res.errores || []).forEach(function (e) { mal[e.nombre] = 1; });
+                    var b = db().batch(), ahora = new Date().toISOString(), n = 0;
+                    conTel.forEach(function (r) { if (mal[String(r.cliente || "").slice(0, 60)] || n >= 450) return; n++; b.update(col("auto_renov").doc(r.id), { estado: "enviado", canal: "manychat-auto", enviado_por: CMFB.usuarioKey(), fecha_envio: ahora }); });
+                    return b.commit().then(function () { msg("Recordatorios enviados solos: " + res.enviados + (res.repetidos ? " · ya lo tenían esta semana: " + res.repetidos : "") + (res.errores.length ? " · con error: " + res.errores.length : "") + ".", res.errores.length ? "warn" : "ok"); return cargar(); });
+                }, function (e) { est.className = "op-msg is-bad"; est.textContent = "No se pudo enviar: " + e.message; });
+        });
+        else { est.className = "op-msg is-warn"; est.textContent = "No cargó el envío de ManyChat."; }
+        if (!l.length) { s.appendChild(el("p", { class: "op-vacio", text: "Nada en cola." })); return s; }
         var t = el("table", { class: "op-tabla" }, [el("thead", {}, [el("tr", {}, [el("th", { text: "Cliente" }), el("th", { text: "Vence" }), el("th", { text: "Mensaje" }), el("th", { text: "" })])])]), tb = el("tbody");
         l.slice(0, 300).forEach(function (r) {
             var acc = el("div", { class: "op-acc" });

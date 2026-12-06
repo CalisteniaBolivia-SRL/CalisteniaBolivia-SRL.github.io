@@ -44,6 +44,40 @@
     }
     function dia(dias, f) { return dias[f] || (dias[f] = { t: 0, n: 0, membresias: 0, snacks: 0, alquileres: 0, otros: 0 }); }
 
+    /* Calendario: no todos los días venden igual (un domingo no es un lunes) y cada mes trae distinta cantidad de
+       cada día. Peso de cada día de la semana = promedio de lo vendido ese día en los días cerrados (mes pasado y
+       lo que va de este). Con eso se corrige la proyección: factor = cuánto «pesa» lo que falta de este mes contra
+       lo que faltaba el mes pasado a esta misma altura. Hace falta historia (14 días con ventas); si no, no ajusta. */
+    function diaSemana(f) { return new Date(f + "T12:00:00Z").getUTCDay(); }
+    function calendario(porDia, hoy, p) {
+        var suma = [0, 0, 0, 0, 0, 0, 0], cant = [0, 0, 0, 0, 0, 0, 0], con = 0, d, v, x;
+        for (d = p.antIni; d < hoy; d = sumarDia(d)) { x = (porDia || {})[d]; v = typeof x === "object" && x ? Number(x.t) || 0 : Number(x) || 0; suma[diaSemana(d)] += v; cant[diaSemana(d)]++; if (v > 0) con++; }
+        if (con < 14) return null;
+        var w = suma.map(function (t, i) { return cant[i] ? t / cant[i] : 0; }), prom = w.reduce(function (a, b) { return a + b; }, 0) / 7;
+        if (!(prom > 0)) return null;
+        w = w.map(function (t) { return Math.max(t / prom, 0.05); });
+        var peso = function (desde, hasta) { var t = 0; for (var f = desde; f <= hasta; f = sumarDia(f)) t += w[diaSemana(f)]; return t; };
+        var fin = hoy.slice(0, 8) + String(diasDelMes(hoy)).padStart(2, "0");
+        var totE = peso(p.ini, fin), transE = peso(p.ini, hoy), totA = peso(p.antIni, p.antFin), transA = peso(p.antIni, p.antHasta);
+        var factor = (totE / transE) / (totA / transA);
+        return { factor: Math.min(1.25, Math.max(0.8, factor)), total: totE, cerrados: hoy > p.ini ? peso(p.ini, sumarDia(hoy, -1)) : 0, pesos: w };
+    }
+    function sumarDia(f, n) { var d = new Date(f + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + (n == null ? 1 : n)); return d.toISOString().slice(0, 10); }
+    /* Ingreso recurrente del mes (MRR aproximado): membresías cobradas en los últimos 30 días cerrados, en dólares
+       con el cambio de cada día. Aproximado: un plan de varios meses cuenta entero el mes en que se cobra. */
+    function recurrenteUsd(f, cambio) {
+        var dias = (f.d && f.d.dias) || {}, hoy = f.hoy || hoyEn(f.empresa.tz), t = 0, d = sumarDia(hoy, -30);
+        for (; d < hoy; d = sumarDia(d)) if (dias[d]) t += aUsd(Number(dias[d].membresias) || 0, f.empresa.moneda, cambio, d);
+        return t;
+    }
+    /* Alerta de precios: la moneda perdió más de `umbral` % contra el dólar en 30 días (o contra el promedio del primer mes mostrado). */
+    function alertaPrecios(mv, umbral) {
+        umbral = umbral || 10; if (!mv) return null;
+        if (mv.var30 != null && mv.var30 > umbral) return { pct: mv.var30, contra: "en 30 días" };
+        if (mv.varPeriodo != null && mv.varPeriodo > umbral) return { pct: mv.varPeriodo, contra: "contra el promedio de " + mv.desde };
+        return null;
+    }
+
     /* porDia: { "AAAA-MM-DD": monto } o { fecha: { t } }. Devuelve los números de la fila. */
     function resumen(porDia, hoy) {
         var p = periodos(hoy), r = { hoy: 0, mes: 0, ant: 0, antMes: 0, n: 0, dias: +hoy.slice(8, 10), diasMes: diasDelMes(hoy) };
@@ -59,9 +93,10 @@
         /* Proyección: si hay mes pasado, se usa su forma (lo vendido hasta hoy × cuánto creció el mes pasado
            desde este mismo día hasta el final). Así las renovaciones de los primeros días no la inflan.
            Sin mes pasado: el ritmo de los días cerrados (sin hoy, que va por la mitad). */
-        var cerrados = r.dias - 1;
-        if (r.ant > 0 && r.antMes > 0) { r.proyeccion = Math.round(r.mes * r.antMes / r.ant); r.metodoProy = "mes_pasado"; }
-        else if (cerrados > 0) { r.proyeccion = Math.round((r.mes - r.hoy) / cerrados * r.diasMes); r.metodoProy = "ritmo"; }
+        var cerrados = r.dias - 1, cal = calendario(porDia, hoy, p);
+        r.ajusteCal = cal ? Math.round((cal.factor - 1) * 100) : null;
+        if (r.ant > 0 && r.antMes > 0) { r.proyeccion = Math.round(r.mes * r.antMes / r.ant * (cal ? cal.factor : 1)); r.metodoProy = "mes_pasado"; }
+        else if (cerrados > 0) { r.proyeccion = Math.round(cal && cal.cerrados > 0 ? (r.mes - r.hoy) / cal.cerrados * cal.total : (r.mes - r.hoy) / cerrados * r.diasMes); r.metodoProy = "ritmo"; }
         else { r.proyeccion = null; r.metodoProy = null; }
         if (r.proyeccion != null && r.proyeccion < r.mes) r.proyeccion = r.mes;
         return r;
@@ -204,11 +239,11 @@
     }
     /* filas: [{ empresa, r (resumen) | null, d, hoy }] → total del grupo en USD (solo empresas con datos). */
     function consolidar(filas, cambio) {
-        var t = { hoy: 0, mes: 0, ant: 0, proyeccion: 0, n: 0, empresas: 0, efecto: 0, sinCambio: 0 };
+        var t = { hoy: 0, mes: 0, ant: 0, proyeccion: 0, n: 0, empresas: 0, efecto: 0, sinCambio: 0, mrr: 0 };
         filas.forEach(function (f) {
             if (!f.r) return; t.empresas++;
             var ru = f.ru = resumenUsd(f, cambio);
-            t.hoy += ru.hoy; t.mes += ru.mes; t.ant += ru.ant; t.n += f.r.n || 0;
+            f.mrr = recurrenteUsd(f, cambio); t.mrr += f.mrr; t.hoy += ru.hoy; t.mes += ru.mes; t.ant += ru.ant; t.n += f.r.n || 0;
             t.proyeccion += ru.proyeccion != null ? ru.proyeccion : ru.mes;
             f.fx = efectoCambio(f.r, ru);
             if (f.fx) { t.efecto += f.fx.monto; t.sinCambio += ru.mes - f.fx.monto; } else t.sinCambio += ru.mes;
@@ -332,7 +367,7 @@
         return null;
     }
 
-    var API = { ESCALA_SCORE: ESCALA_SCORE, estadoScore: estadoScore, retencion: retencion, clientesPy: clientesPy, DUENOS: DUENOS, EMPRESAS: EMPRESAS, MONEDAS: MONEDAS, CAMBIO: CAMBIO, TIPOS_PY: TIPOS_PY, MEZCLA: MEZCLA, esDueno: esDueno, hoyEn: hoyEn, periodos: periodos,
+    var API = { calendario: calendario, recurrenteUsd: recurrenteUsd, alertaPrecios: alertaPrecios, ESCALA_SCORE: ESCALA_SCORE, estadoScore: estadoScore, retencion: retencion, clientesPy: clientesPy, DUENOS: DUENOS, EMPRESAS: EMPRESAS, MONEDAS: MONEDAS, CAMBIO: CAMBIO, TIPOS_PY: TIPOS_PY, MEZCLA: MEZCLA, esDueno: esDueno, hoyEn: hoyEn, periodos: periodos,
         mismoDiaMesAnterior: mismoDiaMesAnterior, mesAnterior: mesAnterior, mesesHasta: mesesHasta, nombreMes: nombreMes, resumen: resumen, mezcla: mezcla, lineas: lineas,
         datosPy: datosPy, datosBo: datosBo, datosErp: datosErp, soloTotales: soloTotales, aUsd: aUsd, tasaDia: tasaDia, tasaMes: tasaMes, resumenUsd: resumenUsd, efectoCambio: efectoCambio, mesUsd: mesUsd, movimiento: movimiento, brecha: brecha, unirTc: unirTc, consolidar: consolidar, serieDias: serieDias, acumulados: acumulados,
         serieMeses: serieMeses, escala: escala, plata: plata, corto: corto };

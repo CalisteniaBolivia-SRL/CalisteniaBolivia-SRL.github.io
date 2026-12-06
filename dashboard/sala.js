@@ -163,7 +163,7 @@
                     }
                 });
                 kpi("Mes a la fecha", H.plata(r.mes, moneda), function (s) { frase(s, r.variacion, "vs. " + mesAnt + " a esta altura"); });
-                kpi("Proyección del mes", r.proyeccion != null ? H.plata(r.proyeccion, moneda) : "—", function (s) { s.textContent = r.metodoProy === "mes_pasado" ? "según cómo vino " + mesAnt : r.metodoProy === "ritmo" ? "al ritmo de los días cerrados" : "falta un día cerrado"; });
+                kpi("Proyección del mes", r.proyeccion != null ? H.plata(r.proyeccion, moneda) : "—", function (s) { s.textContent = r.metodoProy === "mes_pasado" ? "según cómo vino " + mesAnt + (r.ajusteCal ? ", corregido por calendario (" + (r.ajusteCal > 0 ? "+" : "") + r.ajusteCal + " %)" : "") : r.metodoProy === "ritmo" ? "al ritmo de los días cerrados" : "falta un día cerrado"; });
                 /* Retención y bajas (30 días): aparecen cuando llega el dato; si la persona no tiene permiso para leerlo, no se muestran. */
                 var kRet = kpi("Retención · 30 días", "—", function (s) { s.textContent = "cargando…"; }, py ? "muro.html?pais=paraguay#p8" : "muro.html#p8");
                 var kBaj = kpi("Bajas · 30 días", "—", function (s) { s.textContent = "cargando…"; }, py ? "comercial.html?pais=paraguay" : "comercial.html");
