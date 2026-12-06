@@ -184,3 +184,9 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 - Falta: tarea con reloj de 24 h en la Bandeja HOY y subida automática al supervisor (necesita la tabla supervisor → sedes); aviso al coach; puntos «Rescatado» para el pilar de Retención del score.
 - Cobro recurrente: no existe (cada plan es una venta manual), así que «falla el primer cobro» no aplica todavía.
 - Paraguay: el radar quedó igual, pero el ERP de Paraguay todavía no entrega asistencias; muestra el aviso y se llena solo cuando lleguen.
+
+## Ingresos en vivo (dic 2026)
+- Hecho (06/12): «Mes a mes» ya no queda cargando (pedía 26 veces los nombres de sucursal al ERP; ahora una, con tope de 8 s, y muestra el error si falla). Comparador «el mes anterior» (por defecto cuando no hay año previo, como Paraguay). La tarjeta «Total desde el inicio» pasó a «Bajas del mes» (el total quedó en la línea de fecha). Tabla «Altas y bajas por mes». La semana muestra el monto sin alquileres. Una categoría que pesa menos del 1 % (snacks en Paraguay) se suma a «Otros».
+- Falta (Bolivia): altas nuevas por mes; el sistema de Calistenia no las entrega. Bolivia muestra bajas de 30 días (incluye pases del día).
+- Falta: % de cobro automático (no existe cobro recurrente).
+- Ojo: altas y bajas de Paraguay salen de las ventas del ERP con cliente y días de plan; una venta sin esos datos no cuenta.
