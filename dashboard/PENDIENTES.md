@@ -2,6 +2,13 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Vista previa de la app (06/12/2026) · `dashboard/app-prueba.html` + `app-prueba/`
+- ✓ Tablero para Dirección con la app de clientes (versión web) antes de producción: teléfono, QR, versión, cambios e historial. Bolivia.
+- ✓ En la app (`app-red-social`): flujo `.github/workflows/vista-previa.yml` (cada push a `prueba-apk`) y `scripts/vista-previa/`.
+- Falta: secreto `VISTA_PREVIA_TOKEN` en `app-red-social` (token con escritura en este repositorio) para que se publique solo. Mientras tanto se publica a mano.
+- Paraguay: falta la app de clientes de Paraguay en el repositorio; el módulo muestra el aviso.
+- Cada versión pesa ~30 MB en este repositorio: si crece mucho, mover la vista previa a otro repositorio o a Firebase Hosting.
+
 ## Automatizaciones (dic 2026) · `dashboard/automatizaciones.html` + `functions/auto.js`
 Hecho, en los dos países: alertas de caja y molinete (cada 15 min), renovaciones por aprobar + vencidos de 30 días a la
 cola de las ATC (07:30), caja contra banco por sucursal como tareas (07:30), cierre del día (22:30) y entrenador del mes
