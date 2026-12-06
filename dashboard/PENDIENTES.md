@@ -214,7 +214,7 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 ## Capital Corp · vista general: cuatro ajustes (dic 2026)
 - Hecho (06/12): alerta de precios cuando una moneda pierde más de 10 % contra el dólar (30 días o contra el promedio del primer mes mostrado). Falta: que llegue también al teléfono (push desde `functions/cambio.js`).
 - Hecho: columnas «Costo del mes» y «Margen a hoy» por sucursal cuando hay planilla de costos (Bolivia). Paraguay las muestra cuando tenga su planilla. Falta: Score de salud (pilares y pesos sin definir).
-- Hecho: renovaciones sin aprobación manual. La pantalla de Automatizaciones manda sola la cola cuando el envío automático está encendido en Redes. En `functions/auto.js` quedó el envío desde el servidor (07:30, sin que nadie abra nada): FALTA DESPLEGAR las funciones (necesita acceso de Google al proyecto).
+- Hecho: renovaciones sin aprobación manual. La pantalla de Automatizaciones manda sola la cola cuando el envío automático está encendido en Redes. El envío desde el servidor (07:30, sin que nadie abra nada) quedó desplegado el 06/12 (`autoAgenda` y `auto`).
 - Falta confirmar: que ManyChat tenga la clave y un mensaje aprobado cargados en Redes para cada país, y el envío automático encendido.
 - Hecho: cabecera con MRR en USD (aprox.: membresías cobradas en 30 días; un plan de varios meses cuenta entero el mes que se cobra) en lugar del ticket promedio; proyección corregida por calendario (peso de cada día de la semana). Falta: MRR exacto prorrateando planes de varios meses.
 
@@ -226,6 +226,6 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 
 ## Muro de récords · marcas cargadas por el entrenador (dic 2026)
 - Hecho (06/12): «Mi entrenamiento → Récords de alumnos» (celular): alumno, categoría, ejercicio, marca, sucursal. El muro muestra una pantalla por ejercicio con top 5 hombres y top 5 mujeres. Bolivia y Paraguay (colecciones `rec_marca` / `py_rec_marca`).
-- FALTA PUBLICAR las reglas de Firestore (ya están en `firestore.rules`): sin eso no se puede guardar ni leer marcas. Necesita acceso de Google al proyecto.
+- Hecho (06/12): reglas de Firestore publicadas (`rec_marca` / `py_rec_marca`). Falta que un entrenador cargue la primera marca real para confirmar.
 - Ejercicios y categorías puestos por defecto (dominadas, fondos, flexiones, muscle ups, plancha, parada de manos, L-sit; hombres/mujeres): Dirección puede cambiarlos.
 - Falta: buscar al alumno en el sistema al cargar (hoy se escribe el nombre) para mostrar su foto y evitar nombres duplicados; lista de sucursales de Paraguay para el desplegable; autorización del alumno para aparecer.
