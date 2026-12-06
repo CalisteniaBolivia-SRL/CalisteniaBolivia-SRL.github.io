@@ -1,0 +1,203 @@
+{
+ "name": "Centro de mando · publicador de redes (Instagram + Facebook)",
+ "flow": [
+  {
+   "id": 1,
+   "module": "gateway:CustomWebHook",
+   "version": 1,
+   "parameters": {
+    "maxResults": 1
+   },
+   "mapper": {},
+   "metadata": {
+    "designer": {
+     "x": 0,
+     "y": 0,
+     "name": "Llega la pieza del centro de mando"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "module": "builtin:BasicRouter",
+   "version": 1,
+   "mapper": null,
+   "metadata": {
+    "designer": {
+     "x": 300,
+     "y": 0
+    }
+   },
+   "routes": [
+    {
+     "flow": [
+      {
+       "id": 3,
+       "module": "instagram-business:CreatePostPhoto",
+       "version": 1,
+       "parameters": {},
+       "filter": {
+        "name": "Es imagen",
+        "conditions": [
+         [
+          {
+           "a": "{{1.video}}",
+           "o": "notexist"
+          }
+         ]
+        ]
+       },
+       "mapper": {
+        "accountId": "ELEGIR_CUENTA_DE_INSTAGRAM",
+        "image_url": "{{1.imagen}}",
+        "caption": "{{1.texto}}"
+       },
+       "metadata": {
+        "designer": {
+         "x": 600,
+         "y": -150,
+         "name": "Instagram: foto"
+        }
+       }
+      },
+      {
+       "id": 4,
+       "module": "facebook-pages:CreatePostWithPhotos",
+       "version": 6,
+       "parameters": {},
+       "mapper": {
+        "page_id": "ELEGIR_PAGINA_DE_FACEBOOK",
+        "message": "{{1.texto}}",
+        "photos": [
+         {
+          "type": "url",
+          "url": "{{1.imagen}}"
+         }
+        ]
+       },
+       "metadata": {
+        "designer": {
+         "x": 900,
+         "y": -150,
+         "name": "Facebook: foto"
+        }
+       }
+      },
+      {
+       "module": "gateway:WebhookRespond",
+       "version": 1,
+       "parameters": {},
+       "mapper": {
+        "status": "200",
+        "body": "{\"ids\":{\"instagram\":\"{{3.id}}\",\"facebook\":\"{{4.id}}\"},\"links\":{\"facebook\":\"https://www.facebook.com/{{4.id}}\"}}",
+        "headers": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         }
+        ]
+       },
+       "metadata": {
+        "designer": {
+         "name": "Responder al centro de mando"
+        }
+       },
+       "id": 5
+      }
+     ]
+    },
+    {
+     "flow": [
+      {
+       "id": 6,
+       "module": "instagram-business:CreateAReelPost",
+       "version": 1,
+       "parameters": {},
+       "filter": {
+        "name": "Es video",
+        "conditions": [
+         [
+          {
+           "a": "{{1.video}}",
+           "o": "exist"
+          }
+         ]
+        ]
+       },
+       "mapper": {
+        "accountId": "ELEGIR_CUENTA_DE_INSTAGRAM",
+        "video_url": "{{1.video}}",
+        "caption": "{{1.texto}}",
+        "share_to_feed": true
+       },
+       "metadata": {
+        "designer": {
+         "x": 600,
+         "y": 150,
+         "name": "Instagram: reel"
+        }
+       }
+      },
+      {
+       "id": 7,
+       "module": "facebook-pages:uploadAReel",
+       "version": 6,
+       "parameters": {},
+       "mapper": {
+        "page_id": "ELEGIR_PAGINA_DE_FACEBOOK",
+        "uploadMethod": "url",
+        "url": "{{1.video}}",
+        "title": "{{1.titulo}}",
+        "description": "{{1.texto}}"
+       },
+       "metadata": {
+        "designer": {
+         "x": 900,
+         "y": 150,
+         "name": "Facebook: reel"
+        }
+       }
+      },
+      {
+       "module": "gateway:WebhookRespond",
+       "version": 1,
+       "parameters": {},
+       "mapper": {
+        "status": "200",
+        "body": "{\"ids\":{\"instagram\":\"{{6.id}}\",\"facebook\":\"{{7.id}}\"},\"links\":{\"facebook\":\"https://www.facebook.com/{{7.id}}\"}}",
+        "headers": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         }
+        ]
+       },
+       "metadata": {
+        "designer": {
+         "name": "Responder al centro de mando"
+        }
+       },
+       "id": 8
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "metadata": {
+  "instant": true,
+  "version": 1,
+  "scenario": {
+   "roundtrips": 1,
+   "maxErrors": 3,
+   "autoCommit": true,
+   "sequential": false,
+   "confidential": false,
+   "dataloss": false,
+   "dlq": false
+  },
+  "designer": {
+   "orphans": []
+  }
+ }
+}
