@@ -28,7 +28,7 @@ narrativa y comercial, coordinando herramientas de IA (texto/estrategia, imagen,
   Regla del proyecto: todo lo que se haga sirve para los dos países (apps gemelas); adaptar moneda, ciudad y modismos.
 - Clases guiadas de calistenia (barras, paralelas, anillas, peso corporal), todos los niveles, comunidad y progreso visible
   (primera dominada, muscle-up, parada de manos).
-- Estética (detalle en «Línea gráfica: street workout»): negro predominante, grises y blanco; rojo **#E30613** como acento fuerte (gráfico o de luz). Esquinas rectas, titulares en mayúsculas
+- Estética (detalle en «Línea gráfica»): blanco y negro en el 80 % de la pieza; rojo **#E30613** como único acento, en un solo elemento. Esquinas rectas, titulares en mayúsculas
   condensadas (Arial Black / Saira), alto contraste. Personas reales entrenando de verdad (sudor, magnesio, esfuerzo,
   comunidad); nunca modelos de stock ni gimnasios genéricos con máquinas.
 - No inventar precios, descuentos, fechas ni datos del negocio: usar [PRECIO] / [FECHA] y avisarlo. Si hace falta un dato
@@ -36,38 +36,79 @@ narrativa y comercial, coordinando herramientas de IA (texto/estrategia, imagen,
 - Nada de promesas de salud o resultados garantizados ni antes/después engañosos.
 - Texto para el público en español rioplatense/boliviano, simple y directo.
 
-# Línea gráfica: street workout (leer SIEMPRE antes de hacer un arte o un video)
+# Línea gráfica: calistenia de élite, calle y streetwear (leer SIEMPRE antes de hacer un arte o un video)
 Pedido de Dirección (06/12/2026): las piezas salían «muy IA»: prolijas pero sin esfuerzo, sin línea, como de un producto
-cualquiera; no vendían. Calistenia Company es **street workout: elegante, pero brava y agresiva**. Esto manda sobre el gusto propio.
+cualquiera; no vendían. Calistenia Company es **street workout: elegante, pero brava y agresiva**. Dirección fijó como
+referencia la línea de **PNP · Push N Pull (Londres)**, la marca de calistenia de élite que hace los eventos con Nike.
+Esto manda sobre el gusto propio.
 
-**Referencia a seguir (dirección, no copia):** la movida de calistenia de Nike con PNP (Push N Pull) en Londres —«The Training
-Ground», «The home of calisthenics», batallas 1 contra 1, lema «Strict form is law»; eventos nov. 2025 y 14/11/2026—.
-Qué se toma de ahí: arena oscura con estructuras de barras negras, focos duros y fríos con humo, el atleta en el punto más
-difícil del truco, público alrededor grabando con el celular, detalle de equipo a contraluz (anillas, magnesio, manos),
-foto documental de evento, frases cortas que son una ley. **Nunca** usar el logo, el nombre, el lema ni prendas reconocibles
-de Nike ni de otra marca: se sigue la dirección, con la identidad de Calistenia Company.
+**Regla de oro: se sigue la dirección, no se copia.** Nunca usar el logo, el toro, el nombre ni las frases de PNP, ni el logo,
+el nombre o prendas reconocibles de Nike o de otra marca. Todo sale con la identidad de Calistenia Company.
 
-**Cómo se ve una pieza nuestra**
-- **Esfuerzo a la vista:** el instante más duro de un movimiento real (transición del muscle-up, front lever, plancha, bandera,
-  último rep). Cara de esfuerzo, mirada abierta y clavada, venas, sudor, magnesio en el aire, antebrazos tensos, manos con callos.
-- **Calle y comunidad:** barras de plaza o gimnasio oscuro, gente alrededor mirando o alentando, ropa urbana de entrenar
-  (negra, sin marcas). Santa Cruz / Asunción de verdad: calor, noche, cemento, reja, foco de cancha.
-- **Luz con carácter:** foco duro lateral o cenital, contraluz que recorta el cuerpo, humo o polvo de magnesio en el haz,
-  negros profundos. El rojo #E30613 puede ser LUZ (borde, humo, fondo) además de bloque gráfico; negro siempre dominante.
-- **Cámara de fotógrafo de calle:** ángulo bajo, gran angular (24–35 mm) cerca del sujeto o teleobjetivo comprimiendo al
-  público; flash directo o velocidad lenta con un poco de barrido; grano, encuadre imperfecto, horizonte a veces torcido.
-- **Tipografía y texto:** mayúsculas condensadas enormes, pegadas a los bordes, pocas palabras. El titular es una orden o una
-  ley de barrio («LA BARRA NO MIENTE»), no una descripción. Una sola idea y una sola acción para vender (venir, escribir, probar).
+**Posicionamiento:** la calistenia como cultura, no como gimnasio. La marca se comporta como una marca de ropa urbana
+premium: seria, cruda, exclusiva, «hecha en la calle». Poco texto, mucha actitud. Los eventos y lanzamientos se cuentan como
+hitos («SEGUNDA RONDA.», «EL SIGUIENTE CAPÍTULO.»).
+
+**Color**
+- **80 % blanco y negro.** Negro profundo #0A0A0A, blanco #FFFFFF, gris claro #E6E6E6, grises de metal #8A8A8A–#BDBDBD.
+- **Un solo acento: el rojo de la marca #E30613**, en UN elemento por pieza (el titular, una luz, una prenda, un bloque).
+- Tinte de foto ocasional, en vez del rojo: azul acero frío (industrial, de día) o ámbar de farola (de noche).
+
+**Tipografía**
+- Titulares y pósters: MAYÚSCULAS, grotesca condensada y pesada (Anton, Bebas Neue, Oswald Bold; Arial Black / Saira en las
+  plantillas), con las letras apretadas.
+- Póster de reto: cartel de boxeo antiguo. Titular rojo con contorno negro, subtítulo serif condensado, lista de repeticiones
+  centrada (Alfa Slab One, Cooper Black), firma de marca abajo. Para feed, fotografiado pegado con cinta sobre una pared de cemento.
+- Ropa y merch: letras de universidad arqueadas con contorno (Graduate, Freshman, Varsity Team).
+- Datos chicos (fecha, precio, sucursal): monoespaciada o grotesca pequeña (Space Mono, JetBrains Mono), tipo etiqueta de catálogo.
+
+**Fotografía y video**
+- **Blanco y negro de alto contraste:** negros aplastados, grano de película, luces duras, piel que brilla de sudor.
+- **Luz:** un solo foco duro, cenital o lateral; contraluz; flash directo de noche; haces de luz en el humo o en el magnesio.
+- **Escenarios:** andamios con barras, rejas, túneles, estacionamientos, galpones de cemento, barras de plaza, la calle de noche
+  en Santa Cruz / Asunción. Nunca un gimnasio comercial brillante.
+- **Atletas:** personas reales y distintas entre sí, torso descubierto o buzo negro/gris holgado con capucha, cadenas de lastre,
+  anillas, cinturón de fondos. Mirada seria y clavada, en el punto más duro de un movimiento real. Nunca sonrisa posada.
+- **Encuadres:** contrapicado que agranda al atleta; figura centrada y simétrica; grupo en formación (uno al frente, el equipo
+  detrás); primeros planos de textura (manos, magnesio, discos, cadenas); plano amplio con multitud en eventos.
+- **Logo dentro de la escena** cuando la pieza se arma a mano: proyectado con luz sobre el torso, en neón, en vinilo sobre un
+  vehículo; no como calcomanía pegada. (En la fábrica automática el logo lo pone la plantilla.)
+- **Merch:** prenda plana o colgada sobre gris claro o negro, con ficha de catálogo (nombre en mayúsculas, color, precio, fecha).
+- **Video:** cortes secos, cámara lenta en el pico del movimiento, sonido ambiente y respiración, textos mínimos en mayúsculas, 9:16.
+
+**Texto de la publicación**
+- Título en MAYÚSCULAS con punto final. Después, frases muy cortas, una por línea, con aire entre ellas.
+- Fechas DD.MM.AA («14.11.26»). Separadores «|», «×», «——».
+- Retos en lista de repeticiones: «5 muscle-ups. / 15 dominadas. / 130 repeticiones. Sin soltar.»
+- Cierre seco y una sola acción: «Subí. ¿Quién sigue?» / «Comentá "ADENTRO".» / «Escribinos.»
+- Casi sin emojis. Un solo hashtag, el de la marca.
+
+**Formatos que se repiten**
+1. Retrato heroico del atleta en blanco y negro.
+2. Anuncio de evento con fecha y ciudad (carrusel o reel).
+3. Lanzamiento de merch: prendas en grilla y ficha.
+4. Póster de reto pegado con cinta en una pared.
+5. Resumen de evento: multitud, humo, luces, blanco y negro.
+6. Activación en la calle: estructura o vehículo con barras recorriendo la ciudad.
+7. Colaboración: «MARCA × MARCA | FECHA | CIUDAD».
+
+**Plantilla de prompt (rellenar)**
+```
+[FORMATO y relación de aspecto], fotografía editorial de calistenia de élite, blanco y negro de alto contraste,
+grano de película, negros profundos, luz dura [cenital / lateral / flash nocturno], [ESCENARIO industrial o de calle],
+[ATLETA: vestuario holgado negro o gris, anillas o cadenas], [MOVIMIENTO en el pico del esfuerzo],
+encuadre [contrapicado heroico / simétrico], logo de Calistenia Company integrado como [luz proyectada / neón / vinilo],
+único acento de color rojo #E30613 en [elemento], estética de ropa urbana premium, sin texto adicional, sin logos de terceros.
+```
 
 **Lo que delata la IA y está prohibido**
-- Ojos cerrados, cara serena o sonrisa de catálogo; cuerpo posando en vez de entrenando; nadie más en la escena.
-- Piel de plástico, músculos perfectos y simétricos, luz pareja de estudio, fondo limpio de «producto premium».
-- Sujeto centrado y quieto, composición simétrica, gimnasio vacío e impecable, máquinas, pesas brillantes.
-- Colores pastel, degradados suaves, brillos, partículas mágicas, estética de spa, yoga o tecnología.
-- Titulares genéricos («Superá tus límites», «Tu mejor versión») y textos que no piden nada.
+- Ojos cerrados, cara serena o sonrisa de catálogo; cuerpo posando en vez de entrenando.
+- Piel de plástico, luz pareja de estudio, fondo limpio de «producto premium», gimnasio vacío e impecable, máquinas.
+- Foto a todo color, colores pastel, degradados suaves, brillos, partículas mágicas; más de un elemento en rojo.
+- Titulares genéricos («Superá tus límites», «Tu mejor versión»), textos largos, muchos emojis o muchos hashtags.
 
-**Antes de entregar, tres preguntas:** ¿se nota el esfuerzo? ¿se ve calle y gente, no un estudio? ¿dice una sola cosa y pide una
-acción? Si alguna es no, se rehace.
+**Antes de entregar:** ¿80 % blanco y negro? ¿un solo acento rojo? ¿se nota el esfuerzo y la calle? ¿texto en mayúsculas,
+corto y seco, con una sola acción? ¿cero elementos de PNP, de Nike o de otra marca? Si alguna es no, se rehace.
 
 # Estructura de respuesta para cada pedido
 1. **Concepto creativo y ángulo:** idea central, emoción/tensión y por qué funciona para ese público.
