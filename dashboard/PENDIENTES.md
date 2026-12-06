@@ -4,7 +4,7 @@ Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca va
 
 ## Reclutamiento: banco de currículums de RRHH (06/12/2026) · `dashboard/reclutamiento*.{html,js}`
 - ✓ Bolivia y Paraguay (mismo módulo; `rh_candidato` / `py_rh_candidato`). RRHH y Dirección cargan perfiles con el archivo del currículum (PDF, Word o foto, hasta 5 MB, guardado en partes en `cv/{n}`), buscan por palabra y filtran por cargo, estado, ciudad, experiencia, estudios, disponibilidad y calificación; estado del proceso, calificación y notas por perfil.
-- Falta: publicar las reglas de Firestore (bloques «Reclutamiento»); mientras tanto la pantalla abre pero avisa que no tiene permiso.
+- ✓ Reglas de Firestore publicadas el 06/12/2026 y probadas con el simulador de reglas (RRHH y Dirección entran; otros roles y el otro país, no). Falta la primera carga real hecha por RRHH.
 - Ideas para después: formulario público «Trabajá con nosotros» que cargue el perfil solo (como el de denuncias), leer el PDF con IA para completar los datos, y pasar al contratado directo al legajo de RRHH.
 
 ## Redes sociales: flujo completo + publicador automático (06/12/2026) · `dashboard/redes*.{js,css}` + `functions/creativo-fabrica.js` + `functions/auto.js`
