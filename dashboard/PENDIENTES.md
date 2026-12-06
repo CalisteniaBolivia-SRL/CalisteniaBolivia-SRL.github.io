@@ -223,3 +223,9 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 - Falta decidir (Dirección): récords de marcas (dominadas, muscle ups, fondos, plancha…): cuáles ejercicios, categorías (hombres/mujeres, niveles) y quién los carga (entrenadores). El sistema no guarda marcas: hay que crear la carga y publicar reglas de Firestore.
 - Falta decidir: si los alumnos deben autorizar aparecer con nombre y foto en la pantalla.
 - Falta probar en una tele real con el usuario de una ATC (permiso del módulo de asistencia en el ERP).
+
+## Muro de récords · marcas cargadas por el entrenador (dic 2026)
+- Hecho (06/12): «Mi entrenamiento → Récords de alumnos» (celular): alumno, categoría, ejercicio, marca, sucursal. El muro muestra una pantalla por ejercicio con top 5 hombres y top 5 mujeres. Bolivia y Paraguay (colecciones `rec_marca` / `py_rec_marca`).
+- FALTA PUBLICAR las reglas de Firestore (ya están en `firestore.rules`): sin eso no se puede guardar ni leer marcas. Necesita acceso de Google al proyecto.
+- Ejercicios y categorías puestos por defecto (dominadas, fondos, flexiones, muscle ups, plancha, parada de manos, L-sit; hombres/mujeres): Dirección puede cambiarlos.
+- Falta: buscar al alumno en el sistema al cargar (hoy se escribe el nombre) para mostrar su foto y evitar nombres duplicados; lista de sucursales de Paraguay para el desplegable; autorización del alumno para aparecer.

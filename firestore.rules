@@ -184,6 +184,20 @@ service cloud.firestore {
     }
 
 
+    // ---------- Muro de récords (Bolivia): el entrenador carga la marca del alumno; la pantalla de la sucursal la muestra ----------
+    match /rec_marca/{id} {
+      allow read: if sesion() || refSesion();
+      allow create: if (sesion() || refSesion()) && request.resource.data.uid == yo()
+        && soloCampos(['uid', 'por', 'alumno', 'sexo', 'ejercicio', 'marca', 'sucursal', 'fecha', 'ts', 'key'])
+        && texto('por', 120) && request.resource.data.alumno is string && request.resource.data.alumno.size() >= 3 && request.resource.data.alumno.size() <= 80
+        && request.resource.data.sexo in ['H', 'M'] && request.resource.data.ejercicio is string && request.resource.data.ejercicio.size() <= 30
+        && request.resource.data.marca is int && request.resource.data.marca > 0 && request.resource.data.marca <= 3600
+        && request.resource.data.sucursal is string && request.resource.data.sucursal.size() >= 2 && request.resource.data.sucursal.size() <= 80
+        && texto('fecha', 10) && texto('ts', 30) && texto('key', 64);
+      allow delete: if ((sesion() || refSesion()) && resource.data.uid == yo()) || permiso('supervision') || permiso('direccion');
+      allow update: if false;
+    }
+
     // ---------- Plan de clases y Mi entrenamiento (Bolivia): los supervisores arman, cada entrenador ve y marca lo suyo ----------
     match /cl_clase/{id} {
       allow read: if sesion() || refSesion();
@@ -215,6 +229,20 @@ service cloud.firestore {
       allow read: if sesion() || refSesion();
       allow write: if (permiso('supervision') || permiso('direccion')) && soloCampos(['mes', 'sucursal', 'persona', 'uid', 'nombre', 'motivo', 'por', 'fecha'])
         && texto('mes', 7) && texto('sucursal', 80) && texto('persona', 80) && texto('uid', 80) && texto('nombre', 120) && texto('motivo', 600);
+    }
+
+    // ---------- Muro de récords (Paraguay): el entrenador carga la marca del alumno; la pantalla de la sucursal la muestra ----------
+    match /py_rec_marca/{id} {
+      allow read: if sesion() || refSesion();
+      allow create: if (sesion() || refSesion()) && request.resource.data.uid == yo()
+        && soloCampos(['uid', 'por', 'alumno', 'sexo', 'ejercicio', 'marca', 'sucursal', 'fecha', 'ts', 'key'])
+        && texto('por', 120) && request.resource.data.alumno is string && request.resource.data.alumno.size() >= 3 && request.resource.data.alumno.size() <= 80
+        && request.resource.data.sexo in ['H', 'M'] && request.resource.data.ejercicio is string && request.resource.data.ejercicio.size() <= 30
+        && request.resource.data.marca is int && request.resource.data.marca > 0 && request.resource.data.marca <= 3600
+        && request.resource.data.sucursal is string && request.resource.data.sucursal.size() >= 2 && request.resource.data.sucursal.size() <= 80
+        && texto('fecha', 10) && texto('ts', 30) && texto('key', 64);
+      allow delete: if ((sesion() || refSesion()) && resource.data.uid == yo()) || permisoPY('supervision') || permisoPY('direccion');
+      allow update: if false;
     }
 
     // ---------- Plan de clases y Mi entrenamiento (Paraguay): los supervisores arman, cada entrenador ve y marca lo suyo ----------

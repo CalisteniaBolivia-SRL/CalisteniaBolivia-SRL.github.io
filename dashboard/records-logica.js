@@ -1,0 +1,53 @@
+/* Muro de récords · lógica compartida (sin datos): ejercicios, formato de la marca y ranking por sucursal.
+   Marcas: (py_)rec_marca → { uid, por, alumno, sexo: "H"|"M", ejercicio, marca, sucursal, fecha, ts, key? } */
+(function (raiz) {
+    "use strict";
+    /* u: "rep" repeticiones · "seg" segundos sostenidos. En todos, más es mejor. */
+    var EJERCICIOS = [
+        { id: "dominadas", nombre: "Dominadas", u: "rep" },
+        { id: "fondos", nombre: "Fondos en paralelas", u: "rep" },
+        { id: "flexiones", nombre: "Flexiones", u: "rep" },
+        { id: "muscle_ups", nombre: "Muscle ups", u: "rep" },
+        { id: "plancha", nombre: "Plancha", u: "seg" },
+        { id: "parada_manos", nombre: "Parada de manos", u: "seg" },
+        { id: "l_sit", nombre: "L-sit", u: "seg" }
+    ];
+    var SEDES = { bolivia: ["Cristo", "Sur", "Equipetrol", "Pirai", "Cusis", "Busch", "Mutualista", "Chonta", "Berea", "Santos Dumont", "Guaracachi"], paraguay: [] };
+    function norm(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim(); }
+    /* «Calistenia Cristo» y «Cristo» son la misma sucursal: alcanza con que un nombre contenga al otro. */
+    function mismaSede(a, b) { a = norm(a); b = norm(b); if (!a || !b) return false; return a === b || (" " + a + " ").indexOf(" " + b + " ") >= 0 || (" " + b + " ").indexOf(" " + a + " ") >= 0; }
+    function ejercicio(id) { for (var i = 0; i < EJERCICIOS.length; i++) if (EJERCICIOS[i].id === id) return EJERCICIOS[i]; return null; }
+    function formato(marca, ej) {
+        var n = Number(marca) || 0, e = typeof ej === "string" ? ejercicio(ej) : ej;
+        if (e && e.u === "seg") { var m = Math.floor(n / 60), s = Math.round(n % 60); return m ? m + ":" + String(s).padStart(2, "0") + " min" : s + " seg"; }
+        return n + (n === 1 ? " rep" : " reps");
+    }
+    /* Marca válida para guardar: devuelve el texto del problema o null. */
+    function revisar(d) {
+        var e = ejercicio(d.ejercicio), n = Number(d.marca);
+        if (!e) return "Elegí el ejercicio.";
+        if (String(d.alumno || "").trim().length < 3) return "Escribí el nombre y apellido del alumno.";
+        if (d.sexo !== "H" && d.sexo !== "M") return "Elegí la categoría (hombres o mujeres).";
+        if (String(d.sucursal || "").trim().length < 2) return "Elegí la sucursal.";
+        if (!(n > 0) || n !== Math.floor(n)) return "La marca tiene que ser un número entero mayor que cero.";
+        if (n > (e.u === "seg" ? 3600 : 500)) return "Esa marca es demasiado alta: revisala.";
+        return null;
+    }
+    /* Tableros de una sucursal: por ejercicio, los mejores de cada categoría (la mejor marca de cada alumno). */
+    function tableros(marcas, sucursal, top) {
+        top = top || 5;
+        return EJERCICIOS.map(function (e) {
+            var cat = { H: {}, M: {} };
+            (marcas || []).forEach(function (m) {
+                if (m.ejercicio !== e.id || !cat[m.sexo] || !mismaSede(m.sucursal, sucursal)) return;
+                var k = m.key || norm(m.alumno), n = Number(m.marca) || 0, a = cat[m.sexo][k];
+                if (!(n > 0)) return;
+                if (!a || n > a.marca || (n === a.marca && String(m.fecha) < String(a.fecha))) cat[m.sexo][k] = { alumno: m.alumno, key: m.key || null, marca: n, fecha: m.fecha || "", por: m.por || "" };
+            });
+            var lista = function (o) { return Object.keys(o).map(function (k) { return o[k]; }).sort(function (a, b) { return b.marca - a.marca || String(a.fecha).localeCompare(String(b.fecha)); }).slice(0, top); };
+            return { ejercicio: e, H: lista(cat.H), M: lista(cat.M) };
+        }).filter(function (t) { return t.H.length || t.M.length; });
+    }
+    var API = { EJERCICIOS: EJERCICIOS, SEDES: SEDES, norm: norm, mismaSede: mismaSede, ejercicio: ejercicio, formato: formato, revisar: revisar, tableros: tableros };
+    if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.RECORDS = API;
+})(typeof window !== "undefined" ? window : globalThis);
