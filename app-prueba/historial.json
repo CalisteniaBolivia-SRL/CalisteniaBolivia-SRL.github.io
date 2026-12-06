@@ -1,5 +1,12 @@
 [
   {
+    "fecha": "2026-12-06T06:01:56.166Z",
+    "version": "2.0.72",
+    "rama": "prueba-apk",
+    "commit": "565a2b2",
+    "mensaje": "Vista previa: entrenador personal desde Explorar con horarios y pago de ejemplo"
+  },
+  {
     "fecha": "2026-12-06T05:41:00.763Z",
     "version": "2.0.72",
     "rama": "prueba-apk",
