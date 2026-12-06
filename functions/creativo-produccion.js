@@ -84,8 +84,8 @@ function aspecto(formato) {
 function estilo(p) {
     const d = (p && p.direccion_arte) || {};
     return ["Art direction: " + [d.luz, d.camara_y_encuadre, d.textura_y_estilo, d.casting_y_vestuario].filter(Boolean).join(". "),
-        "Palette: " + (d.paleta || []).join(", ") + ". Dark, high-contrast calisthenics gym; red #E30613 only as a small accent.",
-        "Real athletic people training calisthenics (pull-up bars, parallel bars, rings, bodyweight). Authentic, not stock-photo looking, no gym machines."].join("\n");
+        "Elite calisthenics editorial photograph in HIGH-CONTRAST BLACK AND WHITE: crushed blacks, film grain, hard single light (overhead, side, backlight through haze or direct flash). Industrial or street setting (scaffolding rigs, steel fences, tunnels, parking decks, concrete warehouses, outdoor bars at night), never a bright commercial gym. At most ONE element in blood red #E30613.",
+        "Real athletes at the peak of a real calisthenics skill, serious stare, eyes open, sweat and chalk; shirtless or oversized plain black hoodie; heroic low angle. Not stock-photo looking, no posed smile, no gym machines, no brand logos or recognizable brand clothing."].join("\n");
 }
 function promptsDe(p, tipo) { return ((p && p.prompts) || []).filter((x) => x.tipo === tipo); }
 

@@ -149,7 +149,7 @@ function subtitulo(texto, segundos) {
     const cuerpo = lineas.map((l, i) => (i === lineas.length - 1 && lineas.length > 1 ? "{\\c&H1306E3&}" : "") + l).join("\\N");
     return ["[Script Info]", "ScriptType: v4.00+", "PlayResX: 1080", "PlayResY: 1920", "WrapStyle: 2", "",
         "[V4+ Styles]", "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-        "Style: T,Inter ExtraBold,84,&H00FFFFFF,&H00FFFFFF,&H300A0A0A,&H300A0A0A,0,0,0,0,100,100,1,0,3,20,0,2,80,80,470,1", "",
+        "Style: T,Anton,104,&H00FFFFFF,&H00FFFFFF,&H300A0A0A,&H300A0A0A,0,0,0,0,100,100,1,0,3,20,0,2,80,80,470,1", "",
         "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
         "Dialogue: 0," + hms(0.05) + "," + hms(Math.min(59, segundos + 1)) + ",T,,0,0,0,,{\\fad(90,0)\\fscx82\\fscy82\\t(0,170,\\fscx100\\fscy100)}" + cuerpo, ""].join("\n");
 }
@@ -259,6 +259,7 @@ async function montar(o) {
             base = "[0:v]scale=2160:3840:force_original_aspect_ratio=increase,crop=2160:3840,zoompan=z='1+0.12*on/" + cuadros + "':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=" + cuadros + ":s=1080x1920:fps=30,setsar=1";
         }
         if (!conAudio) await ffmpeg(["-f", "lavfi", "-t", String(dur[i]), "-i", "anullsrc=r=44100:cl=stereo", aud]);
+        base += "," + plantilla.BN; /* línea gráfica: todo el video en blanco y negro de alto contraste */
         if (sub) { const tf = path.join(dir, "sub-" + i + ".ass"); await fs.writeFile(tf, sub); base += ",ass=" + tf + ":fontsdir=" + path.join(__dirname, "fuentes"); }
         const filtro = base + "[b];[1:v]scale=250:-1,format=rgba,colorchannelmixer=aa=0.92[lg];[b][lg]overlay=70:150[v]";
         await ffmpeg(entrada.concat(["-i", plantilla.LOGO, "-t", String(dur[i]), "-filter_complex", filtro, "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-r", "30", seg]));
