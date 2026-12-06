@@ -336,17 +336,21 @@ async function vincular(db, ref, v, deps) {
         if (!appId || !secreto) throw new Error("Falta configurar la app de Meta (META_APP_ID y META_APP_SECRET).");
         const largo = await g("oauth/access_token?grant_type=fb_exchange_token&client_id=" + encodeURIComponent(appId) + "&client_secret=" + encodeURIComponent(secreto) + "&fb_exchange_token=" + encodeURIComponent(v.user_token), "");
         const paginas = await g("me/accounts?fields=id,name,access_token,instagram_business_account%7Bid,username%7D,connected_instagram_account%7Bid,username%7D&limit=100", largo.access_token);
+        /* Qué aceptó la persona: con «Conectar para publicar» vienen además los permisos de publicar piezas. */
+        let dados = [];
+        try { dados = ((await g("me/permissions?limit=100", largo.access_token)).data || []).filter((x) => x.status === "granted").map((x) => x.permission); } catch (e) { console.warn("me/permissions", e.message); }
+        const pubFB = dados.indexOf("pages_manage_posts") >= 0, pubIG = dados.indexOf("instagram_content_publish") >= 0;
         const hechas = [], b = db.batch(), f = ahora();
         for (const p of paginas.data || []) {
             if (Array.isArray(v.paginas) && v.paginas.length && v.paginas.indexOf(p.id) < 0) continue;
             b.set(db.collection("rs_cuenta").doc(p.id), { plataforma: "facebook", pais, nombre: p.name, activa: true, auto: true, fecha_mod: f, mod_por: v.creado_por }, { merge: true });
-            b.set(db.collection("rs_token").doc(p.id), { token: p.access_token, fecha_mod: f, mod_por: v.creado_por });
+            b.set(db.collection("rs_token").doc(p.id), { token: p.access_token, publica: pubFB, fecha_mod: f, mod_por: v.creado_por });
             hechas.push({ id: p.id, nombre: p.name, red: "facebook" });
             /* Algunas páginas traen el Instagram solo como «connected_instagram_account» (vinculado desde la página): también sirve. */
             const ig = p.instagram_business_account || p.connected_instagram_account;
             if (ig && ig.id) {
                 b.set(db.collection("rs_cuenta").doc(ig.id), { plataforma: "instagram", pais, nombre: "@" + (ig.username || p.name), activa: true, auto: true, fecha_mod: f, mod_por: v.creado_por }, { merge: true });
-                b.set(db.collection("rs_token").doc(ig.id), { token: p.access_token, fecha_mod: f, mod_por: v.creado_por });
+                b.set(db.collection("rs_token").doc(ig.id), { token: p.access_token, publica: pubIG, fecha_mod: f, mod_por: v.creado_por });
                 hechas.push({ id: ig.id, nombre: "@" + (ig.username || p.name), red: "instagram" });
             }
             try { await g(encodeURIComponent(p.id) + "/subscribed_apps", p.access_token, "POST", { subscribed_fields: "feed,messages,message_echoes" }); }

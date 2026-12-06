@@ -38,7 +38,7 @@ const PUBLICADOR_CLAVE = defineString("CREATIVO_PUBLICADOR_CLAVE", { default: ""
 const COL = "mkt_pieza";
 const REDES = ["instagram", "facebook", "tiktok", "youtube", "whatsapp"];
 const SIN_API = ["whatsapp"]; /* Estados de WhatsApp no tiene API: siempre se descarga y se sube a mano. */
-const ACCIONES = ["subida", "rapido", "calendario", "corregir", "editar", "aprobar", "desaprobar", "reprogramar", "publicado", "eliminar", "reintentar", "publicador_guardar", "publicador_probar", "publicador_quitar"];
+const ACCIONES = ["subida", "rapido", "calendario", "corregir", "editar", "aprobar", "desaprobar", "reprogramar", "publicado", "eliminar", "reintentar", "publicador_guardar", "publicador_probar", "publicador_quitar", "publicador_cuentas"];
 const MAX_FOTO = 15 * 1024 * 1024, MAX_VIDEO = 120 * 1024 * 1024;
 const TIPOS_MEDIA = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4", "video/quicktime": "mov" };
 
@@ -373,12 +373,28 @@ async function accion(c, pais, tk, origen) {
         const q = await db.collection(COL).where("pais", "==", pais).limit(400).get();
         const piezas = q.docs.map((s) => vista(s.id, s.data())).sort((a, b) => (a.fecha_publicacion || 0) - (b.fecha_publicacion || 0));
         const pub = await publicador(pais);
-        return { piezas, aprueba: !!tk.es_direccion, admin: !!tk.es_admin, publicacion_automatica: !!pub, publicador: pub ? { proveedor: pub.proveedor, redes: pub.redes || [], desde: pub.fecha || null, por: pub.por || "" } : null, ahora: Date.now() };
+        return { piezas, aprueba: !!tk.es_direccion, admin: !!tk.es_admin, publicacion_automatica: !!pub, publicador: pub ? { proveedor: pub.proveedor, redes: pub.redes || [], desde: pub.fecha || null, por: pub.por || "", cuentas: pub.proveedor === "meta" ? pub.cuentas || {} : null } : null, ahora: Date.now() };
     }
-    if (c.accion === "publicador_guardar" || c.accion === "publicador_quitar" || c.accion === "publicador_probar") {
+    if (c.accion === "publicador_guardar" || c.accion === "publicador_quitar" || c.accion === "publicador_probar" || c.accion === "publicador_cuentas") {
         if (!tk.es_admin) throw falla("Solo Dirección o Administración conecta el publicador.", 403);
         const ref = db.collection(COL_PUB).doc(pais);
         if (c.accion === "publicador_quitar") { await ref.delete(); return { ok: true }; }
+        if (c.accion === "publicador_cuentas") return { cuentas: (await cuentasMeta(pais)).map((x) => ({ id: x.id, nombre: x.nombre, red: x.red, publica: x.publica })) };
+        if (c.accion === "publicador_guardar" && c.proveedor === "meta") {
+            const todas = await cuentasMeta(pais), elegidas = {};
+            ["instagram", "facebook"].forEach((red) => {
+                const pedida = String((c.cuentas || {})[red] || ""), aptas = todas.filter((x) => x.red === red && x.publica);
+                if (pedida === "no") return;
+                const una = pedida ? aptas.filter((x) => x.id === pedida)[0] : (aptas.length === 1 ? aptas[0] : null);
+                if (pedida && !una) throw falla("Esa cuenta no tiene permiso para publicar. Tocá «Conectar para publicar» y aceptá todos los permisos.");
+                if (!pedida && aptas.length > 1) throw falla("Hay más de una cuenta de " + red + ": elegí cuál publica.");
+                if (una) elegidas[red] = { id: una.id, nombre: una.nombre };
+            });
+            if (!Object.keys(elegidas).length) throw falla("Ninguna cuenta de " + (pais === "paraguay" ? "Paraguay" : "Bolivia") + " tiene permiso para publicar todavía. Tocá «Conectar para publicar», entrá con el Facebook que administra la página y aceptá todos los permisos.");
+            const nuevo = { proveedor: "meta", cuentas: elegidas, redes: Object.keys(elegidas), fecha: new Date().toISOString(), por: quien };
+            await ref.set(nuevo);
+            return { ok: true, proveedor: "meta", redes: nuevo.redes, cuentas: elegidas };
+        }
         if (c.accion === "publicador_guardar") {
             const prov = c.proveedor === "webhook" ? "webhook" : "ayrshare", clave = String(c.clave || "").trim(), perfil = String(c.perfil || "").trim(), url = String(c.url || "").trim();
             if (prov === "ayrshare" && (clave.length < 10 || clave.length > 300 || /\s/.test(clave))) throw falla("Pegá la clave completa de Ayrshare.");
@@ -390,6 +406,12 @@ async function accion(c, pais, tk, origen) {
         }
         const pub = await publicador(pais);
         if (!pub) throw falla("Todavía no hay publicador conectado.");
+        if (pub.proveedor === "meta") {
+            const todas = await cuentasMeta(pais), redes = Object.keys(pub.cuentas || {}).filter((red) => todas.some((x) => x.id === pub.cuentas[red].id && x.publica));
+            if (!redes.length) throw falla("Las cuentas elegidas ya no tienen permiso para publicar. Tocá «Conectar para publicar» de nuevo.");
+            await ref.update({ redes, probado: new Date().toISOString() });
+            return { ok: true, proveedor: "meta", redes, cuentas: pub.cuentas };
+        }
         if (pub.proveedor !== "ayrshare") return { ok: true, proveedor: pub.proveedor, redes: [] };
         const redes = await redesAyrshare(pub);
         await ref.update({ redes, probado: new Date().toISOString() });
@@ -459,7 +481,7 @@ const COL_PUB = "mkt_publicador";
 const AYR = "https://api.ayrshare.com/api";
 async function publicador(pais) {
     const s = await admin.firestore().collection(COL_PUB).doc(pais).get();
-    if (s.exists && (s.data().clave || s.data().url)) return s.data();
+    if (s.exists && (s.data().clave || s.data().url || s.data().proveedor === "meta")) return s.data();
     return PUBLICADOR_URL.value() ? { proveedor: "webhook", url: PUBLICADOR_URL.value(), clave: PUBLICADOR_CLAVE.value() || null } : null;
 }
 function cabecerasAyr(pub) { return Object.assign({ "Content-Type": "application/json", Authorization: "Bearer " + pub.clave }, pub.perfil ? { "Profile-Key": pub.perfil } : {}); }
@@ -481,8 +503,75 @@ function pedidoAyrshare(cuerpo) {
     }
     return p;
 }
+/* ---------- Meta directo: publica con la conexión de «Redes» (página de Facebook e Instagram), sin servicio intermedio ---------- */
+const META_FB = "https://graph.facebook.com/v21.0", META_IG = "https://graph.instagram.com/v21.0";
+/* Cuentas de Facebook e Instagram del país, con su acceso (solo servidor) y si aceptaron el permiso de publicar. */
+async function cuentasMeta(pais) {
+    const db = admin.firestore(), q = await db.collection("rs_cuenta").where("pais", "==", pais).get(), out = [];
+    for (const s of q.docs) {
+        const d = s.data(); if (["facebook", "instagram"].indexOf(d.plataforma) < 0) continue;
+        const t = (await db.collection("rs_token").doc(s.id).get()).data() || {};
+        out.push({ id: s.id, red: d.plataforma, nombre: String(d.nombre || s.id), token: t.token || "", api: t.api === "instagram" ? "instagram" : "facebook", publica: !!t.token && t.publica === true });
+    }
+    return out;
+}
+async function metaPedir(traer, url, token, cuerpo) {
+    const o = { method: cuerpo ? "POST" : "GET", headers: { Authorization: "Bearer " + token }, signal: AbortSignal.timeout(60000) };
+    if (cuerpo) { o.headers["Content-Type"] = "application/x-www-form-urlencoded"; o.body = new URLSearchParams(cuerpo).toString(); }
+    const r = await (traer || fetch)(url, o), j = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) {
+        const e = j.error || {};
+        throw new Error(e.code === 190 ? "El acceso de Meta venció: tocá «Conectar para publicar» de nuevo." : e.code === 10 || e.code === 200 || /permission/i.test(String(e.message)) ? "Meta dice que falta el permiso para publicar: tocá «Conectar para publicar» y aceptá todo. (" + String(e.message || "").slice(0, 120) + ")" : String(e.error_user_msg || e.message || ("Meta " + r.status)).slice(0, 220));
+    }
+    return j;
+}
+/* Instagram: se crea el contenedor (foto o reel), se espera a que Meta lo procese y se publica. */
+async function publicarInstagram(cta, cuerpo, traer, esperar) {
+    const base = cta.api === "instagram" ? META_IG : META_FB, id = encodeURIComponent(cta.id);
+    const pedido = cuerpo.video ? Object.assign({ media_type: "REELS", video_url: cuerpo.video, caption: cuerpo.texto, share_to_feed: "true" }, cuerpo.tapa ? { cover_url: cuerpo.tapa } : {}) : { image_url: cuerpo.imagen, caption: cuerpo.texto };
+    const cont = await metaPedir(traer, base + "/" + id + "/media", cta.token, pedido);
+    for (let i = 0; ; i++) {
+        const e = await metaPedir(traer, base + "/" + encodeURIComponent(cont.id) + "?fields=status_code,status", cta.token);
+        if (e.status_code === "FINISHED") break;
+        if (e.status_code === "ERROR" || e.status_code === "EXPIRED") throw new Error("Instagram no pudo procesar el archivo" + (e.status ? ": " + String(e.status).slice(0, 150) : "."));
+        if (i >= 45) throw new Error("Instagram tardó demasiado en procesar el archivo.");
+        await (esperar || ((ms) => new Promise((ok) => setTimeout(ok, ms))))(5000);
+    }
+    const pub = await metaPedir(traer, base + "/" + id + "/media_publish", cta.token, { creation_id: cont.id });
+    let link = "";
+    try { link = (await metaPedir(traer, base + "/" + encodeURIComponent(pub.id) + "?fields=permalink", cta.token)).permalink || ""; } catch (e) { /* publicada igual: el enlace es un extra */ }
+    return { id: String(pub.id), link };
+}
+/* Página de Facebook: foto con texto, o video con su descripción. */
+async function publicarFacebook(cta, cuerpo, traer) {
+    const id = encodeURIComponent(cta.id);
+    if (cuerpo.video) {
+        const v = await metaPedir(traer, META_FB + "/" + id + "/videos", cta.token, { file_url: cuerpo.video, description: cuerpo.texto, title: String(cuerpo.titulo || "").slice(0, 250) });
+        return { id: String(v.id), link: "https://www.facebook.com/" + cta.id + "/videos/" + v.id };
+    }
+    const f = await metaPedir(traer, META_FB + "/" + id + "/photos", cta.token, { url: cuerpo.imagen, message: cuerpo.texto });
+    const post = String(f.post_id || f.id);
+    return { id: post, link: "https://www.facebook.com/" + post };
+}
+async function publicarMeta(pub, cuerpo, deps) {
+    const D = deps || {}, links = {}, ids = {}, fallas = {};
+    const todas = D.cuentas ? await D.cuentas(cuerpo.pais) : await cuentasMeta(cuerpo.pais);
+    for (const red of cuerpo.redes) {
+        if (red !== "instagram" && red !== "facebook") { fallas[red] = "Con Meta directo esta red se sube a mano."; continue; }
+        const el = (pub.cuentas || {})[red], cta = el && todas.filter((x) => x.id === el.id && x.red === red)[0];
+        if (!cta || !cta.token) { fallas[red] = "No hay cuenta de " + red + " conectada para publicar."; continue; }
+        if (!(cuerpo.video || cuerpo.imagen)) { fallas[red] = "La pieza no tiene archivo para publicar."; continue; }
+        try {
+            const r = red === "instagram" ? await publicarInstagram(cta, cuerpo, D.traer, D.esperar) : await publicarFacebook(cta, cuerpo, D.traer);
+            ids[red] = String(r.id).slice(0, 200); if (/^https:\/\//.test(r.link)) links[red] = r.link.slice(0, 400);
+        } catch (e) { fallas[red] = String(e.message || e).slice(0, 250); }
+    }
+    return { links, ids, fallas };
+}
+
 /* Publica una pieza y devuelve { links, ids, fallas } por red. */
-async function publicarUna(pub, cuerpo, traer) {
+async function publicarUna(pub, cuerpo, traer, deps) {
+    if (pub.proveedor === "meta") return publicarMeta(pub, cuerpo, Object.assign({ traer }, deps || {}));
     const links = {}, ids = {}, fallas = {};
     if (pub.proveedor === "ayrshare") {
         const redes = cuerpo.redes.filter((r) => !video(cuerpo) ? r !== "tiktok" && r !== "youtube" : true);
@@ -525,21 +614,27 @@ async function publicarPendientes(ahora, deps) {
         if (!(d.pais in cache)) cache[d.pais] = D.publicador ? await D.publicador(d.pais) : await publicador(d.pais);
         const pub = cache[d.pais];
         if (!pub) continue;
+        /* Candado: si una pasada anterior se cortó a mitad de publicar, no se reintenta sola (podría salir dos veces). */
+        if (d.publicando) {
+            if (ahora - d.publicando.toMillis() > 12 * 60000) await s.ref.update({ publicando: FieldValue.delete(), intentos: 3, publicacion_error: "La publicación se cortó a mitad de camino. Fijate en la red si salió: si salió, marcala como publicada; si no, subila a mano.", actualizado: FieldValue.serverTimestamp() });
+            continue;
+        }
+        await s.ref.update({ publicando: Timestamp.now() });
         const cuerpo = { id: s.id, pais: d.pais, redes, tipo: d.tipo, titulo: d.titulo, texto: [d.copy.texto, (d.copy.hashtags || []).join(" ")].filter(Boolean).join("\n\n"),
             video: A.video ? A.video.url : null, imagen: A.feed ? A.feed.url : null, historia: A.historia ? A.historia.url : null, tapa: A.tapa ? A.tapa.url : null, fecha: new Date(d.fecha_publicacion.toMillis()).toISOString() };
         try {
-            const r = await publicarUna(pub, cuerpo, D.traer);
+            const r = await publicarUna(pub, cuerpo, D.traer, D.meta);
             if (!Object.keys(r.ids).length && !Object.keys(r.links).length) throw new Error(Object.keys(r.fallas).map((k) => k + ": " + r.fallas[k]).join(" · ") || "el publicador no devolvió ninguna publicación");
             await s.ref.update({ estado: "publicado", publicado: { fecha: Timestamp.now(), links: r.links, ids: r.ids, fallas: r.fallas, modo: "automatico" }, publicacion_ids: Object.keys(r.ids).filter((k) => k[0] !== "_").map((k) => r.ids[k]),
-                publicacion_error: FieldValue.delete(), actualizado: FieldValue.serverTimestamp() });
+                publicacion_error: FieldValue.delete(), publicando: FieldValue.delete(), actualizado: FieldValue.serverTimestamp() });
             n++;
         } catch (e) {
             console.error("creativoPublicar", s.id, e.message);
-            await s.ref.update({ intentos: FieldValue.increment(1), publicacion_error: String(e.message || e).slice(0, 300), actualizado: FieldValue.serverTimestamp() });
+            await s.ref.update({ intentos: FieldValue.increment(1), publicando: FieldValue.delete(), publicacion_error: String(e.message || e).slice(0, 300), actualizado: FieldValue.serverTimestamp() });
         }
     }
     return n;
 }
-const creativoPublicar = onSchedule({ schedule: "*/5 * * * *", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 300, memory: "256MiB", retryCount: 0 }, async () => { await publicarPendientes(Date.now()); });
+const creativoPublicar = onSchedule({ schedule: "*/5 * * * *", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 540, memory: "256MiB", retryCount: 0 }, async () => { await publicarPendientes(Date.now()); });
 
-module.exports = { creativoFabrica, creativoPublicar, accion, ACCIONES, _internos: { ESQUEMA, sistema, contenido, ordenar, planear, repartir, subtitulo, montar, vista, publicarPendientes, publicarUna, pedidoAyrshare, redesAyrshare, PASOS } };
+module.exports = { creativoFabrica, creativoPublicar, accion, ACCIONES, _internos: { ESQUEMA, sistema, contenido, ordenar, planear, repartir, subtitulo, montar, vista, publicarPendientes, publicarUna, publicarMeta, pedidoAyrshare, redesAyrshare, PASOS } };

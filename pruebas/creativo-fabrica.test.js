@@ -75,3 +75,32 @@ test("publicador: probar la clave devuelve las redes vinculadas o un error claro
   assert.deepEqual(await F.redesAyrshare({ clave: "K" }, () => resp({ activeSocialAccounts: ["Instagram", "facebook", "gmb"] })), ["instagram", "facebook"]);
   await assert.rejects(F.redesAyrshare({ clave: "mala" }, () => resp({}, false)), /no aceptó la clave/);
 });
+
+/* ---------- Meta directo ---------- */
+const ctas = () => Promise.resolve([{ id: "IG1", red: "instagram", nombre: "@cali", token: "T", api: "facebook", publica: true }, { id: "PG1", red: "facebook", nombre: "Cali", token: "T", api: "facebook", publica: true }]);
+const pubMeta = { proveedor: "meta", cuentas: { instagram: { id: "IG1", nombre: "@cali" }, facebook: { id: "PG1", nombre: "Cali" } } };
+test("Meta directo: gráfica a Instagram (contenedor → publicar) y a la página, con id y enlace", sinDeps, async () => {
+  const pasos = [];
+  const traer = (u, o) => { const c = o.body ? Object.fromEntries(new URLSearchParams(o.body)) : null; pasos.push([o.method, u.replace(/^https:\/\/graph\.facebook\.com\/v[\d.]+/, ""), c]);
+    if (/IG1\/media$/.test(u)) return resp({ id: "C1" }); if (/\/C1\?/.test(u)) return resp({ status_code: pasos.filter((p) => /C1\?/.test(p[1])).length < 2 ? "IN_PROGRESS" : "FINISHED" });
+    if (/media_publish$/.test(u)) return resp({ id: "M9" }); if (/\/M9\?/.test(u)) return resp({ permalink: "https://www.instagram.com/p/xyz/" });
+    if (/PG1\/photos$/.test(u)) return resp({ id: "F1", post_id: "PG1_77" }); return resp({ error: { message: "ruta inesperada " + u } }, false); };
+  const r = await F.publicarUna(pubMeta, { pais: "bolivia", redes: ["instagram", "facebook", "tiktok"], texto: "hola", imagen: "https://x/f.jpg" }, traer, { cuentas: ctas, esperar: () => Promise.resolve() });
+  assert.deepEqual(r.ids, { instagram: "M9", facebook: "PG1_77" });
+  assert.equal(r.links.instagram, "https://www.instagram.com/p/xyz/"); assert.equal(r.links.facebook, "https://www.facebook.com/PG1_77");
+  assert.match(r.fallas.tiktok, /a mano/);
+  assert.deepEqual(pasos[0][2], { image_url: "https://x/f.jpg", caption: "hola" }); assert.equal(pasos.filter((p) => /media_publish/.test(p[1]))[0][2].creation_id, "C1");
+});
+test("Meta directo: video sale como reel con tapa; si falta el permiso lo dice claro y la otra red sale igual", sinDeps, async () => {
+  let reel;
+  const traer = (u, o) => { const c = o.body ? Object.fromEntries(new URLSearchParams(o.body)) : null;
+    if (/IG1\/media$/.test(u)) { reel = c; return resp({ id: "C1" }); } if (/\/C1\?/.test(u)) return resp({ status_code: "FINISHED" }); if (/media_publish$/.test(u)) return resp({ id: "M9" }); if (/\/M9\?/.test(u)) return resp({ permalink: "https://www.instagram.com/reel/r/" });
+    return resp({ error: { code: 200, message: "(#200) Permissions error" } }, false); };
+  const r = await F.publicarUna(pubMeta, { pais: "bolivia", redes: ["instagram", "facebook"], texto: "t", video: "https://x/v.mp4", tapa: "https://x/t.jpg", titulo: "Promo" }, traer, { cuentas: ctas, esperar: () => Promise.resolve() });
+  assert.equal(reel.media_type, "REELS"); assert.equal(reel.cover_url, "https://x/t.jpg"); assert.equal(r.ids.instagram, "M9");
+  assert.match(r.fallas.facebook, /falta el permiso para publicar/);
+});
+test("Meta directo: sin cuenta elegida para una red, esa red queda como falla y no se publica en otra cuenta", sinDeps, async () => {
+  const r = await F.publicarUna({ proveedor: "meta", cuentas: {} }, { pais: "bolivia", redes: ["instagram"], texto: "t", imagen: "https://x/f.jpg" }, () => { throw new Error("no debe llamar a Meta"); }, { cuentas: ctas });
+  assert.deepEqual(r.ids, {}); assert.match(r.fallas.instagram, /No hay cuenta/);
+});
