@@ -317,7 +317,22 @@
         return { activos: act, bajas: baj };
     }
 
-    var API = { retencion: retencion, clientesPy: clientesPy, DUENOS: DUENOS, EMPRESAS: EMPRESAS, MONEDAS: MONEDAS, CAMBIO: CAMBIO, TIPOS_PY: TIPOS_PY, MEZCLA: MEZCLA, esDueno: esDueno, hoyEn: hoyEn, periodos: periodos,
+    /* Escala del Score de salud de una sede (0–100): estado, parte del bono del supervisor y qué se hace. */
+    var ESCALA_SCORE = [
+        { desde: 85, estado: "Óptimo", bono: 100, accion: "Sede modelo para franquiciar." },
+        { desde: 70, estado: "Estable", bono: 50, accion: "Plan de ajuste en el pilar más bajo." },
+        { desde: 55, estado: "Alerta", bono: 0, accion: "Auditoría presencial semanal." },
+        { desde: 0, estado: "Crítico", bono: 0, accion: "Intervención directa de Dirección General." }
+    ];
+    function estadoScore(n) {
+        n = Number(n);
+        if (!isFinite(n)) return null;
+        n = Math.max(0, Math.min(100, Math.round(n)));
+        for (var i = 0; i < ESCALA_SCORE.length; i++) if (n >= ESCALA_SCORE[i].desde) return { score: n, estado: ESCALA_SCORE[i].estado, bono: ESCALA_SCORE[i].bono, accion: ESCALA_SCORE[i].accion };
+        return null;
+    }
+
+    var API = { ESCALA_SCORE: ESCALA_SCORE, estadoScore: estadoScore, retencion: retencion, clientesPy: clientesPy, DUENOS: DUENOS, EMPRESAS: EMPRESAS, MONEDAS: MONEDAS, CAMBIO: CAMBIO, TIPOS_PY: TIPOS_PY, MEZCLA: MEZCLA, esDueno: esDueno, hoyEn: hoyEn, periodos: periodos,
         mismoDiaMesAnterior: mismoDiaMesAnterior, mesAnterior: mesAnterior, mesesHasta: mesesHasta, nombreMes: nombreMes, resumen: resumen, mezcla: mezcla, lineas: lineas,
         datosPy: datosPy, datosBo: datosBo, datosErp: datosErp, soloTotales: soloTotales, aUsd: aUsd, tasaDia: tasaDia, tasaMes: tasaMes, resumenUsd: resumenUsd, efectoCambio: efectoCambio, mesUsd: mesUsd, movimiento: movimiento, brecha: brecha, unirTc: unirTc, consolidar: consolidar, serieDias: serieDias, acumulados: acumulados,
         serieMeses: serieMeses, escala: escala, plata: plata, corto: corto };

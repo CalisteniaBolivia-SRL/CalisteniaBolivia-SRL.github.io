@@ -113,3 +113,11 @@ test("retención y bajas del Resumen", () => {
         f: { f: "2026-11-30", cl: "c5", dm: 30, anul: 1 }, g: { f: "2026-12-01", cl: "c6", dm: 0 } } }];
     assert.deepEqual(H.clientesPy(docs, "2026-12-06", 30), { activos: 2, bajas: 1 });
 });
+
+test("escala del score de salud: estado y bono del supervisor", function () {
+    var H = require("../dashboard/holding-logica.js"), assert = require("node:assert");
+    assert.deepStrictEqual([100, 85, 84, 70, 69, 55, 54, 0].map(function (n) { var e = H.estadoScore(n); return e.estado + " " + e.bono; }),
+        ["Óptimo 100", "Óptimo 100", "Estable 50", "Estable 50", "Alerta 0", "Alerta 0", "Crítico 0", "Crítico 0"]);
+    assert.strictEqual(H.estadoScore("x"), null);
+    assert.strictEqual(H.estadoScore(140).estado, "Óptimo");
+});

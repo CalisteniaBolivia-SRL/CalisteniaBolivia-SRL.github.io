@@ -47,3 +47,27 @@
     }
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", aplicar); else aplicar();
 })();
+
+/* Candado: solo Dirección descarga listados (CSV / Excel). Los demás trabajan en pantalla. */
+(function () {
+    function esDireccion() {
+        try {
+            var s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null") || {};
+            var t = (window.CM_PAIS === "paraguay" ? s.tableros_py : s.tableros) || [];
+            return t.indexOf("direccion") >= 0;
+        } catch (e) { return false; }
+    }
+    function esListado(a) { return !!a && a.hasAttribute && a.hasAttribute("download") && /\.(csv|xlsx?)$/i.test(a.getAttribute("download") || ""); }
+    function aviso() { alert("Solo Dirección puede descargar listados. Podés trabajar la lista en pantalla."); }
+    window.CM_PUEDE_EXPORTAR = esDireccion;
+    if (typeof HTMLAnchorElement === "undefined") return;
+    var clic = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+        if (esListado(this) && !esDireccion()) { aviso(); return; }
+        return clic.apply(this, arguments);
+    };
+    document.addEventListener("click", function (ev) {
+        var a = ev.target && ev.target.closest && ev.target.closest("a[download]");
+        if (ev.isTrusted && esListado(a) && !esDireccion()) { ev.preventDefault(); ev.stopPropagation(); aviso(); }
+    }, true);
+})();
