@@ -1,7 +1,7 @@
 /* =====================================================================================================
    Reclutamiento · banco de currículums de Recursos Humanos (Bolivia y Paraguay, el mismo módulo; cada país con lo suyo).
    - RRHH y Dirección (permisos «rrhh» / «direccion» de /centro_mando) cargan perfiles con su currículum, los buscan por
-     palabra y los filtran por cargo, estado, ciudad, experiencia, estudios, disponibilidad y calificación.
+     palabra y los filtran por cargo, estado, ciudad, colegio, universidad, experiencia, estudios, disponibilidad y calificación.
    - Por perfil: datos, habilidades, estado del proceso (nuevo → preseleccionado → entrevista → oferta → contratado /
      reserva / descartado), calificación, notas y el archivo del currículum para verlo o descargarlo.
    Firestore (Paraguay con prefijo py_): rh_candidato/{id} + cv/{n} (el archivo, partido en partes; nunca en el repositorio).
@@ -38,7 +38,7 @@
     function campo(etq, control, clase) { return el("label", { class: "op-campo" + (clase ? " " + clase : "") }, [etq, control]); }
 
     var M = { vista: "buscar", lista: [], abierta: null, editando: null, uid: "", nombre: "",
-        f: { texto: "", cargo: "", estado: "proceso", ciudad: "", exp_min: "", estudios_min: "", disponibilidad: "", calif_min: "", con_cv: false, orden: "reciente" } };
+        f: { texto: "", cargo: "", estado: "proceso", ciudad: "", colegio: "", universidad: "", exp_min: "", estudios_min: "", disponibilidad: "", calif_min: "", con_cv: false, orden: "reciente" } };
 
     function cargar() {
         msg("Cargando…");
@@ -90,6 +90,8 @@
                 campo("Cargo", sel("cargo", R.CARGOS, "Todos")),
                 campo("Estado", sel("estado", estados, "Todos")),
                 campo("Ciudad", inp("ciudad", { type: "text", placeholder: PY ? "Asunción" : "Santa Cruz" })),
+                campo("Colegio", inp("colegio", { type: "text", placeholder: "Nombre o parte del nombre", list: "rc-colegios", autocomplete: "off" })),
+                campo("Universidad", inp("universidad", { type: "text", placeholder: "Nombre o sigla", list: "rc-universidades", autocomplete: "off" })),
                 campo("Experiencia mínima (años)", inp("exp_min", { type: "number", min: "0", step: "1", inputmode: "numeric" })),
                 campo("Estudios, desde", sel("estudios_min", R.ESTUDIOS, "Cualquiera")),
                 campo("Disponibilidad", sel("disponibilidad", R.DISPONIBILIDAD, "Cualquiera")),
@@ -97,11 +99,16 @@
                 campo("Ordenar por", sel("orden", { reciente: "Más recientes", calificacion: "Mejor calificados", experiencia: "Más experiencia", nombre: "Nombre" })),
                 el("label", { class: "rc-check" }, [conCv, "Solo con currículum cargado"]),
                 el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Limpiar filtros", onclick: function () {
-                    M.f = { texto: "", cargo: "", estado: "", ciudad: "", exp_min: "", estudios_min: "", disponibilidad: "", calif_min: "", con_cv: false, orden: "reciente" }; pintar(); } })])
+                    M.f = { texto: "", cargo: "", estado: "", ciudad: "", colegio: "", universidad: "", exp_min: "", estudios_min: "", disponibilidad: "", calif_min: "", con_cv: false, orden: "reciente" }; pintar(); } })])
             ])
         ]));
-        wrap.appendChild(tabla); refrescar();
+        wrap.appendChild(sugerencias()); wrap.appendChild(tabla); refrescar();
         return wrap;
+    }
+    /* Colegios y universidades ya cargados: se sugieren al escribir, así todos los nombran igual y el filtro los encuentra. */
+    function sugerencias() {
+        var lista = function (id, campo) { return el("datalist", { id: id }, R.distintos(M.lista, campo).map(function (x) { return el("option", { value: x }); })); };
+        return el("div", { hidden: true }, [lista("rc-colegios", "colegio"), lista("rc-universidades", "universidad")]);
     }
     function resultados() {
         var l = R.filtrar(M.lista, M.f), wrap = el("div", {});
@@ -109,7 +116,7 @@
         if (!M.lista.length) { wrap.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay currículums guardados. Empezá por «Cargar currículum»." })); return wrap; }
         if (!l.length) { wrap.appendChild(el("p", { class: "op-vacio", text: "Ningún perfil cumple con esos filtros. Probá sacando alguno." })); return wrap; }
         wrap.appendChild(el("div", { class: "op-scroll" }, [el("table", { class: "op-tabla" }, [
-            el("thead", {}, [el("tr", {}, ["Nombre", "Cargo", "Experiencia", "Ciudad", "Habilidades", "Calificación", "Estado", "Entró", "CV"].map(function (t) { return el("th", { text: t }); }))]),
+            el("thead", {}, [el("tr", {}, ["Nombre", "Cargo", "Experiencia", "Ciudad", "Estudió en", "Habilidades", "Calificación", "Estado", "Entró", "CV"].map(function (t) { return el("th", { text: t }); }))]),
             el("tbody", {}, l.map(function (c) {
                 var e = R.ESTADOS[c.estado] || [c.estado, ""], hab = (c.habilidades || []);
                 return el("tr", { class: "is-clic", onclick: function () { M.abierta = c; pintar(); window.scrollTo(0, 0); } }, [
@@ -117,6 +124,7 @@
                     el("td", { text: c.cargo === "otro" && c.cargo_otro ? c.cargo_otro : (R.CARGOS[c.cargo] || "—") }),
                     el("td", { text: c.experiencia_anios ? c.experiencia_anios + (c.experiencia_anios === 1 ? " año" : " años") : "Sin experiencia" }),
                     el("td", { text: c.ciudad || "—" }),
+                    el("td", {}, [c.universidad || c.colegio || "—", c.universidad && c.colegio ? el("small", { class: "rc-sub", text: c.colegio }) : null]),
                     el("td", { class: "rc-hab" }, hab.slice(0, 4).map(function (h) { return chip(h); }).concat(hab.length > 4 ? [el("small", { text: " +" + (hab.length - 4) })] : [])),
                     el("td", { class: "rc-estrellas", text: estrellas(c.calificacion) }),
                     el("td", {}, [chip(e[0], e[1])]),
@@ -178,6 +186,8 @@
             experiencia: el("textarea", { rows: "3", maxlength: "2000", placeholder: "Dónde trabajó, en qué puesto y cuánto tiempo" }),
             estudios: el("select", {}, opciones(R.ESTUDIOS, "Sin dato", c.estudios)),
             carrera: el("input", { type: "text", maxlength: "120", value: v("carrera"), placeholder: "Carrera, curso o certificación" }),
+            colegio: el("input", { type: "text", maxlength: "120", value: v("colegio"), placeholder: "Colegio donde salió bachiller", list: "rc-colegios", autocomplete: "off" }),
+            universidad: el("input", { type: "text", maxlength: "120", value: v("universidad"), placeholder: "Universidad o instituto", list: "rc-universidades", autocomplete: "off" }),
             habilidades: el("input", { type: "text", maxlength: "600", value: (c.habilidades || []).join(", "), placeholder: "Separadas por coma: muscle-up, primeros auxilios, Excel" }),
             pretension: el("input", { type: "number", min: "0", step: "1", inputmode: "numeric", value: v("pretension") }),
             fuente: el("select", {}, opciones(R.FUENTES, "Sin dato", c.fuente)),
@@ -202,6 +212,7 @@
                 campo("Nombre y apellido *", I.nombre, "is-ancho"), campo("Teléfono / WhatsApp", I.telefono), campo("Correo", I.correo),
                 campo("Cargo al que aplica *", I.cargo), campo("Otro cargo", I.cargo_otro), campo("Ciudad", I.ciudad), campo("Sucursal de interés", I.sucursal),
                 campo("Años de experiencia", I.experiencia_anios), campo("Estudios", I.estudios), campo("Carrera o certificación", I.carrera, "is-ancho"),
+                campo("Colegio", I.colegio, "is-ancho"), campo("Universidad o instituto", I.universidad, "is-ancho"),
                 campo("Experiencia (resumen)", I.experiencia, "is-todo"),
                 campo("Habilidades", I.habilidades, "is-todo"),
                 el("fieldset", { class: "rc-disp is-todo" }, [el("legend", { text: "Disponibilidad" })].concat(disp.map(function (d) { return d.nodo; }))),
@@ -210,7 +221,7 @@
                 campo("Notas internas", I.notas, "is-todo"),
                 campo(c.cv && c.cv.partes ? "Reemplazar el currículum (hoy: " + c.cv.nombre + ")" : "Archivo del currículum (PDF, Word o foto; hasta 5 MB)", I.archivo, "is-todo")
             ]),
-            aviso,
+            aviso, sugerencias(),
             el("div", { class: "op-acc" }, [guardar, c.key ? el("button", { type: "button", class: "op-btn", text: "Cancelar", onclick: function () { M.editando = null; M.vista = "buscar"; pintar(); } }) : null])
         ]);
         form.addEventListener("submit", function (ev) {
@@ -225,12 +236,13 @@
                 nombre: nombre, telefono: I.telefono.value.trim(), correo: I.correo.value.trim().toLowerCase(), ciudad: I.ciudad.value.trim(),
                 cargo: I.cargo.value, cargo_otro: I.cargo.value === "otro" ? I.cargo_otro.value.trim() : "",
                 experiencia_anios: Math.max(0, Math.min(60, Math.round(R.num(I.experiencia_anios.value)))), experiencia: I.experiencia.value.trim(),
-                estudios: I.estudios.value, carrera: I.carrera.value.trim(), habilidades: R.etiquetas(I.habilidades.value),
+                estudios: I.estudios.value, carrera: I.carrera.value.trim(), colegio: I.colegio.value.replace(/\s+/g, " ").trim(), universidad: I.universidad.value.replace(/\s+/g, " ").trim(), habilidades: R.etiquetas(I.habilidades.value),
                 disponibilidad: disp.filter(function (x) { return x.ch.checked; }).map(function (x) { return x.k; }),
                 pretension: Math.max(0, Math.round(R.num(I.pretension.value))), fuente: I.fuente.value, referido_por: I.referido_por.value.trim(), sucursal: I.sucursal.value.trim(),
                 estado: I.estado.value || "nuevo", calificacion: Math.round(R.num(I.calificacion.value)), notas: I.notas.value.trim(),
                 actualizado: ahora(), actualizado_por: M.uid
             };
+            ["colegio", "universidad"].forEach(function (k) { if (!d[k] && !c[k]) delete d[k]; });   // vacío y sin dato previo: no se guarda el campo
             var dup = R.duplicado(M.lista, d, c.key);
             if (dup && !form._avisado) { form._avisado = true; decir("Ya hay un perfil con ese teléfono o correo: " + dup.nombre + ". Si igual querés guardarlo, tocá de nuevo «" + guardar.textContent + "».", "warn"); return; }
             guardar.disabled = true; decir("Guardando…");
@@ -282,6 +294,7 @@
                     dato("Teléfono", c.telefono), dato("Correo", c.correo), dato("Ciudad", c.ciudad), dato("Sucursal de interés", c.sucursal),
                     dato("Experiencia", c.experiencia_anios ? c.experiencia_anios + (c.experiencia_anios === 1 ? " año" : " años") : "Sin experiencia"),
                     dato("Estudios", [R.ESTUDIOS[c.estudios], c.carrera].filter(Boolean).join(" · ")),
+                    dato("Universidad o instituto", c.universidad), dato("Colegio", c.colegio),
                     dato("Disponibilidad", (c.disponibilidad || []).map(function (k) { return R.DISPONIBILIDAD[k] || k; }).join(", ")),
                     dato("Pretensión salarial", c.pretension ? MONEDA + " " + Number(c.pretension).toLocaleString("es") : ""),
                     dato("Cómo llegó", [R.FUENTES[c.fuente], c.referido_por ? "referido por " + c.referido_por : ""].filter(Boolean).join(" · "))
