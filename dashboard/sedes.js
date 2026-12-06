@@ -66,15 +66,15 @@
             }));
             var conv = PY ? Promise.resolve([]) : (function pag(off, acc) { return llamar("reporte_convenios", { desde: d30, hasta: h, limite: 200, offset: off }).then(function (r) { acc = acc.concat(r.filas || []); return r.siguiente_offset && acc.length < 1000 ? pag(r.siguiente_offset, acc) : acc; }); })(0, []);
             var mol = PY ? Promise.resolve({}) : llamar("listar_molinetes", {});
-            var costos = leerCostos();
-            return Promise.all([mezclas, vencidos, conv, mol, costos]).then(function (x) {
-                var mz = x[0], ven = x[1]; D_extra = { convenios: S.convenios(x[2]), molinetes: x[3].molinetes || [], costos: x[4] };
+            var costos = leerCostos(), planilla = leerPlanilla(lista.map(function (k) { return { clave: k, nombre: nombres[k] }; })).catch(function () { return null; });
+            return Promise.all([mezclas, vencidos, conv, mol, costos, planilla]).then(function (x) {
+                var mz = x[0], ven = x[1]; D_extra = { convenios: S.convenios(x[2]), molinetes: x[3].molinetes || [], costos: x[4], planilla: x[5] };
                 var sedes = lista.map(function (k, i) {
                     var v = v30[k] || {}, as = asis[k] || {};
                     return { nombre: nombres[k], k: S.kpis({ alumnos: act[k] || 0, ingresos: Number(v.total) || 0, inscripciones: Number(v.ventas) || 0, ingresosAnt: ant[k] ? Number(ant[k].total) : null,
                         visitas: Number(as.visitas) || 0, clientesAsis: Number(as.clientes) || 0, molinete: Number(as.por_molinete) || 0, registros: Number(as.registros) || 0,
                         mezcla: (mz[i].filas || []).length ? S.mezcla(mz[i].filas) : null, apertura: ap[k] || null,
-                        vencidos: ven[i] && ven[i].total != null ? Number(ven[i].total) : null, costo: S.costoTotal((D_extra.costos || {})[k]) }), clave: k };
+                        vencidos: ven[i] && ven[i].total != null ? Number(ven[i].total) : null, costo: costoDe(k, D_extra.costos, D_extra.planilla) }), clave: k };
                 });
                 var mesPaq = Number(((a[5].totales) || {}).total) || 0;
                 var sumAnt = Object.keys(ant).reduce(function (t, k) { return t + (Number(ant[k].total) || 0); }, 0);
@@ -167,10 +167,41 @@
         if (sinMol.length) sec.appendChild(el("p", { class: "sd-nota", text: "Sin entradas por molinete (todo a mano): " + sinMol.join(", ") + ". Ahí se pierde el control de quién entra sin pagar." }));
         return sec;
     }
+    /* ---------- costo de cada sede: sale de la planilla de punto de equilibrio (egresos por sucursal) ----------
+       Cada vez que Dirección o Administración abren el tablero se vuelve a leer la planilla y se guarda lo leído en
+       (py_)sede_costo/planilla, para que los demás (Contabilidad, Accionistas) vean lo mismo sin tener el enlace. */
+    function leerPlanilla(sedes) {
+        var guardado = function () { return colCostos().doc("planilla").get().then(function (d) { return d.exists ? d.data() : null; }, function () { return null; }); };
+        if (!window.firebase || !firebase.apps.length || !firebase.auth().currentUser || !window.PUNTOS) return Promise.resolve(null);
+        var P = window.PUNTOS;
+        return firebase.firestore().collection((PY ? "py_" : "") + "pe_config").doc("archivos").get().then(function (d) {
+            var l = P.enlaces((d.exists && d.data().equilibrio) || "");
+            if (!l.length) return guardado();
+            return Promise.all(l.map(function (u) {
+                return fetch(P.urlCsv(u) + "&_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) { return /^\s*<(!doctype|html)/i.test(t) ? [] : P.csv(t); }, function () { return []; });
+            })).then(function (grillas) {
+                var e = P.egresosPorSede(grillas, sedes);
+                if (!Object.keys(e).length) return guardado().then(function (g) { return g || { sedes: {}, fecha: new Date().toISOString(), vacio: true }; });
+                var doc = { sedes: e, fecha: new Date().toISOString() };
+                colCostos().doc("planilla").set(doc).catch(function () {});
+                doc.ahora = true; return doc;
+            });
+        }, guardado);
+    }
+    function costoDe(k, costos, pl) { var x = pl && pl.sedes && pl.sedes[k]; return (x && x.monto) || S.costoTotal((costos || {})[k]); }
+
     /* ---------- costos mensuales por sede (para el margen) ---------- */
     function seccionCostos(sedes) {
         var c = JSON.parse(JSON.stringify(D.costos || {})), campos = [["alquiler", "Alquiler"], ["sueldos", "Sueldos"], ["servicios", "Servicios"], ["otros", "Otros"]];
         var sec = el("section", { class: "op-card" }, [el("h2", { text: "Costos mensuales por sede" }), el("p", { class: "sd-nota", text: "Cargá lo que cuesta cada sede por mes (" + MON + "). Con eso el tablero calcula el margen y cuántos alumnos necesita cada una para cubrir sus costos." })]);
+        var pl = D.planilla, ps = (pl && pl.sedes) || {}, con = sedes.filter(function (s) { return ps[s.clave]; });
+        if (con.length) {
+            sec.appendChild(el("p", { class: "sd-nota", text: "De la planilla de punto de equilibrio (" + (pl.ahora ? "leída recién" : "última lectura: " + String(pl.fecha || "").slice(0, 10)) + "). Se lee sola cada vez que Dirección o Administración abren el tablero; en estas sedes manda la planilla y no lo cargado a mano." }));
+            sec.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "sd-tabla" }, [el("thead", {}, [el("tr", {}, ["Sede", "Egresos del mes", "De dónde salió"].map(function (x) { return el("th", { text: x }); }))]),
+                el("tbody", {}, con.slice().sort(function (a, b) { return a.nombre.localeCompare(b.nombre); }).map(function (s) { return el("tr", {}, [el("td", { text: s.nombre }), el("td", { text: plata(ps[s.clave].monto) }), el("td", { text: ps[s.clave].de || "" })]); }))])]));
+            var sin = sedes.filter(function (s) { return !ps[s.clave]; }).map(function (s) { return s.nombre; });
+            if (sin.length) sec.appendChild(el("p", { class: "sd-nota", text: "No encontré en la planilla: " + sin.join(", ") + ". Para esas se usa lo cargado abajo. El nombre de la sede tiene que estar escrito igual en la planilla." }));
+        } else sec.appendChild(el("p", { class: "sd-nota", text: pl && pl.vacio ? "Leí la planilla de punto de equilibrio pero no encontré los egresos por sede (una columna o una fila con el nombre de cada sede). Mientras tanto se usa lo cargado abajo." : "Todavía no hay planilla de punto de equilibrio enlazada o compartida; se usa lo cargado abajo." }));
         var filas = sedes.slice().sort(function (a, b) { return a.nombre.localeCompare(b.nombre); }).map(function (s) {
             var o = c[s.clave] || (c[s.clave] = {});
             return el("tr", {}, [el("td", { text: s.nombre })].concat(campos.map(function (f) {
@@ -183,7 +214,7 @@
         var b = el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar costos", onclick: function () {
             b.disabled = true;
             colCostos().doc("general").set({ sedes: c, por: (window.CM_USUARIO && CM_USUARIO.nombre) || "", fecha: new Date().toISOString() }).then(function () {
-                D.costos = c; D.sedes.forEach(function (s) { s.k.margen = S.margen(s.k.ingresos, S.costoTotal(c[s.clave]), s.k.porAlumno); }); msg("Costos guardados.", "ok"); pintar();
+                D.costos = c; D.sedes.forEach(function (s) { s.k.margen = S.margen(s.k.ingresos, costoDe(s.clave, c, D.planilla), s.k.porAlumno); }); msg("Costos guardados.", "ok"); pintar();
             }, function (e) { msg(e && e.code === "permission-denied" ? "Tu usuario no tiene permiso para cargar costos." : "No se pudo guardar.", "bad"); b.disabled = false; });
         } });
         sec.appendChild(el("div", { class: "op-acc" }, [b]));

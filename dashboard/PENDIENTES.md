@@ -190,3 +190,9 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 - Falta (Bolivia): altas nuevas por mes; el sistema de Calistenia no las entrega. Bolivia muestra bajas de 30 días (incluye pases del día).
 - Falta: % de cobro automático (no existe cobro recurrente).
 - Ojo: altas y bajas de Paraguay salen de las ventas del ERP con cliente y días de plan; una venta sin esos datos no cuenta.
+
+## Costo por sede desde la planilla de punto de equilibrio (dic 2026)
+- Hecho (06/12): el Tablero de sedes (y Pulso ejecutivo → Sedes) lee solo los egresos por sucursal de la planilla «Punto de equilibrio» cada vez que Dirección o Administración lo abren, y con eso calcula margen y alumnos de equilibrio. Lo leído queda en (py_)sede_costo/planilla para Contabilidad y Accionistas. Donde la planilla trae la sede, manda la planilla; si no, lo cargado a mano.
+- Formatos que entiende: una columna por sede (toma «Total egresos / gastos / costos», o suma las filas de gasto) o una fila por sede con columna de egresos. No entiende todavía: un mes por columna con las sedes en bloques, ni una pestaña por sede.
+- Falta verificar con la planilla real (no se pudo abrir desde acá: el enlace está en la base y es solo de Dirección/Administración). Si alguna sede no aparece, el tablero dice cuál.
+- Falta: llevar el mismo costo a Ingresos en vivo (resultado por sucursal) y al Score de salud.
