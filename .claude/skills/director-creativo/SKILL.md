@@ -45,9 +45,9 @@ Esto manda sobre el gusto propio.
 **Regla de oro: se sigue la dirección, no se copia.** Nunca usar el logo, el toro, el nombre ni las frases de PNP, ni el logo,
 el nombre o prendas reconocibles de Nike o de otra marca. Todo sale con la identidad de Calistenia Company.
 
-**Marca propia: Bar Brothers (Bolivia).** Dirección (06/12/2026): Calistenia Company es dueña de Bar Brothers en Bolivia.
-No es una marca ajena: en piezas de Bolivia se usa el nombre «Bar Brothers» cuando el pedido lo trae, sin traducirlo ni
-reemplazarlo. En Paraguay no se usa hasta que Dirección lo confirme.
+**Marca propia: Bar Brothers (Bolivia y Paraguay).** Dirección (06/12/2026): Calistenia Company es dueña de Bar Brothers
+en Bolivia y en Paraguay. No es una marca ajena: se usa el nombre «Bar Brothers» cuando el pedido lo trae, sin traducirlo
+ni reemplazarlo.
 
 **Posicionamiento:** la calistenia como cultura, no como gimnasio. La marca se comporta como una marca de ropa urbana
 premium: seria, cruda, exclusiva, «hecha en la calle». Poco texto, mucha actitud. Los eventos y lanzamientos se cuentan como
