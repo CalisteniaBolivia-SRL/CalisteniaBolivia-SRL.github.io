@@ -1069,6 +1069,29 @@ service cloud.firestore {
       allow update, delete: if centralPY();
     }
 
+    // ---------- Reclutamiento: banco de currículums de Recursos Humanos (Bolivia) ----------
+    // Solo RRHH y Dirección (permisos de /centro_mando). El archivo del currículum va partido en cv/{n} (texto base64).
+    function veRecl() { return permiso('direccion') || permiso('rrhh'); }
+    match /rh_candidato/{id} {
+      allow read, delete: if veRecl();
+      allow create, update: if veRecl() && soloCampos(['nombre', 'telefono', 'correo', 'ciudad', 'cargo', 'cargo_otro', 'experiencia_anios', 'experiencia', 'estudios', 'carrera', 'habilidades', 'disponibilidad', 'pretension', 'fuente', 'referido_por', 'sucursal', 'estado', 'calificacion', 'notas', 'cv', 'fecha', 'creado_por', 'creado_nombre', 'actualizado', 'actualizado_por'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() >= 3 && request.resource.data.nombre.size() <= 120
+        && request.resource.data.cargo in ['entrenador', 'atc', 'ventas', 'supervisor', 'administracion', 'marketing', 'mantenimiento', 'sistemas', 'otro']
+        && request.resource.data.estado in ['nuevo', 'preseleccion', 'entrevista', 'oferta', 'contratado', 'reserva', 'descartado']
+        && request.resource.data.calificacion is int && request.resource.data.calificacion >= 0 && request.resource.data.calificacion <= 5
+        && request.resource.data.experiencia_anios is int && request.resource.data.experiencia_anios >= 0 && request.resource.data.experiencia_anios <= 60
+        && request.resource.data.habilidades is list && request.resource.data.habilidades.size() <= 20
+        && request.resource.data.disponibilidad is list && request.resource.data.disponibilidad.size() <= 5
+        && texto('telefono', 40) && texto('correo', 120) && texto('ciudad', 80) && texto('cargo_otro', 80) && texto('experiencia', 2000) && texto('carrera', 120)
+        && texto('referido_por', 120) && texto('sucursal', 80) && texto('notas', 3000) && texto('estudios', 30) && texto('fuente', 30)
+        && request.resource.data.actualizado == request.time && request.resource.data.actualizado_por == yo();
+      match /cv/{n} {
+        allow read, delete: if veRecl();
+        allow create, update: if veRecl() && soloCampos(['i', 'datos']) && request.resource.data.i is int && request.resource.data.i >= 0 && request.resource.data.i < 12
+          && request.resource.data.datos is string && request.resource.data.datos.size() <= 800000;
+      }
+    }
+
     // ---------- Denuncias anónimas del personal → Recursos Humanos (Bolivia) ----------
     // Quien denuncia NO tiene sesión: crea la denuncia con un código al azar como id (20 letras/números) y solo con ese
     // código la vuelve a ver (get, nunca list). No se guarda quién la envía. La reciben RRHH y Dirección; con
@@ -1109,6 +1132,29 @@ service cloud.firestore {
           && request.resource.data.fecha == request.time && request.resource.data.tipo in ['nota', 'registro']
           && request.resource.data.texto is string && request.resource.data.texto.size() <= 2000 && texto('autor_nombre', 120);
         allow update, delete: if false;
+      }
+    }
+
+    // ---------- Reclutamiento: banco de currículums de Recursos Humanos (Paraguay) ----------
+    // Solo RRHH y Dirección (permisos de /centro_mando). El archivo del currículum va partido en cv/{n} (texto base64).
+    function veReclPY() { return permisoPY('direccion') || permisoPY('rrhh'); }
+    match /py_rh_candidato/{id} {
+      allow read, delete: if veReclPY();
+      allow create, update: if veReclPY() && soloCampos(['nombre', 'telefono', 'correo', 'ciudad', 'cargo', 'cargo_otro', 'experiencia_anios', 'experiencia', 'estudios', 'carrera', 'habilidades', 'disponibilidad', 'pretension', 'fuente', 'referido_por', 'sucursal', 'estado', 'calificacion', 'notas', 'cv', 'fecha', 'creado_por', 'creado_nombre', 'actualizado', 'actualizado_por'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() >= 3 && request.resource.data.nombre.size() <= 120
+        && request.resource.data.cargo in ['entrenador', 'atc', 'ventas', 'supervisor', 'administracion', 'marketing', 'mantenimiento', 'sistemas', 'otro']
+        && request.resource.data.estado in ['nuevo', 'preseleccion', 'entrevista', 'oferta', 'contratado', 'reserva', 'descartado']
+        && request.resource.data.calificacion is int && request.resource.data.calificacion >= 0 && request.resource.data.calificacion <= 5
+        && request.resource.data.experiencia_anios is int && request.resource.data.experiencia_anios >= 0 && request.resource.data.experiencia_anios <= 60
+        && request.resource.data.habilidades is list && request.resource.data.habilidades.size() <= 20
+        && request.resource.data.disponibilidad is list && request.resource.data.disponibilidad.size() <= 5
+        && texto('telefono', 40) && texto('correo', 120) && texto('ciudad', 80) && texto('cargo_otro', 80) && texto('experiencia', 2000) && texto('carrera', 120)
+        && texto('referido_por', 120) && texto('sucursal', 80) && texto('notas', 3000) && texto('estudios', 30) && texto('fuente', 30)
+        && request.resource.data.actualizado == request.time && request.resource.data.actualizado_por == yo();
+      match /cv/{n} {
+        allow read, delete: if veReclPY();
+        allow create, update: if veReclPY() && soloCampos(['i', 'datos']) && request.resource.data.i is int && request.resource.data.i >= 0 && request.resource.data.i < 12
+          && request.resource.data.datos is string && request.resource.data.datos.size() <= 800000;
       }
     }
 

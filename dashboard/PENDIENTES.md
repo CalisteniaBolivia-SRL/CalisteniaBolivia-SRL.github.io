@@ -2,6 +2,11 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Reclutamiento: banco de currículums de RRHH (06/12/2026) · `dashboard/reclutamiento*.{html,js}`
+- ✓ Bolivia y Paraguay (mismo módulo; `rh_candidato` / `py_rh_candidato`). RRHH y Dirección cargan perfiles con el archivo del currículum (PDF, Word o foto, hasta 5 MB, guardado en partes en `cv/{n}`), buscan por palabra y filtran por cargo, estado, ciudad, experiencia, estudios, disponibilidad y calificación; estado del proceso, calificación y notas por perfil.
+- Falta: publicar las reglas de Firestore (bloques «Reclutamiento»); mientras tanto la pantalla abre pero avisa que no tiene permiso.
+- Ideas para después: formulario público «Trabajá con nosotros» que cargue el perfil solo (como el de denuncias), leer el PDF con IA para completar los datos, y pasar al contratado directo al legajo de RRHH.
+
 ## Redes sociales: flujo completo + publicador automático (06/12/2026) · `dashboard/redes*.{js,css}` + `functions/creativo-fabrica.js` + `functions/auto.js`
 - ✓ Bolivia y Paraguay (mismo módulo). Pantalla publicada: 4 pestañas — **Operación diaria** (agenda de hoy, «Descargar para Estado», aviso de mañana, semáforo), **Calendario** (semana/mes/lista, colores por estado, panel lateral por rol), **Atención** (chats, comentarios con la pieza de la que vienen, TikTok, historial) y **Configuración** (solo Dirección/Administración: cuentas, publicador, claves, ManyChat, reglas del bot). El Estudio creativo manda la pieza directo a Redes → Calendario.
 - ✓ Código listo y probado acá: publicador por país (Ayrshare o webhook propio; clave guardada del lado del servidor en `mkt_publicador/<pais>`, el navegador nunca la lee), guarda id y link por red; acción `editar` (ATC ajusta texto); recordatorio de vencimientos desde el servidor a las 9:00 (`autoRecordatorio`, deja constancia en `mc_corrida` para no repetir).
