@@ -29,8 +29,6 @@
     if (tiene(["direccion", "administracion"])) tabs.push({ id: "equilibrio", nombre: "Puntos de equilibrio", src: "puntos.html?embebido=1" + q });
     if (!tabs.length) { location.replace("./?sin=direccion"); return; }
     window.CM_USUARIO = s; window.EJ_TABS = tabs;
-    window.EJ_GRUPO = s.key_usuario === "8f44fa04-0d56-453d-98a9-7af3fc13862d";
-    window.EJ_OTRO = dir || (s.tableros_py || []).length ? (py ? { nombre: "Bolivia", href: "ejecutiva.html" } : { nombre: "Paraguay", href: "ejecutiva.html?pais=paraguay" }) : null;
     /* Bolivia lee los datos de Calistenia: la sesión se pide acá, una vez, y sirve para todas las pestañas. */
     if (!py && window.CM && !window.CM.conSesion()) window.CM.iniciarSesion("ejecutiva.html" + location.hash);
 })();
@@ -40,8 +38,6 @@
 <style>
   .ej-marco { width: 100%; border: 0; display: block; min-height: 70vh; background: transparent; }
   .ej-fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .ej-pais { font-size: 13px; font-weight: 600; color: #FFFFFF; border: 1px solid #3A3E44; padding: 8px 12px; text-decoration: none; }
-  .ej-pais:hover { border-color: #FFFFFF; } .ej-pais.is-on { border-color: #E30613; }
 </style>
 </head>
 <body>
@@ -53,7 +49,6 @@
       <h1 class="op-titulo">Pulso ejecutivo</h1>
       <p class="op-muted">Todo lo de Dirección en un solo lugar: cómo está cada área, cuánto entra, cómo rinde cada sede y cuánto falta para el equilibrio.</p>
     </div>
-    <div class="ej-fila" id="ej-paises"></div>
   </header>
   <nav class="op-tabs" id="ej-tabs"></nav>
   <div id="ej-cuerpo"></div>
@@ -65,14 +60,7 @@
     if (!T.length) return;
     var py = window.CM_PAIS === "paraguay";
     document.getElementById("cm-quien").textContent = S.nombre || "";
-    var paises = document.getElementById("ej-paises");
-    if (window.EJ_GRUPO) { var gr = document.createElement("a"); gr.className = "ej-pais"; gr.textContent = "Capital Corp (USD)"; gr.href = "holding.html"; paises.appendChild(gr); }
-    if (window.EJ_OTRO) {
-        [{ nombre: py ? "Paraguay" : "Bolivia", href: null }, window.EJ_OTRO].sort(function (a, b) { return a.nombre.localeCompare(b.nombre); }).forEach(function (p) {
-            var a = document.createElement(p.href ? "a" : "span"); a.className = "ej-pais" + (p.href ? "" : " is-on"); a.textContent = p.nombre;
-            if (p.href) a.href = p.href + location.hash; paises.appendChild(a);
-        });
-    }
+    /* Sin cambio de país ni de grupo acá adentro: Capital Corp, Bolivia y Paraguay se eligen solo en la entrada del centro de mando. */
     /* El alto del marco sigue al contenido de la pestaña: la página tiene una sola barra de desplazamiento. */
     function ajustar(f) {
         try { var d = f.contentDocument; if (!d || !d.body) return; var h = Math.max(d.body.scrollHeight, d.documentElement.scrollHeight); if (h && Math.abs(h - f.offsetHeight) > 4) f.style.height = h + "px"; } catch (e) {}
