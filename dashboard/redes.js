@@ -418,18 +418,21 @@
             }, function (e) { resMeta.textContent = e.message; });
         };
         var btnMeta = el("button", { type: "button", class: "rs-ig" }, ["Conectar para publicar"]);
-        btnMeta.onclick = function () {
+        var btnMetaFB = el("button", { type: "button", class: "lg-btn" }, ["Sumar también la página de Facebook"]);
+        var conectarMeta = function (btnMeta, modo) {
             btnMeta.disabled = true; resMeta.textContent = "Abriendo Facebook…";
             var u = window.firebase && firebase.auth().currentUser;
             (u ? u.getIdToken() : Promise.reject(new Error("Tu sesión venció: salí y volvé a entrar con tu usuario del ERP."))).then(function (t) {
-                return fetch(PUENTE_IG, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ pais: estado.pais, publicar: true }) });
+                return fetch(PUENTE_IG, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ pais: estado.pais, publicar: modo }) });
             }).then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.url) throw new Error(j.error || "No se pudo abrir la conexión (" + r.status + ")."); return j.url; }); })
                 .then(function (u2) { location.href = u2; })
                 .catch(function (e) { resMeta.textContent = textoError(e); btnMeta.disabled = false; });
         };
+        btnMeta.onclick = function () { conectarMeta(btnMeta, true); };
+        btnMetaFB.onclick = function () { conectarMeta(btnMetaFB, "facebook"); };
         var cajaMeta = el("div", { class: "rs-meta" }, [
-            el("p", { class: "lg-muted", text: "1. Tocá el botón y entrá con el usuario de Facebook que administra la página y el Instagram de " + PN + ". Aceptá todos los permisos (incluye «crear contenido»). 2. Elegí la cuenta de cada red. TikTok y el Estado de WhatsApp siguen a mano." }),
-            el("div", { class: "rs-acc" }, [btnMeta]),
+            el("p", { class: "lg-muted", text: "1. Tocá el botón y entrá con el usuario de Facebook que administra la página y el Instagram de " + PN + ". Aceptá todos los permisos (incluye «crear contenido»): con eso ya publica en Instagram. 2. Elegí la cuenta y guardá. La página de Facebook es aparte: ese botón solo funciona cuando la app de Meta tiene habilitado el permiso de publicar en páginas; si Facebook muestra «Invalid Scopes», todavía no lo tiene. TikTok y el Estado de WhatsApp siguen a mano." }),
+            el("div", { class: "rs-acc" }, [btnMeta, btnMetaFB]),
             el("div", { class: "rs-fila" }, [el("label", {}, ["Instagram de " + PN, selIG]), el("label", {}, ["Página de Facebook de " + PN, selFB])]),
             resMeta]);
         var ver = function () { var v = prov.value; cajaMeta.hidden = v !== "meta"; fClave.hidden = v === "meta"; fUrl.hidden = v !== "webhook"; fPerfil.hidden = v !== "ayrshare"; clave.placeholder = v === "webhook" ? "Clave que espera el webhook (opcional)" : "API Key de Ayrshare de " + PN; };
