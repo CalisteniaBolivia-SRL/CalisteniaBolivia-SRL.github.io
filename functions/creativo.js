@@ -167,6 +167,8 @@ async function verificar(req, pais) {
         if (!ok) return null;
         /* Dirección del país (o la dirección general): la única que aprueba piezas en el calendario. */
         t.es_direccion = tab.indexOf("direccion") >= 0 || (pais === "paraguay" && tabPY.indexOf("direccion") >= 0);
+        /* Admin del país (Dirección o Administración): el único que toca claves y el publicador. */
+        t.es_admin = t.es_direccion || tab.indexOf("administracion") >= 0 || (pais === "paraguay" && tabPY.indexOf("administracion") >= 0);
         return t;
     } catch (e) { return null; }
 }
@@ -189,7 +191,7 @@ exports.creativo = onRequest({ region: "southamerica-east1", cors: ORIGENES, sec
             return res.json(await imagen(c.prompt, c.aspecto));
         }
         if (fabrica.ACCIONES.indexOf(c.accion) >= 0) {
-            if (frenado(t.uid, c.accion === "rapido" || c.accion === "corregir" ? 3 : c.accion === "subida" ? 0.5 : 0)) return res.status(429).json({ error: "Muchos pedidos seguidos. Esperá unos minutos." });
+            if (frenado(t.uid, c.accion === "rapido" || c.accion === "corregir" ? 3 : c.accion === "subida" || c.accion === "publicador_probar" ? 0.5 : 0)) return res.status(429).json({ error: "Muchos pedidos seguidos. Esperá unos minutos." });
             return res.json(await fabrica.accion(c, pais, t, String(req.get("origin") || ORIGENES[0])));
         }
         if (c.accion === "producir") {

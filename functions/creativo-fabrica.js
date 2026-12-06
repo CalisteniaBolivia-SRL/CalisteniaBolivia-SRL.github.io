@@ -17,7 +17,10 @@
      montaje   edición automática: recorta los clips reales del celular, subtítulos, música, logo y cierre de marca.
 
    Las acciones del navegador entran por la función «creativo» (accion: rapido, subida, calendario, corregir, aprobar…).
-   La publicación automática es enchufable: CREATIVO_PUBLICADOR_URL (webhook de n8n/Make o un puente a Ayrshare). */
+   PUBLICADOR AUTOMÁTICO (uno por país, lo conecta el Admin en Redes sociales → Configuración; queda en mkt_publicador/<pais>,
+   que el navegador nunca lee): «ayrshare» (Instagram, Facebook, TikTok y YouTube Shorts con una sola clave) o «webhook»
+   (n8n/Make). Cada 5 minutos, lo aprobado cuya hora llegó sale solo y se guarda el enlace y el id de cada publicación,
+   para que Atención sepa de qué pieza viene cada comentario. Estados de WhatsApp no tiene API: siempre a mano. */
 const { onDocumentWritten } = require("firebase-functions/v2/firestore");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { defineString } = require("firebase-functions/params");
@@ -35,7 +38,7 @@ const PUBLICADOR_CLAVE = defineString("CREATIVO_PUBLICADOR_CLAVE", { default: ""
 const COL = "mkt_pieza";
 const REDES = ["instagram", "facebook", "tiktok", "youtube", "whatsapp"];
 const SIN_API = ["whatsapp"]; /* Estados de WhatsApp no tiene API: siempre se descarga y se sube a mano. */
-const ACCIONES = ["subida", "rapido", "calendario", "corregir", "aprobar", "desaprobar", "reprogramar", "publicado", "eliminar", "reintentar"];
+const ACCIONES = ["subida", "rapido", "calendario", "corregir", "editar", "aprobar", "desaprobar", "reprogramar", "publicado", "eliminar", "reintentar", "publicador_guardar", "publicador_probar", "publicador_quitar"];
 const MAX_FOTO = 15 * 1024 * 1024, MAX_VIDEO = 120 * 1024 * 1024;
 const TIPOS_MEDIA = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4", "video/quicktime": "mov" };
 
@@ -319,7 +322,7 @@ function vista(id, d) {
         copy: { titular: c.titular || "", apoyo: c.apoyo || "", cta: c.cta || "", texto: c.texto || "", hashtags: c.hashtags || [], bloques: (c.bloques || []).map((b) => ({ texto_pantalla: b.texto_pantalla, voz: b.voz })), supuestos: c.supuestos || [] },
         archivos: { feed: u(A.feed), historia: u(A.historia), video: u(A.video), tapa: u(A.tapa) }, media: (d.media || []).length, foto_real: !!(A.fondo && A.fondo.real), version: d.version || 1,
         correcciones: (d.correcciones || []).map((x) => ({ texto: x.texto, por: x.por, fecha: ms(x.fecha) })), aprobado_por: d.aprobado_por || "", aprobado: ms(d.aprobado),
-        publicado: d.publicado ? { fecha: ms(d.publicado.fecha), links: d.publicado.links || {}, modo: d.publicado.modo || "manual" } : null, publicacion_error: d.publicacion_error || ""
+        publicado: d.publicado ? { fecha: ms(d.publicado.fecha), links: d.publicado.links || {}, ids: d.publicado.ids || {}, fallas: d.publicado.fallas || {}, modo: d.publicado.modo || "manual" } : null, publicacion_error: d.publicacion_error || ""
     };
 }
 function fechaDe(v, obligatoria) {
@@ -369,7 +372,28 @@ async function accion(c, pais, tk, origen) {
     if (c.accion === "calendario") {
         const q = await db.collection(COL).where("pais", "==", pais).limit(400).get();
         const piezas = q.docs.map((s) => vista(s.id, s.data())).sort((a, b) => (a.fecha_publicacion || 0) - (b.fecha_publicacion || 0));
-        return { piezas, aprueba: !!tk.es_direccion, publicacion_automatica: !!PUBLICADOR_URL.value(), ahora: Date.now() };
+        const pub = await publicador(pais);
+        return { piezas, aprueba: !!tk.es_direccion, admin: !!tk.es_admin, publicacion_automatica: !!pub, publicador: pub ? { proveedor: pub.proveedor, redes: pub.redes || [], desde: pub.fecha || null, por: pub.por || "" } : null, ahora: Date.now() };
+    }
+    if (c.accion === "publicador_guardar" || c.accion === "publicador_quitar" || c.accion === "publicador_probar") {
+        if (!tk.es_admin) throw falla("Solo Dirección o Administración conecta el publicador.", 403);
+        const ref = db.collection(COL_PUB).doc(pais);
+        if (c.accion === "publicador_quitar") { await ref.delete(); return { ok: true }; }
+        if (c.accion === "publicador_guardar") {
+            const prov = c.proveedor === "webhook" ? "webhook" : "ayrshare", clave = String(c.clave || "").trim(), perfil = String(c.perfil || "").trim(), url = String(c.url || "").trim();
+            if (prov === "ayrshare" && (clave.length < 10 || clave.length > 300 || /\s/.test(clave))) throw falla("Pegá la clave completa de Ayrshare.");
+            if (prov === "webhook" && !/^https:\/\/[^\s]{8,400}$/.test(url)) throw falla("La dirección del publicador tiene que empezar con https://");
+            const nuevo = { proveedor: prov, clave: clave || null, perfil: perfil.slice(0, 300) || null, url: prov === "webhook" ? url : null, fecha: new Date().toISOString(), por: quien };
+            if (prov === "ayrshare") nuevo.redes = await redesAyrshare(nuevo);
+            await ref.set(nuevo);
+            return { ok: true, proveedor: prov, redes: nuevo.redes || [] };
+        }
+        const pub = await publicador(pais);
+        if (!pub) throw falla("Todavía no hay publicador conectado.");
+        if (pub.proveedor !== "ayrshare") return { ok: true, proveedor: pub.proveedor, redes: [] };
+        const redes = await redesAyrshare(pub);
+        await ref.update({ redes, probado: new Date().toISOString() });
+        return { ok: true, proveedor: "ayrshare", redes };
     }
     const { ref, d } = await pieza(c.id, pais);
     if (c.accion === "corregir") {
@@ -378,6 +402,15 @@ async function accion(c, pais, tk, origen) {
         if (["pendiente", "error"].indexOf(d.estado) < 0 || !d.copy) throw falla(d.estado === "aprobado" ? "Esta pieza ya está aprobada. Dirección tiene que devolverla a revisión para corregirla." : "Esta pieza no se puede corregir ahora.");
         await ref.update({ estado: "corregir", version: (d.version || 1) + 1, correcciones: FieldValue.arrayUnion({ texto, por: quien, fecha: Timestamp.now() }), error: FieldValue.delete(),
             cola: { pasos: nombrar([{ tipo: "copy" }]), i: 0, estado: "cola", correccion: texto, vuelta: (d.version || 1) + 1 }, avance: "Aplicando la corrección", actualizado: ahora });
+        return { ok: true };
+    }
+    if (c.accion === "editar") {
+        /* Ajuste a mano del texto que acompaña la publicación (no toca la imagen ni el video). */
+        if (d.estado !== "pendiente" || !d.copy) throw falla(d.estado === "aprobado" ? "La pieza está aprobada y bloqueada." : "Esta pieza no se puede editar ahora.");
+        const texto = String(c.texto || "").trim().slice(0, 2200);
+        if (texto.length < 3) throw falla("El texto de la publicación no puede quedar vacío.");
+        const hashtags = String(c.hashtags || "").split(/[\s,]+/).map((h) => h.replace(/^#*/, "")).filter((h) => /^[\p{L}\p{N}_]{2,40}$/u.test(h)).slice(0, 8).map((h) => "#" + h);
+        await ref.update({ "copy.texto": texto, "copy.hashtags": hashtags, editado_por: quien, actualizado: ahora });
         return { ok: true };
     }
     if (c.accion === "reintentar") {
@@ -421,13 +454,67 @@ async function accion(c, pais, tk, origen) {
     throw falla("No entendí el pedido.");
 }
 
+/* ---------- publicador automático ---------- */
+const COL_PUB = "mkt_publicador";
+const AYR = "https://api.ayrshare.com/api";
+async function publicador(pais) {
+    const s = await admin.firestore().collection(COL_PUB).doc(pais).get();
+    if (s.exists && (s.data().clave || s.data().url)) return s.data();
+    return PUBLICADOR_URL.value() ? { proveedor: "webhook", url: PUBLICADOR_URL.value(), clave: PUBLICADOR_CLAVE.value() || null } : null;
+}
+function cabecerasAyr(pub) { return Object.assign({ "Content-Type": "application/json", Authorization: "Bearer " + pub.clave }, pub.perfil ? { "Profile-Key": pub.perfil } : {}); }
+/* Qué redes tiene vinculadas esa cuenta de Ayrshare (sirve de prueba de la clave). */
+async function redesAyrshare(pub, traer) {
+    const r = await (traer || fetch)(AYR + "/user", { headers: cabecerasAyr(pub), signal: AbortSignal.timeout(30000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw falla(r.status === 401 || r.status === 403 ? "Ayrshare no aceptó la clave. Copiala de nuevo desde su panel (API Key)." : "Ayrshare respondió con un error (" + r.status + "). Probá de nuevo.");
+    return (j.activeSocialAccounts || []).map((x) => String(x).toLowerCase()).filter((x) => REDES.indexOf(x) >= 0);
+}
+/* Arma el pedido de Ayrshare para una pieza: video → reel / short / TikTok; gráfica → imagen del feed. */
+function pedidoAyrshare(cuerpo) {
+    const video = !!cuerpo.video, p = { post: cuerpo.texto, platforms: cuerpo.redes, mediaUrls: [video ? cuerpo.video : cuerpo.imagen] };
+    if (video) {
+        p.isVideo = true;
+        if (cuerpo.redes.indexOf("facebook") >= 0) p.faceBookOptions = { reels: true, title: String(cuerpo.titulo || "").slice(0, 250) };
+        if (cuerpo.redes.indexOf("instagram") >= 0) p.instagramOptions = Object.assign({ reels: true, shareReelsFeed: true }, cuerpo.tapa ? { coverUrl: cuerpo.tapa } : {});
+        if (cuerpo.redes.indexOf("youtube") >= 0) p.youTubeOptions = { title: String(cuerpo.titulo || "Calistenia Company").slice(0, 100), visibility: "public", shorts: true };
+    }
+    return p;
+}
+/* Publica una pieza y devuelve { links, ids, fallas } por red. */
+async function publicarUna(pub, cuerpo, traer) {
+    const links = {}, ids = {}, fallas = {};
+    if (pub.proveedor === "ayrshare") {
+        const redes = cuerpo.redes.filter((r) => !video(cuerpo) ? r !== "tiktok" && r !== "youtube" : true);
+        cuerpo.redes.filter((r) => redes.indexOf(r) < 0).forEach((r) => { fallas[r] = "Esta red solo acepta video: subila a mano."; });
+        if (!redes.length) return { links, ids, fallas };
+        const r = await (traer || fetch)(AYR + "/post", { method: "POST", headers: cabecerasAyr(pub), body: JSON.stringify(pedidoAyrshare(Object.assign({}, cuerpo, { redes }))), signal: AbortSignal.timeout(240000) });
+        const j = await r.json().catch(() => ({}));
+        const lista = [].concat(j.postIds || []).concat(Array.isArray(j.errors) ? j.errors : []);
+        lista.forEach((x) => {
+            const red = String((x && x.platform) || "").toLowerCase(); if (REDES.indexOf(red) < 0) return;
+            if (x.status === "success" && x.id) { ids[red] = String(x.id).slice(0, 200); if (/^https:\/\//.test(String(x.postUrl || ""))) links[red] = String(x.postUrl).slice(0, 400); }
+            else fallas[red] = String(x.message || x.status || "error").slice(0, 200);
+        });
+        if (!Object.keys(ids).length && !Object.keys(fallas).length) throw new Error(String(j.message || (j.errors && JSON.stringify(j.errors)) || ("HTTP " + r.status)).slice(0, 250));
+        if (j.id) ids._ayrshare = String(j.id).slice(0, 80);
+        return { links, ids, fallas };
+    }
+    const r = await (traer || fetch)(pub.url, { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, pub.clave ? { Authorization: "Bearer " + pub.clave } : {}), body: JSON.stringify(cuerpo), signal: AbortSignal.timeout(120000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(String((j && j.error) || ("HTTP " + r.status)).slice(0, 250));
+    Object.keys((j && j.links) || {}).forEach((k) => { if (REDES.indexOf(k) >= 0 && /^https:\/\//.test(String(j.links[k]))) links[k] = String(j.links[k]).slice(0, 400); });
+    Object.keys((j && j.ids) || {}).forEach((k) => { if (REDES.indexOf(k) >= 0) ids[k] = String(j.ids[k]).slice(0, 200); });
+    return { links, ids, fallas };
+}
+const video = (cuerpo) => !!cuerpo.video;
+
 /* ---------- cola de publicación ----------
-   Cada 5 minutos: las piezas aprobadas cuya hora ya llegó se mandan al publicador conectado (webhook). El publicador
-   responde { links: { instagram: "https://…", … } } y la pieza pasa a «publicado». Sin publicador, la pieza queda
-   aprobada y el calendario la marca «Toca publicar»: se descarga y se marca publicada a mano. */
-async function publicarPendientes(ahora, enviar) {
-    const url = PUBLICADOR_URL.value();
-    if (!url && !enviar) return 0;
+   Cada 5 minutos: las piezas aprobadas cuya hora ya llegó salen por el publicador de su país. Si al menos una red
+   salió, la pieza pasa a «publicado» (con lo que falló anotado para subirlo a mano). Sin publicador conectado, la pieza
+   queda aprobada y el calendario la marca «Toca publicar». Tres intentos fallidos y queda para publicar a mano. */
+async function publicarPendientes(ahora, deps) {
+    const D = deps || {}, cache = {};
     const q = await admin.firestore().collection(COL).where("estado", "==", "aprobado").limit(100).get();
     let n = 0;
     for (const s of q.docs) {
@@ -435,14 +522,16 @@ async function publicarPendientes(ahora, enviar) {
         if (!d.fecha_publicacion || d.fecha_publicacion.toMillis() > ahora || (d.intentos || 0) >= 3) continue;
         const redes = (d.redes || []).filter((r) => SIN_API.indexOf(r) < 0);
         if (!redes.length) continue;
+        if (!(d.pais in cache)) cache[d.pais] = D.publicador ? await D.publicador(d.pais) : await publicador(d.pais);
+        const pub = cache[d.pais];
+        if (!pub) continue;
         const cuerpo = { id: s.id, pais: d.pais, redes, tipo: d.tipo, titulo: d.titulo, texto: [d.copy.texto, (d.copy.hashtags || []).join(" ")].filter(Boolean).join("\n\n"),
             video: A.video ? A.video.url : null, imagen: A.feed ? A.feed.url : null, historia: A.historia ? A.historia.url : null, tapa: A.tapa ? A.tapa.url : null, fecha: new Date(d.fecha_publicacion.toMillis()).toISOString() };
         try {
-            const r = enviar ? await enviar(cuerpo) : await fetch(url, { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, PUBLICADOR_CLAVE.value() ? { Authorization: "Bearer " + PUBLICADOR_CLAVE.value() } : {}), body: JSON.stringify(cuerpo), signal: AbortSignal.timeout(120000) })
-                .then(async (x) => { const j = await x.json().catch(() => ({})); if (!x.ok) throw new Error((j && j.error) || ("HTTP " + x.status)); return j; });
-            const links = {};
-            Object.keys((r && r.links) || {}).forEach((k) => { if (REDES.indexOf(k) >= 0 && /^https:\/\//.test(String(r.links[k]))) links[k] = String(r.links[k]).slice(0, 400); });
-            await s.ref.update({ estado: "publicado", publicado: { fecha: Timestamp.now(), links, modo: "automatico" }, publicacion_error: FieldValue.delete(), actualizado: FieldValue.serverTimestamp() });
+            const r = await publicarUna(pub, cuerpo, D.traer);
+            if (!Object.keys(r.ids).length && !Object.keys(r.links).length) throw new Error(Object.keys(r.fallas).map((k) => k + ": " + r.fallas[k]).join(" · ") || "el publicador no devolvió ninguna publicación");
+            await s.ref.update({ estado: "publicado", publicado: { fecha: Timestamp.now(), links: r.links, ids: r.ids, fallas: r.fallas, modo: "automatico" }, publicacion_ids: Object.keys(r.ids).filter((k) => k[0] !== "_").map((k) => r.ids[k]),
+                publicacion_error: FieldValue.delete(), actualizado: FieldValue.serverTimestamp() });
             n++;
         } catch (e) {
             console.error("creativoPublicar", s.id, e.message);
@@ -453,4 +542,4 @@ async function publicarPendientes(ahora, enviar) {
 }
 const creativoPublicar = onSchedule({ schedule: "*/5 * * * *", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 300, memory: "256MiB", retryCount: 0 }, async () => { await publicarPendientes(Date.now()); });
 
-module.exports = { creativoFabrica, creativoPublicar, accion, ACCIONES, _internos: { ESQUEMA, sistema, contenido, ordenar, planear, repartir, subtitulo, montar, vista, publicarPendientes, PASOS } };
+module.exports = { creativoFabrica, creativoPublicar, accion, ACCIONES, _internos: { ESQUEMA, sistema, contenido, ordenar, planear, repartir, subtitulo, montar, vista, publicarPendientes, publicarUna, pedidoAyrshare, redesAyrshare, PASOS } };

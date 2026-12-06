@@ -2,7 +2,8 @@
    Automatizaciones del centro de mando (Bolivia y Paraguay, las mismas para los dos países).
    1. A3 · Cierre del día: a las 22:30 de cada país, resumen para el director (auto_cierre/AAAA-MM-DD).
    2. V1 · Renovaciones: cada mañana, quienes vencen en 3 a 7 días quedan en una cola con su mensaje de WhatsApp
-      (auto_renov). Si el envío automático está encendido en Redes (mc_cfg), sale solo por ManyChat, sin aprobación.
+      (auto_renov). Si el envío automático está encendido en Redes (mc_cfg), sale solo por ManyChat a las 9:00
+      (función autoRecordatorio), sin aprobación y sin que nadie abra el CRM.
       V2 · Vencidos de los últimos 30 días: entran solos a la cola de cada sucursal (com_cola) con su mensaje y guion;
       cada ATC los toma desde su pantalla, como la cola del Plan de hoy.
    3. A1 + O1 · Alertas: cada 15 minutos, cajas abiertas de más o sin cerrar y molinetes caídos o sin entradas
@@ -336,26 +337,7 @@ async function renovaciones(pais, fecha) {
         const viejos = (await R.where("estado", "==", "pendiente").get()).docs.filter((d) => String(d.data().fecha_fin || "") < fecha);
         if (viejos.length) { const b = db().batch(); viejos.slice(0, 450).forEach((d) => b.update(d.ref, { estado: "vencio_sin_enviar" })); await b.commit(); }
 
-        /* Envío automático (sin aprobación): si en Redes está encendido el recordatorio (mc_cfg/<pais>.auto), lo que
-           está en cola sale por ManyChat. No repite: un documento por vencimiento y 7 días sin repetir por teléfono. */
-        let autoEnv = null;
-        try {
-            const mc = await db().collection("mc_cfg").doc(pais).get(); let a = {};
-            try { a = JSON.parse((mc.exists && mc.data().auto) || "{}"); } catch (e) { a = {}; }
-            if (a.activo && a.ns) {
-                const pend = (await R.where("estado", "==", "pendiente").get()).docs.filter((d) => d.data().wa && String(d.data().fecha_fin || "") >= fecha).slice(0, 300);
-                if (pend.length) {
-                    const res = await MC.enviar(db(), { pais, flow_ns: a.ns, campana: "por-vencer", contactos: pend.map((d) => ({ nombre: d.data().cliente, telefono: d.data().wa })) }, "auto", {});
-                    if (res.status === 200) {
-                        const mal = {}; res.cuerpo.errores.forEach((e) => { mal[e.nombre] = 1; });
-                        const b = db().batch(); let n = 0;
-                        pend.forEach((d) => { if (mal[String(d.data().cliente || "").slice(0, 60)] || n >= 450) return; n++; b.update(d.ref, { estado: "enviado", canal: "manychat-auto", enviado_por: "auto", fecha_envio: ahoraISO() }); });
-                        await b.commit(); autoEnv = { enviados: res.cuerpo.enviados, errores: res.cuerpo.errores.length };
-                    } else autoEnv = { error: res.error };
-                }
-            }
-        } catch (e) { autoEnv = { error: String(e.message).slice(0, 200) }; }
-        if (autoEnv) console.log("renovaciones auto", pais, JSON.stringify(autoEnv));
+        /* El envío por WhatsApp de lo que quedó en cola sale aparte, a las 9:00 (ver «recordatorio»). */
 
         /* V2: vencidos de los últimos 30 días → cola de su sucursal (sin pisar lo que armó la Jefa de ATC). */
         const ven = await F.vencidos(c.vencidos_dias), porSuc = {};
@@ -385,6 +367,40 @@ async function renovaciones(pais, fecha) {
         }
         return { renovar_nuevos: nuevos, sin_telefono: sinTel, vencidos_a_cola: enCola };
     } finally { if (F.cerrar) F.cerrar(); }
+}
+
+/* Recordatorio de vencimientos por WhatsApp (ManyChat), a las 9:00 de cada país, sin que nadie abra nada.
+   Si en Redes está encendido (mc_cfg/<pais>.auto), lo que está en la cola de renovaciones sale solo. No repite: un
+   documento por vencimiento y 7 días sin repetir por teléfono. Deja el resultado en mc_corrida/<pais>_<fecha>, que es lo
+   que muestra el semáforo de Redes (y lo que evita que el CRM lo vuelva a mandar). */
+async function recordatorio(pais, fecha) {
+    const P = L.PAISES[pais]; fecha = fecha || L.local(P.tz).fecha;
+    const corrida = db().collection("mc_corrida").doc(pais + "_" + fecha), R = col(pais, "auto_renov");
+    const mc = await db().collection("mc_cfg").doc(pais).get(); let a = {};
+    try { a = JSON.parse((mc.exists && mc.data().auto) || "{}"); } catch (e) { a = {}; }
+    if (!a.activo || !a.ns) return { apagado: true };
+    if ((await corrida.get()).exists) return { ya_corrio: true };
+    await corrida.set({ estado: "enviando", fecha: ahoraISO() });
+    try {
+        const pend = (await R.where("estado", "==", "pendiente").get()).docs.filter((d) => d.data().wa && String(d.data().fecha_fin || "") >= fecha).slice(0, 300);
+        let r = { enviados: 0, repetidos: 0, errores: [] };
+        if (pend.length) {
+            const res = await MC.enviar(db(), { pais, flow_ns: a.ns, campana: "por-vencer", contactos: pend.map((d) => ({ nombre: d.data().cliente, telefono: d.data().wa })) }, "auto", {});
+            if (res.status !== 200) throw new Error(res.error || "ManyChat no aceptó el envío");
+            r = res.cuerpo;
+            const mal = {}; (r.errores || []).forEach((e) => { mal[e.nombre] = 1; });
+            const b = db().batch(); let n = 0;
+            pend.forEach((d) => { if (mal[String(d.data().cliente || "").slice(0, 60)] || n >= 450) return; n++; b.update(d.ref, { estado: "enviado", canal: "manychat-auto", enviado_por: "auto", fecha_envio: ahoraISO() }); });
+            await b.commit();
+        }
+        const nErr = (r.errores || []).length;
+        const texto = "Recordatorio de las 9:00: " + (r.enviados || 0) + " enviados" + (r.repetidos ? ", " + r.repetidos + " ya lo habían recibido" : "") + (nErr ? ", " + nErr + " con error" : "") + ".";
+        await corrida.set({ estado: "listo", fecha: ahoraISO(), enviados: r.enviados || 0, repetidos: r.repetidos || 0, errores: nErr, texto });
+        return { enviados: r.enviados || 0, errores: nErr };
+    } catch (e) {
+        await corrida.set({ estado: "error", fecha: ahoraISO(), texto: ("No salió el recordatorio: " + String(e.message || e)).slice(0, 290) });
+        throw e;
+    }
 }
 
 /* A2 · caja contra banco (ayer). */
@@ -532,7 +548,7 @@ async function manana(pais, fecha) {
     return { ventas_ayer: r.ayer ? r.ayer.total : null, proyeccion: r.mes ? r.mes.proyeccion : null, errores: errores.length };
 }
 
-const FN = { cierre, alertas, renovaciones, banco, entrenador, vigia, riesgo: riesgoTarea, manana };
+const FN = { cierre, alertas, renovaciones, recordatorio, banco, entrenador, vigia, riesgo: riesgoTarea, manana };
 /* Corre una tarea y deja su estado en auto_estado/<pais> (lo ve la pantalla de Automatizaciones). */
 async function correr(tarea, pais, arg) {
     const est = db().collection("auto_estado").doc(pais), ini = Date.now();
@@ -561,9 +577,17 @@ async function agenda(fechaReal) {
             if (!p.riesgo) await unaVez(pais, "riesgo", h.fecha, () => correr("riesgo", pais, h.fecha));
             if (!p.manana) await unaVez(pais, "manana", h.fecha, () => correr("manana", pais, h.fecha));
         }
+        /* Respaldo del recordatorio de las 9:00 (lo dispara «autoRecordatorio»): si esa vuelta no corrió, sale acá. */
+        if (!p.renovaciones && h.hora >= 9 && h.hora <= 11) await unaVez(pais, "recordatorio", h.fecha, () => correr("recordatorio", pais, h.fecha));
         if (!p.vigia && h.hora >= c.vigia_desde && h.hora <= c.vigia_hasta) await correr("vigia", pais).catch(() => {});
         if (h.hora === 8 && h.dia === 1 && !p.entrenador) await unaVez(pais, "entrenador", h.mes, () => correr("entrenador", pais));
         if (h.hora === 22 && !p.cierre) await unaVez(pais, "cierre", h.fecha, () => correr("cierre", pais, h.fecha));
+    }
+}
+async function vueltaRecordatorio(fechaReal) {
+    for (const pais of Object.keys(L.PAISES)) {
+        const h = L.local(L.PAISES[pais].tz, fechaReal), c = await config(pais);
+        if (h.hora === 9 && !(c.pausa || {}).renovaciones) await unaVez(pais, "recordatorio", h.fecha, () => correr("recordatorio", pais, h.fecha));
     }
 }
 async function vueltaAlertas(fechaReal) {
@@ -619,5 +643,7 @@ exports.auto = onRequest({ region: REGION, cors: ORIGENES, maxInstances: 2, time
     catch (e) { console.error("auto", e); res.status(500).json({ error: "Error interno." }); }
 });
 exports.autoAgenda = onSchedule({ schedule: "30 * * * *", timeZone: "America/La_Paz", region: REGION, timeoutSeconds: 540, memory: "512MiB", retryCount: 1 }, async () => { await agenda(new Date()); });
+/* Recordatorio de vencimientos por WhatsApp: a las 9:00 en punto de cada país (la función corre cada hora en punto). */
+exports.autoRecordatorio = onSchedule({ schedule: "0 * * * *", timeZone: "America/La_Paz", region: REGION, timeoutSeconds: 300, memory: "512MiB", retryCount: 1 }, async () => { await vueltaRecordatorio(new Date()); });
 exports.autoAlertas = onSchedule({ schedule: "5,20,35,50 * * * *", timeZone: "America/La_Paz", region: REGION, timeoutSeconds: 240, memory: "256MiB", retryCount: 0 }, async () => { await vueltaAlertas(new Date()); });
 exports._internos = { correr, agenda, vueltaAlertas, atender, acceso, clienteMcp, FN, avisar };

@@ -42,7 +42,16 @@
 
     var estado = { pestana: "conversaciones", pais: "", comentarios: [], historial: [], config: {}, cuentas: [], escuchas: [], meta: {},
         convs: [], sel: null, mensajes: [], escuchaSel: null, f: { estado: "abiertas", tema: "", red: "", mias: false, q: "" }, temaHist: "", borradores: {} };
-    try { estado.pestana = localStorage.getItem("rs_pestana") || "conversaciones"; } catch (e) {}
+    try { estado.pestana = localStorage.getItem("rs_pestana") || "hoy"; estado.sub = localStorage.getItem("rs_sub") || "conversaciones"; } catch (e) {}
+    /* Pestañas de antes → las cuatro de ahora. */
+    if (["conversaciones", "aprobar", "tiktok", "historial"].indexOf(estado.pestana) >= 0) { estado.sub = estado.pestana; estado.pestana = "atencion"; }
+    if (["hoy", "calendario", "atencion", "config"].indexOf(estado.pestana) < 0) estado.pestana = "hoy";
+    if (["conversaciones", "aprobar", "tiktok", "historial"].indexOf(estado.sub) < 0) estado.sub = "conversaciones";
+    if (/#calendario\b/.test(location.hash) || /[?&]pieza=/.test(location.search)) estado.pestana = "calendario";
+    /* Admin = Dirección o Administración del país: el único que ve claves, webhooks, reglas del bot y conexión de cuentas. */
+    function esAdmin() { return !!(window.CMFB && (CMFB.tieneRolPais("direccion") || CMFB.tieneRolPais("administracion"))); }
+    function en(sub) { return estado.pestana === "atencion" && estado.sub === sub; }
+    function irA(t, sub) { if (t !== "calendario" && cal) cal.abrir(null); estado.pestana = t; if (sub) estado.sub = sub; try { localStorage.setItem("rs_pestana", t); if (sub) localStorage.setItem("rs_sub", sub); } catch (e) {} pintar(); }
     /* Desde el portal de un país (Capital Corp → Calistenia Company → país) se abre filtrado por ese país. */
     var mPais = /[?&]pais=(bolivia|paraguay)\b/.exec(location.search);
     /* Cada país tiene su propio módulo de redes: se abre siempre con un país y solo muestra lo de ese país. */
@@ -60,14 +69,20 @@
     }
 
     /* ---------- pestañas ---------- */
-    var PESTANAS = [["canales", "Instagram y WhatsApp"], ["conversaciones", "Conversaciones"], ["aprobar", "Comentarios por aprobar"], ["tiktok", "TikTok"], ["historial", "Historial de comentarios"], ["config", "Configuración"]];
+    var PESTANAS = [["hoy", "Operación diaria"], ["calendario", "Calendario"], ["atencion", "Atención"], ["config", "Configuración"]];
+    var SUBS = [["conversaciones", "Chats"], ["aprobar", "Comentarios por aprobar"], ["tiktok", "TikTok"], ["historial", "Historial"]];
+    function cuenta(sub) {
+        return sub === "conversaciones" ? estado.convs.filter(function (c) { return c.estado_atencion === "por_atender"; }).length
+            : sub === "aprobar" ? estado.comentarios.filter(function (c) { return c.plataforma !== "tiktok" && (c.estado === "pendiente" || c.estado === "error"); }).length
+            : sub === "tiktok" ? estado.comentarios.filter(function (c) { return c.plataforma === "tiktok" && c.estado === "borrador"; }).length : 0;
+    }
     function pintarPestanas() {
         var nav = $("#rs-tabs"); nav.textContent = "";
         PESTANAS.forEach(function (p) {
-            var n = p[0] === "conversaciones" ? estado.convs.filter(function (c) { return c.estado_atencion === "por_atender"; }).length : p[0] === "aprobar" ? estado.comentarios.filter(function (c) { return c.plataforma !== "tiktok" && (c.estado === "pendiente" || c.estado === "error"); }).length
-                : p[0] === "tiktok" ? estado.comentarios.filter(function (c) { return c.plataforma === "tiktok" && c.estado === "borrador"; }).length : 0;
+            if (p[0] === "config" && !esAdmin()) return;
+            var n = p[0] === "atencion" ? cuenta("conversaciones") + cuenta("aprobar") + cuenta("tiktok") : p[0] === "calendario" && cal && cal.datos() ? cal.datos().piezas.filter(function (x) { return x.estado === "pendiente"; }).length : 0;
             nav.appendChild(el("button", { type: "button", role: "tab", class: "lg-tab" + (estado.pestana === p[0] ? " is-on" : ""), "aria-selected": estado.pestana === p[0] ? "true" : "false",
-                onclick: function () { estado.pestana = p[0]; try { localStorage.setItem("rs_pestana", p[0]); } catch (e) {} pintar(); } }, [p[1] + (n ? " (" + n + ")" : "")]));
+                onclick: function () { irA(p[0]); } }, [p[1] + (n ? " (" + n + ")" : "")]));
         });
     }
     function filtroPais() { return null; }
@@ -77,6 +92,13 @@
     function cambiar(c, datos, ok) {
         var d = Object.assign({ revisado_por: yo(), fecha_revision: ahora() }, datos);
         return db().collection("rs_comentario").doc(c.key).update(d).then(function () { if (ok) avisar(ok); }).catch(function (e) { avisar(textoError(e), "bad"); });
+    }
+    /* De qué pieza del calendario viene el comentario (qué se anunció y cuándo), para responder con contexto. */
+    function contextoPieza(c) {
+        var p = cal && cal.piezaDe(c.publicacion_id); if (!p) return null;
+        var co = p.copy || {};
+        return el("p", { class: "rs-pub rs-pieza" }, [el("b", { text: "Viene de la pieza: " }), "«" + (p.titulo || co.titular || "") + "»" + (co.titular ? " · anuncia: " + co.titular + (co.apoyo ? " — " + co.apoyo : "") : "") + " ",
+            el("button", { type: "button", class: "rs-paso-ir", onclick: function () { cal.abrir(p.id); } }, ["Ver la pieza"])]);
     }
     function tarjeta(c) {
         var area = el("textarea", { rows: 3, maxlength: 1000, "aria-label": "Respuesta" }); area.value = c.respuesta_final || c.respuesta || "";
@@ -102,6 +124,7 @@
         return el("article", { class: "rs-card" + (c.categoria === "delicado" ? " is-delicado" : "") }, [
             el("div", { class: "rs-cab" }, [chip("muted", REDES[c.plataforma] || c.plataforma), chip("muted", PAISES[c.pais] || "—"), c.cuenta_nombre ? el("span", { class: "lg-muted", text: c.cuenta_nombre }) : null,
                 c.categoria ? chip(c.categoria === "delicado" || c.categoria === "critica" ? "bad" : "ok", CAT[c.categoria] || c.categoria) : null, c.tema ? chip("muted", TEMA[c.tema] || c.tema) : null, el("span", { class: "lg-muted rs-fecha", text: fechaHora(c.fecha_on) })]),
+            contextoPieza(c),
             c.publicacion_texto ? el("p", { class: "rs-pub" }, [el("b", { text: "Publicación: " }), c.publicacion_texto.slice(0, 220) + (c.publicacion_texto.length > 220 ? "…" : "")]) : null,
             el("blockquote", { class: "rs-com" }, [el("b", { text: (c.autor || "Alguien") + ": " }), c.texto || ""]),
             nota ? el("p", { class: "lg-muted rs-nota", text: nota }) : null,
@@ -213,6 +236,12 @@
             el("div", { class: "rs-fila" }, [el("label", {}, ["Nombre", nombre]), el("label", {}, ["Token", token])]), el("div", {}, [btn])]);
     }
     function vistaConfig(cont) {
+        if (!esAdmin()) { cont.appendChild(el("p", { class: "lg-vacio", text: "La configuración (claves, conexiones y reglas del bot) la maneja solo Dirección o Administración." })); return; }
+        cont.appendChild(el("p", { class: "lg-muted", text: "Solo Dirección y Administración ven esta pestaña. Acá están las claves, las conexiones de " + PAISES[estado.pais] + " y las reglas del bot: el equipo de Atención no las ve." }));
+        cont.appendChild(formCuentasPais());
+        cont.appendChild(seccionPublicador());
+        cont.appendChild(seccionEnvios(estado.pais));
+        cont.appendChild(seccionManychat());
         cont.appendChild(seccionInstagram());
         cont.appendChild(el("details", { class: "rs-form" }, [el("summary", { text: "Facebook (necesita la página y su portafolio comercial)" }), seccionConectar()]));
         cont.appendChild(formConfig(estado.pais));
@@ -234,52 +263,117 @@
         cont.appendChild(el("details", { class: "rs-form" }, [el("summary", { text: "Avanzado: cargar una cuenta a mano con su token" }), formCuenta()]));
     }
 
-    /* ---------- Instagram y WhatsApp del país: accesos directos, el recorrido de cada cliente y la conexión con ManyChat ---------- */
-    function vistaCanales(cont) {
-        var p = estado.pais, c = estado.config[p] || {}, PN = PAISES[p];
+    /* ---------- Operación diaria: lo que se publica hoy, el semáforo y los accesos. Sin claves ni datos técnicos. ---------- */
+    function hoyPais(p) { return new Intl.DateTimeFormat("en-CA", { timeZone: p === "paraguay" ? "America/Asuncion" : "America/La_Paz", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
+    function cargarSemaforo() {
+        var p = estado.pais;
+        if (estado.sem && estado.sem.pais === p && Date.now() - estado.sem.t < 60000) return Promise.resolve(estado.sem);
+        var leer = function (c, id) { return db().collection(c).doc(id).get().then(function (d) { return d.exists ? d.data() : null; }, function () { return undefined; }); };
+        return Promise.all([leer("mc_cfg", p), leer("mc_corrida", p + "_" + hoyPais(p)), leer("mc_clave", p)]).then(function (a) {
+            var x = a[0] || {}, flujos = [], auto = {};
+            try { flujos = JSON.parse(x.flujos || "[]"); auto = JSON.parse(x.auto || "{}"); } catch (e) {}
+            estado.sem = { pais: p, t: Date.now(), flujos: flujos, auto: auto, flujosTxt: x.flujos || "[]", corrida: a[1], clave: a[2] };
+            return estado.sem;
+        });
+    }
+    function luz(tono, titulo, texto, accion) {
+        return el("div", { class: "rs-luz is-" + tono }, [el("i", { "aria-hidden": "true" }), el("div", {}, [el("b", { text: titulo }), el("span", { text: texto })]), accion || null]);
+    }
+    function vistaHoy(cont) {
+        var p = estado.pais, c = estado.config[p] || {}, PN = PAISES[p], admin = esAdmin();
         var mc = String(c.manychat_id || "").trim().replace(/^https?:\/\/app\.manychat\.com\//, "").replace(/\/.*$/, "");
         var mcBase = mc ? "https://app.manychat.com/" + encodeURIComponent(mc) : "https://app.manychat.com";
         var num = String(c.whatsapp || "").replace(/\D/g, ""), ig = String(c.instagram || "").trim().replace(/^@/, ""), tk = String(c.tiktok || "").trim().replace(/^@/, "");
         var waLink = num ? "https://wa.me/" + num + "?text=" + encodeURIComponent("Hola, quiero información de Calistenia Company") : "";
-        var ir = function (txt, href) { return href ? el("a", { class: "lg-btn rs-ir", href: href, target: "_blank", rel: "noopener" }, [txt + " ↗"]) : el("span", { class: "rs-ir is-falta", text: txt + ": falta el dato abajo" }); };
+        var ir = function (txt, href) { return href ? el("a", { class: "lg-btn rs-ir", href: href, target: "_blank", rel: "noopener" }, [txt + " ↗"]) : el("span", { class: "rs-ir is-falta", text: txt + ": falta cargarlo" }); };
         var copiarBtn = function (t, txt) { return el("button", { type: "button", class: "lg-btn", onclick: function () { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { avisar("Copiado."); }, function () { window.prompt("Copiá:", t); }); } }, [txt || "Copiar"]); };
         var conectadaIG = estado.cuentas.some(function (x) { return x.plataforma === "instagram" && x.pais === p; });
         var tarjeta = function (titulo, estadoTxt, botones, extra) {
             return el("section", { class: "rs-canal" }, [el("h3", { class: "lg-h3", text: titulo }), estadoTxt ? el("p", { class: "lg-muted", text: estadoTxt }) : null, el("div", { class: "rs-acc" }, botones)].concat(extra || []));
         };
-        cont.appendChild(el("p", { class: "lg-muted", text: "Todo lo de " + PN + " en un solo lugar: tocá un botón y se abre lo que hay que configurar o atender. Cada país tiene sus propias cuentas; acá solo se ve " + PN + "." }));
-        /* El recorrido: del mensaje del cliente a la venta. */
-        var pasoLink = function (txt, f) { return el("button", { type: "button", class: "rs-paso-ir", onclick: f }, [txt]); };
-        var irTab = function (t) { return function () { estado.pestana = t; try { localStorage.setItem("rs_pestana", t); } catch (e) {} pintar(); }; };
+        var boton = function (txt, f) { return el("button", { type: "button", class: "lg-btn", onclick: f }, [txt]); };
+        /* 1. Publicaciones de hoy */
+        var agenda = el("div", {}); estado.agenda = agenda;
+        cont.appendChild(el("section", { class: "rs-form" }, [el("div", { class: "rs-acc rs-entre" }, [el("h3", { class: "lg-h3", text: "Publicaciones de hoy · " + PN }), el("div", { class: "rs-acc" }, [boton("Ver el calendario", function () { irA("calendario"); }), el("a", { class: "lg-btn", href: "creativo.html?pais=" + p, text: "+ Nueva pieza" })])]), agenda]));
+        if (cal) { cal.agendaHoy(agenda); if (!cal.datos() && !cal.error()) cal.cargar(); }
+        /* 2. Lo que espera a una persona */
+        var nCh = cuenta("conversaciones"), nCo = cuenta("aprobar"), nTk = cuenta("tiktok");
+        cont.appendChild(el("section", { class: "rs-form" }, [el("h3", { class: "lg-h3", text: "Para atender ahora" }), el("div", { class: "rs-luces" }, [
+            luz(nCh ? "bad" : "ok", nCh ? nCh + (nCh === 1 ? " chat por atender" : " chats por atender") : "Chats al día", nCh ? "Alguien espera a una persona." : "Nadie espera respuesta de una persona.", boton("Abrir chats", function () { irA("atencion", "conversaciones"); })),
+            luz(nCo ? "warn" : "ok", nCo ? nCo + (nCo === 1 ? " comentario por aprobar" : " comentarios por aprobar") : "Comentarios al día", nCo ? "Casos delicados que el bot no responde solo." : "Nada por aprobar.", boton("Abrir comentarios", function () { irA("atencion", "aprobar"); })),
+            nTk ? luz("warn", nTk + " de TikTok por copiar", "Respuestas listas para pegar en TikTok.", boton("Abrir TikTok", function () { irA("atencion", "tiktok"); })) : null
+        ])]));
+        /* 3. Semáforo de conexiones */
+        var luces = el("div", { class: "rs-luces" }, [el("p", { class: "lg-muted", text: "Revisando las conexiones…" })]);
+        var recBox = el("div", {});
+        cont.appendChild(el("section", { class: "rs-form" }, [el("h3", { class: "lg-h3", text: "Semáforo · " + PN }), luces, recBox]));
+        var pedirAdmin = function () { return admin ? boton("Configurar", function () { irA("config"); }) : el("span", { class: "lg-muted", text: "Avisale a Dirección" }); };
+        cargarSemaforo().then(function (S) {
+            if (estado.pestana !== "hoy") return;
+            luces.textContent = "";
+            var activas = estado.cuentas.filter(function (x) { return x.activa === true; }), solas = activas.filter(function (x) { return x.auto === true; });
+            var D = cal && cal.datos(), pub = D && D.publicador;
+            luces.appendChild(luz(c.auto_activo === false ? "bad" : solas.length ? "ok" : activas.length ? "warn" : "bad", "Bot de respuestas",
+                c.auto_activo === false ? "Apagado para " + PN + ": todo queda por aprobar." : solas.length ? "Responde solo en " + solas.map(function (x) { return x.nombre || REDES[x.plataforma]; }).join(", ") + "." : activas.length ? "Hay cuentas conectadas, pero ninguna responde sola." : "No hay cuentas de Facebook o Instagram conectadas.", c.auto_activo === false || !solas.length ? pedirAdmin() : null));
+            luces.appendChild(luz(mc && S.clave ? "ok" : "bad", "ManyChat", mc && S.clave ? "Conectado (cuenta " + mc + ")." : !mc ? "Falta cargar la cuenta de ManyChat de " + PN + "." : "Falta generar la clave que usa ManyChat.", mc && S.clave ? null : pedirAdmin()));
+            var a = S.auto || {}, co = S.corrida;
+            luces.appendChild(luz(a.activo && a.ns ? (co && co.estado === "error" ? "bad" : "ok") : "bad", "Recordatorio de vencimientos (9:00)",
+                a.activo && a.ns ? (co ? (co.texto || "Hoy: " + co.estado) : "Activo: sale solo todos los días a las 9:00, aunque nadie abra el CRM.") : S.flujos.length ? "Apagado: elegí el mensaje abajo y activalo." : "Apagado: falta que el Admin cargue un mensaje de ManyChat."));
+            luces.appendChild(luz(pub ? (pub.proveedor === "ayrshare" && !(pub.redes || []).length ? "warn" : "ok") : "bad", "Publicador automático",
+                pub ? (pub.proveedor === "ayrshare" ? ((pub.redes || []).length ? "Conectado: publica solo en " + pub.redes.map(function (r) { return cal.redNombre(r); }).join(", ") + "." : "Conectado, pero sin redes vinculadas en Ayrshare.") : "Conectado por webhook.") : cal && cal.error() ? cal.error() : "Sin conectar: las piezas aprobadas se publican a mano.", pub ? null : pedirAdmin()));
+            var faltan = [["whatsapp", "WhatsApp de atención"], ["instagram", "Instagram"], ["facebook", "página de Facebook"], ["tiktok", "TikTok"], ["manychat_id", "cuenta de ManyChat"]].filter(function (x) { return !c[x[0]]; }).map(function (x) { return x[1]; });
+            if (faltan.length) luces.appendChild(luz("warn", "Datos de " + PN + " sin cargar", "Falta: " + faltan.join(", ") + ".", pedirAdmin()));
+            recBox.textContent = ""; recBox.appendChild(seccionRecordatorio(S));
+        });
+        /* 4. El recorrido y los accesos directos */
         cont.appendChild(el("section", { class: "rs-form" }, [el("h3", { class: "lg-h3", text: "El recorrido de cada cliente" }),
             el("ol", { class: "rs-lazo" }, [
+                el("li", {}, [el("b", { text: "Ve la publicación" }), el("span", { text: "sale del calendario" }), el("button", { type: "button", class: "rs-paso-ir", onclick: function () { irA("calendario"); } }, ["Calendario"])]),
                 el("li", {}, [el("b", { text: "Escribe" }), el("span", { text: "por Instagram o WhatsApp" + (num ? " (+" + num + ")" : "") })]),
-                el("li", {}, [el("b", { text: "ManyChat responde" }), el("span", { text: "con los datos de la marca" }), pasoLink("Editar los datos", irTab("config"))]),
-                el("li", {}, [el("b", { text: "Quiere inscribirse" }), el("span", { text: "deja su teléfono" })]),
-                el("li", {}, [el("b", { text: "ATC llama y vende" }), el("span", { text: "en el momento" })]),
-                el("li", {}, [el("b", { text: "Si es delicado" }), el("span", { text: "salud, cobros, reclamos" }), pasoLink("Por atender", irTab("conversaciones"))])
+                el("li", {}, [el("b", { text: "El bot responde" }), el("span", { text: "con los datos de la marca" })]),
+                el("li", {}, [el("b", { text: "Quiere inscribirse" }), el("span", { text: "deja su teléfono y ATC llama" })]),
+                el("li", {}, [el("b", { text: "Si es delicado" }), el("span", { text: "salud, cobros, reclamos" }), el("button", { type: "button", class: "rs-paso-ir", onclick: function () { irA("atencion", "conversaciones"); } }, ["Por atender"])])
             ])]));
         var qrBox = el("div", { class: "rs-qr" });
         if (waLink && window.qrcode) { var q = qrcode(0, "M"); q.addData(waLink); q.make(); qrBox.innerHTML = q.createSvgTag({ cellSize: 3, margin: 2, scalable: true }); }
         cont.appendChild(el("div", { class: "rs-canales" }, [
-            tarjeta("WhatsApp " + PN, num ? "Número de atención: +" + num : "Cargá el número de atención abajo.", [
+            tarjeta("WhatsApp " + PN, num ? "Número de atención: +" + num : "Falta cargar el número de atención.", [
                 ir("Probar el chat", waLink), ir("WhatsApp Web", "https://web.whatsapp.com/"), ir("Administrador de WhatsApp (Meta)", "https://business.facebook.com/wa/manage/home/"),
                 ir("WhatsApp en ManyChat", mcBase + (mc ? "/settings" : ""))
             ], waLink ? [el("p", { class: "lg-muted", text: "Link para compartir (historias, bio, carteles): abre el chat con un mensaje listo." }), el("div", { class: "rs-acc" }, [el("code", { text: waLink }), copiarBtn(waLink)]), qrBox] : null),
-            tarjeta("Instagram " + PN, (ig ? "@" + ig + " · " : "") + (conectadaIG ? "conectado al centro de mando" : "responde ManyChat (o conectalo con nuestra app en Configuración)"), [
+            tarjeta("Instagram " + PN, (ig ? "@" + ig + " · " : "") + (conectadaIG ? "conectado al centro de mando" : "responde ManyChat"), [
                 ir("Abrir el perfil", ig ? "https://www.instagram.com/" + encodeURIComponent(ig) + "/" : ""), ir("Mensajes de Instagram", "https://www.instagram.com/direct/inbox/"),
                 ir("Bandeja de Meta Business", "https://business.facebook.com/latest/inbox/"), ir("Instagram en ManyChat", mcBase + (mc ? "/settings" : ""))]),
-            tarjeta("ManyChat " + PN, mc ? "Cuenta: " + mc : "Pegá abajo la dirección de la cuenta de ManyChat de " + PN + " para que los botones abran directo.", [
+            tarjeta("ManyChat " + PN, mc ? "Cuenta: " + mc : "Falta cargar la cuenta de ManyChat de " + PN + ".", [
                 ir("Abrir ManyChat", mcBase), ir("Bandeja de chats", mc ? mcBase + "/chat" : ""), ir("Automatizaciones", mc ? mcBase + "/cms" : ""), ir("Configuración", mc ? mcBase + "/settings" : "")]),
             tarjeta("Facebook y TikTok " + PN, null, [ir("Página de Facebook", c.facebook || ""), ir("Meta Business Suite", "https://business.facebook.com/"),
                 ir("TikTok", tk ? "https://www.tiktok.com/@" + encodeURIComponent(tk) : ""), ir("TikTok Studio", "https://www.tiktok.com/tiktokstudio")])
         ]));
-        /* Datos de las cuentas del país (solo los usa esta pantalla para armar los botones; el WhatsApp también lo usa el bot). */
+    }
+    /* Recordatorio de vencimientos: el equipo de Atención elige el mensaje, los días y lo activa. Los mensajes (flujos de ManyChat) los carga el Admin. */
+    function seccionRecordatorio(S) {
+        var p = estado.pais, a = S.auto || {};
+        if (!S.flujos.length) return el("p", { class: "lg-muted", text: "Recordatorio de vencimientos: todavía no hay mensajes cargados. " + (esAdmin() ? "Cargalos en Configuración → WhatsApp automático." : "Los carga Dirección en Configuración.") });
+        var act = el("input", { type: "checkbox", checked: !!a.activo }), dias = el("input", { type: "number", min: 1, max: 7, value: String(a.dias || 3), style: "width:80px" });
+        var selF = el("select", {}, [el("option", { value: "", text: "— Elegir mensaje —" })].concat(S.flujos.map(function (f) { return el("option", { value: f.ns, text: f.nombre }); }))); selF.value = a.ns || "";
+        var bG = el("button", { type: "button", class: "lg-btn" }, ["Guardar recordatorio"]);
+        bG.onclick = function () {
+            if (act.checked && !selF.value) { avisar("Elegí el mensaje del recordatorio.", "warn"); return; }
+            bG.disabled = true;
+            db().collection("mc_cfg").doc(p).set({ flujos: S.flujosTxt, auto: JSON.stringify({ activo: act.checked, ns: selF.value || null, dias: Math.max(1, Math.min(7, parseInt(dias.value, 10) || 3)) }), fecha: ahora(), por: CMFB.nombre() || yo() })
+                .then(function () { estado.sem = null; avisar(act.checked ? "Recordatorio activado: sale solo todos los días a las 9:00." : "Recordatorio apagado."); pintar(); }, function (e) { avisar(textoError(e), "bad"); bG.disabled = false; });
+        };
+        return el("div", { class: "rs-rec" }, [el("p", { class: "lg-muted", text: "Recordatorio de vencimientos por WhatsApp: todos los días a las 9:00 les llega el mensaje elegido a quienes están por vencer. Sale solo desde el servidor (domingos y feriados también). El texto del mensaje se edita en ManyChat." }),
+            el("div", { class: "rs-fila" }, [el("label", { class: "rs-check" }, [act, " Activado"]), el("label", {}, ["Mensaje", selF]), el("label", {}, ["Vencen en los próximos (días)", dias]), el("div", { class: "rs-fb-wrap" }, [bG])])]);
+    }
+    /* Cuentas del país (solo Admin): arman los botones de Operación diaria; el WhatsApp también lo usa el bot. */
+    function formCuentasPais() {
+        var p = estado.pais, c = estado.config[p] || {}, PN = PAISES[p];
         var campo = function (k, ph, max) { var i = el("input", { type: "text", maxlength: max || 120, value: c[k] || "", placeholder: ph }); return i; };
         var fWa = campo("whatsapp", p === "paraguay" ? "+595 9…" : "+591 7…", 40), fIg = campo("instagram", "@usuario"), fFb = campo("facebook", "https://www.facebook.com/…", 200),
             fTk = campo("tiktok", "@usuario"), fMc = campo("manychat_id", "app.manychat.com/fb123456 → fb123456", 200);
         var bG = el("button", { type: "submit", class: "lg-primario" }, ["Guardar cuentas de " + PN]);
-        cont.appendChild(el("form", { class: "rs-form", onsubmit: function (e) {
+        return el("form", { class: "rs-form", onsubmit: function (e) {
             e.preventDefault(); bG.disabled = true;
             var limpio = function (i) { return i.value.trim() || null; };
             var d = { whatsapp: limpio(fWa), instagram: limpio(fIg), facebook: limpio(fFb), tiktok: limpio(fTk), manychat_id: limpio(fMc), fecha_mod: ahora(), mod_por: yo() };
@@ -289,9 +383,30 @@
         } }, [el("h3", { class: "lg-h3", text: "Cuentas de " + PN }),
             el("div", { class: "rs-fila" }, [el("label", {}, ["WhatsApp de atención", fWa]), el("label", {}, ["Instagram", fIg]), el("label", {}, ["TikTok", fTk])]),
             el("div", { class: "rs-fila" }, [el("label", {}, ["Página de Facebook (link)", fFb]), el("label", {}, ["Cuenta de ManyChat (la dirección o el código fb…)", fMc])]),
-            el("div", {}, [bG])]));
-        cont.appendChild(seccionEnvios(p));
-        cont.appendChild(seccionManychat());
+            el("div", {}, [bG])]);
+    }
+    /* Publicador automático (solo Admin): la clave se guarda en el servidor y no se vuelve a mostrar. */
+    function seccionPublicador() {
+        var PN = PAISES[estado.pais], D = cal && cal.datos(), pub = D && D.publicador;
+        var est = el("p", { class: "lg-muted", text: !D ? (cal && cal.error() ? cal.error() : "Cargando…") : pub ? "Conectado con " + (pub.proveedor === "ayrshare" ? "Ayrshare" : "webhook") + (pub.desde ? " desde el " + String(pub.desde).slice(0, 10) : "") + (pub.por ? " (" + pub.por + ")" : "") + (pub.proveedor === "ayrshare" ? ". Redes vinculadas: " + ((pub.redes || []).map(function (r) { return cal.redNombre(r); }).join(", ") || "ninguna todavía") + "." : ".") : "Sin conectar: las piezas aprobadas quedan como «Toca publicar» y se suben a mano." });
+        if (!D && cal && !cal.error()) cal.cargar().then(function () { if (estado.pestana === "config") pintar(); });
+        var prov = el("select", {}, [el("option", { value: "ayrshare", text: "Ayrshare (Instagram, Facebook, TikTok y YouTube Shorts)" }), el("option", { value: "webhook", text: "Webhook propio (n8n o Make)" })]);
+        var clave = el("input", { type: "password", autocomplete: "off", maxlength: 300, placeholder: "API Key de Ayrshare de " + PN });
+        var perfil = el("input", { type: "password", autocomplete: "off", maxlength: 300, placeholder: "Profile Key (solo si usás un perfil por país)" });
+        var url = el("input", { type: "url", maxlength: 400, placeholder: "https://… dirección del webhook" });
+        var fUrl = el("label", { hidden: true }, ["Dirección del webhook", url]), fPerfil = el("label", {}, ["Perfil de " + PN + " (opcional)", perfil]);
+        prov.onchange = function () { var w = prov.value === "webhook"; fUrl.hidden = !w; fPerfil.hidden = w; clave.placeholder = w ? "Clave que espera el webhook (opcional)" : "API Key de Ayrshare de " + PN; };
+        var llamar = function (cuerpo, btn, ok) { btn.disabled = true; cal.api(cuerpo).then(function (r) { avisar(ok(r)); clave.value = ""; perfil.value = ""; return cal.cargar(); }, function (e) { avisar(e.message, "bad"); }).then(function () { btn.disabled = false; if (estado.pestana === "config") pintar(); }); };
+        var redesTxt = function (r) { return (r.redes || []).length ? " Redes vinculadas: " + r.redes.map(function (x) { return cal.redNombre(x); }).join(", ") + "." : " Todavía no hay redes vinculadas en Ayrshare: vinculalas en su panel (Social Accounts)."; };
+        return el("section", { class: "rs-form" }, [el("h3", { class: "lg-h3", text: "Publicador automático · " + PN }),
+            el("p", { class: "lg-muted", text: "Con el publicador conectado, cada pieza aprobada en el Calendario sale sola a su hora y queda con el enlace de la publicación. Cada país usa su propia cuenta (o su propio perfil), así nunca se publica lo de un país en las redes del otro. Estados de WhatsApp no se puede automatizar: siempre se sube a mano." }),
+            est,
+            el("div", { class: "rs-fila" }, [el("label", {}, ["Servicio", prov]), el("label", {}, ["Clave", clave]), fPerfil, fUrl]),
+            el("div", { class: "rs-acc" }, [
+                el("button", { type: "button", class: "lg-primario", onclick: function (e) { llamar({ accion: "publicador_guardar", proveedor: prov.value, clave: clave.value.trim(), perfil: perfil.value.trim(), url: url.value.trim() }, e.currentTarget, function (r) { return "Publicador de " + PN + " conectado." + (r.proveedor === "ayrshare" ? redesTxt(r) : ""); }); } }, ["Guardar y probar"]),
+                pub ? el("button", { type: "button", class: "lg-btn", onclick: function (e) { llamar({ accion: "publicador_probar" }, e.currentTarget, function (r) { return "La conexión responde." + (r.proveedor === "ayrshare" ? redesTxt(r) : ""); }); } }, ["Probar la conexión"]) : null,
+                pub ? el("button", { type: "button", class: "lg-btn", onclick: function (e) { if (window.confirm("¿Desconectar el publicador de " + PN + "? Las piezas aprobadas pasarán a publicarse a mano.")) llamar({ accion: "publicador_quitar" }, e.currentTarget, function () { return "Publicador desconectado."; }); } }, ["Desconectar"]) : null
+            ])]);
     }
     /* ---------- WhatsApp automático desde el CRM (ManyChat): clave de la API, mensajes (flujos) y recordatorio diario ---------- */
     function seccionEnvios(p) {
@@ -324,23 +439,15 @@
             cuerpo.appendChild(el("p", { class: "lg-muted", text: "2. Mensajes: en ManyChat armá un flujo por campaña que empiece con la plantilla aprobada (por vencer, vencidos, referidos…). Pegá acá su nombre y su código (está en la dirección del flujo y empieza con «content»)." }));
             cuerpo.appendChild(filas);
             cuerpo.appendChild(el("div", {}, [el("button", { type: "button", class: "lg-btn", onclick: function () { filas.appendChild(fila({})); } }, ["+ Otro mensaje"])]));
-            /* 3. Recordatorio automático. */
-            var act = el("input", { type: "checkbox", checked: !!auto.activo }), dias = el("input", { type: "number", min: 1, max: 7, value: String(auto.dias || 3), style: "width:80px" });
-            var selF = el("select", {}, [el("option", { value: "", text: "— Elegir mensaje —" })].concat(flujos.map(function (f) { return el("option", { value: f.ns, text: f.nombre }); }))); selF.value = auto.ns || "";
-            cuerpo.appendChild(el("p", { class: "lg-muted", text: "3. Recordatorio automático: una vez por día, al abrir el CRM del Jefe de ATC, les llega el mensaje elegido a los que vencen en los próximos días." }));
-            cuerpo.appendChild(el("div", { class: "rs-fila" }, [el("label", { class: "rs-check" }, [act, " Activado"]), el("label", {}, ["Mensaje", selF]), el("label", {}, ["Vencen en los próximos (días)", dias])]));
-            var bG = el("button", { type: "button", class: "lg-primario" }, ["Guardar mensajes y recordatorio"]);
+            var bG = el("button", { type: "button", class: "lg-primario" }, ["Guardar mensajes"]);
             bG.onclick = function () {
                 var l = Array.prototype.map.call(filas.children, function (r) { return r._leer(); }).filter(function (f) { return f.nombre && f.ns; });
                 if (l.some(function (f) { return !/^[A-Za-z0-9_:-]{6,80}$/.test(f.ns); })) { avisar("Algún código de flujo no es válido (copiá solo el «content…»).", "warn"); return; }
-                if (act.checked && !selF.value) { avisar("Elegí el mensaje del recordatorio automático (guardá primero los mensajes si es nuevo).", "warn"); return; }
                 bG.disabled = true;
-                db().collection("mc_cfg").doc(p).set({ flujos: JSON.stringify(l), auto: JSON.stringify({ activo: act.checked, ns: selF.value || null, dias: Math.max(1, Math.min(7, parseInt(dias.value, 10) || 3)) }), fecha: ahora(), por: CMFB.nombre() || yo() })
-                    .then(function () { avisar("Guardado: WhatsApp automático de " + PN + "."); pintar(); }, function (e) { avisar(textoError(e), "bad"); bG.disabled = false; });
+                db().collection("mc_cfg").doc(p).set({ flujos: JSON.stringify(l), auto: x.auto || "{}", fecha: ahora(), por: CMFB.nombre() || yo() })
+                    .then(function () { estado.sem = null; avisar("Mensajes de " + PN + " guardados. El recordatorio se activa en Operación diaria."); pintar(); }, function (e) { avisar(textoError(e), "bad"); bG.disabled = false; });
             };
             cuerpo.appendChild(el("div", {}, [bG]));
-            var c = a[1] && a[1].exists ? a[1].data() : null;
-            if (c) cuerpo.appendChild(el("p", { class: "lg-muted", text: "Hoy: " + (c.texto || c.estado) }));
         }, function (e) { cuerpo.textContent = textoError(e); });
         return sec;
     }
@@ -516,7 +623,7 @@
         if (estado.escuchaSel) estado.escuchaSel();
         estado.escuchaSel = db().collection("rs_mensaje").where("conversacion", "==", c.key).onSnapshot(function (s) {
             estado.mensajes = s.docs.map(function (d) { return Object.assign({ key: d.id }, d.data()); }).sort(function (a, b) { return String(a.fecha).localeCompare(String(b.fecha)); });
-            if (estado.pestana === "conversaciones") pintarDetalle();
+            if (en("conversaciones")) pintarDetalle();
         }, function (e) { avisar(textoError(e), "bad"); });
         if (c.no_leidos) actualizarConv(c, { no_leidos: 0 });
         pintar();
@@ -616,15 +723,41 @@
         box.appendChild(el("div", { class: "rs-nota-int" }, [el("label", {}, ["Nota interna", nota]), el("button", { type: "button", class: "lg-btn", onclick: function () { actualizarConv(c, { nota: nota.value.trim() || null }, "Nota guardada."); } }, ["Guardar nota"])]));
     }
 
+    function vistaAtencion(cont) {
+        cont.appendChild(el("nav", { class: "rs-subtabs", "aria-label": "Atención" }, SUBS.map(function (x) {
+            var n = cuenta(x[0]);
+            return el("button", { type: "button", class: "lg-btn" + (estado.sub === x[0] ? " is-on" : ""), onclick: function () { irA("atencion", x[0]); } }, [x[1] + (n ? " (" + n + ")" : "")]);
+        })));
+        var caja = el("div", { class: "rs-contenido" }); cont.appendChild(caja);
+        ({ conversaciones: vistaConversaciones, aprobar: vistaAprobar, tiktok: vistaTikTok, historial: vistaHistorial }[estado.sub] || vistaConversaciones)(caja);
+    }
+    function vistaCalendario(cont) {
+        if (!cal) { cont.appendChild(el("p", { class: "lg-vacio", text: "El calendario no cargó. Actualizá la página." })); return; }
+        var caja = el("div", {}); cont.appendChild(caja); cal.vista(caja);
+        if (estado.abrirPieza && cal.datos()) { var id = estado.abrirPieza; estado.abrirPieza = null; cal.abrir(id); }
+    }
+    function enHoySinEscribir() { var a = document.activeElement; return estado.pestana === "hoy" && !(a && /TEXTAREA|INPUT|SELECT/.test(a.tagName) && raiz.contains(a)); }
     function pintar() {
+        if (estado.pestana === "config" && !esAdmin()) estado.pestana = "hoy";
         pintarPestanas();
         var cont = $("#rs-contenido"); cont.textContent = "";
-        ({ canales: vistaCanales, conversaciones: vistaConversaciones, aprobar: vistaAprobar, tiktok: vistaTikTok, historial: vistaHistorial, config: vistaConfig }[estado.pestana] || vistaConversaciones)(cont);
+        ({ hoy: vistaHoy, calendario: vistaCalendario, atencion: vistaAtencion, config: vistaConfig }[estado.pestana] || vistaHoy)(cont);
     }
+
+    /* ---------- calendario de publicaciones (compartido con el Estudio creativo) ---------- */
+    var cal = window.CMCalendario ? CMCalendario.crear({ pais: estado.pais, avisar: function (t, tono) { avisar(t, tono === "bad" ? "bad" : tono === "warn" ? "warn" : "ok"); },
+        comentarios: function () { return estado.historial; }, nuevo: "creativo.html?pais=" + estado.pais }) : null;
+    var mPieza = /[?&]pieza=([A-Za-z0-9]{10,40})\b/.exec(location.search);
+    if (mPieza) { estado.abrirPieza = mPieza[1]; try { history.replaceState(null, "", location.pathname + "?pais=" + estado.pais + "#calendario"); } catch (e) {} }
+    if (cal) cal.alCambiar(function () {
+        pintarPestanas();
+        if (estado.pestana === "hoy" && estado.agenda && document.body.contains(estado.agenda)) cal.agendaHoy(estado.agenda);
+        if (estado.abrirPieza && estado.pestana === "calendario" && cal.datos()) { var id = estado.abrirPieza; estado.abrirPieza = null; cal.abrir(id); }
+    });
 
     /* ---------- datos ---------- */
     function cargarCuentas() {
-        return CMFB.util.docs(db().collection("rs_cuenta").where("pais", "==", estado.pais)).then(function (l) { estado.cuentas = l; if (estado.pestana === "config") pintar(); });
+        return CMFB.util.docs(db().collection("rs_cuenta").where("pais", "==", estado.pais)).then(function (l) { estado.cuentas = l; if (estado.pestana === "config" || estado.pestana === "hoy") pintar(); });
     }
     function escuchar() {
         estado.escuchas.forEach(function (f) { f(); }); estado.escuchas = [];
@@ -632,16 +765,16 @@
         estado.escuchas.push(db().collection("rs_comentario").where("pais", "==", estado.pais).where("estado", "in", ["pendiente", "error", "borrador", "nuevo", "generando", "regenerar", "aprobado"])
             .onSnapshot(function (s) {
                 estado.comentarios = s.docs.map(function (d) { return Object.assign({ key: d.id }, d.data()); });
-                mensaje($("#rs-estado"), "", ""); if (estado.pestana === "aprobar" || estado.pestana === "tiktok") pintar(); else pintarPestanas();
+                mensaje($("#rs-estado"), "", ""); if (en("aprobar") || en("tiktok") || enHoySinEscribir()) pintar(); else pintarPestanas();
             }, falla));
         estado.escuchas.push(db().collection("rs_conversacion").where("pais", "==", estado.pais).orderBy("fecha_ultimo", "desc").limit(300).onSnapshot(function (s) {
             estado.convs = s.docs.map(function (d) { return Object.assign({ key: d.id }, d.data()); });
             /* No se repinta mientras alguien escribe una respuesta o una nota (para no borrarle el texto). */
             var escribiendo = document.activeElement && /TEXTAREA|INPUT/.test(document.activeElement.tagName) && raiz.contains(document.activeElement);
-            if (estado.pestana === "conversaciones" && !escribiendo) pintar(); else pintarPestanas();
+            if ((en("conversaciones") || estado.pestana === "hoy") && !escribiendo) pintar(); else pintarPestanas();
         }, falla));
         estado.escuchas.push(db().collection("rs_comentario").where("pais", "==", estado.pais).orderBy("fecha_on", "desc").limit(200)
-            .onSnapshot(function (s) { estado.historial = s.docs.map(function (d) { return Object.assign({ key: d.id }, d.data()); }); if (estado.pestana === "historial") pintar(); }, falla));
+            .onSnapshot(function (s) { estado.historial = s.docs.map(function (d) { return Object.assign({ key: d.id }, d.data()); }); if (en("historial")) pintar(); }, falla));
     }
     function cargar() {
         mensaje($("#rs-estado"), "", "Cargando…");

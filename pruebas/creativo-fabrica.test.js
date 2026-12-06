@@ -51,3 +51,27 @@ test("vista: no expone rutas internas ni la cola", sinDeps, () => {
   const v = F.vista("abc", { estado: "pendiente", pais: "bolivia", copy: G, archivos: { feed: { url: "https://x/feed", ruta: "creativo/secreto" }, fondo: { ruta: "r", real: true } }, media: [foto], cola: { pasos: [{}, {}], i: 0 } });
   assert.equal(v.archivos.feed.url, "https://x/feed"); assert.ok(!JSON.stringify(v).includes("secreto")); assert.equal(v.foto_real, true); assert.deepEqual(v.paso, [1, 2]);
 });
+
+/* ---------- publicador automático ---------- */
+const resp = (cuerpo, ok) => Promise.resolve({ ok: ok !== false, status: ok === false ? 401 : 200, json: () => Promise.resolve(cuerpo) });
+test("publicador: el pedido de Ayrshare sale como reel con tapa (video) o imagen (gráfica)", sinDeps, () => {
+  const v = F.pedidoAyrshare({ texto: "t", redes: ["instagram", "facebook", "youtube"], video: "https://x/v.mp4", tapa: "https://x/t.jpg", titulo: "Promo" });
+  assert.equal(v.isVideo, true); assert.deepEqual(v.mediaUrls, ["https://x/v.mp4"]);
+  assert.equal(v.instagramOptions.reels, true); assert.equal(v.instagramOptions.coverUrl, "https://x/t.jpg");
+  assert.equal(v.faceBookOptions.reels, true); assert.equal(v.youTubeOptions.shorts, true);
+  const g = F.pedidoAyrshare({ texto: "t", redes: ["instagram"], imagen: "https://x/f.jpg" });
+  assert.deepEqual(g.mediaUrls, ["https://x/f.jpg"]); assert.equal(g.isVideo, undefined); assert.equal(g.instagramOptions, undefined);
+});
+test("publicador: guarda el id y el link de cada red, y avisa la que falló", sinDeps, async () => {
+  let pedido;
+  const traer = (u, o) => { pedido = { u, o }; return resp({ postIds: [{ status: "success", id: "178999", postUrl: "https://www.instagram.com/p/abc/", platform: "instagram" }], errors: [{ status: "error", message: "Página sin permiso", platform: "facebook" }] }); };
+  const r = await F.publicarUna({ proveedor: "ayrshare", clave: "K", perfil: "P" }, { redes: ["instagram", "facebook", "tiktok"], texto: "t", imagen: "https://x/f.jpg" }, traer);
+  assert.equal(pedido.o.headers.Authorization, "Bearer K"); assert.equal(pedido.o.headers["Profile-Key"], "P");
+  assert.deepEqual(JSON.parse(pedido.o.body).platforms, ["instagram", "facebook"], "una gráfica no se manda a TikTok");
+  assert.deepEqual(r.ids, { instagram: "178999" }); assert.equal(r.links.instagram, "https://www.instagram.com/p/abc/");
+  assert.equal(r.fallas.facebook, "Página sin permiso"); assert.match(r.fallas.tiktok, /solo acepta video/);
+});
+test("publicador: probar la clave devuelve las redes vinculadas o un error claro", sinDeps, async () => {
+  assert.deepEqual(await F.redesAyrshare({ clave: "K" }, () => resp({ activeSocialAccounts: ["Instagram", "facebook", "gmb"] })), ["instagram", "facebook"]);
+  await assert.rejects(F.redesAyrshare({ clave: "mala" }, () => resp({}, false)), /no aceptó la clave/);
+});
