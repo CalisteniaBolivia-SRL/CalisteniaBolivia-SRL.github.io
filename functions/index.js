@@ -268,6 +268,7 @@ const auto = require("./auto");
 exports.auto = auto.auto;
 exports.autoAgenda = auto.autoAgenda;
 exports.autoAlertas = auto.autoAlertas;
+exports.autoRecordatorio = auto.autoRecordatorio;
 
 /* Tipos de cambio de cada día (banco central de Bolivia y de Paraguay) para la Vista del grupo. */
 exports.cambioDia = require("./cambio").cambioDia;

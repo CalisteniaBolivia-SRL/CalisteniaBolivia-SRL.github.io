@@ -2,12 +2,22 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Redes sociales: flujo completo + publicador automático (06/12/2026) · `dashboard/redes*.{js,css}` + `functions/creativo-fabrica.js` + `functions/auto.js`
+- ✓ Bolivia y Paraguay (mismo módulo). Pantalla publicada: 4 pestañas — **Operación diaria** (agenda de hoy, «Descargar para Estado», aviso de mañana, semáforo), **Calendario** (semana/mes/lista, colores por estado, panel lateral por rol), **Atención** (chats, comentarios con la pieza de la que vienen, TikTok, historial) y **Configuración** (solo Dirección/Administración: cuentas, publicador, claves, ManyChat, reglas del bot). El Estudio creativo manda la pieza directo a Redes → Calendario.
+- ✓ Código listo y probado acá: publicador por país (Ayrshare o webhook propio; clave guardada del lado del servidor en `mkt_publicador/<pais>`, el navegador nunca la lee), guarda id y link por red; acción `editar` (ATC ajusta texto); recordatorio de vencimientos desde el servidor a las 9:00 (`autoRecordatorio`, deja constancia en `mc_corrida` para no repetir).
+- **Falta publicar las funciones** (necesita el código de Google): `creativo`, `creativoFabrica`, `creativoPublicar`, `creativoProduccion`, `autoAgenda`, `autoRecordatorio` y `firestore.rules`. Hasta entonces: el Calendario avisa que la fábrica no está instalada y el recordatorio sigue dependiendo de que alguien abra el CRM.
+- **Lo hace Dirección** (nunca por chat): crear la cuenta de Ayrshare (un perfil por país), vincular Instagram/Facebook/TikTok y pegar la API Key en Redes → Configuración → Publicador automático → «Guardar y probar». En roles.html, tildar «Redes sociales» al rol Jefa de ATC.
+- **Bolivia sin cargar**: cuenta de ManyChat, página de Facebook, usuario de TikTok y mensaje del recordatorio (el semáforo lo marca).
+- Sin probar con una publicación real: las opciones de Ayrshare (reel, tapa, short) salen de su documentación. Hacer una pieza de prueba por país al conectar.
+- El candado de Configuración es de pantalla. Para cerrarlo también en el servidor: reglas de `mc_clave`, `mc_cfg.flujos`, `rs_cuenta` y `rs_config` (reglas del bot) solo para direccion/administracion, dejando a marketing el recordatorio.
+- No hecho: subir un video crudo desde el panel del Calendario (se hace desde el Estudio creativo), contador de leads por pieza (hoy cuenta comentarios), bandeja de TikTok por API (sigue copiar y pegar; con Ayrshare se publica, no se responde).
+
 ## Estudio creativo → fábrica de contenido (06/12/2026) · `dashboard/creativo.*` + `functions/creativo-*.js`
 - ✓ Bolivia y Paraguay (mismo módulo). Pantalla publicada: formulario rápido para ATC + «Opciones avanzadas», pestaña **Calendario** (Pendiente → Corregir → Aprobado → Publicado), acceso para `jefe_atc`.
 - ✓ Código listo y probado acá: plantilla fija de marca (`creativo-plantilla.js`, logo en `functions/marca/`), editor automático de clips reales, correcciones parciales, aprobación solo de Dirección, cola de publicación.
 - **Falta publicar las funciones** `creativo` (nueva versión), `creativoProduccion`, `creativoFabrica` y `creativoPublicar`, y `firestore.rules` (necesita el código de Google). Hasta entonces el Calendario avisa que la fábrica no está instalada.
 - Al publicar: revisar que la cuenta de servicio de las funciones pueda crear subidas en el bucket (`createResumableUpload`) y hacer una pieza de prueba real en cada país (foto IA, foto real, 2 clips).
-- **Publicación automática** (decisión de Dirección): conectar un publicador y cargar su dirección en `CREATIVO_PUBLICADOR_URL` (+ `CREATIVO_PUBLICADOR_CLAVE`). Opciones: n8n/Make o Ayrshare/Late (pagos, por mes), o la API de Meta directa (gratis, pero hay que pedirle a Meta los permisos `instagram_content_publish` y `pages_manage_posts`; hoy los tokens de «Redes» no los tienen). TikTok y YouTube necesitan su propia app aprobada o el agregador. Estados de WhatsApp: siempre a mano.
+- **Publicación automática**: ya no va por variable del servidor; se conecta por país desde Redes → Configuración (ver abajo).
 - Subtítulos: hoy salen del guion (texto por bloque). Si se quiere subtitular lo que la persona dice en el clip, falta sumar transcripción (Speech-to-Text).
 - Costos por pieza (Google/Anthropic): gráfica ≈ 1 llamada de texto + 1 imagen; video con clips reales ≈ texto + voz + música; sin clips suma 3 a 5 imágenes.
 
