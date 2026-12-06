@@ -1,0 +1,70 @@
+{
+  "fecha": "2026-12-06T04:33:56.963Z",
+  "version": "2.0.72",
+  "rama": "prueba-apk",
+  "commit": "c8ed032",
+  "mensaje": "Vista previa: el resumen usa el último cambio real (no el merge)",
+  "cambios": [
+    {
+      "fecha": "2026-12-06T04:31:59+00:00",
+      "texto": "Vista previa: el resumen usa el último cambio real (no el merge)"
+    },
+    {
+      "fecha": "2026-12-06T04:31:01+00:00",
+      "texto": "Vista previa web de la app para el centro de mando"
+    },
+    {
+      "fecha": "2026-12-06T03:55:34+00:00",
+      "texto": "Entrenamiento personalizado: Mi entrenador (alumno) y Panel de entrenador"
+    },
+    {
+      "fecha": "2026-11-29T00:06:24+00:00",
+      "texto": "Precios de Fidelidad y Black con primera cuota, como se pidió"
+    },
+    {
+      "fecha": "2026-11-28T23:57:41+00:00",
+      "texto": "CI Android: modo 'solo APK de prueba' al lanzarlo a mano (no publica en Play)"
+    },
+    {
+      "fecha": "2026-11-28T00:24:24-04:00",
+      "texto": "Tienda: primera cuota promocional y aceptación del débito automático"
+    },
+    {
+      "fecha": "2026-11-25T17:57:10+00:00",
+      "texto": "Buzón de sugerencias para clientes, dirigido a Recursos Humanos"
+    },
+    {
+      "fecha": "2026-11-24T05:04:35+00:00",
+      "texto": "Docs ruleta: giro semanal, Tu sorpresa y puntos"
+    },
+    {
+      "fecha": "2026-11-24T05:03:50+00:00",
+      "texto": "Ruleta conectada a 'Tu sorpresa' y a los puntos"
+    },
+    {
+      "fecha": "2026-11-20T04:20:52+00:00",
+      "texto": "Ruleta en el rediseño (diseno) y versión 2.0.72"
+    },
+    {
+      "fecha": "2026-11-20T04:20:20+00:00",
+      "texto": "Docs ruleta: implementación en servidor/ERP y pasos de despliegue"
+    },
+    {
+      "fecha": "2026-11-20T04:20:20+00:00",
+      "texto": "Ruleta: giros por meses de paquete, tipos de premio y Mis premios"
+    },
+    {
+      "fecha": "2026-11-20T04:20:20+00:00",
+      "texto": "Agregar ruleta de premios sorpresa para usuarios con paquete activo"
+    },
+    {
+      "fecha": "2026-11-13T23:29:00-04:00",
+      "texto": "c<mbios"
+    },
+    {
+      "fecha": "2026-11-07T03:00:16-04:00",
+      "texto": "fix: usar @react-native-community/geolocation en SGeolocation2"
+    }
+  ],
+  "resumen": "2.0.72 · prueba-apk · c8ed032"
+}
