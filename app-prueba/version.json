@@ -1,10 +1,14 @@
 {
-  "fecha": "2026-12-06T04:33:56.963Z",
+  "fecha": "2026-12-06T05:06:05.181Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "c8ed032",
-  "mensaje": "Vista previa: el resumen usa el último cambio real (no el merge)",
+  "commit": "5e2cdd4",
+  "mensaje": "Vista previa: secreto VISTA_PREVIA_TOKEN cargado, publicación automática",
   "cambios": [
+    {
+      "fecha": "2026-12-06T04:54:11+00:00",
+      "texto": "Vista previa: secreto VISTA_PREVIA_TOKEN cargado, publicación automática"
+    },
     {
       "fecha": "2026-12-06T04:31:59+00:00",
       "texto": "Vista previa: el resumen usa el último cambio real (no el merge)"
@@ -60,11 +64,7 @@
     {
       "fecha": "2026-11-13T23:29:00-04:00",
       "texto": "c<mbios"
-    },
-    {
-      "fecha": "2026-11-07T03:00:16-04:00",
-      "texto": "fix: usar @react-native-community/geolocation en SGeolocation2"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · c8ed032"
+  "resumen": "2.0.72 · prueba-apk · 5e2cdd4"
 }
