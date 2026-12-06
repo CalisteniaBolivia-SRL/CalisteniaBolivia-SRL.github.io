@@ -51,6 +51,7 @@ a.sala-kpi:hover { background: var(--s-panel); }
 .sala-kpi .baja { color: var(--sala-baja); }
 .sala-kpi.is-rojo b { color: var(--sala-rojo); }
 .sala-kpis__nota { margin: 0; font-size: 13px; color: var(--s-plata-3); }
+.sala-grilla.is-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 760px) { .sala-grilla { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sala-kpi { padding: 14px; } }
 
 /* ---------- Pendientes de hoy: filas finas, el rojo solo en lo urgente ---------- */

@@ -8,7 +8,7 @@
 <link rel="icon" href="../images/132458707.png">
 <link rel="stylesheet" href="tablero-base.css?v=1">
 <link rel="stylesheet" href="operaciones.css?v=7">
-<script src="holding-logica.js?v=5"></script>
+<script src="holding-logica.js?v=6"></script>
 <script>
 /* Solo Dirección General, siempre con su usuario del ERP. */
 (function () {
@@ -60,7 +60,7 @@
   @media (max-width: 640px) { .op-fila { grid-template-columns: 1fr; } }
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
-<link rel="stylesheet" href="sala.css?v=2">
+<link rel="stylesheet" href="sala.css?v=3">
 </head>
 <body>
 <div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#holding">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>
@@ -76,7 +76,7 @@
   <div id="ho-vista"></div>
 </main>
 <script src="holding.js?v=6"></script>
-<script src="sala.js?v=3"></script>
+<script src="sala.js?v=4"></script>
 <script>
 (function () {
     var qn = document.getElementById("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
