@@ -1081,6 +1081,30 @@ service cloud.firestore {
       allow update, delete: if centralPY();
     }
 
+    // ---------- Pantallas: cartelería digital de las sucursales (Bolivia) ----------
+    // La tele no tiene sesión: con su código lee SU documento, su lista y sus imágenes (get, nunca list) y solo puede
+    // avisar que sigue encendida («visto» e «info»). Todo lo demás lo manejan Marketing y Dirección.
+    function veTv() { return permiso('direccion') || permiso('marketing'); }
+    match /tv_pantalla/{codigo} {
+      allow get: if true;
+      allow list, delete: if veTv();
+      allow create: if veTv() && codigo.matches('^[A-Z0-9]{3,12}$') && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 60 && texto('sucursal', 60);
+      allow update: if (veTv() && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 60)
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visto', 'info']) && request.resource.data.visto == request.time && texto('info', 40));
+    }
+    match /tv_lista/{id} {
+      allow get: if true;
+      allow list, delete: if veTv();
+      allow create, update: if veTv() && soloCampos(['nombre', 'items', 'actualizado', 'actualizado_por'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 60 && request.resource.data.items is list && request.resource.data.items.size() <= 40;
+    }
+    match /tv_medio/{id} {
+      allow get: if true;
+      allow delete: if veTv();
+      allow create: if veTv() && soloCampos(['datos', 'fecha', 'por']) && request.resource.data.datos is string && request.resource.data.datos.size() <= 950000
+        && request.resource.data.datos[0:23] == 'data:image/jpeg;base64,';
+    }
+
     // ---------- Reclutamiento: banco de currículums de Recursos Humanos (Bolivia) ----------
     // Solo RRHH y Dirección (permisos de /centro_mando). El archivo del currículum va partido en cv/{n} (texto base64).
     function veRecl() { return permiso('direccion') || permiso('rrhh'); }
@@ -1145,6 +1169,30 @@ service cloud.firestore {
           && request.resource.data.texto is string && request.resource.data.texto.size() <= 2000 && texto('autor_nombre', 120);
         allow update, delete: if false;
       }
+    }
+
+    // ---------- Pantallas: cartelería digital de las sucursales (Paraguay) ----------
+    // La tele no tiene sesión: con su código lee SU documento, su lista y sus imágenes (get, nunca list) y solo puede
+    // avisar que sigue encendida («visto» e «info»). Todo lo demás lo manejan Marketing y Dirección.
+    function veTvPY() { return permisoPY('direccion') || permisoPY('marketing'); }
+    match /py_tv_pantalla/{codigo} {
+      allow get: if true;
+      allow list, delete: if veTvPY();
+      allow create: if veTvPY() && codigo.matches('^[A-Z0-9]{3,12}$') && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 60 && texto('sucursal', 60);
+      allow update: if (veTvPY() && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 60)
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visto', 'info']) && request.resource.data.visto == request.time && texto('info', 40));
+    }
+    match /py_tv_lista/{id} {
+      allow get: if true;
+      allow list, delete: if veTvPY();
+      allow create, update: if veTvPY() && soloCampos(['nombre', 'items', 'actualizado', 'actualizado_por'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 60 && request.resource.data.items is list && request.resource.data.items.size() <= 40;
+    }
+    match /py_tv_medio/{id} {
+      allow get: if true;
+      allow delete: if veTvPY();
+      allow create: if veTvPY() && soloCampos(['datos', 'fecha', 'por']) && request.resource.data.datos is string && request.resource.data.datos.size() <= 950000
+        && request.resource.data.datos[0:23] == 'data:image/jpeg;base64,';
     }
 
     // ---------- Reclutamiento: banco de currículums de Recursos Humanos (Paraguay) ----------

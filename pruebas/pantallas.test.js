@@ -1,0 +1,51 @@
+const test = require("node:test"); const assert = require("node:assert");
+const P = require("../dashboard/pantallas-logica.js");
+
+const img = { id: "a", tipo: "imagen", medio: "m1", seg: 10 };
+const aviso = { id: "b", tipo: "texto", titulo: "Hoy cerramos 20:00" };
+const manana = { id: "c", tipo: "texto", titulo: "Buen día", desde: "06:00", hasta: "12:00" };
+const noche = { id: "d", tipo: "texto", titulo: "Turno noche", desde: "22:00", hasta: "02:00" };
+const lunes = { id: "e", tipo: "texto", titulo: "Solo lunes", dias: [1] };
+const a = (h, m, dia) => new Date(2026, 11, 7 + (dia || 0), h, m);   // 07/12/2026 es lunes
+
+test("código: se limpia para escribirlo con el control remoto y se valida", () => {
+  assert.equal(P.normCodigo(" scz-1 "), "SCZ1");
+  assert.ok(P.codigoValido("SCZ1")); assert.ok(!P.codigoValido("A1")); assert.ok(!P.codigoValido("scz1"));
+});
+test("contenido: cada tipo pide lo suyo y los enlaces tienen que ser https", () => {
+  assert.equal(P.itemValido(img), ""); assert.equal(P.itemValido(aviso), "");
+  assert.ok(P.itemValido({ tipo: "imagen" })); assert.ok(P.itemValido({ tipo: "video", url: "http://x.com/a.mp4" }));
+  assert.equal(P.itemValido({ tipo: "video", url: "https://x.com/a.mp4" }), "");
+  assert.ok(P.itemValido({ tipo: "texto", titulo: " " })); assert.ok(P.itemValido({ tipo: "otro" })); assert.ok(P.itemValido(null));
+  assert.ok(!P.urlValida("javascript:alert(1)")); assert.ok(!P.urlValida('https://x.com/"onload'));
+});
+test("horario: franja del día, franja que cruza la medianoche y días de la semana", () => {
+  assert.ok(P.tocaAhora(aviso, a(3, 0)));
+  assert.ok(P.tocaAhora(manana, a(6, 0))); assert.ok(!P.tocaAhora(manana, a(12, 0))); assert.ok(!P.tocaAhora(manana, a(5, 59)));
+  assert.ok(P.tocaAhora(noche, a(23, 30))); assert.ok(P.tocaAhora(noche, a(1, 0))); assert.ok(!P.tocaAhora(noche, a(2, 0))); assert.ok(!P.tocaAhora(noche, a(15, 0)));
+  assert.ok(P.tocaAhora(lunes, a(10, 0))); assert.ok(!P.tocaAhora(lunes, a(10, 0, 1)));
+});
+test("programa: lo mandado «ahora» tapa la lista hasta que vence; pausada no pasa nada; se saltea lo inválido y lo fuera de horario", () => {
+  const lista = { items: [img, manana, { tipo: "video" }, aviso] };
+  assert.deepEqual(P.programa({}, lista, 1000, a(15, 0)).items.map((x) => x.id), ["a", "b"]);
+  assert.deepEqual(P.programa({}, lista, 1000, a(8, 0)).items.map((x) => x.id), ["a", "c", "b"]);
+  const urg = P.programa({ ahora: { item: aviso, hasta: 5000 } }, lista, 1000, a(8, 0));
+  assert.ok(urg.urgente); assert.deepEqual(urg.items.map((x) => x.id), ["b"]);
+  assert.ok(!P.programa({ ahora: { item: aviso, hasta: 5000 } }, lista, 6000, a(8, 0)).urgente);
+  assert.deepEqual(P.programa({ pausada: true }, lista, 1000, a(8, 0)).items, []);
+  assert.ok(P.programa({ pausada: true, ahora: { item: aviso, hasta: 5000 } }, lista, 1000, a(8, 0)).urgente);
+  assert.deepEqual(P.programa({}, null, 1000).items, []);
+});
+test("en línea: avisó hace menos de 3 minutos; si no, dice hace cuánto está apagada", () => {
+  const t = 10 * 3600000;
+  assert.ok(P.enLinea(t - 60000, t)); assert.ok(!P.enLinea(t - 4 * 60000, t)); assert.ok(!P.enLinea(0, t));
+  assert.equal(P.haceCuanto(0, t), "Nunca se conectó"); assert.equal(P.haceCuanto(t - 60000, t), "En línea");
+  assert.equal(P.haceCuanto(t - 20 * 60000, t), "Apagada hace 20 min"); assert.equal(P.haceCuanto(t - 5 * 3600000, t), "Apagada hace 5 h");
+});
+test("segundos por contenido, vuelta de la lista y firma que solo cambia si cambia el programa", () => {
+  assert.equal(P.segundos(""), 12); assert.equal(P.segundos(2), 12); assert.equal(P.segundos(30), 30); assert.equal(P.segundos(99999), 600);
+  assert.equal(P.siguiente(2, 3), 0); assert.equal(P.siguiente(0, 3), 1); assert.equal(P.siguiente(0, 0), 0);
+  const p1 = P.programa({}, { items: [img, aviso] }, 1000), p2 = P.programa({ nombre: "otra cosa" }, { items: [img, aviso] }, 99000);
+  assert.equal(P.firma(p1), P.firma(p2));
+  assert.notEqual(P.firma(p1), P.firma(P.programa({}, { items: [aviso, img] }, 1000)));
+});
