@@ -85,8 +85,28 @@
             if (a[0] && a[0].desc != null && Number(a[0].desc) >= 0) M.pct.desc = Number(a[0].desc);
             if (a[1] && a[1].pct != null && Number(a[1].pct) >= 0) M.pct.com = Number(a[1].pct);
             M.pct.propios = a[1] && a[1].pct_paquete ? Object.keys(a[1].pct_paquete).length : 0;
+            M.pct.cfg = a[1] || null; M.pct.paquetes = ((a[0] && a[0].paquetes) || []).filter(function (x) { return x && x.nombre && Number(x.precio) > 0; });
             DESC = M.pct.desc; M.pct.listo = true;
         });
+    }
+    /* Lo que paga el cliente con el descuento (igual que en la página donde se anota: en Paraguay se redondea a miles). */
+    function conDescuento(precio, d) { var n = Math.floor(Number(precio) * (100 - (Number(d) || 0)) / 100); return PY ? Math.floor(n / 1000) * 1000 : n; }
+    /* Paquetes habilitados para referidos: precio de lista, cuánto se descuenta, cuánto paga el cliente y cuánto gana quien lo refirió. */
+    function tablaHabilitados() {
+        var p = M.pct, L = window.REF_LOGICA, lista = (p.paquetes || []).slice().sort(function (a, b) { return Number(a.precio) - Number(b.precio); });
+        var caja = el("div", { class: "rv-pct-paq" }, [el("h3", { text: "Paquetes habilitados y cómo queda cada uno" })]);
+        if (!lista.length) { caja.appendChild(el("p", { class: "op-msg is-warn", text: "Todavía no hay paquetes habilitados para referidos. Se marcan en la pestaña «Cobro»." })); return caja; }
+        var cfg = Object.assign({}, p.cfg || {}, { pct: p.com });
+        caja.appendChild(el("div", { class: "op-scroll" }, [el("table", { class: "op-tabla" }, [
+            el("thead", {}, [el("tr", {}, ["Paquete", "Precio de lista", "Descuento", "Paga el cliente", "Gana quien refiere"].map(function (t, i) { return el("th", { text: t, class: i ? "is-num" : "" }); }))]),
+            el("tbody", {}, lista.map(function (x) {
+                var fin = conDescuento(x.precio, p.desc), pc = L && L.pctPara ? L.pctPara(cfg, x.nombre) : p.com, gana = L && L.calcularComision ? L.calcularComision(fin, pc) : fin * pc / 100;
+                return el("tr", {}, [el("td", { text: x.nombre }), el("td", { class: "is-num", text: plata(Number(x.precio)) }), el("td", { class: "is-num", text: "− " + plata(Number(x.precio) - fin) }),
+                    el("td", { class: "is-num" }, [el("b", { text: plata(fin) })]), el("td", { class: "is-num", text: plata(gana) + (pc !== p.com ? " (" + String(pc).replace(".", ",") + " %)" : "") })]);
+            }))
+        ])]));
+        caja.appendChild(el("p", { class: "op-muted", text: "Qué paquetes se ofrecen se elige en la pestaña «Cobro». Lo que gana quien refiere se calcula sobre lo que el cliente paga." }));
+        return caja;
     }
     function validarPct(v) { var n = Number(String(v).replace(",", ".")); return String(v).trim() !== "" && n >= 0 && n <= 50 ? Math.round(n * 10) / 10 : null; }
     function panelPct() {
@@ -97,6 +117,7 @@
             dato("Comisión para quien lo refirió", p.com, "Sobre lo que el cliente paga" + (p.propios ? " · " + p.propios + (p.propios === 1 ? " paquete tiene" : " paquetes tienen") + " porcentaje propio" : ""))]);
         box.appendChild(el("h2", { text: "Porcentajes de referidos · " + (PY ? "Paraguay" : "Bolivia") }));
         box.appendChild(datos);
+        box.appendChild(tablaHabilitados());
         if (!M.puedeConfirmar) return box;
         var iD = el("input", { type: "number", min: "0", max: "50", step: "0.5", inputmode: "decimal", value: String(p.desc) });
         var iC = el("input", { type: "number", min: "0", max: "50", step: "0.5", inputmode: "decimal", value: String(p.com) });
@@ -363,7 +384,7 @@
             var lista = paquetes.filter(function (p) { return p && p.nombre && Number(p.precio) > 0 && elegidos[p.nombre]; }).slice(0, 150).map(function (p) { return { nombre: String(p.nombre).slice(0, 120), precio: Number(p.precio) }; });
             estado.textContent = "Guardando…";
             return col("ref_publico").doc("oferta").set({ desc: d, paquetes: lista, pago_texto: "", pago_qr: "", fecha_on: ahoraISO(), editado_por: M.uid })
-                .then(function () { estado.textContent = lista.length ? "Guardado: los clientes y los referidores ven solo estos " + lista.length + " paquetes." : "Guardado: ningún paquete elegido, los clientes no ven paquetes."; return true; }, function (er) { estado.textContent = errTxt(er); return false; });
+                .then(function () { M.pct.paquetes = lista; estado.textContent = lista.length ? "Guardado: los clientes y los referidores ven solo estos " + lista.length + " paquetes." : "Guardado: ningún paquete elegido, los clientes no ven paquetes."; return true; }, function (er) { estado.textContent = errTxt(er); return false; });
         }
         var tGuardar = null;
         function guardarSolo() { clearTimeout(tGuardar); estado.textContent = "Guardando…"; tGuardar = setTimeout(guardar, 700); }
