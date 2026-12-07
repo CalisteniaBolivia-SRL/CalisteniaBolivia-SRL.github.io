@@ -82,7 +82,7 @@
             el("div", { class: "op-kpi" + (M.pantallas.length - on ? " is-warn" : "") }, [el("span", { text: "Apagadas o sin conexión" }), el("b", { text: String(M.pantallas.length - on) })]),
             el("div", { class: "op-kpi" }, [el("span", { text: "Con aviso ahora" }), el("b", { text: String(urg) })])
         ]));
-        if (!M.pantallas.length) wrap.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay pantallas. Agregá la primera acá abajo y después abrí su enlace en la tele (pestaña «Cómo instalar»)." }));
+        if (!M.pantallas.length) wrap.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay pantallas. Agregá la primera acá abajo y después instalá la app en la tele (pestaña «Cómo instalar»)." }));
         else wrap.appendChild(el("div", { class: "tv-lista" }, M.pantallas.map(tarjetaPantalla)));
         wrap.appendChild(formPantalla());
         return wrap;
@@ -294,19 +294,35 @@
     /* ---------- cómo instalar en la tele ---------- */
     function vistaInstalar() {
         var base = location.origin + location.pathname.replace(/[^/]*$/, "") + "pantalla.html";
+        var corta = location.host + "/tv";
+        var apk = location.origin + location.pathname.replace(/[^/]*$/, "") + "app/pantalla-calistenia.apk";
         var paso = function (t, x) { return el("li", {}, [el("b", { text: t }), " ", x]); };
-        return el("section", { class: "op-card tv-instalar" }, [
-            el("h2", { text: "Cómo instalar una pantalla" }),
-            el("p", { class: "op-muted", text: "No hace falta ninguna app especial: la tele solo tiene que abrir una dirección y quedarse ahí. Sirve en Android TV, Google TV, un TV Box, un Fire Stick o una computadora conectada a la tele." }),
-            el("ol", {}, [
-                paso("1. Agregá la pantalla", "en la pestaña «Pantallas» con un código corto (ej.: " + (PY ? "ASU1" : "SCZ1") + ")."),
-                paso("2. En la tele, abrí esta dirección:", el("code", { text: base })),
-                paso("3. Escribí el código", "con el control remoto y elegí el país. Se escribe una sola vez: la tele lo recuerda aunque se apague."),
-                paso("4. Dejala fija.", "Para que arranque sola al prender y nadie la cierre, instalá en la tele un navegador en modo kiosko (por ejemplo «Fully Kiosk Browser») y ponele esa dirección como página de inicio. Si más adelante se hace una app propia, solo tiene que abrir la misma dirección."),
-                paso("5. Listo.", "Desde acá le asignás una lista y ves si está encendida. Todo cambio aparece en la tele en segundos.")
+        return el("div", {}, [
+            el("section", { class: "op-card tv-instalar" }, [
+                el("h2", { text: "Instalar la app en la tele (una sola vez)" }),
+                el("p", { class: "op-muted", text: "Con la app «Pantalla Calistenia» la tele prende y va directo a la pantalla: nadie en la sucursal tiene que abrir nada. Sirve en Android TV, Google TV, TV Box y Fire Stick. Es la misma app para Bolivia y Paraguay." }),
+                el("ol", {}, [
+                    paso("1. Agregá la pantalla", "en la pestaña «Pantallas» con un código corto (ej.: " + (PY ? "ASU1" : "SCZ1") + ")."),
+                    paso("2. En la tele, instalá «Downloader»", "desde la tienda de apps de la tele (es gratis). Abrilo y escribí esta dirección:"),
+                    el("li", { class: "tv-dir" }, [el("code", { text: corta })]),
+                    paso("3. Tocá «Descargar la app» y después «Instalar».", "Si la tele pide permiso para instalar apps de Downloader, aceptalo."),
+                    paso("4. Abrí «Pantalla Calistenia»,", "escribí el código con el control remoto y elegí el país. Se escribe una sola vez: la tele lo recuerda aunque se apague."),
+                    paso("5. Si la tele pregunta por «Mostrar sobre otras apps»,", "activalo para Pantalla Calistenia y volvé atrás. Con eso se abre sola al prender. En un TV Box, si pregunta qué usar como inicio, elegí Pantalla Calistenia y «Siempre»."),
+                    paso("6. Probala:", "apagá y prendé la tele. Tiene que volver sola a la pantalla en menos de un minuto. Desde acá le asignás una lista y ves si está encendida.")
+                ]),
+                el("div", { class: "op-acc" }, [
+                    el("button", { type: "button", class: "op-btn is-fuerte", text: "Copiar la dirección corta", onclick: function () { copiar(corta, "Dirección copiada."); } }),
+                    el("a", { class: "op-btn", href: apk, download: "pantalla-calistenia.apk", text: "Bajar la app a un pendrive" })
+                ]),
+                el("p", { class: "op-muted", text: "Otra forma, sin Downloader: bajá la app a un pendrive, enchufalo a la tele y abrila con el explorador de archivos. Dejá apagados el protector de pantalla y el apagado automático de la tele (Ajustes → Pantalla o Energía)." }),
+                el("p", { class: "op-muted", text: "Si la sucursal se queda sin internet, la tele sigue pasando lo último que cargó y vuelve sola cuando hay conexión. «Atrás» no cierra la app; para salir se usa el botón de inicio del control." })
             ]),
-            el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Copiar la dirección", onclick: function () { copiar(base, "Dirección copiada."); } })]),
-            el("p", { class: "op-muted", text: "Si la sucursal se queda sin internet, la tele sigue pasando lo último que cargó y se pone al día sola cuando vuelve." })
+            el("section", { class: "op-card tv-instalar" }, [
+                el("h2", { text: "Sin la app (computadora o tele que no es Android)" }),
+                el("p", { class: "op-muted", text: "Abrí esta dirección en el navegador, escribí el código y dejalo en pantalla completa. Funciona igual, pero no arranca sola al prender." }),
+                el("p", {}, [el("code", { text: base })]),
+                el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Copiar la dirección", onclick: function () { copiar(base, "Dirección copiada."); } })])
+            ])
         ]);
     }
 
