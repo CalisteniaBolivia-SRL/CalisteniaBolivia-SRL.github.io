@@ -729,7 +729,13 @@ service cloud.firestore {
     // ---------- Códigos de referido · Bolivia (colecciones ref_*) ----------
     // Cualquier usuario del ERP (token.ref) ve solo lo suyo; Dirección y Administración configuran, sincronizan con el ERP
     // y liquidan. El cliente se anota sin sesión desde el link/QR: solo puede CREAR su inscripción (no leer nada).
-    match /ref_config/{d} { allow read: if refSesion(); allow write: if refAdmin(); }
+    match /ref_config/{d} { allow read: if refSesion(); allow write: if refAdmin();
+      // La Jefa de ATC cambia solo el porcentaje general de comisión (Referidos nuevos → Porcentajes), de 0 a 50.
+      allow create: if central() && d == 'global' && soloCampos(['pct', 'fecha_edicion', 'editado_por'])
+        && request.resource.data.pct is number && request.resource.data.pct >= 0 && request.resource.data.pct <= 50 && request.resource.data.editado_por == yo();
+      allow update: if central() && d == 'global' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pct', 'fecha_edicion', 'editado_por'])
+        && request.resource.data.pct is number && request.resource.data.pct >= 0 && request.resource.data.pct <= 50 && request.resource.data.editado_por == yo();
+    }
     match /ref_codigo_idx/{codigo} {
       allow read: if true;   // la página pública muestra a quién pertenece el código (solo el primer nombre)
       allow create: if refSesion() && request.resource.data.key_usuario == yo() && codigo.matches('^[A-Z0-9]{3,14}$')
@@ -786,7 +792,13 @@ service cloud.firestore {
     // ---------- Códigos de referido · Paraguay (colecciones py_ref_*) ----------
     // Cualquier usuario del ERP (token.ref) ve solo lo suyo; Dirección y Administración configuran, sincronizan con el ERP
     // y liquidan. El cliente se anota sin sesión desde el link/QR: solo puede CREAR su inscripción (no leer nada).
-    match /py_ref_config/{d} { allow read: if refSesion(); allow write: if refAdminPY(); }
+    match /py_ref_config/{d} { allow read: if refSesion(); allow write: if refAdminPY();
+      // La Jefa de ATC cambia solo el porcentaje general de comisión (Referidos nuevos → Porcentajes), de 0 a 50.
+      allow create: if centralPY() && d == 'global' && soloCampos(['pct', 'fecha_edicion', 'editado_por'])
+        && request.resource.data.pct is number && request.resource.data.pct >= 0 && request.resource.data.pct <= 50 && request.resource.data.editado_por == yo();
+      allow update: if centralPY() && d == 'global' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pct', 'fecha_edicion', 'editado_por'])
+        && request.resource.data.pct is number && request.resource.data.pct >= 0 && request.resource.data.pct <= 50 && request.resource.data.editado_por == yo();
+    }
     match /py_ref_codigo_idx/{codigo} {
       allow read: if true;   // la página pública muestra a quién pertenece el código (solo el primer nombre)
       allow create: if refSesion() && request.resource.data.key_usuario == yo() && codigo.matches('^[A-Z0-9]{3,14}$')
