@@ -4,12 +4,12 @@ Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca va
 
 ## Pantallas: cartelería digital de las sucursales (07/12/2026) · `dashboard/pantallas*.{html,js}` + `dashboard/pantalla.{html,js}`
 - ✓ Bolivia y Paraguay (mismo módulo; `tv_pantalla`, `tv_lista`, `tv_medio` / con `py_`). Marketing y Dirección registran cada tele con un código, arman listas (imagen, video por enlace, aviso con texto, página web; segundos y horario por contenido), asignan lista por pantalla, ven cuáles están en línea, pausan, recargan y «mandan ahora» a una o a todas. La tele abre `pantalla.html`, escribe su código una vez y escucha los cambios en vivo.
-- Falta: publicar las reglas de Firestore (bloques «Pantallas»); probar en una tele real; elegir el navegador kiosko (o la APK propia de Servisofts, que solo tiene que abrir `pantalla.html`) y, si se quiere control del aparato, un MDM.
+- ✓ Reglas de Firestore publicadas el 07/12/2026 y probadas con el simulador. Falta: probar en una tele real; elegir el navegador kiosko (o la APK propia de Servisofts, que solo tiene que abrir `pantalla.html`) y, si se quiere control del aparato, un MDM.
 - Para después: datos en vivo en la tele (asistencia del día, ranking de sucursales, cumpleañeros, reto del mes): necesita una función del servidor que publique un resumen sin datos privados, porque la tele no tiene usuario del ERP. Subir videos desde el panel (hoy van por enlace .mp4). Elegir piezas del Calendario de Redes con un clic.
 
 ## Referidos nuevos: porcentajes a la vista y editables por la Jefa de ATC (07/12/2026) · `dashboard/referidos-ventas.js`
 - ✓ Bolivia y Paraguay. Arriba del módulo se ven el descuento al cliente (`ref_publico/oferta.desc`) y la comisión a quien refiere (`ref_config/global.pct`); Jefa de ATC, Administración y Dirección los cambian ahí. El campo de descuento salió de la pestaña Cobro (quedó un solo lugar).
-- Falta: publicar las reglas de Firestore para que la Jefa de ATC pueda guardar la comisión (hoy solo Administración y Dirección; el descuento ya lo puede guardar).
+- ✓ Reglas de Firestore publicadas el 07/12/2026: la Jefa de ATC ya guarda también la comisión (solo el porcentaje general, de 0 a 50).
 
 ## Reclutamiento: banco de currículums de RRHH (06/12/2026) · `dashboard/reclutamiento*.{html,js}`
 - ✓ Bolivia y Paraguay (mismo módulo; `rh_candidato` / `py_rh_candidato`). RRHH y Dirección cargan perfiles con el archivo del currículum (PDF, Word o foto, hasta 5 MB, guardado en partes en `cv/{n}`), buscan por palabra y filtran por cargo, estado, ciudad, colegio, universidad, experiencia, estudios, disponibilidad y calificación; estado del proceso, calificación y notas por perfil.
