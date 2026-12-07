@@ -32,8 +32,8 @@
     function enFabrica(p) { return p.estado === "generando" || p.estado === "corregir"; }
 
     function crear(o) {
-        var M = { datos: null, error: "", abierta: null, modo: "semana", ancla: dia0(Date.now()), fRed: "", fEstado: "", reloj: null, cont: null, oyentes: [] };
-        try { if (window.matchMedia && window.matchMedia("(max-width: 760px)").matches) M.modo = "lista"; } catch (e) {}
+        var M = { datos: null, error: "", abierta: null, modo: "mes", ancla: dia0(Date.now()), fRed: "", fEstado: "", reloj: null, cont: null, oyentes: [] };
+        /* Pedido de Dirección: el calendario abre siempre en el mes (también en el teléfono). Semana y Lista quedan a un toque. */
         var avisar = o.avisar || function () {};
         function api(cuerpo) {
             if (!URL_FN) return Promise.reject(new Error("Falta configurar Firebase."));
@@ -108,7 +108,7 @@
             var mover = function (s) { var d = new Date(M.ancla); if (M.modo === "mes") d.setMonth(d.getMonth() + s, 1); else d.setDate(d.getDate() + 7 * s); M.ancla = d.getTime(); vista(cont); };
             var modo = function (m, t) { return el("button", { type: "button", class: "lg-tab" + (M.modo === m ? " is-on" : ""), text: t, onclick: function () { M.modo = m; vista(cont); } }); };
             cont.appendChild(el("div", { class: "cp-barra" }, [
-                el("div", { class: "cp-grupo" }, [modo("semana", "Semana"), modo("mes", "Mes"), modo("lista", "Lista")]),
+                el("div", { class: "cp-grupo" }, [modo("mes", "Mes"), modo("semana", "Semana"), modo("lista", "Lista")]),
                 M.modo !== "lista" ? el("div", { class: "cp-grupo" }, [el("button", { type: "button", class: "lg-btn", text: "←", "aria-label": "Anterior", onclick: function () { mover(-1); } }), el("b", { class: "cp-tit", text: tit }),
                     el("button", { type: "button", class: "lg-btn", text: "→", "aria-label": "Siguiente", onclick: function () { mover(1); } }), el("button", { type: "button", class: "lg-btn", text: "Hoy", onclick: function () { M.ancla = dia0(Date.now()); vista(cont); } })]) : null,
                 el("div", { class: "cp-grupo" }, [
