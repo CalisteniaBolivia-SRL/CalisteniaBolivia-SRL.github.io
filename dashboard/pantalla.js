@@ -1,0 +1,131 @@
+/* =====================================================================================================
+   Pantalla · lo que corre en la tele de cada sucursal (Bolivia y Paraguay). Sin usuario: se abre una vez
+   pantalla.html, se escribe el código de la pantalla y queda guardado en el aparato.
+   - Escucha en vivo su documento (tv_pantalla/<código>) y su lista (tv_lista/<id>): lo que Marketing cambia en el
+     centro de mando aparece en segundos, sin tocar la tele.
+   - Pasa la lista en bucle (imagen, video, aviso con texto, página web). Lo mandado «ahora» tapa la lista hasta que vence.
+   - Avisa cada minuto que está encendida (campo «visto») para que el panel muestre cuáles están en línea.
+   La misma dirección sirve para una app propia (APK) o un navegador en modo kiosko: la app solo tiene que abrirla.
+   ===================================================================================================== */
+(function () {
+    "use strict";
+    var L = window.PantallasLogica, K = "cm_tv";
+    var $ = function (id) { return document.getElementById(id); };
+    var q = new URLSearchParams(location.search);
+    var guardado = null; try { guardado = JSON.parse(localStorage.getItem(K) || "null"); } catch (e) {}
+    var pais = q.get("pais") || (guardado && guardado.pais) || window.CM_PAIS || "bolivia";
+    if (pais !== "paraguay") pais = "bolivia";
+    var codigo = L.normCodigo(q.get("c") || (guardado && guardado.codigo) || "");
+    var E = { pantalla: null, lista: null, listaId: null, bajaLista: null, firma: "", items: [], i: -1, reloj: null, medios: {}, capa: null, urgente: false };
+
+    function db() { return firebase.firestore(); }
+    function col(n) { return db().collection((pais === "paraguay" ? "py_" : "") + n); }
+    function el(tag, clase, texto) { var e = document.createElement(tag); if (clase) e.className = clase; if (texto != null) e.textContent = texto; return e; }
+
+    /* ---------- primera vez: pedir el código ---------- */
+    function pedirCodigo(error) {
+        $("tv-inicio").hidden = false; document.body.style.cursor = "auto";
+        $("tv-pais").value = pais; $("tv-codigo").value = codigo || ""; $("tv-error").textContent = error || "";
+        setTimeout(function () { $("tv-codigo").focus(); }, 50);
+    }
+    $("tv-form").addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var c = L.normCodigo($("tv-codigo").value), p = $("tv-pais").value;
+        if (!L.codigoValido(c)) { $("tv-error").textContent = "El código tiene de 3 a 12 letras o números."; return; }
+        $("tv-error").textContent = "Buscando la pantalla…";
+        pais = p;
+        col("tv_pantalla").doc(c).get().then(function (d) {
+            if (!d.exists) { $("tv-error").textContent = "No hay ninguna pantalla con el código " + c + " en " + (p === "paraguay" ? "Paraguay" : "Bolivia") + ". Revisalo en el centro de mando → Pantallas."; return; }
+            try { localStorage.setItem(K, JSON.stringify({ codigo: c, pais: p })); } catch (e) {}
+            location.replace("pantalla.html?pais=" + p + "&c=" + c);
+        }, function () { $("tv-error").textContent = "No se pudo conectar. Revisá el internet de la pantalla y probá de nuevo."; });
+    });
+
+    /* ---------- mostrar ---------- */
+    function espera(titulo, sub) {
+        var c = el("div", "tv-espera"); var img = el("img"); img.src = "../images/capital-corp-simbolo.png"; img.alt = ""; img.onerror = function () { img.remove(); };
+        c.appendChild(img); c.appendChild(el("b", "", titulo)); if (sub) c.appendChild(el("span", "", sub));
+        return c;
+    }
+    function poner(nodo) {
+        var tv = $("tv"), capa = el("div", "tv-capa"), vieja = E.capa;
+        capa.appendChild(nodo); tv.appendChild(capa);
+        requestAnimationFrame(function () { requestAnimationFrame(function () { capa.classList.add("is-on"); }); });
+        E.capa = capa;
+        if (vieja) { vieja.classList.remove("is-on"); setTimeout(function () { var v = vieja.querySelector("video"); if (v) { try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) {} } vieja.remove(); }, 700); }
+    }
+    function medio(id) {
+        if (E.medios[id]) return Promise.resolve(E.medios[id]);
+        return col("tv_medio").doc(id).get().then(function (d) { if (!d.exists) throw new Error("sin imagen"); var u = d.data().datos; var k = Object.keys(E.medios); if (k.length > 30) delete E.medios[k[0]]; E.medios[id] = u; return u; });
+    }
+    function avanzar() { clearTimeout(E.reloj); E.i = L.siguiente(E.i, E.items.length); mostrar(); }
+    function mostrar() {
+        clearTimeout(E.reloj);
+        if (!E.items.length) {
+            var p = E.pantalla || {};
+            poner(espera(p.nombre || "Calistenia Company", p.pausada ? "Pantalla en pausa" : "Sin contenido por ahora · pantalla " + codigo));
+            return;
+        }
+        if (E.i < 0 || E.i >= E.items.length) E.i = 0;
+        var it = E.items[E.i], seg = L.segundos(it.seg), solo = E.items.length === 1;
+        var luego = function (s) { if (!solo || it.tipo === "video") E.reloj = setTimeout(avanzar, s * 1000); };
+        var fallo = function () { if (solo) { poner(espera("No se pudo mostrar el contenido", "Pantalla " + codigo)); E.reloj = setTimeout(mostrar, 30000); } else E.reloj = setTimeout(avanzar, 1500); };
+        if (it.tipo === "texto") {
+            var t = el("div", "tv-texto" + (E.urgente ? " is-urgente" : ""));
+            t.appendChild(el("small", "", E.urgente ? "Aviso" : "Calistenia Company")); t.appendChild(el("h1", "", it.titulo)); if (it.texto) t.appendChild(el("p", "", it.texto));
+            poner(t); luego(seg);
+        } else if (it.tipo === "imagen") {
+            (it.medio ? medio(it.medio) : Promise.resolve(it.url)).then(function (src) {
+                var img = new Image(); img.alt = it.titulo || "";
+                img.onload = function () { poner(img); luego(seg); }; img.onerror = fallo; img.src = src;
+            }, fallo);
+        } else if (it.tipo === "video") {
+            var v = document.createElement("video"); v.muted = !it.sonido; v.autoplay = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.preload = "auto"; v.loop = solo;
+            var listo = false;
+            v.addEventListener("playing", function () { if (listo) return; listo = true; poner(v); if (!solo) E.reloj = setTimeout(avanzar, 15 * 60000); });   // tope por si el video no avisa que terminó
+            v.addEventListener("ended", avanzar); v.addEventListener("error", fallo);
+            v.src = it.url; var pr = v.play(); if (pr && pr.catch) pr.catch(function () { v.muted = true; v.play().catch(fallo); });
+            E.reloj = setTimeout(function () { if (!listo) fallo(); }, 20000);
+        } else if (it.tipo === "web") {
+            var f = document.createElement("iframe"); f.src = it.url; f.setAttribute("sandbox", "allow-scripts allow-same-origin"); f.setAttribute("referrerpolicy", "no-referrer");
+            poner(f); luego(Math.max(seg, 15));
+        } else fallo();
+    }
+    /* Vuelve a calcular qué toca. Si el programa no cambió, no corta lo que se está pasando. */
+    function reprogramar() {
+        var prog = L.programa(E.pantalla, E.lista, Date.now(), new Date()), f = L.firma(prog) + (E.pantalla && E.pantalla.pausada ? "p" : "") + ((E.pantalla && E.pantalla.nombre) || "");
+        $("tv-pie").textContent = (E.pantalla && E.pantalla.nombre ? E.pantalla.nombre + " · " : "") + codigo;
+        if (f === E.firma) return;
+        E.firma = f; E.items = prog.items; E.urgente = !!prog.urgente; E.i = 0; mostrar();
+    }
+    function escucharLista(id) {
+        if (id === E.listaId) return;
+        if (E.bajaLista) { E.bajaLista(); E.bajaLista = null; }
+        E.listaId = id; E.lista = null;
+        if (!id) { reprogramar(); return; }
+        E.bajaLista = col("tv_lista").doc(id).onSnapshot(function (d) { E.lista = d.exists ? d.data() : null; reprogramar(); }, function () {});
+    }
+    function latido() {
+        var info = (screen.width || 0) + "x" + (screen.height || 0);
+        col("tv_pantalla").doc(codigo).update({ visto: firebase.firestore.FieldValue.serverTimestamp(), info: info }).catch(function () {});
+    }
+
+    /* ---------- arranque ---------- */
+    if (!window.firebase || !firebase.firestore) { document.body.appendChild(el("p", "", "Esta pantalla no tiene internet. Revisá la conexión.")); return; }
+    if (!L.codigoValido(codigo)) { pedirCodigo(""); return; }
+    try { localStorage.setItem(K, JSON.stringify({ codigo: codigo, pais: pais })); } catch (e) {}
+    poner(espera("Calistenia Company", "Conectando la pantalla " + codigo + "…"));
+    var primera = true;
+    col("tv_pantalla").doc(codigo).onSnapshot(function (d) {
+        if (!d.exists) { if (primera) { try { localStorage.removeItem(K); } catch (e) {} pedirCodigo("La pantalla " + codigo + " ya no existe en el centro de mando. Escribí el código nuevo."); } else { E.pantalla = null; escucharLista(null); reprogramar(); } primera = false; return; }
+        var antes = E.pantalla; E.pantalla = d.data();
+        /* «Recargar» desde el panel: la pantalla vuelve a abrir la página (toma la última versión). */
+        if (!primera && antes && E.pantalla.recargar && E.pantalla.recargar !== antes.recargar) { location.reload(); return; }
+        if (primera) { primera = false; latido(); setInterval(latido, 60000); }
+        escucharLista(E.pantalla.lista || null); reprogramar();
+    }, function () { poner(espera("Sin conexión", "La pantalla " + codigo + " vuelve sola cuando haya internet")); });
+    /* Cada medio minuto revisa horarios y avisos vencidos; de madrugada se recarga para tomar la última versión. */
+    setInterval(function () { reprogramar(); var h = new Date(); if (h.getHours() === 4 && h.getMinutes() === 0 && performance.now() > 3600000) location.reload(); }, 30000);
+    window.addEventListener("online", function () { reprogramar(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "ArrowRight" && E.items.length > 1) avanzar(); });
+})();

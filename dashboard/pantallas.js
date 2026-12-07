@@ -1,0 +1,324 @@
+/* =====================================================================================================
+   Pantallas · cartelería digital de las sucursales (Bolivia y Paraguay, el mismo módulo; cada país con lo suyo).
+   Marketing y Dirección (permisos «marketing» / «direccion» de /centro_mando) manejan desde acá lo que pasa en la tele
+   de cada sucursal: registran cada pantalla con un código, arman listas de contenido (imágenes, videos, avisos con
+   texto, páginas web, con horario si hace falta), le asignan una lista a cada pantalla y pueden «mandar ahora» algo a
+   una sola o a todas a la vez. Se ve cuáles están encendidas.
+   Firestore (Paraguay con prefijo py_): tv_pantalla/{código}, tv_lista/{id}, tv_medio/{id} (la imagen ya achicada).
+   Lo que corre en la tele es pantalla.html (pantalla.js). La lógica común está en pantallas-logica.js.
+   ===================================================================================================== */
+(function () {
+    "use strict";
+    var PY = window.CM_PAIS === "paraguay", L = window.PantallasLogica, PAIS = PY ? "paraguay" : "bolivia";
+    var $ = function (id) { return document.getElementById(id); };
+    function el(tag, attrs, hijos) {
+        var e = document.createElement(tag);
+        Object.keys(attrs || {}).forEach(function (k) {
+            var v = attrs[k];
+            if (k === "text") e.textContent = v; else if (k === "class") e.className = v;
+            else if (k.indexOf("on") === 0 && typeof v === "function") e.addEventListener(k.slice(2), v);
+            else if (v != null && v !== false) e.setAttribute(k, v === true ? "" : v);
+        });
+        (hijos || []).forEach(function (h) { if (h != null && h !== false) e.appendChild(typeof h === "string" || typeof h === "number" ? document.createTextNode(String(h)) : h); });
+        return e;
+    }
+    function db() { return firebase.firestore(); }
+    function col(n) { return db().collection((PY ? "py_" : "") + n); }
+    var ahora = function () { return firebase.firestore.FieldValue.serverTimestamp(); };
+    function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); }
+    function errTxt(e) { return e && e.code === "permission-denied" ? "Tu usuario del ERP no tiene permiso para esto en /centro_mando (Marketing o Dirección). Si te lo dieron hace poco, salí y volvé a entrar." : (e && e.message) || String(e); }
+    function chip(t, tono) { return el("span", { class: "op-chip" + (tono ? " is-" + tono : ""), text: t }); }
+    function campo(etq, control, clase) { return el("label", { class: "op-campo" + (clase ? " " + clase : "") }, [etq, control]); }
+    function hora(msv) { var d = new Date(msv), p = function (n) { return (n < 10 ? "0" : "") + n; }; return p(d.getHours()) + ":" + p(d.getMinutes()); }
+    function ms(t) { return t && t.toMillis ? t.toMillis() : 0; }
+    function id() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+    function enlace(c) { return location.origin + location.pathname.replace(/[^/]*$/, "") + "pantalla.html?pais=" + PAIS + "&c=" + c; }
+
+    var M = { vista: "pantallas", pantallas: [], listas: [], listaId: null, editando: null, uid: "", nombre: "", bajas: [] };
+
+    function escuchar() {
+        msg("Cargando…");
+        var mal = function (e) { msg(errTxt(e), "bad"); };
+        M.bajas.push(col("tv_pantalla").onSnapshot(function (r) {
+            M.pantallas = r.docs.map(function (d) { return Object.assign({ codigo: d.id }, d.data()); }).sort(function (a, b) { return String(a.sucursal || "").localeCompare(String(b.sucursal || "")) || String(a.nombre || "").localeCompare(String(b.nombre || "")); });
+            var t = Date.now(), f = JSON.stringify(M.pantallas.map(function (p) { return [p.codigo, p.nombre, p.sucursal, p.lista, p.pausada, p.info, L.enLinea(ms(p.visto), t), p.ahora && p.ahora.hasta]; }));
+            var primera = !M.lp; M.lp = true; if (M.ll && primera) msg("");
+            if (f === M.firmaP && !primera) return;   // solo avisó que sigue encendida
+            M.firmaP = f; if (primera || (!M.escribiendo && M.vista !== "ahora")) pintar();
+        }, mal));
+        M.bajas.push(col("tv_lista").onSnapshot(function (r) {
+            M.listas = r.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (a, b) { return String(a.nombre || "").localeCompare(String(b.nombre || "")); });
+            if (!M.listaId || !M.listas.some(function (l) { return l.id === M.listaId; })) M.listaId = M.listas[0] ? M.listas[0].id : null;
+            var primera = !M.ll; M.ll = true; if (M.lp && primera) msg(""); if (primera || !M.escribiendo) pintar();
+        }, mal));
+    }
+    /* Mientras alguien escribe en un formulario no se repinta (las teles avisan cada minuto y borrarían lo escrito). */
+    document.addEventListener("focusin", function (e) { M.escribiendo = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !!e.target.closest("form"); });
+    document.addEventListener("focusout", function () { M.escribiendo = false; });
+
+    function tabs() {
+        var t = $("tv-tabs"); t.textContent = "";
+        var apagadas = M.pantallas.filter(function (p) { return !L.enLinea(ms(p.visto), Date.now()); }).length;
+        [["pantallas", "Pantallas", apagadas], ["listas", "Listas de contenido", 0], ["ahora", "Mandar ahora", 0], ["instalar", "Cómo instalar", 0]].forEach(function (x) {
+            var b = el("button", { type: "button", role: "tab", class: M.vista === x[0] ? "is-on" : "", "aria-selected": M.vista === x[0] ? "true" : "false" }, [x[1], x[2] ? el("b", { text: String(x[2]), title: "Apagadas o sin conexión" }) : null]);
+            b.addEventListener("click", function () { M.vista = x[0]; M.editando = null; M.escribiendo = false; pintar(); });
+            t.appendChild(b);
+        });
+    }
+    function pintar() {
+        tabs();
+        var v = $("tv-vista"); v.textContent = "";
+        v.appendChild(({ pantallas: vistaPantallas, listas: vistaListas, ahora: vistaAhora, instalar: vistaInstalar }[M.vista] || vistaPantallas)());
+    }
+    function opcionesLista(valor) { return [el("option", { value: "", text: "Sin lista" })].concat(M.listas.map(function (l) { return el("option", { value: l.id, text: l.nombre + " (" + ((l.items || []).length) + ")", selected: valor === l.id }); })); }
+
+    /* ---------- pantallas ---------- */
+    function vistaPantallas() {
+        var wrap = el("div", { class: "tv-wrap" }), t = Date.now();
+        var on = M.pantallas.filter(function (p) { return L.enLinea(ms(p.visto), t); }).length, urg = M.pantallas.filter(function (p) { return p.ahora && Number(p.ahora.hasta) > t; }).length;
+        wrap.appendChild(el("div", { class: "op-kpis" }, [
+            el("div", { class: "op-kpi" }, [el("span", { text: "Pantallas" }), el("b", { text: String(M.pantallas.length) }), el("small", { text: PY ? "Paraguay" : "Bolivia" })]),
+            el("div", { class: "op-kpi is-ok" }, [el("span", { text: "En línea" }), el("b", { text: String(on) })]),
+            el("div", { class: "op-kpi" + (M.pantallas.length - on ? " is-warn" : "") }, [el("span", { text: "Apagadas o sin conexión" }), el("b", { text: String(M.pantallas.length - on) })]),
+            el("div", { class: "op-kpi" }, [el("span", { text: "Con aviso ahora" }), el("b", { text: String(urg) })])
+        ]));
+        if (!M.pantallas.length) wrap.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay pantallas. Agregá la primera acá abajo y después abrí su enlace en la tele (pestaña «Cómo instalar»)." }));
+        else wrap.appendChild(el("div", { class: "tv-lista" }, M.pantallas.map(tarjetaPantalla)));
+        wrap.appendChild(formPantalla());
+        return wrap;
+    }
+    function tarjetaPantalla(p) {
+        var t = Date.now(), linea = L.enLinea(ms(p.visto), t), urg = p.ahora && Number(p.ahora.hasta) > t, ref = col("tv_pantalla").doc(p.codigo);
+        var hacer = function (cambio, ok) { return ref.update(Object.assign({ actualizado: ahora(), actualizado_por: M.uid }, cambio)).then(function () { if (ok) msg(ok, "ok"); }, function (e) { msg(errTxt(e), "bad"); }); };
+        var sel = el("select", { "aria-label": "Lista de " + p.nombre }, opcionesLista(p.lista || ""));
+        sel.addEventListener("change", function () { hacer({ lista: sel.value || null }, "Lista cambiada en " + p.nombre + "."); });
+        var lista = M.listas.filter(function (l) { return l.id === p.lista; })[0];
+        return el("article", { class: "op-card tv-pant" + (linea ? "" : " is-off") }, [
+            el("div", { class: "tv-pant-cab" }, [el("span", { class: "tv-luz" + (linea ? " is-on" : ""), title: linea ? "En línea" : "Apagada" }), el("h3", { text: p.nombre || p.codigo }), chip(p.codigo), p.pausada ? chip("En pausa", "warn") : null, urg ? chip("Aviso hasta " + hora(p.ahora.hasta), "bad") : null]),
+            el("p", { class: "op-muted", text: (p.sucursal ? p.sucursal + " · " : "") + L.haceCuanto(ms(p.visto), t) + (p.info ? " · " + p.info : "") }),
+            el("p", { class: "tv-pasa", text: urg ? "Pasando el aviso: " + (p.ahora.item.titulo || L.TIPOS[p.ahora.item.tipo]) : p.pausada ? "En pausa: muestra solo el logo." : lista ? "Pasa «" + lista.nombre + "»: " + (lista.items || []).length + " contenidos." : "Sin lista asignada: muestra solo el logo." }),
+            campo("Lista que pasa", sel),
+            el("div", { class: "op-acc" }, [
+                el("button", { type: "button", class: "op-btn", text: "Copiar enlace", onclick: function () { copiar(enlace(p.codigo), "Enlace de " + p.nombre + " copiado."); } }),
+                el("a", { class: "op-btn", href: enlace(p.codigo), target: "_blank", rel: "noopener", text: "Ver cómo se ve" }),
+                urg ? el("button", { type: "button", class: "op-btn", text: "Quitar el aviso", onclick: function () { hacer({ ahora: null }, "Aviso quitado de " + p.nombre + "."); } }) : null,
+                el("button", { type: "button", class: "op-btn", text: p.pausada ? "Reanudar" : "Pausar", onclick: function () { hacer({ pausada: !p.pausada }, p.nombre + (p.pausada ? " reanudada." : " en pausa.")); } }),
+                el("button", { type: "button", class: "op-btn", text: "Recargar", title: "La tele vuelve a abrir la página", onclick: function () { hacer({ recargar: Date.now() }, "Se le pidió a " + p.nombre + " que se recargue."); } }),
+                el("button", { type: "button", class: "op-btn", text: "Borrar", onclick: function () { if (window.confirm("¿Borrar la pantalla " + p.nombre + " (" + p.codigo + ")? La tele va a pedir un código de nuevo.")) ref.delete().then(function () { msg("Pantalla borrada.", "ok"); }, function (e) { msg(errTxt(e), "bad"); }); } })
+            ])
+        ]);
+    }
+    function copiar(t, ok) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { msg(ok, "ok"); }, function () { window.prompt("Copiá el enlace:", t); }); }
+    function formPantalla() {
+        var cod = el("input", { type: "text", maxlength: "12", placeholder: PY ? "ASU1" : "SCZ1", autocomplete: "off", style: "text-transform:uppercase" });
+        var nom = el("input", { type: "text", maxlength: "60", placeholder: "Recepción", autocomplete: "off" }), suc = el("input", { type: "text", maxlength: "60", placeholder: "Nombre de la sucursal", autocomplete: "off" });
+        var lis = el("select", {}, opcionesLista("")), aviso = el("p", { class: "op-msg", role: "status" });
+        var decir = function (t, tono) { aviso.textContent = t; aviso.className = "op-msg" + (tono ? " is-" + tono : ""); };
+        var form = el("form", { class: "op-card", novalidate: true }, [
+            el("h2", { text: "Agregar una pantalla" }),
+            el("p", { class: "op-muted", text: "El código es lo que se escribe en la tele con el control remoto: corto, solo letras y números. Una pantalla = un código." }),
+            el("div", { class: "op-grid" }, [campo("Código *", cod), campo("Nombre *", nom), campo("Sucursal", suc), campo("Lista que pasa", lis)]),
+            aviso, el("div", { class: "op-acc" }, [el("button", { type: "submit", class: "op-btn is-fuerte", text: "Agregar pantalla" })])
+        ]);
+        form.addEventListener("submit", function (ev) {
+            ev.preventDefault();
+            var c = L.normCodigo(cod.value), n = nom.value.replace(/\s+/g, " ").trim();
+            if (!L.codigoValido(c)) { decir("El código lleva de 3 a 12 letras o números (ej.: " + (PY ? "ASU1" : "SCZ1") + ").", "bad"); cod.focus(); return; }
+            if (!n) { decir("Ponele un nombre a la pantalla (ej.: Recepción).", "bad"); nom.focus(); return; }
+            if (M.pantallas.some(function (p) { return p.codigo === c; })) { decir("Ya hay una pantalla con el código " + c + ".", "bad"); return; }
+            decir("Guardando…");
+            col("tv_pantalla").doc(c).set({ nombre: n, sucursal: suc.value.replace(/\s+/g, " ").trim(), lista: lis.value || null, pausada: false, ahora: null, visto: null, info: "", recargar: 0, creado: ahora(), creado_por: M.uid, actualizado: ahora(), actualizado_por: M.uid })
+                .then(function () { M.escribiendo = false; pintar(); msg("Pantalla " + c + " agregada. Ahora abrí su enlace en la tele.", "ok"); }, function (e) { decir(errTxt(e), "bad"); });
+        });
+        return form;
+    }
+
+    /* ---------- imágenes: se achican en el navegador para que entren en la base ---------- */
+    function achicar(archivo) {
+        return new Promise(function (ok, mal) {
+            if (!archivo || !/^image\//.test(archivo.type)) { mal(new Error("Elegí una imagen (JPG o PNG).")); return; }
+            var u = URL.createObjectURL(archivo), img = new Image();
+            img.onerror = function () { URL.revokeObjectURL(u); mal(new Error("No se pudo leer la imagen.")); };
+            img.onload = function () {
+                URL.revokeObjectURL(u);
+                var lado = 1920, cal = 0.86, out = "";
+                for (var n = 0; n < 8; n++) {
+                    var f = Math.min(1, lado / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+                    c.width = Math.max(1, Math.round(img.naturalWidth * f)); c.height = Math.max(1, Math.round(img.naturalHeight * f));
+                    var x = c.getContext("2d"); x.fillStyle = "#000"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+                    out = c.toDataURL("image/jpeg", cal);
+                    if (out.length <= L.MAX_IMAGEN) { ok(out); return; }
+                    if (cal > 0.62) cal -= 0.08; else lado = Math.round(lado * 0.82);
+                }
+                mal(new Error("La imagen es demasiado pesada. Probá con una más liviana."));
+            };
+            img.src = u;
+        });
+    }
+    function subirImagen(archivo) { return achicar(archivo).then(function (datos) { var ref = col("tv_medio").doc(); return ref.set({ datos: datos, fecha: ahora(), por: M.uid }).then(function () { return ref.id; }); }); }
+
+    /* Campos de un contenido (los usan «Listas» y «Mandar ahora»). leer() devuelve una promesa con el item listo. */
+    function camposItem(it, conHorario) {
+        it = it || {};
+        var tipo = el("select", {}, Object.keys(L.TIPOS).map(function (k) { return el("option", { value: k, text: L.TIPOS[k], selected: (it.tipo || "imagen") === k }); }));
+        var titulo = el("input", { type: "text", maxlength: "90", value: it.titulo || "", autocomplete: "off" }), texto = el("textarea", { rows: "3", maxlength: "400" }); texto.value = it.texto || "";
+        var url = el("input", { type: "url", maxlength: "600", value: it.url || "", placeholder: "https://…", autocomplete: "off" }), archivo = el("input", { type: "file", accept: "image/jpeg,image/png,image/webp" });
+        var seg = el("input", { type: "number", min: "4", max: "600", step: "1", inputmode: "numeric", value: String(it.seg || L.SEG_DEFECTO) }), sonido = el("input", { type: "checkbox", checked: !!it.sonido });
+        var desde = el("input", { type: "time", value: it.desde || "" }), hasta = el("input", { type: "time", value: it.hasta || "" });
+        var cT = campo("Título", titulo, "is-ancho"), cX = campo("Texto", texto, "is-todo"), cU = campo("Enlace", url, "is-ancho"), cA = campo(it.medio ? "Cambiar la imagen (ya tiene una)" : "Imagen desde esta computadora", archivo, "is-ancho");
+        var cS = campo("Segundos en pantalla", seg), cV = el("label", { class: "rc-check" }, [sonido, "Con sonido (si la tele lo permite)"]);
+        var cD = campo("Solo desde las", desde), cH = campo("Hasta las", hasta), nota = el("p", { class: "op-muted is-todo" });
+        function ver() {
+            var k = tipo.value;
+            cX.hidden = k !== "texto"; cA.hidden = k !== "imagen"; cU.hidden = k === "texto"; cV.hidden = k !== "video"; cS.hidden = k === "video";
+            cT.firstChild.textContent = k === "texto" ? "Título (lo grande) *" : "Nombre para reconocerlo";
+            cU.firstChild.textContent = k === "imagen" ? "…o el enlace de la imagen" : k === "video" ? "Enlace del video (.mp4) *" : "Enlace de la página *";
+            nota.textContent = k === "video" ? "El video se pasa entero y sigue con lo próximo. Tiene que ser un enlace directo al archivo .mp4 (por ejemplo, el de una pieza del Calendario de Redes); los de YouTube o Instagram no sirven."
+                : k === "web" ? "Sirve para páginas que permiten mostrarse dentro de otra. Si la tele la muestra en blanco, esa página no lo permite."
+                : k === "imagen" ? "Lo ideal es horizontal, 1920 × 1080. Se achica sola al subirla." : "Sale con la letra grande de la marca sobre fondo negro.";
+        }
+        tipo.addEventListener("change", ver); ver();
+        var nodos = [campo("Tipo", tipo), cT, cA, cU, cX, cS, cV].concat(conHorario ? [cD, cH] : []).concat([nota]);
+        function leer() {
+            var o = { id: it.id || id(), tipo: tipo.value, titulo: titulo.value.replace(/\s+/g, " ").trim(), seg: L.segundos(seg.value) };
+            if (o.tipo === "texto") o.texto = texto.value.trim();
+            if (o.tipo !== "texto" && url.value.trim()) o.url = url.value.trim();
+            if (o.tipo === "video") o.sonido = sonido.checked;
+            if (conHorario && desde.value && hasta.value) { o.desde = desde.value; o.hasta = hasta.value; }
+            var f = o.tipo === "imagen" && archivo.files && archivo.files[0];
+            if (o.tipo === "imagen" && !f && it.medio && !o.url) o.medio = it.medio;
+            return (f ? subirImagen(f).then(function (m) { o.medio = m; delete o.url; return o; }) : Promise.resolve(o)).then(function (x) { var mal = L.itemValido(x); if (mal) throw new Error(mal); return x; });
+        }
+        return { nodos: nodos, leer: leer };
+    }
+
+    /* ---------- listas de contenido ---------- */
+    function vistaListas() {
+        var wrap = el("div", { class: "tv-wrap" }), lista = M.listas.filter(function (l) { return l.id === M.listaId; })[0];
+        var sel = el("select", { "aria-label": "Lista" }, M.listas.map(function (l) { return el("option", { value: l.id, text: l.nombre, selected: l.id === M.listaId }); }));
+        sel.addEventListener("change", function () { M.listaId = sel.value; M.editando = null; pintar(); });
+        var nueva = el("input", { type: "text", maxlength: "60", placeholder: "Nombre de la lista nueva (ej.: Promos de diciembre)", autocomplete: "off" });
+        var fn = el("form", { class: "op-acc" }, [nueva, el("button", { type: "submit", class: "op-btn", text: "Crear lista" })]);
+        fn.addEventListener("submit", function (ev) {
+            ev.preventDefault(); var n = nueva.value.replace(/\s+/g, " ").trim(); if (!n) { nueva.focus(); return; }
+            var ref = col("tv_lista").doc();
+            ref.set({ nombre: n, items: [], actualizado: ahora(), actualizado_por: M.uid }).then(function () { M.listaId = ref.id; M.escribiendo = false; pintar(); msg("Lista «" + n + "» creada. Agregale contenido.", "ok"); }, function (e) { msg(errTxt(e), "bad"); });
+        });
+        wrap.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Listas de contenido" }),
+            el("p", { class: "op-muted", text: "Una lista es lo que una pantalla pasa en bucle. La misma lista puede estar en varias pantallas: cambiás la lista y cambian todas." }),
+            el("div", { class: "op-acc" }, [M.listas.length ? campo("Lista", sel) : null]), fn]));
+        if (!lista) { wrap.appendChild(el("p", { class: "op-vacio", text: "Creá la primera lista para empezar." })); return wrap; }
+        var items = (lista.items || []).slice(), ref = col("tv_lista").doc(lista.id);
+        var guardar = function (nuevos, ok) { return ref.update({ items: nuevos, actualizado: ahora(), actualizado_por: M.uid }).then(function () { if (ok) msg(ok, "ok"); }, function (e) { msg(errTxt(e), "bad"); throw e; }); };
+        var usan = M.pantallas.filter(function (p) { return p.lista === lista.id; });
+        var cuerpo = el("section", { class: "op-card" }, [
+            el("div", { class: "tv-pant-cab" }, [el("h2", { text: lista.nombre }), chip(items.length + (items.length === 1 ? " contenido" : " contenidos")), chip(usan.length ? "En " + usan.length + (usan.length === 1 ? " pantalla" : " pantallas") : "Sin pantallas", usan.length ? "ok" : "warn")]),
+            usan.length ? el("p", { class: "op-muted", text: "La pasan: " + usan.map(function (p) { return p.nombre; }).join(", ") + "." }) : null
+        ]);
+        if (!items.length) cuerpo.appendChild(el("p", { class: "op-vacio", text: "Esta lista está vacía. Agregale el primer contenido acá abajo." }));
+        items.forEach(function (it, i) {
+            var mover = function (d) { var n = items.slice(), j = i + d; if (j < 0 || j >= n.length) return; var x = n[i]; n[i] = n[j]; n[j] = x; guardar(n); };
+            var mal = L.itemValido(it);
+            cuerpo.appendChild(el("div", { class: "tv-item" }, [
+                el("b", { class: "tv-item-n", text: String(i + 1) }),
+                el("div", { class: "tv-item-txt" }, [el("b", { text: it.titulo || L.TIPOS[it.tipo] || "—" }),
+                    el("small", { text: (L.TIPOS[it.tipo] || it.tipo) + (it.tipo === "video" ? " · entero" : " · " + L.segundos(it.seg) + " s") + (it.desde && it.hasta ? " · de " + it.desde + " a " + it.hasta : "") + (it.tipo === "texto" && it.texto ? " · " + it.texto.slice(0, 70) : "") }),
+                    mal ? el("small", { class: "tv-mal", text: mal }) : null]),
+                el("div", { class: "op-acc" }, [
+                    el("button", { type: "button", class: "op-btn", text: "↑", "aria-label": "Subir", disabled: i === 0, onclick: function () { mover(-1); } }),
+                    el("button", { type: "button", class: "op-btn", text: "↓", "aria-label": "Bajar", disabled: i === items.length - 1, onclick: function () { mover(1); } }),
+                    el("button", { type: "button", class: "op-btn", text: "Editar", onclick: function () { M.editando = it.id; M.escribiendo = false; pintar(); } }),
+                    el("button", { type: "button", class: "op-btn", text: "Quitar", onclick: function () { if (!window.confirm("¿Quitar «" + (it.titulo || L.TIPOS[it.tipo]) + "» de la lista?")) return; guardar(items.filter(function (x) { return x.id !== it.id; }), "Contenido quitado.").then(function () { if (it.medio) col("tv_medio").doc(it.medio).delete().catch(function () {}); }); } })
+                ])
+            ]));
+        });
+        wrap.appendChild(cuerpo);
+        /* agregar o editar un contenido */
+        var viejo = items.filter(function (x) { return x.id === M.editando; })[0] || null, C = camposItem(viejo, true), aviso = el("p", { class: "op-msg", role: "status" });
+        var btn = el("button", { type: "submit", class: "op-btn is-fuerte", text: viejo ? "Guardar cambios" : "Agregar a la lista" });
+        var form = el("form", { class: "op-card", novalidate: true }, [el("h2", { text: viejo ? "Editar contenido" : "Agregar contenido a «" + lista.nombre + "»" }), el("div", { class: "op-grid" }, C.nodos), aviso,
+            el("div", { class: "op-acc" }, [btn, viejo ? el("button", { type: "button", class: "op-btn", text: "Cancelar", onclick: function () { M.editando = null; M.escribiendo = false; pintar(); } }) : null])]);
+        form.addEventListener("submit", function (ev) {
+            ev.preventDefault();
+            if (!viejo && items.length >= L.MAX_ITEMS) { aviso.textContent = "La lista ya tiene " + L.MAX_ITEMS + " contenidos. Quitá alguno o armá otra lista."; aviso.className = "op-msg is-bad"; return; }
+            btn.disabled = true; aviso.textContent = "Guardando…"; aviso.className = "op-msg";
+            C.leer().then(function (o) {
+                var n = viejo ? items.map(function (x) { return x.id === viejo.id ? o : x; }) : items.concat([o]);
+                return guardar(n, viejo ? "Contenido actualizado: las pantallas ya lo están pasando." : "Contenido agregado: las pantallas ya lo están pasando.").then(function () {
+                    if (viejo && viejo.medio && viejo.medio !== o.medio) col("tv_medio").doc(viejo.medio).delete().catch(function () {});
+                    M.editando = null; M.escribiendo = false; pintar();
+                });
+            }).catch(function (e) { btn.disabled = false; aviso.textContent = errTxt(e); aviso.className = "op-msg is-bad"; });
+        });
+        wrap.appendChild(form);
+        wrap.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Borrar la lista «" + lista.nombre + "»", onclick: function () {
+            if (usan.length) { msg("Esta lista está puesta en " + usan.length + (usan.length === 1 ? " pantalla" : " pantallas") + ". Cambiales la lista antes de borrarla.", "warn"); return; }
+            if (!window.confirm("¿Borrar la lista «" + lista.nombre + "» con todo su contenido?")) return;
+            ref.delete().then(function () { items.forEach(function (x) { if (x.medio) col("tv_medio").doc(x.medio).delete().catch(function () {}); }); msg("Lista borrada.", "ok"); }, function (e) { msg(errTxt(e), "bad"); });
+        } })]));
+        return wrap;
+    }
+
+    /* ---------- mandar algo ahora a una o a todas ---------- */
+    function vistaAhora() {
+        var wrap = el("div", { class: "tv-wrap" });
+        if (!M.pantallas.length) { wrap.appendChild(el("p", { class: "op-vacio", text: "Primero agregá las pantallas." })); return wrap; }
+        var C = camposItem({ tipo: "texto" }, false), min = el("select", {}, [[5, "5 minutos"], [15, "15 minutos"], [30, "30 minutos"], [60, "1 hora"], [180, "3 horas"], [720, "12 horas"], [1440, "Todo un día"]].map(function (o) { return el("option", { value: o[0], text: o[1], selected: o[0] === 15 }); }));
+        var checks = M.pantallas.map(function (p) { var c = el("input", { type: "checkbox", value: p.codigo, checked: true }); return { p: p, c: c, nodo: el("label", { class: "rc-check" }, [c, (p.sucursal ? p.sucursal + " · " : "") + p.nombre, L.enLinea(ms(p.visto), Date.now()) ? null : el("small", { class: "tv-mal", text: " (apagada)" })]) }; });
+        var aviso = el("p", { class: "op-msg", role: "status" }), btn = el("button", { type: "submit", class: "op-btn is-fuerte", text: "Mandar ahora" });
+        var todas = function (v) { checks.forEach(function (x) { x.c.checked = v; }); };
+        var form = el("form", { class: "op-card", novalidate: true }, [
+            el("h2", { text: "Mandar algo ahora" }),
+            el("p", { class: "op-muted", text: "Lo que mandes tapa la lista de esas pantallas durante el tiempo que elijas y después vuelven solas a lo suyo. Sirve para un aviso urgente, una promo relámpago o un cierre por feriado." }),
+            el("div", { class: "op-grid" }, C.nodos.concat([campo("Durante", min)])),
+            el("fieldset", { class: "rc-disp" }, [el("legend", { text: "A qué pantallas" })].concat(checks.map(function (x) { return x.nodo; }))),
+            el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Todas", onclick: function () { todas(true); } }), el("button", { type: "button", class: "op-btn", text: "Ninguna", onclick: function () { todas(false); } })]),
+            aviso, el("div", { class: "op-acc" }, [btn])
+        ]);
+        form.addEventListener("submit", function (ev) {
+            ev.preventDefault();
+            var dest = checks.filter(function (x) { return x.c.checked; }).map(function (x) { return x.p; });
+            var decir = function (t, tono) { aviso.textContent = t; aviso.className = "op-msg" + (tono ? " is-" + tono : ""); };
+            if (!dest.length) { decir("Marcá al menos una pantalla.", "bad"); return; }
+            btn.disabled = true; decir("Mandando…");
+            C.leer().then(function (o) {
+                var hasta = Date.now() + Number(min.value) * 60000, lote = db().batch();
+                dest.forEach(function (p) { lote.update(col("tv_pantalla").doc(p.codigo), { ahora: { item: o, hasta: hasta, por: M.nombre || M.uid }, actualizado: ahora(), actualizado_por: M.uid }); });
+                return lote.commit().then(function () { M.vista = "pantallas"; M.escribiendo = false; pintar(); msg("Mandado a " + dest.length + (dest.length === 1 ? " pantalla" : " pantallas") + " hasta las " + hora(hasta) + ".", "ok"); });
+            }).catch(function (e) { btn.disabled = false; decir(errTxt(e), "bad"); });
+        });
+        wrap.appendChild(form);
+        return wrap;
+    }
+
+    /* ---------- cómo instalar en la tele ---------- */
+    function vistaInstalar() {
+        var base = location.origin + location.pathname.replace(/[^/]*$/, "") + "pantalla.html";
+        var paso = function (t, x) { return el("li", {}, [el("b", { text: t }), " ", x]); };
+        return el("section", { class: "op-card tv-instalar" }, [
+            el("h2", { text: "Cómo instalar una pantalla" }),
+            el("p", { class: "op-muted", text: "No hace falta ninguna app especial: la tele solo tiene que abrir una dirección y quedarse ahí. Sirve en Android TV, Google TV, un TV Box, un Fire Stick o una computadora conectada a la tele." }),
+            el("ol", {}, [
+                paso("1. Agregá la pantalla", "en la pestaña «Pantallas» con un código corto (ej.: " + (PY ? "ASU1" : "SCZ1") + ")."),
+                paso("2. En la tele, abrí esta dirección:", el("code", { text: base })),
+                paso("3. Escribí el código", "con el control remoto y elegí el país. Se escribe una sola vez: la tele lo recuerda aunque se apague."),
+                paso("4. Dejala fija.", "Para que arranque sola al prender y nadie la cierre, instalá en la tele un navegador en modo kiosko (por ejemplo «Fully Kiosk Browser») y ponele esa dirección como página de inicio. Si más adelante se hace una app propia, solo tiene que abrir la misma dirección."),
+                paso("5. Listo.", "Desde acá le asignás una lista y ves si está encendida. Todo cambio aparece en la tele en segundos.")
+            ]),
+            el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Copiar la dirección", onclick: function () { copiar(base, "Dirección copiada."); } })]),
+            el("p", { class: "op-muted", text: "Si la sucursal se queda sin internet, la tele sigue pasando lo último que cargó y se pone al día sola cuando vuelve." })
+        ]);
+    }
+
+    /* ---------- arranque ---------- */
+    $("op-eyebrow").textContent = "Calistenia Company · " + (PY ? "Paraguay" : "Bolivia") + " · Marketing";
+    var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
+    $("cm-salir").onclick = function () { if (window.CM) CM.cerrarSesion(); if (window.CMFB) CMFB.salir(); try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
+    (window.CMFB ? CMFB.listo : Promise.resolve()).then(function () {
+        if (!window.CMFB || !CMFB.sesionVigente()) { msg("Salí del centro de mando y volvé a entrar con tu usuario del ERP para usar este módulo.", "bad"); return; }
+        if (!CMFB.tieneRolPais("direccion") && !CMFB.tieneRolPais("marketing")) { msg("Este módulo es de Marketing y Dirección" + (PY ? " de Paraguay" : "") + ". Tu usuario del ERP no tiene ese permiso en /centro_mando.", "bad"); return; }
+        M.uid = CMFB.usuarioKey(); M.nombre = (window.CM_USUARIO && CM_USUARIO.nombre) || CMFB.nombre() || "";
+        escuchar();
+        setInterval(function () { if (!document.hidden && !M.escribiendo && M.vista === "pantallas") pintar(); }, 60000);   // refresca «en línea / apagada»
+    });
+})();

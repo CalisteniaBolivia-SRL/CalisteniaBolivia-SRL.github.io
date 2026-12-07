@@ -273,3 +273,14 @@ td.rc-hab { display: table-cell; } td.rc-hab .op-chip { margin: 1px 4px 1px 0; }
 .rv-pct-form { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); gap: 10px 16px; margin-top: 4px; } .rv-pct-form[hidden] { display: none; } .rv-pct-form > .op-acc, .rv-pct-form > p { grid-column: 1 / -1; }
 @media (max-width: 560px) { .rv-pct-datos, .rv-pct-form { grid-template-columns: 1fr; } }
 .rv-pct-paq { margin: 4px 0 14px; } .rv-pct-paq h3 { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #A4A8AF; margin: 0 0 6px; } .rv-pct-paq .is-num { text-align: right; white-space: nowrap; }
+/* Pantallas (cartelería digital de las sucursales) */
+.tv-wrap { display: flex; flex-direction: column; gap: 12px; } .tv-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; }
+.tv-pant { display: flex; flex-direction: column; gap: 8px; margin: 0; } .tv-pant.is-off { border-top-color: #D9AE5B; }
+.tv-pant-cab { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .tv-pant-cab h2, .tv-pant-cab h3 { margin: 0; font-size: 16px; }
+.tv-luz { width: 10px; height: 10px; border-radius: 50%; background: #5A5F66; flex: none; } .tv-luz.is-on { background: #6FBF95; }
+.tv-pasa { margin: 0; font-size: 13px; color: #D5D8DC; } .tv-mal { color: #E5736B; }
+.tv-item { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #2B2E33; }
+.tv-item-n { color: #A4A8AF; text-align: center; } .tv-item-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .tv-item-txt small { color: #A4A8AF; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.tv-item-txt small.tv-mal { color: #E5736B; } .tv-wrap form.op-acc input { flex: 1 1 260px; }
+.tv-instalar ol { margin: 10px 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.5; } .tv-instalar code { background: #0D0E10; border: 1px solid #2B2E33; padding: 2px 6px; word-break: break-all; }
+@media (max-width: 620px) { .tv-item { grid-template-columns: 22px minmax(0, 1fr); } .tv-item > .op-acc { grid-column: 1 / -1; } .tv-lista { grid-template-columns: 1fr; } }
