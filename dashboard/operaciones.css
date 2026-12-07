@@ -272,3 +272,4 @@ td.rc-hab { display: table-cell; } td.rc-hab .op-chip { margin: 1px 4px 1px 0; }
 .rv-pct-dato span { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #A4A8AF; } .rv-pct-dato b { font-size: 30px; line-height: 1.1; } .rv-pct-dato small { color: #A4A8AF; font-size: 12px; }
 .rv-pct-form { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); gap: 10px 16px; margin-top: 4px; } .rv-pct-form[hidden] { display: none; } .rv-pct-form > .op-acc, .rv-pct-form > p { grid-column: 1 / -1; }
 @media (max-width: 560px) { .rv-pct-datos, .rv-pct-form { grid-template-columns: 1fr; } }
+.rv-pct-paq { margin: 4px 0 14px; } .rv-pct-paq h3 { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #A4A8AF; margin: 0 0 6px; } .rv-pct-paq .is-num { text-align: right; white-space: nowrap; }
