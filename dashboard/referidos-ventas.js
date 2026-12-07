@@ -41,7 +41,7 @@
     var DESC = (window.REF_LOGICA && window.REF_LOGICA.DESC_CLIENTE) || 15;
     var SEG = { tomado: ["Lo tiene alguien", ""], no_contesta: ["No contesta", "warn"], vendido: ["Vendido", "ok"], no_interesado: ["No le interesa", ""] };
 
-    var M = { vista: "llamar", insc: [], pagos: [], confirmados: [], puedeConfirmar: false, uid: "", nombre: "", equipo: [], periodo: "mes", nombresCod: {} };
+    var M = { pct: { desc: DESC, com: (window.REF_LOGICA && window.REF_LOGICA.PCT_DEFECTO) || 5, propios: 0, listo: false }, pctEditando: false, vista: "llamar", insc: [], pagos: [], confirmados: [], puedeConfirmar: false, uid: "", nombre: "", equipo: [], periodo: "mes", nombresCod: {} };
     var ahoraISO = function () { return new Date().toISOString(); };
     function cambio(que) { return firebase.firestore.FieldValue.arrayUnion({ f: ahoraISO(), por: M.nombre || "—", que: String(que).slice(0, 160) }); }
     function inicioMes(d) { var x = new Date(d.getFullYear(), d.getMonth(), 1); return x.toISOString(); }
@@ -76,6 +76,54 @@
         return col("com_ejecutiva").get().then(function (q) { M.equipo = q.docs.map(function (d) { return Object.assign({ key: d.id }, d.data()); }).filter(function (e) { return Number(e.estado == null ? 1 : e.estado) > 0; }).sort(function (a, b) { return String(a.nombre).localeCompare(String(b.nombre)); }); }, function () { M.equipo = []; });
     }
 
+    /* ---------- Porcentajes del programa: descuento del cliente que llega con un código y comisión de quien lo refirió ----------
+       Los ve todo el que entra al módulo; los cambian la Jefa de ATC, Administración y Dirección. El descuento vive en
+       ref_publico/oferta (lo lee la página del cliente) y la comisión en ref_config/global (la usa «Mis referidos»). */
+    function cargarPct() {
+        var uno = function (p) { return p.then(function (d) { return d.exists ? d.data() : null; }, function () { return null; }); };
+        return Promise.all([uno(col("ref_publico").doc("oferta").get()), uno(col("ref_config").doc("global").get())]).then(function (a) {
+            if (a[0] && a[0].desc != null && Number(a[0].desc) >= 0) M.pct.desc = Number(a[0].desc);
+            if (a[1] && a[1].pct != null && Number(a[1].pct) >= 0) M.pct.com = Number(a[1].pct);
+            M.pct.propios = a[1] && a[1].pct_paquete ? Object.keys(a[1].pct_paquete).length : 0;
+            DESC = M.pct.desc; M.pct.listo = true;
+        });
+    }
+    function validarPct(v) { var n = Number(String(v).replace(",", ".")); return String(v).trim() !== "" && n >= 0 && n <= 50 ? Math.round(n * 10) / 10 : null; }
+    function panelPct() {
+        var p = M.pct, box = el("section", { class: "op-card rv-pct" });
+        var dato = function (t, n, sub) { return el("div", { class: "rv-pct-dato" }, [el("span", { text: t }), el("b", { text: String(n).replace(".", ",") + " %" }), el("small", { text: sub })]); };
+        var datos = el("div", { class: "rv-pct-datos" }, [
+            dato("Descuento al cliente que llega referido", p.desc, "Sobre el precio del paquete que elige"),
+            dato("Comisión para quien lo refirió", p.com, "Sobre lo que el cliente paga" + (p.propios ? " · " + p.propios + (p.propios === 1 ? " paquete tiene" : " paquetes tienen") + " porcentaje propio" : ""))]);
+        box.appendChild(el("h2", { text: "Porcentajes de referidos · " + (PY ? "Paraguay" : "Bolivia") }));
+        box.appendChild(datos);
+        if (!M.puedeConfirmar) return box;
+        var iD = el("input", { type: "number", min: "0", max: "50", step: "0.5", inputmode: "decimal", value: String(p.desc) });
+        var iC = el("input", { type: "number", min: "0", max: "50", step: "0.5", inputmode: "decimal", value: String(p.com) });
+        var aviso = el("p", { class: "op-msg", role: "status" });
+        var decir = function (t, tono) { aviso.textContent = t; aviso.className = "op-msg" + (tono ? " is-" + tono : ""); };
+        var g = el("button", { type: "submit", class: "op-btn is-fuerte", text: "Guardar porcentajes" });
+        var form = el("form", { class: "rv-pct-form", novalidate: true, hidden: !M.pctEditando }, [
+            el("label", { class: "op-campo" }, ["Descuento al cliente (%)", iD]), el("label", { class: "op-campo" }, ["Comisión a quien refiere (%)", iC]),
+            el("div", { class: "op-acc" }, [g, el("button", { type: "button", class: "op-btn", text: "Cancelar", onclick: function () { M.pctEditando = false; pintar(); } })]),
+            el("p", { class: "op-muted", text: "El descuento nuevo lo ven al instante los clientes que se anoten. La comisión nueva vale para las ventas que se registren desde ahora; lo ya ganado no cambia." }), aviso]);
+        form.addEventListener("submit", function (e) {
+            e.preventDefault();
+            var d = validarPct(iD.value), c = validarPct(iC.value);
+            if (d == null || c == null) { decir("Los dos porcentajes van de 0 a 50.", "bad"); return; }
+            if (d === p.desc && c === p.com) { M.pctEditando = false; pintar(); return; }
+            g.disabled = true; decir("Guardando…");
+            var ps = [];
+            if (d !== p.desc) ps.push(col("ref_publico").doc("oferta").set({ desc: d, fecha_on: ahoraISO(), editado_por: M.uid }, { merge: true }).then(function () { p.desc = d; DESC = d; }));
+            if (c !== p.com) ps.push(col("ref_config").doc("global").set({ pct: c, fecha_edicion: ahoraISO(), editado_por: M.uid }, { merge: true }).then(function () { p.com = c; }));
+            Promise.all(ps).then(function () { M.pctEditando = false; pintar(); msg("Porcentajes guardados: " + String(p.desc).replace(".", ",") + " % de descuento al cliente y " + String(p.com).replace(".", ",") + " % de comisión a quien refiere.", "ok"); },
+                function (er) { g.disabled = false; pintar(); msg(errTxt(er), "bad"); });
+        });
+        if (!M.pctEditando) box.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Cambiar porcentajes", onclick: function () { M.pctEditando = true; pintar(); } })]));
+        box.appendChild(form);
+        return box;
+    }
+
     function tabs() {
         var t = $("rv-tabs"); t.textContent = "";
         var nuevos = abiertas().filter(function (i) { return !i.seguimiento; }).length;
@@ -88,6 +136,7 @@
     function pintar() {
         tabs();
         var v = $("rv-vista"); v.textContent = "";
+        if (M.pct.listo) v.appendChild(panelPct());
         if (M.vista === "resumen") v.appendChild(vistaResumen());
         else if (M.vista === "cerrados") v.appendChild(vistaCerrados());
         else if (M.vista === "pagos") v.appendChild(vistaPagos());
@@ -161,7 +210,7 @@
         var sin = l.filter(function (i) { return !i.seguimiento; }).length, noInt = l.filter(function (i) { return i.seguimiento === "no_interesado"; }).length;
         var sel = el("select", { "aria-label": "Período" }, [["mes", "Este mes"], ["30", "Últimos 30 días"], ["ant", "Mes anterior"]].map(function (o) { return el("option", { value: o[0], text: o[1], selected: M.periodo === o[0] }); }));
         sel.addEventListener("change", function () { M.periodo = sel.value; pintar(); });
-        wrap.appendChild(el("div", { class: "op-acc" }, [el("label", { class: "op-campo" }, ["Período", sel]), el("span", { class: "op-muted", text: "Quienes se anotaron con un código de referido (15 % de descuento en su paquete)." })]));
+        wrap.appendChild(el("div", { class: "op-acc" }, [el("label", { class: "op-campo" }, ["Período", sel]), el("span", { class: "op-muted", text: "Quienes se anotaron con un código de referido (" + String(M.pct.desc).replace(".", ",") + " % de descuento en su paquete)." })]));
         wrap.appendChild(el("div", { class: "op-kpis" }, [
             el("div", { class: "op-kpi" }, [el("span", { text: "Se anotaron" }), el("b", { text: String(l.length) })]),
             el("div", { class: "op-kpi" + (sin ? " is-warn" : " is-ok") }, [el("span", { text: "Sin contactar" }), el("b", { text: String(sin) }), el("small", { text: sin ? "Llamalos o asignalos en «Para llamar»" : "Todos contactados" })]),
@@ -266,9 +315,9 @@
         wrap.appendChild(el("h2", { text: "Cobro a referidos · " + (PY ? "Paraguay" : "Bolivia") }));
         wrap.appendChild(el("p", { class: "op-muted", text: "Al anotarse con un código, el cliente elige su paquete con el descuento, paga con el QR y manda el comprobante, que llega a «Pagos por confirmar». El QR se carga en un solo lugar: Cobros QR (el de Referidos o, si no hay, el general)." }));
         var qrBox = el("div", { class: "rv-cobro-qr" }, [el("p", { class: "op-muted", text: "Buscando el QR…" })]);
-        var desc = el("input", { type: "number", min: "0", max: "50", value: String(DESC) });
+        var desc = { value: String(M.pct.desc) };   // el descuento se cambia arriba, en «Porcentajes de referidos»
         var estado = el("p", { class: "op-muted", "aria-live": "polite" });
-        var publicar = el("button", { type: "submit", class: "op-btn is-fuerte", text: "Guardar descuento" });
+        var publicar = el("button", { type: "submit", class: "op-btn is-fuerte", text: "Guardar paquetes" });
         var previa = null, paquetes = [], elegidos = {};
         /* Paquetes que se ofrecen al referido: se eligen acá (no salen todos los del ERP). */
         var cajaPaq = el("div", { class: "rv-paqs" }), cuenta = el("p", { class: "op-muted" });
@@ -296,14 +345,11 @@
             var q = a[2]; qrBox.textContent = "";
             if (q) { qrBox.appendChild(el("img", { class: "rv-qr", src: q.imagen, alt: "QR de cobro" })); qrBox.appendChild(el("p", { class: "op-muted", text: (q.id === "referidos" ? "QR de Referidos" : "QR general") + (COBRO_QR.datosTexto(q) ? " · " + COBRO_QR.datosTexto(q) : "") })); }
             else qrBox.appendChild(el("p", { class: "op-msg is-warn", text: "Todavía no hay QR cargado: mientras tanto, al cliente solo le dice «mostrá esta pantalla en caja»." }));
-            if (previa && previa.desc != null) desc.value = String(previa.desc);
             estado.textContent = previa ? "Publicado el " + new Date(previa.fecha_on).toLocaleDateString("es-BO") + "." : "";
             if (!paquetes.length) estado.textContent += " Falta la lista de paquetes: la trae Administración con «Actualizar ahora» en Mis referidos → Administración.";
         }, function (e) { estado.textContent = errTxt(e); });
-        desc.addEventListener("input", function () { if (paquetes.length) pintarPaquetes(); });
         var form = el("form", { class: "rv-cobro-form" }, [
             qrBox,
-            el("label", { class: "op-campo" }, ["Descuento para el cliente (%)", desc]),
             el("div", { class: "op-campo" }, ["Paquetes que se ofrecen al referido (se guarda solo al marcar)", cuenta, el("div", { class: "op-acc" }, [
                 el("button", { type: "button", class: "op-btn", text: "Marcar todos", onclick: function () { paquetes.forEach(function (p) { elegidos[p.nombre] = 1; }); pintarPaquetes(); guardarSolo(); } }),
                 el("button", { type: "button", class: "op-btn", text: "Ninguno", onclick: function () { elegidos = {}; pintarPaquetes(); guardarSolo(); } })]), cajaPaq]),
@@ -342,6 +388,7 @@
         M.puedeConfirmar = r("jefe_atc") || r("administracion") || r("direccion");
         if (M.puedeConfirmar) { M.vista = /cobro/.test(location.hash) ? "cobro" : "resumen"; cargarEquipo().then(function () { if (M.vista === "llamar") pintar(); }); }
         M.uid = CMFB.usuarioKey(); M.nombre = (window.CM_USUARIO && CM_USUARIO.nombre) || CMFB.nombre() || "";
+        cargarPct().then(function () { pintar(); });
         cargar();
         setInterval(function () { if (!document.hidden) cargar(); }, 120000);
     });

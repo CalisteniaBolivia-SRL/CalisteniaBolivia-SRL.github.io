@@ -266,3 +266,9 @@ html.embebido .op { padding-top: 0; }
 .rc-bloque { margin: 14px 0; } .rc-bloque h3 { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #A4A8AF; margin: 0 0 6px; } .rc-bloque p { white-space: pre-wrap; margin: 0; }
 .rc-detalle > .op-acc { margin-bottom: 10px; }
 td.rc-hab { display: table-cell; } td.rc-hab .op-chip { margin: 1px 4px 1px 0; } .rc-buscar > .op-kpis { margin-bottom: 12px; }
+/* Referidos nuevos: porcentajes del programa (descuento al cliente y comisión a quien refiere) */
+.rv-pct { margin-bottom: 12px; } .rv-pct-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px; margin: 8px 0 12px; }
+.rv-pct-dato { border-left: 2px solid #E30613; padding-left: 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rv-pct-dato span { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #A4A8AF; } .rv-pct-dato b { font-size: 30px; line-height: 1.1; } .rv-pct-dato small { color: #A4A8AF; font-size: 12px; }
+.rv-pct-form { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); gap: 10px 16px; margin-top: 4px; } .rv-pct-form[hidden] { display: none; } .rv-pct-form > .op-acc, .rv-pct-form > p { grid-column: 1 / -1; }
+@media (max-width: 560px) { .rv-pct-datos, .rv-pct-form { grid-template-columns: 1fr; } }
