@@ -2,6 +2,10 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Memos de Recursos Humanos (08/12/2026) · `dashboard/memos*.{html,js}`
+- ✓ Bolivia y Paraguay (mismo módulo; `rh_memo` / `py_rh_memo`, personal de `car_persona`). Lista del personal, memo en tres pasos (reflexión, llamada de atención, falta grave) con el texto armado, entrega por WhatsApp o impreso, «Leí y recibí» del trabajador con su usuario del ERP, foto del memo firmado, file de cada uno y respaldo en PDF (Excel solo Dirección, por el candado de descargas). No se editan ni se borran; anula solo Dirección.
+- Falta: probar con un usuario real de RRHH; revisar con Legal el texto de los tres memos; decidir si «Mis memos» va también como tarjeta del portal para todo el personal (hoy se entra por el enlace).
+
 ## Pantallas: cartelería digital de las sucursales (07/12/2026) · `dashboard/pantallas*.{html,js}` + `dashboard/pantalla.{html,js}`
 - ✓ Bolivia y Paraguay (mismo módulo; `tv_pantalla`, `tv_lista`, `tv_medio` / con `py_`). Marketing y Dirección registran cada tele con un código, arman listas (imagen, video por enlace, aviso con texto, página web; segundos y horario por contenido), asignan lista por pantalla, ven cuáles están en línea, pausan, recargan y «mandan ahora» a una o a todas. La tele abre `pantalla.html`, escribe su código una vez y escucha los cambios en vivo.
 - ✓ Reglas de Firestore publicadas el 07/12/2026 y probadas con el simulador. Falta: probar en una tele real y, si se quiere control del aparato, un MDM.
