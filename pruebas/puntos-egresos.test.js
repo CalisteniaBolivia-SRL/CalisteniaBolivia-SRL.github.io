@@ -49,3 +49,25 @@ test("planilla P.E.: usa el Historial del detalle (costo real) cuando es la mism
     const r2 = P.elegirPE(tab, [ajena, []], SEDES.slice(0, 2), hoy);
     assert.strictEqual(r2.real, false); assert.deepStrictEqual(r2.filas.map((f) => f.monto), [1000]);
 });
+
+test("planilla P.E.: el detalle por sede separa alquiler, agua, luz e internet, y completa el alquiler que la planilla no trae", () => {
+    const hoy = new Date(2026, 11, 8), cab = ["Link de Detalle  Fecha de Pago", "Servicio", "https://docs.google.com/x Clasificacion", "Noviembre (2026)", "Diciembre (2026)", "TOTAL"];
+    const sedes = SEDES.slice(0, 2);
+    const tabs = [
+        { nombre: "1.Alquileres", filas: [cab, ["25", "Cristo", "Dueño Uno", "-", " 1.000,00 ", "1000"], ["25", "Mutualista", "Dueño Dos", "-", "-", "-"]] },
+        { nombre: "2.Servicios Basicos", filas: [cab, ["", "Agua", "", "0", "30", "30"], ["", "Cristo", "AGUA 1", "0", "10", "10"], ["", "Mutualista", "AGUA 2", "0", "20", "20"], ["", "Luz", "", "0", "-", "-"], ["", "Oficina", "CRE 0", "0", "50", "50"], ["", "Mutualista", "CRE 3", "0", "100", "100"]] }
+    ];
+    const filas = P.filasPE(tabs, sedes, hoy);
+    assert.deepStrictEqual(filas.filter((f) => f.sede === "mutualista").map((f) => f.sub), ["Agua", "Luz"]);
+    const r = P.repartirPE(filas, sedes);
+    assert.deepStrictEqual(r.sedes.mutualista.lineas, [{ rubro: "Agua", monto: 20 }, { rubro: "Luz", monto: 100 }]);
+    assert.deepStrictEqual(r.sedes.cristo.lineas, [{ rubro: "Alquiler", monto: 1000 }, { rubro: "Agua", monto: 10 }]);
+    /* a mano: solo donde la planilla no lo trae */
+    const m = P.repartirPE(P.completarAlquiler(filas, sedes, { mutualista: { alquiler: 700 }, cristo: { alquiler: 9 } }, {}), sedes);
+    assert.strictEqual(m.sedes.mutualista.directo, 820); assert.strictEqual(m.sedes.cristo.directo, 1010);
+    assert.deepStrictEqual(m.sedes.mutualista.lineas[2], { rubro: "Alquiler", monto: 700, origen: "manual" });
+    /* sin nada a mano: el último alquiler leído; la memoria solo guarda lo leído de la planilla */
+    const a = P.repartirPE(P.completarAlquiler(filas, sedes, {}, { mutualista: { monto: 650, mes: "2026-11" } }), sedes);
+    assert.deepStrictEqual(a.sedes.mutualista.lineas[2], { rubro: "Alquiler", monto: 650, origen: "anterior", mesRef: "2026-11" });
+    assert.deepStrictEqual(P.memoriaAlquiler({ mutualista: { monto: 650, mes: "2026-11" } }, P.completarAlquiler(filas, sedes, { mutualista: { alquiler: 700 } }, {}), "2026-12"), { mutualista: { monto: 650, mes: "2026-11" }, cristo: { monto: 1000, mes: "2026-12" } });
+});
