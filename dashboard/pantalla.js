@@ -18,7 +18,8 @@
     var codigo = L.normCodigo(q.get("c") || (guardado && guardado.codigo) || "");
     var E = { pantalla: null, lista: null, listaId: null, bajaLista: null, firma: "", items: [], i: -1, reloj: null, medios: {}, capa: null, urgente: false };
 
-    function db() { return firebase.firestore(); }
+    /* La tele no pasa por el ingreso del centro de mando: acá se enciende Firebase con la configuración del proyecto. */
+    function db() { if (firebase.apps && !firebase.apps.length && window.CM_FIREBASE_CONFIG) firebase.initializeApp(window.CM_FIREBASE_CONFIG); return firebase.firestore(); }
     function col(n) { return db().collection((pais === "paraguay" ? "py_" : "") + n); }
     function el(tag, clase, texto) { var e = document.createElement(tag); if (clase) e.className = clase; if (texto != null) e.textContent = texto; return e; }
 
