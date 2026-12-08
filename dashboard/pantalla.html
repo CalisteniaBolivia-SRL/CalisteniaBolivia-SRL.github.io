@@ -35,7 +35,11 @@ html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: h
 #tv-inicio input { width: 12ch; text-transform: uppercase; letter-spacing: .2em; text-align: center; }
 #tv-inicio input:focus, #tv-inicio select:focus, #tv-inicio button:focus { outline: none; border-color: #fff; }
 #tv-inicio button { background: #fff; color: #0D0E10; border-color: #fff; font-weight: 700; cursor: pointer; }
-#tv-inicio .tv-error { color: #E5736B; min-height: 3vh; }
+#tv-inicio .tv-error { color: #E5736B; }
+#tv-inicio form[hidden] { display: none; }
+#tv-mio { font-size: 24vh; line-height: 1; font-weight: 900; letter-spacing: .04em; color: #fff; border: .6vh solid #E30613; padding: 3vh 5vw; font-family: "Segoe UI", Roboto, Arial, sans-serif; white-space: nowrap; }
+#tv-inicio p b { color: #fff; } #tv-inicio .tv-estado { color: #6FBF95; font-size: 2.4vh; }
+#tv-inicio #tv-tengo { font-size: 2vh; padding: 1vh 1.6vh; background: none; color: #8F949B; border: 1px solid #2B2E33; font-weight: 400; }
 .tv-espera { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; width: 100%; height: 100%; background: #0A0A0B; text-align: center; }
 .tv-espera img { width: auto; height: 16vh; object-fit: contain; background: none; }
 .tv-espera b { font-size: 4vh; letter-spacing: .08em; text-transform: uppercase; } .tv-espera span { font-size: 2.4vh; color: #8F949B; }
@@ -45,16 +49,19 @@ html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: h
 <div id="tv" aria-live="off"></div>
 <div id="tv-pie"></div>
 <section id="tv-inicio" hidden>
-  <h1>Conectar esta pantalla</h1>
-  <p>Escribí el código de la pantalla que te dio Marketing (por ejemplo SCZ1). Se escribe una sola vez: la pantalla lo recuerda aunque se apague.</p>
-  <form id="tv-form" autocomplete="off">
+  <h1>Enlazar esta pantalla</h1>
+  <div id="tv-mio" aria-label="Código de esta pantalla">· · · ·</div>
+  <p>En el centro de mando abrí <b>Pantallas</b> → <b>Enlazar una pantalla</b> y escribí este código. La tele se conecta sola: acá no hay que tocar nada.</p>
+  <p class="tv-estado" id="tv-estado" role="status">Preparando…</p>
+  <p class="tv-error" id="tv-error" role="alert"></p>
+  <button type="button" id="tv-tengo">Ya tengo un código de antes</button>
+  <form id="tv-form" autocomplete="off" hidden>
     <select id="tv-pais" aria-label="País"><option value="bolivia">Bolivia</option><option value="paraguay">Paraguay</option></select>
     <input id="tv-codigo" maxlength="12" aria-label="Código de la pantalla" placeholder="CÓDIGO" inputmode="text" autocapitalize="characters">
     <button type="submit">Conectar</button>
   </form>
-  <p class="tv-error" id="tv-error" role="alert"></p>
 </section>
 <script src="pantallas-logica.js?v=1"></script>
-<script src="pantalla.js?v=1"></script>
+<script src="pantalla.js?v=2"></script>
 </body>
 </html>
