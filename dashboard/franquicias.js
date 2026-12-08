@@ -40,7 +40,7 @@
         var l = M.admin ? col("fr_liquidacion").get() : col("fr_liquidacion").where("uids", "array-contains", M.yo).get();
         var c = M.admin ? col("fr_franquicia").doc("_modelo").get().then(function (d) { M.modelo = F.modelo(d.exists ? d.data() : null); }, function () {}) : null;
         return Promise.all([f, l, c]).then(function (a) {
-            M.franq = a[0].docs.filter(function (d) { return d.id !== "_modelo"; }).map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (x, y) { return String(x.nombre).localeCompare(String(y.nombre)); });
+            M.franq = a[0].docs.filter(function (d) { return d.id.charAt(0) !== "_"; }).map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (x, y) { return String(x.nombre).localeCompare(String(y.nombre)); });
             M.liq = a[1].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (x, y) { return String(y.mes).localeCompare(String(x.mes)); });
         });
     }
@@ -270,14 +270,154 @@
         return w;
     }
 
+    /* ---------- Escenario: vender una sede propia como franquicia ----------
+       Arriba el consolidado de la empresa a 12 meses (hoy contra «con la venta»); abajo los préstamos de la planilla
+       «Crowdfunding» de Puntos de equilibrio: se marca cuáles se pagan con la venta y el proyectado cambia solo.
+       Lo que se elige queda guardado en (py_)fr_franquicia/_escenario. Montos en la moneda del país. */
+    var MON = PY ? "Gs" : "Bs", E = { estado: "", sedes: [], pl: null, prest: [], tcPlanilla: null, avisos: [], cfg: {} }, escT = null;
+    function local(n) { if (n == null || !isFinite(n)) return "—"; var v = Math.round(n); return (v < 0 ? "−" : "") + MON + " " + String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+    function resp(r) { if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } } r = r || {}; return r.result && !r.filas ? r.result : r; }
+    function cargarEscenario() {
+        E.estado = "cargando"; E.avisos = [];
+        var h = hoy().slice(0, 7), fin = mesAnt(h), ini = mesAnt(mesAnt(fin));
+        var ventas = (window.CM && CM.llamar ? CM.llamar("reporte_ventas", { desde: ini + "-01", hasta: finMes(fin), agrupar_por: "sucursal" }).then(resp) : Promise.reject()).then(function (r) {
+            E.sedes = (r.filas || []).filter(function (f) { return f.grupo && !/oficina|alto las palmas/i.test(f.grupo) && Number(f.total) > 0; }).map(function (f) { return { clave: norm(f.grupo), nombre: String(f.grupo).trim(), ingresos: Math.round(Number(f.total) / 3) }; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
+            if (!E.sedes.length) E.avisos.push("El ERP no devolvió ventas por sede: cargá los ingresos a mano.");
+        }, function () { E.sedes = []; E.avisos.push("No se pudieron leer las ventas por sede del ERP: cargá los ingresos a mano."); });
+        var costos = col("sede_costo").doc("planilla").get().then(function (d) { E.pl = d.exists ? d.data() : null; if (!E.pl) E.avisos.push("Todavía no hay costos por sede leídos: abrí una vez el Tablero de sedes, o cargá los costos a mano."); }, function () { E.pl = null; });
+        var prest = col("pe_config").doc("archivos").get().then(function (d) {
+            var P = window.PUNTOS, l = P ? P.enlaces((d.exists && d.data().crowdfunding) || "") : [];
+            if (!l.length) { E.avisos.push("Falta enlazar la planilla «Crowdfunding» en Puntos de equilibrio: sin ella no hay préstamos para elegir."); return; }
+            return Promise.all(l.map(function (u) { return fetch(P.urlCsv(u) + "&_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) { return /^\s*<(!doctype|html)/i.test(t) ? { lista: [], tc: null } : F.prestamos(P.csv(t)); }, function () { return { lista: [], tc: null }; }); })).then(function (rs) {
+                E.prest = []; E.tcPlanilla = null; var vistos = {};
+                rs.forEach(function (r) { if (r.tc && !E.tcPlanilla) E.tcPlanilla = r.tc; r.lista.forEach(function (x) { if (!vistos[x.id]) { vistos[x.id] = 1; E.prest.push(x); } }); });
+                if (!E.prest.length) E.avisos.push("Leí la planilla «Crowdfunding» pero no encontré la lista de préstamos (una fila por préstamo, con «Acreedor», «Saldo capital» y una columna por mes). Tiene que estar compartida como «Cualquier persona con el enlace · Lector».");
+            });
+        }, function () { E.avisos.push("No se pudo leer el enlace de la planilla «Crowdfunding»."); });
+        var cfg = col("fr_franquicia").doc("_escenario").get().then(function (d) { E.cfg = d.exists ? d.data() : {}; }, function () { E.cfg = {}; });
+        return Promise.all([ventas, costos, prest, cfg]).then(function () { E.estado = "listo"; });
+    }
+    function guardarEscenario() {
+        clearTimeout(escT);
+        escT = setTimeout(function () { col("fr_franquicia").doc("_escenario").set(Object.assign({}, E.cfg, { uids: [], fecha_mod: new Date().toISOString(), por: M.nombre })).then(function () { msg("Escenario guardado.", "ok"); }, function (e) { msg(errTxt(e), "bad"); }); }, 700);
+    }
+    function vistaEscenario() {
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+        if (E.estado !== "listo") {
+            w.appendChild(el("section", { class: "op-card" }, [el("p", { class: "op-muted", text: "Leyendo ventas por sede, costos y préstamos…" })]));
+            if (E.estado !== "cargando") cargarEscenario().then(function () { if (M.vista === "esc") pintar(); });
+            return w;
+        }
+        var c = E.cfg, m = M.modelo, plS = (E.pl && E.pl.sedes) || {};
+        if (!c.sede || !E.sedes.some(function (x) { return x.clave === c.sede; })) c.sede = E.sedes.length ? E.sedes[0].clave : (c.sede || "");
+        var sd = E.sedes.filter(function (x) { return x.clave === c.sede; })[0] || { clave: c.sede, nombre: "la sede", ingresos: 0 };
+        /* lo automático (ERP y planilla) y lo que Dirección escribió encima */
+        var auto = { ingSede: sd.ingresos, cosSede: (plS[sd.clave] && plS[sd.clave].directo) || 0, otrosSede: 0, ingEmp: E.sedes.reduce(function (a, x) { return a + x.ingresos; }, 0), cosEmp: (E.pl && E.pl.total) || 0,
+            precio: 0, cuota: m.cuota, tc: E.tcPlanilla || (PY ? 7500 : 6.96) };
+        auto.ingFranq = null;
+        var porSede = (c.porSede && c.porSede[sd.clave]) || {};
+        var val = function (k) { var o = k === "ingSede" || k === "cosSede" || k === "otrosSede" || k === "ingFranq" ? porSede[k] : c[k]; return o != null && o !== "" && isFinite(Number(o)) ? Number(o) : (k === "ingFranq" ? val("ingSede") : auto[k]); };
+        var conFee = c.conFee == null ? !!m.backoffice_on : !!c.conFee, tc = val("tc"), pagar = c.pagar || {};
+        var R = F.escenario({ inicio: (function () { var h = hoy().slice(0, 7), y = +h.slice(0, 4), mm = +h.slice(5, 7) + 1; if (mm > 12) { mm = 1; y++; } return y + "-" + String(mm).padStart(2, "0"); })(), n: 12, tc: tc,
+            empresa: { ingresos: val("ingEmp"), costos: val("cosEmp") }, sede: { ingresos: val("ingSede"), costos: val("cosSede") + val("otrosSede") },
+            franquicia: { ingresos: val("ingFranq"), regalia: m.regalia, fee: m.backoffice, conFee: conFee }, entra: (val("precio") + val("cuota")) * tc, prestamos: E.prest, pagar: pagar });
+        var cambiar = function () { guardarEscenario(); pintar(); };
+        var campo = function (k, rotulo, unidad, ayuda, deSede) {
+            var guardado = deSede ? porSede[k] : c[k], a = k === "ingFranq" ? val("ingSede") : auto[k];
+            var i = el("input", { type: "number", min: "0", step: "any", inputmode: "decimal", value: guardado != null && guardado !== "" ? String(guardado) : "", placeholder: a ? String(a) : "0", "aria-label": rotulo });
+            i.onchange = function () {
+                var v = i.value.trim() === "" ? null : Math.max(0, Number(i.value) || 0);
+                if (deSede) { c.porSede = c.porSede || {}; c.porSede[sd.clave] = c.porSede[sd.clave] || {}; if (v == null) delete c.porSede[sd.clave][k]; else c.porSede[sd.clave][k] = v; } else if (v == null) delete c[k]; else c[k] = v;
+                cambiar();
+            };
+            return el("label", { class: "op-campo fr-campo" }, [el("span", { class: "fr-lbl", text: rotulo }), el("div", { class: "fr-in" }, [i, el("span", { text: unidad })]), el("small", { class: "op-muted", text: ayuda + (guardado != null && guardado !== "" ? " Escrito a mano; borralo para volver al automático." : "") })]);
+        };
+        /* 1. qué se vende y en qué condiciones */
+        var sel = el("select", { "aria-label": "Sede que se vende" }, E.sedes.map(function (x) { return el("option", { value: x.clave, text: x.nombre, selected: x.clave === c.sede }); }));
+        sel.onchange = function () { c.sede = sel.value; cambiar(); };
+        var chk = el("input", { type: "checkbox", checked: conFee }); chk.onchange = function () { c.conFee = chk.checked; cambiar(); };
+        var s1 = el("section", { class: "op-card" }, [el("h2", { text: "1. Qué sede se vende y en qué condiciones" }),
+            el("p", { class: "op-muted", text: "Elegí la sede. Los números salen solos (ventas del ERP: promedio de los últimos 3 meses; costos: planilla de punto de equilibrio) y podés escribir encima cualquiera. Regalía del " + pct(m.regalia) + " y fee de administración del " + pct(m.backoffice) + ": se cambian en «Modelo»." })]);
+        E.avisos.forEach(function (a) { s1.appendChild(el("p", { class: "fr-aviso", text: a })); });
+        s1.appendChild(el("div", { class: "fr-form", style: "margin-top:10px" }, [
+            E.sedes.length ? el("label", { class: "op-campo fr-campo" }, [el("span", { class: "fr-lbl", text: "Sede que se vende" }), sel, el("small", { class: "op-muted", text: "Pasa a ser franquicia: deja de ser ingreso propio." })]) : null,
+            campo("ingSede", "Ingresos de la sede por mes", MON, "Lo que hoy vende la sede y se deja de cobrar.", true),
+            campo("cosSede", "Costos propios de la sede por mes", MON, "Alquiler, agua, luz, internet: pasan al franquiciado.", true),
+            campo("otrosSede", "Otros costos que se van con la sede", MON, "Sueldos de sus entrenadores, ATC y limpieza, si los toma el franquiciado.", true),
+            campo("ingFranq", "Ingresos esperados de la franquicia", MON, "Sobre esto se cobra la regalía. Si no escribís nada, lo mismo que vende hoy.", true),
+            campo("precio", "Precio de venta de la sede", "USD", "Lo que paga el comprador por la sede armada."),
+            campo("cuota", "Cuota de entrada de la franquicia", "USD", "Se suma al precio. Por defecto, la del modelo."),
+            campo("tc", "Tipo de cambio", MON + " por USD", E.tcPlanilla ? "El que usa la planilla de préstamos: " + String(E.tcPlanilla).replace(".", ",") + "." : "Para pasar los dólares a " + MON + "."),
+            campo("ingEmp", "Ingresos de toda la empresa por mes", MON, "Suma de todas las sedes."),
+            campo("cosEmp", "Costos de toda la empresa por mes", MON, "Total de la planilla de punto de equilibrio, sin préstamos."),
+            el("label", { class: "fr-sw is-todo" }, [chk, " La franquicia toma el fee de administración (la administramos nosotros)"])]));
+        w.appendChild(s1);
+        /* 2. resumen */
+        var tono = function (n) { return n > 0 ? "ok" : n < 0 ? "bad" : ""; };
+        var s2 = el("section", { class: "op-card" }, [el("h2", { text: "2. Cómo queda la empresa en 12 meses" }), el("div", { class: "fr-tars" }, [
+            el("div", { class: "fr-tar is-fuerte is-" + (tono(R.diferencia12) || "warn") }, [el("span", { text: "Diferencia en 12 meses por vender " + sd.nombre }), el("b", { text: local(R.diferencia12) }), el("p", { text: "Resultado hoy: " + local(R.total.hoy.resultado) + " · Con la venta: " + local(R.total.venta.resultado) + ". No incluye lo que entra por la venta." })]),
+            el("div", { class: "fr-tar" }, [el("span", { text: "La sede dejaba por mes" }), el("b", { text: local(R.sedeDejaba) }), el("small", { text: "Ingresos menos sus costos" })]),
+            el("div", { class: "fr-tar" }, [el("span", { text: "Como franquicia deja por mes" }), el("b", { text: local(R.franquiciaDeja) }), el("small", { text: "Regalía " + local(R.regaliaMes) + (R.feeMes ? " + fee " + local(R.feeMes) : " · sin fee de administración") })]),
+            el("div", { class: "fr-tar" }, [el("span", { text: "Entra por la venta" }), el("b", { text: local(R.entra) }), el("small", { text: usd(val("precio") + val("cuota")) + " al cambio de " + String(tc).replace(".", ",") })]),
+            el("div", { class: "fr-tar is-" + tono(R.sobra) }, [el("span", { text: R.sobra < 0 ? "Falta para pagar lo marcado" : "Sobra después de pagar préstamos" }), el("b", { text: local(Math.abs(R.sobra)) }), el("small", { text: "Préstamos marcados: " + local(R.pagoPrestamos) })]),
+            el("div", { class: "fr-tar" }, [el("span", { text: "Deuda hoy" }), el("b", { text: local(R.deudaAntes) }), el("small", { text: "Capital más atrasos" })]),
+            el("div", { class: "fr-tar is-ok" }, [el("span", { text: "Deuda después" }), el("b", { text: local(R.deudaDespues) }), el("small", { text: "Cuotas que dejan de salir en 12 meses: " + local(R.cuotasQueSeVan) })]),
+            el("div", { class: "fr-tar is-" + tono(R.acumuladoHoy) }, [el("span", { text: "Caja acumulada a 12 meses, hoy" }), el("b", { text: local(R.acumuladoHoy) }), el("small", { text: "Sin vender nada" })]),
+            el("div", { class: "fr-tar is-" + tono(R.cajaFinal) }, [el("span", { text: "Caja acumulada a 12 meses, con la venta" }), el("b", { text: local(R.cajaFinal) }), el("small", { text: "Arranca con lo que sobra de la venta" })])])]);
+        w.appendChild(s2);
+        /* 3. consolidado mes a mes */
+        var MC = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"], cabM = R.meses.map(function (x) { return MC[+x.slice(5) - 1] + " " + x.slice(2, 4); });
+        var fila = function (rot, f, tot, cls) { return el("tr", { class: cls || "" }, [el("td", { text: rot })].concat(R.filas.map(function (x) { var v = f(x); return el("td", { class: cls && v < 0 ? "fr-mal" : "", text: local(v).replace(MON + " ", "") }); })).concat([el("td", { text: tot == null ? "" : local(tot).replace(MON + " ", "") })])); };
+        var sep = function (t) { return el("tr", {}, [el("th", { colspan: String(R.meses.length + 2), style: "text-align:left;color:#fff;padding-top:14px", text: t })]); };
+        var s3 = el("section", { class: "op-card" }, [el("h2", { text: "3. Consolidado mes a mes (" + MON + ")" }), el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla fr-esc" }, [
+            el("thead", {}, [el("tr", {}, [el("th", { text: "" })].concat(cabM.map(function (t) { return el("th", { text: t }); })).concat([el("th", { text: "12 meses" })]))]),
+            el("tbody", {}, [sep("Hoy, sin vender"),
+                fila("Ingresos", function (x) { return x.hoy.ingresos; }, R.total.hoy.ingresos), fila("Costos", function (x) { return -x.hoy.costos; }, -R.total.hoy.costos), fila("Préstamos (cuotas)", function (x) { return -x.hoy.prestamos; }, -R.total.hoy.prestamos),
+                fila("Resultado", function (x) { return x.hoy.resultado; }, R.total.hoy.resultado, "fr-tot"),
+                sep("Con " + sd.nombre + " vendida como franquicia"),
+                fila("Ingresos (sin la sede)", function (x) { return x.venta.ingresos; }, R.total.venta.ingresos), fila("Regalía", function (x) { return x.venta.regalia; }, R.total.venta.regalia),
+                conFee ? fila("Fee de administración", function (x) { return x.venta.fee; }, R.total.venta.fee) : null,
+                fila("Costos (sin la sede)", function (x) { return -x.venta.costos; }, -R.total.venta.costos), fila("Préstamos que quedan", function (x) { return -x.venta.prestamos; }, -R.total.venta.prestamos),
+                fila("Resultado", function (x) { return x.venta.resultado; }, R.total.venta.resultado, "fr-tot"),
+                fila("Diferencia contra hoy", function (x) { return x.diferencia; }, R.diferencia12, "fr-tot"),
+                fila("Caja acumulada (con lo que sobra de la venta)", function (x) { return x.venta.acumulado; }, null, "fr-tot")])])]),
+            el("p", { class: "op-muted", text: "Ingresos y costos se repiten cada mes con el promedio de hoy; las cuotas de préstamos son las de cada mes en la planilla (incluye devoluciones de capital). Los atrasos no entran mes a mes: están en «Deuda hoy» y se pagan si marcás el préstamo." })]);
+        w.appendChild(s3);
+        /* 4. préstamos */
+        var s4 = el("section", { class: "op-card" }, [el("h2", { text: "4. Préstamos: cuáles se pagan con la venta" }),
+            el("p", { class: "op-muted", text: "Salen de la planilla «Crowdfunding» de Puntos de equilibrio. Marcá los que se pagan: se descuenta capital más atrasos de lo que entra y sus cuotas salen del proyectado." })]);
+        if (R.prestamos.length) {
+            var grupos = [], gi = {}; R.prestamos.forEach(function (l) { var g = l.grupo || "Préstamos"; if (gi[g] == null) { gi[g] = grupos.length; grupos.push({ g: g, l: [] }); } grupos[gi[g]].l.push(l); });
+            var cuerpo = [];
+            grupos.forEach(function (G) {
+                var todos = G.l.every(function (l) { return l.paga; }), cg = el("input", { type: "checkbox", checked: todos, "aria-label": "Marcar todo " + G.g });
+                cg.onchange = function () { c.pagar = c.pagar || {}; G.l.forEach(function (l) { if (cg.checked) c.pagar[l.id] = true; else delete c.pagar[l.id]; }); cambiar(); };
+                cuerpo.push(el("tr", {}, [el("th", { colspan: "8", style: "text-align:left;color:#fff;padding-top:14px" }, [el("label", { class: "fr-sw" }, [cg, " " + G.g + " · " + G.l.length])])]));
+                G.l.forEach(function (l) {
+                    var ck = el("input", { type: "checkbox", checked: l.paga, "aria-label": "Pagar " + l.acreedor });
+                    ck.onchange = function () { c.pagar = c.pagar || {}; if (ck.checked) c.pagar[l.id] = true; else delete c.pagar[l.id]; cambiar(); };
+                    var mo = l.moneda === "USD" ? "USD" : MON, f = function (v) { return v ? mo + " " + String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ".") : "—"; };
+                    cuerpo.push(el("tr", { class: l.paga ? "fr-pagado" : "" }, [el("td", {}, [el("label", { class: "fr-sw" }, [ck, " " + l.acreedor])]), el("td", { text: f(l.saldo) }), el("td", { class: l.atrasos ? "fr-mal" : "", text: f(l.atrasos) }), el("td", { text: l.tasa != null ? pct(l.tasa) : "—" }), el("td", { text: l.frecuencia || "—" }), el("td", { text: f(l.cuotas12) }), el("td", { text: local(l.deuda) }), el("td", { text: l.paga ? "Se paga" : "Queda" })]));
+                });
+            });
+            cuerpo.push(el("tr", { class: "fr-tot" }, [el("td", { text: "Deuda hoy" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: local(R.deudaAntes) }), el("td", { text: "" })]));
+            cuerpo.push(el("tr", { class: "fr-tot" }, [el("td", { text: "Se paga con la venta" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: local(R.pagoPrestamos) }), el("td", { text: "" })]));
+            cuerpo.push(el("tr", { class: "fr-tot" }, [el("td", { text: "Deuda después" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: local(R.deudaDespues) }), el("td", { text: "" })]));
+            s4.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla fr-esc" }, [el("thead", {}, [el("tr", {}, ["Acreedor", "Saldo capital", "Atrasos", "Tasa anual", "Paga", "Cuotas en 12 meses", "Deuda en " + MON, ""].map(function (t) { return el("th", { text: t }); }))]), el("tbody", {}, cuerpo)])]));
+        } else s4.appendChild(el("p", { class: "op-muted", text: "No hay préstamos leídos todavía." }));
+        s4.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Volver a leer ventas, costos y préstamos", onclick: function () { E.estado = ""; pintar(); } })]));
+        w.appendChild(s4);
+        return w;
+    }
+
     function tabs() {
         var t = $("fr-tabs"); t.textContent = "";
-        (M.admin ? [["modelo", "Modelo"], ["lista", "Franquiciados"], ["liq", "Liquidaciones"], ["mi", "Tablero del inversionista"]] : [["mi", "Mi franquicia"]]).forEach(function (x) {
+        (M.admin ? [["modelo", "Modelo"], ["esc", "Vender una sede"], ["lista", "Franquiciados"], ["liq", "Liquidaciones"], ["mi", "Tablero del inversionista"]] : [["mi", "Mi franquicia"]]).forEach(function (x) {
             var b = el("button", { type: "button", role: "tab", class: M.vista === x[0] ? "is-on" : "", "aria-selected": M.vista === x[0] ? "true" : "false", text: x[1] });
             b.onclick = function () { M.vista = x[0]; pintar(); }; t.appendChild(b);
         });
     }
-    function pintar() { tabs(); var v = $("fr-vista"); v.textContent = ""; v.appendChild(M.vista === "modelo" ? vistaModelo() : M.vista === "lista" ? vistaFranquiciados() : M.vista === "liq" ? vistaLiquidaciones() : vistaMia()); }
+    function pintar() { tabs(); var v = $("fr-vista"); v.textContent = ""; v.appendChild(M.vista === "modelo" ? vistaModelo() : M.vista === "esc" ? vistaEscenario() : M.vista === "lista" ? vistaFranquiciados() : M.vista === "liq" ? vistaLiquidaciones() : vistaMia()); }
 
     if (PY) $("fr-eyebrow").textContent = "Calistenia Company · Paraguay · Franquicias";
     var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;

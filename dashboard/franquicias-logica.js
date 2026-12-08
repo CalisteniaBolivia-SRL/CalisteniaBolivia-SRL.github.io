@@ -99,6 +99,92 @@
         if (dec === 100) { ent++; dec = 0; }
         return (neg ? "−" : "") + "USD " + String(ent).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + (dec ? "," + String(dec).padStart(2, "0") : "");
     }
-    var API = { renta: renta, cuotaPrestamo: cuotaPrestamo, saldoPrestamo: saldoPrestamo, inmueble: inmueble, MODELO: MODELO, modelo: modelo, liquidacion: liquidacion, calcular: calcular, franquiciado: franquiciado, usd: usd };
+    /* ---------- Escenario: vender una sede propia como franquicia (proyección a 12 meses) ----------
+       Se pierde el ingreso de la sede y sus costos; entran la regalía y, si lo toma, el fee de administración.
+       Con lo que entra por la venta se pagan los préstamos elegidos: esas cuotas dejan de salir.
+       Todo en la moneda del país; los préstamos en USD se pasan con el tipo de cambio. */
+    function nrm(t) { return String(t == null ? "" : t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim(); }
+    function nLibre(t) {
+        var x = String(t == null ? "" : t).replace(/[^\d.,\-]/g, ""); if (!/\d/.test(x)) return null;
+        var p = x.lastIndexOf("."), c = x.lastIndexOf(",");
+        if (p >= 0 && c >= 0) x = p > c ? x.replace(/,/g, "") : x.replace(/\./g, "").replace(",", ".");
+        else if (c >= 0) x = /,\d{3}(,|$)/.test(x) ? x.replace(/,/g, "") : x.replace(",", ".");
+        else if (/^\-?\d{1,3}(\.\d{3})+$/.test(x)) x = x.replace(/\./g, "");
+        var n = Number(x); return isFinite(n) ? n : null;
+    }
+    var MES_AB = { ene: 1, jan: 1, feb: 2, mar: 3, abr: 4, apr: 4, may: 5, jun: 6, jul: 7, ago: 8, aug: 8, sep: 9, set: 9, oct: 10, nov: 11, dic: 12, dec: 12 };
+    /* «Nov-26», «ene-27», «Enero (2027)», «01/2027», «01/11/2026» → "2026-11" */
+    function mesDe(t) {
+        var x = nrm(t), r, k = function (y, m) { y = +y; if (y < 100) y += 2000; return m >= 1 && m <= 12 && y > 2000 && y < 2100 ? y + "-" + String(m).padStart(2, "0") : null; };
+        if ((r = /(?:^|\s)([a-z]{3})[a-z]*\.?[\s\-\/(]+(\d{4}|\d{2})\)?$/.exec(x)) && MES_AB[r[1]]) return k(r[2], MES_AB[r[1]]);
+        if ((r = /^(\d{4})-(\d{1,2})(-\d{1,2})?$/.exec(x))) return k(r[1], +r[2]);
+        if ((r = /^(?:\d{1,2}[\/.-])?(\d{1,2})[\/.-](\d{4})$/.exec(x))) return k(r[2], +r[1]);
+        return null;
+    }
+    /* Planilla de préstamos (una fila por préstamo, una columna por mes) → { lista, tc }.
+       lista: [{ id, n, grupo, acreedor, moneda: "USD" | "LOCAL", saldo, atrasos, tasa, frecuencia, cuotas: { "2027-01": monto } }]
+       tc: tipo de cambio que usa la planilla, si trae el total en las dos monedas y el total general. */
+    function prestamos(grilla) {
+        var g = (grilla || []).map(function (f) { return (f || []).map(function (x) { return String(x == null ? "" : x).trim(); }); }), cab = -1, c = {};
+        for (var i = 0; i < g.length && cab < 0; i++) {
+            var n = g[i].map(nrm);
+            if (n.some(function (t) { return /saldo/.test(t); }) && n.some(function (t) { return /acreedor|inversor|detalle/.test(t); })) {
+                cab = i; c.meses = [];
+                n.forEach(function (t, j) {
+                    /* la cabecera puede venir pegada al título de arriba: se mira cómo termina cada celda */
+                    if (c.saldo == null && /saldo( capital)?$/.test(t)) c.saldo = j; else if (c.acre == null && /(acreedor|inversor)( \/ detalle)?$|detalle$/.test(t)) c.acre = j;
+                    else if (c.grupo == null && /grupo$/.test(t)) c.grupo = j; else if (c.mon == null && /moneda$/.test(t)) c.mon = j;
+                    else if (c.tasa == null && /tasa( anual)?$/.test(t)) c.tasa = j; else if (c.frec == null && /frecuencia$/.test(t)) c.frec = j;
+                    else if (c.atr == null && /(^| )atrasos?$/.test(t)) c.atr = j; else { var m = mesDe(g[i][j]); if (m) c.meses.push({ j: j, m: m }); }
+                });
+            }
+        }
+        if (cab < 0 || c.saldo == null || c.acre == null) return { lista: [], tc: null };
+        var lista = [], tot = {}, tc = null;
+        for (var q = cab + 1; q < g.length; q++) {
+            var f = g[q], num = nLibre(f[0]), acre = f[c.acre] || "", saldo = nLibre(f[c.saldo]) || 0;
+            if (/^total\b/i.test(acre)) { tot[/usd|\$|dolar/i.test(acre + " " + (f[c.mon] || "")) ? "usd" : "loc"] = saldo; continue; }
+            if (tot.usd > 0 && tot.loc > 0 && tc == null && !acre && saldo > tot.loc) { var x = (saldo - tot.loc) / tot.usd; if (x > 1) tc = r2(x); continue; }
+            if (num == null || !/^\d+$/.test(f[0]) || !acre) continue;
+            var cuotas = {}, atr = c.atr != null ? (nLibre(f[c.atr]) || 0) : 0, hay = false;
+            c.meses.forEach(function (mm) { var v = nLibre(f[mm.j]); if (v > 0) { cuotas[mm.m] = r2((cuotas[mm.m] || 0) + v); hay = true; } });
+            if (!(saldo > 0) && !(atr > 0) && !hay) continue;
+            lista.push({ id: "p" + f[0] + "_" + nrm(acre).replace(/[^a-z0-9]+/g, "").slice(0, 24), n: num, grupo: c.grupo != null ? f[c.grupo] : "", acreedor: acre,
+                moneda: /usd|\$|dolar/i.test(c.mon != null ? f[c.mon] : "") ? "USD" : "LOCAL", saldo: saldo, atrasos: atr,
+                tasa: c.tasa != null ? nLibre(f[c.tasa]) : null, frecuencia: c.frec != null ? f[c.frec] : "", cuotas: cuotas });
+        }
+        return { lista: lista, tc: tc };
+    }
+    function mesesDesde(ini, n) { var y = +ini.slice(0, 4), m = +ini.slice(5, 7), o = []; for (var i = 0; i < n; i++) { o.push(y + "-" + String(m).padStart(2, "0")); if (++m > 12) { m = 1; y++; } } return o; }
+    /* p: { inicio "AAAA-MM", n (12), tc, empresa: { ingresos, costos } por mes, sede: { ingresos, costos } por mes,
+            franquicia: { ingresos, regalia %, fee %, conFee }, entra (lo que entra por la venta, moneda del país),
+            prestamos: lista de prestamos(), pagar: { id: true } } */
+    function escenario(p) {
+        p = p || {}; var tc = Number(p.tc) > 0 ? Number(p.tc) : 1, ms = mesesDesde(p.inicio, p.n || 12), e = p.empresa || {}, s = p.sede || {}, fq = p.franquicia || {}, pagar = p.pagar || {};
+        var cv = function (l, v) { return l.moneda === "USD" ? v * tc : v; }, L = (p.prestamos || []).map(function (l) {
+            var c12 = 0; ms.forEach(function (m) { c12 += l.cuotas[m] || 0; });
+            return { id: l.id, n: l.n, grupo: l.grupo, acreedor: l.acreedor, moneda: l.moneda, tasa: l.tasa, frecuencia: l.frecuencia, saldo: l.saldo, atrasos: l.atrasos, cuotas12: r2(c12),
+                deuda: r2(cv(l, l.saldo + l.atrasos)), cuotas12Local: r2(cv(l, c12)), paga: !!pagar[l.id], src: l };
+        });
+        var reg = r2((Number(fq.ingresos) || 0) * (Number(fq.regalia) || 0) / 100), fee = fq.conFee ? r2((Number(fq.ingresos) || 0) * (Number(fq.fee) || 0) / 100) : 0;
+        var pago = 0, deudaAntes = 0; L.forEach(function (l) { deudaAntes += l.deuda; if (l.paga) pago += l.deuda; });
+        var entra = Number(p.entra) || 0, sobra = r2(entra - pago), acH = 0, acV = sobra, T = { hoy: { ingresos: 0, costos: 0, prestamos: 0, resultado: 0 }, venta: { ingresos: 0, regalia: 0, fee: 0, costos: 0, prestamos: 0, resultado: 0 } };
+        var filas = ms.map(function (m) {
+            var cH = 0, cV = 0; L.forEach(function (l) { var v = cv(l, l.src.cuotas[m] || 0); cH += v; if (!l.paga) cV += v; });
+            var h = { ingresos: r2(Number(e.ingresos) || 0), costos: r2(Number(e.costos) || 0), prestamos: r2(cH) }; h.resultado = r2(h.ingresos - h.costos - h.prestamos); acH = r2(acH + h.resultado); h.acumulado = acH;
+            var v = { ingresos: r2(h.ingresos - (Number(s.ingresos) || 0)), regalia: reg, fee: fee, costos: r2(h.costos - (Number(s.costos) || 0)), prestamos: r2(cV) };
+            v.resultado = r2(v.ingresos + reg + fee - v.costos - v.prestamos); acV = r2(acV + v.resultado); v.acumulado = acV;
+            Object.keys(T.hoy).forEach(function (k) { T.hoy[k] = r2(T.hoy[k] + h[k]); }); Object.keys(T.venta).forEach(function (k) { T.venta[k] = r2(T.venta[k] + v[k]); });
+            return { mes: m, hoy: h, venta: v, diferencia: r2(v.resultado - h.resultado) };
+        });
+        L.forEach(function (l) { delete l.src; });
+        return { meses: ms, filas: filas, total: T, diferencia12: r2(T.venta.resultado - T.hoy.resultado), regaliaMes: reg, feeMes: fee,
+            /* lo que la sede dejaba por mes contra lo que deja como franquicia */
+            sedeDejaba: r2((Number(s.ingresos) || 0) - (Number(s.costos) || 0)), franquiciaDeja: r2(reg + fee),
+            entra: r2(entra), pagoPrestamos: r2(pago), sobra: sobra, cajaFinal: acV, acumuladoHoy: acH,
+            deudaAntes: r2(deudaAntes), deudaDespues: r2(deudaAntes - pago), cuotasQueSeVan: r2(T.hoy.prestamos - T.venta.prestamos), prestamos: L };
+    }
+
+    var API = { renta: renta, cuotaPrestamo: cuotaPrestamo, saldoPrestamo: saldoPrestamo, inmueble: inmueble, MODELO: MODELO, modelo: modelo, liquidacion: liquidacion, calcular: calcular, franquiciado: franquiciado, usd: usd, prestamos: prestamos, escenario: escenario, mesDe: mesDe, mesesDesde: mesesDesde, nLibre: nLibre };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.FRANQ = API;
 })(this);
