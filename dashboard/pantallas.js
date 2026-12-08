@@ -82,7 +82,7 @@
             el("div", { class: "op-kpi" + (M.pantallas.length - on ? " is-warn" : "") }, [el("span", { text: "Apagadas o sin conexión" }), el("b", { text: String(M.pantallas.length - on) })]),
             el("div", { class: "op-kpi" }, [el("span", { text: "Con aviso ahora" }), el("b", { text: String(urg) })])
         ]));
-        if (!M.pantallas.length) wrap.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay pantallas. Agregá la primera acá abajo y después instalá la app en la tele (pestaña «Cómo instalar»)." }));
+        if (!M.pantallas.length) wrap.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay pantallas enlazadas. Prendé la tele con la app (pestaña «Cómo instalar») y escribí acá abajo el código que muestra." }));
         else wrap.appendChild(el("div", { class: "tv-lista" }, M.pantallas.map(tarjetaPantalla)));
         wrap.appendChild(formPantalla());
         return wrap;
@@ -104,31 +104,31 @@
                 urg ? el("button", { type: "button", class: "op-btn", text: "Quitar el aviso", onclick: function () { hacer({ ahora: null }, "Aviso quitado de " + p.nombre + "."); } }) : null,
                 el("button", { type: "button", class: "op-btn", text: p.pausada ? "Reanudar" : "Pausar", onclick: function () { hacer({ pausada: !p.pausada }, p.nombre + (p.pausada ? " reanudada." : " en pausa.")); } }),
                 el("button", { type: "button", class: "op-btn", text: "Recargar", title: "La tele vuelve a abrir la página", onclick: function () { hacer({ recargar: Date.now() }, "Se le pidió a " + p.nombre + " que se recargue."); } }),
-                el("button", { type: "button", class: "op-btn", text: "Borrar", onclick: function () { if (window.confirm("¿Borrar la pantalla " + p.nombre + " (" + p.codigo + ")? La tele va a pedir un código de nuevo.")) ref.delete().then(function () { msg("Pantalla borrada.", "ok"); }, function (e) { msg(errTxt(e), "bad"); }); } })
+                el("button", { type: "button", class: "op-btn", text: "Borrar", onclick: function () { if (window.confirm("¿Borrar la pantalla " + p.nombre + " (" + p.codigo + ")? La tele va a mostrar un código para enlazarla de nuevo.")) ref.delete().then(function () { msg("Pantalla borrada.", "ok"); }, function (e) { msg(errTxt(e), "bad"); }); } })
             ])
         ]);
     }
     function copiar(t, ok) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { msg(ok, "ok"); }, function () { window.prompt("Copiá el enlace:", t); }); }
     function formPantalla() {
-        var cod = el("input", { type: "text", maxlength: "12", placeholder: PY ? "ASU1" : "SCZ1", autocomplete: "off", style: "text-transform:uppercase" });
+        var cod = el("input", { type: "text", maxlength: "12", placeholder: "K7P4", autocomplete: "off", style: "text-transform:uppercase;letter-spacing:.2em" });
         var nom = el("input", { type: "text", maxlength: "60", placeholder: "Recepción", autocomplete: "off" }), suc = el("input", { type: "text", maxlength: "60", placeholder: "Nombre de la sucursal", autocomplete: "off" });
         var lis = el("select", {}, opcionesLista("")), aviso = el("p", { class: "op-msg", role: "status" });
         var decir = function (t, tono) { aviso.textContent = t; aviso.className = "op-msg" + (tono ? " is-" + tono : ""); };
         var form = el("form", { class: "op-card", novalidate: true }, [
-            el("h2", { text: "Agregar una pantalla" }),
-            el("p", { class: "op-muted", text: "El código es lo que se escribe en la tele con el control remoto: corto, solo letras y números. Una pantalla = un código." }),
-            el("div", { class: "op-grid" }, [campo("Código *", cod), campo("Nombre *", nom), campo("Sucursal", suc), campo("Lista que pasa", lis)]),
-            aviso, el("div", { class: "op-acc" }, [el("button", { type: "submit", class: "op-btn is-fuerte", text: "Agregar pantalla" })])
+            el("h2", { text: "Enlazar una pantalla" }),
+            el("p", { class: "op-muted", text: "Prendé la tele con la app «Pantalla Calistenia»: muestra un código grande de 4 letras y números. Escribilo acá, ponele un nombre y listo. La tele se conecta sola en segundos; en la tele no hay que tocar nada." }),
+            el("div", { class: "op-grid" }, [campo("Código que muestra la tele *", cod), campo("Nombre *", nom), campo("Sucursal", suc), campo("Lista que pasa", lis)]),
+            aviso, el("div", { class: "op-acc" }, [el("button", { type: "submit", class: "op-btn is-fuerte", text: "Enlazar pantalla" })])
         ]);
         form.addEventListener("submit", function (ev) {
             ev.preventDefault();
             var c = L.normCodigo(cod.value), n = nom.value.replace(/\s+/g, " ").trim();
-            if (!L.codigoValido(c)) { decir("El código lleva de 3 a 12 letras o números (ej.: " + (PY ? "ASU1" : "SCZ1") + ").", "bad"); cod.focus(); return; }
+            if (!L.codigoValido(c)) { decir("Escribí el código que muestra la tele (4 letras o números).", "bad"); cod.focus(); return; }
             if (!n) { decir("Ponele un nombre a la pantalla (ej.: Recepción).", "bad"); nom.focus(); return; }
             if (M.pantallas.some(function (p) { return p.codigo === c; })) { decir("Ya hay una pantalla con el código " + c + ".", "bad"); return; }
             decir("Guardando…");
             col("tv_pantalla").doc(c).set({ nombre: n, sucursal: suc.value.replace(/\s+/g, " ").trim(), lista: lis.value || null, pausada: false, ahora: null, visto: null, info: "", recargar: 0, creado: ahora(), creado_por: M.uid, actualizado: ahora(), actualizado_por: M.uid })
-                .then(function () { M.escribiendo = false; pintar(); msg("Pantalla " + c + " agregada. Ahora abrí su enlace en la tele.", "ok"); }, function (e) { decir(errTxt(e), "bad"); });
+                .then(function () { M.escribiendo = false; pintar(); msg("Pantalla " + c + " enlazada. La tele se conecta sola en unos segundos.", "ok"); }, function (e) { decir(errTxt(e), "bad"); });
         });
         return form;
     }
@@ -302,11 +302,11 @@
                 el("h2", { text: "Instalar la app en la tele (una sola vez)" }),
                 el("p", { class: "op-muted", text: "Con la app «Pantalla Calistenia» la tele prende y va directo a la pantalla: nadie en la sucursal tiene que abrir nada. Sirve en Android TV, Google TV, TV Box y Fire Stick. Es la misma app para Bolivia y Paraguay." }),
                 el("ol", {}, [
-                    paso("1. Agregá la pantalla", "en la pestaña «Pantallas» con un código corto (ej.: " + (PY ? "ASU1" : "SCZ1") + ")."),
-                    paso("2. En la tele, instalá «Downloader»", "desde la tienda de apps de la tele (es gratis). Abrilo y escribí esta dirección:"),
+                    paso("1. En la tele, instalá «Downloader»", "desde la tienda de apps de la tele (es gratis). Abrilo y escribí esta dirección:"),
                     el("li", { class: "tv-dir" }, [el("code", { text: corta })]),
-                    paso("3. Tocá «Descargar la app» y después «Instalar».", "Si la tele pide permiso para instalar apps de Downloader, aceptalo."),
-                    paso("4. Abrí «Pantalla Calistenia»,", "escribí el código con el control remoto y elegí el país. Se escribe una sola vez: la tele lo recuerda aunque se apague."),
+                    paso("2. Tocá «Descargar la app» y después «Instalar».", "Si la tele pide permiso para instalar apps de Downloader, aceptalo."),
+                    paso("3. Abrí «Pantalla Calistenia».", "La tele muestra un código grande de 4 letras y números. No hay que escribir nada en la tele."),
+                    paso("4. Enlazala desde acá:", "pestaña «Pantallas» → «Enlazar una pantalla» → escribí ese código y un nombre. La tele se conecta sola y lo recuerda aunque se apague."),
                     paso("5. Si la tele pregunta por «Mostrar sobre otras apps»,", "activalo para Pantalla Calistenia y volvé atrás. Con eso se abre sola al prender. En un TV Box, si pregunta qué usar como inicio, elegí Pantalla Calistenia y «Siempre»."),
                     paso("6. Probala:", "apagá y prendé la tele. Tiene que volver sola a la pantalla en menos de un minuto. Desde acá le asignás una lista y ves si está encendida.")
                 ]),
@@ -319,7 +319,7 @@
             ]),
             el("section", { class: "op-card tv-instalar" }, [
                 el("h2", { text: "Sin la app (computadora o tele que no es Android)" }),
-                el("p", { class: "op-muted", text: "Abrí esta dirección en el navegador, escribí el código y dejalo en pantalla completa. Funciona igual, pero no arranca sola al prender." }),
+                el("p", { class: "op-muted", text: "Abrí esta dirección en el navegador: muestra el código para enlazarla igual que la app. Dejala en pantalla completa. Funciona igual, pero no arranca sola al prender." }),
                 el("p", {}, [el("code", { text: base })]),
                 el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Copiar la dirección", onclick: function () { copiar(base, "Dirección copiada."); } })])
             ])

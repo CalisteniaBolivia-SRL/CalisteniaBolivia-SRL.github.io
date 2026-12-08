@@ -22,12 +22,34 @@
     function col(n) { return db().collection((pais === "paraguay" ? "py_" : "") + n); }
     function el(tag, clase, texto) { var e = document.createElement(tag); if (clase) e.className = clase; if (texto != null) e.textContent = texto; return e; }
 
-    /* ---------- primera vez: pedir el código ---------- */
-    function pedirCodigo(error) {
-        $("tv-inicio").hidden = false; document.body.style.cursor = "auto";
-        $("tv-pais").value = pais; $("tv-codigo").value = codigo || ""; $("tv-error").textContent = error || "";
-        setTimeout(function () { $("tv-codigo").focus(); }, 50);
+    /* ---------- primera vez: la tele muestra SU código y espera a que la enlacen desde el centro de mando ---------- */
+    var ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", KP = "cm_tv_pend", bajas = [];
+    function nuevoCodigo() { var a = new Uint32Array(4), t = ""; (window.crypto || window.msCrypto).getRandomValues(a); for (var i = 0; i < 4; i++) t += ABC.charAt(a[i] % ABC.length); return t; }
+    function docs(c) { return [["bolivia", db().collection("tv_pantalla").doc(c)], ["paraguay", db().collection("py_tv_pantalla").doc(c)]]; }
+    function entrar(c, p) { try { localStorage.setItem(K, JSON.stringify({ codigo: c, pais: p })); localStorage.removeItem(KP); } catch (e) {} location.replace("pantalla.html?pais=" + p + "&c=" + c); }
+    function esperar(c) {
+        try { localStorage.setItem(KP, c); } catch (e) {}
+        $("tv-mio").textContent = c.split("").join(" "); $("tv-estado").textContent = "Esperando que la enlacen…";
+        bajas.forEach(function (b) { b(); }); bajas = [];
+        docs(c).forEach(function (x) { bajas.push(x[1].onSnapshot(function (d) { if (d.exists) entrar(c, x[0]); }, function () { $("tv-estado").textContent = "Sin internet. Se vuelve a intentar sola."; setTimeout(function () { esperar(c); }, 10000); })); });
     }
+    /* Un código recién inventado tiene que estar libre en los dos países; uno que ya se estaba mostrando se conserva
+       (si lo enlazaron con la tele apagada, entra apenas prende). */
+    function elegir(c, propio, n) {
+        Promise.all(docs(c).map(function (x) { return x[1].get(); })).then(function (r) {
+            var usado = r[0].exists ? "bolivia" : r[1].exists ? "paraguay" : "";
+            if (usado && propio) { entrar(c, usado); return; }
+            if (usado && n < 6) { elegir(nuevoCodigo(), false, n + 1); return; }
+            esperar(c);
+        }, function () { $("tv-mio").textContent = "· · · ·"; $("tv-estado").textContent = "Sin internet. Revisá la conexión de la pantalla; se vuelve a intentar sola."; setTimeout(function () { elegir(c, propio, n); }, 10000); });
+    }
+    function pedirCodigo(aviso) {
+        $("tv-inicio").hidden = false; document.body.style.cursor = "auto";
+        $("tv-pais").value = pais; $("tv-codigo").value = ""; $("tv-error").textContent = aviso || "";
+        var pend = ""; try { pend = L.normCodigo(localStorage.getItem(KP) || ""); } catch (e) {}
+        if (/^[A-Z0-9]{4}$/.test(pend)) elegir(pend, true, 0); else elegir(nuevoCodigo(), false, 0);
+    }
+    $("tv-tengo").addEventListener("click", function () { $("tv-form").hidden = false; $("tv-tengo").hidden = true; $("tv-codigo").focus(); });
     $("tv-form").addEventListener("submit", function (ev) {
         ev.preventDefault();
         var c = L.normCodigo($("tv-codigo").value), p = $("tv-pais").value;
@@ -36,8 +58,7 @@
         pais = p;
         col("tv_pantalla").doc(c).get().then(function (d) {
             if (!d.exists) { $("tv-error").textContent = "No hay ninguna pantalla con el código " + c + " en " + (p === "paraguay" ? "Paraguay" : "Bolivia") + ". Revisalo en el centro de mando → Pantallas."; return; }
-            try { localStorage.setItem(K, JSON.stringify({ codigo: c, pais: p })); } catch (e) {}
-            location.replace("pantalla.html?pais=" + p + "&c=" + c);
+            entrar(c, p);
         }, function () { $("tv-error").textContent = "No se pudo conectar. Revisá el internet de la pantalla y probá de nuevo."; });
     });
 
@@ -117,7 +138,7 @@
     poner(espera("Calistenia Company", "Conectando la pantalla " + codigo + "…"));
     var primera = true;
     col("tv_pantalla").doc(codigo).onSnapshot(function (d) {
-        if (!d.exists) { if (primera) { try { localStorage.removeItem(K); } catch (e) {} pedirCodigo("La pantalla " + codigo + " ya no existe en el centro de mando. Escribí el código nuevo."); } else { E.pantalla = null; escucharLista(null); reprogramar(); } primera = false; return; }
+        if (!d.exists) { if (primera) { try { localStorage.removeItem(K); } catch (e) {} pedirCodigo("La pantalla " + codigo + " se borró del centro de mando. Enlazala de nuevo con este código."); } else { E.pantalla = null; escucharLista(null); reprogramar(); } primera = false; return; }
         var antes = E.pantalla; E.pantalla = d.data();
         /* «Recargar» desde el panel: la pantalla vuelve a abrir la página (toma la última versión). */
         if (!primera && antes && E.pantalla.recargar && E.pantalla.recargar !== antes.recargar) { location.reload(); return; }
