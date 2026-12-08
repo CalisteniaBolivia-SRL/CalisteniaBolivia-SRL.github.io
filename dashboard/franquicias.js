@@ -313,14 +313,14 @@
         var sd = E.sedes.filter(function (x) { return x.clave === c.sede; })[0] || { clave: c.sede, nombre: "la sede", ingresos: 0 };
         /* lo automático (ERP y planilla) y lo que Dirección escribió encima */
         var auto = { ingSede: sd.ingresos, cosSede: (plS[sd.clave] && plS[sd.clave].directo) || 0, otrosSede: 0, ingEmp: E.sedes.reduce(function (a, x) { return a + x.ingresos; }, 0), cosEmp: (E.pl && E.pl.total) || 0,
-            precio: 0, cuota: m.cuota, tc: E.tcPlanilla || (PY ? 7500 : 6.96) };
+            precio: 0, cuota: m.cuota, regalia: m.regalia, fee: m.backoffice, tc: E.tcPlanilla || (PY ? 7500 : 6.96) };
         auto.ingFranq = null;
         var porSede = (c.porSede && c.porSede[sd.clave]) || {};
         var val = function (k) { var o = k === "ingSede" || k === "cosSede" || k === "otrosSede" || k === "ingFranq" ? porSede[k] : c[k]; return o != null && o !== "" && isFinite(Number(o)) ? Number(o) : (k === "ingFranq" ? val("ingSede") : auto[k]); };
         var conFee = c.conFee == null ? !!m.backoffice_on : !!c.conFee, tc = val("tc"), pagar = c.pagar || {};
         var R = F.escenario({ inicio: (function () { var h = hoy().slice(0, 7), y = +h.slice(0, 4), mm = +h.slice(5, 7) + 1; if (mm > 12) { mm = 1; y++; } return y + "-" + String(mm).padStart(2, "0"); })(), n: 12, tc: tc,
             empresa: { ingresos: val("ingEmp"), costos: val("cosEmp") }, sede: { ingresos: val("ingSede"), costos: val("cosSede") + val("otrosSede") },
-            franquicia: { ingresos: val("ingFranq"), regalia: m.regalia, fee: m.backoffice, conFee: conFee }, entra: (val("precio") + val("cuota")) * tc, prestamos: E.prest, pagar: pagar });
+            franquicia: { ingresos: val("ingFranq"), regalia: val("regalia"), fee: val("fee"), conFee: conFee }, entra: (val("precio") + val("cuota")) * tc, prestamos: E.prest, pagar: pagar });
         var cambiar = function () { guardarEscenario(); pintar(); };
         var campo = function (k, rotulo, unidad, ayuda, deSede) {
             var guardado = deSede ? porSede[k] : c[k], a = k === "ingFranq" ? val("ingSede") : auto[k];
@@ -337,7 +337,7 @@
         sel.onchange = function () { c.sede = sel.value; cambiar(); };
         var chk = el("input", { type: "checkbox", checked: conFee }); chk.onchange = function () { c.conFee = chk.checked; cambiar(); };
         var s1 = el("section", { class: "op-card" }, [el("h2", { text: "1. Qué sede se vende y en qué condiciones" }),
-            el("p", { class: "op-muted", text: "Elegí la sede. Los números salen solos (ventas del ERP: promedio de los últimos 3 meses; costos: planilla de punto de equilibrio) y podés escribir encima cualquiera. Regalía del " + pct(m.regalia) + " y fee de administración del " + pct(m.backoffice) + ": se cambian en «Modelo»." })]);
+            el("p", { class: "op-muted", text: "Elegí la sede. Los números salen solos (ventas del ERP: promedio de los últimos 3 meses; costos: planilla de punto de equilibrio) y podés escribir encima cualquiera. La regalía y el fee de administración arrancan con los del «Modelo» y los podés cambiar acá para este escenario." })]);
         E.avisos.forEach(function (a) { s1.appendChild(el("p", { class: "fr-aviso", text: a })); });
         s1.appendChild(el("div", { class: "fr-form", style: "margin-top:10px" }, [
             E.sedes.length ? el("label", { class: "op-campo fr-campo" }, [el("span", { class: "fr-lbl", text: "Sede que se vende" }), sel, el("small", { class: "op-muted", text: "Pasa a ser franquicia: deja de ser ingreso propio." })]) : null,
@@ -345,6 +345,8 @@
             campo("cosSede", "Costos propios de la sede por mes", MON, "Alquiler, agua, luz, internet: pasan al franquiciado.", true),
             campo("otrosSede", "Otros costos que se van con la sede", MON, "Sueldos de sus entrenadores, ATC y limpieza, si los toma el franquiciado.", true),
             campo("ingFranq", "Ingresos esperados de la franquicia", MON, "Sobre esto se cobra la regalía. Si no escribís nada, lo mismo que vende hoy.", true),
+            campo("regalia", "Regalía (royalty)", "% de los ingresos", "Lo que paga la franquicia cada mes sobre sus ingresos. Por defecto, la del modelo: " + pct(m.regalia) + "."),
+            campo("fee", "Fee de administración", "% de los ingresos", "Se cobra solo si la franquicia lo toma (casilla de abajo). Por defecto, el del modelo: " + pct(m.backoffice) + "."),
             campo("precio", "Precio de venta de la sede", "USD", "Lo que paga el comprador por la sede armada."),
             campo("cuota", "Cuota de entrada de la franquicia", "USD", "Se suma al precio. Por defecto, la del modelo."),
             campo("tc", "Tipo de cambio", MON + " por USD", E.tcPlanilla ? "El que usa la planilla de préstamos: " + String(E.tcPlanilla).replace(".", ",") + "." : "Para pasar los dólares a " + MON + "."),
@@ -357,7 +359,7 @@
         var s2 = el("section", { class: "op-card" }, [el("h2", { text: "2. Cómo queda la empresa en 12 meses" }), el("div", { class: "fr-tars" }, [
             el("div", { class: "fr-tar is-fuerte is-" + (tono(R.diferencia12) || "warn") }, [el("span", { text: "Diferencia en 12 meses por vender " + sd.nombre }), el("b", { text: local(R.diferencia12) }), el("p", { text: "Resultado hoy: " + local(R.total.hoy.resultado) + " · Con la venta: " + local(R.total.venta.resultado) + ". No incluye lo que entra por la venta." })]),
             el("div", { class: "fr-tar" }, [el("span", { text: "La sede dejaba por mes" }), el("b", { text: local(R.sedeDejaba) }), el("small", { text: "Ingresos menos sus costos" })]),
-            el("div", { class: "fr-tar" }, [el("span", { text: "Como franquicia deja por mes" }), el("b", { text: local(R.franquiciaDeja) }), el("small", { text: "Regalía " + local(R.regaliaMes) + (R.feeMes ? " + fee " + local(R.feeMes) : " · sin fee de administración") })]),
+            el("div", { class: "fr-tar" }, [el("span", { text: "Como franquicia deja por mes" }), el("b", { text: local(R.franquiciaDeja) }), el("small", { text: "Regalía " + pct(val("regalia")) + ": " + local(R.regaliaMes) + (conFee ? " + fee " + pct(val("fee")) + ": " + local(R.feeMes) : " · sin fee de administración") })]),
             el("div", { class: "fr-tar" }, [el("span", { text: "Entra por la venta" }), el("b", { text: local(R.entra) }), el("small", { text: usd(val("precio") + val("cuota")) + " al cambio de " + String(tc).replace(".", ",") })]),
             el("div", { class: "fr-tar is-" + tono(R.sobra) }, [el("span", { text: R.sobra < 0 ? "Falta para pagar lo marcado" : "Sobra después de pagar préstamos" }), el("b", { text: local(Math.abs(R.sobra)) }), el("small", { text: "Préstamos marcados: " + local(R.pagoPrestamos) })]),
             el("div", { class: "fr-tar" }, [el("span", { text: "Deuda hoy" }), el("b", { text: local(R.deudaAntes) }), el("small", { text: "Capital más atrasos" })]),
