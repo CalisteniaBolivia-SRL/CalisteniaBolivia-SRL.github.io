@@ -71,3 +71,16 @@ test("planilla P.E.: el detalle por sede separa alquiler, agua, luz e internet, 
     assert.deepStrictEqual(a.sedes.mutualista.lineas[2], { rubro: "Alquiler", monto: 650, origen: "anterior", mesRef: "2026-11" });
     assert.deepStrictEqual(P.memoriaAlquiler({ mutualista: { monto: 650, mes: "2026-11" } }, P.completarAlquiler(filas, sedes, { mutualista: { alquiler: 700 } }, {}), "2026-12"), { mutualista: { monto: 650, mes: "2026-11" }, cristo: { monto: 1000, mes: "2026-12" } });
 });
+
+test("planilla P.E.: sueldos con Historial por sucursal y área van a cada sede; una planilla ajena no se toma", () => {
+    const hoy = new Date(2026, 11, 8), sedes = SEDES.slice(0, 2);
+    const tab = { nombre: "3.Planilla Sueldo", filas: [["Link de Detalle  Fecha de Pago", "Servicio", "https://docs.google.com/x Clasificacion de Cuentas", "Noviembre (2026)", "Diciembre (2026)", "TOTAL"],
+        ["25", "Planilla de Sueldo", "Oficina ", "100", "400", "500"], ["25", "Planilla de Sueldo", "Entrenadores ", "0", "600", "600"]] };
+    const hist = [["Fecha de Pago", "Sucursal", "Área", "Noviembre (2026)", "Diciembre (2026)", "TOTAL"], ["25", "Cristo", "Entrenadores", "0", "350", "350"], ["25", "Mutualista", "Entrenadores", "0", "300", "300"], ["25", "Cristo", "ATC", "0", "50", "50"], ["25", "Oficina", "Oficina", "0", "400", "400"], ["", "", "TOTAL", "0", "1100", "1100"]];
+    const ajena = [["Fecha de Pago", "Clasificacion de Cuentas", "Noviembre (2026)", "Diciembre (2026)"], ["7", "Sistema", "9000", "9000"], ["1", "Caja Chica", "0", "500"]];
+    assert.strictEqual(P.elegirPE(tab, [ajena], sedes, hoy).real, false);
+    const e = P.elegirPE(tab, [ajena, hist], sedes, hoy); assert.strictEqual(e.real, true);
+    const r = P.repartirPE(e.filas, sedes);
+    assert.deepStrictEqual(r.sedes.cristo.lineas, [{ rubro: "Sueldos", monto: 400 }]); assert.strictEqual(r.sedes.mutualista.directo, 300);
+    assert.strictEqual(r.totalComun, 400); assert.strictEqual(r.total, 1100);
+});

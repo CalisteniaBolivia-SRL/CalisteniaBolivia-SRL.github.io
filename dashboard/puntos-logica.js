@@ -401,12 +401,20 @@
        y suma igual o más que lo pendiente. candidatos: grillas leídas del detalle (Historial, Histrorial…). */
     function elegirPE(tab, candidatos, sedes, hoy) {
         var base = filasPE([tab], sedes, hoy, true), kb = {}, nb = 0, sb = 0;
-        base.forEach(function (f) { if (!kb[f.k]) { kb[f.k] = 1; nb++; } sb += f.monto; });
+        var areas = {};
+        base.forEach(function (f) { if (!kb[f.k]) { kb[f.k] = 1; nb++; } sb += f.monto; if (f.comun) areas[norm(f.comun)] = 1; });
         var mejor = null;
         (candidatos || []).forEach(function (g) {
             var c = filasPE([{ nombre: tab.nombre, filas: g }], sedes, hoy, true), comun = 0, vistos = {}, sc = 0;
             c.forEach(function (f) { sc += f.monto; if (kb[f.k] && !vistos[f.k]) { vistos[f.k] = 1; comun++; } });
-            if (!c.length || !nb || comun < Math.ceil(nb / 2) || sc < sb - 0.5) return;
+            /* Sueldos: la pestaña principal los trae por área y el Historial puede traerlos por sucursal y área (una fila
+               por cada una). Vale si la mitad o más de sus filas nombran una sucursal o un área de la pestaña principal. */
+            var propia = false;
+            if (/planilla|sueldo/.test(norm(tab.nombre)) && c.length && nb) {
+                var n = 0; c.forEach(function (f) { if (f.sede || (f.comun && areas[norm(f.comun)])) n++; });
+                propia = n >= Math.ceil(c.length / 2) && c.some(function (f) { return f.sede; });
+            }
+            if (!c.length || !nb || (!propia && comun < Math.ceil(nb / 2)) || sc < sb - 0.5) return;
             if (!mejor || sc > mejor.suma) mejor = { suma: sc, filas: c.filter(function (f) { return f.monto > 0; }) };
         });
         return mejor ? { real: true, filas: mejor.filas } : { real: false, filas: base.filter(function (f) { return f.monto > 0; }) };
@@ -437,7 +445,7 @@
         (filas || []).forEach(function (f) {
             r.total += f.monto;
             if (f.sede && r.sedes[f.sede]) { var s = r.sedes[f.sede]; s.directo += f.monto; s.rubros[f.concepto] = (s.rubros[f.concepto] || 0) + f.monto;
-                var rb = esAlquiler(f) ? "Alquiler" : (f.sub || f.concepto), l = s.lineas.filter(function (y) { return y.rubro === rb; })[0];
+                var rb = esAlquiler(f) ? "Alquiler" : /planilla|sueldo/i.test(f.tab || "") ? "Sueldos" : (f.sub || f.concepto), l = s.lineas.filter(function (y) { return y.rubro === rb; })[0];
                 if (!l) { l = { rubro: rb, monto: 0 }; s.lineas.push(l); }
                 l.monto = Math.round((l.monto + f.monto) * 100) / 100; if (f.origen) { l.origen = f.origen; if (f.mesRef) l.mesRef = f.mesRef; } }
             else { var c = f.comun || f.concepto; cm[c] = (cm[c] || 0) + f.monto; r.totalComun += f.monto; }
