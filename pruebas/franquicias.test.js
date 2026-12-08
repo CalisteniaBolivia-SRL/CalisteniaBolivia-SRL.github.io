@@ -44,3 +44,39 @@ test("inmueble (formato McDonald's): renta = el mayor entre la base y el % de ve
   const l = F.liquidacion(20000, false, null, { base: 1500, pct: 12 }); assert.equal(l.renta, 2400); assert.equal(l.total, 2000 + 400 + 2400);
   assert.equal(F.liquidacion(20000, false).renta, 0);
 });
+
+const PLANILLA_PRESTAMOS = [
+  ["Cuadro de pagos de obligaciones"], [],
+  ["N°", "Grupo", "Acreedor / Detalle", "Moneda", "Saldo capital", "Tasa anual", "Frecuencia", "Día de pago", "Fecha inicio", "Fecha venc. capital", "Interés / cuota por período", "Amortización", "Cuotas atrasadas (N°)", "ATRASOS", "Dec-26", "Jan-27", "feb-27", "Mar-27", "TOTAL", "Observaciones"],
+  ["CROWDFUNDING – INTERÉS FIJO"],
+  ["1", "CROWDFUNDING", "Persona Uno", "USD", "100,000.00", "20.0%", "Trimestral", "22", "", "", "5,000.00", "", "1", "5,000.00", "-", "5,000.00", "-", "-", "10,000.00", ""],
+  ["2", "CROWDFUNDING", "Persona Dos", "Bs", "20,000.00", "24.0%", "Mensual", "15", "", "", "400.00", "", "0", "-", "400.00", "400.00", "400.00", "20,400.00", "21,600.00", ""],
+  ["3", "GARANTÍAS", "Sin deuda", "Bs", "", "", "", "", "", "", "", "", "", "-", "-", "-", "-", "-", "-", ""],
+  ["", "", "TOTAL Bs", "Bs", "20,000.00"], ["", "", "TOTAL USD", "USD", "100,000.00"], ["", "", "", "", "1,190,000.00"],
+  ["", "", "RESUMEN POR GRUPO"], ["", "", "CROWDFUNDING", "Bs", "20,000.00"]
+];
+test("préstamos: lee la planilla (una fila por préstamo, un mes por columna) y el tipo de cambio que usa", () => {
+  assert.equal(F.mesDe("Nov-26"), "2026-11"); assert.equal(F.mesDe("ene-27"), "2027-01"); assert.equal(F.mesDe("Enero   (2027)"), "2027-01"); assert.equal(F.mesDe("TOTAL"), null);
+  assert.equal(F.nLibre("1,258.97"), 1258.97); assert.equal(F.nLibre("3.150,00"), 3150); assert.equal(F.nLibre("-"), null);
+  const r = F.prestamos(PLANILLA_PRESTAMOS);
+  assert.equal(r.lista.length, 2); assert.equal(r.tc, 11.7);
+  assert.deepEqual(r.lista[0].cuotas, { "2027-01": 5000 }); assert.equal(r.lista[0].moneda, "USD"); assert.equal(r.lista[0].atrasos, 5000); assert.equal(r.lista[0].tasa, 20);
+  assert.deepEqual(r.lista[1].cuotas, { "2026-12": 400, "2027-01": 400, "2027-02": 400, "2027-03": 20400 }); assert.equal(r.lista[1].moneda, "LOCAL");
+  assert.deepEqual(F.prestamos([["Concepto", "Monto"], ["x", "1"]]), { lista: [], tc: null });
+});
+test("escenario de vender una sede: pierde su ingreso y sus costos, cobra regalía y fee, y paga préstamos con la venta", () => {
+  const L = F.prestamos(PLANILLA_PRESTAMOS).lista;
+  const base = { inicio: "2027-01", n: 3, tc: 10, empresa: { ingresos: 100000, costos: 70000 }, sede: { ingresos: 20000, costos: 12000 }, franquicia: { ingresos: 20000, regalia: 10, fee: 5.5, conFee: true }, entra: 300000, prestamos: L };
+  const a = F.escenario(base);
+  assert.deepEqual(a.meses, ["2027-01", "2027-02", "2027-03"]);
+  /* hoy: enero paga 5.000 USD × 10 + 400 */
+  assert.equal(a.filas[0].hoy.prestamos, 50400); assert.equal(a.filas[0].hoy.resultado, -20400); assert.equal(a.filas[2].hoy.prestamos, 20400);
+  /* con venta y sin pagar nada: 80.000 + 2.000 + 1.100 − 58.000 − cuotas */
+  assert.equal(a.regaliaMes, 2000); assert.equal(a.feeMes, 1100); assert.equal(a.filas[1].venta.resultado, 24700); assert.equal(a.filas[1].diferencia, -4900);
+  assert.equal(a.sedeDejaba, 8000); assert.equal(a.franquiciaDeja, 3100); assert.equal(a.sobra, 300000); assert.equal(a.deudaAntes, 1070000);
+  /* pagando el préstamo en dólares: salen 105.000 USD × 10 de la venta y su cuota deja de salir */
+  const b = F.escenario(Object.assign({}, base, { pagar: { [L[0].id]: true }, franquicia: { ingresos: 20000, regalia: 10, fee: 5.5, conFee: false } }));
+  assert.equal(b.pagoPrestamos, 1050000); assert.equal(b.sobra, -750000); assert.equal(b.deudaDespues, 20000); assert.equal(b.feeMes, 0);
+  assert.equal(b.filas[0].venta.prestamos, 400); assert.equal(b.cuotasQueSeVan, 50000); assert.equal(b.prestamos[0].paga, true);
+  assert.equal(b.cajaFinal, Math.round((-750000 + (82000 - 58000) * 3 - 400 - 400 - 20400) * 100) / 100);
+});
