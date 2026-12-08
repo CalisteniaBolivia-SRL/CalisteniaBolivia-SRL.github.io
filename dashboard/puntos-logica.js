@@ -370,11 +370,13 @@
             });
             if (col < 0 || primerMes < 0) return;
             var nt = norm(tb.nombre), tipo = /alquiler/.test(nt) ? "alquiler" : /servicio/.test(nt) ? "servicio" : /planilla|sueldo/.test(nt) ? "planilla" : "otro";
-            var titulo = String(tb.nombre).replace(/^\d+\./, "").trim();
-            g.forEach(function (f) {
-                var v = numero(f[col]); if (!v || v.pct || !(v.n > 0)) { if (!conCeros) return; v = { n: 0 }; }
+            var titulo = String(tb.nombre).replace(/^\d+\./, "").trim(), sub = null;
+            g.forEach(function (f, fi) {
                 var txt = f.slice(0, primerMes).filter(function (t) { return t && !numero(t) && !/^https?:/i.test(t) && !MESES.some(function (m) { return norm(t).indexOf(m) >= 0; }); });
                 if (!txt.length || txt.some(function (t) { return /^\s*total\b/i.test(t); })) return;
+                /* en Servicios, un renglón con una sola palabra (Agua, Luz, Internet) abre el grupo de los que siguen */
+                if (tipo === "servicio" && fi > 0 && txt.length === 1 && !sedeDe(txt[0]) && !/oficina|corporativ/i.test(txt[0])) sub = txt[0];
+                var v = numero(f[col]); if (!v || v.pct || !(v.n > 0)) { if (!conCeros) return; v = { n: 0 }; }
                 var sede = null; txt.forEach(function (t) { if (!sede) sede = sedeDe(t); });
                 var todo = norm(txt.join(" ")), comun = null, concepto = titulo;
                 if (!sede) {
@@ -384,7 +386,7 @@
                     else if (/dieta|remunera/.test(nt)) comun = titulo;
                     else comun = titulo + " · " + (txt.filter(function (t) { return !/^\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}$/.test(t); })[0] || txt[0]);
                 }
-                out.push({ k: hashK(nt + "|" + todo), tab: titulo, sede: sede, comun: comun, concepto: concepto, monto: Math.round(v.n * 100) / 100 });
+                out.push({ k: hashK(nt + "|" + todo), tab: titulo, sede: sede, comun: comun, concepto: concepto, sub: tipo === "servicio" ? sub : null, monto: Math.round(v.n * 100) / 100 });
             });
         });
         return out;
@@ -409,12 +411,35 @@
         });
         return mejor ? { real: true, filas: mejor.filas } : { real: false, filas: base.filter(function (f) { return f.monto > 0; }) };
     }
+    /* Alquiler que la planilla no trae este mes (ya pagado, o sin cargar): se completa con lo que Dirección anotó
+       para esa sede (manual) o, si no hay, con el último alquiler que se leyó de la planilla (memoria: { sede: { monto, mes } }).
+       No toca los renglones leídos; devuelve la lista con los renglones agregados (origen: "manual" | "anterior"). */
+    function esAlquiler(f) { return /alquiler/i.test(String((f && f.tab) || "")); }
+    function completarAlquiler(filas, sedes, manual, memoria) {
+        var out = (filas || []).slice(), con = {};
+        out.forEach(function (f) { if (f.sede && esAlquiler(f) && f.monto > 0) con[f.sede] = 1; });
+        (sedes || []).forEach(function (x) {
+            var k = x.clave; if (con[k]) return;
+            var mn = Number(manual && manual[k] && manual[k].alquiler) || 0, me = memoria && memoria[k];
+            if (mn > 0) out.push({ k: "alqm_" + k, tab: "Alquileres", sede: k, comun: null, concepto: "Alquileres", sub: null, monto: mn, origen: "manual" });
+            else if (me && me.monto > 0) out.push({ k: "alqa_" + k, tab: "Alquileres", sede: k, comun: null, concepto: "Alquileres", sub: null, monto: me.monto, origen: "anterior", mesRef: me.mes || "" });
+        });
+        return out;
+    }
+    function memoriaAlquiler(previa, filas, mes) {
+        var m = {}; Object.keys(previa || {}).forEach(function (k) { m[k] = previa[k]; });
+        (filas || []).forEach(function (f) { if (f.sede && esAlquiler(f) && f.monto > 0 && !f.origen) m[f.sede] = { monto: f.monto, mes: mes }; });
+        return m;
+    }
     function repartirPE(filas, sedes) {
         var r = { sedes: {}, comunes: [], totalComun: 0, total: 0, porSede: 0 }, cm = {};
-        (sedes || []).forEach(function (x) { r.sedes[x.clave] = { directo: 0, repartido: 0, monto: 0, rubros: {} }; });
+        (sedes || []).forEach(function (x) { r.sedes[x.clave] = { directo: 0, repartido: 0, monto: 0, rubros: {}, lineas: [] }; });
         (filas || []).forEach(function (f) {
             r.total += f.monto;
-            if (f.sede && r.sedes[f.sede]) { var s = r.sedes[f.sede]; s.directo += f.monto; s.rubros[f.concepto] = (s.rubros[f.concepto] || 0) + f.monto; }
+            if (f.sede && r.sedes[f.sede]) { var s = r.sedes[f.sede]; s.directo += f.monto; s.rubros[f.concepto] = (s.rubros[f.concepto] || 0) + f.monto;
+                var rb = esAlquiler(f) ? "Alquiler" : (f.sub || f.concepto), l = s.lineas.filter(function (y) { return y.rubro === rb; })[0];
+                if (!l) { l = { rubro: rb, monto: 0 }; s.lineas.push(l); }
+                l.monto = Math.round((l.monto + f.monto) * 100) / 100; if (f.origen) { l.origen = f.origen; if (f.mesRef) l.mesRef = f.mesRef; } }
             else { var c = f.comun || f.concepto; cm[c] = (cm[c] || 0) + f.monto; r.totalComun += f.monto; }
         });
         var n = Object.keys(r.sedes).length;
@@ -425,6 +450,6 @@
         return r;
     }
 
-    var API = { detalleDe: detalleDe, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
+    var API = { detalleDe: detalleDe, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PUNTOS = API;
 })(this);
