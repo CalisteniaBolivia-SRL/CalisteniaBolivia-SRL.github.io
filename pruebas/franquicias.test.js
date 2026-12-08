@@ -80,3 +80,20 @@ test("escenario de vender una sede: pierde su ingreso y sus costos, cobra regal�
   assert.equal(b.filas[0].venta.prestamos, 400); assert.equal(b.cuotasQueSeVan, 50000); assert.equal(b.prestamos[0].paga, true);
   assert.equal(b.cajaFinal, Math.round((-750000 + (82000 - 58000) * 3 - 400 - 400 - 20400) * 100) / 100);
 });
+
+test("franquiciado que compra la sede: margen, payback, ROI, TIR y VAN", () => {
+  const r = F.franquiciadoSede({ inversion: 120000, ingresos: 60000, regalia: 10, fee: 5, conFee: true, marketing: 2, costos: 39800, descuento: 12, anios: 5, inicio: "2027-01" });
+  /* 60.000 − 6.000 − 3.000 − 1.200 − 39.800 = 10.000 por mes */
+  assert.equal(r.utilidadMes, 10000); assert.equal(r.pagaCalistenia, 10200); assert.equal(r.margen, 16.67); assert.equal(r.paybackMeses, 12); assert.equal(r.roiAnual, 100);
+  assert.equal(r.meses.length, 12); assert.equal(r.meses[11].acumulado, 0); assert.equal(r.porAnio[4].acumulado, 480000);
+  /* la TIR hace cero el VAN: se comprueba recalculando con esa tasa */
+  const conTir = F.franquiciadoSede({ inversion: 120000, ingresos: 60000, regalia: 10, fee: 5, conFee: true, marketing: 2, costos: 39800, descuento: r.tir, anios: 5 });
+  assert.ok(Math.abs(conTir.van) < 300, "VAN con la TIR ≈ 0: " + conTir.van); assert.ok(r.tir > 150 && r.tir < 200, "TIR " + r.tir); assert.ok(r.van > 0);
+  /* VAN a mano con descuento 0: 60 meses × 10.000 − 120.000 */
+  assert.equal(F.franquiciadoSede({ inversion: 120000, ingresos: 60000, regalia: 10, fee: 5, conFee: true, marketing: 2, costos: 39800, descuento: 0, anios: 5 }).van, 480000);
+  /* pierde plata: sin payback ni TIR, VAN negativo */
+  const m = F.franquiciadoSede({ inversion: 120000, ingresos: 10000, regalia: 10, fee: 5, conFee: false, marketing: 2, costos: 20000, descuento: 12, anios: 5 });
+  assert.equal(m.fee, 0); assert.equal(m.paybackMeses, null); assert.equal(m.tir, null); assert.ok(m.van < -120000);
+  /* gana, pero no recupera en el plazo: TIR negativa */
+  assert.ok(F.franquiciadoSede({ inversion: 120000, ingresos: 10000, regalia: 0, fee: 0, marketing: 0, costos: 9000, descuento: 12, anios: 5 }).tir < 0);
+});
