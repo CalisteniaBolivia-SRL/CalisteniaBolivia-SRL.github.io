@@ -73,14 +73,24 @@ async function leer(pais) {
     const P = PAISES[pais], hoy = hoyEn(P.tz), errores = [], cuenta = await cuentaServidor();
     const cfg = ((await col(pais, "pe_config").doc("archivos").get()).data()) || {}, idPE = idDe(cfg.equilibrio);
     let lista = [], archivos = [];
+    const anexos = [];
     if (!idPE) errores.push("Falta enlazar la planilla de punto de equilibrio (Puntos de equilibrio → Archivos).");
     else {
         try {
-            const tabs = (await hojasDe(idPE)).filter((p) => /^\d+\./.test(p.title)).map((p) => p.title), cab = await valores(idPE, tabs, "A1:J3", "FORMULA"), vistos = {};
-            tabs.forEach((t, i) => { let id = null; (cab[i] || []).forEach((f) => (f || []).forEach((x) => { id = id || idDe(x); })); if (id && id !== idPE && !vistos[id]) { vistos[id] = 1; archivos.push({ id: id, rubro: t.replace(/^\d+\.\s*/, "") }); } });
+            const tabs = (await hojasDe(idPE)).filter((p) => /^\d+\./.test(p.title)).map((p) => p.title), cab = await valores(idPE, tabs, "A1:P12", "FORMULA"), vistos = {}, pend = [];
+            /* de cada pestaña: el archivo de donde trae los datos (IMPORTRANGE) y los anexos por área («Link Oficina»…) */
+            tabs.forEach((t, i) => { const a = L.archivosDeTab(cab[i], idPE), rubro = t.replace(/^\d+\.\s*/, "");
+                if (a.principal && !vistos[a.principal]) { vistos[a.principal] = 1; archivos.push({ id: a.principal, rubro: rubro }); }
+                a.anexos.forEach((x) => pend.push({ id: x.id, rubro: rubro + " · " + x.nombre, anexo: true })); });
+            pend.forEach((x) => { if (!vistos[x.id]) { vistos[x.id] = 1; anexos.push(x); } });
         } catch (e) { errores.push("Punto de equilibrio: " + motivo(e, cuenta) + "."); }
         for (const a of archivos) {
             try { lista = lista.concat(L.compromisosDetalle({ id: a.id, rubro: a.rubro, hojas: await leerArchivo(a.id) }, hoy)); a.ok = true; }
+            catch (e) { a.ok = false; errores.push(a.rubro + ": " + motivo(e, cuenta) + "."); }
+        }
+        /* anexos (detalle por área): solo se comprueba que se puedan abrir; sus importes ya están en el archivo principal */
+        for (const a of anexos) {
+            try { a.hojas = (await hojasDe(a.id)).length; a.ok = true; }
             catch (e) { a.ok = false; errores.push(a.rubro + ": " + motivo(e, cuenta) + "."); }
         }
     }
@@ -93,7 +103,7 @@ async function leer(pais) {
         } catch (e) { errores.push("Préstamos: " + String(e.message).slice(0, 140) + "."); }
     }
     lista.sort((a, b) => (a.vence < b.vence ? -1 : a.vence > b.vence ? 1 : 0));
-    const doc = { fecha: new Date().toISOString(), hoy: hoy, lista: lista.map(limpio), errores: errores, cuenta: cuenta, archivos: archivos.map((a) => ({ rubro: a.rubro, ok: !!a.ok })) };
+    const doc = { fecha: new Date().toISOString(), hoy: hoy, lista: lista.map(limpio), errores: errores, cuenta: cuenta, archivos: archivos.concat(anexos).map((a) => (a.anexo ? { rubro: a.rubro, ok: !!a.ok, anexo: true } : { rubro: a.rubro, ok: !!a.ok })) };
     await col(pais, "pago_compromiso").doc("actual").set(doc);
     return doc;
 }

@@ -396,6 +396,13 @@
         for (var i = 0; i < Math.min((filas || []).length, 3); i++) for (var j = 0; j < filas[i].length; j++) { var m = /https?:\/\/docs\.google\.com\/spreadsheets\/d\/[a-zA-Z0-9_-]{20,}/.exec(String(filas[i][j] || "")); if (m) return m[0]; }
         return null;
     }
+    /* Una pestaña puede traer varios enlaces arriba (Sueldos: «Link de Detalle», «Link Oficina», «Link Atc»…).
+       Devuelve todos, sin repetir, en el orden en que aparecen. */
+    function detallesDe(filas) {
+        var out = [], re = /https?:\/\/docs\.google\.com\/spreadsheets\/d\/[a-zA-Z0-9_-]{20,}/g;
+        for (var i = 0; i < Math.min((filas || []).length, 8); i++) for (var j = 0; j < filas[i].length; j++) { var m = String(filas[i][j] || "").match(re); (m || []).forEach(function (u) { if (out.indexOf(u) < 0) out.push(u); }); }
+        return out;
+    }
     /* La pestaña principal muestra lo que FALTA PAGAR; el costo real del mes está en la pestaña «Historial» de la
        planilla de detalle. Se usa el Historial solo si es la misma lista (la mitad o más de los renglones coinciden)
        y suma igual o más que lo pendiente. candidatos: grillas leídas del detalle (Historial, Histrorial…). */
@@ -458,6 +465,6 @@
         return r;
     }
 
-    var API = { detalleDe: detalleDe, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
+    var API = { detalleDe: detalleDe, detallesDe: detallesDe, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PUNTOS = API;
 })(this);
