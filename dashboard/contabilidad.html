@@ -204,6 +204,7 @@
       <div class="cb-card" id="c-concilia"><h3 class="cb-h3">Conciliación caja contra banco · este mes</h3><p class="cb-note">Efectivo: el banco puede mostrar algo más por los fondos de apertura que se devuelven al cerrar.</p><div class="cb-tablewrap"><table class="cb-table" data-source="c_concilia" data-row-key="concepto"><thead><tr><th data-field="concepto">Concepto</th><th data-field="cobrado" class="cb-num">Cobrado en caja</th><th data-field="en_banco" class="cb-num">Ingresó al banco</th><th data-field="diferencia" class="cb-num">Diferencia</th></tr></thead><tbody data-draw="t_concilia"></tbody></table></div></div>
       <div class="cb-card" id="c-banco"><h3 class="cb-h3">Bancos · ingresos del mes por cuenta</h3><div class="cb-tablewrap"><table class="cb-table" data-source="banco" data-row-key="cuenta"><thead><tr><th data-field="cuenta">Cuenta</th><th data-field="tipo">Tipo</th><th data-field="movimientos" class="cb-num">Movimientos</th><th data-field="monto" class="cb-num">Monto</th></tr></thead><tbody data-draw="t_banco"></tbody></table></div></div>
     </div>
+    <div class="cb-card cb-card-wide" id="c-pagos"><h3 class="cb-h3">Pagos y compromisos</h3><p class="cb-note">Cargando…</p></div>
     <div class="cb-card cb-card-wide" id="c-pagar"><h3 class="cb-h3">Prioridades de pago</h3><p class="cb-note">Cargando…</p></div>
     <div class="cb-card cb-card-wide" id="c-precios"><h3 class="cb-h3">Precio registrado contra lo cobrado, por paquete</h3><p class="cb-note">Primero las mayores diferencias. Una diferencia negativa puede ser un descuento no autorizado o un saldo sin cobrar.</p><div class="cb-tablewrap"><table class="cb-table" data-source="c_precios" data-row-key="paquete"><thead><tr><th data-field="paquete">Paquete</th><th data-field="ventas" class="cb-num">Ventas</th><th data-field="registrado" class="cb-num">Precio registrado</th><th data-field="cobrado" class="cb-num">Cobrado</th><th data-field="diferencia" class="cb-num">Diferencia</th></tr></thead><tbody data-draw="t_precios"></tbody></table></div></div>
     <div class="cb-card cb-card-wide" id="c-cajero"><h3 class="cb-h3">Control por cajero · este mes</h3><p class="cb-note">Sin NIT: NIT vacío o de solo ceros, o razón social "SIN …". Rojo: 70% o más.</p><div class="cb-tablewrap"><table class="cb-table" data-source="c_fisc_cajero" data-row-key="cajero"><thead><tr><th data-field="cajero">Cajero</th><th data-field="ventas" class="cb-num">Ventas</th><th data-field="sin_nit" class="cb-num">Sin NIT</th><th data-field="pct_sin_nit" class="cb-num">% sin NIT</th><th data-field="convenios" class="cb-num">Convenios</th><th data-field="precio_cero" class="cb-num">A Bs 0</th></tr></thead><tbody data-draw="t_fisc_cajero"></tbody></table></div></div>
@@ -1254,7 +1255,9 @@ dash.draw('tareas_supervision', (ul) => CB.tareas(ul, ['molinetes', 'c_acceso', 
 <script src="puntos-logica.js?v=11"></script>
 <script src="pe-pagar.js?v=5"></script>
 <script>PE_PAGAR.auto("c-pagar");</script>
-<script src="secciones.js?v=8"></script>
+<script src="pagos.js?v=1"></script>
+<script>PAGOS.auto("c-pagos");</script>
+<script src="secciones.js?v=9"></script>
 <script>
 /* Alumnos con membresía (el mismo dato que «Ingresos en vivo»): bajo el número, la sucursal que más alumnos tiene. */
 (function () {

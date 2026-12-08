@@ -150,6 +150,8 @@
     /* Cuentas por pagar: primero las de la planilla del punto de equilibrio, con las prioridades numeradas para el contador. */
     function vistaPagar() {
         var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+        /* arriba: los compromisos con su fecha (por día, semana y calendario) y el registro de pagos en la planilla */
+        if (window.PAGOS) { var pg = el("section", { class: "op-card", id: "c-pagos" }); w.appendChild(pg); PAGOS.montar(pg, "h2"); }
         var c = el("section", { class: "op-card" }); w.appendChild(c);
         window.PE_PAGAR_LINK = false;
         PE_PAGAR.montar(c, { titulo: "h2", hojas: function () { return S.hojas.equilibrio || S.hojas.crowdfunding ? { equilibrio: S.hojas.equilibrio || [], crowdfunding: S.hojas.crowdfunding || [] } : null; }, sinEnlace: function () { return !enlacesDe(ARCH[0]).length && !enlacesDe(ARCH[1]).length; } });

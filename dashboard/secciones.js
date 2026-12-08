@@ -24,7 +24,7 @@
             { id: "banco", nombre: "Caja y banco", t: ["Conciliación", "Bancos", "Movimientos de caja", "Medios de pago"] },
             { id: "precios", nombre: "Precios y cajeros", t: ["Precio registrado", "Control por cajero", "Ventas de convenio"] },
             { id: "prorrogas", nombre: "Prórrogas", t: ["Prórrogas", "Detalle de prórrogas"] },
-            { id: "pagar", nombre: "Por pagar", t: ["Prioridades de pago"] },
+            { id: "pagar", nombre: "Por pagar", t: ["Pagos y compromisos", "Prioridades de pago"] },
             { id: "historico", nombre: "12 meses", t: ["Ingresos por mes"] }
         ],
         direccion: [

@@ -272,3 +272,7 @@ exports.autoRecordatorio = auto.autoRecordatorio;
 
 /* Tipos de cambio de cada día (banco central de Bolivia y de Paraguay) para la Vista del grupo. */
 exports.cambioDia = require("./cambio").cambioDia;
+
+// Pagos y compromisos: lee las planillas de detalle, avisa cada mañana y anota los pagos en Google Sheets.
+exports.pagos = require("./pagos").pagos;
+exports.pagosAviso = require("./pagos").pagosAviso;
