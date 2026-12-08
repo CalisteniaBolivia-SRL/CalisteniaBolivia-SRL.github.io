@@ -83,6 +83,18 @@ service cloud.firestore {
       allow create, update: if sesion() && request.resource.data.uid == yo() && request.resource.data.pais in ['bolivia', 'paraguay'] && dirAuto(request.resource.data.pais)
         && soloCampos(['uid', 'pais', 'token', 'nombre', 'ua', 'fecha']) && request.resource.data.token is string && request.resource.data.token.size() <= 4096 && texto('ua', 300) && texto('nombre', 80);
     }
+    // Pagos y compromisos (Contabilidad y Administración): la lista y el registro los escribe solo el servidor (función «pagos»).
+    function vePagos(p) { return (p == 'bolivia' && (permiso('direccion') || permiso('administracion') || permiso('contabilidad')))
+      || (p == 'paraguay' && (permisoPY('direccion') || permisoPY('administracion') || permisoPY('contabilidad'))); }
+    match /pago_compromiso/{id} { allow read: if vePagos('bolivia'); allow write: if false; }
+    match /py_pago_compromiso/{id} { allow read: if vePagos('paraguay'); allow write: if false; }
+    match /pago_registro/{id} { allow read: if vePagos('bolivia'); allow write: if false; }
+    match /py_pago_registro/{id} { allow read: if vePagos('paraguay'); allow write: if false; }
+    match /cm_push_pagos/{id} {
+      allow read, delete: if sesion() && resource.data.uid == yo();
+      allow create, update: if sesion() && request.resource.data.uid == yo() && request.resource.data.pais in ['bolivia', 'paraguay'] && vePagos(request.resource.data.pais)
+        && soloCampos(['uid', 'pais', 'token', 'nombre', 'ua', 'fecha']) && request.resource.data.token is string && request.resource.data.token.size() <= 4096 && texto('ua', 300) && texto('nombre', 80);
+    }
     match /auto_alerta/{id} { allow read: if veAuto('bolivia'); allow write: if false; }
     match /py_auto_alerta/{id} { allow read: if veAuto('paraguay'); allow write: if false; }
     match /auto_cierre/{id} { allow read: if cierreAuto('bolivia'); allow write: if false; }
