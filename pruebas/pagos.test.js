@@ -112,3 +112,28 @@ test("fechas y celdas", () => {
   assert.equal(L.a1(0, 0), "A1"); assert.equal(L.a1(27, 9), "AB10"); assert.equal(L.colDeLetra("AB"), 27);
   assert.equal(L.fechaDe(2026, 2, 31), "2026-02-28"); assert.equal(L.fechaDe(2026, 13, 11), "2027-01-11");
 });
+
+/* ---------- Planilla de sueldos: varios enlaces arriba y cuadros con columna «Saldo» ---------- */
+test("sueldos: la fuente es el archivo del IMPORTRANGE y los enlaces por área son anexos", () => {
+    const u = (id) => "https://docs.google.com/spreadsheets/d/" + id + "/edit?gid=0";
+    const A = "A".repeat(30), B = "B".repeat(30), C = "C".repeat(30), D = "D".repeat(30), PE = "P".repeat(30);
+    const cab = [[], ["Link de Detalle ", "", u(A)], ["Link Oficina", "", u(B)], ["Link Entrenadores", "", u(C)], [], [],
+        ['=IMPORTRANGE("' + u(D) + '#gid=0";"Hoja1!A3:P8")']];
+    const r = L.archivosDeTab(cab, PE);
+    assert.strictEqual(r.principal, D);
+    assert.deepStrictEqual(r.anexos, [{ nombre: "Oficina", id: B }, { nombre: "Entrenadores", id: C }]);
+    /* pestaña común: un solo enlace y su IMPORTRANGE al mismo archivo */
+    const s = L.archivosDeTab([[], ["Link de Detalle", "", u(A)], [], ['=IMPORTRANGE("' + u(A) + '";"Hoja1!A3:P15")']], PE);
+    assert.strictEqual(s.principal, A); assert.deepStrictEqual(s.anexos, []);
+    assert.strictEqual(L.archivosDeTab([["Fecha", "Servicio"]], PE).principal, null);
+});
+test("sueldos: cuadro con «Saldo» y resumen que apunta al saldo toma el día de pago", () => {
+    const cabecera = ["", "Nº", "Mes", "Importe", "Importe Pagado", "Saldo", "Estado", "Fecha Pago 1", "Fecha Pago 2"];
+    const v = [[], ["", "Planilla de Sueldo Area Uno Gestion 2026"], [], cabecera,
+        ["", 1, "Octubre", 1000, 1000, 0, "Pagado "], ["", 2, "Noviembre", 1000, 400, 600, "Pendiente "], ["", 3, "Diciembre", 1200, "", 1200, "Aproximado"]];
+    const f = v.map((x, i) => (i > 3 ? x.map((y, k) => (k === 5 ? "=D" + (i + 1) + "-E" + (i + 1) : y)) : x));
+    const resumen = { titulo: "Hoja1", valores: [[], [], [25, "Planilla de Sueldo", "Area Uno", 0, 600, 1200]], formulas: [[], [], [25, "Planilla de Sueldo", "Area Uno", "='Area Uno'!F5", "='Area Uno'!F6", "='Area Uno'!F7"]] };
+    const l = L.compromisosDetalle({ id: "x".repeat(30), rubro: "Planilla Sueldo", hojas: [resumen, { titulo: "Area Uno", valores: v, formulas: f }] }, "2026-12-08");
+    assert.deepStrictEqual(l.map((x) => [x.mesTxt, x.saldo, x.vence, x.atrasado, x.sinDia]), [["Noviembre", 600, "2026-11-25", true, false], ["Diciembre", 1200, "2026-12-25", false, false]]);
+    assert.strictEqual(l[0].cols.pagado, 4); assert.deepStrictEqual(l[0].cols.fechas, [7, 8]);
+});

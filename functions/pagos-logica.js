@@ -92,9 +92,26 @@ function diasDePago(valores, formulas) {
         let dia = 0, corte = false; if (typeof a === "number" && a >= 1 && a <= 31) dia = Math.round(a); else { const s = serieAFecha(a); if (s) { dia = +s.slice(8, 10); corte = true; } }
         /* nombre y cuenta: los dos primeros textos de la fila (sede o servicio, y titular o clasificación) */
         const textos = v.slice(0, 4).filter((x, i) => i > 0 && typeof x === "string" && x.trim());
+        /* «hoja|*»: por si el resumen apunta a otra columna del cuadro (el Saldo, en la planilla de sueldos) */
+        if (!out[nrm(ref.hoja) + "|*"]) out[nrm(ref.hoja) + "|*"] = { dia: dia, corte: corte, nombre: String(textos[0] || "").trim(), cuenta: String(textos[1] || "").trim() };
         out[nrm(ref.hoja) + "|" + ref.col] = { dia: dia, corte: corte, nombre: String(textos[0] || "").trim(), cuenta: String(textos[1] || "").trim() };
     });
     return out;
+}
+
+/* ---------- Archivos que enlaza una pestaña del punto de equilibrio ----------
+   cab: las primeras filas de la pestaña, con fórmulas. La fuente verdadera es el archivo del IMPORTRANGE; si no
+   hay, el primer enlace. Los demás enlaces con nombre («Link Oficina», «Link Entrenadores»…) son anexos: el
+   detalle por área. Devuelve { principal: id | null, anexos: [{ nombre, id }] }. */
+function archivosDeTab(cab, idPropio) {
+    const RE = /docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9_-]{20,})/g, links = []; let imp = null;
+    (cab || []).forEach((fila) => {
+        const f = (fila || []).map((x) => String(x == null ? "" : x)), rot = f.filter((x) => x.trim() && !/docs\.google\.com/.test(x))[0] || "";
+        f.forEach((x) => { let m; const esImp = /importrange/i.test(x); RE.lastIndex = 0;
+            while ((m = RE.exec(x))) { if (m[1] === idPropio) continue; if (esImp) imp = imp || m[1]; else if (!links.some((l) => l.id === m[1])) links.push({ nombre: rot.replace(/^link( de)?\s*/i, "").trim(), id: m[1] }); } });
+    });
+    const principal = imp || (links[0] && links[0].id) || null;
+    return { principal: principal, anexos: links.filter((l) => l.id !== principal && l.nombre && !/^detalle/i.test(l.nombre)) };
 }
 
 /* ---------- Compromisos de un archivo de detalle ----------
@@ -107,8 +124,9 @@ function compromisosDetalle(archivo, hoy) {
     hojas.forEach((h) => {
         const t = nrm(h.titulo);
         if (/^hoja ?\d+$/.test(t) || /^hist/.test(t) || /^lista/.test(t)) return;
-        cuadros(h.valores, h.formulas).forEach((q) => {
-            const d = dias[t + "|" + q.cols.debe] || dias[t + "|" + q.cols.importe] || {};
+        const qs = cuadros(h.valores, h.formulas);
+        qs.forEach((q) => {
+            const d = dias[t + "|" + q.cols.debe] || dias[t + "|" + q.cols.importe] || (qs.length === 1 && dias[t + "|*"]) || {};
             q.filas.forEach((x) => {
                 if (x.estado === "pagado" || !(x.saldo > 0.005) || !q.anio) return;
                 const vence = fechaDe(q.anio, x.mes + (d.corte ? 1 : 0), d.dia || 31);
@@ -217,4 +235,4 @@ function textoAviso(r, hoy, mon) {
     return { titulo: lunes ? "Pagos de la semana" : "Pagos de hoy", cuerpo: lin.join("\n") };
 }
 
-module.exports = { MESES, nrm, num, r2, mesDe, serieAFecha, fechaASerie, a1, colDeLetra, fechaDe, cuadros, diasDePago, compromisosDetalle, compromisosPrestamos, mesColumna, planPago, textosEstado, resumenAviso, textoAviso, plata, masDias, clave };
+module.exports = { archivosDeTab, MESES, nrm, num, r2, mesDe, serieAFecha, fechaASerie, a1, colDeLetra, fechaDe, cuadros, diasDePago, compromisosDetalle, compromisosPrestamos, mesColumna, planPago, textosEstado, resumenAviso, textoAviso, plata, masDias, clave };

@@ -84,3 +84,10 @@ test("planilla P.E.: sueldos con Historial por sucursal y área van a cada sede;
     assert.deepStrictEqual(r.sedes.cristo.lineas, [{ rubro: "Sueldos", monto: 400 }]); assert.strictEqual(r.sedes.mutualista.directo, 300);
     assert.strictEqual(r.totalComun, 400); assert.strictEqual(r.total, 1100);
 });
+
+test("pestaña con varios enlaces arriba (sueldos): detallesDe los trae todos, sin repetir", () => {
+    const u = (c) => "https://docs.google.com/spreadsheets/d/" + c.repeat(30) + "/edit?gid=0";
+    const filas = [["Link de Detalle  Link Oficina Link Atc", "Servicio", u("A") + " " + u("B") + " " + u("C") + " " + u("A"), "Enero (2026)"], ["25", "Planilla de Sueldo", "Oficina", "100"]];
+    assert.deepStrictEqual(P.detallesDe(filas).map((x) => x.slice(-30)), ["A".repeat(30), "B".repeat(30), "C".repeat(30)]);
+    assert.deepStrictEqual(P.detallesDe([["Fecha", "Servicio"]]), []);
+});

@@ -182,9 +182,11 @@
             /* de cada pestaña: lo pendiente (archivo principal) y, si la planilla de detalle está compartida, su Historial (costo real) */
             var leerTab = function (t) {
                 return texto(P.urlTab(l[0], t)).then(function (f) {
-                    var tab = { nombre: t, filas: f }, det = P.detalleDe(f);
+                    var tab = { nombre: t, filas: f }, det = P.detallesDe(f);
                     if (!f.length || /^detalle$/i.test(String((f[0] || [])[0] || "").trim())) return { real: false, filas: [], tiene: false };
-                    return (det ? Promise.all(P.HIST_PE.map(function (h) { return texto(P.urlTab(det, h)); })) : Promise.resolve([])).then(function (c) { var e = P.elegirPE(tab, c, sedes, hoy); e.tiene = true; e.titulo = t.replace(/^\d+\./, ""); return e; });
+                    /* el Historial se busca en todos los enlaces que la pestaña trae arriba (Sueldos trae uno por área) */
+                    var pedidos = []; det.forEach(function (u) { P.HIST_PE.forEach(function (h) { pedidos.push(texto(P.urlTab(u, h))); }); });
+                    return Promise.all(pedidos).then(function (c) { var e = P.elegirPE(tab, c, sedes, hoy); e.tiene = true; e.titulo = t.replace(/^\d+\./, ""); return e; });
                 });
             };
             return Promise.all([Promise.all(P.TABS_PE.map(leerTab)), guardado()]).then(function (x) {
@@ -259,7 +261,7 @@
             /* Sueldos: mientras no se pueda leer su Historial, se avisa bien visible; se siguen sumando todos los costos. */
             SUELDOS_MAL = porTabs && (pl.pendientes || []).some(function (t) { return /sueldo/i.test(t); });
             if (SUELDOS_MAL) { var su = 0; (pl.comunes || []).forEach(function (c) { if (/^planilla/i.test(c.concepto)) su += c.monto; });
-                sec.appendChild(el("p", { class: "sd-aviso", role: "alert" }, [el("strong", { text: "Sueldos: dato en corrección. " }), "La planilla de sueldos todavía no tiene su Historial por sucursal, así que el tablero toma lo que figura pendiente" + (su ? " (" + plata(su) + " este mes)" : "") + " y lo reparte en partes iguales entre las sedes. Ese número puede no ser el costo real. Alquiler, servicios y el resto se siguen sumando normal. Cuando Administración enlace el Historial de sueldos, se corrige solo y este aviso desaparece."])); }
+                sec.appendChild(el("p", { class: "sd-aviso", role: "alert" }, [el("strong", { text: "Sueldos: dato en corrección. " }), "La planilla de sueldos todavía no tiene su Historial por sucursal, así que el tablero toma lo que figura pendiente" + (su ? " (" + plata(su) + " este mes)" : "") + " y lo reparte en partes iguales entre las sedes. Ese número puede no ser el costo real. Alquiler, servicios y el resto se siguen sumando normal. El tablero ya busca el Historial en todos los enlaces que la pestaña de sueldos trae arriba (detalle, oficina, atención al cliente, entrenadores, limpieza): cuando Administración comparta esos archivos con «cualquiera con el enlace», se corrige solo y este aviso desaparece."])); }
             var cab = porTabs ? ["Sede", "Propio de la sede", "Parte de lo común", "Costo del mes"] : ["Sede", "Egresos del mes", "De dónde salió"];
             sec.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "sd-tabla" }, [el("thead", {}, [el("tr", {}, cab.map(function (x) { return el("th", { text: x }); }))]),
                 el("tbody", {}, [].concat.apply([], con.slice().sort(function (a, b) { return a.nombre.localeCompare(b.nombre); }).map(function (s) {
