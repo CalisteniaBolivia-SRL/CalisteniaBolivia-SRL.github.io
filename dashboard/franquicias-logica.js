@@ -185,6 +185,25 @@
             deudaAntes: r2(deudaAntes), deudaDespues: r2(deudaAntes - pago), cuotasQueSeVan: r2(T.hoy.prestamos - T.venta.prestamos), prestamos: L };
     }
 
-    var API = { renta: renta, cuotaPrestamo: cuotaPrestamo, saldoPrestamo: saldoPrestamo, inmueble: inmueble, MODELO: MODELO, modelo: modelo, liquidacion: liquidacion, calcular: calcular, franquiciado: franquiciado, usd: usd, prestamos: prestamos, escenario: escenario, mesDe: mesDe, mesesDesde: mesesDesde, nLibre: nLibre };
+    /* ---------- El franquiciado que compra la sede: estado proyectado e indicadores ----------
+       p: { inversion (precio + cuota de entrada), ingresos, regalia %, fee %, conFee, marketing %, costos (por mes),
+            descuento (% anual, para el VAN), anios (horizonte de TIR y VAN), inicio "AAAA-MM" }
+       Sin valor de reventa al final: TIR y VAN salen solo de lo que deja la operación. */
+    function franquiciadoSede(p) {
+        p = p || {}; var ing = Number(p.ingresos) || 0, inv = Number(p.inversion) || 0, anios = Math.max(1, Math.round(Number(p.anios) || 5)), d = Number(p.descuento) || 0;
+        var reg = r2(ing * (Number(p.regalia) || 0) / 100), fee = p.conFee ? r2(ing * (Number(p.fee) || 0) / 100) : 0, mk = r2(ing * (Number(p.marketing) || 0) / 100), cos = r2(Number(p.costos) || 0);
+        var util = r2(ing - reg - fee - mk - cos), n = anios * 12;
+        var van = function (tasaMes) { var v = -inv; for (var t = 1; t <= n; t++) v += util / Math.pow(1 + tasaMes, t); return v; };
+        var tir = null;
+        if (inv > 0 && util > 0 && util * n > inv) { var lo = 0, hi = 1; while (van(hi) > 0 && hi < 64) hi *= 2; for (var i = 0; i < 80; i++) { var mid = (lo + hi) / 2; if (van(mid) > 0) lo = mid; else hi = mid; } tir = r2((Math.pow(1 + lo, 12) - 1) * 100); }
+        else if (inv > 0 && util > 0) { var a = -0.99, b = 0; for (var j = 0; j < 80; j++) { var m2 = (a + b) / 2; if (van(m2) > 0) a = m2; else b = m2; } tir = r2((Math.pow(1 + a, 12) - 1) * 100); }
+        var ac = -inv, meses = mesesDesde(p.inicio || "2027-01", 12).map(function (m) { ac = r2(ac + util); return { mes: m, ingresos: r2(ing), regalia: reg, fee: fee, marketing: mk, costos: cos, utilidad: util, acumulado: ac }; });
+        var ac2 = -inv, porAnio = []; for (var y = 1; y <= anios; y++) { ac2 = r2(ac2 + util * 12); porAnio.push({ anio: y, utilidad: r2(util * 12), acumulado: ac2 }); }
+        return { inversion: r2(inv), ingresos: r2(ing), regalia: reg, fee: fee, marketing: mk, costos: cos, pagaCalistenia: r2(reg + fee + mk), utilidadMes: util, utilidadAnio: r2(util * 12),
+            margen: ing ? r2(util / ing * 100) : null, paybackMeses: inv > 0 && util > 0 ? Math.ceil(inv / util) : null, roiAnual: inv > 0 ? r2(util * 12 / inv * 100) : null,
+            tir: tir, van: r2(van(Math.pow(1 + d / 100, 1 / 12) - 1)), anios: anios, descuento: d, meses: meses, porAnio: porAnio };
+    }
+
+    var API = { renta: renta, cuotaPrestamo: cuotaPrestamo, saldoPrestamo: saldoPrestamo, inmueble: inmueble, MODELO: MODELO, modelo: modelo, liquidacion: liquidacion, calcular: calcular, franquiciado: franquiciado, usd: usd, prestamos: prestamos, escenario: escenario, franquiciadoSede: franquiciadoSede, mesDe: mesDe, mesesDesde: mesesDesde, nLibre: nLibre };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.FRANQ = API;
 })(this);

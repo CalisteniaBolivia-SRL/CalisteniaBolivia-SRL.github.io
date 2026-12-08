@@ -314,16 +314,17 @@
         /* lo automático (ERP y planilla) y lo que Dirección escribió encima */
         var auto = { ingSede: sd.ingresos, cosSede: (plS[sd.clave] && plS[sd.clave].directo) || 0, otrosSede: 0, ingEmp: E.sedes.reduce(function (a, x) { return a + x.ingresos; }, 0), cosEmp: (E.pl && E.pl.total) || 0,
             precio: 0, cuota: m.cuota, regalia: m.regalia, fee: m.backoffice, tc: E.tcPlanilla || (PY ? 7500 : 6.96) };
-        auto.ingFranq = null;
+        auto.ingFranq = null; auto.cosFranq = null; auto.descuento = 12; auto.anios = 5;
         var porSede = (c.porSede && c.porSede[sd.clave]) || {};
-        var val = function (k) { var o = k === "ingSede" || k === "cosSede" || k === "otrosSede" || k === "ingFranq" ? porSede[k] : c[k]; return o != null && o !== "" && isFinite(Number(o)) ? Number(o) : (k === "ingFranq" ? val("ingSede") : auto[k]); };
+        var deriv = function (k) { return k === "ingFranq" ? val("ingSede") : k === "cosFranq" ? val("cosSede") + val("otrosSede") : auto[k]; };
+        var val = function (k) { var o = k === "ingSede" || k === "cosSede" || k === "otrosSede" || k === "ingFranq" || k === "cosFranq" ? porSede[k] : c[k]; return o != null && o !== "" && isFinite(Number(o)) ? Number(o) : deriv(k); };
         var conFee = c.conFee == null ? !!m.backoffice_on : !!c.conFee, tc = val("tc"), pagar = c.pagar || {};
         var R = F.escenario({ inicio: (function () { var h = hoy().slice(0, 7), y = +h.slice(0, 4), mm = +h.slice(5, 7) + 1; if (mm > 12) { mm = 1; y++; } return y + "-" + String(mm).padStart(2, "0"); })(), n: 12, tc: tc,
             empresa: { ingresos: val("ingEmp"), costos: val("cosEmp") }, sede: { ingresos: val("ingSede"), costos: val("cosSede") + val("otrosSede") },
             franquicia: { ingresos: val("ingFranq"), regalia: val("regalia"), fee: val("fee"), conFee: conFee }, entra: (val("precio") + val("cuota")) * tc, prestamos: E.prest, pagar: pagar });
         var cambiar = function () { guardarEscenario(); pintar(); };
         var campo = function (k, rotulo, unidad, ayuda, deSede) {
-            var guardado = deSede ? porSede[k] : c[k], a = k === "ingFranq" ? val("ingSede") : auto[k];
+            var guardado = deSede ? porSede[k] : c[k], a = deriv(k);
             var i = el("input", { type: "number", min: "0", step: "any", inputmode: "decimal", value: guardado != null && guardado !== "" ? String(guardado) : "", placeholder: a ? String(a) : "0", "aria-label": rotulo });
             i.onchange = function () {
                 var v = i.value.trim() === "" ? null : Math.max(0, Number(i.value) || 0);
@@ -409,6 +410,43 @@
         } else s4.appendChild(el("p", { class: "op-muted", text: "No hay préstamos leídos todavía." }));
         s4.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Volver a leer ventas, costos y préstamos", onclick: function () { E.estado = ""; pintar(); } })]));
         w.appendChild(s4);
+        /* 5. cómo le queda al franquiciado que compra la sede */
+        var Q = F.franquiciadoSede({ inicio: R.meses[0], inversion: (val("precio") + val("cuota")) * tc, ingresos: val("ingFranq"), regalia: val("regalia"), fee: val("fee"), conFee: conFee, marketing: m.marketing, costos: val("cosFranq"), descuento: val("descuento"), anios: val("anios") });
+        var tiempo = function (n) { if (n == null) return "No recupera"; var a = Math.floor(n / 12), r = n % 12; return n + (n === 1 ? " mes" : " meses") + (a ? " (" + a + (a === 1 ? " año" : " años") + (r ? " y " + r + (r === 1 ? " mes" : " meses") : "") + ")" : ""); };
+        var pc = function (n) { return n == null ? "—" : (n < 0 ? "−" : "") + pct(Math.abs(n)); };
+        var dentro = Q.paybackMeses != null && Q.paybackMeses <= Q.anios * 12;
+        var s5 = el("section", { class: "op-card" }, [el("h2", { text: "5. Cómo le queda al franquiciado" }),
+            el("p", { class: "op-muted", text: "El negocio visto desde quien compra " + sd.nombre + ": pone el precio de la sede más la cuota de entrada y cada mes le queda lo que vende menos lo que nos paga (regalía" + (conFee ? ", fee de administración" : "") + " y fee de marketing " + pct(m.marketing) + ") y menos sus costos. Usa los mismos números de arriba." }),
+            el("div", { class: "fr-form", style: "margin-top:10px" }, [
+                campo("cosFranq", "Costos del franquiciado por mes", MON, "Todo lo que paga para operar: alquiler, servicios, sueldos. Si no escribís nada, los costos propios de la sede más los otros que se van con ella.", true),
+                campo("descuento", "Tasa de descuento", "% por año", "Lo que el inversionista podría ganar en otro lado. Se usa para el VAN. Por defecto 12 %."),
+                campo("anios", "Años que se miran", "años", "Plazo para calcular la TIR y el VAN. Por defecto 5.")]),
+            el("div", { class: "fr-tars", style: "margin-top:12px" }, [
+                el("div", { class: "fr-tar is-fuerte is-" + (Q.inversion > 0 ? (dentro ? "ok" : "bad") : "warn") }, [el("span", { text: "Recupera lo que puso en (payback)" }), el("b", { text: Q.inversion > 0 ? tiempo(Q.paybackMeses) : "Falta el precio de venta" }),
+                    el("p", { text: Q.inversion > 0 ? "Pone " + local(Q.inversion) + " (" + usd(val("precio") + val("cuota")) + ") y le quedan " + local(Q.utilidadMes) + " por mes." + (Q.paybackMeses != null && !dentro ? " No llega a recuperar en los " + Q.anios + " años que se miran." : "") : "Escribí arriba el precio de venta de la sede para ver los indicadores." })]),
+                el("div", { class: "fr-tar" }, [el("span", { text: "Inversión" }), el("b", { text: local(Q.inversion) }), el("small", { text: "Precio de la sede más cuota de entrada" })]),
+                el("div", { class: "fr-tar is-" + tono(Q.utilidadMes) }, [el("span", { text: "Le queda por mes" }), el("b", { text: local(Q.utilidadMes) }), el("small", { text: local(Q.utilidadAnio) + " por año" })]),
+                el("div", { class: "fr-tar is-" + tono(Q.margen) }, [el("span", { text: "Margen" }), el("b", { text: pc(Q.margen) }), el("small", { text: "De cada 100 que vende, lo que le queda" })]),
+                el("div", { class: "fr-tar" }, [el("span", { text: "Nos paga por mes" }), el("b", { text: local(Q.pagaCalistenia) }), el("small", { text: "Regalía " + local(Q.regalia) + (conFee ? " · fee " + local(Q.fee) : "") + " · marketing " + local(Q.marketing) })]),
+                el("div", { class: "fr-tar is-" + tono(Q.roiAnual) }, [el("span", { text: "ROI por año" }), el("b", { text: pc(Q.roiAnual) }), el("small", { text: "Lo que gana en un año sobre lo que puso" })]),
+                el("div", { class: "fr-tar is-" + tono(Q.tir) }, [el("span", { text: "TIR a " + Q.anios + " años" }), el("b", { text: Q.tir == null ? "—" : pc(Q.tir) }), el("small", { text: Q.tir == null ? "No hay ganancia para calcularla" : "Rendimiento anual de la plata puesta" })]),
+                el("div", { class: "fr-tar is-" + tono(Q.van) }, [el("span", { text: "VAN a " + Q.anios + " años" }), el("b", { text: local(Q.van) }), el("small", { text: "Con descuento del " + pct(Q.descuento) + " por año. " + (Q.van > 0 ? "Positivo: le conviene." : "Negativo: no le conviene a esa tasa.") })]),
+                el("div", { class: "fr-tar is-" + tono(Q.porAnio[Q.porAnio.length - 1].acumulado) }, [el("span", { text: "Ganancia neta a " + Q.anios + " años" }), el("b", { text: local(Q.porAnio[Q.porAnio.length - 1].acumulado) }), el("small", { text: "Lo que juntó menos lo que puso" })])])]);
+        var filaQ = function (rot, f, tot, cls) { return el("tr", { class: cls || "" }, [el("td", { text: rot })].concat(Q.meses.map(function (x) { var v = f(x); return el("td", { class: cls && v < 0 ? "fr-mal" : "", text: local(v).replace(MON + " ", "") }); })).concat([el("td", { text: tot == null ? "" : local(tot).replace(MON + " ", "") })])); };
+        s5.appendChild(el("h3", { style: "margin:16px 0 6px", text: "Estado proyectado, primeros 12 meses (" + MON + ")" }));
+        s5.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla fr-esc" }, [
+            el("thead", {}, [el("tr", {}, [el("th", { text: "" })].concat(cabM.map(function (t) { return el("th", { text: t }); })).concat([el("th", { text: "12 meses" })]))]),
+            el("tbody", {}, [filaQ("Ingresos", function (x) { return x.ingresos; }, Q.ingresos * 12), filaQ("Regalía " + pct(val("regalia")), function (x) { return -x.regalia; }, -Q.regalia * 12),
+                conFee ? filaQ("Fee de administración " + pct(val("fee")), function (x) { return -x.fee; }, -Q.fee * 12) : null,
+                filaQ("Fee de marketing " + pct(m.marketing), function (x) { return -x.marketing; }, -Q.marketing * 12), filaQ("Costos", function (x) { return -x.costos; }, -Q.costos * 12),
+                filaQ("Le queda", function (x) { return x.utilidad; }, Q.utilidadAnio, "fr-tot"),
+                filaQ("Acumulado (arranca debiendo la inversión)", function (x) { return x.acumulado; }, null, "fr-tot")])])]));
+        s5.appendChild(el("h3", { style: "margin:16px 0 6px", text: "Año por año" }));
+        s5.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla fr-esc" }, [
+            el("thead", {}, [el("tr", {}, ["", "Le queda en el año", "Acumulado"].map(function (t) { return el("th", { text: t }); }))]),
+            el("tbody", {}, [el("tr", {}, [el("td", { text: "Inversión inicial" }), el("td", { class: "fr-mal", text: local(-Q.inversion) }), el("td", { class: "fr-mal", text: local(-Q.inversion) })])].concat(Q.porAnio.map(function (y) { return el("tr", {}, [el("td", { text: "Año " + y.anio }), el("td", { text: local(y.utilidad) }), el("td", { class: y.acumulado < 0 ? "fr-mal" : "", text: local(y.acumulado) })]); })))])]));
+        s5.appendChild(el("p", { class: "op-muted", text: "Los ingresos y costos se repiten iguales cada mes. La TIR y el VAN no cuentan lo que valdría la sede si la revende al final, ni impuestos sobre su ganancia: son solo lo que deja la operación." }));
+        w.appendChild(s5);
         return w;
     }
 
