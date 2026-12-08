@@ -220,7 +220,7 @@
     function costoDe(k, costos, pl) { var x = pl && pl.sedes && pl.sedes[k]; return (x && x.monto) || null; }
 
     /* ---------- detalle de una sede: qué renglones de la planilla forman su costo ---------- */
-    var SEDE_ABIERTA = null, MESN = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+    var SUELDOS_MAL = false, SEDE_ABIERTA = null, MESN = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
     function rubrosEsperados(ps) { var l = ["Alquiler"]; Object.keys(ps).forEach(function (k) { (ps[k].lineas || []).forEach(function (x) { if (l.indexOf(x.rubro) < 0) l.push(x.rubro); }); }); return l; }
     function detalleSede(s, x, pl, esperados) {
         var lineas = x.lineas || [], filas = [], falta = [];
@@ -230,7 +230,7 @@
             else { falta.push(rb); filas.push(el("tr", {}, [el("td", { text: rb }), el("td", { class: "sd-mal", text: "no se tomó" }), el("td", { text: "En la planilla figura vacío este mes (ya está pagado o no se cargó)" })])); }
         });
         filas.push(el("tr", {}, [el("td", { text: "Propio de la sede" }), el("td", { text: plata(x.directo) }), el("td", { text: "Suma de lo de arriba" })]));
-        filas.push(el("tr", {}, [el("td", { text: "Parte de lo común" }), el("td", { text: plata(x.repartido) }), el("td", { text: "Lo que no tiene sucursal, en partes iguales (ver la tabla de abajo)" })]));
+        filas.push(el("tr", {}, [el("td", { text: "Parte de lo común" }), el("td", { text: plata(x.repartido) }), el("td", { class: SUELDOS_MAL ? "sd-mal" : "", text: "Lo que no tiene sucursal, en partes iguales (ver la tabla de abajo)" + (SUELDOS_MAL ? ". Incluye sueldos, que están en corrección" : "") })]));
         filas.push(el("tr", {}, [el("td", {}, [el("strong", { text: "Costo del mes" })]), el("td", {}, [el("strong", { text: plata(x.monto) })]), el("td", { text: "" })]));
         var caja = el("div", {}, [el("div", { style: "overflow-x:auto" }, [el("table", { class: "sd-tabla" }, [el("thead", {}, [el("tr", {}, ["Costo de " + s.nombre, "Monto", "De dónde sale"].map(function (t) { return el("th", { text: t }); }))]), el("tbody", {}, filas)])])]);
         var alq = lineas.filter(function (y) { return y.rubro === "Alquiler"; })[0], aMano = alq && alq.origen === "manual";
@@ -256,6 +256,10 @@
             var porTabs = pl.comunes != null;
             sec.appendChild(el("p", { class: "sd-nota", text: "De la planilla de punto de equilibrio" + (pl.mes ? ", " + MESN[+pl.mes.slice(5) - 1] + " de " + pl.mes.slice(0, 4) : "") + " (" + (pl.ahora ? "leída recién" : "última lectura: " + String(pl.fecha || "").slice(0, 10)) + "). Se lee sola cada vez que Dirección o Administración abren el tablero." +
                 (porTabs ? " Lo que la planilla asigna a una sucursal (alquiler, agua, luz, internet) va a esa sucursal. Lo que no tiene sucursal (oficina, planillas de sueldos, proveedores, dietas, créditos) se reparte en partes iguales entre las " + sedes.length + " sedes." : "") }));
+            /* Sueldos: mientras no se pueda leer su Historial, se avisa bien visible; se siguen sumando todos los costos. */
+            SUELDOS_MAL = porTabs && (pl.pendientes || []).some(function (t) { return /sueldo/i.test(t); });
+            if (SUELDOS_MAL) { var su = 0; (pl.comunes || []).forEach(function (c) { if (/^planilla/i.test(c.concepto)) su += c.monto; });
+                sec.appendChild(el("p", { class: "sd-aviso", role: "alert" }, [el("strong", { text: "Sueldos: dato en corrección. " }), "La planilla de sueldos todavía no tiene su Historial por sucursal, así que el tablero toma lo que figura pendiente" + (su ? " (" + plata(su) + " este mes)" : "") + " y lo reparte en partes iguales entre las sedes. Ese número puede no ser el costo real. Alquiler, servicios y el resto se siguen sumando normal. Cuando Administración enlace el Historial de sueldos, se corrige solo y este aviso desaparece."])); }
             var cab = porTabs ? ["Sede", "Propio de la sede", "Parte de lo común", "Costo del mes"] : ["Sede", "Egresos del mes", "De dónde salió"];
             sec.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "sd-tabla" }, [el("thead", {}, [el("tr", {}, cab.map(function (x) { return el("th", { text: x }); }))]),
                 el("tbody", {}, [].concat.apply([], con.slice().sort(function (a, b) { return a.nombre.localeCompare(b.nombre); }).map(function (s) {
