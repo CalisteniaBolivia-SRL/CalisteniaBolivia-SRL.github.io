@@ -57,7 +57,7 @@
         if (bo.indexOf("marketing") >= 0) out.push("marketing");
         return out;
     }
-    var PASOS = ["acceso", "cc-empresa", "cc-pais", "portal", "portal-py", "portal-hy"];
+    var PASOS = ["acceso", "cc-empresa", "cc-pais", "portal", "portal-py", "portal-hy", "cc-pavel-pais"];
     /* Botón «Atrás» del celular: cada paso (empresa → país → portal) queda en el historial del navegador. */
     var restaurando = false, primerPaso = true;
     function marcar(id, pais) {
@@ -75,6 +75,7 @@
         restaurando = true;
         try {
             if (st.cmPaso === "cc-empresa") { guardarCtx({}); irEmpresa(); }
+            else if (st.cmPaso === "cc-pavel-pais") irPavel();
             else if (st.cmPaso === "cc-pais") { guardarCtx({ empresa: "calistenia" }); irPais(); }
             else if (st.cmPaso === "portal-hy") irHybrid();
             else if (st.cmPaso === "portal" || st.cmPaso === "portal-py") irPortal(st.pais || (st.cmPaso === "portal-py" ? "paraguay" : "bolivia"));
@@ -128,6 +129,10 @@
         document.querySelectorAll('a[href="#muro"], a[href="#equipo"]').forEach(function (el) { el.hidden = true; });
         ver("portal-hy"); marcar("portal-hy", "hybrid");
     }
+    /* Pavelcorp: primero entra a la empresa y de ahí elige Bolivia o Paraguay. */
+    function irPavel() { pintarRuta(null); ver("cc-pavel-pais"); marcar("cc-pavel-pais", "pavel"); }
+    var pv = document.getElementById("cc-pavel");
+    if (pv) pv.addEventListener("click", irPavel);
     var hyMod = document.getElementById("cc-hybrid-mod");
     if (hyMod) hyMod.addEventListener("click", function (e) { e.preventDefault(); irHybrid(); });
     function irPortal(pais) {

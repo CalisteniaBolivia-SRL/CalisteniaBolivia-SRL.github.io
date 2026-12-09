@@ -81,11 +81,11 @@
                 <span class="cc-opcion__det">Gimnasio · Bolivia. Los mismos módulos que Calistenia, leídos de su propio ERP: datos en preparación.</span>
                 <span class="cc-opcion__pie"><a href="#" id="cc-hybrid-mod" style="display:none">Módulos →</a><a href="hybrid.html" id="cc-hybrid-fr" style="display:none">Franquicia y equipos →</a></span>
             </div>
-            <div class="cc-opcion cc-inm" id="cc-pavel" style="display:none">
-                <span class="cc-logos"><img src="../images/pavelcorp-logo.webp" width="645" height="260" alt="Pavelcorp SRL · Holding inmobiliaria"><img src="../images/proverbios-logo.webp" width="496" height="320" alt="Proverbios · Holding inmobiliaria"></span>
-                <span class="cc-opcion__det">Holding inmobiliaria · inmuebles propios alquilados a terceros. Bolivia: Pavelcorp SRL · Paraguay: Proverbios EAS.</span>
-                <span class="cc-opcion__pie"><a href="inmuebles.html?e=pavel-bo">Bolivia →</a><a href="inmuebles.html?e=pavel-py">Paraguay →</a></span>
-            </div>
+            <button type="button" class="cc-opcion" id="cc-pavel" style="display:none">
+                <img src="../images/pavelcorp-logo.webp" width="645" height="260" alt="Pavelcorp SRL · Holding inmobiliaria">
+                <span class="cc-opcion__det">Holding inmobiliaria · inmuebles propios alquilados a terceros. Bolivia y Paraguay.</span>
+                <span class="cc-opcion__pie"><span>2 países</span><b>Entrar →</b></span>
+            </button>
             <a class="cc-opcion cc-inm" id="cc-sp" href="inmuebles.html?e=sp-py" style="display:none;color:inherit;text-decoration:none">
                 <img class="cc-logo-oscuro" src="../images/sp-logo.webp" width="798" height="320" alt="S&amp;P Desarrolladora">
                 <span class="cc-opcion__det">Plazas comerciales · Paraguay. Plazas propias o alquiladas que desarrollamos y alquilamos por local.</span>
@@ -118,6 +118,26 @@
             </button>
         </div>
         <p class="cm-nota" id="cc-pais-nota"></p>
+    </main>
+
+    <!-- Pavelcorp: paso de país (Bolivia · Pavelcorp SRL / Paraguay · Proverbios EAS) -->
+    <main class="cm cc-paso" id="cc-pavel-pais" hidden>
+        <section class="cc-paso__cab">
+            <p class="cm-eyebrow">Capital Corp · Pavelcorp</p>
+            <h1>Elige el país</h1>
+        </section>
+        <div class="cc-opciones">
+            <a class="cc-opcion" href="inmuebles.html?e=pavel-bo" style="color:inherit;text-decoration:none">
+                <span class="cc-codigo">BO</span>
+                <span><span class="cc-opcion__nombre">Bolivia</span><br><span class="cc-opcion__det">Pavelcorp SRL · inmuebles propios alquilados a terceros</span></span>
+                <span class="cc-opcion__pie"><span>Bs</span><b>Entrar →</b></span>
+            </a>
+            <a class="cc-opcion" href="inmuebles.html?e=pavel-py" style="color:inherit;text-decoration:none">
+                <img class="cc-logo-oscuro" src="../images/proverbios-logo.webp" width="496" height="320" alt="Proverbios EAS">
+                <span><span class="cc-opcion__nombre">Paraguay</span><br><span class="cc-opcion__det">Proverbios EAS · inmuebles propios alquilados a terceros</span></span>
+                <span class="cc-opcion__pie"><span>Gs</span><b>Entrar →</b></span>
+            </a>
+        </div>
     </main>
 
     <!-- Portal de Paraguay -->
@@ -210,7 +230,7 @@
     <script src="cm-firebase.js?v=15"></script>
     <script src="modulos.js?v=46"></script>
     <script src="holding-logica.js?v=7"></script>
-    <script src="acceso.js?v=34"></script>
+    <script src="acceso.js?v=35"></script>
     <script src="portal-hoy.js?v=4"></script>
     <script src="sala.js?v=5"></script>
 </body>
