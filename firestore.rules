@@ -38,7 +38,7 @@ service cloud.firestore {
     // ---------- Hybrid (hybrid.html): modelo de franquicia con venta de equipos. Por ahora solo Dirección General ----------
     match /hy_modelo/{d} {
       allow read: if dueno();
-      allow write: if dueno() && d == 'franquicia' && request.resource.data.size() <= 30 && texto('por', 120)
+      allow write: if dueno() && d == 'franquicia' && request.resource.data.size() <= 45 && texto('por', 120)
         && request.resource.data.equipos is list && request.resource.data.equipos.size() <= 80;
     }
 

@@ -3,10 +3,9 @@
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
 ## Hybrid: franquicia y venta de equipos (09/12/2026) · `dashboard/hybrid*.{html,js}`
-- Modelo de central de franquicias para Hybrid: paquete de equipos, lo que deja una sede y proyección a 10 años. Solo Dirección General, en USD.
+- Modelo de central de franquicias para Hybrid: la sede, el paquete de equipos, lo que deja una sede y el plan a 10 años. Solo Dirección General.
+- Pedido del director: **todo es variable y lo carga él**. Ningún número viene puesto (ni de Calistenia ni de ejemplo); moneda a elección (USD o Bs).
 - **Falta publicar la regla** `hy_modelo` (con el ingreso temporal de Google del director). Hasta entonces calcula todo pero no guarda.
-- El **paquete de equipos es un ejemplo estimado** (lista, cantidades, costos y precios): falta la cotización real del proveedor. Cuota (USD 25.000), regalías (10 %) y fondo (2 %) son los mismos valores por defecto que la franquicia de Calistenia, a confirmar para Hybrid.
-- Los ingresos de la sede salen en vivo del ERP de Calistenia Bolivia (promedio de 3 meses cerrados), porque el ERP de Hybrid no tiene ventas ni compras. Cuando Hybrid venda, cambiar la fuente a su propio ERP.
 - Hybrid existe solo en Bolivia: no hay gemela en Paraguay. Si se abre Hybrid Paraguay, el mismo módulo se abre por país.
 - El resto de Hybrid (ingreso con su ERP y los módulos de gimnasio) sigue como está más abajo.
 
