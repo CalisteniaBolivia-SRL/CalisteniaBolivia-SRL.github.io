@@ -383,3 +383,5 @@ Falta:
 - Que el conector S-ERP incluya Pavelcorp, Proverbios y (ya está) S&P para cargarles configuración; crear en cada una la página /centro_mando y sus roles, y recién ahí abrir el acceso por rol en vez de solo Dirección General.
 - Cuando las empresas registren cobros en la caja del ERP: mostrar la caja en vivo al lado de la cobranza y sumar Pavel Corp a la vista general del grupo (S&P ya está).
 - Siguientes módulos posibles: gastos y mantenimiento por inmueble, expensas de las plazas, documentos del contrato, aviso por WhatsApp al inquilino atrasado.
+
+- Hecho (09/12): las pantallas (tele) se actualizan solas: cada 5 minutos miran la versión vigente y se recargan si cambió. Caso Aylin (foto y «Funcionario»): el servidor y la foto (JPEG de 51 KB) están bien; la tele estaba con una versión vieja guardada. Se arregla al tocar «Recargar» en Pantallas o a las 04:00; de ahora en más, solo.

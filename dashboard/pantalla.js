@@ -201,6 +201,14 @@
     }, function () { poner(espera("Sin conexión", "La pantalla " + codigo + " vuelve sola cuando haya internet")); });
     /* Cada medio minuto revisa horarios y avisos vencidos; de madrugada se recarga para tomar la última versión. */
     setInterval(function () { reprogramar(); var h = new Date(); if (h.getHours() === 4 && h.getMinutes() === 0 && performance.now() > 3600000) location.reload(); }, 30000);
+    /* Versión nueva del programa: cada 5 minutos mira cuál es el script vigente y, si cambió, la tele se recarga sola
+       (así no hace falta tocar «Recargar» en cada pantalla después de una mejora). */
+    var VER = (function () { var sc = document.querySelector('script[src*="pantalla.js"]'), m = sc && /[?&]v=(\d+)/.exec(sc.getAttribute("src") || ""); return m ? m[1] : ""; })();
+    if (VER) setInterval(function () {
+        fetch("pantalla.html?_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
+            var m = /pantalla\.js\?v=(\d+)/.exec(t || ""); if (m && m[1] !== VER) location.reload();
+        }, function () {});
+    }, 300000);
     window.addEventListener("online", function () { reprogramar(); });
     document.addEventListener("keydown", function (e) { if (e.key === "ArrowRight" && E.items.length > 1) avanzar(); });
 })();
