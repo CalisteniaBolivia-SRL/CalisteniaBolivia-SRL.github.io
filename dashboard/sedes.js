@@ -192,7 +192,12 @@
                         /* Sueldos: cada área (Atc, Entrenadores, Limpieza…) trae un índice de planillas mensuales con la sucursal de cada persona */
                         var areas = P.areasDe(f), sinAcceso = [];
                         return Promise.all(areas.map(function (a) {
-                            return Promise.all(P.HIST_PE.map(function (h) { return texto(P.urlTab(a.url, h)); })).then(function (gs) {
+                            /* Primero la pestaña «Resumen» del área (mes por mes, con una columna por sucursal); si no la tiene, el Historial de siempre */
+                            return texto(P.urlTab(a.url, "Resumen")).then(function (rg) {
+                                var rr = P.resumenSueldos(rg, sedes, hoy);
+                                if (rr && Object.keys(rr.porSede).length) return { area: a.area, porSede: rr.porSede, comun: rr.comun, exacto: rr.exacto, mes: rr.mes, filas: Object.keys(rr.porSede).length };
+                                return null;
+                            }).then(function (hecho) { if (hecho) return hecho; return Promise.all(P.HIST_PE.map(function (h) { return texto(P.urlTab(a.url, h)); })).then(function (gs) {
                                 var idx = []; gs.forEach(function (g) { if (!idx.length) idx = P.indiceMeses(g); });
                                 var q = P.mesDelIndice(idx, hoy); if (!q) { sinAcceso.push(a.area); return null; }
                                 return texto(P.urlTab(q.m.id, q.m.hoja)).then(function (g) {
@@ -205,7 +210,7 @@
                                         return ant.then(function (z) { if (z) return z; return texto(P.urlTab(q.m.id, h)).then(function (g2) { var r2 = P.sueldosMancomunado(g2, sedes); if (!Object.keys(r2.porSede).length) return null; r2.area = a.area; r2.exacto = q.exacto; r2.mes = q.m.mes; return r2; }); });
                                     }, Promise.resolve(null));
                                 });
-                            });
+                            }); });
                         })).then(function (rs) {
                             var f2 = P.aplicarSueldos(e.filas, rs.filter(Boolean));
                             e.filas = f2; e.sueldoAreas = f2.usadas || []; e.sueldoSinAcceso = sinAcceso; return e;

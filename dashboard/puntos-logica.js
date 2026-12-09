@@ -483,6 +483,32 @@
         });
         return out;
     }
+    /* Pestaña «Resumen» del detalle de cada área (Oficina, Atc, Entrenadores): una fila por mes con el total a pagar y,
+       a la derecha, una columna por sucursal. Devuelve el mes de hoy (exacto) o el último anterior con dato:
+       { mes, exacto, total, porSede, comun, meses: [{ mes, total, porSede }] }; null si la pestaña no tiene ese formato. */
+    function resumenSueldos(grilla, sedes, hoy) {
+        var lista = (sedes || []).map(function (x) { return { clave: x.clave, n: norm(x.nombre) }; }).filter(function (x) { return x.n.length >= 3; });
+        function sedeDe(t) { var v = norm(t); if (!v || v.length > 40 || numero(t)) return null; var m = lista.filter(function (x) { return v === x.n; }); return m.length === 1 ? m[0].clave : null; }
+        var g = grilla || [], cab = -1;
+        for (var i = 0; i < Math.min(g.length, 4) && cab < 0; i++) if ((g[i] || []).some(function (t, j) { return j === 0 && norm(t) === "mes"; })) cab = i;
+        if (cab < 0) return null;
+        var h = (g[cab] || []), ct = -1, cs = {};
+        h.forEach(function (t, j) { var v = norm(t); if (ct < 0 && /^(neto a pagar|planilla total)/.test(v)) ct = j; else { var k = sedeDe(t); if (k && cs[k] == null) cs[k] = j; } });
+        if (ct < 0) return null;
+        var meses = [];
+        for (var r = cab + 1; r < g.length; r++) {
+            var f = g[r] || [], n = MESES.indexOf(norm(f[0])); if (n < 0) continue;
+            var t = numero(f[ct]); if (!t || t.pct || !(t.n > 0)) continue;
+            var ps = {}; Object.keys(cs).forEach(function (k) { var v = numero(f[cs[k]]); if (v && !v.pct && v.n > 0) ps[k] = v.n; });
+            meses.push({ mes: MESES[n], n: n, total: t.n, porSede: ps });
+        }
+        if (!meses.length) return null;
+        hoy = hoy || new Date(); var cur = hoy.getMonth(), exacto = null, previo = null;
+        meses.forEach(function (m) { if (m.n === cur) exacto = m; else if (m.n < cur) previo = m; });
+        var q = exacto || previo; if (!q) return null;
+        var suma = Object.keys(q.porSede).reduce(function (a, k) { return a + q.porSede[k]; }, 0);
+        return { mes: q.mes, exacto: !!exacto, total: q.total, porSede: q.porSede, comun: Math.max(0, Math.round((q.total - suma) * 100) / 100), meses: meses };
+    }
     /* Hoja «Mancomunado» de Entrenadores: una fila por entrenador con su monto y la SUCURSAL a la derecha del monto
        («ENTRENADOR · MONTO · SUCURSAL»). Se suma el número que está justo antes de cada celda con una sucursal.
        Si la hoja es solo un resumen («Hoja 1»: sucursal y, a su derecha, el total), se toma ese total. */
@@ -572,6 +598,6 @@
         return r;
     }
 
-    var API = { detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, sueldosMancomunado: sueldosMancomunado, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
+    var API = { detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, sueldosMancomunado: sueldosMancomunado, resumenSueldos: resumenSueldos, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PUNTOS = API;
 })(this);

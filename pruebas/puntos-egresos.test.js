@@ -145,3 +145,18 @@ test("sueldosMancomunado: suma el monto que está antes de cada sucursal; si es 
     const res = P.sueldosMancomunado([["Hoja 1", "", ""], ["Cristo", "9.615"], ["Sur", "6.127"], ["Guaracachi", ""]], SEDES_S);
     assert.equal(res.porSede.c, 9615); assert.equal(res.porSede.s, 6127); assert.equal(res.porSede.g, undefined);
 });
+
+test("resumenSueldos: toma el mes de hoy de la pestaña Resumen, con una columna por sucursal; sin mes actual usa el último anterior", () => {
+    const g = [["Mes", "N°", "Archivo", "Planilla total (a pagar)", "Pagado", "", "", "", "", "Cristo", "Equipetrol", "Otro"],
+        ["Enero", "1", "Abrir", "1.000,00", "", "", "", "", "", "600,00", "300,00", ""],
+        ["Febrero", "2", "Abrir", "2.000,00", "", "", "", "", "", "1.200,00", "700,00", ""],
+        ["Marzo", "3"], ["TOTAL", "", "", "3.000,00"]];
+    const a = P.resumenSueldos(g, SEDES, new Date(2026, 1, 10));
+    assert.strictEqual(a.mes, "febrero"); assert.strictEqual(a.exacto, true); assert.strictEqual(a.total, 2000);
+    assert.strictEqual(a.porSede.cristo, 1200); assert.strictEqual(a.porSede.equipetrol, 700); assert.strictEqual(a.comun, 100);
+    const b = P.resumenSueldos(g, SEDES, new Date(2026, 3, 10));
+    assert.strictEqual(b.mes, "febrero"); assert.strictEqual(b.exacto, false);
+    assert.strictEqual(P.resumenSueldos([["otra", "cosa"]], SEDES), null);
+    const of = P.resumenSueldos([["Mes", "N°", "Archivo", "Importe bruto", "Neto a pagar"], ["Enero", "1", "x", "50,00", "40,00"]], SEDES, new Date(2026, 0, 5));
+    assert.strictEqual(of.total, 40); assert.deepStrictEqual(of.porSede, {});
+});
