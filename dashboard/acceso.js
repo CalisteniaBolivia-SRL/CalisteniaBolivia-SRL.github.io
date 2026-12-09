@@ -108,7 +108,9 @@
         var hb = document.getElementById("cc-holding");   // vista del grupo: solo Dirección General
         var esDir = !!(window.HOLD && sesionActual && HOLD.esDueno(sesionActual.key_usuario));
         if (hb) hb.style.display = esDir ? "" : "none";
-        ["cc-pavel", "cc-sp", "cc-hybrid-fr", "cc-hybrid-mod"].forEach(function (id) { var x = document.getElementById(id); if (x) x.style.display = esDir ? "" : "none"; });   // inmobiliarias: por ahora solo Dirección General
+        ["cc-pavel", "cc-sp"].forEach(function (id) { var x = document.getElementById(id); if (x) x.style.display = esDir ? "" : "none"; });   // inmobiliarias: por ahora solo Dirección General
+        var hy = document.getElementById("cc-hybrid"), hp = document.getElementById("cc-hybrid-pie");   // Hybrid: por ahora solo Dirección General
+        if (hy) hy.disabled = !esDir; if (hp) hp.textContent = esDir ? "Entrar →" : "En preparación";
         ver("cc-empresa"); marcar("cc-empresa");
     }
     function irPais() {
@@ -133,8 +135,8 @@
     function irPavel() { pintarRuta(null); ver("cc-pavel-pais"); marcar("cc-pavel-pais", "pavel"); }
     var pv = document.getElementById("cc-pavel");
     if (pv) pv.addEventListener("click", irPavel);
-    var hyMod = document.getElementById("cc-hybrid-mod");
-    if (hyMod) hyMod.addEventListener("click", function (e) { e.preventDefault(); irHybrid(); });
+    var hyCard = document.getElementById("cc-hybrid");
+    if (hyCard) hyCard.addEventListener("click", irHybrid);
     function irPortal(pais) {
         guardarCtx({ empresa: "calistenia", pais: pais });
         pintarRuta(pais);
