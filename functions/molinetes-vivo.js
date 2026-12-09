@@ -30,6 +30,8 @@ function diasRestantes(ficha) {
     const m = l.reduce((a, b) => (Number(b.dias_restantes) > Number(a.dias_restantes) ? b : a));
     return { dias: Number(m.dias_restantes), paquete: m.paquete || "" };
 }
+/* Pasó el molinete (acceso concedido) y no tiene ningún paquete vigente: es personal (entrenadores, recepción, limpieza…). */
+function esPersonal(dias) { return dias == null; }
 function filasDe(r) { return Array.isArray(r) ? r : (r && (r.filas || r.eventos || r.items)) || []; }
 
 async function catalogo(m) {
@@ -55,7 +57,7 @@ async function vuelta(m, keys) {
         const c = (ficha && ficha.cliente) || {}, n = partirNombre(c.nombre || ult.cliente), d = diasRestantes(ficha);
         await ref.set({
             marca, key_sucursal: key, fecha: String(ult.fecha), sentido: ult.sentido || "", puerta: ult.puerta || "",
-            nombre: n.nombre, apellido: n.apellido, dias: d.dias, paquete: d.paquete,
+            nombre: n.nombre, apellido: n.apellido, dias: d.dias, paquete: d.paquete, personal: esPersonal(d.dias),
             foto: FOTO + ult.key_usuario, recibido: admin.firestore.FieldValue.serverTimestamp()
         });
     }
@@ -63,18 +65,23 @@ async function vuelta(m, keys) {
 
 async function correr() {
     const { _internos } = require("./auto");
+    const estado = (o) => db().collection("srv_molinetes").doc("estado").set(Object.assign({ vuelta: new Date().toISOString() }, o), { merge: true }).catch(() => {});
     const snap = await db().collection("tv_pantalla").get();
     const keys = Array.from(new Set(snap.docs.map((d) => d.data().acceso_sucursal).filter((k) => typeof k === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(k))));
     const m = _internos.clienteMcp();
     const cat = await db().collection("srv_molinetes").doc("catalogo").get();
-    if (!cat.exists || Date.now() - Date.parse((cat.data() || {}).actualizado || 0) > 6 * 3600000) { try { await catalogo(m); } catch (e) { console.warn("molinetes catálogo:", e.message); } }
-    if (!keys.length) return;
+    if (!cat.exists || Date.now() - Date.parse((cat.data() || {}).actualizado || 0) > 6 * 3600000) {
+        try { await catalogo(m); } catch (e) { console.warn("molinetes catálogo:", e.message); await estado({ error: e.message, conectado: !e.sinConexion, sucursales: keys.length }); if (e.sinConexion) return; }
+    }
+    if (!keys.length) { await estado({ error: "Ninguna pantalla tiene molinete elegido.", conectado: true, sucursales: 0 }); return; }
     const fin = Date.now() + 50000;
+    let error = null;
     do {
-        try { await vuelta(m, keys); } catch (e) { console.warn("molinetes vuelta:", e.message); if (e.sinConexion) return; }
+        try { await vuelta(m, keys); error = null; } catch (e) { error = e.message; console.warn("molinetes vuelta:", e.message); if (e.sinConexion) break; }
         if (Date.now() + 6000 < fin) await dormir(6000); else break;
     } while (Date.now() < fin);
+    await estado({ error, conectado: !(error && /Falta conectar/.test(error)), sucursales: keys.length });
 }
 
 exports.molinetesVivo = onSchedule({ schedule: "* * * * *", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 60, memory: "256MiB", retryCount: 0, maxInstances: 1 }, async () => { await correr(); });
-exports._internos = { partirNombre, diasRestantes, filasDe, vuelta };
+exports._internos = { partirNombre, diasRestantes, filasDe, vuelta, esPersonal };
