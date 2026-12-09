@@ -1,8 +1,8 @@
 {
   "packageId": "com.capitalcorp.centrodemando",
   "host": "calisteniabolivia-srl.github.io",
-  "name": "Capitalcorp Junto",
-  "launcherName": "Capitalcorp Junto",
+  "name": "Capitalcorp",
+  "launcherName": "Capitalcorp",
   "display": "standalone",
   "themeColor": "#000000",
   "themeColorDark": "#000000",
