@@ -151,7 +151,7 @@ async function correr() {
     let error = null;
     do {
         try { await vuelta(m, keys); error = null; } catch (e) { error = e.message; console.warn("molinetes vuelta:", e.message); if (e.sinConexion) break; }
-        if (Date.now() + 2000 < fin) await dormir(2000); else break;
+        if (Date.now() + 300 < fin) await dormir(300); else break;
     } while (Date.now() < fin);
     await estado({ error, conectado: !(error && /Falta conectar/.test(error)), sucursales: keys.length });
 }
