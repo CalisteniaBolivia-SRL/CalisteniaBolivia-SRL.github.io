@@ -297,9 +297,16 @@
     }
 
     /* ---------- armado ---------- */
+    /* «Mis referidos» vive acá adentro: la misma página, incrustada (misma sesión del ERP, mismo país) */
+    function vistaReferidos() {
+        var w = el("div", { class: "em-col" }), f = el("iframe", { src: "referidos.html?embed=1" + (PY ? "&pais=paraguay" : ""), title: "Mis referidos", style: "width:100%;min-height:720px;border:0;background:transparent", loading: "lazy" });
+        var ajustar = function () { try { var d = f.contentDocument; if (d && d.body) f.style.height = Math.max(720, d.documentElement.scrollHeight + 8) + "px"; } catch (x) {} };
+        f.addEventListener("load", function () { ajustar(); var n = 0, t = setInterval(function () { ajustar(); if (!document.body.contains(f) || ++n > 600) clearInterval(t); }, 700); });
+        w.appendChild(f); return w;
+    }
     function tabs() {
         var t = $("em-tabs"); t.textContent = "";
-        var mias = M.emb ? [["semana", "Mi semana"], ["premios", "Premios"], ["productos", "Vender productos"], ["franquicia", "Vender franquicias"], ["contrato", "Contrato"]] : [["contrato", "Contrato"]];
+        var mias = (M.emb ? [["semana", "Mi semana"], ["premios", "Premios"], ["productos", "Vender productos"], ["franquicia", "Vender franquicias"], ["contrato", "Contrato"]] : [["contrato", "Contrato"]]).concat([["referidos", "Mis referidos"]]);
         var adm = M.admin ? [["revisar", "Revisar capturas", M.A ? M.A.pruebas.filter(function (p) { return p.estado === "revision"; }).length : 0], ["equipo", "Embajadores"], ["config", "Configuración"]] : [];
         mias.concat(adm).forEach(function (x) {
             var b = el("button", { type: "button", role: "tab", class: M.vista === x[0] ? "is-on" : "", "aria-selected": M.vista === x[0] ? "true" : "false" }, [x[1], x[2] ? el("b", { text: String(x[2]) }) : null]);
@@ -310,7 +317,7 @@
         if (!M.emb && ["semana", "premios", "productos", "franquicia"].indexOf(M.vista) >= 0) M.vista = "contrato";
         tabs(); var v = $("em-vista"); v.textContent = "";
         if (M.sinReglas) v.appendChild(el("p", { class: "op-msg is-warn", text: "Este módulo todavía no está habilitado para guardar datos (falta publicar las reglas del sistema). Se puede recorrer, pero no guarda." }));
-        v.appendChild(M.vista === "premios" ? vistaPremios() : M.vista === "productos" ? vistaProductos() : M.vista === "franquicia" ? vistaFranquicia() : M.vista === "revisar" ? vistaRevisar() : M.vista === "equipo" ? vistaEquipo()
+        v.appendChild(M.vista === "referidos" ? vistaReferidos() : M.vista === "premios" ? vistaPremios() : M.vista === "productos" ? vistaProductos() : M.vista === "franquicia" ? vistaFranquicia() : M.vista === "revisar" ? vistaRevisar() : M.vista === "equipo" ? vistaEquipo()
             : M.vista === "config" ? vistaConfig() : M.vista === "semana" ? vistaSemana() : vistaContrato());
     }
 
@@ -328,7 +335,7 @@
         M.admin = CMFB.sesionVigente() && (CMFB.tieneRolPais("direccion") || CMFB.tieneRolPais("administracion") || CMFB.tieneRolPais("marketing"));
         msg("Cargando…");
         return Promise.all([cargar(), M.admin ? cargarAdmin() : null]).then(function () {
-            M.vista = M.emb ? "semana" : M.admin ? "equipo" : "contrato"; msg(""); pintar();
+            M.vista = /#referidos/.test(location.hash) ? "referidos" : M.emb ? "semana" : M.admin ? "equipo" : "contrato"; msg(""); pintar();
         }, function (e) { msg(errTxt(e), "bad"); pintar(); });
     });
 })();

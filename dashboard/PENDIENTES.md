@@ -23,7 +23,8 @@ Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca va
 - El resto de Hybrid (ingreso con su ERP y los módulos de gimnasio) sigue como está más abajo.
 
 ## Embajadores de marca (09/12/2026) · `dashboard/embajadores*.{html,js}` + Franquicias → «Paquete franquiciado»
-- **Falta publicar las reglas** (`emb_*` y `py_emb_*` en `firestore.rules`) con el ingreso temporal de Google del director. Hasta entonces se puede recorrer pero no guarda.
+- ✓ Reglas `emb_*` y `py_emb_*` verificadas el 09/12: lo publicado en Firebase es idéntico a `firestore.rules`.
+- ✓ «Mis referidos» es una pestaña dentro de Embajadores de marca (la misma página incrustada, con la misma sesión); la tarjeta «Mis referidos» del portal abre esa pestaña. Título del módulo: «Embajadores de marca».
 - Los **precios de los premios** son de referencia (algunos de tiendas en internet, otros estimados): Dirección los corrige en Configuración antes de entregar.
 - La **lista de productos** arranca vacía: Administración carga nombre y precio al público (no se trae sola del inventario del ERP todavía).
 - La pausa del código por no cumplir es un **aviso** (el embajador y Marketing lo ven); la liquidación de «Mis referidos» no la bloquea sola. Decide el director si se bloquea automático y si los códigos del personal actual pasan a depender del contenido.
