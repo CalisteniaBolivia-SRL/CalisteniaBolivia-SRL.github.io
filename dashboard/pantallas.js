@@ -34,6 +34,7 @@
     function id() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
     function enlace(c) { return location.origin + location.pathname.replace(/[^/]*$/, "") + "pantalla.html?pais=" + PAIS + "&c=" + c; }
 
+    var VER_TV = "10";   // = pantalla.js?v= de pantalla.html
     var M = { vista: "pantallas", pantallas: [], listas: [], listaId: null, editando: null, uid: "", nombre: "", bajas: [] };
 
     function escuchar() {
@@ -42,6 +43,9 @@
         M.bajas.push(col("tv_pantalla").onSnapshot(function (r) {
             M.pantallas = r.docs.map(function (d) { return Object.assign({ codigo: d.id }, d.data()); }).sort(function (a, b) { return String(a.sucursal || "").localeCompare(String(b.sucursal || "")) || String(a.nombre || "").localeCompare(String(b.nombre || "")); });
             var t = Date.now(), f = JSON.stringify(M.pantallas.map(function (p) { return [p.codigo, p.nombre, p.sucursal, p.lista, p.pausada, p.info, L.enLinea(ms(p.visto), t), p.ahora && p.ahora.hasta]; }));
+            /* Una tele que sigue con un programa viejo (no informa su versión) se recarga sola: así toma lo último sin tocar «Recargar». */
+            M.recargadas = M.recargadas || {};
+            M.pantallas.forEach(function (p) { if (p.ver !== VER_TV && L.enLinea(ms(p.visto), t) && !M.recargadas[p.codigo]) { M.recargadas[p.codigo] = 1; col("tv_pantalla").doc(p.codigo).update({ recargar: Date.now() }).catch(function () {}); } });
             var primera = !M.lp; M.lp = true; if (M.ll && primera) msg("");
             if (f === M.firmaP && !primera) return;   // solo avisó que sigue encendida
             M.firmaP = f; if (primera || (!M.escribiendo && M.vista !== "ahora")) pintar();
