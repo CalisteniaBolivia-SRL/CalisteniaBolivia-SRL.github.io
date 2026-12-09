@@ -43,12 +43,12 @@
         M.bajas.push(col("tv_pantalla").onSnapshot(function (r) {
             M.pantallas = r.docs.map(function (d) { return Object.assign({ codigo: d.id }, d.data()); }).sort(function (a, b) { return String(a.sucursal || "").localeCompare(String(b.sucursal || "")) || String(a.nombre || "").localeCompare(String(b.nombre || "")); });
             var t = Date.now(), f = JSON.stringify(M.pantallas.map(function (p) { return [p.codigo, p.nombre, p.sucursal, p.lista, p.pausada, p.info, L.enLinea(ms(p.visto), t), p.ahora && p.ahora.hasta]; }));
-            var primera = !M.lp; M.lp = true; if (M.ll && primera) msg("");
+            var primera = !M.lp; M.lp = true; setTimeout(autoSede, 0); if (M.ll && primera) msg("");
             if (f === M.firmaP && !primera) return;   // solo avisó que sigue encendida
             M.firmaP = f; if (primera || (!M.escribiendo && M.vista !== "ahora")) pintar();
         }, mal));
         if (!PY) db().collection("srv_molinetes").doc("estado").onSnapshot(function (d) { M.estadoMol = d.exists ? d.data() : null; if (M.lp && !M.escribiendo) pintar(); }, function () {});
-        if (!PY) db().collection("srv_molinetes").doc("catalogo").get().then(function (d) { M.sucs = d.exists ? d.data().sucursales || [] : []; if (M.lp) pintar(); }, function () {});
+        if (!PY) db().collection("srv_molinetes").doc("catalogo").get().then(function (d) { M.sucs = d.exists ? d.data().sucursales || [] : []; if (M.lp) pintar(); autoSede(); }, function () {});
         M.bajas.push(col("tv_lista").onSnapshot(function (r) {
             M.listas = r.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (a, b) { return String(a.nombre || "").localeCompare(String(b.nombre || "")); });
             if (!M.listaId || !M.listas.some(function (l) { return l.id === M.listaId; })) M.listaId = M.listas[0] ? M.listas[0].id : null;
@@ -111,7 +111,7 @@
         sel.addEventListener("change", function () { hacer({ lista: sel.value || null }, "Lista cambiada en " + p.nombre + "."); });
         /* Molinete: la tele muestra a quien acaba de pasar (foto, nombre, días que le quedan). Solo Bolivia lee molinetes. */
         var molSel = el("select", { "aria-label": "Molinete de " + p.nombre }, [el("option", { value: "", text: "Sin molinete" })].concat((M.sucs || []).map(function (x) { return el("option", { value: x.key, text: x.nombre, selected: x.key === p.acceso_sucursal }); })));
-        molSel.addEventListener("change", function () { hacer({ acceso_sucursal: molSel.value || null }, molSel.value ? p.nombre + " ahora muestra a quien pasa por el molinete de " + molSel.options[molSel.selectedIndex].text + "." : "Molinete quitado de " + p.nombre + "."); });
+        molSel.addEventListener("change", function () { hacer(molSel.value ? { acceso_sucursal: molSel.value, sucursal: molSel.options[molSel.selectedIndex].text } : { acceso_sucursal: null }, molSel.value ? p.nombre + " ahora muestra a quien pasa por el molinete de " + molSel.options[molSel.selectedIndex].text + "." : "Molinete quitado de " + p.nombre + "."); });
         var lista = M.listas.filter(function (l) { return l.id === p.lista; })[0];
         return el("article", { class: "op-card tv-pant" + (linea ? "" : " is-off") }, [
             el("div", { class: "tv-pant-cab" }, [el("span", { class: "tv-luz" + (linea ? " is-on" : ""), title: linea ? "En línea" : "Apagada" }), el("h3", { text: p.nombre || p.codigo }), chip(p.codigo), p.pausada ? chip("En pausa", "warn") : null, urg ? chip("Aviso hasta " + hora(p.ahora.hasta), "bad") : null]),
@@ -130,10 +130,27 @@
             ])
         ]);
     }
+    /* La sucursal de cada pantalla se deduce SOLA: el nombre y el molinete (la «key» del ERP) van siempre de a par.
+       Así el Muro de récords sabe en qué sucursal está la tele y muestra los datos de esa sucursal, sin configurar nada. */
+    function claveSuc(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/calistenia|sucursal|\bsede\b/g, "").replace(/[^a-z0-9]/g, ""); }
+    function autoSede() {
+        if (PY || !M.sucs || !M.sucs.length || !M.lp || M.autoSede) return;
+        M.autoSede = true;
+        M.pantallas.forEach(function (p) {
+            var x = null, k = p.acceso_sucursal;
+            if (k) x = M.sucs.filter(function (s) { return s.key === k; })[0];
+            if (!x && p.sucursal) x = M.sucs.filter(function (s) { return claveSuc(s.nombre) === claveSuc(p.sucursal); })[0];
+            if (!x) return;
+            var cambio = {};
+            if (!p.acceso_sucursal) cambio.acceso_sucursal = x.key;
+            if (!p.sucursal || claveSuc(p.sucursal) !== claveSuc(x.nombre)) cambio.sucursal = x.nombre;
+            if (Object.keys(cambio).length) col("tv_pantalla").doc(p.codigo).update(cambio).catch(function () {});
+        });
+    }
     function copiar(t, ok) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { msg(ok, "ok"); }, function () { window.prompt("Copiá el enlace:", t); }); }
     function formPantalla() {
         var cod = el("input", { type: "text", maxlength: "12", placeholder: "K7P4", autocomplete: "off", style: "text-transform:uppercase;letter-spacing:.2em" });
-        var nom = el("input", { type: "text", maxlength: "60", placeholder: "Recepción", autocomplete: "off" }), suc = el("input", { type: "text", maxlength: "60", placeholder: "Nombre de la sucursal", autocomplete: "off" });
+        var nom = el("input", { type: "text", maxlength: "60", placeholder: "Recepción", autocomplete: "off" }), suc = (!PY && M.sucs && M.sucs.length) ? el("select", {}, [el("option", { value: "", text: "Elegí la sucursal" })].concat(M.sucs.map(function (x) { return el("option", { value: x.key, text: x.nombre }); }))) : el("input", { type: "text", maxlength: "60", placeholder: "Nombre de la sucursal", autocomplete: "off" });
         var lis = el("select", {}, opcionesLista("")), aviso = el("p", { class: "op-msg", role: "status" });
         var decir = function (t, tono) { aviso.textContent = t; aviso.className = "op-msg" + (tono ? " is-" + tono : ""); };
         var form = el("form", { class: "op-card", novalidate: true }, [
@@ -149,7 +166,7 @@
             if (!n) { decir("Ponele un nombre a la pantalla (ej.: Recepción).", "bad"); nom.focus(); return; }
             if (M.pantallas.some(function (p) { return p.codigo === c; })) { decir("Ya hay una pantalla con el código " + c + ".", "bad"); return; }
             decir("Guardando…");
-            col("tv_pantalla").doc(c).set({ nombre: n, sucursal: suc.value.replace(/\s+/g, " ").trim(), lista: lis.value || null, pausada: false, ahora: null, visto: null, info: "", recargar: 0, creado: ahora(), creado_por: M.uid, actualizado: ahora(), actualizado_por: M.uid })
+            col("tv_pantalla").doc(c).set({ nombre: n, sucursal: suc.tagName === "SELECT" ? (suc.selectedIndex > 0 ? suc.options[suc.selectedIndex].text : "") : suc.value.replace(/\s+/g, " ").trim(), acceso_sucursal: suc.tagName === "SELECT" && suc.value ? suc.value : null, lista: lis.value || null, pausada: false, ahora: null, visto: null, info: "", recargar: 0, creado: ahora(), creado_por: M.uid, actualizado: ahora(), actualizado_por: M.uid })
                 .then(function () { M.escribiendo = false; pintar(); msg("Pantalla " + c + " enlazada. La tele se conecta sola en unos segundos.", "ok"); }, function (e) { decir(errTxt(e), "bad"); });
         });
         return form;
