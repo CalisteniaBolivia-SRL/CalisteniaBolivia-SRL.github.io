@@ -332,6 +332,14 @@ Es un gimnasio en Bolivia (Bs) que funciona igual que Calistenia y **todavía no
 
 **Tamaño del trabajo:** hoy la distinción «Bolivia o Paraguay» está escrita en unos 125 archivos (`pais.js`, prefijo `py_`, `tableros_py`, funciones). Hybrid obliga a sumar la empresa como una dimensión más, no a copiar una carpeta.
 
+## Conector S-ERP ampliado (09/12, noche): estado de las empresas nuevas
+El director avisó que el conector ya está. Verificado con `serp_sesion`: 6 empresas con escritura (Calistenia Bolivia, Calistenia Paraguay, TEST, S&P, Proverbios EAS y Hybrid Bolivia). **Pavelcorp SRL no entró.**
+- Las tres nuevas ya tienen la página `/centro_mando` con los mismos permisos que Calistenia (direccion, administracion, contabilidad, etc.).
+- Hybrid Bolivia: sin moneda base, sin plan de cuentas, sin tipos de producto ni productos, dos sucursales «Casa Matriz» repetidas.
+- Proverbios EAS: plan de cuentas cargado (304 cuentas), sin productos, dos «Casa Matriz» repetidas, zona horaria de Bolivia (es de Paraguay).
+- S&P: un producto («Local #1», alquiler), una «Casa Matriz», zona horaria de Bolivia (es de Paraguay).
+- No se escribió nada: falta el OK del director y los datos (sucursales, paquetes y precios, formas de pago, roles). Logos: ya cargados (PR #273).
+
 ## Inmobiliarias: Pavel Corp (Bolivia y Paraguay) y S&P (Paraguay) (pedido del 09/12)
 Hecho:
 - Tablero `dashboard/inmuebles.html?e=pavel-bo|pavel-py|sp-py` (lógica en `inmuebles-logica.js`, pruebas en `pruebas/inmuebles.test.js`):
