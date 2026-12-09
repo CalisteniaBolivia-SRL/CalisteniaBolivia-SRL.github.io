@@ -115,7 +115,44 @@
         } else if (it.tipo === "web") {
             var f = document.createElement("iframe"); f.src = it.url; f.setAttribute("sandbox", "allow-scripts allow-same-origin"); f.setAttribute("referrerpolicy", "no-referrer");
             poner(f); luego(Math.max(seg, 15));
+        } else if (it.tipo === "records") {
+            muroRecords(seg, poner, avanzar, fallo, luego);
         } else fallo();
+    }
+    /* ---------- Muro de récords: las mejores marcas de la sucursal de esta pantalla (una pantalla por ejercicio) ---------- */
+    var RM = { t: 0, marcas: null };
+    function leerMarcas() {
+        if (RM.marcas && Date.now() - RM.t < 600000) return Promise.resolve(RM.marcas);
+        return col("rec_marca").get().then(function (q) { RM.marcas = q.docs.map(function (d) { return d.data(); }); RM.t = Date.now(); return RM.marcas; }, function () { return RM.marcas || []; });
+    }
+    function muroRecords(seg, poner, avanzar, fallo, luego) {
+        var R = window.RECORDS, sede = (E.pantalla && E.pantalla.sucursal) || "";
+        if (!R || !sede) { fallo(); return; }
+        leerMarcas().then(function (ms) {
+            var tabs = R.tableros(ms, sede, 5);
+            if (!tabs.length) { fallo(); return; }
+            var i = 0, ini = E.i;
+            (function paso() {
+                if (E.i !== ini) return;   // ya cambió el contenido
+                var t = tabs[i], caja = el("div", "rc-muro");
+                var cab = el("div", "rc-cab"), izq = el("div", ""); izq.appendChild(el("small", "", "Calistenia Company")); var h1 = el("h1", "", "Muro de "); h1.appendChild(el("span", "", "récords")); izq.appendChild(h1);
+                cab.appendChild(izq); cab.appendChild(el("div", "rc-sede", sede)); caja.appendChild(cab);
+                var tit = el("h2", "rc-tit", "Récord de " + t.ejercicio.nombre); tit.appendChild(el("small", "", "las mejores marcas de la sucursal")); caja.appendChild(tit);
+                var cats = el("div", "rc-cats");
+                [["Hombres", t.H], ["Mujeres", t.M]].forEach(function (c) {
+                    var cat = el("div", "rc-cat"); cat.appendChild(el("h3", "", c[0]));
+                    if (!c[1].length) cat.appendChild(el("p", "rc-sin", "Todavía no hay marcas"));
+                    else { var ol = el("ol", "rc-lista"); c[1].forEach(function (a, j) { var li = el("li", ""); li.appendChild(el("i", "", (j + 1) + "."));
+                        var fo = el("div", "rc-foto", (a.alumno || "?").slice(0, 1).toUpperCase()); if (a.key) { var im = new Image(); im.alt = ""; im.onload = function () { fo.textContent = ""; fo.appendChild(im); }; im.src = "https://calistenia.servisofts.com/images/usuario/" + encodeURIComponent(a.key); } li.appendChild(fo); li.appendChild(el("b", "", a.alumno)); li.appendChild(el("span", "", R.formato(a.marca, t.ejercicio))); ol.appendChild(li); }); cat.appendChild(ol); }
+                    cats.appendChild(cat);
+                });
+                caja.appendChild(cats);
+                var pie = el("div", "rc-pie"); pie.appendChild(el("span", "", "¿Querés estar acá? Vení a entrenar y pedile a tu entrenador que cargue tu marca.")); caja.appendChild(pie);
+                poner(caja);
+                i++;
+                if (i < tabs.length) E.reloj = setTimeout(paso, seg * 1000); else E.reloj = setTimeout(E.items.length === 1 ? function () { i = 0; paso(); } : avanzar, seg * 1000);
+            })();
+        }, fallo);
     }
     /* Vuelve a calcular qué toca. Si el programa no cambió, no corta lo que se está pasando. */
     function reprogramar() {

@@ -186,11 +186,12 @@
         var cD = campo("Solo desde las", desde), cH = campo("Hasta las", hasta), nota = el("p", { class: "op-muted is-todo" });
         function ver() {
             var k = tipo.value;
-            cX.hidden = k !== "texto"; cA.hidden = k !== "imagen"; cU.hidden = k === "texto"; cV.hidden = k !== "video"; cS.hidden = k === "video";
+            cX.hidden = k !== "texto"; cA.hidden = k !== "imagen"; cU.hidden = k === "texto" || k === "records"; cV.hidden = k !== "video"; cS.hidden = k === "video";
             cT.firstChild.textContent = k === "texto" ? "Título (lo grande) *" : "Nombre para reconocerlo";
             cU.firstChild.textContent = k === "imagen" ? "…o el enlace de la imagen" : k === "video" ? "Enlace del video (.mp4) *" : "Enlace de la página *";
             nota.textContent = k === "video" ? "El video se pasa entero y sigue con lo próximo. Tiene que ser un enlace directo al archivo .mp4 (por ejemplo, el de una pieza del Calendario de Redes); los de YouTube o Instagram no sirven."
                 : k === "web" ? "Sirve para páginas que permiten mostrarse dentro de otra. Si la tele la muestra en blanco, esa página no lo permite."
+                : k === "records" ? "Muestra las mejores marcas de la sucursal de esta pantalla (las cargan los entrenadores desde «Mi entrenamiento → Récords de alumnos»): una pantalla por ejercicio, hombres y mujeres. «Segundos» es lo que dura cada ejercicio. Si la sucursal todavía no tiene marcas, se salta sola."
                 : k === "imagen" ? "Lo ideal es horizontal, 1920 × 1080. Se achica sola al subirla." : "Sale con la letra grande de la marca sobre fondo negro.";
         }
         tipo.addEventListener("change", ver); ver();
