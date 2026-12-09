@@ -27,6 +27,14 @@ service cloud.firestore {
     // Tipos de cambio de cada día (banco central de cada país): los escribe solo el servidor.
     match /hold_tc/{mes} { allow read: if dueno(); allow write: if false; }
 
+    // ---------- Inmobiliarias del grupo (inmuebles.html): Pavel Corp Bolivia, Proverbios (Paraguay) y S&P (Paraguay) ----------
+    // Inmuebles o plazas, unidades, contratos de alquiler y cobros, separados por empresa. Por ahora solo Dirección General.
+    match /inm/{emp}/{col}/{id} {
+      allow read, delete: if dueno() && emp in ['pavel-bo', 'pavel-py', 'sp-py'] && col in ['propiedad', 'unidad', 'contrato', 'cobro'];
+      allow create, update: if dueno() && emp in ['pavel-bo', 'pavel-py', 'sp-py'] && col in ['propiedad', 'unidad', 'contrato', 'cobro']
+        && request.resource.data.size() <= 20 && texto('por', 120);
+    }
+
     // ---------- Automatizaciones (functions/auto.js): las escribe el servidor; acá se ven, se aprueban y se resuelven ----------
     // srv_mcp guarda la conexión del servidor con Calistenia: nadie la lee ni la escribe desde el navegador.
     match /srv_mcp/{d} { allow read, write: if false; }
