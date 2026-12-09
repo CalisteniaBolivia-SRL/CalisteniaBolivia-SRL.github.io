@@ -213,7 +213,7 @@
                             }); });
                         })).then(function (rs) {
                             var f2 = P.aplicarSueldos(e.filas, rs.filter(Boolean));
-                            e.filas = f2; e.sueldoAreas = f2.usadas || []; e.sueldoSinAcceso = sinAcceso; return e;
+                            e.filas = f2; e.sueldoAreas = f2.usadas || []; e.sueldoSinAcceso = sinAcceso; if (e.sueldoAreas.length) e.real = true; return e;   // sueldos ya repartidos por sucursal con el Resumen o el Historial: no hay aviso
                         });
                     });
                 });
@@ -288,7 +288,7 @@
         if (con.length) {
             var porTabs = pl.comunes != null;
             sec.appendChild(el("p", { class: "sd-nota", text: "De la planilla de punto de equilibrio" + (pl.mes ? ", " + MESN[+pl.mes.slice(5) - 1] + " de " + pl.mes.slice(0, 4) : "") + " (" + (pl.ahora ? "leída recién" : "última lectura: " + String(pl.fecha || "").slice(0, 10)) + "). Se lee sola cada vez que Dirección o Administración abren el tablero." +
-                (porTabs ? " Lo que la planilla asigna a una sucursal (alquiler, agua, luz, internet) va a esa sucursal. Lo que no tiene sucursal (oficina, planillas de sueldos, proveedores, dietas, créditos) se reparte en partes iguales entre las " + sedes.length + " sedes." : "") }));
+                (porTabs ? " Lo que la planilla asigna a una sucursal (alquiler, agua, luz, internet) va a esa sucursal. Lo que no tiene sucursal (oficina, limpieza, proveedores, dietas, créditos; los sueldos de Atc y Entrenadores van a la sucursal de cada persona) se reparte en partes iguales entre las " + sedes.length + " sedes." : "") }));
             /* Sueldos: mientras no se pueda leer su Historial, se avisa bien visible; se siguen sumando todos los costos. */
             SUELDOS_MAL = porTabs && (pl.pendientes || []).some(function (t) { return /sueldo/i.test(t); });
             if (SUELDOS_MAL) { var su = 0; (pl.comunes || []).forEach(function (c) { if (/^planilla/i.test(c.concepto)) su += c.monto; });
