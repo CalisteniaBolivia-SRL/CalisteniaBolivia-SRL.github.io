@@ -32,7 +32,7 @@
     function bonito(s) { return String(s || "").trim().replace(/\s+/g, " ").split(" ").map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); }).join(" "); }
     function db() { return firebase.firestore(); }
     function col() { return db().collection((PY ? "py_" : "") + "sup_calificacion"); }
-    function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); }
+    function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); if (t && tono === "bad") { try { m.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {} } }
     function errTxt(e) { return e && e.code === "permission-denied" ? "Tu usuario del ERP no tiene permiso para esto en /centro_mando (Supervisión, Dirección, RRHH o Administración). Si te lo dieron hace poco, salí y volvé a entrar." : (e && e.message) || String(e); }
     function chip(t, tono) { return el("span", { class: "op-chip" + (tono ? " is-" + tono : ""), text: t }); }
     function uno(n) { return n == null || isNaN(n) ? "—" : (Math.round(n * 10) / 10).toFixed(1); }
@@ -176,14 +176,16 @@
         if (faltan.length) { msg("Falta calificar: " + faltan.map(function (a) { return a.nombre.toLowerCase(); }).join(", ") + ".", "bad"); return; }
         d.promedio = Math.round(promedio(d.notas) * 100) / 100;
         if (d.promedio < 3 && !d.mejorar) { msg("Con un promedio bajo, escribí qué tiene que mejorar: es lo que le sirve al entrenador.", "bad"); return; }
-        btn.disabled = true;
+        btn.disabled = true; msg("Guardando…");
+        var t1 = setTimeout(function () { msg("Guardando… la conexión está lenta, no recargues la página."); }, 6000);
         var ahora = new Date().toISOString();
         var p = C.editar ? col().doc(C.editar).update(Object.assign(d, { editado_por: C.uid, fecha_edicion: ahora }))
             : col().add(Object.assign(d, { pais: PAIS, estado: 1, registrado_por: C.uid, registrado_nombre: C.nombre, fecha_on: ahora }));
         p.then(function () {
+            clearTimeout(t1);
             msg("Calificación guardada: " + d.entrenador + " · " + uno(d.promedio) + " (" + corta(d.fecha) + ").", "ok");
             C.borrador = null; C.editar = null; C.vista = "ranking"; return cargar();
-        }, function (e) { btn.disabled = false; msg("No se pudo guardar: " + errTxt(e), "bad"); });
+        }, function (e) { clearTimeout(t1); btn.disabled = false; msg("No se pudo guardar: " + errTxt(e), "bad"); });
     }
 
     /* ---------- ranking ---------- */
