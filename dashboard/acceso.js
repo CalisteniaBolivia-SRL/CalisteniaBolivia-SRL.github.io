@@ -106,7 +106,7 @@
         var hb = document.getElementById("cc-holding");   // vista del grupo: solo Dirección General
         var esDir = !!(window.HOLD && sesionActual && HOLD.esDueno(sesionActual.key_usuario));
         if (hb) hb.style.display = esDir ? "" : "none";
-        ["cc-pavel", "cc-sp"].forEach(function (id) { var x = document.getElementById(id); if (x) x.style.display = esDir ? "" : "none"; });   // inmobiliarias: por ahora solo Dirección General
+        ["cc-pavel", "cc-sp", "cc-hybrid-fr"].forEach(function (id) { var x = document.getElementById(id); if (x) x.style.display = esDir ? "" : "none"; });   // inmobiliarias: por ahora solo Dirección General
         ver("cc-empresa"); marcar("cc-empresa");
     }
     function irPais() {

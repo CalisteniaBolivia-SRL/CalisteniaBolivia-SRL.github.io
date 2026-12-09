@@ -35,6 +35,13 @@ service cloud.firestore {
         && request.resource.data.size() <= 20 && texto('por', 120);
     }
 
+    // ---------- Hybrid (hybrid.html): modelo de franquicia con venta de equipos. Por ahora solo Dirección General ----------
+    match /hy_modelo/{d} {
+      allow read: if dueno();
+      allow write: if dueno() && d == 'franquicia' && request.resource.data.size() <= 30 && texto('por', 120)
+        && request.resource.data.equipos is list && request.resource.data.equipos.size() <= 80;
+    }
+
     // ---------- Automatizaciones (functions/auto.js): las escribe el servidor; acá se ven, se aprueban y se resuelven ----------
     // srv_mcp guarda la conexión del servidor con Calistenia: nadie la lee ni la escribe desde el navegador.
     match /srv_mcp/{d} { allow read, write: if false; }
