@@ -2,6 +2,8 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Página de entrada (09/12/2026): la raíz del sitio es el isologo palpitando + «Entrar» → `dashboard/`. La página de Calistenia Company pasó a `inicio/` (link al pie). Las cotizaciones vuelven a `inicio/`.
+
 ## Hybrid: franquicia y venta de equipos (09/12/2026) · `dashboard/hybrid*.{html,js}`
 - **Portal de Hybrid con los mismos módulos que Calistenia (09/12):** tarjeta → «Módulos →» abre `portal-hy` (`?pais=hybrid`, moneda Bs), con todos los módulos de `modulos.js`. Solo Dirección General. Cada módulo muestra «Falta conectar los datos de Hybrid» (nunca datos de Calistenia) hasta que se conecte su ERP: falta `erpLogin`/`cmRenovar` con la tercera empresa (requiere publicar funciones: espera el login de Google), permisos de `/centro_mando` de Hybrid y datos reales (sucursales, paquetes, ventas). Al conectar un módulo, agregarlo a `LISTOS_HY` en `pais.js`. «Franquicia y equipos» ya es el primer módulo del portal de Hybrid (módulo propio en `PROPIOS_HYBRID` de `modulos.js`, sin aviso: guarda sus datos en Firestore). **Estado del ERP de Hybrid (09/12):** 0 ventas, 0 compras, dos sucursales «Casa Matriz» repetidas y sin sucursales reales: no hay nada que leer todavía.
 - Modelo de central de franquicias para Hybrid: la sede, el paquete de equipos, lo que deja una sede y el plan a 10 años. Solo Dirección General.
