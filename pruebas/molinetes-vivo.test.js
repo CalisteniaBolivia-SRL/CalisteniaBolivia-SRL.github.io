@@ -29,3 +29,11 @@ test("cargoDe: toma el cargo real y deja afuera Cliente y roles técnicos", () =
     assert.strictEqual(cargoDe([f("Cajero", { fecha_off: "2026-01-01" })]), "");
     assert.strictEqual(cargoDe(undefined), "");
 });
+
+test("ultimaEntrada: solo cuenta quien entra (sentido 1) y la salida no tapa a la entrada", () => {
+    const { ultimaEntrada } = require("../functions/molinetes-vivo.js")._internos;
+    const f = [{ fecha: "2026-12-09T13:00:05", sentido: "0", key_usuario: "salio" }, { fecha: "2026-12-09T13:00:03", sentido: "1", key_usuario: "entro" }, { fecha: "2026-12-09T12:59:00", sentido: "1", key_usuario: "antes" }];
+    assert.equal(ultimaEntrada(f).key_usuario, "entro");
+    assert.equal(ultimaEntrada([{ fecha: "2026-12-09T13:00:05", sentido: "0", key_usuario: "x" }]), undefined);
+    assert.equal(ultimaEntrada([]), undefined);
+});
