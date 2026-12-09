@@ -53,8 +53,7 @@ planilla: ahí hay que escarbar y buscar el dato para sacar cuánto cuesta cada 
   Hay un cuadro por semana: usar el consolidado del mes, no sumar semanas y consolidado a la vez.
 - **Entrenadores:** hojas «Consolidado» (por entrenador, sin sucursal) y **«Mancomunado»**: `ENTRENADOR · MONTO · SUCURSAL · Importe Total`,
   y a la derecha el resumen por sucursal. **El costo por sucursal de Entrenadores sale de «Mancomunado», no de «Consolidado».**
-  (Pendiente en el código: `sueldosMes` lee solo la hoja que dice el índice; si el índice apunta a «Consolidado», Entrenadores no se
-  divide por sucursal hasta que se lea «Mancomunado».)
+  El lector ya lo hace: si la hoja del índice no trae sucursales, prueba «Mancomunado» y luego «Hoja 1» (resumen por sucursal) con `PUNTOS.sueldosMancomunado`.
 - Los totales («Total», «TOTAL») y los renglones sin importe no se suman.
 
 ## Al terminar

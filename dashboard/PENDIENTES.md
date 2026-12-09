@@ -387,3 +387,4 @@ Falta:
 - Hecho (09/12): las pantallas (tele) se actualizan solas: cada 5 minutos miran la versión vigente y se recargan si cambió. Caso Aylin (foto y «Funcionario»): el servidor y la foto (JPEG de 51 KB) están bien; la tele estaba con una versión vieja guardada. Se arregla al tocar «Recargar» en Pantallas o a las 04:00; de ahora en más, solo.
 - Hecho (09/12): lector de molinetes sin hueco entre minuto y minuto: dos vueltas se solapan unos segundos y una transacción evita escribir dos veces el mismo paso. Función publicada. Medido: del paso en el ERP a la base ≈ 1 s.
 - Hecho (09/12): el lector de molinetes pregunta cada 0,3 s (antes 2 s). Función publicada.
+- Hecho (09/12): Entrenadores se divide por sucursal con la hoja «Mancomunado» (o su resumen «Hoja 1») del archivo del mes. Falta que el índice de Entrenadores esté compartido como Lector.

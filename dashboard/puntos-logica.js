@@ -483,6 +483,26 @@
         });
         return out;
     }
+    /* Hoja «Mancomunado» de Entrenadores: una fila por entrenador con su monto y la SUCURSAL a la derecha del monto
+       («ENTRENADOR · MONTO · SUCURSAL»). Se suma el número que está justo antes de cada celda con una sucursal.
+       Si la hoja es solo un resumen («Hoja 1»: sucursal y, a su derecha, el total), se toma ese total. */
+    function sueldosMancomunado(grilla, sedes) {
+        var lista = (sedes || []).map(function (x) { return { clave: x.clave, n: norm(x.nombre) }; }).filter(function (x) { return x.n.length >= 3; });
+        function sedeDe(t) { var v = norm(t); if (!v || v.length > 40 || numero(t)) return null; var m = lista.filter(function (x) { return v === x.n; }); return m.length === 1 ? m[0].clave : null; }
+        var a = { porSede: {}, comun: 0, filas: 0 }, b = { porSede: {}, comun: 0, filas: 0 };
+        (grilla || []).forEach(function (f) {
+            f = (f || []).map(function (x) { return String(x == null ? "" : x).trim(); });
+            if (f.some(function (t) { return /^\s*total\b/i.test(t); })) return;
+            for (var j = 0; j < f.length; j++) {
+                var k = sedeDe(f[j]); if (!k) continue;
+                var izq = j > 0 ? numero(f[j - 1]) : null, der = numero(f[j + 1]);
+                if (izq && !izq.pct && izq.n > 0) { a.porSede[k] = Math.round(((a.porSede[k] || 0) + izq.n) * 100) / 100; a.filas++; }
+                else if (der && !der.pct && der.n > 0) { b.porSede[k] = Math.round(((b.porSede[k] || 0) + der.n) * 100) / 100; b.filas++; }
+                break;
+            }
+        });
+        return Object.keys(a.porSede).length ? a : b;
+    }
     /* Pone los sueldos por sucursal en lugar de la fila por área de la pestaña principal.
        filas: lo que dio filasPE/elegirPE; res: [{ area, porSede, comun, exacto, mes }] (una por área leída).
        - Mes con archivo: se usa lo que dice el archivo (por sucursal; los reemplazos sin sucursal quedan como común del área).
@@ -552,6 +572,6 @@
         return r;
     }
 
-    var API = { detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
+    var API = { detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, sueldosMancomunado: sueldosMancomunado, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PUNTOS = API;
 })(this);
