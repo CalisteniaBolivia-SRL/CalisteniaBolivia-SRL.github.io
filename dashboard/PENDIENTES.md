@@ -2,6 +2,13 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Hybrid: franquicia y venta de equipos (09/12/2026) · `dashboard/hybrid*.{html,js}`
+- Modelo de central de franquicias para Hybrid (formato Planet Fitness): paquete de equipos, lo que deja una sede y proyección a 10 años. Solo Dirección General, en USD.
+- **Falta publicar la regla** `hy_modelo` (con el ingreso temporal de Google del director). Hasta entonces calcula todo pero no guarda.
+- El **paquete de equipos es un ejemplo estimado** (lista, cantidades, costos y precios): falta la cotización real del proveedor. Cuota (USD 25.000), regalías (10 %) y fondo (2 %) son los mismos valores por defecto que la franquicia de Calistenia, a confirmar para Hybrid.
+- Hybrid existe solo en Bolivia: no hay gemela en Paraguay. Si se abre Hybrid Paraguay, el mismo módulo se abre por país.
+- El resto de Hybrid (ingreso con su ERP y los módulos de gimnasio) sigue como está más abajo.
+
 ## Embajadores de marca (09/12/2026) · `dashboard/embajadores*.{html,js}` + Franquicias → «Paquete franquiciado»
 - **Falta publicar las reglas** (`emb_*` y `py_emb_*` en `firestore.rules`) con el ingreso temporal de Google del director. Hasta entonces se puede recorrer pero no guarda.
 - Los **precios de los premios** son de referencia (algunos de tiendas en internet, otros estimados): Dirección los corrige en Configuración antes de entregar.
