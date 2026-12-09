@@ -32,12 +32,17 @@
     var R = window.RECORDS, suc = (/[?&]suc=([^&]+)/.exec(location.search) || [])[1]; suc = suc ? decodeURIComponent(suc).slice(0, 80) : null;
     var QP = PY ? "pais=paraguay&" : "";
     /* Marcas cargadas por los entrenadores: (py_)rec_marca. Si no se pueden leer, el muro sigue con la constancia. */
+    var EST = { marcas: "", n: 0 };   // qué pasó al leer las marcas: se ve al pie de la pantalla
     function marcas() {
         var listo = window.CMFB && CMFB.listo ? CMFB.listo : Promise.resolve();
         return Promise.resolve(listo).then(function () {
-            if (!window.firebase || !firebase.apps.length || !firebase.auth().currentUser) return [];
-            return firebase.firestore().collection((PY ? "py_" : "") + "rec_marca").get().then(function (q) { return q.docs.map(function (d) { return d.data(); }); });
-        }).catch(function () { return []; });
+            /* la sesión puede tardar unos segundos en estar lista: se espera hasta 8 s antes de rendirse */
+            var t0 = Date.now();
+            return new Promise(function (ok) { (function esp() { if (window.firebase && firebase.apps.length && firebase.auth().currentUser) return ok(true); if (Date.now() - t0 > 8000) return ok(false); setTimeout(esp, 400); })(); });
+        }).then(function (hay) {
+            if (!hay) { EST.marcas = "sin-sesion"; return []; }
+            return firebase.firestore().collection((PY ? "py_" : "") + "rec_marca").get().then(function (q) { EST.marcas = "ok"; EST.n = q.size; return q.docs.map(function (d) { return d.data(); }); });
+        }).catch(function (e) { EST.marcas = e && e.code === "permission-denied" ? "sin-permiso" : "error"; return []; });
     }
 
     /* Clientes con paquete vigente de la sucursal (nombre → key), para poner la foto en las marcas. Una vez por día. */
@@ -116,7 +121,7 @@
                 el("div", { class: "rc-podio" }, orden.map(function (a, j) { return a ? el("div", { class: "rc-top is-" + puesto[j] }, [foto(a), el("div", { class: "rc-dat" }, [el("div", { class: "rc-puesto", text: puesto[j] + ".º puesto" }), el("div", { class: "rc-nom", text: a.nombre }), el("div", { class: "rc-num" }, [String(a.n), el("small", { text: a.n === 1 ? "día" : "días" })])])]) : el("div"); })),
                 el("ol", { class: "rc-lista" }, t.l.slice(3, 10).map(function (a, j) { return el("li", {}, [el("i", { text: (j + 4) + "." }), el("b", { text: a.nombre }), el("span", { text: a.n + " días" })]); }))]));
         }
-        caja.appendChild(el("div", { class: "rc-pie" }, [el("span", { text: "¿Querés estar acá? Vení a entrenar y pedile a tu entrenador que cargue tu marca. Actualizado " + leido }), el("div", { class: "rc-puntos" }, tabs.map(function (_, j) { return el("i", { class: j === i ? "is-on" : "" }); }))]));
+        caja.appendChild(el("div", { class: "rc-pie" }, [el("span", { text: "¿Querés estar acá? Vení a entrenar y pedile a tu entrenador que cargue tu marca. Actualizado " + leido + (EST.marcas === "ok" ? (EST.sede ? "" : " · Marcas: todavía no hay cargadas para esta sucursal (" + EST.n + " en total)") : EST.marcas ? " · Marcas: no se pudieron leer (" + (EST.marcas === "sin-sesion" ? "falta ingresar con tu usuario del ERP en esta pantalla" : EST.marcas === "sin-permiso" ? "tu usuario no tiene permiso" : "error de lectura") + ")" : "") }), el("div", { class: "rc-puntos" }, tabs.map(function (_, j) { return el("i", { class: j === i ? "is-on" : "" }); }))]));
         vista.textContent = ""; vista.appendChild(caja);
         vista.appendChild(el("button", { type: "button", class: "rc-salir", text: "Cambiar de sucursal", onclick: function () { location.search = PY ? "?pais=paraguay" : ""; } }));
     }
@@ -129,7 +134,9 @@
                 setTimeout(function () { publicarAlumnos(nombreSede); }, 0);
                 if (a[0]) { var s = a[0].filter(function (x) { return x.key === sede; })[0]; nombreSede = s ? s.nombre : ""; }
                 /* una pantalla de constancia, después los récords de cada ejercicio */
-                var tabs = a[1].concat(nombreSede ? R.tableros(a[2], nombreSede, 5).map(function (x) { x.idx = a[3]; return x; }) : []), i = 0, leido = new Intl.DateTimeFormat("es-BO", { timeZone: "America/La_Paz", hour: "2-digit", minute: "2-digit" }).format(new Date());
+                var rm = nombreSede ? R.tableros(a[2], nombreSede, 5).map(function (x) { x.idx = a[3]; return x; }) : [];
+                EST.sede = rm.length;
+                var tabs = a[1].concat(rm), i = 0, leido = new Intl.DateTimeFormat("es-BO", { timeZone: "America/La_Paz", hour: "2-digit", minute: "2-digit" }).format(new Date());
                 msg(""); clearInterval(giro); pintar(nombreSede, tabs, 0, leido);
                 if (tabs.length > 1) giro = setInterval(function () { i = (i + 1) % tabs.length; pintar(nombreSede, tabs, i, leido); }, GIRO);
             }, function (e) { msg("No se pudo leer: " + e.message + ". Se reintenta solo.", "bad"); });
