@@ -44,6 +44,8 @@ body.cc .cm-foot { border-top-color: #1F1F1F; color: #8A8A8A; }
 .cc-opcion__pie { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .12em; color: #8A8A8A; }
 .cc-opcion__pie b { color: #FFFFFF; font-weight: 600; }
 .cc-inm { cursor: default; }
+.cc-logos { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
+.cc-opcion img.cc-logo-oscuro { mix-blend-mode: lighten; }
 .cc-inm .cc-opcion__pie a { color: #FFFFFF; font-weight: 600; text-decoration: none; padding: .55rem .9rem; border: 1px solid #3A3A3A; }
 .cc-inm .cc-opcion__pie a:hover, .cc-inm .cc-opcion__pie a:focus-visible { border-color: #E30613; background: #111111; outline: none; }
 .cc-codigo { font-family: var(--font-display); font-size: 3.2rem; line-height: 1; letter-spacing: .04em; }

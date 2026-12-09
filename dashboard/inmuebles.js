@@ -250,6 +250,7 @@
     }
     if (!E) { msg("No se indicó la empresa. Volvé al centro de mando y entrá desde la tarjeta.", "bad"); return; }
     document.title = E.nombre + " · Capital Corp";
+    if (E.logo) { var lg = $("in-logo"); lg.src = "../images/" + E.logo; lg.alt = E.razon; lg.hidden = false; }
     $("in-eyebrow").textContent = E.grupo + " · " + (E.pais === "paraguay" ? "Paraguay" : "Bolivia") + (E.razon && E.razon !== E.grupo ? " · " + E.razon : "");
     $("in-titulo").textContent = E.rubro === "plazas" ? "Plazas comerciales" : "Inmuebles en alquiler";
     $("in-sub").textContent = E.rubro === "plazas" ? "Plazas propias o alquiladas que desarrollamos y alquilamos por local: ocupación, contratos, cobranza y lo que deja cada plaza. Montos en " + MON + "."
