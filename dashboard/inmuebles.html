@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Inmobiliarias · Capital Corp</title>
+<link rel="icon" href="../images/132458707.png">
+<link rel="stylesheet" href="tablero-base.css?v=1">
+<link rel="stylesheet" href="operaciones.css?v=7">
+<script src="holding-logica.js?v=7"></script>
+<script>
+/* Solo Dirección General, siempre con su usuario del ERP. */
+(function () {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+    if (!s || !(s.vence > Date.now())) { location.replace("./"); return; }
+    if (!HOLD.esDueno(s.key_usuario)) { location.replace("./?sin=holding"); return; }
+    window.CM_USUARIO = s;
+})();
+</script>
+<script src="inmuebles-logica.js?v=1"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=2"></script>
+<script src="cm-firebase.js?v=15"></script>
+<style>
+  #in-vista { display: flex; flex-direction: column; gap: 14px; }
+  #in-vista .op-tabla td, #in-vista .op-tabla th { white-space: nowrap; }
+  #in-vista .op-tabla td:first-child { white-space: normal; min-width: 150px; }
+  #in-vista .op-tabla td.is-neg { color: #E5736B; }
+  #in-vista .op-acc h2 { margin-right: auto; }
+  #in-vista .op-kpi b { font-size: 20px; }
+  @media (max-width: 760px) { #in-vista .op-grid { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 480px) { #in-vista .op-grid { grid-template-columns: 1fr; } #in-vista .op-grid .is-ancho { grid-column: auto; } }
+</style>
+
+<link rel="stylesheet" href="sobrio.css?v=9">
+<link rel="stylesheet" href="sala.css?v=3">
+</head>
+<body>
+<div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#inmuebles">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>
+<main class="op" lang="es">
+  <header class="op-top">
+    <div>
+      <span class="op-eyebrow" id="in-eyebrow">Capital Corp Holdings</span>
+      <h1 class="op-titulo" id="in-titulo">Inmuebles</h1>
+      <p class="op-muted" id="in-sub"></p>
+    </div>
+  </header>
+  <p class="op-msg" id="op-estado" role="status" aria-live="polite">Cargando…</p>
+  <div id="in-vista"></div>
+</main>
+<script src="inmuebles.js?v=1"></script>
+<script>
+(function () {
+    var qn = document.getElementById("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
+    document.getElementById("cm-salir").onclick = function () { try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
+})();
+</script>
+</body>
+</html>

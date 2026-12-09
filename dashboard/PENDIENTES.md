@@ -331,3 +331,16 @@ Es un gimnasio en Bolivia (Bs) que funciona igual que Calistenia y **todavía no
 6. Manual y pruebas.
 
 **Tamaño del trabajo:** hoy la distinción «Bolivia o Paraguay» está escrita en unos 125 archivos (`pais.js`, prefijo `py_`, `tableros_py`, funciones). Hybrid obliga a sumar la empresa como una dimensión más, no a copiar una carpeta.
+
+## Inmobiliarias: Pavel Corp (Bolivia y Paraguay) y S&P (Paraguay) (pedido del 09/12)
+Hecho:
+- Tablero `dashboard/inmuebles.html?e=pavel-bo|pavel-py|sp-py` (lógica en `inmuebles-logica.js`, pruebas en `pruebas/inmuebles.test.js`):
+  Resumen, Inmuebles / Plazas y locales, Contratos, Cobranza y Vencimientos. Tarjetas en el portal (`#cc-pavel`, `#cc-sp`), solo Dirección General.
+- Reglas `inm/{empresa}/{propiedad|unidad|contrato|cobro}` escritas en `firestore.rules`.
+- Las tres empresas existen en el ERP S-ERP (Pavelcorp SRL, Proverbios EAS, S&P) pero están vacías: un solo rol, sin movimientos de caja en 2026 y sin página /centro_mando.
+Falta:
+- **Publicar las reglas de Firestore** (necesita el ingreso temporal de Google del director). Hasta entonces la pantalla se recorre pero no guarda.
+- Logos: el director los mandó por chat como imagen, no llegaron como archivo. Cuando lleguen (archivo adjunto o Drive), ponerlos en las tarjetas y en el encabezado. Lo mismo el de Hybrid.
+- Que el conector S-ERP incluya Pavelcorp, Proverbios y (ya está) S&P para cargarles configuración; crear en cada una la página /centro_mando y sus roles, y recién ahí abrir el acceso por rol en vez de solo Dirección General.
+- Cuando las empresas registren cobros en la caja del ERP: mostrar la caja en vivo al lado de la cobranza y sumar Pavel Corp a la vista general del grupo (S&P ya está).
+- Siguientes módulos posibles: gastos y mantenimiento por inmueble, expensas de las plazas, documentos del contrato, aviso por WhatsApp al inquilino atrasado.
