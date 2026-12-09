@@ -203,11 +203,17 @@
             lote.set(col("mant_falla").doc(), { pais: PAIS, revision: ref.id, sucursal: b.sucursal, area: x.area, item: x.item, urgencia: x.urgencia, nota: x.nota, estado: "abierta", fecha: b.fecha,
                 registrado_por: M.uid, registrado_nombre: M.nombre, fecha_on: ahora });
         });
+        // El envío no se corta ni se repite: Firestore guarda la escritura y la termina apenas hay señal.
+        // Repetirla chocaría con las reglas (no se puede editar una revisión ya creada), así que solo avisamos.
+        var t1 = setTimeout(function () { msg("Guardando… la conexión está lenta, no cierres ni recargues la página.", ""); }, 6000);
+        var t2 = setTimeout(function () { msg("Sigue guardando. Tu revisión está a salvo en este teléfono y se envía sola apenas vuelva la señal. No recargues.", ""); }, 25000);
         lote.commit().then(function () {
+            clearTimeout(t1); clearTimeout(t2);
             M.guardada = Object.assign({ key: ref.id }, rev); M.borrador = null; guardarBorrador();
             msg("Revisión guardada. Ya la ve el administrador.", "ok");
-            return recargar();
-        }, function (e) { btn.disabled = false; msg("No se pudo guardar: " + errTxt(e), "bad"); });
+            pintar();
+            recargar();
+        }, function (e) { clearTimeout(t1); clearTimeout(t2); btn.disabled = false; msg("No se pudo guardar: " + errTxt(e) + " Tu borrador sigue acá; probá de nuevo.", "bad"); });
     }
     function textoReporte(r) {
         var f = (r.items || []).filter(function (x) { return x.estado === "falla"; });
