@@ -19,13 +19,14 @@
     window.CM_USUARIO = s;
 })();
 </script>
-<script src="inmuebles-logica.js?v=1"></script>
+<script src="inmuebles-logica.js?v=2"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=15"></script>
 <style>
+  #in-logo { display: block; height: 72px; width: auto; max-width: 100%; margin-bottom: 12px; }
   #in-vista { display: flex; flex-direction: column; gap: 14px; }
   #in-vista .op-tabla td, #in-vista .op-tabla th { white-space: nowrap; }
   #in-vista .op-tabla td:first-child { white-space: normal; min-width: 150px; }
@@ -44,6 +45,7 @@
 <main class="op" lang="es">
   <header class="op-top">
     <div>
+      <img id="in-logo" alt="" hidden>
       <span class="op-eyebrow" id="in-eyebrow">Capital Corp Holdings</span>
       <h1 class="op-titulo" id="in-titulo">Inmuebles</h1>
       <p class="op-muted" id="in-sub"></p>
@@ -52,7 +54,7 @@
   <p class="op-msg" id="op-estado" role="status" aria-live="polite">Cargando…</p>
   <div id="in-vista"></div>
 </main>
-<script src="inmuebles.js?v=1"></script>
+<script src="inmuebles.js?v=2"></script>
 <script>
 (function () {
     var qn = document.getElementById("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
