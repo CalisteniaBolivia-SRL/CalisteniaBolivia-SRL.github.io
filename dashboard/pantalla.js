@@ -145,9 +145,9 @@
         foto.appendChild(ini);
         if (d.foto) { var im = new Image(); im.alt = ""; im.onload = function () { ini.remove(); foto.appendChild(im); }; im.src = d.foto; }
         datos.appendChild(el("small", "", d.personal ? "Equipo Calistenia" : d.sentido === "salida" ? "Hasta pronto" : "Bienvenido"));
-        datos.appendChild(el("h1", "", d.nombre || "")); if (d.apellido) datos.appendChild(el("h2", "", d.apellido));
+        datos.appendChild(el("h1", "", d.nombre || d.cargo || "Equipo Calistenia")); if (d.apellido) datos.appendChild(el("h2", "", d.apellido));
         var n = d.dias, dias = el("div", "tv-pasa-dias" + (n != null && n <= 5 ? " is-poco" : ""));
-        if (d.personal || n == null) { dias.className = "tv-pasa-dias is-personal"; dias.appendChild(el("b", "", "Personal")); }
+        if (d.personal || n == null) { dias.className = "tv-pasa-dias is-personal"; dias.appendChild(el("b", "", "Funcionario")); dias.appendChild(el("span", "", "de la empresa" + (d.cargo && d.nombre ? " · " + d.cargo : ""))); }
         else if (n < 0) dias.appendChild(el("span", "", "Paquete vencido · acercate a recepción"));
         else { dias.appendChild(el("b", "", String(n))); dias.appendChild(el("span", "", n === 1 ? "día restante" : "días restantes")); }
         datos.appendChild(dias);
