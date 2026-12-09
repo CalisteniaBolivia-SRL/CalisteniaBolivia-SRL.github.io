@@ -56,7 +56,7 @@
     function pintar(pais) {
         var caja = document.getElementById("hoy-" + pais);
         if (!caja || pintando[pais]) return;
-        if (!CMFB.sesionVigente()) { reintentos[pais] = (reintentos[pais] || 0) + 1; if (reintentos[pais] < 8) setTimeout(function () { pintar(pais); }, 1500); return; }
+        if (!CMFB.sesionVigente()) { reintentos[pais] = (reintentos[pais] || 0) + 1; if (reintentos[pais] < 30) setTimeout(function () { pintar(pais); }, 400); return; }
         pintando[pais] = true;
         var py = pais === "paraguay", pre = py ? "py_" : "", db = firebase.firestore(), uid = CMFB.usuarioKey(), mios = permisos(pais);
         var dir = mios.indexOf("direccion") >= 0;
