@@ -1,4 +1,4 @@
-# App Android «Capital Corp» (abre el centro de mando)
+# App Android «Capitalcorp Junto» (abre el centro de mando)
 
 App que abre `https://calisteniabolivia-srl.github.io/dashboard/` a pantalla completa (Trusted Web Activity).
 Toda mejora de la web llega sola a la app: solo hay que recompilar si cambia el nombre, el ícono o la versión de Android.
