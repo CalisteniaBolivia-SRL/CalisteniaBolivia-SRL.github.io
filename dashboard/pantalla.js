@@ -133,7 +133,7 @@
     }
     function latido() {
         var info = (screen.width || 0) + "x" + (screen.height || 0);
-        col("tv_pantalla").doc(codigo).update({ visto: firebase.firestore.FieldValue.serverTimestamp(), info: info, ver: VER }).catch(function () {});
+        col("tv_pantalla").doc(codigo).update({ visto: firebase.firestore.FieldValue.serverTimestamp(), info: info }).catch(function () {});
     }
 
     /* ---------- molinete: quien acaba de pasar ---------- */
