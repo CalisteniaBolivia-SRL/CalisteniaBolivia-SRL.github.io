@@ -69,8 +69,12 @@
     }
     function sucursales() {
         return CM.llamar("listar_sucursales", {}).then(parse).then(function (r) {
-            return ((r.result || r.filas) || []).filter(function (s) { return !s.tipo_tienda && s.estado_app !== 0 && !/oficina/i.test(s.descripcion || ""); })
-                .map(function (s) { return { key: s.key, nombre: String(s.descripcion || "").trim() }; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
+            var l = Array.isArray(r) ? r : (r.result || r.filas || r.sucursales || []);
+            var out = l.filter(function (s) { return s && !s.tipo_tienda && s.estado_app !== 0 && !/oficina/i.test(s.descripcion || s.nombre || ""); })
+                .map(function (s) { return { key: s.key, nombre: String(s.descripcion || s.nombre || "").trim() }; }).filter(function (s) { return s.nombre; });
+            if (out.length) return out.sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
+            /* el sistema no devolvió sedes para este usuario: se usa la lista del centro de mando (sin key; la constancia necesita la key, las marcas no) */
+            return (window.CMFB && CMFB.util && CMFB.util.sucursales ? CMFB.util.sucursales() : Promise.resolve([])).then(function (n) { return (n || []).map(function (t) { return { key: null, nombre: String(t) }; }); });
         });
     }
     function elegir() {
