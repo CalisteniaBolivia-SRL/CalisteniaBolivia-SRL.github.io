@@ -28,7 +28,9 @@
     if (!py && window.CM && !window.CM.conSesion()) window.CM.iniciarSesion(location.pathname.split("/").pop() + location.search);
 })();
 </script>
+<script>if (/[?&]embed=1/.test(location.search)) document.documentElement.className += " rc-embed";</script>
 <style>
+  .rc-embed .cm-barra, .rc-embed .op-top { display: none !important; } .rc-embed main.op { padding-top: 0 !important; margin-top: 0 !important; }
   .rc-sucs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
   .rc-suc { font: inherit; font-size: 17px; font-weight: 700; color: #FFFFFF; background: #101113; border: 1px solid #25272B; padding: 22px 14px; cursor: pointer; text-align: left; }
   .rc-suc:hover, .rc-suc:focus-visible { border-color: #E30613; outline: none; }
@@ -88,6 +90,6 @@
   <div id="rc-vista"></div>
 </main>
 <script src="records-logica.js?v=2"></script>
-<script src="records.js?v=7"></script>
+<script src="records.js?v=8"></script>
 </body>
 </html>

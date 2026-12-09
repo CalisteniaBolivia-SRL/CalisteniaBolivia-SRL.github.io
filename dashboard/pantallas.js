@@ -59,10 +59,17 @@
     document.addEventListener("focusin", function (e) { M.escribiendo = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !!e.target.closest("form"); });
     document.addEventListener("focusout", function () { M.escribiendo = false; });
 
+    /* «Muro de récords» vive acá adentro: la misma página, incrustada (misma sesión del ERP, mismo país) */
+    function vistaRecords() {
+        var w = el("div", {}), f = el("iframe", { src: "records.html?embed=1" + (PY ? "&pais=paraguay" : ""), title: "Muro de récords", style: "width:100%;min-height:720px;border:0;background:transparent", loading: "lazy" });
+        var ajustar = function () { try { var d = f.contentDocument; if (d && d.body) f.style.height = Math.max(720, d.documentElement.scrollHeight + 8) + "px"; } catch (x) {} };
+        f.addEventListener("load", function () { ajustar(); var n = 0, t = setInterval(function () { ajustar(); if (!document.body.contains(f) || ++n > 600) clearInterval(t); }, 700); });
+        w.appendChild(f); return w;
+    }
     function tabs() {
         var t = $("tv-tabs"); t.textContent = "";
         var apagadas = M.pantallas.filter(function (p) { return !L.enLinea(ms(p.visto), Date.now()); }).length;
-        [["pantallas", "Pantallas", apagadas], ["listas", "Listas de contenido", 0], ["ahora", "Mandar ahora", 0], ["instalar", "Cómo instalar", 0]].forEach(function (x) {
+        [["pantallas", "Pantallas", apagadas], ["listas", "Listas de contenido", 0], ["ahora", "Mandar ahora", 0], ["records", "Muro de récords", 0], ["instalar", "Cómo instalar", 0]].forEach(function (x) {
             var b = el("button", { type: "button", role: "tab", class: M.vista === x[0] ? "is-on" : "", "aria-selected": M.vista === x[0] ? "true" : "false" }, [x[1], x[2] ? el("b", { text: String(x[2]), title: "Apagadas o sin conexión" }) : null]);
             b.addEventListener("click", function () { M.vista = x[0]; M.editando = null; M.escribiendo = false; pintar(); });
             t.appendChild(b);
@@ -71,7 +78,7 @@
     function pintar() {
         tabs();
         var v = $("tv-vista"); v.textContent = "";
-        v.appendChild(({ pantallas: vistaPantallas, listas: vistaListas, ahora: vistaAhora, instalar: vistaInstalar }[M.vista] || vistaPantallas)());
+        v.appendChild(({ pantallas: vistaPantallas, listas: vistaListas, ahora: vistaAhora, records: vistaRecords, instalar: vistaInstalar }[M.vista] || vistaPantallas)());
     }
     function opcionesLista(valor) { return [el("option", { value: "", text: "Sin lista" })].concat(M.listas.map(function (l) { return el("option", { value: l.id, text: l.nombre + " (" + ((l.items || []).length) + ")", selected: valor === l.id }); })); }
 
