@@ -4,6 +4,13 @@ Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca va
 
 ## Página de entrada (09/12/2026): la raíz del sitio es el isologo palpitando + «Entrar» → `dashboard/`. La página de Calistenia Company pasó a `inicio/` (link al pie). Las cotizaciones vuelven a `inicio/`.
 
+## Pantallas ↔ molinetes (09/12/2026) · `functions/molinetes-vivo.js`, `pantalla.js`, `pantallas.js`
+- Cada pantalla elige su sucursal de molinete (`acceso_sucursal`); el servidor (cada minuto, solo lectura, MCP propio) guarda el último acceso en `tv_acceso/<sucursal>` y la tele muestra el recuadro (foto, nombre, días).
+- **Falta publicar** la función `molinetesVivo` y las reglas (`tv_acceso`, `srv_molinetes`): necesita el login temporal de Google. Hasta entonces el selector de molinete aparece vacío.
+- La foto sale de `calistenia.servisofts.com/images/usuario/<key>`; si un cliente no tiene foto, se ven sus iniciales.
+- Paraguay: sin datos de molinete en el ERP todavía; queda el aviso.
+- APK nueva (Capitalcorp 1.1.0, ícono nuevo): al compilarla, subir `dashboard/app/version.json` a `versionCode` 2 y el aviso «Hay una versión nueva» le llega a quienes tengan la 1.
+
 ## Hybrid: franquicia y venta de equipos (09/12/2026) · `dashboard/hybrid*.{html,js}`
 - **Portal de Hybrid con los mismos módulos que Calistenia (09/12):** tarjeta → «Módulos →» abre `portal-hy` (`?pais=hybrid`, moneda Bs), con todos los módulos de `modulos.js`. Solo Dirección General. Cada módulo muestra «Falta conectar los datos de Hybrid» (nunca datos de Calistenia) hasta que se conecte su ERP: falta `erpLogin`/`cmRenovar` con la tercera empresa (requiere publicar funciones: espera el login de Google), permisos de `/centro_mando` de Hybrid y datos reales (sucursales, paquetes, ventas). Al conectar un módulo, agregarlo a `LISTOS_HY` en `pais.js`. «Franquicia y equipos» ya es el primer módulo del portal de Hybrid (módulo propio en `PROPIOS_HYBRID` de `modulos.js`, sin aviso: guarda sus datos en Firestore). **Estado del ERP de Hybrid (09/12):** 0 ventas, 0 compras, dos sucursales «Casa Matriz» repetidas y sin sucursales reales: no hay nada que leer todavía.
 - Modelo de central de franquicias para Hybrid: la sede, el paquete de equipos, lo que deja una sede y el plan a 10 años. Solo Dirección General.

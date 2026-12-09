@@ -1,0 +1,80 @@
+/* =====================================================================================================
+   Molinetes en vivo · lleva a la tele de cada sucursal a la persona que acaba de pasar por el molinete.
+   Cada pantalla (tv_pantalla/<código>) puede tener `acceso_sucursal` = key de la sucursal de Calistenia Bolivia.
+   Cada minuto el servidor lee SOLO LECTURA el registro de accesos de esas sucursales (MCP propio del servidor, el mismo
+   de Automatizaciones), busca a quien pasó, trae sus días restantes y su foto, y guarda el último acceso en
+   tv_acceso/<key_sucursal>. La tele escucha ese documento y muestra el recuadro unos segundos.
+   Privacidad: tv_acceso guarda solo nombre, apellido, días y foto del ÚLTIMO acceso (se pisa en cada paso); la tele lo lee
+   por su key (get, nunca list). Los datos de clientes nunca van al repositorio.
+   Catálogo para el panel: srv_molinetes/catalogo = { sucursales: [{ key, nombre }] } (lo lee solo Marketing/Dirección).
+   Paraguay: el ERP de Paraguay no expone molinetes todavía → no se lee; el módulo queda listo (ver PENDIENTES).
+   ===================================================================================================== */
+const admin = require("firebase-admin");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
+
+const db = () => admin.firestore();
+const FOTO = "https://calistenia.servisofts.com/images/usuario/";
+const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* "Carmen Ramos Herrera" → { nombre: "Carmen", apellido: "Ramos Herrera" } */
+function partirNombre(txt) {
+    const p = String(txt || "").trim().replace(/\s+/g, " ").split(" ");
+    if (p.length <= 1) return { nombre: p[0] || "", apellido: "" };
+    if (p.length === 2) return { nombre: p[0], apellido: p[1] };
+    return { nombre: p.slice(0, p.length - 2).join(" "), apellido: p.slice(-2).join(" ") };
+}
+/* Días que le quedan: el paquete vigente que más dura. */
+function diasRestantes(ficha) {
+    const l = (ficha && ficha.paquetes_vigentes) || [];
+    if (!l.length) return { dias: null, paquete: "" };
+    const m = l.reduce((a, b) => (Number(b.dias_restantes) > Number(a.dias_restantes) ? b : a));
+    return { dias: Number(m.dias_restantes), paquete: m.paquete || "" };
+}
+function filasDe(r) { return Array.isArray(r) ? r : (r && (r.filas || r.eventos || r.items)) || []; }
+
+async function catalogo(m) {
+    const r = await m.llamar("listar_molinetes", {});
+    const lista = Array.isArray(r) ? r : (r && (r.molinetes || r.filas || r.sucursales)) || [];
+    const vistos = {};
+    lista.forEach((x) => { const k = x.key_sucursal || x.sucursal_key; if (k && !vistos[k]) vistos[k] = String(x.sucursal || x.nombre_sucursal || x.nombre || k); });
+    const sucursales = Object.keys(vistos).map((k) => ({ key: k, nombre: vistos[k] })).sort((a, b) => a.nombre.localeCompare(b.nombre));
+    if (sucursales.length) await db().collection("srv_molinetes").doc("catalogo").set({ sucursales, actualizado: new Date().toISOString() });
+}
+
+async function vuelta(m, keys) {
+    for (const key of keys) {
+        const ref = db().collection("tv_acceso").doc(key);
+        const [prev, ev] = await Promise.all([ref.get(), m.llamar("eventos_molinete", { key_sucursal: key, tipo: "concedidos", limite: 5 })]);
+        const filas = filasDe(ev).filter((e) => e && e.key_usuario).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+        const ult = filas[0];
+        if (!ult) continue;
+        const marca = String(ult.fecha) + "|" + ult.key_usuario;
+        if (prev.exists && prev.data().marca === marca) continue;
+        let ficha = null;
+        try { ficha = await m.llamar("ver_cliente", { key_usuario: ult.key_usuario }); } catch (e) { ficha = null; }
+        const c = (ficha && ficha.cliente) || {}, n = partirNombre(c.nombre || ult.cliente), d = diasRestantes(ficha);
+        await ref.set({
+            marca, key_sucursal: key, fecha: String(ult.fecha), sentido: ult.sentido || "", puerta: ult.puerta || "",
+            nombre: n.nombre, apellido: n.apellido, dias: d.dias, paquete: d.paquete,
+            foto: FOTO + ult.key_usuario, recibido: admin.firestore.FieldValue.serverTimestamp()
+        });
+    }
+}
+
+async function correr() {
+    const { _internos } = require("./auto");
+    const snap = await db().collection("tv_pantalla").get();
+    const keys = Array.from(new Set(snap.docs.map((d) => d.data().acceso_sucursal).filter((k) => typeof k === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(k))));
+    const m = _internos.clienteMcp();
+    const cat = await db().collection("srv_molinetes").doc("catalogo").get();
+    if (!cat.exists || Date.now() - Date.parse((cat.data() || {}).actualizado || 0) > 6 * 3600000) { try { await catalogo(m); } catch (e) { console.warn("molinetes catálogo:", e.message); } }
+    if (!keys.length) return;
+    const fin = Date.now() + 50000;
+    do {
+        try { await vuelta(m, keys); } catch (e) { console.warn("molinetes vuelta:", e.message); if (e.sinConexion) return; }
+        if (Date.now() + 6000 < fin) await dormir(6000); else break;
+    } while (Date.now() < fin);
+}
+
+exports.molinetesVivo = onSchedule({ schedule: "* * * * *", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 60, memory: "256MiB", retryCount: 0, maxInstances: 1 }, async () => { await correr(); });
+exports._internos = { partirNombre, diasRestantes, filasDe, vuelta };

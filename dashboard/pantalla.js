@@ -132,6 +132,45 @@
         col("tv_pantalla").doc(codigo).update({ visto: firebase.firestore.FieldValue.serverTimestamp(), info: info }).catch(function () {});
     }
 
+    /* ---------- molinete: quien acaba de pasar ---------- */
+    var A = { suc: null, baja: null, reloj: null, ultima: "" };
+    function ms(t) { return t && t.toMillis ? t.toMillis() : 0; }
+    function recuadro(d) {
+        var capa = el("div", "tv-pasa"), card = el("div", "tv-pasa-card"), foto = el("div", "tv-pasa-foto"), datos = el("div", "tv-pasa-datos");
+        var ini = el("b", "", ((d.nombre || "?").charAt(0) + (d.apellido || "").charAt(0)).toUpperCase());
+        foto.appendChild(ini);
+        if (d.foto) { var im = new Image(); im.alt = ""; im.onload = function () { ini.remove(); foto.appendChild(im); }; im.src = d.foto; }
+        datos.appendChild(el("small", "", d.sentido === "salida" ? "Hasta pronto" : "Bienvenido"));
+        datos.appendChild(el("h1", "", d.nombre || "")); if (d.apellido) datos.appendChild(el("h2", "", d.apellido));
+        var n = d.dias, dias = el("div", "tv-pasa-dias" + (n != null && n <= 5 ? " is-poco" : ""));
+        if (n == null) dias.appendChild(el("span", "", "Sin paquete vigente · acercate a recepción"));
+        else if (n < 0) dias.appendChild(el("span", "", "Paquete vencido · acercate a recepción"));
+        else { dias.appendChild(el("b", "", String(n))); dias.appendChild(el("span", "", n === 1 ? "día restante" : "días restantes")); }
+        datos.appendChild(dias);
+        card.appendChild(foto); card.appendChild(datos); capa.appendChild(card);
+        var iso = new Image(); iso.className = "tv-pasa-iso"; iso.alt = ""; iso.src = "../images/capital-corp-simbolo.png"; iso.onerror = function () { iso.remove(); }; capa.appendChild(iso);
+        return capa;
+    }
+    function mostrarAcceso(d) {
+        var tv = $("tv"), viejo = tv.querySelector(".tv-pasa"); if (viejo) viejo.remove();
+        clearTimeout(A.reloj);
+        var capa = recuadro(d); tv.appendChild(capa);
+        requestAnimationFrame(function () { requestAnimationFrame(function () { capa.classList.add("is-on"); }); });
+        A.reloj = setTimeout(function () { capa.classList.remove("is-on"); setTimeout(function () { capa.remove(); }, 500); }, 8000);
+    }
+    /* Escucha el último acceso de la sucursal enlazada. Solo se muestra un paso reciente (no el de hace rato al prender). */
+    function escucharAcceso(suc) {
+        if (suc === A.suc) return;
+        if (A.baja) { A.baja(); A.baja = null; } A.suc = suc; A.ultima = "";
+        if (!suc || pais !== "bolivia") return;
+        A.baja = db().collection("tv_acceso").doc(suc).onSnapshot(function (d) {
+            if (!d.exists) return; var x = d.data();
+            if (x.marca === A.ultima) return; var primera = !A.ultima; A.ultima = x.marca;
+            if (Date.now() - ms(x.recibido) > 20000 || (primera && Date.now() - ms(x.recibido) > 8000)) return;
+            mostrarAcceso(x);
+        }, function () {});
+    }
+
     /* ---------- arranque ---------- */
     if (!window.firebase || !firebase.firestore) { document.body.appendChild(el("p", "", "Esta pantalla no tiene internet. Revisá la conexión.")); return; }
     if (!L.codigoValido(codigo)) { pedirCodigo(""); return; }
@@ -144,7 +183,7 @@
         /* «Recargar» desde el panel: la pantalla vuelve a abrir la página (toma la última versión). */
         if (!primera && antes && E.pantalla.recargar && E.pantalla.recargar !== antes.recargar) { location.reload(); return; }
         if (primera) { primera = false; latido(); setInterval(latido, 60000); }
-        escucharLista(E.pantalla.lista || null); reprogramar();
+        escucharLista(E.pantalla.lista || null); escucharAcceso(E.pantalla.acceso_sucursal || null); reprogramar();
     }, function () { poner(espera("Sin conexión", "La pantalla " + codigo + " vuelve sola cuando haya internet")); });
     /* Cada medio minuto revisa horarios y avisos vencidos; de madrugada se recarga para tomar la última versión. */
     setInterval(function () { reprogramar(); var h = new Date(); if (h.getHours() === 4 && h.getMinutes() === 0 && performance.now() > 3600000) location.reload(); }, 30000);

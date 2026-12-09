@@ -1,0 +1,18 @@
+const test = require("node:test"), assert = require("node:assert");
+const { partirNombre, diasRestantes, filasDe } = require("../functions/molinetes-vivo")._internos;
+
+test("partirNombre separa nombre y apellidos", () => {
+    assert.deepStrictEqual(partirNombre("Carmen Ramos Herrera"), { nombre: "Carmen", apellido: "Ramos Herrera" });
+    assert.deepStrictEqual(partirNombre("Ana Pérez"), { nombre: "Ana", apellido: "Pérez" });
+    assert.deepStrictEqual(partirNombre("Juan"), { nombre: "Juan", apellido: "" });
+    assert.deepStrictEqual(partirNombre("Juan Carlos Pérez Gómez"), { nombre: "Juan Carlos", apellido: "Pérez Gómez" });
+    assert.deepStrictEqual(partirNombre(null), { nombre: "", apellido: "" });
+});
+test("diasRestantes toma el paquete que más dura", () => {
+    assert.deepStrictEqual(diasRestantes({ paquetes_vigentes: [{ dias_restantes: 3, paquete: "A" }, { dias_restantes: 40, paquete: "B" }] }), { dias: 40, paquete: "B" });
+    assert.deepStrictEqual(diasRestantes({ paquetes_vigentes: [] }), { dias: null, paquete: "" });
+    assert.deepStrictEqual(diasRestantes(null), { dias: null, paquete: "" });
+});
+test("filasDe acepta lista o {filas}", () => {
+    assert.deepStrictEqual(filasDe([1]), [1]); assert.deepStrictEqual(filasDe({ filas: [2] }), [2]); assert.deepStrictEqual(filasDe(null), []);
+});

@@ -43,6 +43,23 @@ html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: h
 .tv-espera { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; width: 100%; height: 100%; background: #0A0A0B; text-align: center; }
 .tv-espera img { width: auto; height: 16vh; object-fit: contain; background: none; }
 .tv-espera b { font-size: 4vh; letter-spacing: .08em; text-transform: uppercase; } .tv-espera span { font-size: 2.4vh; color: #8F949B; }
+/* Recuadro de acceso: quien acaba de pasar por el molinete (negro, gris, blanco, rojo corporativo; esquinas rectas) */
+.tv-pasa { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.82); opacity: 0; transition: opacity .35s; pointer-events: none; }
+.tv-pasa.is-on { opacity: 1; }
+.tv-pasa-card { display: flex; align-items: stretch; width: 78vw; max-width: 1500px; background: #0A0A0B; border: .25vh solid #34373C; border-top: 1.2vh solid #E30613; color: #fff; transform: translateY(3vh); transition: transform .35s; }
+.tv-pasa.is-on .tv-pasa-card { transform: none; }
+.tv-pasa-foto { flex: 0 0 30vh; height: 30vh; background: #15161A; display: flex; align-items: center; justify-content: center; margin: 3vh; border: .2vh solid #34373C; overflow: hidden; }
+.tv-pasa-foto img { width: 100%; height: 100%; object-fit: cover; background: none; }
+.tv-pasa-foto b { font-size: 12vh; font-weight: 600; color: #8F949B; }
+.tv-pasa-datos { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 3vh 4vh 3vh 1vh; min-width: 0; }
+.tv-pasa-datos small { font-size: 2.2vh; letter-spacing: .3em; text-transform: uppercase; color: #E30613; font-weight: 700; }
+.tv-pasa-datos h1 { margin: 1vh 0 0; font-size: 8vh; line-height: 1.05; font-weight: 600; overflow-wrap: anywhere; }
+.tv-pasa-datos h2 { margin: 0 0 3vh; font-size: 5vh; font-weight: 300; color: #C4C8CE; overflow-wrap: anywhere; }
+.tv-pasa-dias { display: flex; align-items: baseline; gap: 2vh; border-top: .2vh solid #34373C; padding-top: 2.4vh; }
+.tv-pasa-dias b { font-size: 11vh; line-height: 1; font-weight: 700; }
+.tv-pasa-dias span { font-size: 3vh; color: #C4C8CE; }
+.tv-pasa-dias.is-poco b { color: #E30613; }
+.tv-pasa-iso { position: absolute; right: 3vh; top: 3vh; height: 7vh; width: auto; opacity: .9; background: none; }
 </style>
 </head>
 <body>
@@ -62,6 +79,6 @@ html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: h
   </form>
 </section>
 <script src="pantallas-logica.js?v=1"></script>
-<script src="pantalla.js?v=3"></script>
+<script src="pantalla.js?v=4"></script>
 </body>
 </html>

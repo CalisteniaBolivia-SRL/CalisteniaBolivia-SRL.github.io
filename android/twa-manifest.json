@@ -12,7 +12,7 @@
   "navigationDividerColorDark": "#000000",
   "backgroundColor": "#000000",
   "enableNotifications": false,
-  "startUrl": "/dashboard/",
+  "startUrl": "/dashboard/?app=2",
   "iconUrl": "https://calisteniabolivia-srl.github.io/dashboard/app/icono-512.png",
   "maskableIconUrl": "https://calisteniabolivia-srl.github.io/dashboard/app/icono-512.png",
   "splashScreenFadeOutDuration": 300,
