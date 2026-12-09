@@ -46,6 +46,7 @@
             if (f === M.firmaP && !primera) return;   // solo avisó que sigue encendida
             M.firmaP = f; if (primera || (!M.escribiendo && M.vista !== "ahora")) pintar();
         }, mal));
+        if (!PY) db().collection("srv_molinetes").doc("estado").onSnapshot(function (d) { M.estadoMol = d.exists ? d.data() : null; if (M.lp && !M.escribiendo) pintar(); }, function () {});
         if (!PY) db().collection("srv_molinetes").doc("catalogo").get().then(function (d) { M.sucs = d.exists ? d.data().sucursales || [] : []; if (M.lp) pintar(); }, function () {});
         M.bajas.push(col("tv_lista").onSnapshot(function (r) {
             M.listas = r.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (a, b) { return String(a.nombre || "").localeCompare(String(b.nombre || "")); });
@@ -88,6 +89,14 @@
         wrap.appendChild(formPantalla());
         return wrap;
     }
+    /* Lo que dice el servidor sobre la lectura de molinetes (srv_molinetes/estado). */
+    function estadoMolinetes() {
+        var e = M.estadoMol; if (!e) return "Molinetes: el servidor todavía no los leyó.";
+        var h = Date.parse(e.vuelta || ""), hace = h ? Math.round((Date.now() - h) / 60000) : null;
+        if (hace != null && hace > 5) return "Molinetes: el servidor no lee desde hace " + hace + " minutos.";
+        if (e.error) return "Molinetes: " + e.error;
+        return "Molinetes: el servidor los lee cada minuto (última lectura hace " + (hace || 0) + " min).";
+    }
     function tarjetaPantalla(p) {
         var t = Date.now(), linea = L.enLinea(ms(p.visto), t), urg = p.ahora && Number(p.ahora.hasta) > t, ref = col("tv_pantalla").doc(p.codigo);
         var hacer = function (cambio, ok) { return ref.update(Object.assign({ actualizado: ahora(), actualizado_por: M.uid }, cambio)).then(function () { if (ok) msg(ok, "ok"); }, function (e) { msg(errTxt(e), "bad"); }); };
@@ -103,6 +112,7 @@
             el("p", { class: "tv-pasa", text: urg ? "Pasando el aviso: " + (p.ahora.item.titulo || L.TIPOS[p.ahora.item.tipo]) : p.pausada ? "En pausa: muestra solo el logo." : lista ? "Pasa «" + lista.nombre + "»: " + (lista.items || []).length + " contenidos." : "Sin lista asignada: muestra solo el logo." }),
             campo("Lista que pasa", sel),
             PY ? el("p", { class: "op-muted", text: "Molinetes: el ERP de Paraguay todavía no entrega los accesos; apenas los entregue, esta pantalla también muestra a quien pasa." }) : campo("Molinete que muestra (quien pasa aparece en la tele)", molSel),
+            PY ? null : el("p", { class: "op-muted", text: estadoMolinetes() }),
             el("div", { class: "op-acc" }, [
                 el("button", { type: "button", class: "op-btn", text: "Copiar enlace", onclick: function () { copiar(enlace(p.codigo), "Enlace de " + p.nombre + " copiado."); } }),
                 el("a", { class: "op-btn", href: enlace(p.codigo), target: "_blank", rel: "noopener", text: "Ver cómo se ve" }),

@@ -16,3 +16,7 @@ test("diasRestantes toma el paquete que más dura", () => {
 test("filasDe acepta lista o {filas}", () => {
     assert.deepStrictEqual(filasDe([1]), [1]); assert.deepStrictEqual(filasDe({ filas: [2] }), [2]); assert.deepStrictEqual(filasDe(null), []);
 });
+test("esPersonal: acceso concedido sin paquete vigente", () => {
+    const { esPersonal } = require("../functions/molinetes-vivo")._internos;
+    assert.strictEqual(esPersonal(null), true); assert.strictEqual(esPersonal(40), false); assert.strictEqual(esPersonal(0), false);
+});
