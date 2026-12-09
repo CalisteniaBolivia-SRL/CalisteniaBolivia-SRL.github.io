@@ -389,3 +389,4 @@ Falta:
 - Hecho (09/12): el lector de molinetes pregunta cada 0,3 s (antes 2 s). Función publicada.
 - Hecho (09/12): Entrenadores se divide por sucursal con la hoja «Mancomunado» (o su resumen «Hoja 1») del archivo del mes. Falta que el índice de Entrenadores esté compartido como Lector.
 - Hecho (09/12): las listas de sucursales (Calificación de entrenadores y demás) ahora traen las sedes reales del ERP (sin tiendas ni sedes dadas de baja), con el nombre bien escrito. Antes salían solo las dos de la configuración.
+- Hecho (09/12): Mantenimiento «Guardar y enviar»: avisa si la conexión está lenta (6 s y 25 s) y pide no recargar; ya no espera la recarga de datos para confirmar. Bolivia y Paraguay igual (mismo módulo). Si el error persiste en una sucursal, revisar su señal y que el usuario tenga permiso de Mantenimiento/Supervisión en /centro_mando.
