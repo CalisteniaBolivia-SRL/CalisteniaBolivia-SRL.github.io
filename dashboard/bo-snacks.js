@@ -77,17 +77,26 @@
 
     /* ---------- tarjetas «Ingresos del mes» / «Ingresos de hoy» ---------- */
     function plata(n) { return "Bs " + Math.round(n).toLocaleString("es-BO"); }
-    var paquetes = { mes: null, hoy: null, leido: 0, clave: "" };
+    var paquetes = { mes: null, hoy: null, leido: 0, clave: "", mesLeido: 0, ocupado: false };
     /* Período del tablero (selector de año/mes); en vivo: hoy y el mes en curso. */
     function rango() { var p = window.dash && dash.params ? dash.params() : {}; var h = p.hoy || hoy(); return { hoy: h, ini: p.ini_mes || h.slice(0, 8) + "01" }; }
     function leerPaquetes() {
         var r = rango(), clave = r.ini + r.hoy;
-        if (!window.CM || !CM.llamar || (clave === paquetes.clave && Date.now() - paquetes.leido < CADA_MS)) return Promise.resolve();
-        var h = r.hoy, ini = r.ini; paquetes.clave = clave;
+        if (!window.CM || !CM.llamar || paquetes.ocupado || (clave === paquetes.clave && Date.now() - paquetes.leido < CADA_MS)) return Promise.resolve();
+        var h = r.hoy, ini = r.ini, otro = clave !== paquetes.clave; paquetes.clave = clave; paquetes.ocupado = true;
         var llamar = window.dash && dash.llamar ? dash.llamar : function (t, x) { return CM.llamar(t, x); };
         var tot = function (r) { if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { return null; } } r = r && r.result && !r.totales ? r.result : r; return r && r.totales ? Number(r.totales.total) || 0 : null; };
-        return Promise.all([llamar("reporte_ventas", { desde: ini, hasta: h, agrupar_por: "dia" }).then(tot, function () { return null; }), llamar("reporte_ventas", { desde: h, hasta: h, agrupar_por: "dia" }).then(tot, function () { return null; })])
-            .then(function (a) { paquetes.mes = a[0]; paquetes.hoy = a[1]; paquetes.leido = Date.now(); });
+        /* Para no cargar al sistema de Calistenia: cada vuelta se pide solo el día (un reporte liviano). El mes se
+           vuelve a pedir si entró una venta (cambió el total de hoy), si cambió el período o si pasó un minuto.
+           Mientras un pedido no vuelve, no sale otro. */
+        var fin = function () { paquetes.leido = Date.now(); paquetes.ocupado = false; };
+        return llamar("reporte_ventas", { desde: h, hasta: h, agrupar_por: "dia" }).then(tot, function () { return null; }).then(function (th) {
+            var pedirMes = otro || paquetes.mes == null || (th != null && th !== paquetes.hoy) || Date.now() - paquetes.mesLeido > 60000;
+            if (th != null || otro) paquetes.hoy = th;
+            if (!pedirMes) return;
+            if (ini === h) { paquetes.mes = th; paquetes.mesLeido = Date.now(); return; }
+            return llamar("reporte_ventas", { desde: ini, hasta: h, agrupar_por: "dia" }).then(tot, function () { return null; }).then(function (tm) { if (tm != null || otro) paquetes.mes = tm; paquetes.mesLeido = Date.now(); });
+        }).then(fin, fin);
     }
     function linea(card, t, paq) {
         var p = card.querySelector(".bo-snack"), sn = t.snacks + t.alquileres;
@@ -113,16 +122,21 @@
                 return Object.assign({}, f, { paquetes: paq, snacks: sn || 0, total: paq + (sn || 0) });
             });
         } });
-        var refrescar = function () { try { dash.refresh("ventas_12m"); } catch (e) {} };
+        /* El gráfico del año solo se vuelve a pedir si cambiaron los totales de snacks (antes se pedía el año entero
+           cada 8 segundos). Los totales por mes se miran una vez por minuto: es un gráfico mensual. */
+        var firmaTot = null;
+        var refrescar = function () { var f = JSON.stringify(totalesMes); if (f === firmaTot) return; firmaTot = f; try { dash.refresh("ventas_12m"); } catch (e) {} };
         leerTotalesMes().then(refrescar);
-        setInterval(function () { if (!document.hidden) leerTotalesMes().then(refrescar); }, CADA_MS);
+        setInterval(function () { if (!document.hidden) leerTotalesMes().then(refrescar); }, 60000);
     }
     /* Solo se vuelve a dibujar si llegaron ventas nuevas (o cambiaron los paquetes de la línea de abajo). */
     function firma() { return Object.keys(docs).map(function (m) { return m + ":" + docs[m].act; }).join("|") + "|" + paquetes.mes + "|" + paquetes.hoy; }
+    var enVuelta = false;
     function vuelta() {
-        if (document.hidden) return;
-        var antes = firma();
-        pedirSync().then(function () { return Promise.all([cargarMeses([hoy().slice(0, 7)], true), leerPaquetes()]); }).then(function () { if (firma() !== antes) avisar(); });
+        if (document.hidden || enVuelta) return;   // si la vuelta anterior no terminó (servidor lento), no se encima otra
+        enVuelta = true;
+        var antes = firma(), fin = function () { enVuelta = false; };
+        pedirSync().then(function () { return Promise.all([cargarMeses([hoy().slice(0, 7)], true), leerPaquetes()]); }).then(function () { if (firma() !== antes) avisar(); }).then(fin, fin);
     }
     function enTablero() {
         var hayKpi = !!document.querySelector(".cb-kpi");
