@@ -167,10 +167,13 @@
         if (viejo && viejo.getAttribute("data-m") === d.marca) { var nuevo = recuadro(d); viejo.innerHTML = ""; while (nuevo.firstChild) viejo.appendChild(nuevo.firstChild); return; }
         if (viejo) viejo.remove();
         clearTimeout(A.reloj);
-        var capa = recuadro(d); capa.setAttribute("data-m", d.marca); tv.appendChild(capa);
+        A.reloj = setTimeout(function () { var c = tv.querySelector(".tv-pasa"); if (c) { c.classList.remove("is-on"); setTimeout(function () { c.remove(); }, 500); } }, 9000);   // primero el reloj: pase lo que pase, el recuadro se va
+        var capa = recuadro(d); capa.setAttribute("data-m", d.marca); capa.setAttribute("data-t", String(Date.now())); tv.appendChild(capa);
         requestAnimationFrame(function () { capa.classList.add("is-on"); });
-        A.reloj = setTimeout(function () { capa.classList.remove("is-on"); setTimeout(function () { capa.remove(); }, 500); }, 9000);
+        setTimeout(function () { capa.classList.add("is-on"); }, 60);   // si la tele no dispara animaciones, igual se ve
     }
+    /* Barrido de seguridad: ningún recuadro de molinete vive más de 12 s, aunque la tele pierda un temporizador. */
+    setInterval(function () { var t = Date.now(); Array.prototype.forEach.call(document.querySelectorAll(".tv-pasa"), function (c) { var n = Number(c.getAttribute("data-t") || 0); if (!n || t - n > 12000) c.remove(); }); }, 1000);
     /* Escucha el último acceso de la sucursal enlazada. Solo se muestra un paso reciente (no el de hace rato al prender). */
     function escucharAcceso(suc) {
         if (suc === A.suc) return;
