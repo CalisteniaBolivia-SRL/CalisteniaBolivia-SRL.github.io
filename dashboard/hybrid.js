@@ -16,11 +16,38 @@
     function errTxt(e) { return e && e.code === "permission-denied" ? "Todavía no está habilitado para guardar (falta publicar las reglas del sistema). Podés usarlo igual: los números se pierden al cerrar." : (e && e.message) || String(e); }
     var usd = H.usd;
     function pct(n) { return String(Math.round(n * 10) / 10).replace(".", ",") + " %"; }
+    function nombreMes(m) { return ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"][+m.slice(5, 7) - 1] + " " + m.slice(0, 4); }
     function kpi(t, v, s, tono) { return el("div", { class: "op-kpi" + (tono ? " is-" + tono : "") }, [el("span", { text: t }), el("b", { text: v }), s ? el("small", { text: s }) : null]); }
     function parte(n, titulo, sub) { return el("div", { class: "fr-parte" }, [el("span", { text: String(n) }), el("div", {}, [el("h2", { text: titulo }), el("p", { class: "op-muted", text: sub })])]); }
     function doc() { return firebase.firestore().collection("hy_modelo").doc("franquicia"); }
 
-    var M = { modelo: H.modelo(), nombre: "" }, guardarT = null, puedeGuardar = true;
+    var M = { modelo: H.modelo(), nombre: "", guardado: false, real: { estado: "cargando", datos: null, tc: null, tcOrigen: "", desde: "", hasta: "", aviso: "" } }, guardarT = null, puedeGuardar = true;
+    function local(n) { return "Bs " + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+    function hoy() { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/La_Paz", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()).slice(0, 10); }
+    function mesAnt(m) { var y = +m.slice(0, 4), mm = +m.slice(5, 7) - 1; if (mm < 1) { mm = 12; y--; } return y + "-" + String(mm).padStart(2, "0"); }
+    function finMes(m) { return new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).toISOString().slice(0, 10); }
+    function resp(r) { if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } } r = r || {}; return r.result && !r.filas ? r.result : r; }
+    /* Números reales: lo cobrado por sede en los últimos 3 meses cerrados (ERP de Calistenia Bolivia, porque Hybrid todavía
+       no tiene ventas cargadas en el suyo) y el tipo de cambio del día que guarda el centro de mando. */
+    function cargarReales() {
+        var X = M.real, h = hoy(), fin = mesAnt(h.slice(0, 7)), ini = mesAnt(mesAnt(fin)), fs = firebase.firestore();
+        X.desde = ini; X.hasta = fin;
+        var cambio = { modo: "ref", tc: {} }, meses = [h.slice(0, 7), fin];
+        var tc = Promise.all([fs.collection("hold_cfg").doc("general").get().then(function (d) { var x = d.exists ? d.data() : {}; if (x.cambio) Object.assign(cambio, x.cambio); if (x.modo) cambio.modo = x.modo; }, function () {}),
+            Promise.all(meses.map(function (m) { return fs.collection("hold_tc").doc(m).get().then(function (d) { return d.exists ? Object.assign({ mes: m }, d.data()) : null; }, function () { return null; }); }))
+                .then(function (ds) { if (HOLD.unirTc) cambio.tc = HOLD.unirTc(ds); })]).then(function () {
+            var t = HOLD.tasaDia ? HOLD.tasaDia("BOB", h, cambio) : null;
+            if (t && t.v > 0) { X.tc = t.v; X.tcOrigen = t.origen === "banco" ? "Banco Central, " + String(t.fecha).slice(8, 10) + "/" + String(t.fecha).slice(5, 7) : "cargado por Dirección"; }
+        }, function () {});
+        var ventas = (window.CM && CM.llamar ? CM.llamar("reporte_ventas", { desde: ini + "-01", hasta: finMes(fin), agrupar_por: "sucursal" }).then(resp) : Promise.reject())
+            .then(function (r) { return r.filas || []; }, function () { X.aviso = "No se pudieron leer las ventas por sede del ERP. Volvé a entrar al centro de mando y abrí de nuevo."; return null; });
+        return Promise.all([tc, ventas]).then(function (a) {
+            X.filas = a[1]; X.estado = a[1] ? "listo" : "error";
+            if (!M.modelo.tc && X.tc) M.modelo.tc = Math.round(X.tc * 100) / 100;
+            X.datos = a[1] ? H.reales(a[1], 3, M.modelo.tc) : null;
+            if (X.datos && X.datos.promedio && !M.guardado) M.modelo.ingresos = X.datos.promedio;   // sin nada guardado, arranca con el promedio real
+        });
+    }
     function guardar() {
         clearTimeout(guardarT); if (!puedeGuardar) return;
         guardarT = setTimeout(function () {
@@ -77,14 +104,27 @@
 
     function pintar() {
         var v = $("hy-vista"), m = M.modelo, ref = H.REFERENCIA; v.textContent = "";
-        v.appendChild(el("section", { class: "op-card is-rojo" }, [el("h2", { text: "La idea: el mejor negocio del gimnasio es no operar el gimnasio" }),
-            el("p", { text: "El franquiciado dirige la sede. La central cobra la cuota de entrada, las regalías y el fondo de marketing, y además le vende los equipos, que se renuevan cada tantos años. Acá se arma ese modelo para Hybrid." }),
-            el("div", { class: "op-kpis" }, [kpi("Planet Fitness " + ref.anio + " · equipos", "USD " + String(ref.equipos).replace(".", ",") + " M", "vendidos a sus franquiciados · margen " + pct(ref.equiposEbitda / ref.equipos * 100)),
-                kpi("Planet Fitness " + ref.anio + " · franquicia", "USD " + String(ref.franquicia).replace(".", ",") + " M", "regalías, cuotas y fondo · margen " + pct(ref.franquiciaEbitda / ref.franquicia * 100)),
-                kpi("Planet Fitness " + ref.anio + " · gimnasios propios", "USD " + String(ref.propios).replace(".", ",") + " M", "operarlos deja menos · margen " + pct(ref.propiosEbitda / ref.propios * 100))]),
-            el("p", { class: "op-muted", text: "Fuente: resultados anuales " + ref.anio + " de Planet Fitness (" + ref.clubes.toLocaleString("es") + " clubes). Los márgenes son antes de intereses, impuestos y depreciación, no ganancia neta. Sirve de referencia de formato: los números de Hybrid son los de abajo." })]));
+        v.appendChild(el("section", { class: "op-card is-rojo" }, [el("h2", { text: "La idea: ganar como central, sin operar el gimnasio" }),
+            el("p", { text: "El franquiciado dirige la sede. La central cobra la cuota de entrada, las regalías y el fondo de marketing, y además le vende los equipos, que se renuevan cada tantos años." })]));
+        var X = M.real, D = X.datos, caja = el("section", { class: "op-card" }, [el("h2", { text: "Tus números reales" })]);
+        if (X.estado === "cargando") caja.appendChild(el("p", { class: "op-muted", text: "Leyendo las ventas por sede del ERP…" }));
+        else if (!D || !D.n) caja.appendChild(el("p", { class: "op-msg is-warn", text: X.aviso || "El ERP no devolvió ventas por sede. Cargá los ingresos a mano en la parte 2." }));
+        else {
+            var tcI = el("input", { type: "number", min: "0", step: "0.01", inputmode: "decimal" }); tcI.value = m.tc || "";
+            tcI.onchange = function () { var t = Number(tcI.value); m.tc = t > 0 ? t : 0; X.datos = H.reales(X.filas, 3, m.tc); guardar(); pintar(); };
+            caja.appendChild(el("p", { class: "op-muted", text: "Lo cobrado por sede en el ERP de Calistenia Bolivia, promedio mensual de " + nombreMes(X.desde) + " a " + nombreMes(X.hasta) + ". Hybrid todavía no tiene ventas ni compras cargadas en su ERP: por eso se usa lo que hoy vende una sede nuestra." }));
+            caja.appendChild(el("div", { class: "op-kpis" }, [kpi("Sede promedio por mes", D.promedio != null ? usd(D.promedio) : local(D.promedioLocal), local(D.promedioLocal) + " · " + D.n + " sedes"),
+                kpi("La que más vende", D.mejor.usd != null ? usd(D.mejor.usd) : local(D.mejor.local), D.mejor.nombre + " · " + local(D.mejor.local)),
+                kpi("La que menos vende", D.peor.usd != null ? usd(D.peor.usd) : local(D.peor.local), D.peor.nombre + " · " + local(D.peor.local)),
+                kpi("Todas las sedes por mes", D.totalUsd != null ? usd(D.totalUsd) : local(D.totalLocal), local(D.totalLocal))]));
+            caja.appendChild(el("div", { class: "op-grid" }, [el("label", { class: "op-campo" }, ["Tipo de cambio (Bs por USD)", tcI, el("small", { class: "op-muted", text: X.tc ? "El del centro de mando hoy: " + String(Math.round(X.tc * 100) / 100).replace(".", ",") + " (" + X.tcOrigen + ")." : "Escribilo para pasar los bolivianos a dólares." })])]));
+            var usar = function (v, t) { return el("button", { type: "button", class: "op-btn", text: t, onclick: function () { m.ingresos = v; guardar(); pintar(); msg("Listo: la sede del modelo ahora vende " + usd(v) + " por mes.", "ok"); } }); };
+            if (D.promedio != null) caja.appendChild(el("div", { class: "op-acc" }, [usar(D.promedio, "Usar la sede promedio"), usar(D.mejor.usd, "Usar la que más vende"), usar(D.peor.usd, "Usar la que menos vende")]));
+            caja.appendChild(el("p", { class: "op-muted", text: (Math.round(m.ingresos) === D.promedio ? "El modelo de abajo ya está calculado con la sede promedio real. " : "") + "Lo que sigue sin dato real: el paquete de equipos (no hay compras de equipos en el ERP) y la cuota, regalías y fondo de Hybrid, que todavía no se definieron." }));
+        }
+        v.appendChild(caja);
 
-        v.appendChild(parte(1, "El paquete de equipos de una sede", "Lo que el franquiciado nos tiene que comprar para abrir. «Costo» es lo que nos cuesta a nosotros; «precio» es lo que le cobramos. La lista y los valores cargados son un ejemplo estimado: reemplazalos por la cotización real."));
+        v.appendChild(parte(1, "El paquete de equipos de una sede", "Lo que el franquiciado nos tiene que comprar para abrir. «Costo» es lo que nos cuesta a nosotros; «precio» es lo que le cobramos. En el ERP no hay compras de equipos cargadas: esta lista es un ejemplo estimado hasta que cargues la cotización real."));
         R.cuerpo = el("tbody", {}, m.equipos.map(filaEquipo));
         R.paqKpis = el("div", { class: "op-kpis" });
         v.appendChild(el("section", { class: "op-card" }, [R.paqKpis, el("div", { class: "op-scroll" }, [el("table", { class: "fr-tabla hy-eq" }, [el("thead", {}, [el("tr", {}, ["Equipo", "Cantidad", "Costo c/u", "Precio c/u", "Paga el franquiciado", "Nos queda", ""].map(function (t) { return el("th", { text: t }); }))]), R.cuerpo])]),
@@ -93,8 +133,8 @@
 
         v.appendChild(parte(2, "Lo que nos deja una sede franquiciada", "Cuota, regalías y equipos de una sola sede en 10 años. No se cuentan los costos de la central."));
         R.sede = el("div", { class: "op-kpis" });
-        v.appendChild(el("section", { class: "op-card" }, [el("div", { class: "op-grid" }, [campo("Ingresos de una sede por mes (USD)", "ingresos", "500"), campo("Cuota de entrada (USD)", "cuota", "500"), campo("Regalías (% de los ingresos)", "regalia", "0.5"),
-            campo("Fondo de marketing (%)", "marketing", "0.5"), campo("Recambio de equipos: cada cuántos años", "recambio_anios", "1", "Planet Fitness: entre 5 y 9 años"), campo("En cada recambio renueva (% del paquete)", "recambio_pct", "5"),
+        v.appendChild(el("section", { class: "op-card" }, [el("div", { class: "op-grid" }, [campo("Ingresos de una sede por mes (USD)", "ingresos", "100", "Arranca con el promedio real de tus sedes"), campo("Cuota de entrada (USD)", "cuota", "500"), campo("Regalías (% de los ingresos)", "regalia", "0.5"),
+            campo("Fondo de marketing (%)", "marketing", "0.5"), campo("Recambio de equipos: cada cuántos años", "recambio_anios", "1"), campo("En cada recambio renueva (% del paquete)", "recambio_pct", "5"),
             campo("Los ingresos de la sede suben por año (%)", "crec", "0.5")]), R.sede]));
 
         v.appendChild(parte(3, "Proyección de la central: los próximos 10 años", "Cuántas franquicias se abren por año y lo que eso le deja a la central. Las sedes nuevas trabajan medio año el año que abren y compran el paquete al abrir."));
@@ -115,7 +155,7 @@
         if (!u) { msg("Tu sesión del centro de mando venció: volvé a entrar.", "bad"); return; }
         if (!window.HOLD || !HOLD.esDueno(u.uid)) { location.replace("./?sin=holding"); return; }
         msg("Cargando…");
-        return doc().get().then(function (d) { M.modelo = H.modelo(d.exists ? d.data() : null); msg(""); },
-            function (e) { if (e && e.code === "permission-denied") puedeGuardar = false; msg(errTxt(e), "warn"); }).then(pintar);
+        return doc().get().then(function (d) { M.guardado = d.exists; M.modelo = H.modelo(d.exists ? d.data() : null); msg(""); },
+            function (e) { if (e && e.code === "permission-denied") puedeGuardar = false; msg(errTxt(e), "warn"); }).then(pintar).then(cargarReales).then(pintar, pintar);
     });
 })();

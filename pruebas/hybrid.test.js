@@ -40,8 +40,11 @@ test("proyección: aperturas, medio año de regalías y recambio al cumplirse el
     assert.equal(p.total.resultado, a.reduce((s, x) => s + x.resultado, 0));
 });
 
-test("referencia pública: márgenes del lado franquicia y del lado equipos", () => {
-    const r = H.REFERENCIA;
-    assert.equal(Math.round(r.franquiciaEbitda / r.franquicia * 100), 72);
-    assert.equal(Math.round(r.equiposEbitda / r.equipos * 100), 30);
+test("ingresos reales por sede: promedio mensual, sin oficinas, en dólares al cambio", () => {
+    const r = H.reales([{ grupo: "Sede Uno", total: 30000 }, { grupo: "Sede Dos ", total: 60000 }, { grupo: "OFICINA CENTRAL", total: 900 }, { grupo: "Sede Vacía", total: 0 }], 3, 10);
+    assert.equal(r.n, 2);
+    assert.equal(r.promedioLocal, 15000); assert.equal(r.promedio, 1500);
+    assert.equal(r.mejor.nombre, "Sede Dos"); assert.equal(r.mejor.usd, 2000); assert.equal(r.peor.usd, 1000);
+    assert.equal(H.reales([], 3, 10).promedio, null);
+    assert.equal(H.reales([{ grupo: "Sede Uno", total: 30000 }], 3, 0).promedio, null);   // sin tipo de cambio no inventa dólares
 });

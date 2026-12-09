@@ -1,6 +1,6 @@
 /* =====================================================================================================
    Hybrid · modelo de franquicia con venta de equipos · lógica (sin pantalla; se prueba en pruebas/hybrid.test.js).
-   La idea (formato Planet Fitness): la central no opera gimnasios. Cobra cuota de entrada, regalías y fondo de
+   La idea: la central no opera gimnasios. Cobra cuota de entrada, regalías y fondo de
    marketing, y además le vende al franquiciado el paquete de equipos de la sede, que se renueva cada tantos años.
    Todo en dólares (USD). Los números los escribe Dirección y quedan guardados (hy_modelo/franquicia).
    ===================================================================================================== */
@@ -27,13 +27,24 @@
     ];
     var DEFECTO = { ingresos: 20000, cuota: 25000, regalia: 10, marketing: 2, recambio_anios: 7, recambio_pct: 100,
         sedes_hoy: 0, a1: 1, a2: 2, a3: 3, a4: 4, a5: 5, a6: 5, crec: 3, costo_central: 60000, costo_sede: 300 };
-    /* Referencia pública: resultados de Planet Fitness del año 2025 (comunicado de resultados del 24/02/2026), en millones de USD. */
-    var REFERENCIA = { anio: 2025, equipos: 310.1, equiposEbitda: 94.5, franquicia: 468.0, franquiciaEbitda: 336.6, propios: 546.1, propiosEbitda: 206.3, clubes: 2896 };
+    /* Ingresos reales por sede, a partir de lo cobrado en el ERP en «meses» meses cerrados (filas: { grupo, total } en
+       moneda local). Deja afuera oficinas y sedes sin ventas. tc = moneda local por dólar. Nada de esto queda en el código. */
+    function reales(filas, meses, tc) {
+        meses = Math.max(1, num(meses, 3)); tc = num(tc) > 0 ? num(tc) : 0;
+        var sedes = (filas || []).filter(function (f) { return f && f.grupo && !/oficina/i.test(f.grupo) && num(f.total) > 0; })
+            .map(function (f) { var loc = num(f.total) / meses; return { nombre: String(f.grupo).trim(), local: Math.round(loc), usd: tc ? Math.round(loc / tc) : null }; })
+            .sort(function (a, b) { return b.local - a.local; });
+        if (!sedes.length) return { sedes: [], n: 0, promedio: null, promedioLocal: null, mejor: null, peor: null, totalUsd: null };
+        var sumaLocal = sedes.reduce(function (t, x) { return t + x.local; }, 0);
+        return { sedes: sedes, n: sedes.length, promedioLocal: Math.round(sumaLocal / sedes.length), promedio: tc ? Math.round(sumaLocal / sedes.length / tc) : null,
+            mejor: sedes[0], peor: sedes[sedes.length - 1], totalLocal: sumaLocal, totalUsd: tc ? Math.round(sumaLocal / tc) : null };
+    }
 
     function modelo(d) {
         d = d || {}; var m = {};
         Object.keys(DEFECTO).forEach(function (k) { m[k] = Math.max(0, num(d[k], DEFECTO[k])); if (d[k] == null || d[k] === "") m[k] = DEFECTO[k]; });
         m.recambio_anios = Math.max(1, Math.round(m.recambio_anios));
+        m.tc = num(d.tc) > 0 ? num(d.tc) : 0;   // moneda local por dólar; 0 = todavía sin cargar
         m.equipos = (Array.isArray(d.equipos) ? d.equipos : EQUIPOS).filter(function (e) { return e && String(e.nombre || "").trim(); })
             .map(function (e) { return { nombre: String(e.nombre).trim().slice(0, 80), cantidad: Math.max(0, num(e.cantidad)), costo: Math.max(0, num(e.costo)), precio: Math.max(0, num(e.precio)) }; });
         return m;
@@ -86,6 +97,6 @@
     }
     function usd(n) { var v = Math.round(num(n)), s = String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); return (v < 0 ? "−" : "") + "USD " + s; }
 
-    var API = { EQUIPOS: EQUIPOS, DEFECTO: DEFECTO, REFERENCIA: REFERENCIA, modelo: modelo, paquete: paquete, porSede: porSede, proyeccion: proyeccion, usd: usd, r2: r2 };
+    var API = { EQUIPOS: EQUIPOS, DEFECTO: DEFECTO, reales: reales, modelo: modelo, paquete: paquete, porSede: porSede, proyeccion: proyeccion, usd: usd, r2: r2 };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.HYB = API;
 })(typeof window !== "undefined" ? window : this);
