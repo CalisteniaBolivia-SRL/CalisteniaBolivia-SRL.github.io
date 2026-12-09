@@ -3,9 +3,9 @@
    muestra el aviso en lugar de datos de otro país. Cuando se conecten, se agrega su página a LISTOS. */
 (function () {
     "use strict";
-    var pais = /[?&]pais=paraguay\b/.test(location.search) ? "paraguay" : "bolivia";
+    var pais = /[?&]pais=paraguay\b/.test(location.search) ? "paraguay" : /[?&]pais=hybrid\b/.test(location.search) ? "hybrid" : "bolivia";
     window.CM_PAIS = pais;
-    window.CM_MONEDA = pais === "paraguay" ? "Gs" : "Bs";
+    window.CM_MONEDA = pais === "paraguay" ? "Gs" : "Bs";   // Hybrid es de Bolivia: bolivianos
     /* Comisión de Atención al Cliente por venta confirmada, en la moneda de cada país. */
     window.CM_COMISION = pais === "paraguay" ? 10000 : 5;
     /* «← Volver»: si se llegó desde otro tablero del centro de mando, un botón para volver ahí (a la misma pestaña). */
@@ -26,14 +26,18 @@
         } catch (e) {}
     }
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ponerVolver); else ponerVolver();
-    if (pais !== "paraguay") return;
+    if (pais !== "paraguay" && pais !== "hybrid") return;
+    var HY = pais === "hybrid", NOM = HY ? "Hybrid" : "Paraguay";
     var LISTOS = ["memos.html", "records.html", "automatizaciones.html", "legal.html", "redes.html", "reemplazos.html", "manual.html", "modulos.html", "muro.html", "comercial.html", "asistente.html", "referidos.html", "embajadores.html", "jarvis.html", "mantenimiento.html", "calificaciones.html", "tareas.html", "denuncia.html", "denuncias.html", "reclutamiento.html", "pantallas.html", "pantalla.html", "sugerencias.html", "creativo.html", "referidos-ventas.html", "cobros-qr.html", "ruta.html", "snacks.html", "escuela.html", "ejecutiva.html", "carrera.html", "sedes.html", "franquicias.html", "puntos.html", "meta.html", "clases.html", "entrenador.html", "entrenando.html"];
+    /* Hybrid: solo las páginas que no leen datos de ningún país. El resto muestra el aviso hasta conectar el ERP de Hybrid. */
+    var LISTOS_HY = ["manual.html", "modulos.html", "roles.html"];
     var pag = location.pathname.split("/").pop() || "index.html";
     document.documentElement.classList.add("cm-py");
     function aplicar() {
-        document.querySelectorAll('[class*="eyebrow"]').forEach(function (e) { if (/Bolivia|Santa Cruz/.test(e.textContent)) e.textContent = e.textContent.replace(/Bolivia/g, "Paraguay").replace(/Santa Cruz/g, "Asunción"); });
-        if (!/Paraguay/.test(document.title)) document.title = document.title.replace(/ · Calistenia Company$/, " · Paraguay · Calistenia Company");
-        if (LISTOS.indexOf(pag) >= 0) return;
+        document.querySelectorAll('[class*="eyebrow"]').forEach(function (e) { if (/Bolivia|Santa Cruz/.test(e.textContent)) e.textContent = HY ? e.textContent.replace(/Calistenia Company · Bolivia/g, "Hybrid · Bolivia") : e.textContent.replace(/Bolivia/g, "Paraguay").replace(/Santa Cruz/g, "Asunción"); });
+        if (!new RegExp(NOM).test(document.title)) document.title = document.title.replace(/ · Calistenia Company$/, " · " + NOM + " · Calistenia Company");
+        if (!HY && LISTOS.indexOf(pag) >= 0) return;
+        if (HY && LISTOS_HY.indexOf(pag) >= 0) return;
         var css = document.createElement("style");
         css.textContent = "body.cm-py-pendiente > *:not(.cm-barra):not(.cm-py-aviso):not(script):not(style){display:none!important}" +
             ".cm-py-aviso{max-width:720px;margin:48px auto;padding:22px 24px;background:#16181B;border:1px solid #2B2E33;border-top:2px solid #E30613;color:#FFFFFF;font:15px/1.55 'Segoe UI',Roboto,Arial,sans-serif}" +
@@ -41,7 +45,7 @@
         document.head.appendChild(css);
         document.body.classList.add("cm-py-pendiente");
         var d = document.createElement("section"); d.className = "cm-py-aviso"; d.setAttribute("role", "status");
-        d.innerHTML = "<h1>Paraguay: falta conectar los datos</h1><p>Este módulo es el mismo que el de Bolivia y ya está listo para Paraguay, pero todavía no lee los datos del ERP de Calistenia Paraguay. Para no mezclar países, no muestra datos de Bolivia.</p><p>Se habilita apenas se conecten los datos de Paraguay. Mientras tanto, Dirección puede ocultarlo desde «Módulos».</p>";
+        d.innerHTML = HY ? "<h1>Hybrid: falta conectar los datos</h1><p>Este módulo es el mismo que el de Calistenia y ya está listo para Hybrid, pero todavía no lee los datos del ERP de Hybrid Bolivia. Para no mezclar empresas, no muestra datos de Calistenia.</p><p>Se habilita apenas se conecten los datos de Hybrid. Mientras tanto, Dirección puede ocultarlo desde «Módulos».</p>" : "<h1>Paraguay: falta conectar los datos</h1><p>Este módulo es el mismo que el de Bolivia y ya está listo para Paraguay, pero todavía no lee los datos del ERP de Calistenia Paraguay. Para no mezclar países, no muestra datos de Bolivia.</p><p>Se habilita apenas se conecten los datos de Paraguay. Mientras tanto, Dirección puede ocultarlo desde «Módulos».</p>";
         var barra = document.querySelector(".cm-barra");
         if (barra && barra.nextSibling) barra.parentNode.insertBefore(d, barra.nextSibling); else document.body.insertBefore(d, document.body.firstChild);
     }

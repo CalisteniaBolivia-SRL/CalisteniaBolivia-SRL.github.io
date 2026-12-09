@@ -7,8 +7,8 @@
    los datos de Paraguay; si no, en Paraguay muestra «falta conectar los datos»). */
 (function () {
     "use strict";
-    var PAISES = { bolivia: "Bolivia", paraguay: "Paraguay" };
-    function q(pais) { return pais === "paraguay" ? "pais=paraguay" : ""; }
+    var PAISES = { bolivia: "Bolivia", paraguay: "Paraguay", hybrid: "Hybrid" };
+    function q(pais) { return pais === "paraguay" ? "pais=paraguay" : pais === "hybrid" ? "pais=hybrid" : ""; }
     function url(base, pais, hash) { var p = q(pais); return base + (p ? (base.indexOf("?") >= 0 ? "&" : "?") + p : "") + (hash || ""); }
 
     var MODULOS = [
@@ -72,7 +72,8 @@
        no tiene sus datos conectados se ve igual, con el aviso «Falta conectar los datos de Paraguay» (pedido del director). */
     var POR_DEFECTO = {
         bolivia: function () { return true; },
-        paraguay: function () { return true; }
+        paraguay: function () { return true; },
+        hybrid: function () { return true; }
     };
     var K_CFG = "cm_modulos_cfg";
     function cfgLocal() { try { return JSON.parse(localStorage.getItem(K_CFG) || "null") || {}; } catch (e) { return {}; } }
@@ -136,6 +137,9 @@
         administracion: "Cajas, ingresos y comisiones", tareas: "Pendientes por prioridad", cobros_qr: "Los QR de cada sucursal", contabilidad: "Caja contra banco y fiscalización", legal: "Contratos, permisos y casos",
         rrhh: "Entrenadores y cajeros", carrera: "Quién sube, quién baja y por qué", mi_entrenamiento: "Tu clase de hoy y tus premios", mi_carrera: "Tu escalón y lo que podés ganar", denuncias: "Lo que denuncia el personal", reclutamiento: "Currículums y búsqueda de perfiles", memos: "Memos y el file de cada uno", sugerencias: "Lo que dicen los clientes" };
 
+    /* Hybrid todavía no tiene sus datos conectados en ningún módulo; Paraguay, solo los que no son datosPY. */
+    function sinDatos(pais, m) { return pais === "hybrid" || (pais === "paraguay" && !m.datosPY); }
+
     /* Arma en el portal la lista del muro y las tarjetas de tableros de ese país, según permisos y checklist. */
     function pintar(opc) {
         var pais = opc.pais, perms = opc.permisos || [], cfg = opc.cfg;
@@ -151,7 +155,7 @@
                 var li = el("li"), a = el("a", "cm-screen");
                 a.href = m.href(pais);
                 a.appendChild(el("span", "cm-num", String(i + 1)));   /* numeración seguida según lo visible */ a.appendChild(el("span", "cm-name", m.nombre)); a.appendChild(el("span", "cm-desc", m.que));
-                if (pais === "paraguay" && !m.datosPY) a.appendChild(el("span", "cm-prox", "Falta conectar los datos de Paraguay"));
+                if (sinDatos(pais, m)) a.appendChild(el("span", "cm-prox", "Falta conectar los datos de " + PAISES[pais]));
                 li.appendChild(a); opc.pantallas.appendChild(li);
             });
             if (opc.bloqueMuro) opc.bloqueMuro.hidden = !pant.length;
@@ -183,7 +187,7 @@
                     var a = el("a", "cm-card cm-card--corta"); a.href = m.href(pais); a.title = m.que || "";
                     a.appendChild(el("span", "cm-area", m.nombre));
                     a.appendChild(el("span", "cm-what", CORTO[m.id] || m.rol || ""));
-                    if (pais === "paraguay" && !m.datosPY) a.appendChild(el("span", "cm-prox", "Falta conectar los datos de Paraguay"));
+                    if (sinDatos(pais, m)) a.appendChild(el("span", "cm-prox", "Falta conectar los datos de " + PAISES[pais]));
                     grilla.appendChild(a);
                 });
                 g.appendChild(grilla);
