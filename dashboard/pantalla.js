@@ -143,11 +143,12 @@
         var capa = el("div", "tv-pasa"), card = el("div", "tv-pasa-card"), foto = el("div", "tv-pasa-foto"), datos = el("div", "tv-pasa-datos");
         var ini = el("b", "", ((d.nombre || "?").charAt(0) + (d.apellido || "").charAt(0)).toUpperCase());
         foto.appendChild(ini);
-        if (d.foto) { var im = new Image(); im.alt = ""; im.onload = function () { ini.remove(); foto.appendChild(im); }; im.src = d.foto; }
+        if (d.foto) { var im = new Image(); im.alt = ""; im.onload = function () { ini.remove(); foto.appendChild(im); }; im.src = d.foto; }   // viene dentro del dato: carga al instante
         datos.appendChild(el("small", "", d.personal ? "Equipo Calistenia" : d.sentido === "salida" ? "Hasta pronto" : "Bienvenido"));
         datos.appendChild(el("h1", "", d.nombre || d.cargo || "Equipo Calistenia")); if (d.apellido) datos.appendChild(el("h2", "", d.apellido));
         var n = d.dias, dias = el("div", "tv-pasa-dias" + (n != null && n <= 5 ? " is-poco" : ""));
-        if (d.personal || n == null) { dias.className = "tv-pasa-dias is-personal"; dias.appendChild(el("b", "", "Funcionario")); dias.appendChild(el("span", "", "de la empresa" + (d.cargo && d.nombre ? " · " + d.cargo : ""))); }
+        if (d.pendiente) { dias.appendChild(el("span", "", "· · ·")); }
+        else if (d.personal || n == null) { dias.className = "tv-pasa-dias is-personal"; dias.appendChild(el("b", "", "Funcionario")); dias.appendChild(el("span", "", "de la empresa" + (d.cargo && d.nombre ? " · " + d.cargo : ""))); }
         else if (n < 0) dias.appendChild(el("span", "", "Paquete vencido · acercate a recepción"));
         else { dias.appendChild(el("b", "", String(n))); dias.appendChild(el("span", "", n === 1 ? "día restante" : "días restantes")); }
         datos.appendChild(dias);
@@ -156,11 +157,14 @@
         return capa;
     }
     function mostrarAcceso(d) {
-        var tv = $("tv"), viejo = tv.querySelector(".tv-pasa"); if (viejo) viejo.remove();
+        var tv = $("tv"), viejo = tv.querySelector(".tv-pasa");
+        /* Mismo paso con datos completos: se completa el recuadro en el lugar, sin parpadear ni reiniciar el tiempo. */
+        if (viejo && viejo.getAttribute("data-m") === d.marca) { var nuevo = recuadro(d); viejo.innerHTML = ""; while (nuevo.firstChild) viejo.appendChild(nuevo.firstChild); return; }
+        if (viejo) viejo.remove();
         clearTimeout(A.reloj);
-        var capa = recuadro(d); tv.appendChild(capa);
-        requestAnimationFrame(function () { requestAnimationFrame(function () { capa.classList.add("is-on"); }); });
-        A.reloj = setTimeout(function () { capa.classList.remove("is-on"); setTimeout(function () { capa.remove(); }, 500); }, 8000);
+        var capa = recuadro(d); capa.setAttribute("data-m", d.marca); tv.appendChild(capa);
+        requestAnimationFrame(function () { capa.classList.add("is-on"); });
+        A.reloj = setTimeout(function () { capa.classList.remove("is-on"); setTimeout(function () { capa.remove(); }, 500); }, 9000);
     }
     /* Escucha el último acceso de la sucursal enlazada. Solo se muestra un paso reciente (no el de hace rato al prender). */
     function escucharAcceso(suc) {
@@ -169,7 +173,9 @@
         if (!suc || pais !== "bolivia") return;
         A.baja = db().collection("tv_acceso").doc(suc).onSnapshot(function (d) {
             if (!d.exists) return; var x = d.data();
-            if (x.marca === A.ultima) return; var primera = !A.ultima; A.ultima = x.marca;
+            var misma = x.marca === A.ultima && !!x.pendiente === A.pend; if (misma) return;
+            var primera = !A.ultima; A.ultima = x.marca; A.pend = !!x.pendiente;
+            if (d.metadata.hasPendingWrites || !x.recibido) return;   // la hora del servidor todavía no llegó
             if (Date.now() - ms(x.recibido) > 20000 || (primera && Date.now() - ms(x.recibido) > 8000)) return;
             mostrarAcceso(x);
         }, function () {});
