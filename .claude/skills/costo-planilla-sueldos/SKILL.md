@@ -24,6 +24,11 @@ planilla: ahí hay que escarbar y buscar el dato para sacar cuánto cuesta cada 
 2. **Sacar los hipervínculos de las filas de arriba** (están en celdas de las primeras 8 filas, en orden, con rótulos
    «Link de Detalle», «Link Oficina», «Link Atc», «Link Entrenadores», «Link Limpieza»). Ignorar el primero. En el código:
    `PUNTOS.areasDe(filas)` los empareja por orden.
+2b. **Atajo (lo primero que se prueba): la pestaña «Resumen» de cada enlace** (Oficina, Atc, Entrenadores). Tiene una fila por
+   mes (Importe bruto, Neto a pagar o Planilla total) y, en Atc y Entrenadores, **una columna por sucursal** a la derecha.
+   Es el costo mes por mes ya armado. En el código: `PUNTOS.resumenSueldos(grilla, sedes, hoy)` (el mes de hoy o el último
+   anterior con dato). Oficina no trae sucursales: queda como común. Limpieza puede traer su «Hoja 1» vacía.
+   Si el área no tiene «Resumen», se sigue con el Historial (paso 3).
 3. **Cada enlace abre un índice (pestaña «Historial», a veces escrita «Histrorial»)** con una fila por mes:
    `Mes · N° · ID archivo (Google Sheets) · Hoja planilla · Col. importe · Col. neto a pagar · Hoja pagos · Columnas de pago · Pagado manual`.
    Solo los meses con ID tienen archivo. En el código: `PUNTOS.indiceMeses(grilla)` y `PUNTOS.mesDelIndice(idx, hoy)`
