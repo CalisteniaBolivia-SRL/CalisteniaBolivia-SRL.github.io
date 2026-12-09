@@ -59,6 +59,12 @@ html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: h
 .tv-pasa-dias b { font-size: 11vh; line-height: 1; font-weight: 700; }
 .tv-pasa-dias span { font-size: 3vh; color: #C4C8CE; }
 .tv-pasa-dias.is-poco b { color: #E30613; }
+.tv-pasa-dias.is-aviso { flex-wrap: wrap; row-gap: 1vh; }
+.tv-pasa-dias.is-aviso span { text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+.tv-pasa-dias em { flex-basis: 100%; font-style: normal; font-weight: 700; font-size: 3vh; letter-spacing: .06em; color: #fff; background: #E30613; padding: 1vh 2vh; }
+.tv-pasa-dias.is-poco { border-top-color: #E30613; animation: tv-alerta 1.2s ease-in-out infinite; }
+.tv-pasa-dias.is-poco span { color: #FF4D58; }
+@keyframes tv-alerta { 50% { opacity: .55; } }
 .tv-pasa-dias.is-personal b { font-size: 8vh; letter-spacing: .12em; text-transform: uppercase; }
 .tv-pasa-iso { position: absolute; right: 3vh; top: 3vh; height: 7vh; width: auto; opacity: .9; background: none; }
 </style>
@@ -80,6 +86,6 @@ html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: h
   </form>
 </section>
 <script src="pantallas-logica.js?v=1"></script>
-<script src="pantalla.js?v=9"></script>
+<script src="pantalla.js?v=10"></script>
 </body>
 </html>

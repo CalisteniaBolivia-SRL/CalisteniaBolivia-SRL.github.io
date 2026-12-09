@@ -146,11 +146,16 @@
         if (d.foto) { var im = new Image(); im.alt = ""; im.onload = function () { ini.remove(); foto.appendChild(im); }; im.src = d.foto; }   // viene dentro del dato: carga al instante
         datos.appendChild(el("small", "", d.personal ? "Equipo Calistenia" : d.sentido === "salida" ? "Hasta pronto" : "Bienvenido"));
         datos.appendChild(el("h1", "", d.nombre || d.cargo || "Equipo Calistenia")); if (d.apellido) datos.appendChild(el("h2", "", d.apellido));
-        var n = d.dias, dias = el("div", "tv-pasa-dias" + (n != null && n <= 5 ? " is-poco" : ""));
+        var n = d.dias, dias = el("div", "tv-pasa-dias" + (n != null && n >= 0 && n <= 3 ? " is-poco" : ""));
         if (d.pendiente) { dias.appendChild(el("span", "", "· · ·")); }
         else if (d.personal || n == null) { dias.className = "tv-pasa-dias is-personal"; dias.appendChild(el("b", "", "Funcionario")); dias.appendChild(el("span", "", "de la empresa" + (d.cargo && d.nombre ? " · " + d.cargo : ""))); }
         else if (n < 0) dias.appendChild(el("span", "", "Paquete vencido · acercate a recepción"));
-        else { dias.appendChild(el("b", "", String(n))); dias.appendChild(el("span", "", n === 1 ? "día restante" : "días restantes")); }
+        else if (n === 0) { dias.className += " is-aviso"; dias.appendChild(el("span", "", "HOY VENCE TU MENSUALIDAD")); dias.appendChild(el("em", "", "RENOVALA HOY EN RECEPCIÓN")); }
+        else {
+            dias.className += " is-aviso";
+            dias.appendChild(el("span", "", n === 1 ? "FALTA" : "FALTAN")); dias.appendChild(el("b", "", String(n))); dias.appendChild(el("span", "", (n === 1 ? "DÍA" : "DÍAS") + " PARA QUE VENZA TU MENSUALIDAD"));
+            if (n <= 3) dias.appendChild(el("em", "", "RENOVALA YA EN RECEPCIÓN"));
+        }
         datos.appendChild(dias);
         card.appendChild(foto); card.appendChild(datos); capa.appendChild(card);
         var iso = new Image(); iso.className = "tv-pasa-iso"; iso.alt = ""; iso.src = "../images/capital-corp-simbolo.png"; iso.onerror = function () { iso.remove(); }; capa.appendChild(iso);
