@@ -1119,6 +1119,9 @@ service cloud.firestore {
       allow update: if (veTv() && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 60)
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visto', 'info']) && request.resource.data.visto == request.time && texto('info', 40));
     }
+    // Último acceso por molinete (lo escribe el servidor): la tele lo lee por su key de sucursal, sin listar.
+    match /tv_acceso/{key} { allow get: if true; allow list, write: if false; }
+    match /srv_molinetes/{d} { allow read: if veTv(); allow write: if false; }
     match /tv_lista/{id} {
       allow get: if true;
       allow list, delete: if veTv();

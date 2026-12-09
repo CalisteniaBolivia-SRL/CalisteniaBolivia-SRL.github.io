@@ -267,6 +267,9 @@ exports.manychatEnviar = require("./manychat-envio").manychatEnviar;
 const auto = require("./auto");
 exports.auto = auto.auto;
 exports.autoAgenda = auto.autoAgenda;
+
+/* Molinetes en vivo: la tele muestra a quien acaba de pasar (molinetes-vivo.js). */
+exports.molinetesVivo = require("./molinetes-vivo").molinetesVivo;
 exports.autoAlertas = auto.autoAlertas;
 exports.autoRecordatorio = auto.autoRecordatorio;
 

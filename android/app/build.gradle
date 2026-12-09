@@ -23,7 +23,7 @@ plugins {
 def twaManifest = [
     applicationId: 'com.capitalcorp.centrodemando',
     hostName: 'calisteniabolivia-srl.github.io', // The domain being opened in the TWA.
-    launchUrl: '/dashboard/', // The start path for the TWA. Must be relative to the domain.
+    launchUrl: '/dashboard/?app=2', // The start path for the TWA. Must be relative to the domain.
     name: 'Capitalcorp', // The application name.
     launcherName: 'Capitalcorp', // The name shown on the Android Launcher.
     themeColor: '#000000', // The color used for the status bar.
