@@ -3,6 +3,7 @@
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
 ## Hybrid: franquicia y venta de equipos (09/12/2026) · `dashboard/hybrid*.{html,js}`
+- **Portal de Hybrid con los mismos módulos que Calistenia (09/12):** tarjeta → «Módulos →» abre `portal-hy` (`?pais=hybrid`, moneda Bs), con todos los módulos de `modulos.js`. Solo Dirección General. Cada módulo muestra «Falta conectar los datos de Hybrid» (nunca datos de Calistenia) hasta que se conecte su ERP: falta `erpLogin`/`cmRenovar` con la tercera empresa (requiere publicar funciones: espera el login de Google), permisos de `/centro_mando` de Hybrid y datos reales (sucursales, paquetes, ventas). Al conectar un módulo, agregarlo a `LISTOS_HY` en `pais.js`.
 - Modelo de central de franquicias para Hybrid: la sede, el paquete de equipos, lo que deja una sede y el plan a 10 años. Solo Dirección General.
 - Pedido del director: **todo es variable y lo carga él**. Ningún número viene puesto (ni de Calistenia ni de ejemplo); moneda a elección (USD o Bs).
 - **Falta publicar la regla** `hy_modelo` (con el ingreso temporal de Google del director). Hasta entonces calcula todo pero no guarda.

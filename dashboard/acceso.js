@@ -57,7 +57,7 @@
         if (bo.indexOf("marketing") >= 0) out.push("marketing");
         return out;
     }
-    var PASOS = ["acceso", "cc-empresa", "cc-pais", "portal", "portal-py"];
+    var PASOS = ["acceso", "cc-empresa", "cc-pais", "portal", "portal-py", "portal-hy"];
     /* Botón «Atrás» del celular: cada paso (empresa → país → portal) queda en el historial del navegador. */
     var restaurando = false, primerPaso = true;
     function marcar(id, pais) {
@@ -76,12 +76,13 @@
         try {
             if (st.cmPaso === "cc-empresa") { guardarCtx({}); irEmpresa(); }
             else if (st.cmPaso === "cc-pais") { guardarCtx({ empresa: "calistenia" }); irPais(); }
+            else if (st.cmPaso === "portal-hy") irHybrid();
             else if (st.cmPaso === "portal" || st.cmPaso === "portal-py") irPortal(st.pais || (st.cmPaso === "portal-py" ? "paraguay" : "bolivia"));
         } finally { restaurando = false; }
     });
     function ver(id) {
         PASOS.forEach(function (p) { var n = document.getElementById(p); if (n) n.hidden = p !== id; });
-        document.body.classList.toggle("cc", id !== "portal" && id !== "portal-py");
+        document.body.classList.toggle("cc", id !== "portal" && id !== "portal-py" && id !== "portal-hy");
         nav.hidden = id === "acceso";
         if (id !== "portal") document.querySelectorAll('#nav-portal a[href="#muro"], #nav-portal a[href="#equipo"]').forEach(function (el) { el.hidden = true; });
         window.scrollTo(0, 0);
@@ -106,7 +107,7 @@
         var hb = document.getElementById("cc-holding");   // vista del grupo: solo Dirección General
         var esDir = !!(window.HOLD && sesionActual && HOLD.esDueno(sesionActual.key_usuario));
         if (hb) hb.style.display = esDir ? "" : "none";
-        ["cc-pavel", "cc-sp", "cc-hybrid-fr"].forEach(function (id) { var x = document.getElementById(id); if (x) x.style.display = esDir ? "" : "none"; });   // inmobiliarias: por ahora solo Dirección General
+        ["cc-pavel", "cc-sp", "cc-hybrid-fr", "cc-hybrid-mod"].forEach(function (id) { var x = document.getElementById(id); if (x) x.style.display = esDir ? "" : "none"; });   // inmobiliarias: por ahora solo Dirección General
         ver("cc-empresa"); marcar("cc-empresa");
     }
     function irPais() {
@@ -118,6 +119,17 @@
         nota.textContent = !py.length ? "Paraguay: tu usuario no tiene permisos en el ERP de Calistenia Paraguay (páginas /centro_mando o /accionistas)." : !bo.length ? "Bolivia: tu usuario no tiene permisos en /centro_mando del ERP de Calistenia Bolivia." : "";
         ver("cc-pais"); marcar("cc-pais");
     }
+    /* Hybrid: los mismos módulos que Calistenia, por ahora solo Dirección General (hasta conectar su ERP). */
+    function irHybrid() {
+        guardarCtx({ empresa: "hybrid" });
+        var r = document.getElementById("cc-ruta");
+        if (r) { r.textContent = ""; var b = document.createElement("button"); b.type = "button"; b.textContent = "Capital Corp"; b.onclick = function () { guardarCtx({}); irEmpresa(); }; r.appendChild(b); var s = document.createElement("span"); s.className = "cc-sep"; s.textContent = "›"; r.appendChild(s); var p = document.createElement("span"); p.textContent = "Hybrid"; r.appendChild(p); r.hidden = false; }
+        pintarModulos("hybrid");
+        document.querySelectorAll('a[href="#muro"], a[href="#equipo"]').forEach(function (el) { el.hidden = true; });
+        ver("portal-hy"); marcar("portal-hy", "hybrid");
+    }
+    var hyMod = document.getElementById("cc-hybrid-mod");
+    if (hyMod) hyMod.addEventListener("click", function (e) { e.preventDefault(); irHybrid(); });
     function irPortal(pais) {
         guardarCtx({ empresa: "calistenia", pais: pais });
         pintarRuta(pais);
@@ -135,6 +147,7 @@
         sesionActual = ses;
         hola.textContent = ses.nombre ? "Hola, " + ses.nombre : "";
         var c = leerCtx();
+        if (c.empresa === "hybrid" && permisosDe("hybrid").length) return irHybrid();
         if (c.empresa === "calistenia" && (c.pais === "bolivia" || c.pais === "paraguay")) {
             if (c.pais === "paraguay" ? permisosDe("paraguay").length : (ses.tableros || []).length) return irPortal(c.pais);
         }
@@ -148,6 +161,7 @@
        (/centro_mando y /accionistas) más, para Dirección de Bolivia, todo. */
     function permisosDe(pais) {
         var s = sesionActual || {}, bo = s.tableros || [];
+        if (pais === "hybrid") return window.HOLD && s.key_usuario && HOLD.esDueno(s.key_usuario) ? ["todo"] : [];   // por ahora solo Dirección General
         if (pais !== "paraguay") return bo;
         var py = (s.tableros_py || []).slice();
         if (bo.indexOf("direccion") >= 0) py.push("todo");
@@ -174,7 +188,7 @@
         if (!window.CM_MODULOS) return { pantallas: 0, tableros: 0 };
         var r = CM_MODULOS.pintar({ pais: pais, permisos: permisosDe(pais), cfg: cfg, modulos: modulosDe(pais),
             pantallas: document.getElementById("pantallas-" + pais), tableros: document.getElementById("tableros-" + pais),
-            bloqueMuro: document.getElementById(pais === "paraguay" ? "muro-py" : "muro"), bloqueTableros: document.getElementById(pais === "paraguay" ? "equipo-py" : "equipo"),
+            bloqueMuro: document.getElementById(pais === "paraguay" ? "muro-py" : pais === "hybrid" ? "muro-hy" : "muro"), bloqueTableros: document.getElementById(pais === "paraguay" ? "equipo-py" : pais === "hybrid" ? "equipo-hy" : "equipo"),
             cuentaMuro: document.getElementById("cuenta-" + pais) });
         if (pais === "paraguay") { var n = document.getElementById("py-sin"); if (n) n.hidden = r.pantallas + r.tableros > 0; var eq = document.getElementById("equipo-py"); if (eq) eq.hidden = false; }
         var dir = permisosDe("bolivia").indexOf("direccion") >= 0, nm = document.getElementById("nav-modulos"); if (nm) nm.hidden = !dir; var nr = document.getElementById("nav-roles"); if (nr) nr.hidden = !dir;
@@ -183,7 +197,7 @@
     /* Cuando llega el checklist actualizado de la base, se vuelve a pintar el portal que está a la vista. */
     if (window.CM_MODULOS) CM_MODULOS.cargarConfig().then(function (cfg) {
         if (!cfg || !sesionActual) return;
-        ["bolivia", "paraguay"].forEach(function (p) { var n = document.getElementById(p === "paraguay" ? "portal-py" : "portal"); if (n && !n.hidden) pintarModulos(p, cfg); });
+        ["bolivia", "paraguay", "hybrid"].forEach(function (p) { var n = document.getElementById(p === "paraguay" ? "portal-py" : p === "hybrid" ? "portal-hy" : "portal"); if (n && !n.hidden) pintarModulos(p, cfg); });
     });
     function mostrarPortal(nombre, usuario, permitidos) {
         var lista = permitidos || [];
