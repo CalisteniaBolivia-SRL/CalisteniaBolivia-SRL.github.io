@@ -150,7 +150,9 @@
         var R = window.RECORDS, caja = el("div", "rc-muro");
         var cab = el("div", "rc-cab"), izq = el("div", ""); izq.appendChild(el("small", "", "Calistenia Company")); var h1 = el("h1", "", "Muro de "); h1.appendChild(el("span", "", "récords")); izq.appendChild(h1);
         cab.appendChild(izq); cab.appendChild(el("div", "rc-sede", sede)); caja.appendChild(cab);
-        if (t.ejercicio) {
+        if (t.vacio) {
+            var cv = el("div", "rc-cuerpo"); cv.appendChild(el("p", "rc-vacio", "Todavía no hay récords en esta sucursal. Pedile a tu entrenador que cargue tu marca.")); caja.appendChild(cv);
+        } else if (t.ejercicio) {
             var tit = el("h2", "rc-tit", "Récord de " + t.ejercicio.nombre); tit.appendChild(el("small", "", "las mejores marcas de la sucursal")); caja.appendChild(tit);
             var cats = el("div", "rc-cats");
             [["Hombres", t.H], ["Mujeres", t.M]].forEach(function (c) {
@@ -179,11 +181,12 @@
         return caja;
     }
     function muroRecords(seg, poner, avanzar, fallo, luego) {
-        var R = window.RECORDS, sede = (E.pantalla && E.pantalla.sucursal) || "";
-        if (!R || !sede) { fallo(); return; }
+        var R = window.RECORDS, sede = (E.pantalla && E.pantalla.sucursal) || "Calistenia Company";
+        if (!R) { fallo(); return; }
         Promise.all([leerMarcas(), leerConstancia()]).then(function (a) {
             var tabs = slidesConstancia(a[1]).concat(R.tableros(a[0], sede, 5));
-            if (!tabs.length) { fallo(); return; }
+            /* Sin marcas ni constancia todavía: se muestra el muro vacío (nunca un error en la tele) */
+            if (!tabs.length) tabs = [{ vacio: true }];
             var i = 0, ini = E.i;
             (function paso() {
                 if (E.i !== ini) return;   // ya cambió el contenido
