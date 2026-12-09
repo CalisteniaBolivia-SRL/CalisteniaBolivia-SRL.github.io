@@ -116,7 +116,7 @@
         { id: "operaciones", nombre: "Operaciones y sedes" },
         { id: "talento", nombre: "Talento y desempeño" }
     ];
-    var AREA_DE = { ejecutiva: "pulso", ingresos: "pulso", sedes: "pulso", direccion: "pulso", puntos: "pulso", franquicias: "pulso", asistente: "pulso", reportes: "pulso", contabilidad: "pulso",
+    var AREA_DE = { ejecutiva: "pulso", ingresos: "pulso", sedes: "pulso", direccion: "pulso", puntos: "pulso", franquicias: "pulso", hybrid_franquicia: "pulso", asistente: "pulso", reportes: "pulso", contabilidad: "pulso",
         marketing: "comercial", meta: "comercial", redes: "comercial", creativo: "comercial", pantallas: "comercial", jefe_atc: "comercial", ref_ventas: "comercial", referidos: "comercial", embajadores: "comercial", escuela_ventas: "comercial", snacks: "comercial",
         atc: "retencion", sugerencias: "retencion", entrenando: "retencion", records: "retencion",
         automatizaciones: "operaciones", supervision: "operaciones", ruta: "operaciones", plan_clases: "operaciones", mantenimiento: "operaciones", administracion: "operaciones", tareas: "operaciones", cobros_qr: "operaciones", legal: "operaciones",
@@ -125,12 +125,12 @@
        Tareas, ATC y Referidos nuevos se escondían dentro de otro tablero; siguen también como pestaña ahí adentro.) */
     /* Dirección General, Ingresos en vivo y Tablero de sedes viven como pestañas de la Vista ejecutiva. */
     var DENTRO = { direccion: "ejecutiva", ingresos: "ejecutiva", sedes: "ejecutiva", puntos: "ejecutiva" };
-    var ORDEN = ["ejecutiva", "direccion", "ingresos", "sedes", "puntos", "franquicias", "contabilidad", "asistente", "reportes",
+    var ORDEN = ["hybrid_franquicia", "ejecutiva", "direccion", "ingresos", "sedes", "puntos", "franquicias", "contabilidad", "asistente", "reportes",
         "jefe_atc", "ref_ventas", "marketing", "meta", "redes", "creativo", "pantallas", "escuela_ventas", "snacks", "referidos", "embajadores",
         "atc", "entrenando", "records", "sugerencias",
         "automatizaciones", "supervision", "ruta", "plan_clases", "mantenimiento", "administracion", "tareas", "cobros_qr", "legal",
         "rrhh", "memos", "reclutamiento", "carrera", "mi_entrenamiento", "mi_carrera", "denuncias"];
-    var CORTO = { ejecutiva: "Áreas, ingresos, sedes y equilibrio", ingresos: "Lo que entra, en vivo", sedes: "Cada sede medida igual", franquicias: "Modelo, regalías e inversionistas", puntos: "Equilibrio, préstamos y deudas", asistente: "Preguntale lo que quieras, por voz", automatizaciones: "Alertas, cierre del día y renovaciones solas", direccion: "Semáforo de todas las áreas", reportes: "Control y auditoría",
+    var CORTO = { hybrid_franquicia: "La sede, los equipos y el plan a 10 años", ejecutiva: "Áreas, ingresos, sedes y equilibrio", ingresos: "Lo que entra, en vivo", sedes: "Cada sede medida igual", franquicias: "Modelo, regalías e inversionistas", puntos: "Equilibrio, préstamos y deudas", asistente: "Preguntale lo que quieras, por voz", automatizaciones: "Alertas, cierre del día y renovaciones solas", direccion: "Semáforo de todas las áreas", reportes: "Control y auditoría",
         atc: "Tu lista para llamar y vender", escuela_ventas: "Cómo vender cada plan y producto", jefe_atc: "Tu equipo, tus clientes, referidos y comisiones", ref_ventas: "Llamar y cobrar a los referidos", pantallas: "Las teles de las sucursales", snacks: "Qué se vende, stock y qué comprar", referidos: "Mis referidos: tu código y lo que ganás", embajadores: "Contenido semanal, premios y comisiones",
         marketing: "Ventas, paquetes y campañas", meta: "Qué hacer para llegar a la meta", redes: "Calendario, publicación y atención", creativo: "Piezas y videos con IA",
         supervision: "Sucursales, entrenadores y reemplazos", plan_clases: "Clases de la semana y trabajador del mes", ruta: "Visitas de la semana a cada sucursal", entrenando: "Nombre y foto de los que están en clase", mantenimiento: "Checklist de sucursales y fallas",
@@ -138,7 +138,12 @@
         rrhh: "Entrenadores y cajeros", carrera: "Quién sube, quién baja y por qué", mi_entrenamiento: "Tu clase de hoy y tus premios", mi_carrera: "Tu escalón y lo que podés ganar", denuncias: "Lo que denuncia el personal", reclutamiento: "Currículums y búsqueda de perfiles", memos: "Memos y el file de cada uno", sugerencias: "Lo que dicen los clientes" };
 
     /* Hybrid todavía no tiene sus datos conectados en ningún módulo; Paraguay, solo los que no son datosPY. */
-    function sinDatos(pais, m) { return pais === "hybrid" || (pais === "paraguay" && !m.datosPY); }
+    function sinDatos(pais, m) { if (m.propio) return false; return pais === "hybrid" || (pais === "paraguay" && !m.datosPY); }
+
+    /* Módulos que solo existen en Hybrid y guardan sus propios datos (no leen el ERP): no aparecen en Bolivia ni en Paraguay. */
+    var PROPIOS_HYBRID = [
+        { id: "hybrid_franquicia", propio: true, tipo: "tablero", nombre: "Franquicia y equipos", quien: { hybrid: "Dirección General" }, rol: "Central de franquicias y venta de equipos", que: "La sede, el paquete de equipos, lo que deja una sede y el plan a 10 años. Todo lo cargás vos.", permisos: ["direccion"], href: function () { return "hybrid.html"; } }
+    ];
 
     /* Arma en el portal la lista del muro y las tarjetas de tableros de ese país, según permisos y checklist. */
     function pintar(opc) {
@@ -148,7 +153,7 @@
         /* «tambien»: módulo nuevo que acompaña a otros: lo ve el rol que ya ve cualquiera de ellos (sin reconfigurar roles). */
         var deRol = function (m) { return !porRol || m.todos || porRol.indexOf(m.id) >= 0 || (m.alias && porRol.indexOf(m.alias) >= 0) || (m.tambien || []).some(function (t) { return porRol.indexOf(t) >= 0; }); };
         var pant = MODULOS.filter(function (m) { return m.tipo === "pantalla" && tieneAlguno(m, perms) && visible(m, pais, cfg) && deRol(m); });
-        var tabs = MODULOS.filter(function (m) { return m.tipo === "tablero" && tieneAlguno(m, perms) && visible(m, pais, cfg) && deRol(m); });
+        var tabs = MODULOS.concat(pais === "hybrid" ? PROPIOS_HYBRID : []).filter(function (m) { return m.tipo === "tablero" && tieneAlguno(m, perms) && visible(m, pais, cfg) && deRol(m); });
         if (opc.pantallas) {
             opc.pantallas.textContent = "";
             pant.forEach(function (m, i) {
