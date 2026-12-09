@@ -306,3 +306,28 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 - Hecho (09/12): velocidad. Con un tablero abierto se pedían al sistema de Calistenia tres reportes de ventas cada 8 segundos (uno del año entero), aunque el anterior no hubiera vuelto. Ahora: cada 8 s solo el día; el mes, si entró una venta o pasó un minuto; el año, solo si cambiaron los snacks. Como mucho 6 consultas a la vez, las repetidas salen una sola vez y las listas que no cambian (clientes activos, ocupación, frecuencia, períodos cerrados) se guardan unos minutos. Logo del portal: de 460 KB a 9 KB.
 - Falta: el muro (pantallas) sigue refrescando todo cada 8 segundos por regla de Dirección; si el servidor de Calistenia sigue lento, es lo siguiente a revisar.
 
+## Hybrid Bolivia: empresa nueva en el centro de mando (pedido del 09/12, en espera)
+Pedido del director: crear la empresa Hybrid, conectarla al ERP y que tenga los mismos módulos que Calistenia.
+Es un gimnasio en Bolivia (Bs) que funciona igual que Calistenia y **todavía no abrió**.
+
+**Hecho**
+- Tarjeta «Hybrid Bolivia · En preparación» en el portal (`dashboard/index.html`, `#cc-hybrid`, deshabilitada).
+- Se ubicó la empresa en el ERP S-ERP: «Hybrid Bolivia», key `4ea79b6d-638b-4855-ba60-9e176d38d548`, creada en septiembre de 2025.
+- Estado al 09/12: 2 sucursales llamadas «Casa Matriz» (repetidas), 7 usuarios, un solo rol («Administrador»), sin productos, sin formas de pago, sin movimientos de caja en 2026 y sin la página `/centro_mando`.
+- Se le dio al director el prompt para cargar la empresa en el ERP desde otra sesión.
+
+**En espera (lo destraba el director)**
+1. Que el conector de S-ERP incluya Hybrid Bolivia (el director pidió esa integración). La conexión del 01/12 tiene cuatro empresas y Hybrid no entró: no se puede escribir en ella.
+2. Datos a cargar: sucursales reales, paquetes con duración y precio, formas de pago, quién va en cada rol, snacks si aplica.
+3. Definir dónde van clientes, asistencia y molinetes: en el ERP (como Paraguay) o en el sistema de gimnasios de Calistenia (como Bolivia). De eso depende dónde van los paquetes.
+4. Ingreso de Google del director para desplegar funciones y reglas (el mismo que falta para «Pagos y compromisos»).
+
+**Cuando vuelva el director con la integración, seguir en este orden**
+1. Verificar con `serp_sesion` que Hybrid aparece y que se puede escribir. Cargar en el ERP, con vista previa y OK del director: sucursales, roles y permisos copiados de Calistenia Bolivia (incluida `/centro_mando`), formas de pago, tipos de producto con sus cuentas, paquetes y plan de cuentas. Solo configuración: nunca copiar clientes, ventas ni saldos.
+2. Portal: habilitar la tarjeta de Hybrid con el mismo ingreso por usuario del ERP y los permisos de `/centro_mando` de Hybrid (`erpLogin` y `cmRenovar` tienen que leer una tercera empresa).
+3. Datos separados: colecciones propias de Hybrid en Firestore y sus reglas. Nunca mezclar con Calistenia.
+4. Módulos: los mismos de `modulos.js`, leyendo del ERP de Hybrid. Primero los que salen directo del ERP (ingresos en vivo, ventas, cajas, sedes, puntos de equilibrio, pagos); después clientes y asistencia según el punto 3 de arriba. Sin datos, cada módulo muestra el aviso, como Paraguay al principio.
+5. `roles.html` y el checklist de módulos tienen que incluir a Hybrid sin configurar dos veces.
+6. Manual y pruebas.
+
+**Tamaño del trabajo:** hoy la distinción «Bolivia o Paraguay» está escrita en unos 125 archivos (`pais.js`, prefijo `py_`, `tableros_py`, funciones). Hybrid obliga a sumar la empresa como una dimensión más, no a copiar una carpeta.
