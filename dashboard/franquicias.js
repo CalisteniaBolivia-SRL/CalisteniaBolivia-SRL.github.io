@@ -54,8 +54,8 @@
         }, 600);
     }
     function vistaModelo() {
-        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" }), m = M.modelo, resF = el("div"), resC = el("div"), resI = el("div");
-        function calc() { calcF(); calcC(); calcI(); }
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" }), m = M.modelo, resF = el("div"), resC = el("div"), resI = el("div"), resP = el("div");
+        function calc() { calcF(); calcC(); calcI(); calcP(); }
         function campo(k, label, pre, post, step, ayuda) {
             var i = el("input", { type: "number", min: "0", step: step, inputmode: "decimal", value: String(m[k]), "aria-label": label });
             var ver = pre === "USD" ? el("small", { class: "fr-ver", text: usd(m[k]) }) : null;
@@ -175,6 +175,45 @@
             av.forEach(function (t) { resI.appendChild(el("p", { class: "fr-aviso", text: "⚠ " + t })); });
         }
         w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Resultado del inmueble" }), resI]));
+
+        /* ===== 4. Proyección financiera: año por año, los próximos 5 ===== */
+        w.appendChild(el("div", { class: "fr-parte" }, [el("span", { text: "4" }), el("div", {}, [el("h2", { text: "Proyección financiera: los próximos 5 años" }), el("p", { class: "op-muted", text: "Lo que le entra y le queda a Calistenia Company por la red de franquicias, año por año, con los números de arriba. Cambiá las aperturas y se recalcula." })])]));
+        var a0 = +hoy().slice(0, 4);
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Plan de la red" }),
+            el("div", { class: "fr-form" }, [
+                campo("proy_hoy", "Franquicias que ya operan hoy", "", "sedes", "1", "Pagan regalías todo el año; sin local nuestro."),
+                campo("proy_inm", "Sedes nuevas con local nuestro", "", "% de las aperturas", "5", "Las demás alquilan a un tercero: solo regalías."),
+                campo("proy_crec", "Crecimiento de los ingresos por sede", "", "% por año", "0.5"),
+                campo("proy_costo", "Nuestro costo por sede por mes", "USD", "", "50", "Soporte, sistema y administración de la red."),
+                campo("proy_a1", "Aperturas " + (a0 + 1), "", "sedes", "1"), campo("proy_a2", "Aperturas " + (a0 + 2), "", "sedes", "1"), campo("proy_a3", "Aperturas " + (a0 + 3), "", "sedes", "1"),
+                campo("proy_a4", "Aperturas " + (a0 + 4), "", "sedes", "1"), campo("proy_a5", "Aperturas " + (a0 + 5), "", "sedes", "1")
+            ])]));
+        function calcP() {
+            var p = F.proyeccion(m), u = p.anios[p.anios.length - 1]; resP.textContent = "";
+            function u0(n) { return usd(Math.round(n)); }
+            resP.appendChild(el("div", { class: "fr-tars" }, [
+                tarjeta("Caja acumulada en 5 años", u0(p.acumulado), "Lo que queda después de pagar banco, gastos, nuestro costo y el capital de las compras", "Resultado de los 5 años antes de comprar locales: " + u0(p.total.resultado), "fuerte" + (p.acumulado < 0 ? " is-bad" : "")),
+                tarjeta("Sedes en " + (a0 + 5), String(p.sedes), p.conLocal + " con local nuestro"),
+                tarjeta("Ingresos del año " + (a0 + 5), u0(u.ingresos), "Resultado del año " + u0(u.resultado)),
+                tarjeta("Capital propio a poner", u0(p.total.capital), "Para comprar " + p.conLocal + " locales · " + u0(p.supuestos.propio) + " cada uno", p.cajaNecesaria > 0 ? "Caja que hay que tener en el peor momento: " + u0(p.cajaNecesaria) : "La red lo paga con su propia caja"),
+                tarjeta("Patrimonio en inmuebles en " + (a0 + 5), u0(p.patrimonio), "Valen " + u0(p.valor) + " · se debe " + u0(p.deuda), null, "ok")
+            ]));
+            var filas = [["Aperturas del año", "aperturas", 0], ["Sedes operando al cierre", "sedes", 0], ["Con local nuestro", "conLocal", 0], ["Ingresos por sede por mes", "ingresosSede", 1], ["Ventas de toda la red", "ventas", 1],
+                ["Cuotas de entrada", "cuotas", 1], ["Regalías", "regalia", 1], ["Paquete administrativo", "backoffice", 1], ["Fee de marketing", "marketing", 1], ["Renta de los locales", "renta", 1], ["INGRESOS DEL AÑO", "ingresos", 2],
+                ["Cuotas al banco", "banco", -1], ["Impuestos, seguro y mantenimiento", "gastos", -1], ["Nuestro costo de atender la red", "costo", -1], ["RESULTADO DEL AÑO", "resultado", 2],
+                ["Capital propio en compras de locales", "capital", -1], ["CAJA DEL AÑO", "flujo", 2], ["Caja acumulada", "acumulado", 1], ["Valor de los inmuebles", "valor", 1], ["Deuda con el banco", "deuda", -1], ["Patrimonio en inmuebles", "patrimonio", 1]];
+            var sinTotal = { sedes: 1, conLocal: 1, ingresosSede: 1, acumulado: 1, valor: 1, deuda: 1, patrimonio: 1 };
+            function celda(k, tipo, o) { var v = o[k]; if (tipo === 0) return el("td", { text: String(v) }); var n = tipo === -1 ? -v : v; return el("td", { class: n < 0 ? "fr-mal" : "", text: u0(n) }); }
+            resP.appendChild(el("div", { style: "overflow-x:auto;margin-top:14px" }, [el("table", { class: "fr-tabla fr-esc" }, [
+                el("thead", {}, [el("tr", {}, [el("th", { text: "En USD" })].concat(p.anios.map(function (x) { return el("th", { text: String(a0 + x.anio) }); })).concat([el("th", { text: "5 años" })]))]),
+                el("tbody", {}, filas.map(function (r) {
+                    var tot = r[1] === "aperturas" ? el("td", { text: String(p.anios.reduce(function (s, x) { return s + x.aperturas; }, 0)) }) : sinTotal[r[1]] ? el("td", { text: "" }) : celda(r[1], r[2], p.total);
+                    return el("tr", { class: r[2] === 2 ? "fr-tot" : "" }, [el("td", { text: r[0] })].concat(p.anios.map(function (x) { return celda(r[1], r[2], x); })).concat([tot]));
+                }))])]));
+            resP.appendChild(el("p", { class: "op-muted", text: "Supuestos: las sedes que abren en un año trabajan medio año ese año; los locales se compran al abrir, con el préstamo y la renta de la parte 3; todas las sedes nuevas toman " + (m.backoffice_on ? "el paquete administrativo" : "solo regalías y marketing") + ". El fee de marketing figura como ingreso, pero es un fondo para publicidad de la red: si se gasta entero, restalo del resultado. No incluye impuestos sobre la ganancia. Es una proyección: no son datos reales de ventas." }));
+            if (u.resultado < 0) resP.appendChild(el("p", { class: "fr-aviso", text: "⚠ En " + (a0 + 5) + " el resultado del año sigue negativo: con estos números la red no se paga sola." }));
+        }
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Proyección año por año" }), resP]));
         calc();
         return w;
     }

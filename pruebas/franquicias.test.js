@@ -97,3 +97,22 @@ test("franquiciado que compra la sede: margen, payback, ROI, TIR y VAN", () => {
   /* gana, pero no recupera en el plazo: TIR negativa */
   assert.ok(F.franquiciadoSede({ inversion: 120000, ingresos: 10000, regalia: 0, fee: 0, marketing: 0, costos: 9000, descuento: 12, anios: 5 }).tir < 0);
 });
+test("proyección a 5 años: una sede sin local, medio año el primero y año entero después", () => {
+  const p = F.proyeccion({ proy_a1: 1, proy_a2: 0, proy_a3: 0, proy_a4: 0, proy_a5: 0, proy_inm: 0, proy_crec: 0, proy_costo: 0 });
+  assert.equal(p.anios.length, 5); assert.equal(p.anios[0].ventas, 60000); assert.equal(p.anios[0].ingresos, 25000 + 1750 * 6);
+  assert.equal(p.anios[1].ingresos, 21000); assert.equal(p.anios[1].cuotas, 0); assert.equal(p.total.capital, 0); assert.equal(p.patrimonio, 0);
+  assert.equal(p.acumulado, 25000 + 1750 * 54); assert.equal(p.cajaNecesaria, 0);
+});
+test("proyección: con local nuestro cobra renta, paga banco y pone el capital el año que compra", () => {
+  const p = F.proyeccion({ proy_a1: 1, proy_a2: 0, proy_a3: 0, proy_a4: 0, proy_a5: 0, proy_inm: 100, proy_crec: 0, proy_costo: 0 }), i = F.inmueble({});
+  assert.equal(p.anios[0].capital, 51000); assert.equal(p.anios[1].capital, 0);
+  assert.equal(p.anios[1].renta, Math.round(i.renta * 12 * 100) / 100); assert.equal(p.anios[1].banco, Math.round(i.cuotaBanco * 12 * 100) / 100);
+  assert.equal(p.anios[4].deuda, F.saldoPrestamo(119000, 9, 15, 54)); assert.ok(p.cajaNecesaria > 0); assert.ok(p.patrimonio > 51000);
+});
+test("proyección: crecimiento, costo por sede, sedes de hoy y reparto de locales", () => {
+  const p = F.proyeccion({ proy_hoy: 2, proy_a1: 0, proy_a2: 0, proy_a3: 0, proy_a4: 0, proy_a5: 0, proy_crec: 10, proy_costo: 500 });
+  assert.equal(p.anios[0].ventas, 240000); assert.equal(p.anios[1].ingresosSede, 11000); assert.equal(p.anios[0].costo, 12000); assert.equal(p.anios[0].cuotas, 0);
+  const q = F.proyeccion({});   // 1,2,3,4,5 aperturas con 50 % de locales
+  assert.equal(q.sedes, 15); assert.equal(q.conLocal, 8); assert.deepEqual(q.anios.map(x => x.compras), [1, 1, 1, 2, 3]);
+  assert.equal(Math.round(q.total.ingresos - q.total.banco - q.total.gastos - q.total.costo), Math.round(q.total.resultado));
+});
