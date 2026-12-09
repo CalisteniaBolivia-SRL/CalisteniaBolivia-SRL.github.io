@@ -137,3 +137,11 @@ test("aplicarSueldos: no toca la pestaña si ya trae sueldos por sucursal ni ár
     const b = [{ k: "x", tab: "Planilla Sueldo", sede: null, comun: "Planilla · Oficina", concepto: "Planilla Sueldo", sub: null, monto: 500 }];
     assert.equal(P.aplicarSueldos(b, [{ area: "Oficina", porSede: {}, comun: 500, exacto: true }]).length, 1);
 });
+
+test("sueldosMancomunado: suma el monto que está antes de cada sucursal; si es solo resumen, toma el total de la derecha", () => {
+    const g = [["Nª", "ENTRENADOR", "MONTO", "SUCURSAL", "Importe Total"], ["1", "Persona 1", "2.005", "Cristo", "9.605"], ["2", "Persona 2", "2.500", "Cristo"], ["3", "Persona 3", "1.500", "Sur"], ["TOTAL", "", "6.005"]];
+    const r = P.sueldosMancomunado(g, SEDES_S);
+    assert.equal(r.porSede.c, 4505); assert.equal(r.porSede.s, 1500);
+    const res = P.sueldosMancomunado([["Hoja 1", "", ""], ["Cristo", "9.615"], ["Sur", "6.127"], ["Guaracachi", ""]], SEDES_S);
+    assert.equal(res.porSede.c, 9615); assert.equal(res.porSede.s, 6127); assert.equal(res.porSede.g, undefined);
+});

@@ -197,8 +197,13 @@
                                 var q = P.mesDelIndice(idx, hoy); if (!q) { sinAcceso.push(a.area); return null; }
                                 return texto(P.urlTab(q.m.id, q.m.hoja)).then(function (g) {
                                     var r = P.sueldosMes(g, sedes, q.m.colNeto, q.m.colImporte); r.area = a.area; r.exacto = q.exacto; r.mes = q.m.mes;
-                                    if (!Object.keys(r.porSede).length) { if (!g.length) sinAcceso.push(a.area); return null; }
-                                    return r;
+                                    if (Object.keys(r.porSede).length) return r;
+                                    if (!g.length) { sinAcceso.push(a.area); return null; }
+                                    /* Entrenadores: la sucursal está en la hoja «Mancomunado» (o en su resumen «Hoja 1»), no en el consolidado */
+                                    if (!/entrenador/i.test(a.area)) return null;
+                                    return ["Mancomunado", "Hoja 1", "Hoja1"].reduce(function (ant, h) {
+                                        return ant.then(function (z) { if (z) return z; return texto(P.urlTab(q.m.id, h)).then(function (g2) { var r2 = P.sueldosMancomunado(g2, sedes); if (!Object.keys(r2.porSede).length) return null; r2.area = a.area; r2.exacto = q.exacto; r2.mes = q.m.mes; return r2; }); });
+                                    }, Promise.resolve(null));
                                 });
                             });
                         })).then(function (rs) {
