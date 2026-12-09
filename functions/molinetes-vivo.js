@@ -73,26 +73,61 @@ async function catalogo(m) {
     if (sucursales.length) await db().collection("srv_molinetes").doc("catalogo").set({ sucursales, actualizado: new Date().toISOString() });
 }
 
-async function vuelta(m, keys) {
-    for (const key of keys) {
-        const ref = db().collection("tv_acceso").doc(key);
-        const [prev, ev] = await Promise.all([ref.get(), m.llamar("eventos_molinete", { key_sucursal: key, tipo: "concedidos", limite: 5 })]);
-        const filas = filasDe(ev).filter((e) => e && e.key_usuario).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
-        const ult = filas[0];
-        if (!ult) continue;
-        const marca = String(ult.fecha) + "|" + ult.key_usuario;
-        if (prev.exists && prev.data().marca === marca) continue;
-        let ficha = null;
-        try { ficha = await m.llamar("ver_cliente", { key_usuario: ult.key_usuario }); } catch (e) { ficha = null; }
-        const c = (ficha && ficha.cliente) || {}, n = partirNombre(c.nombre || ult.cliente), d = diasRestantes(ficha);
-        const cargo = await rolesERP(ult.key_usuario);   // «Cajera», «Entrenador»…; "" si es solo cliente; null si el ERP no respondió
-        await ref.set({
-            marca, key_sucursal: key, fecha: String(ult.fecha), sentido: ult.sentido || "", puerta: ult.puerta || "",
-            nombre: n.nombre, apellido: n.apellido, dias: d.dias, paquete: d.paquete, personal: !!cargo || esPersonal(d.dias), cargo: cargo || "",
-            foto: FOTO + ult.key_usuario, recibido: admin.firestore.FieldValue.serverTimestamp()
-        });
-    }
+/* Foto de la persona, ya dentro del dato: así la tele no tiene que bajarla aparte (en una tele con wifi lento tardaba más
+   que lo que dura el recuadro). Sin foto, el sistema entrega una imagen genérica de 6234 bytes: eso se trata como «sin foto». */
+const CACHE_FOTO = new Map();
+async function fotoDe(key) {
+    const c = CACHE_FOTO.get(key);
+    if (c && Date.now() - c.t < 600000) return c.v;
+    let v = "";
+    try {
+        const r = await fetch(FOTO + encodeURIComponent(key), { signal: AbortSignal.timeout(4000) });
+        if (r.ok) {
+            const b = Buffer.from(await r.arrayBuffer());
+            const tipo = b[0] === 0xff && b[1] === 0xd8 ? "image/jpeg" : b[0] === 0x89 && b[1] === 0x50 ? "image/png" : "";
+            if (tipo && b.length !== 6234 && b.length <= 380000) v = "data:" + tipo + ";base64," + b.toString("base64");
+        }
+    } catch (e) { v = ""; }
+    CACHE_FOTO.set(key, { t: Date.now(), v });
+    if (CACHE_FOTO.size > 300) CACHE_FOTO.delete(CACHE_FOTO.keys().next().value);
+    return v;
 }
+const CACHE_FICHA = new Map();
+async function fichaDe(m, key) {
+    const c = CACHE_FICHA.get(key);
+    if (c && Date.now() - c.t < 300000) return c.v;
+    let v = null;
+    try { v = await m.llamar("ver_cliente", { key_usuario: key }); } catch (e) { v = null; }
+    CACHE_FICHA.set(key, { t: Date.now(), v });
+    if (CACHE_FICHA.size > 300) CACHE_FICHA.delete(CACHE_FICHA.keys().next().value);
+    return v;
+}
+
+/* Último paso ya mostrado por sucursal (en memoria: no se lee la base en cada vuelta). */
+const VISTO = new Map();
+async function sucursal(m, key) {
+    const ref = db().collection("tv_acceso").doc(key);
+    if (!VISTO.has(key)) { const p = await ref.get(); VISTO.set(key, p.exists ? p.data().marca : ""); }
+    const ev = await m.llamar("eventos_molinete", { key_sucursal: key, tipo: "concedidos", limite: 3 });
+    const ult = filasDe(ev).filter((e) => e && e.key_usuario).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))[0];
+    if (!ult) return;
+    const marca = String(ult.fecha) + "|" + ult.key_usuario;
+    if (VISTO.get(key) === marca) return;
+    VISTO.set(key, marca);
+    const base = { marca, key_sucursal: key, fecha: String(ult.fecha), sentido: ult.sentido || "", puerta: ult.puerta || "", key_usuario: ult.key_usuario };
+    /* Primero lo más rápido: el nombre que ya trae el registro. La tele lo muestra al instante… */
+    const n0 = partirNombre(ult.cliente);
+    await ref.set(Object.assign({}, base, { nombre: n0.nombre, apellido: n0.apellido, pendiente: true, recibido: admin.firestore.FieldValue.serverTimestamp() }));
+    /* …y enseguida (todo a la vez) la foto, los días y el cargo. */
+    const [ficha, cargo, foto] = await Promise.all([fichaDe(m, ult.key_usuario), rolesERP(ult.key_usuario), fotoDe(ult.key_usuario)]);
+    const c = (ficha && ficha.cliente) || {}, n = partirNombre(c.nombre || ult.cliente), d = diasRestantes(ficha);
+    if (VISTO.get(key) !== marca) return;   // ya pasó otra persona
+    await ref.set(Object.assign({}, base, {
+        nombre: n.nombre, apellido: n.apellido, dias: d.dias, paquete: d.paquete, personal: !!cargo || esPersonal(d.dias), cargo: cargo || "",
+        foto, pendiente: false, recibido: admin.firestore.FieldValue.serverTimestamp()
+    }));
+}
+async function vuelta(m, keys) { await Promise.all(keys.map((k) => sucursal(m, k).catch((e) => { throw e; }))); }
 
 async function correr() {
     const { _internos } = require("./auto");
@@ -105,14 +140,14 @@ async function correr() {
         try { await catalogo(m); } catch (e) { console.warn("molinetes catálogo:", e.message); await estado({ error: e.message, conectado: !e.sinConexion, sucursales: keys.length }); if (e.sinConexion) return; }
     }
     if (!keys.length) { await estado({ error: "Ninguna pantalla tiene molinete elegido.", conectado: true, sucursales: 0 }); return; }
-    const fin = Date.now() + 50000;
+    const fin = Date.now() + 55000;
     let error = null;
     do {
         try { await vuelta(m, keys); error = null; } catch (e) { error = e.message; console.warn("molinetes vuelta:", e.message); if (e.sinConexion) break; }
-        if (Date.now() + 6000 < fin) await dormir(6000); else break;
+        if (Date.now() + 2000 < fin) await dormir(2000); else break;
     } while (Date.now() < fin);
     await estado({ error, conectado: !(error && /Falta conectar/.test(error)), sucursales: keys.length });
 }
 
-exports.molinetesVivo = onSchedule({ schedule: "* * * * *", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 60, memory: "256MiB", retryCount: 0, maxInstances: 1 }, async () => { await correr(); });
-exports._internos = { cargoDe, partirNombre, diasRestantes, filasDe, vuelta, esPersonal };
+exports.molinetesVivo = onSchedule({ schedule: "* * * * *", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 70, memory: "256MiB", retryCount: 0, maxInstances: 1 }, async () => { await correr(); });
+exports._internos = { fotoDe, cargoDe, partirNombre, diasRestantes, filasDe, vuelta, esPersonal };
