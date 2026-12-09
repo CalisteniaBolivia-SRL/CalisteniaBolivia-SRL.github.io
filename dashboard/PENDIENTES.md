@@ -2,6 +2,13 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Embajadores de marca (09/12/2026) · `dashboard/embajadores*.{html,js}` + Franquicias → «Paquete franquiciado»
+- **Falta publicar las reglas** (`emb_*` y `py_emb_*` en `firestore.rules`) con el ingreso temporal de Google del director. Hasta entonces se puede recorrer pero no guarda.
+- Los **precios de los premios** son de referencia (algunos de tiendas en internet, otros estimados): Dirección los corrige en Configuración antes de entregar.
+- La **lista de productos** arranca vacía: Administración carga nombre y precio al público (no se trae sola del inventario del ERP todavía).
+- La pausa del código por no cumplir es un **aviso** (el embajador y Marketing lo ven); la liquidación de «Mis referidos» no la bloquea sola. Decide el director si se bloquea automático y si los códigos del personal actual pasan a depender del contenido.
+- Contrato, calendario, tolerancia y porcentajes (5 % premios, 10 % productos, 5 % de la cuota por franquicia) son valores por defecto a confirmar.
+
 ## Memos de Recursos Humanos (08/12/2026) · `dashboard/memos*.{html,js}`
 - ✓ Bolivia y Paraguay (mismo módulo; `rh_memo` / `py_rh_memo`, personal de `car_persona`). Lista del personal, memo en tres pasos (reflexión, llamada de atención, falta grave) con el texto armado, entrega por WhatsApp o impreso, «Leí y recibí» del trabajador con su usuario del ERP, foto del memo firmado, file de cada uno y respaldo en PDF (Excel solo Dirección, por el candado de descargas). No se editan ni se borran; anula solo Dirección.
 - ✓ Reglas de Firestore publicadas el 08/12/2026 y probadas con el simulador.

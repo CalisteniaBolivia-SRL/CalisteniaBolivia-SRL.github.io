@@ -11,7 +11,7 @@
     /* «← Volver»: si se llegó desde otro tablero del centro de mando, un botón para volver ahí (a la misma pestaña). */
     var NOMBRES = { administracion: "Administración", contabilidad: "Contabilidad", direccion: "Dirección", rrhh: "Recursos Humanos", marketing: "Marketing",
         supervision: "Supervisores", calificaciones: "Supervisores", reemplazos: "Reemplazos", mantenimiento: "Mantenimiento", tareas: "Tareas", denuncias: "Denuncias", memos: "Memos", reclutamiento: "Reclutamiento", pantallas: "Pantallas",
-        sugerencias: "Sugerencias", redes: "Redes sociales", creativo: "Estudio creativo", "referidos-ventas": "Referidos nuevos", referidos: "Mis referidos",
+        sugerencias: "Sugerencias", redes: "Redes sociales", creativo: "Estudio creativo", "referidos-ventas": "Referidos nuevos", referidos: "Mis referidos", embajadores: "Embajadores de marca",
         legal: "Legal", reportes: "Reportes", muro: "Muro", manual: "Manual", modulos: "Módulos", jarvis: "Asistente", asistente: "Asistente" };
     function ponerVolver() {
         var barra = document.querySelector(".cm-barra"), r = document.referrer;
@@ -27,7 +27,7 @@
     }
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ponerVolver); else ponerVolver();
     if (pais !== "paraguay") return;
-    var LISTOS = ["memos.html", "records.html", "automatizaciones.html", "legal.html", "redes.html", "reemplazos.html", "manual.html", "modulos.html", "muro.html", "comercial.html", "asistente.html", "referidos.html", "jarvis.html", "mantenimiento.html", "calificaciones.html", "tareas.html", "denuncia.html", "denuncias.html", "reclutamiento.html", "pantallas.html", "pantalla.html", "sugerencias.html", "creativo.html", "referidos-ventas.html", "cobros-qr.html", "ruta.html", "snacks.html", "escuela.html", "ejecutiva.html", "carrera.html", "sedes.html", "franquicias.html", "puntos.html", "meta.html", "clases.html", "entrenador.html", "entrenando.html"];
+    var LISTOS = ["memos.html", "records.html", "automatizaciones.html", "legal.html", "redes.html", "reemplazos.html", "manual.html", "modulos.html", "muro.html", "comercial.html", "asistente.html", "referidos.html", "embajadores.html", "jarvis.html", "mantenimiento.html", "calificaciones.html", "tareas.html", "denuncia.html", "denuncias.html", "reclutamiento.html", "pantallas.html", "pantalla.html", "sugerencias.html", "creativo.html", "referidos-ventas.html", "cobros-qr.html", "ruta.html", "snacks.html", "escuela.html", "ejecutiva.html", "carrera.html", "sedes.html", "franquicias.html", "puntos.html", "meta.html", "clases.html", "entrenador.html", "entrenando.html"];
     var pag = location.pathname.split("/").pop() || "index.html";
     document.documentElement.classList.add("cm-py");
     function aplicar() {

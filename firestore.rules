@@ -1416,5 +1416,137 @@ service cloud.firestore {
         && request.resource.data.estado in ['confirmado', 'rechazado', 'por_confirmar'] && texto('nota', 500);
       allow delete: if false;
     }
+
+    // ---------- Embajadores de marca (Bolivia) ----------
+    // El embajador (cualquier usuario del ERP con sesión personal) solo ve y carga lo suyo; revisan Dirección, Administración y Marketing.
+    function embAdmin() { return permiso('direccion') || permiso('administracion') || permiso('marketing'); }
+    match /emb_config/{d} { allow read: if refSesion() || embAdmin(); allow write: if embAdmin(); }
+    match /emb_embajador/{uid} {
+      allow read: if (refSesion() && uid == yo()) || embAdmin();
+      allow create: if refSesion() && uid == yo() && request.resource.data.key_usuario == yo() && request.resource.data.estado == 'activo'
+        && soloCampos(['key_usuario', 'nombre', 'codigo', 'telefono', 'instagram', 'tiktok', 'estado', 'contrato_fecha', 'contrato_v'])
+        && texto('nombre', 120) && texto('codigo', 20) && texto('telefono', 20) && texto('instagram', 60) && texto('tiktok', 60)
+        && request.resource.data.contrato_fecha is string && request.resource.data.contrato_fecha.size() == 10 && request.resource.data.contrato_v is number;
+      allow update: if embAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'fecha_edicion'])
+        && request.resource.data.estado in ['activo', 'suspendido', 'baja'];
+      allow delete: if false;
+    }
+    // Captura de cada publicación: una por pieza y por semana (el id lo fija). Aprobada, ya no se cambia.
+    match /emb_prueba/{id} {
+      allow read: if (refSesion() && resource.data.key_usuario == yo()) || embAdmin();
+      allow create: if refSesion() && request.resource.data.key_usuario == yo() && request.resource.data.estado == 'revision'
+        && soloCampos(['key_usuario', 'nombre', 'semana', 'pieza', 'tipo', 'img', 'enlace', 'fecha_on', 'estado', 'nota'])
+        && request.resource.data.semana is string && request.resource.data.semana.size() == 10 && request.resource.data.pieza is int
+        && id == yo() + '_' + request.resource.data.semana + '_' + string(request.resource.data.pieza)
+        && request.resource.data.img is string && request.resource.data.img.size() <= 700000
+        && texto('nombre', 120) && texto('tipo', 20) && texto('enlace', 300) && texto('nota', 200) && texto('fecha_on', 30);
+      allow update: if (refSesion() && resource.data.key_usuario == yo() && resource.data.estado != 'aprobada'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['img', 'enlace', 'fecha_on', 'estado', 'nota'])
+          && request.resource.data.estado == 'revision' && request.resource.data.nota == ''
+          && request.resource.data.img is string && request.resource.data.img.size() <= 700000 && texto('enlace', 300) && texto('fecha_on', 30))
+        || (embAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'nota', 'revisado_por', 'revisado_nombre', 'fecha_revision'])
+          && request.resource.data.estado in ['aprobada', 'rechazada', 'revision'] && texto('nota', 200));
+      allow delete: if false;
+    }
+    // Venta de productos anotada por el embajador: la confirma Administración contra la caja.
+    match /emb_venta/{id} {
+      allow read: if (refSesion() && resource.data.key_usuario == yo()) || embAdmin();
+      allow create: if refSesion() && request.resource.data.key_usuario == yo() && request.resource.data.estado == 'por_confirmar'
+        && soloCampos(['key_usuario', 'nombre', 'producto', 'cantidad', 'precio', 'total', 'cliente', 'telefono', 'pct', 'comision', 'fecha_on', 'estado'])
+        && texto('nombre', 120) && texto('producto', 120) && texto('cliente', 80) && texto('telefono', 20) && texto('fecha_on', 30)
+        && request.resource.data.cantidad is int && request.resource.data.cantidad >= 1 && request.resource.data.cantidad <= 99
+        && request.resource.data.precio is number && request.resource.data.total is number && request.resource.data.total > 0
+        && request.resource.data.pct is number && request.resource.data.comision is number
+        && request.resource.data.comision >= 0 && request.resource.data.comision <= request.resource.data.total * 0.5;
+      allow update: if embAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'confirmado_por', 'fecha_confirmacion'])
+        && request.resource.data.estado in ['confirmada', 'rechazada', 'por_confirmar'];
+      allow delete: if false;
+    }
+    // Interesado en comprar una franquicia, traído por un embajador.
+    match /emb_prospecto/{id} {
+      allow read: if (refSesion() && resource.data.key_usuario == yo()) || embAdmin();
+      allow create: if refSesion() && request.resource.data.key_usuario == yo() && request.resource.data.estado == 'nuevo'
+        && soloCampos(['key_usuario', 'nombre', 'prospecto', 'telefono', 'ciudad', 'nota', 'fecha_on', 'estado'])
+        && texto('nombre', 120) && texto('prospecto', 80) && texto('telefono', 20) && texto('ciudad', 60) && texto('nota', 300) && texto('fecha_on', 30);
+      allow update: if embAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'comision', 'fecha_edicion'])
+        && request.resource.data.estado in ['nuevo', 'contactado', 'reunion', 'firmado', 'descartado'];
+      allow delete: if false;
+    }
+    // Pedido de premio: lo entrega o rechaza Dirección/Administración/Marketing.
+    match /emb_canje/{id} {
+      allow read: if (refSesion() && resource.data.key_usuario == yo()) || embAdmin();
+      allow create: if refSesion() && request.resource.data.key_usuario == yo() && request.resource.data.estado == 'pedido'
+        && soloCampos(['key_usuario', 'nombre', 'premio', 'precio', 'fecha_on', 'estado'])
+        && texto('nombre', 120) && texto('premio', 120) && texto('fecha_on', 30) && request.resource.data.precio is number && request.resource.data.precio > 0;
+      allow update: if embAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'fecha_entrega', 'entregado_por'])
+        && request.resource.data.estado in ['pedido', 'entregado', 'rechazado'];
+      allow delete: if false;
+    }
+
+    // ---------- Embajadores de marca (Paraguay) ----------
+    // El embajador (cualquier usuario del ERP con sesión personal) solo ve y carga lo suyo; revisan Dirección, Administración y Marketing.
+    function embAdminPY() { return permisoPY('direccion') || permisoPY('administracion') || permisoPY('marketing'); }
+    match /py_emb_config/{d} { allow read: if refSesion() || embAdminPY(); allow write: if embAdminPY(); }
+    match /py_emb_embajador/{uid} {
+      allow read: if (refSesion() && uid == yo()) || embAdminPY();
+      allow create: if refSesion() && uid == yo() && request.resource.data.key_usuario == yo() && request.resource.data.estado == 'activo'
+        && soloCampos(['key_usuario', 'nombre', 'codigo', 'telefono', 'instagram', 'tiktok', 'estado', 'contrato_fecha', 'contrato_v'])
+        && texto('nombre', 120) && texto('codigo', 20) && texto('telefono', 20) && texto('instagram', 60) && texto('tiktok', 60)
+        && request.resource.data.contrato_fecha is string && request.resource.data.contrato_fecha.size() == 10 && request.resource.data.contrato_v is number;
+      allow update: if embAdminPY() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'fecha_edicion'])
+        && request.resource.data.estado in ['activo', 'suspendido', 'baja'];
+      allow delete: if false;
+    }
+    // Captura de cada publicación: una por pieza y por semana (el id lo fija). Aprobada, ya no se cambia.
+    match /py_emb_prueba/{id} {
+      allow read: if (refSesion() && resource.data.key_usuario == yo()) || embAdminPY();
+      allow create: if refSesion() && request.resource.data.key_usuario == yo() && request.resource.data.estado == 'revision'
+        && soloCampos(['key_usuario', 'nombre', 'semana', 'pieza', 'tipo', 'img', 'enlace', 'fecha_on', 'estado', 'nota'])
+        && request.resource.data.semana is string && request.resource.data.semana.size() == 10 && request.resource.data.pieza is int
+        && id == yo() + '_' + request.resource.data.semana + '_' + string(request.resource.data.pieza)
+        && request.resource.data.img is string && request.resource.data.img.size() <= 700000
+        && texto('nombre', 120) && texto('tipo', 20) && texto('enlace', 300) && texto('nota', 200) && texto('fecha_on', 30);
+      allow update: if (refSesion() && resource.data.key_usuario == yo() && resource.data.estado != 'aprobada'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['img', 'enlace', 'fecha_on', 'estado', 'nota'])
+          && request.resource.data.estado == 'revision' && request.resource.data.nota == ''
+          && request.resource.data.img is string && request.resource.data.img.size() <= 700000 && texto('enlace', 300) && texto('fecha_on', 30))
+        || (embAdminPY() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'nota', 'revisado_por', 'revisado_nombre', 'fecha_revision'])
+          && request.resource.data.estado in ['aprobada', 'rechazada', 'revision'] && texto('nota', 200));
+      allow delete: if false;
+    }
+    // Venta de productos anotada por el embajador: la confirma Administración contra la caja.
+    match /py_emb_venta/{id} {
+      allow read: if (refSesion() && resource.data.key_usuario == yo()) || embAdminPY();
+      allow create: if refSesion() && request.resource.data.key_usuario == yo() && request.resource.data.estado == 'por_confirmar'
+        && soloCampos(['key_usuario', 'nombre', 'producto', 'cantidad', 'precio', 'total', 'cliente', 'telefono', 'pct', 'comision', 'fecha_on', 'estado'])
+        && texto('nombre', 120) && texto('producto', 120) && texto('cliente', 80) && texto('telefono', 20) && texto('fecha_on', 30)
+        && request.resource.data.cantidad is int && request.resource.data.cantidad >= 1 && request.resource.data.cantidad <= 99
+        && request.resource.data.precio is number && request.resource.data.total is number && request.resource.data.total > 0
+        && request.resource.data.pct is number && request.resource.data.comision is number
+        && request.resource.data.comision >= 0 && request.resource.data.comision <= request.resource.data.total * 0.5;
+      allow update: if embAdminPY() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'confirmado_por', 'fecha_confirmacion'])
+        && request.resource.data.estado in ['confirmada', 'rechazada', 'por_confirmar'];
+      allow delete: if false;
+    }
+    // Interesado en comprar una franquicia, traído por un embajador.
+    match /py_emb_prospecto/{id} {
+      allow read: if (refSesion() && resource.data.key_usuario == yo()) || embAdminPY();
+      allow create: if refSesion() && request.resource.data.key_usuario == yo() && request.resource.data.estado == 'nuevo'
+        && soloCampos(['key_usuario', 'nombre', 'prospecto', 'telefono', 'ciudad', 'nota', 'fecha_on', 'estado'])
+        && texto('nombre', 120) && texto('prospecto', 80) && texto('telefono', 20) && texto('ciudad', 60) && texto('nota', 300) && texto('fecha_on', 30);
+      allow update: if embAdminPY() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'comision', 'fecha_edicion'])
+        && request.resource.data.estado in ['nuevo', 'contactado', 'reunion', 'firmado', 'descartado'];
+      allow delete: if false;
+    }
+    // Pedido de premio: lo entrega o rechaza Dirección/Administración/Marketing.
+    match /py_emb_canje/{id} {
+      allow read: if (refSesion() && resource.data.key_usuario == yo()) || embAdminPY();
+      allow create: if refSesion() && request.resource.data.key_usuario == yo() && request.resource.data.estado == 'pedido'
+        && soloCampos(['key_usuario', 'nombre', 'premio', 'precio', 'fecha_on', 'estado'])
+        && texto('nombre', 120) && texto('premio', 120) && texto('fecha_on', 30) && request.resource.data.precio is number && request.resource.data.precio > 0;
+      allow update: if embAdminPY() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'fecha_entrega', 'entregado_por'])
+        && request.resource.data.estado in ['pedido', 'entregado', 'rechazado'];
+      allow delete: if false;
+    }
   }
 }

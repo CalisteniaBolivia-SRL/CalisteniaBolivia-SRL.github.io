@@ -489,14 +489,53 @@
         return w;
     }
 
+    /* ---------- Paquete franquiciado: lo que los embajadores de marca usan para vender la franquicia ---------- */
+    function vistaPaquete() {
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" }), E = window.EMB;
+        var caja = el("section", { class: "op-card" }, [el("h2", { text: "Paquete franquiciado" }),
+            el("p", { class: "op-muted", text: "Lo que cargás acá es lo que ven los embajadores de marca en «Vender franquicias»: cómo se ofrece, el material y cuánto ganan. Ellos registran al interesado; Dirección lleva la negociación." })]);
+        w.appendChild(caja);
+        var lista = el("section", { class: "op-card" }, [el("h2", { text: "Interesados que trajeron los embajadores" }), el("p", { class: "op-muted", text: "Cargando…" })]);
+        w.appendChild(lista);
+        Promise.all([col("emb_config").doc("programa").get().then(function (d) { return d.exists ? d.data() : null; }), col("emb_prospecto").get().then(function (s) { return s.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }); })]).then(function (a) {
+            var c = E.config(a[0], PY ? "paraguay" : "bolivia"), kit = el("textarea", { rows: "10", maxlength: "6000", style: "width:100%;background:#0B0C0D;color:#fff;border:1px solid #3A3E44;padding:10px;font:inherit;font-size:14px" }); kit.value = c.kit;
+            var link = el("input", { type: "url", maxlength: "300", placeholder: "https://…" }); link.value = c.kit_link;
+            var cuota = el("input", { type: "number", min: "0", step: "500" }); cuota.value = c.cuota_franquicia;
+            var pc = el("input", { type: "number", min: "0", max: "100", step: "0.5" }); pc.value = c.pct_franquicia;
+            var res = el("p", { class: "op-muted" }), calc = function () { res.textContent = "Comisión del embajador por cada franquicia firmada y pagada: " + usd((Number(cuota.value) || 0) * (Number(pc.value) || 0) / 100) + "."; };
+            cuota.oninput = pc.oninput = calc; calc();
+            caja.appendChild(el("div", { class: "op-grid" }, [el("label", { class: "op-campo" }, ["Cuota de entrada (USD)", cuota]), el("label", { class: "op-campo" }, ["Comisión del embajador (% de la cuota)", pc]), el("label", { class: "op-campo is-ancho" }, ["Link al material de venta (presentación, números)", link])]));
+            caja.appendChild(res);
+            caja.appendChild(el("label", { class: "op-campo" }, ["Cómo se vende (guion y pasos para el embajador)", kit]));
+            caja.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar", onclick: function () {
+                msg("Guardando…");
+                col("emb_config").doc("programa").set({ kit: kit.value.trim(), kit_link: link.value.trim(), cuota_franquicia: Number(cuota.value) || 0, pct_franquicia: Number(pc.value) || 0, fecha_mod: new Date().toISOString(), por: M.nombre }, { merge: true })
+                    .then(function () { msg("Guardado. Los embajadores ya lo ven.", "ok"); }, function (e) { msg(errTxt(e), "bad"); });
+            } }), el("a", { class: "op-btn", href: "embajadores.html" + (PY ? "?pais=paraguay" : ""), text: "Abrir Embajadores de marca" })]));
+            var EST = { nuevo: "Nuevo", contactado: "Contactado", reunion: "En reunión", firmado: "Firmó", descartado: "Descartado" }, pros = a[1].sort(function (x, y) { return x.fecha_on < y.fecha_on ? 1 : -1; });
+            lista.lastChild.remove();
+            if (!pros.length) { lista.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay interesados." })); return; }
+            lista.appendChild(el("div", { class: "op-scroll" }, [el("table", { class: "op-tabla" }, [el("thead", {}, [el("tr", {}, ["Fecha", "Interesado", "Celular", "Ciudad", "Lo trajo", "Nota", "Estado"].map(function (t) { return el("th", { text: t }); }))]),
+                el("tbody", {}, pros.map(function (p) {
+                    var s = el("select", {}, Object.keys(EST).map(function (k) { return el("option", { value: k, text: EST[k] }); })); s.value = p.estado;
+                    s.onchange = function () { var d = { estado: s.value, fecha_edicion: new Date().toISOString() }; if (s.value === "firmado") d.comision = E.r2((Number(cuota.value) || 0) * (Number(pc.value) || 0) / 100);
+                        col("emb_prospecto").doc(p.id).update(d).then(function () { msg("Guardado.", "ok"); }, function (e) { msg(errTxt(e), "bad"); }); };
+                    return el("tr", {}, [String(p.fecha_on || "").slice(8, 10) + "/" + String(p.fecha_on || "").slice(5, 7), p.prospecto, p.telefono, p.ciudad || "—", p.nombre, p.nota || ""].map(function (t) { return el("td", { text: t }); }).concat([el("td", {}, [s])]));
+                }))])]));
+        }).catch(function (e) {
+            lista.lastChild.textContent = e && e.code === "permission-denied" ? "Todavía no está habilitado para guardar (falta publicar las reglas del sistema)." : errTxt(e);
+        });
+        return w;
+    }
+
     function tabs() {
         var t = $("fr-tabs"); t.textContent = "";
-        (M.admin ? [["modelo", "Modelo"], ["esc", "Vender una sede"], ["lista", "Franquiciados"], ["liq", "Liquidaciones"], ["mi", "Tablero del inversionista"]] : [["mi", "Mi franquicia"]]).forEach(function (x) {
+        (M.admin ? [["modelo", "Modelo"], ["esc", "Vender una sede"], ["paquete", "Paquete franquiciado"], ["lista", "Franquiciados"], ["liq", "Liquidaciones"], ["mi", "Tablero del inversionista"]] : [["mi", "Mi franquicia"]]).forEach(function (x) {
             var b = el("button", { type: "button", role: "tab", class: M.vista === x[0] ? "is-on" : "", "aria-selected": M.vista === x[0] ? "true" : "false", text: x[1] });
             b.onclick = function () { M.vista = x[0]; pintar(); }; t.appendChild(b);
         });
     }
-    function pintar() { tabs(); var v = $("fr-vista"); v.textContent = ""; v.appendChild(M.vista === "modelo" ? vistaModelo() : M.vista === "esc" ? vistaEscenario() : M.vista === "lista" ? vistaFranquiciados() : M.vista === "liq" ? vistaLiquidaciones() : vistaMia()); }
+    function pintar() { tabs(); var v = $("fr-vista"); v.textContent = ""; v.appendChild(M.vista === "modelo" ? vistaModelo() : M.vista === "esc" ? vistaEscenario() : M.vista === "paquete" ? vistaPaquete() : M.vista === "lista" ? vistaFranquiciados() : M.vista === "liq" ? vistaLiquidaciones() : vistaMia()); }
 
     if (PY) $("fr-eyebrow").textContent = "Calistenia Company · Paraguay · Franquicias";
     var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
