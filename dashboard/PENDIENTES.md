@@ -4,6 +4,8 @@ Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca va
 
 ## Página de entrada (09/12/2026): la raíz del sitio es el isologo palpitando + «Entrar» → `dashboard/`. La página de Calistenia Company pasó a `inicio/` (link al pie). Las cotizaciones vuelven a `inicio/`.
 
+- Pantallas que se «desenlazaban» (09/12/2026): al prender sin internet Firestore daba «no existe» desde su caché vacía y la tele olvidaba su código. Ahora solo se da por borrada si el servidor lo confirma, y el código queda también en una cookie larga.
+
 ## Pantallas ↔ molinetes (09/12/2026) · `functions/molinetes-vivo.js`, `pantalla.js`, `pantallas.js`
 - Cada pantalla elige su sucursal de molinete (`acceso_sucursal`); el servidor (cada minuto, solo lectura, MCP propio) guarda el último acceso en `tv_acceso/<sucursal>` y la tele muestra el recuadro (foto, nombre, días).
 - Sin molinete elegido en la pantalla no se lee nada: elegirlo en Pantallas → «Molinete que muestra».

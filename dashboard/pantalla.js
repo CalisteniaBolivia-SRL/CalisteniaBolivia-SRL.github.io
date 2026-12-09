@@ -13,6 +13,10 @@
     var $ = function (id) { return document.getElementById(id); };
     var q = new URLSearchParams(location.search);
     var guardado = null; try { guardado = JSON.parse(localStorage.getItem(K) || "null"); } catch (e) {}
+    /* Copia en una cookie larga: si el aparato (tele, TV box) limpia el almacenamiento al reiniciarse, la pantalla sigue enlazada. */
+    function leerCookie() { var m = /(?:^|; )cm_tv=([^;]*)/.exec(document.cookie || ""); try { return m ? JSON.parse(decodeURIComponent(m[1])) : null; } catch (e) { return null; } }
+    function guardarCookie(v) { try { document.cookie = "cm_tv=" + (v ? encodeURIComponent(JSON.stringify(v)) : "") + "; max-age=" + (v ? 315360000 : 0) + "; path=/; SameSite=Lax"; } catch (e) {} }
+    if (!guardado) guardado = leerCookie();
     var pais = q.get("pais") || (guardado && guardado.pais) || window.CM_PAIS || "bolivia";
     if (pais !== "paraguay") pais = "bolivia";
     var codigo = L.normCodigo(q.get("c") || (guardado && guardado.codigo) || "");
@@ -27,7 +31,7 @@
     var ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", KP = "cm_tv_pend", bajas = [];
     function nuevoCodigo() { var a = new Uint32Array(4), t = ""; (window.crypto || window.msCrypto).getRandomValues(a); for (var i = 0; i < 4; i++) t += ABC.charAt(a[i] % ABC.length); return t; }
     function docs(c) { return [["bolivia", db().collection("tv_pantalla").doc(c)], ["paraguay", db().collection("py_tv_pantalla").doc(c)]]; }
-    function entrar(c, p) { try { localStorage.setItem(K, JSON.stringify({ codigo: c, pais: p })); localStorage.removeItem(KP); } catch (e) {} location.replace("pantalla.html?pais=" + p + "&c=" + c); }
+    function entrar(c, p) { guardarCookie({ codigo: c, pais: p }); try { localStorage.setItem(K, JSON.stringify({ codigo: c, pais: p })); localStorage.removeItem(KP); } catch (e) {} location.replace("pantalla.html?pais=" + p + "&c=" + c); }
     function esperar(c) {
         try { localStorage.setItem(KP, c); } catch (e) {}
         $("tv-mio").textContent = c.split("").join(" "); $("tv-estado").textContent = "Esperando que la enlacen…";
@@ -174,11 +178,15 @@
     /* ---------- arranque ---------- */
     if (!window.firebase || !firebase.firestore) { document.body.appendChild(el("p", "", "Esta pantalla no tiene internet. Revisá la conexión.")); return; }
     if (!L.codigoValido(codigo)) { pedirCodigo(""); return; }
-    try { localStorage.setItem(K, JSON.stringify({ codigo: codigo, pais: pais })); } catch (e) {}
+    guardarCookie({ codigo: codigo, pais: pais }); try { localStorage.setItem(K, JSON.stringify({ codigo: codigo, pais: pais })); } catch (e) {}
     poner(espera("Calistenia Company", "Conectando la pantalla " + codigo + "…"));
     var primera = true;
-    col("tv_pantalla").doc(codigo).onSnapshot(function (d) {
-        if (!d.exists) { if (primera) { try { localStorage.removeItem(K); } catch (e) {} pedirCodigo("La pantalla " + codigo + " se borró del centro de mando. Enlazala de nuevo con este código."); } else { E.pantalla = null; escucharLista(null); reprogramar(); } primera = false; return; }
+    col("tv_pantalla").doc(codigo).onSnapshot({ includeMetadataChanges: true }, function (d) {
+        /* Sin internet (apagón, cambio de wifi) Firestore avisa «no existe» desde su memoria vacía. Eso NO es un borrado:
+           solo se la da por borrada si lo confirma el servidor. La pantalla queda enlazada hasta entonces. */
+        if (!d.exists && d.metadata.fromCache) { if (primera) poner(espera("Sin conexión", "La pantalla " + codigo + " vuelve sola cuando haya internet")); return; }
+        if (d.metadata.fromCache && d.exists && !primera) return;
+        if (!d.exists) { if (primera) { guardarCookie(null); try { localStorage.removeItem(K); } catch (e) {} pedirCodigo("La pantalla " + codigo + " se borró del centro de mando. Enlazala de nuevo con este código."); } else { E.pantalla = null; escucharLista(null); reprogramar(); } primera = false; return; }
         var antes = E.pantalla; E.pantalla = d.data();
         /* «Recargar» desde el panel: la pantalla vuelve a abrir la página (toma la última versión). */
         if (!primera && antes && E.pantalla.recargar && E.pantalla.recargar !== antes.recargar) { location.reload(); return; }
