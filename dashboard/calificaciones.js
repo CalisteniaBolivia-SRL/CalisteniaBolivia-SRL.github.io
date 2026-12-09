@@ -72,7 +72,9 @@
     /* ---------- datos ---------- */
     function cargar() {
         return col().where("fecha", ">=", sumar(hoy(), -400)).get().then(function (q) {
-            C.lista = q.docs.map(function (d) { return Object.assign({ key: d.id }, d.data()); }).filter(function (x) { return Number(x.estado == null ? 1 : x.estado) > 0; })
+            var todas = q.docs.map(function (d) { return Object.assign({ key: d.id }, d.data()); }).filter(function (x) { return Number(x.estado == null ? 1 : x.estado) > 0; });
+            C.sinAlumnos = todas.filter(function (x) { return x.sin_alumnos === true; });   // visitas sin clase que evaluar: no cuentan en promedios ni ranking
+            C.lista = todas.filter(function (x) { return x.sin_alumnos !== true; })
                 .sort(function (a, b) { return String(b.fecha).localeCompare(String(a.fecha)) || String(b.fecha_on).localeCompare(String(a.fecha_on)); });
             armarNombres(); if ($("op-estado").textContent === "Cargando…") msg(""); pintar();
         }).catch(function (e) { msg("No se pudo cargar: " + errTxt(e), "bad"); pintar(); });
@@ -136,6 +138,14 @@
         var lbl = function (t, c, cls) { return el("label", { class: "op-campo" + (cls ? " " + cls : "") }, [t, c]); };
         box.appendChild(el("div", { class: "op-grid" }, [lbl("Fecha", f.fecha), lbl("Sucursal", f.sucursal), lbl("Entrenador que estás viendo", f.entrenador, "is-ancho"),
             lbl("Hora de la clase", f.hora), lbl("Tipo de clase", f.tipo), lbl("Alumnos en la clase", f.alumnos)]));
+        /* Clase sin alumnos: se registra la visita pero no se califica ni cuenta en los promedios */
+        var sin = el("input", { type: "checkbox" }); sin.checked = b.sin_alumnos === true;
+        box.appendChild(el("label", { class: "op-acc", style: "font-size:13px;color:#D6D8DC" }, [sin, "Clase sin alumnos o que no se pudo evaluar (no cuenta en el promedio del entrenador)"]));
+        var evaluable = el("div", {});
+        box.appendChild(evaluable);
+        var raiz = box; box = evaluable;
+        var verEval = function () { evaluable.style.display = b.sin_alumnos === true ? "none" : ""; };
+        sin.addEventListener("change", function () { b.sin_alumnos = sin.checked; verEval(); });
         /* Aspectos */
         var total = el("div", { class: "cf-total" });
         var pintarTotal = function () { var p = promedio(b.notas), n = ASPECTOS.filter(function (a) { return b.notas[a.id]; }).length; total.textContent = ""; total.appendChild(el("b", { class: "cf-nota is-" + tono(p), text: uno(p) })); total.appendChild(el("span", { class: "op-muted", text: "promedio · " + n + " de " + ASPECTOS.length + " aspectos calificados" })); };
@@ -160,6 +170,7 @@
         ]));
         var dev = el("input", { type: "checkbox" }); dev.checked = b.devolucion !== false; dev.addEventListener("change", function () { b.devolucion = dev.checked; });
         box.appendChild(el("label", { class: "op-acc", style: "font-size:13px;color:#D6D8DC" }, [dev, "Le di la devolución al entrenador al terminar la clase"]));
+        verEval(); box = raiz;
         box.appendChild(el("div", { class: "op-acc" }, [
             el("button", { type: "button", class: "op-btn is-fuerte", text: C.editar ? "Guardar cambios" : "Guardar calificación", onclick: function (ev) { sync(); guardar(ev.currentTarget); } }),
             el("button", { type: "button", class: "op-link", text: C.editar ? "Cancelar" : "Limpiar", onclick: function () { C.borrador = null; C.editar = null; pintar(); } })
@@ -171,11 +182,12 @@
         var d = { fecha: b.fecha, sucursal: bonito(b.sucursal), entrenador: bonito(b.entrenador), hora: b.hora || null, tipo_clase: b.tipo_clase || null,
             alumnos: b.alumnos === "" ? null : Math.max(0, Math.min(200, parseInt(b.alumnos, 10) || 0)), notas: {}, fortalezas: String(b.fortalezas || "").trim().slice(0, 1000) || null,
             mejorar: String(b.mejorar || "").trim().slice(0, 1000) || null, acuerdo: String(b.acuerdo || "").trim().slice(0, 1000) || null, devolucion: b.devolucion !== false };
-        ASPECTOS.forEach(function (a) { d.notas[a.id] = b.notas[a.id]; });
+        if (b.sin_alumnos === true) { d.sin_alumnos = true; d.notas = {}; d.promedio = 1; d.fortalezas = null; d.mejorar = null; d.acuerdo = null; d.devolucion = false; faltan = []; }
+        else ASPECTOS.forEach(function (a) { d.notas[a.id] = b.notas[a.id]; });
         if (!/^\d{4}-\d{2}-\d{2}$/.test(d.fecha) || !d.sucursal || !d.entrenador) { msg("Completá la fecha, la sucursal y el entrenador.", "bad"); return; }
         if (faltan.length) { msg("Falta calificar: " + faltan.map(function (a) { return a.nombre.toLowerCase(); }).join(", ") + ".", "bad"); return; }
-        d.promedio = Math.round(promedio(d.notas) * 100) / 100;
-        if (d.promedio < 3 && !d.mejorar) { msg("Con un promedio bajo, escribí qué tiene que mejorar: es lo que le sirve al entrenador.", "bad"); return; }
+        if (!d.sin_alumnos) d.promedio = Math.round(promedio(d.notas) * 100) / 100;
+        if (!d.sin_alumnos && d.promedio < 3 && !d.mejorar) { msg("Con un promedio bajo, escribí qué tiene que mejorar: es lo que le sirve al entrenador.", "bad"); return; }
         btn.disabled = true; msg("Guardando…");
         var t1 = setTimeout(function () { msg("Guardando… la conexión está lenta, no recargues la página."); }, 6000);
         var ahora = new Date().toISOString();

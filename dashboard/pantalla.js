@@ -197,6 +197,14 @@
            solo se la da por borrada si lo confirma el servidor. La pantalla queda enlazada hasta entonces. */
         if (!d.exists && d.metadata.fromCache) { if (primera) poner(espera("Sin conexión", "La pantalla " + codigo + " vuelve sola cuando haya internet")); return; }
         if (d.metadata.fromCache && d.exists && !primera) return;
+        /* «No existe» confirmado por el servidor una sola vez puede ser un tropiezo: se verifica 3 veces (cada 20 s) antes de desenlazar,
+           y mientras tanto la pantalla sigue con lo último que tenía. */
+        if (!d.exists && primera && !E.dudas) { E.dudas = 1; poner(espera("Calistenia Company", "Verificando la pantalla " + codigo + "…")); var chequeo = function () {
+            col("tv_pantalla").doc(codigo).get({ source: "server" }).then(function (r) {
+                if (r.exists) { location.reload(); return; }
+                if (++E.dudas > 3) { E.dudas = 99; guardarCookie(null); try { localStorage.removeItem(K); } catch (e) {} pedirCodigo("La pantalla " + codigo + " se borró del centro de mando. Enlazala de nuevo con este código."); } else setTimeout(chequeo, 20000);
+            }, function () { setTimeout(chequeo, 20000); }); }; setTimeout(chequeo, 20000); return; }
+        if (E.dudas && !d.exists) return;
         if (!d.exists) { if (primera) { guardarCookie(null); try { localStorage.removeItem(K); } catch (e) {} pedirCodigo("La pantalla " + codigo + " se borró del centro de mando. Enlazala de nuevo con este código."); } else { E.pantalla = null; escucharLista(null); reprogramar(); } primera = false; return; }
         var antes = E.pantalla; E.pantalla = d.data();
         /* «Recargar» desde el panel: la pantalla vuelve a abrir la página (toma la última versión). */
@@ -214,6 +222,12 @@
             var m = /pantalla\.js\?v=(\d+)/.exec(t || ""); if (m && m[1] !== VER) location.reload();
         }, function () {});
     }, 300000);
+    /* Red de seguridad: si la tele acumula errores o se queda sin datos de su pantalla por mucho rato, se recarga sola (máx. una vez cada 10 min). */
+    var errores = 0, sinDatos = 0;
+    function recargarSegura() { try { var u = Number(sessionStorage.getItem("cm_tv_rec") || 0); if (Date.now() - u < 600000) return; sessionStorage.setItem("cm_tv_rec", String(Date.now())); } catch (e) {} location.reload(); }
+    window.addEventListener("error", function () { errores++; });
+    window.addEventListener("unhandledrejection", function () { errores++; });
+    setInterval(function () { if (errores >= 5) recargarSegura(); errores = 0; if (!E.pantalla && !E.dudas && navigator.onLine !== false) { if (++sinDatos >= 5) recargarSegura(); } else sinDatos = 0; }, 60000);
     window.addEventListener("online", function () { reprogramar(); });
     document.addEventListener("keydown", function (e) { if (e.key === "ArrowRight" && E.items.length > 1) avanzar(); });
 })();
