@@ -117,7 +117,14 @@ async function sucursal(m, key) {
     const base = { marca, key_sucursal: key, fecha: String(ult.fecha), sentido: ult.sentido || "", puerta: ult.puerta || "", key_usuario: ult.key_usuario };
     /* Primero lo más rápido: el nombre que ya trae el registro. La tele lo muestra al instante… */
     const n0 = partirNombre(ult.cliente);
-    await ref.set(Object.assign({}, base, { nombre: n0.nombre, apellido: n0.apellido, pendiente: true, recibido: admin.firestore.FieldValue.serverTimestamp() }));
+    /* Dos vueltas se solapan unos segundos (así no queda hueco entre minuto y minuto): la transacción evita que las dos escriban el mismo paso. */
+    const nuevo = await db().runTransaction(async (t) => {
+        const s = await t.get(ref);
+        if (s.exists && s.data().marca === marca) return false;
+        t.set(ref, Object.assign({}, base, { nombre: n0.nombre, apellido: n0.apellido, pendiente: true, recibido: admin.firestore.FieldValue.serverTimestamp() }));
+        return true;
+    });
+    if (!nuevo) return;
     /* …y enseguida (todo a la vez) la foto, los días y el cargo. */
     const [ficha, cargo, foto] = await Promise.all([fichaDe(m, ult.key_usuario), rolesERP(ult.key_usuario), fotoDe(ult.key_usuario)]);
     const c = (ficha && ficha.cliente) || {}, n = partirNombre(c.nombre || ult.cliente), d = diasRestantes(ficha);
@@ -140,7 +147,7 @@ async function correr() {
         try { await catalogo(m); } catch (e) { console.warn("molinetes catálogo:", e.message); await estado({ error: e.message, conectado: !e.sinConexion, sucursales: keys.length }); if (e.sinConexion) return; }
     }
     if (!keys.length) { await estado({ error: "Ninguna pantalla tiene molinete elegido.", conectado: true, sucursales: 0 }); return; }
-    const fin = Date.now() + 55000;
+    const fin = Date.now() + 63000;
     let error = null;
     do {
         try { await vuelta(m, keys); error = null; } catch (e) { error = e.message; console.warn("molinetes vuelta:", e.message); if (e.sinConexion) break; }
@@ -149,5 +156,5 @@ async function correr() {
     await estado({ error, conectado: !(error && /Falta conectar/.test(error)), sucursales: keys.length });
 }
 
-exports.molinetesVivo = onSchedule({ schedule: "* * * * *", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 70, memory: "256MiB", retryCount: 0, maxInstances: 1 }, async () => { await correr(); });
+exports.molinetesVivo = onSchedule({ schedule: "* * * * *", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 80, memory: "256MiB", retryCount: 0, maxInstances: 2 }, async () => { await correr(); });
 exports._internos = { fotoDe, cargoDe, partirNombre, diasRestantes, filasDe, vuelta, esPersonal };
