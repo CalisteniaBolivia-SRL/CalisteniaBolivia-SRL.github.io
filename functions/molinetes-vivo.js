@@ -14,6 +14,8 @@ const { onSchedule } = require("firebase-functions/v2/scheduler");
 
 const db = () => admin.firestore();
 const FOTO = "https://calistenia.servisofts.com/images/usuario/";
+const WebSocket = require("ws");
+const ERP_WS_URL = process.env.SERP_WS_URL || "wss://serp.servisofts.com/ws/", MARCA = "---SSofts---";
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* "Carmen Ramos Herrera" → { nombre: "Carmen", apellido: "Ramos Herrera" } */
@@ -30,6 +32,34 @@ function diasRestantes(ficha) {
     const m = l.reduce((a, b) => (Number(b.dias_restantes) > Number(a.dias_restantes) ? b : a));
     return { dias: Number(m.dias_restantes), paquete: m.paquete || "" };
 }
+/* Roles del ERP de una persona (solo lectura; el ERP los entrega sin sesión). Cada persona se consulta una vez por hora.
+   Roles que NO cuentan como cargo: «Cliente» y los técnicos («MCP …», «CM …»). */
+const CACHE_ROL = new Map();
+function cargoDe(filas) {
+    const r = (filas || []).filter((x) => x && x.estado !== 0 && !x.fecha_off && x.rol && x.rol.descripcion && !/^\s*(cliente|mcp\b|cm\b)/i.test(x.rol.descripcion)).map((x) => String(x.rol.descripcion).trim());
+    return r.length ? Array.from(new Set(r)).slice(0, 2).join(" · ") : "";
+}
+function rolesERP(key) {
+    const c = CACHE_ROL.get(key);
+    if (c && Date.now() - c.t < 3600000) return Promise.resolve(c.v);
+    return new Promise((ok) => {
+        let ws, fin = false, buf = "";
+        const cerrar = (v) => { if (fin) return; fin = true; clearTimeout(t); try { ws.close(); } catch (e) {} if (v != null) CACHE_ROL.set(key, { t: Date.now(), v }); ok(v); };
+        const t = setTimeout(() => cerrar(null), 12000);
+        try { ws = new WebSocket(ERP_WS_URL); } catch (e) { return cerrar(null); }
+        ws.on("error", () => cerrar(null));
+        ws.on("message", (d) => {
+            buf += d.toString(); let i;
+            while ((i = buf.indexOf(MARCA)) >= 0) {
+                const crudo = buf.slice(0, i).split("---SSkey---")[0]; buf = buf.slice(i + MARCA.length);
+                let m; try { m = JSON.parse(crudo); } catch (e) { continue; }
+                if (m.component === "servicio" && m.type === "init") { ws.send(JSON.stringify({ version: "1.0", estado: "cargando", service: "roles_permisos", component: "usuarioRol", type: "getAllByUsuarios", keys: [key] }) + MARCA); continue; }
+                if (m.component === "usuarioRol" && m.type === "getAllByUsuarios" && m.estado !== "cargando") return cerrar(m.estado === "exito" ? cargoDe((m.data || {})[key]) : null);
+            }
+        });
+    });
+}
+
 /* Pasó el molinete (acceso concedido) y no tiene ningún paquete vigente: es personal (entrenadores, recepción, limpieza…). */
 function esPersonal(dias) { return dias == null; }
 function filasDe(r) { return Array.isArray(r) ? r : (r && (r.filas || r.eventos || r.items)) || []; }
@@ -55,9 +85,10 @@ async function vuelta(m, keys) {
         let ficha = null;
         try { ficha = await m.llamar("ver_cliente", { key_usuario: ult.key_usuario }); } catch (e) { ficha = null; }
         const c = (ficha && ficha.cliente) || {}, n = partirNombre(c.nombre || ult.cliente), d = diasRestantes(ficha);
+        const cargo = await rolesERP(ult.key_usuario);   // «Cajera», «Entrenador»…; "" si es solo cliente; null si el ERP no respondió
         await ref.set({
             marca, key_sucursal: key, fecha: String(ult.fecha), sentido: ult.sentido || "", puerta: ult.puerta || "",
-            nombre: n.nombre, apellido: n.apellido, dias: d.dias, paquete: d.paquete, personal: esPersonal(d.dias),
+            nombre: n.nombre, apellido: n.apellido, dias: d.dias, paquete: d.paquete, personal: !!cargo || esPersonal(d.dias), cargo: cargo || "",
             foto: FOTO + ult.key_usuario, recibido: admin.firestore.FieldValue.serverTimestamp()
         });
     }
@@ -84,4 +115,4 @@ async function correr() {
 }
 
 exports.molinetesVivo = onSchedule({ schedule: "* * * * *", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 60, memory: "256MiB", retryCount: 0, maxInstances: 1 }, async () => { await correr(); });
-exports._internos = { partirNombre, diasRestantes, filasDe, vuelta, esPersonal };
+exports._internos = { cargoDe, partirNombre, diasRestantes, filasDe, vuelta, esPersonal };

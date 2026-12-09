@@ -20,3 +20,12 @@ test("esPersonal: acceso concedido sin paquete vigente", () => {
     const { esPersonal } = require("../functions/molinetes-vivo")._internos;
     assert.strictEqual(esPersonal(null), true); assert.strictEqual(esPersonal(40), false); assert.strictEqual(esPersonal(0), false);
 });
+test("cargoDe: toma el cargo real y deja afuera Cliente y roles técnicos", () => {
+    const { cargoDe } = require("../functions/molinetes-vivo")._internos, f = (d, extra) => Object.assign({ estado: 1, fecha_off: null, rol: { descripcion: d } }, extra);
+    assert.strictEqual(cargoDe([f("Vendedor"), f("MCP Lectura")]), "Vendedor");
+    assert.strictEqual(cargoDe([f("Entrenador"), f("Cliente")]), "Entrenador");
+    assert.strictEqual(cargoDe([f("Cliente")]), "");
+    assert.strictEqual(cargoDe([f("CM Inversionistas")]), "");
+    assert.strictEqual(cargoDe([f("Cajero", { fecha_off: "2026-01-01" })]), "");
+    assert.strictEqual(cargoDe(undefined), "");
+});
