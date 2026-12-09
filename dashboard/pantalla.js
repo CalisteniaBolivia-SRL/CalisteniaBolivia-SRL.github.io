@@ -125,30 +125,69 @@
         if (RM.marcas && Date.now() - RM.t < 600000) return Promise.resolve(RM.marcas);
         return col("rec_marca").get().then(function (q) { RM.marcas = q.docs.map(function (d) { return d.data(); }); RM.t = Date.now(); return RM.marcas; }, function () { return RM.marcas || []; });
     }
+    /* Constancia de la sucursal: la prepara el servidor (tv_constancia/<key del molinete>); solo Bolivia */
+    var RC = { t: 0, k: "", d: null };
+    function leerConstancia() {
+        var k = E.pantalla && E.pantalla.acceso_sucursal;
+        if (PY || !k) return Promise.resolve(null);
+        if (RC.k === k && Date.now() - RC.t < 600000) return Promise.resolve(RC.d);
+        return db().collection("tv_constancia").doc(k).get().then(function (d) { RC = { t: Date.now(), k: k, d: d.exists ? d.data() : null }; return RC.d; }, function () { return RC.k === k ? RC.d : null; });
+    }
+    function slidesConstancia(c) {
+        if (!c) return [];
+        return [
+            { t: "Los más constantes de " + (c.mesTxt || "este mes"), sub: "días entrenados en lo que va del mes", l: c.mes },
+            { t: "Campeones de " + (c.anteriorTxt || "el mes pasado"), sub: "los que más vinieron el mes pasado", l: c.anterior },
+            { t: "Los más constantes de " + (c.anioTxt || "este año"), sub: "días entrenados en el año", l: c.anio }
+        ].filter(function (x) { return x.l && x.l.length; });
+    }
+    function fotoRc(key, nom) {
+        var fo = el("div", "rc-foto", (nom || "?").slice(0, 1).toUpperCase());
+        if (key) { var im = new Image(); im.alt = ""; im.onload = function () { fo.textContent = ""; fo.appendChild(im); }; im.src = "https://calistenia.servisofts.com/images/usuario/" + encodeURIComponent(key); }
+        return fo;
+    }
+    function cajaRecords(sede, t) {
+        var R = window.RECORDS, caja = el("div", "rc-muro");
+        var cab = el("div", "rc-cab"), izq = el("div", ""); izq.appendChild(el("small", "", "Calistenia Company")); var h1 = el("h1", "", "Muro de "); h1.appendChild(el("span", "", "récords")); izq.appendChild(h1);
+        cab.appendChild(izq); cab.appendChild(el("div", "rc-sede", sede)); caja.appendChild(cab);
+        if (t.ejercicio) {
+            var tit = el("h2", "rc-tit", "Récord de " + t.ejercicio.nombre); tit.appendChild(el("small", "", "las mejores marcas de la sucursal")); caja.appendChild(tit);
+            var cats = el("div", "rc-cats");
+            [["Hombres", t.H], ["Mujeres", t.M]].forEach(function (c) {
+                var cat = el("div", "rc-cat"); cat.appendChild(el("h3", "", c[0]));
+                if (!c[1].length) cat.appendChild(el("p", "rc-sin", "Todavía no hay marcas"));
+                else { var ol = el("ol", "rc-lista"); c[1].forEach(function (a, j) { var li = el("li", ""); li.appendChild(el("i", "", (j + 1) + ".")); li.appendChild(fotoRc(a.key, a.alumno)); li.appendChild(el("b", "", a.alumno)); li.appendChild(el("span", "", R.formato(a.marca, t.ejercicio))); ol.appendChild(li); }); cat.appendChild(ol); }
+                cats.appendChild(cat);
+            });
+            caja.appendChild(cats);
+        } else {
+            var tt = el("h2", "rc-tit", t.t); tt.appendChild(el("small", "", t.sub)); caja.appendChild(tt);
+            var cuerpo = el("div", "rc-cuerpo"), podio = el("div", "rc-podio");
+            [t.l[1], t.l[0], t.l[2]].forEach(function (a, j) {
+                var pu = [2, 1, 3][j];
+                if (!a) { podio.appendChild(el("div", "")); return; }
+                var top = el("div", "rc-top is-" + pu), dat = el("div", "rc-dat"), num = el("div", "rc-num", String(a.n));
+                num.appendChild(el("small", "", a.n === 1 ? "día" : "días"));
+                dat.appendChild(el("div", "rc-puesto", pu + ".º puesto")); dat.appendChild(el("div", "rc-nom", a.nombre)); dat.appendChild(num);
+                top.appendChild(fotoRc(a.key, a.nombre)); top.appendChild(dat); podio.appendChild(top);
+            });
+            cuerpo.appendChild(podio);
+            var ol2 = el("ol", "rc-lista"); t.l.slice(3, 10).forEach(function (a, j) { var li = el("li", ""); li.appendChild(el("i", "", (j + 4) + ".")); li.appendChild(el("b", "", a.nombre)); li.appendChild(el("span", "", a.n + " días")); ol2.appendChild(li); });
+            cuerpo.appendChild(ol2); caja.appendChild(cuerpo);
+        }
+        var pie = el("div", "rc-pie"); pie.appendChild(el("span", "", "¿Querés estar acá? Vení a entrenar y pedile a tu entrenador que cargue tu marca.")); caja.appendChild(pie);
+        return caja;
+    }
     function muroRecords(seg, poner, avanzar, fallo, luego) {
         var R = window.RECORDS, sede = (E.pantalla && E.pantalla.sucursal) || "";
         if (!R || !sede) { fallo(); return; }
-        leerMarcas().then(function (ms) {
-            var tabs = R.tableros(ms, sede, 5);
+        Promise.all([leerMarcas(), leerConstancia()]).then(function (a) {
+            var tabs = slidesConstancia(a[1]).concat(R.tableros(a[0], sede, 5));
             if (!tabs.length) { fallo(); return; }
             var i = 0, ini = E.i;
             (function paso() {
                 if (E.i !== ini) return;   // ya cambió el contenido
-                var t = tabs[i], caja = el("div", "rc-muro");
-                var cab = el("div", "rc-cab"), izq = el("div", ""); izq.appendChild(el("small", "", "Calistenia Company")); var h1 = el("h1", "", "Muro de "); h1.appendChild(el("span", "", "récords")); izq.appendChild(h1);
-                cab.appendChild(izq); cab.appendChild(el("div", "rc-sede", sede)); caja.appendChild(cab);
-                var tit = el("h2", "rc-tit", "Récord de " + t.ejercicio.nombre); tit.appendChild(el("small", "", "las mejores marcas de la sucursal")); caja.appendChild(tit);
-                var cats = el("div", "rc-cats");
-                [["Hombres", t.H], ["Mujeres", t.M]].forEach(function (c) {
-                    var cat = el("div", "rc-cat"); cat.appendChild(el("h3", "", c[0]));
-                    if (!c[1].length) cat.appendChild(el("p", "rc-sin", "Todavía no hay marcas"));
-                    else { var ol = el("ol", "rc-lista"); c[1].forEach(function (a, j) { var li = el("li", ""); li.appendChild(el("i", "", (j + 1) + "."));
-                        var fo = el("div", "rc-foto", (a.alumno || "?").slice(0, 1).toUpperCase()); if (a.key) { var im = new Image(); im.alt = ""; im.onload = function () { fo.textContent = ""; fo.appendChild(im); }; im.src = "https://calistenia.servisofts.com/images/usuario/" + encodeURIComponent(a.key); } li.appendChild(fo); li.appendChild(el("b", "", a.alumno)); li.appendChild(el("span", "", R.formato(a.marca, t.ejercicio))); ol.appendChild(li); }); cat.appendChild(ol); }
-                    cats.appendChild(cat);
-                });
-                caja.appendChild(cats);
-                var pie = el("div", "rc-pie"); pie.appendChild(el("span", "", "¿Querés estar acá? Vení a entrenar y pedile a tu entrenador que cargue tu marca.")); caja.appendChild(pie);
-                poner(caja);
+                poner(cajaRecords(sede, tabs[i]));
                 i++;
                 if (i < tabs.length) E.reloj = setTimeout(paso, seg * 1000); else E.reloj = setTimeout(E.items.length === 1 ? function () { i = 0; paso(); } : avanzar, seg * 1000);
             })();

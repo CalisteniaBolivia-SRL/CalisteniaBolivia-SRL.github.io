@@ -124,7 +124,7 @@
     /* Pedido del director: cada módulo con su propia tarjeta, igual en Bolivia y Paraguay. (Antes Denuncias, Sugerencias,
        Tareas, ATC y Referidos nuevos se escondían dentro de otro tablero; siguen también como pestaña ahí adentro.) */
     /* Dirección General, Ingresos en vivo y Tablero de sedes viven como pestañas de la Vista ejecutiva. */
-    var DENTRO = { direccion: "ejecutiva", ingresos: "ejecutiva", sedes: "ejecutiva", puntos: "ejecutiva" };
+    var DENTRO = { direccion: "ejecutiva", ingresos: "ejecutiva", sedes: "ejecutiva", puntos: "ejecutiva", records: "pantallas" };
     var ORDEN = ["hybrid_franquicia", "ejecutiva", "direccion", "ingresos", "sedes", "puntos", "franquicias", "contabilidad", "asistente", "reportes",
         "jefe_atc", "ref_ventas", "marketing", "meta", "redes", "creativo", "pantallas", "escuela_ventas", "snacks", "referidos", "embajadores",
         "atc", "entrenando", "records", "sugerencias",
