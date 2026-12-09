@@ -24,8 +24,8 @@ def twaManifest = [
     applicationId: 'com.capitalcorp.centrodemando',
     hostName: 'calisteniabolivia-srl.github.io', // The domain being opened in the TWA.
     launchUrl: '/dashboard/', // The start path for the TWA. Must be relative to the domain.
-    name: 'Capitalcorp Junto', // The application name.
-    launcherName: 'Capitalcorp Junto', // The name shown on the Android Launcher.
+    name: 'Capitalcorp', // The application name.
+    launcherName: 'Capitalcorp', // The name shown on the Android Launcher.
     themeColor: '#000000', // The color used for the status bar.
     themeColorDark: '#000000', // The color used for the dark status bar.
     navigationColor: '#000000', // The color used for the navigation bar.
