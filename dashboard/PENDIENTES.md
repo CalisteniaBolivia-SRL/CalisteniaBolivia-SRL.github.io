@@ -338,7 +338,10 @@ El director avisó que el conector ya está. Verificado con `serp_sesion`: 6 emp
 - Hybrid Bolivia: sin moneda base, sin plan de cuentas, sin tipos de producto ni productos, dos sucursales «Casa Matriz» repetidas.
 - Proverbios EAS: plan de cuentas cargado (304 cuentas), sin productos, dos «Casa Matriz» repetidas, zona horaria de Bolivia (es de Paraguay).
 - S&P: un producto («Local #1», alquiler), una «Casa Matriz», zona horaria de Bolivia (es de Paraguay).
-- No se escribió nada: falta el OK del director y los datos (sucursales, paquetes y precios, formas de pago, roles). Logos: ya cargados (PR #273).
+- Con el OK del director (09/12) se cargó por el conector: zona horaria America/Asuncion en Proverbios EAS y S&P; en Hybrid Bolivia, moneda base Boliviano y dólar referencial (6,96).
+- **Plan de cuentas de Hybrid: no se pudo.** El conector bloquea `clone_empresa` (borra la contabilidad de la empresa destino). Calistenia Bolivia tiene 591 cuentas: hay que clonarlo desde la app del ERP (Servisofts) o cargarlo cuenta por cuenta. Sin plan de cuentas no se pueden crear tipos de producto, formas de pago ni paquetes.
+- Dólar referencial mal cargado en Paraguay: Proverbios tiene 7 y S&P tiene 1 guaraní por dólar. Falta el valor que quiere el director.
+- Siguen faltando los datos de Hybrid (sucursales reales, paquetes y precios, formas de pago, roles), dar de baja la «Casa Matriz» repetida en Hybrid y Proverbios, y Pavelcorp SRL en el conector. Logos: ya cargados (PR #273).
 
 ## Inmobiliarias: Pavel Corp (Bolivia y Paraguay) y S&P (Paraguay) (pedido del 09/12)
 Hecho:
