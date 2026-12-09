@@ -202,7 +202,17 @@
 
     /* Memoria de consultas de solo lectura: lo que ya se leyó no se vuelve a pedir enseguida (las listas de clientes
        pesan miles de filas). Vive en la pestaña (memoria + sessionStorage) y se borra al salir. */
-    var DURA = { clientes_vencidos: 15, clientes_por_vencer: 15, clientes_sin_asistir: 15, clientes_cumpleanos: 30, listar_paquetes: 30, listar_sucursales: 60, listar_servicios: 60, listar_ventas: 3 };
+    var DURA = { clientes_vencidos: 15, clientes_por_vencer: 15, clientes_sin_asistir: 15, clientes_cumpleanos: 30, listar_paquetes: 30, listar_sucursales: 60, listar_servicios: 60, listar_ventas: 3,
+        listar_clientes_activos: 10, ocupacion_por_horario: 30, frecuencia_asistencia: 30, asistencia_por_instructor: 15, comparar_asistencia: 10, listar_prorrogas: 10, listar_facturas: 10 };
+    /* Reportes de un período ya cerrado (termina antes de ayer): no cambian, se guardan media hora. Los que llegan
+       hasta hoy no se guardan: son los números en vivo. */
+    var CERRADOS = { reporte_ventas: 1, reporte_asistencia: 1 };
+    function minutos(nombre, args) {
+        if (DURA[nombre]) return DURA[nombre];
+        var h = args && args.hasta;
+        if (CERRADOS[nombre] && /^\d{4}-\d{2}-\d{2}$/.test(h || "") && h < new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10)) return 30;
+        return 0;
+    }
     var MEM = {}, PREF = "cm.cache:";
     function claveCache(nombre, args) {
         var a = args || {}, o = {}; Object.keys(a).sort().forEach(function (k) { o[k] = a[k]; });
@@ -223,13 +233,26 @@
     }
     var enCurso = {};
     function copia(d) { return d == null ? d : JSON.parse(JSON.stringify(d)); }
+    /* Como mucho 6 consultas a la vez: un tablero pide unas 20 al abrir y, todas juntas, saturan al servidor. */
+    var MAX = 6, activas = 0, cola = [];
+    function turno(fn) {
+        return new Promise(function (ok, mal) {
+            var correr = function () { activas++; var sig = function () { activas--; var s = cola.shift(); if (s) s(); };
+                Promise.resolve().then(fn).then(function (d) { sig(); ok(d); }, function (e) { sig(); mal(e); }); };
+            if (activas < MAX) correr(); else cola.push(correr);
+        });
+    }
     function llamarConMemoria(nombre, args) {
-        var min = DURA[nombre];
-        if (!min) return llamar(nombre, args);
-        var k = claveCache(nombre, args), c = leerCache(k);
+        var min = minutos(nombre, args), k = claveCache(nombre, args);
+        if (!min) {
+            /* sin memoria: igual, dos pedidos idénticos al mismo tiempo salen como uno solo */
+            if (!enCurso[k]) enCurso[k] = turno(function () { return llamar(nombre, args); }).then(function (d) { delete enCurso[k]; return d; }, function (e) { delete enCurso[k]; throw e; });
+            return enCurso[k].then(copia);
+        }
+        var c = leerCache(k);
         if (c) return Promise.resolve(copia(c.dato));
         if (!enCurso[k]) {
-            enCurso[k] = llamar(nombre, args).then(function (d) {
+            enCurso[k] = turno(function () { return llamar(nombre, args); }).then(function (d) {
                 delete enCurso[k];
                 var err = d && typeof d === "object" && (d.estado === "error" || typeof d.error === "string");
                 if (!err && d != null) guardarCache(k, min, d);
