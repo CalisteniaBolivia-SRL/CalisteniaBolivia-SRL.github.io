@@ -14,7 +14,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
-<script>window.CM_FB_SIN_BARRA = true;</script>
+<script>window.CM_FB_SIN_BARRA = true; if (/[?&]embed=1/.test(location.search)) document.documentElement.className += " rf-embed";</script>
+<style>.rf-embed .cm-barra, .rf-embed .rf-top { display: none !important; } .rf-embed body, .rf-embed main.rf { padding-top: 0 !important; margin-top: 0 !important; }</style>
 <script src="cm-firebase.js?v=16"></script>
 <script src="referidos-logica.js?v=4"></script>
 <script src="fb-referidos.js?v=6"></script>
