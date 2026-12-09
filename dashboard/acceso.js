@@ -83,7 +83,7 @@
     });
     function ver(id) {
         PASOS.forEach(function (p) { var n = document.getElementById(p); if (n) n.hidden = p !== id; });
-        document.body.classList.toggle("cc", id !== "portal" && id !== "portal-py" && id !== "portal-hy");
+        document.body.classList.toggle("cc", id !== "portal" && id !== "portal-py");
         nav.hidden = id === "acceso";
         if (id !== "portal") document.querySelectorAll('#nav-portal a[href="#muro"], #nav-portal a[href="#equipo"]').forEach(function (el) { el.hidden = true; });
         window.scrollTo(0, 0);
