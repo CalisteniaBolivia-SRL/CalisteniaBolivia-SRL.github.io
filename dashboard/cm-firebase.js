@@ -209,9 +209,12 @@
             .then(function (r) { return ((r && r.filas) || []).map(function (f) { return String(f.grupo || "").trim(); }); }).catch(function () { return []; });
         /* La lista guardada en la configuración es la de Bolivia; en Paraguay solo vale lo que dicen sus ventas. */
         var deConfig = window.CM_PAIS === "paraguay" ? Promise.resolve([]) : db().collection("config").doc("sucursales").get().then(function (x) { return x.exists ? (x.data().lista || []) : []; }).catch(function () { return []; });
-        cacheSucursales = Promise.all([deConfig, deVentas]).then(function (a) {
+        /* Las sedes del ERP (sin tiendas ni las dadas de baja) van primero: traen el nombre bien escrito. */
+        var deERP = window.CM.llamar("listar_sucursales", {})
+            .then(function (r) { var l = Array.isArray(r) ? r : ((r && (r.result || r.filas)) || []); return l.filter(function (x) { return x && x.tipo_tienda !== true && x.estado_app !== 0; }).map(function (x) { return String(x.descripcion || x.nombre || "").trim(); }); }).catch(function () { return []; });
+        cacheSucursales = Promise.all([deConfig, deVentas, deERP]).then(function (a) {
             var vistos = {}, out = [];
-            a[0].concat(a[1]).forEach(function (s) { var t = String(s || "").trim(), k = t.toLowerCase(); if (t && !vistos[k]) { vistos[k] = 1; out.push(t); } });
+            a[2].concat(a[1], a[0]).forEach(function (s) { var t = String(s || "").trim(), k = t.toLowerCase(); if (t && !vistos[k]) { vistos[k] = 1; out.push(t); } });
             return out.sort(function (x, y) { return x.localeCompare(y); });
         });
         return cacheSucursales;

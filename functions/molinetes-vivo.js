@@ -103,18 +103,26 @@ async function fichaDe(m, key) {
     return v;
 }
 
+/* En la pantalla solo sale quien ENTRA. En los molinetes de Calistenia la entrada es el sentido «1» (Puerta 2) y la salida el «0»
+   (Puerta 1): así se comprobó con las asistencias del día. Si una sucursal lo tuviera al revés, se cambia con MOLINETE_SENTIDO_ENTRADA. */
+const SENTIDO_ENTRADA = String(process.env.MOLINETE_SENTIDO_ENTRADA || "1");
+function ultimaEntrada(filas) {
+    return (filas || []).filter((e) => e && e.key_usuario && String(e.sentido) === SENTIDO_ENTRADA).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))[0];
+}
+
 /* Último paso ya mostrado por sucursal (en memoria: no se lee la base en cada vuelta). */
 const VISTO = new Map();
 async function sucursal(m, key) {
     const ref = db().collection("tv_acceso").doc(key);
     if (!VISTO.has(key)) { const p = await ref.get(); VISTO.set(key, p.exists ? p.data().marca : ""); }
-    const ev = await m.llamar("eventos_molinete", { key_sucursal: key, tipo: "concedidos", limite: 3 });
-    const ult = filasDe(ev).filter((e) => e && e.key_usuario).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))[0];
+    /* Se pide más de uno: si alguien sale justo después de otro que entra, la salida no tapa a la entrada. */
+    const ev = await m.llamar("eventos_molinete", { key_sucursal: key, tipo: "concedidos", limite: 10 });
+    const ult = ultimaEntrada(filasDe(ev));
     if (!ult) return;
     const marca = String(ult.fecha) + "|" + ult.key_usuario;
     if (VISTO.get(key) === marca) return;
     VISTO.set(key, marca);
-    const base = { marca, key_sucursal: key, fecha: String(ult.fecha), sentido: ult.sentido || "", puerta: ult.puerta || "", key_usuario: ult.key_usuario };
+    const base = { marca, key_sucursal: key, fecha: String(ult.fecha), sentido: "entrada", puerta: ult.puerta || "", key_usuario: ult.key_usuario };
     /* Primero lo más rápido: el nombre que ya trae el registro. La tele lo muestra al instante… */
     const n0 = partirNombre(ult.cliente);
     /* Dos vueltas se solapan unos segundos (así no queda hueco entre minuto y minuto): la transacción evita que las dos escriban el mismo paso. */
@@ -157,4 +165,4 @@ async function correr() {
 }
 
 exports.molinetesVivo = onSchedule({ schedule: "* * * * *", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 80, memory: "256MiB", retryCount: 0, maxInstances: 2 }, async () => { await correr(); });
-exports._internos = { fotoDe, cargoDe, partirNombre, diasRestantes, filasDe, vuelta, esPersonal };
+exports._internos = { ultimaEntrada, fotoDe, cargoDe, partirNombre, diasRestantes, filasDe, vuelta, esPersonal };

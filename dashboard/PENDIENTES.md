@@ -388,3 +388,4 @@ Falta:
 - Hecho (09/12): lector de molinetes sin hueco entre minuto y minuto: dos vueltas se solapan unos segundos y una transacción evita escribir dos veces el mismo paso. Función publicada. Medido: del paso en el ERP a la base ≈ 1 s.
 - Hecho (09/12): el lector de molinetes pregunta cada 0,3 s (antes 2 s). Función publicada.
 - Hecho (09/12): Entrenadores se divide por sucursal con la hoja «Mancomunado» (o su resumen «Hoja 1») del archivo del mes. Falta que el índice de Entrenadores esté compartido como Lector.
+- Hecho (09/12): las listas de sucursales (Calificación de entrenadores y demás) ahora traen las sedes reales del ERP (sin tiendas ni sedes dadas de baja), con el nombre bien escrito. Antes salían solo las dos de la configuración.
