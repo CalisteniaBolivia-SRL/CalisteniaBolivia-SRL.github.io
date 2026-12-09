@@ -213,7 +213,8 @@ service cloud.firestore {
 
     // ---------- Muro de récords (Bolivia): el entrenador carga la marca del alumno; la pantalla de la sucursal la muestra ----------
     match /rec_marca/{id} {
-      allow read: if sesion() || refSesion();
+      // lectura abierta: la tele del muro de récords no tiene usuario del ERP (escribir sigue pidiendo sesión)
+      allow read: if true;
       allow create: if (sesion() || refSesion()) && request.resource.data.uid == yo()
         && soloCampos(['uid', 'por', 'alumno', 'sexo', 'ejercicio', 'marca', 'sucursal', 'fecha', 'ts', 'key'])
         && texto('por', 120) && request.resource.data.alumno is string && request.resource.data.alumno.size() >= 3 && request.resource.data.alumno.size() <= 80
@@ -269,7 +270,8 @@ service cloud.firestore {
 
     // ---------- Muro de récords (Paraguay): el entrenador carga la marca del alumno; la pantalla de la sucursal la muestra ----------
     match /py_rec_marca/{id} {
-      allow read: if sesion() || refSesion();
+      // lectura abierta: la tele del muro de récords no tiene usuario del ERP (escribir sigue pidiendo sesión)
+      allow read: if true;
       allow create: if (sesion() || refSesion()) && request.resource.data.uid == yo()
         && soloCampos(['uid', 'por', 'alumno', 'sexo', 'ejercicio', 'marca', 'sucursal', 'fecha', 'ts', 'key'])
         && texto('por', 120) && request.resource.data.alumno is string && request.resource.data.alumno.size() >= 3 && request.resource.data.alumno.size() <= 80

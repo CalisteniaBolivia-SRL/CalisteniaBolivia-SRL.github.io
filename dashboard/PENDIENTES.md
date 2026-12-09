@@ -400,3 +400,4 @@ Falta:
 - Hecho (09/12): Tablero de sedes: el aviso «Sueldos: dato en corrección» ya no sale cuando Atc/Entrenadores se reparten por sucursal con el Resumen. Sigue como común Oficina (central) y Limpieza (archivo vacío).
 - Hecho (09/12): Muro de récords: las marcas de la sucursal esperan hasta 8 s a que la sesión esté lista y, si no se pueden leer o no hay marcas de esa sucursal, el pie de la pantalla lo dice (antes fallaba en silencio y solo salía la constancia). Bolivia y Paraguay.
 - Hecho (09/12): Muro de récords: «Tu usuario no tiene sucursales para mostrar» — el lector no entendía la respuesta del sistema cuando venía como lista; ahora la entiende y, si no trae sedes, usa la lista del centro de mando. Bolivia y Paraguay.
+- Hecho (09/12): reglas publicadas: las marcas (rec_marca / py_rec_marca) se leen sin sesión para la tele del muro; escribir sigue pidiendo sesión del ERP. La constancia del muro sí necesita sesión.

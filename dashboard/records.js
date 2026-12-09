@@ -40,7 +40,10 @@
             var t0 = Date.now();
             return new Promise(function (ok) { (function esp() { if (window.firebase && firebase.apps.length && firebase.auth().currentUser) return ok(true); if (Date.now() - t0 > 8000) return ok(false); setTimeout(esp, 400); })(); });
         }).then(function (hay) {
-            if (!hay) { EST.marcas = "sin-sesion"; return []; }
+            /* sin sesión (la tele): las marcas se leen igual, la regla las deja abiertas para el muro */
+            if (!window.firebase) { EST.marcas = "error"; return []; }
+            try { if (!firebase.apps.length && window.CM_FIREBASE_CONFIG) firebase.initializeApp(window.CM_FIREBASE_CONFIG); } catch (e) {}
+            if (!firebase.apps.length) { EST.marcas = "error"; return []; }
             return firebase.firestore().collection((PY ? "py_" : "") + "rec_marca").get().then(function (q) { EST.marcas = "ok"; EST.n = q.size; return q.docs.map(function (d) { return d.data(); }); });
         }).catch(function (e) { EST.marcas = e && e.code === "permission-denied" ? "sin-permiso" : "error"; return []; });
     }
