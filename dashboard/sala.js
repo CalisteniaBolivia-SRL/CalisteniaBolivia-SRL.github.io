@@ -108,11 +108,11 @@
     }
     function leer(pais, hoy) {
         var p = H.periodos(hoy), meses = [H.mesAnterior(hoy.slice(0, 7)), hoy.slice(0, 7)];
-        if (pais === "paraguay") return sync("paraguay").then(function () { return docs("snk_py", meses); }).then(function (ds) { return H.datosPy(ds.filter(Boolean), {}); });
+        if (pais === "paraguay") return docs("snk_py", meses).then(function (ds) { return H.datosPy(ds.filter(Boolean), {}); });
         if (!window.CM || !CM.conSesion || !CM.conSesion()) return Promise.reject(new Error("sin Calistenia"));
         return Promise.all([
             conTiempo(CM.llamar("reporte_ventas", { desde: p.antIni, hasta: hoy, agrupar_por: "dia" }), 45000).then(function (r) { if (typeof r === "string") r = JSON.parse(r); return r && r.result && !r.filas ? r.result : r; }),
-            sync("bolivia").then(function () { return docs("snk_bo", meses); }).then(null, function () { return []; })
+            docs("snk_bo", meses).then(null, function () { return []; })
         ]).then(function (a) { return H.datosBo({ porDia: a[0], snk: a[1] }); });
     }
     function variacion(a, b) { return b > 0 ? Math.round((a - b) / b * 100) : null; }
@@ -129,13 +129,18 @@
         if (document.getElementById("sala-kpis-" + sufijo)) return;
         var intentos = 0;
         (function esperar() {
-            if (!CMFB.sesionVigente || !CMFB.sesionVigente()) { if (++intentos < 10) setTimeout(esperar, 1500); return; }
+            if (!CMFB.sesionVigente || !CMFB.sesionVigente()) { if (++intentos < 40) setTimeout(esperar, 400); return; }
             if (!puedeVer(pais)) return;
             var caja = el("section", "cm-block sala-kpis"); caja.id = "sala-kpis-" + sufijo; caja.hidden = true;
             var hoySec = document.getElementById("hoy-" + pais), hero = main.querySelector(".cm-hero");
             main.insertBefore(caja, hoySec || (hero ? hero.nextSibling : main.firstChild));
             var hoy = H.hoyEn(tz);
-            leer(pais, hoy).then(function (d) {
+            var CK = "cm_sala_" + sufijo, viejo = null, cc = null, pidioCl = false, llenarActual = null;
+            try { viejo = JSON.parse(localStorage.getItem(CK) || "null"); } catch (e) {}
+            if (viejo && (viejo.hoy !== hoy || !viejo.d)) viejo = null;
+            function guardar(d) { try { localStorage.setItem(CK, JSON.stringify({ hoy: hoy, d: d, c: cc || (viejo && viejo.c) || null })); } catch (e) {} }
+            function dibujar(d) {
+                caja.textContent = "";
                 var r = H.resumen(d.dias, hoy);
                 var semana = new Date(Date.parse(hoy + "T12:00:00Z") - 7 * 864e5).toISOString().slice(0, 10);
                 var hace7 = d.dias[semana] ? d.dias[semana].t : 0, ventasHoy = d.dias[hoy] ? d.dias[hoy].n : 0;
@@ -168,15 +173,18 @@
                 var kRet = kpi("Retención · 30 días", "—", function (s) { s.textContent = "cargando…"; }, py ? "muro.html?pais=paraguay#p8" : "muro.html#p8");
                 var kBaj = kpi("Bajas · 30 días", "—", function (s) { s.textContent = "cargando…"; }, py ? "comercial.html?pais=paraguay" : "comercial.html");
                 g.classList.add("is-6");
-                clientes(pais, hoy).then(function (c) {
-                    var rt = c && H.retencion(c.activos, c.bajas); if (!rt) throw new Error("sin dato");
+                var llenar = function (c) {
+                    var rt = c && H.retencion(c.activos, c.bajas); if (!rt) { kRet.remove(); kBaj.remove(); g.classList.remove("is-6"); return; }
                     var n = function (x) { return Number(x).toLocaleString("es"); };
                     kRet.querySelector("b").textContent = String(rt.pct).replace(".", ",") + " %";
                     kRet.querySelector("small").textContent = n(rt.activos) + " activos hoy · de cada 100 con plan, siguen " + Math.round(rt.pct);
                     kBaj.querySelector("b").textContent = n(rt.bajas);
                     kBaj.querySelector("small").textContent = rt.bajas === 0 ? "nadie dejó vencer su plan" : "se les venció el plan y no renovaron: llamarlos";
                     kBaj.classList.toggle("is-rojo", rt.pct < 85);
-                }).catch(function () { kRet.remove(); kBaj.remove(); g.classList.remove("is-6"); });
+                };
+                llenarActual = llenar;
+                if (cc) llenar(cc); else if (viejo && viejo.c) llenar(viejo.c);
+                if (!pidioCl) { pidioCl = true; clientes(pais, hoy).then(function (c) { cc = c; guardar(d); if (llenarActual) llenarActual(c); }).catch(function () { if (!(viejo && viejo.c)) { kRet.remove(); kBaj.remove(); g.classList.remove("is-6"); } }); }
                 var pend = kpi("Pendientes", "—", function (s) { s.textContent = "cargando…"; }, "#hoy-" + pais);
                 function contarPend() {
                     var h = document.getElementById("hoy-" + pais), items = h && !h.hidden ? h.querySelectorAll(".cm-hoy-item") : [], n = 0, u = 0;
@@ -190,7 +198,12 @@
                 caja.appendChild(cab); caja.appendChild(g);
                 caja.appendChild(el("p", "sala-kpis__nota", py ? "Ventas del ERP de Paraguay, en guaraníes. Detalle en Ingresos en vivo." : "Paquetes de Calistenia más snacks y alquileres del ERP, en bolivianos. Detalle en Ingresos en vivo."));
                 caja.hidden = false;
-            }).catch(function () { caja.remove(); });
+            }
+            /* Al abrir, se muestra al instante lo último guardado de hoy; los datos frescos reemplazan en cuanto llegan. */
+            if (viejo) dibujar(viejo.d);
+            leer(pais, hoy).then(function (d) { guardar(d); dibujar(d); if (!viejo) { viejo = { d: d }; } }).catch(function () { if (!viejo) caja.remove(); });
+            /* Los snacks se sincronizan aparte (hasta 8 s): cuando terminan, se actualiza sin que nadie espere. */
+            sync(pais).then(function () { return leer(pais, hoy); }).then(function (d) { guardar(d); dibujar(d); }).catch(function () {});
         })();
     }
 
