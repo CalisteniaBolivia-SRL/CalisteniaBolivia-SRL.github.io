@@ -20,7 +20,7 @@
     "path": "./capital.jks",
     "alias": "capital"
   },
-  "appVersionCode": 1,
+  "appVersionCode": 2,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://calisteniabolivia-srl.github.io/dashboard/app/manifest.webmanifest",
