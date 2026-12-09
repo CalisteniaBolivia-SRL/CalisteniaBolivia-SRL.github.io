@@ -426,6 +426,93 @@
         });
         return mejor ? { real: true, filas: mejor.filas } : { real: false, filas: base.filter(function (f) { return f.monto > 0; }) };
     }
+    /* ---------- sueldos por sucursal: el índice de planillas mensuales de cada área ----------
+       La pestaña «3.Planilla Sueldo» trae un enlace por área («Link Oficina», «Link Atc», «Link Entrenadores»,
+       «Link Limpieza»). Cada enlace abre un índice (pestaña «Historial») con una fila por mes: el ID del archivo del mes,
+       la hoja con el pago final y las letras de las columnas de importe y de neto a pagar. Ese archivo del mes trae una fila
+       por persona CON su sucursal. Acá solo se suma por sucursal: los nombres de las personas nunca se guardan. */
+    function colIdx(l) { l = String(l || "").trim().toUpperCase(); if (!/^[A-Z]{1,2}$/.test(l)) return -1; var n = 0; for (var i = 0; i < l.length; i++) n = n * 26 + (l.charCodeAt(i) - 64); return n - 1; }
+    /* Pares «área → enlace» de lo que la pestaña trae arriba: «Link de Detalle  Link Oficina Link Atc…» en el mismo orden que los enlaces. */
+    function areasDe(filas) {
+        var rot = [], urls = [], re = /https?:\/\/docs\.google\.com\/spreadsheets\/d\/[a-zA-Z0-9_-]{20,}/g;
+        for (var i = 0; i < Math.min((filas || []).length, 8); i++) (filas[i] || []).forEach(function (c) {
+            c = String(c || ""); var m = c.match(re); (m || []).forEach(function (u) { if (urls.indexOf(u) < 0) urls.push(u); });
+            var r; var rl = /link\s+(?:de\s+)?([a-záéíóúñ]+)/gi; while ((r = rl.exec(c))) rot.push(r[1]);
+        });
+        if (!urls.length || rot.length !== urls.length) return [];
+        return urls.map(function (u, i) { return { area: rot[i], url: u }; });
+    }
+    /* Índice mensual: [{ mes, id, hoja, colImporte, colNeto }] solo de los meses que ya tienen archivo. */
+    function indiceMeses(g) {
+        var cab = -1, c = {};
+        for (var i = 0; i < Math.min((g || []).length, 4) && cab < 0; i++) (g[i] || []).forEach(function (t, j) {
+            var v = norm(t); if (/^id archivo/.test(v)) c.id = j; else if (/^hoja planilla/.test(v)) c.hoja = j; else if (/^col\.? importe/.test(v)) c.imp = j; else if (/^col\.? neto/.test(v)) c.neto = j; else if (v === "mes") c.mes = j;
+            if (c.id != null && c.mes != null) cab = i;
+        });
+        if (cab < 0) return [];
+        var out = [];
+        for (var k = cab + 1; k < g.length; k++) {
+            var f = g[k] || [], id = String(f[c.id] || "").trim();
+            if (!/^[a-zA-Z0-9_-]{20,}$/.test(id)) continue;
+            out.push({ mes: norm(f[c.mes]), id: id, hoja: String(f[c.hoja] || "").trim(), colImporte: String(f[c.imp] || "").trim(), colNeto: String(f[c.neto] || "").trim() });
+        }
+        return out;
+    }
+    /* Qué mes leer: el de hoy si ya tiene archivo; si no, el último anterior que lo tenga (exacto: false). */
+    function mesDelIndice(idx, hoy) {
+        hoy = hoy || new Date(); var cur = hoy.getMonth(), exacto = null, previo = null;
+        (idx || []).forEach(function (m) { var n = MESES.indexOf(m.mes); if (n < 0) return; if (n === cur) exacto = m; else if (n < cur) previo = m; });
+        return exacto ? { m: exacto, exacto: true } : previo ? { m: previo, exacto: false } : null;
+    }
+    /* Archivo del mes → suma por sucursal ({ porSede: { clave: monto }, comun, filas }). Una fila cuenta si trae un número
+       en la columna de neto (o de importe) y no es un total; si nombra una sucursal va a ella, si no (reemplazos) es común. */
+    function sueldosMes(grilla, sedes, colNeto, colImporte) {
+        var lista = (sedes || []).map(function (x) { return { clave: x.clave, n: norm(x.nombre) }; }).filter(function (x) { return x.n.length >= 3; });
+        function sedeDe(t) { var v = norm(t); if (!v || v.length > 40) return null; var m = lista.filter(function (x) { return v === x.n; }); return m.length === 1 ? m[0].clave : null; }
+        var ci = colIdx(colNeto); if (ci < 0) ci = colIdx(colImporte);
+        var out = { porSede: {}, comun: 0, filas: 0 };
+        if (ci < 0) return out;
+        (grilla || []).forEach(function (f) {
+            f = (f || []).map(function (x) { return String(x == null ? "" : x).trim(); });
+            if (f.some(function (t) { return /^\s*total\b/i.test(t); })) return;
+            var v = numero(f[ci]); if (!v || v.pct || !(v.n > 0)) return;
+            var txt = f.slice(0, ci).filter(function (t) { return t && !numero(t); }); if (!txt.length) return;
+            var sede = null; txt.forEach(function (t) { if (!sede) sede = sedeDe(t); });
+            if (sede) out.porSede[sede] = Math.round(((out.porSede[sede] || 0) + v.n) * 100) / 100; else out.comun = Math.round((out.comun + v.n) * 100) / 100;
+            out.filas++;
+        });
+        return out;
+    }
+    /* Pone los sueldos por sucursal en lugar de la fila por área de la pestaña principal.
+       filas: lo que dio filasPE/elegirPE; res: [{ area, porSede, comun, exacto, mes }] (una por área leída).
+       - Mes con archivo: se usa lo que dice el archivo (por sucursal; los reemplazos sin sucursal quedan como común del área).
+       - Mes sin archivo todavía: el total del área que dice el P.E. se reparte con la proporción del último mes leído.
+       No toca nada si la pestaña ya trae sueldos por sucursal, ni las áreas cuyo archivo no nombra ninguna sucursal (Oficina). */
+    function aplicarSueldos(filas, res) {
+        filas = filas || [];
+        if (filas.some(function (f) { return f.sede && /planilla|sueldo/i.test(f.tab || ""); })) return filas;
+        var out = filas.slice(), usadas = [];
+        (res || []).forEach(function (r) {
+            var claves = Object.keys(r.porSede || {}); if (!claves.length) return;
+            var rot = "Planilla · " + r.area, na = norm(rot), idx = -1;
+            out.forEach(function (f, i) { if (f.comun && norm(f.comun) === na) idx = i; });
+            var suma = claves.reduce(function (a, k) { return a + r.porSede[k]; }, 0) + (r.comun || 0);
+            var total = r.exacto ? suma : (idx >= 0 ? out[idx].monto : 0);
+            if (!(total > 0)) return;
+            var nuevas = [];
+            claves.forEach(function (k) {
+                var m = r.exacto ? r.porSede[k] : total * r.porSede[k] / suma;
+                nuevas.push({ k: hashK("sueldo|" + na + "|" + k), tab: "Planilla Sueldo", sede: k, comun: null, concepto: "Planilla Sueldo", sub: null, monto: Math.round(m * 100) / 100, origen: r.exacto ? "archivo" : "proporcion", mesRef: r.exacto ? "" : r.mes });
+            });
+            var resto = Math.round((total - nuevas.reduce(function (a, f) { return a + f.monto; }, 0)) * 100) / 100;
+            if (resto > 0.5) nuevas.push({ k: hashK("sueldo|" + na + "|comun"), tab: "Planilla Sueldo", sede: null, comun: rot, concepto: "Planilla Sueldo", sub: null, monto: resto });
+            if (idx >= 0) out.splice(idx, 1);
+            out = out.concat(nuevas); usadas.push(r.area);
+        });
+        out.usadas = usadas;
+        return out;
+    }
+
     /* Alquiler que la planilla no trae este mes (ya pagado, o sin cargar): se completa con lo que Dirección anotó
        para esa sede (manual) o, si no hay, con el último alquiler que se leyó de la planilla (memoria: { sede: { monto, mes } }).
        No toca los renglones leídos; devuelve la lista con los renglones agregados (origen: "manual" | "anterior"). */
@@ -465,6 +552,6 @@
         return r;
     }
 
-    var API = { detalleDe: detalleDe, detallesDe: detallesDe, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
+    var API = { detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PUNTOS = API;
 })(this);
