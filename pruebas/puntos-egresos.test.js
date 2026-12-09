@@ -91,3 +91,49 @@ test("pestaña con varios enlaces arriba (sueldos): detallesDe los trae todos, s
     assert.deepStrictEqual(P.detallesDe(filas).map((x) => x.slice(-30)), ["A".repeat(30), "B".repeat(30), "C".repeat(30)]);
     assert.deepStrictEqual(P.detallesDe([["Fecha", "Servicio"]]), []);
 });
+
+/* ---------- sueldos por sucursal (índice de planillas mensuales de cada área) ---------- */
+const SEDES_S = [{ clave: "c", nombre: "Cristo" }, { clave: "s", nombre: "Sur" }, { clave: "g", nombre: "Guaracachi" }];
+const ID_A = "A".repeat(30), ID_B = "B".repeat(30);
+test("areasDe: junta cada «Link <área>» con su enlace, en orden", () => {
+    const f = [["Link de Detalle  Link Oficina Link Atc", "x", "https://docs.google.com/spreadsheets/d/" + ID_A + "/edit https://docs.google.com/spreadsheets/d/" + ID_B + "/edit https://docs.google.com/spreadsheets/d/" + "C".repeat(30) + "/edit"]];
+    const a = P.areasDe(f);
+    assert.deepEqual(a.map((x) => x.area), ["Detalle", "Oficina", "Atc"]);
+    assert.equal(P.areasDe([["Link Atc Link Limpieza", "https://docs.google.com/spreadsheets/d/" + ID_A]]).length, 0);
+});
+test("indiceMeses y mesDelIndice: solo meses con archivo; si falta el de hoy, el último anterior", () => {
+    const g = [["Mes", "N°", "ID archivo (Google Sheets)", "Hoja planilla", "Col. importe", "Col. neto a pagar"],
+        ["Enero", "1", ID_A, "Sueldos", "L", "M"], ["Febrero", "2", ID_B, "Pagos", "E", "I"], ["Marzo", "3", "", "Pagos", "E", "I"]];
+    const idx = P.indiceMeses(g);
+    assert.equal(idx.length, 2);
+    assert.equal(idx[0].hoja, "Sueldos"); assert.equal(idx[0].colNeto, "M");
+    const q = P.mesDelIndice(idx, new Date(2026, 1, 10)); assert.equal(q.exacto, true); assert.equal(q.m.id, ID_B);
+    const w = P.mesDelIndice(idx, new Date(2026, 2, 10)); assert.equal(w.exacto, false); assert.equal(w.m.id, ID_B);
+    assert.equal(P.mesDelIndice(idx.slice(1), new Date(2026, 0, 10)), null);
+});
+test("sueldosMes: suma el neto por sucursal; sin sucursal es común; ignora totales", () => {
+    const g = [["N°", "Sucursal", "Datos de Personal", "Total"],
+        ["1", "Cristo", "Persona 1", "2.000,00"], ["2", "Cristo", "Persona 2", "2.100,00"], ["3", "Sur", "Persona 3", "1.500,00"],
+        ["4", "Reemplazo", "Persona 4", "260,00"], ["TOTAL", "", "", "5.860,00"]];
+    const r = P.sueldosMes(g, SEDES_S, "D", "D");
+    assert.equal(r.porSede.c, 4100); assert.equal(r.porSede.s, 1500); assert.equal(r.comun, 260); assert.equal(r.filas, 4);
+});
+test("aplicarSueldos: mes con archivo usa lo del archivo; sin archivo reparte el total del P.E. con la proporción", () => {
+    const base = [{ k: "x", tab: "Planilla Sueldo", sede: null, comun: "Planilla · Atc", concepto: "Planilla Sueldo", sub: null, monto: 1000 },
+        { k: "y", tab: "Planilla Sueldo", sede: null, comun: "Planilla · Oficina", concepto: "Planilla Sueldo", sub: null, monto: 500 }];
+    const prop = P.aplicarSueldos(base, [{ area: "Atc", porSede: { c: 300, s: 100 }, comun: 0, exacto: false, mes: "octubre" }]);
+    const rc = prop.filter((f) => f.sede === "c")[0], rs = prop.filter((f) => f.sede === "s")[0];
+    assert.equal(rc.monto, 750); assert.equal(rs.monto, 250);
+    assert.ok(prop.some((f) => f.comun === "Planilla · Oficina"));
+    assert.ok(!prop.some((f) => f.comun === "Planilla · Atc"));
+    const ex = P.aplicarSueldos(base, [{ area: "Atc", porSede: { c: 300, s: 100 }, comun: 50, exacto: true, mes: "diciembre" }]);
+    assert.equal(ex.filter((f) => f.sede === "c")[0].monto, 300);
+    assert.equal(ex.filter((f) => f.comun === "Planilla · Atc")[0].monto, 50);
+    const rep = P.repartirPE(ex, SEDES_S); assert.equal(rep.sedes.c.lineas.filter((l) => l.rubro === "Sueldos")[0].monto, 300);
+});
+test("aplicarSueldos: no toca la pestaña si ya trae sueldos por sucursal ni áreas sin sucursales", () => {
+    const ya = [{ k: "z", tab: "Planilla Sueldo", sede: "c", comun: null, concepto: "Planilla Sueldo", sub: null, monto: 10 }];
+    assert.equal(P.aplicarSueldos(ya, [{ area: "Atc", porSede: { c: 1 }, exacto: true }]), ya);
+    const b = [{ k: "x", tab: "Planilla Sueldo", sede: null, comun: "Planilla · Oficina", concepto: "Planilla Sueldo", sub: null, monto: 500 }];
+    assert.equal(P.aplicarSueldos(b, [{ area: "Oficina", porSede: {}, comun: 500, exacto: true }]).length, 1);
+});

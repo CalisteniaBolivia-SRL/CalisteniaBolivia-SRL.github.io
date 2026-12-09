@@ -186,7 +186,26 @@
                     if (!f.length || /^detalle$/i.test(String((f[0] || [])[0] || "").trim())) return { real: false, filas: [], tiene: false };
                     /* el Historial se busca en todos los enlaces que la pestaña trae arriba (Sueldos trae uno por área) */
                     var pedidos = []; det.forEach(function (u) { P.HIST_PE.forEach(function (h) { pedidos.push(texto(P.urlTab(u, h))); }); });
-                    return Promise.all(pedidos).then(function (c) { var e = P.elegirPE(tab, c, sedes, hoy); e.tiene = true; e.titulo = t.replace(/^\d+\./, ""); return e; });
+                    return Promise.all(pedidos).then(function (c) {
+                        var e = P.elegirPE(tab, c, sedes, hoy); e.tiene = true; e.titulo = t.replace(/^\d+\./, "");
+                        if (!/planilla|sueldo/i.test(t)) return e;
+                        /* Sueldos: cada área (Atc, Entrenadores, Limpieza…) trae un índice de planillas mensuales con la sucursal de cada persona */
+                        var areas = P.areasDe(f), sinAcceso = [];
+                        return Promise.all(areas.map(function (a) {
+                            return Promise.all(P.HIST_PE.map(function (h) { return texto(P.urlTab(a.url, h)); })).then(function (gs) {
+                                var idx = []; gs.forEach(function (g) { if (!idx.length) idx = P.indiceMeses(g); });
+                                var q = P.mesDelIndice(idx, hoy); if (!q) { sinAcceso.push(a.area); return null; }
+                                return texto(P.urlTab(q.m.id, q.m.hoja)).then(function (g) {
+                                    var r = P.sueldosMes(g, sedes, q.m.colNeto, q.m.colImporte); r.area = a.area; r.exacto = q.exacto; r.mes = q.m.mes;
+                                    if (!Object.keys(r.porSede).length) { if (!g.length) sinAcceso.push(a.area); return null; }
+                                    return r;
+                                });
+                            });
+                        })).then(function (rs) {
+                            var f2 = P.aplicarSueldos(e.filas, rs.filter(Boolean));
+                            e.filas = f2; e.sueldoAreas = f2.usadas || []; e.sueldoSinAcceso = sinAcceso; return e;
+                        });
+                    });
                 });
             };
             return Promise.all([Promise.all(P.TABS_PE.map(leerTab)), guardado()]).then(function (x) {
@@ -196,14 +215,16 @@
                     /* La planilla muestra lo que falta pagar: una cuenta pagada pasa a 0. Para no perder el costo del mes,
                        de cada renglón se guarda lo más alto que se leyó en el mes. */
                     var m = {}; filas.forEach(function (f) { m[f.k] = f; });
-                    if (g && g.mes === mes && g.filas && !S_RELEER) Object.keys(g.filas).forEach(function (k) { var v = g.filas[k]; if (v && (!m[k] || v.monto > m[k].monto)) { if (m[k] && v.sub == null) v.sub = m[k].sub; m[k] = v; } });
+                    var pn = {}; x[0].forEach(function (e) { (e.sueldoAreas || []).forEach(function (a) { pn[P.norm("Planilla · " + a)] = 1; }); });
+                    if (g && g.mes === mes && g.filas && !S_RELEER) Object.keys(g.filas).forEach(function (k) { var v = g.filas[k]; if (v && v.comun && pn[P.norm(v.comun)]) return; if (v && (!m[k] || v.monto > m[k].monto)) { if (m[k] && v.sub == null) v.sub = m[k].sub; m[k] = v; } });
                     S_RELEER = false;
                     /* el alquiler que este mes no figura en la planilla: lo anotado a mano o el último que se leyó */
                     var leidas = Object.keys(m).map(function (k) { var f = m[k]; if (f.sub === undefined) f.sub = null; return f; }), alq = P.memoriaAlquiler(g && g.alq, leidas, mes);
                     var previa = {}; Object.keys((g && g.alq) || {}).forEach(function (k) { if (g.alq[k].mes !== mes) previa[k] = g.alq[k]; });
                     var r = P.repartirPE(P.completarAlquiler(leidas, sedes, manual, previa), sedes), out = {};
                     Object.keys(r.sedes).forEach(function (k) { var s = r.sedes[k]; if (s.monto > 0) out[k] = { monto: s.monto, directo: s.directo, repartido: s.repartido, lineas: s.lineas, de: "pestañas de la planilla" }; });
-                    var doc = { mes: mes, pendientes: pend, filas: m, alq: alq, sedes: out, comunes: r.comunes, porSede: r.porSede, totalComun: r.totalComun, total: r.total, fecha: new Date().toISOString() };
+                    var sa = []; x[0].forEach(function (e) { if (e.sueldoSinAcceso) sa = sa.concat(e.sueldoSinAcceso); });
+                    var doc = { mes: mes, pendientes: pend, sueldoSinAcceso: sa, filas: m, alq: alq, sedes: out, comunes: r.comunes, porSede: r.porSede, totalComun: r.totalComun, total: r.total, fecha: new Date().toISOString() };
                     ref.set(doc).catch(function () {});
                     return Object.assign({ ahora: true }, doc);
                 }
@@ -277,6 +298,7 @@
                 sec.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "sd-tabla" }, [el("thead", {}, [el("tr", {}, ["Gasto común (sin sucursal)", "Monto del mes"].map(function (x) { return el("th", { text: x }); }))]),
                     el("tbody", {}, pl.comunes.map(function (c) { return el("tr", {}, [el("td", { text: c.concepto }), el("td", { text: plata(c.monto) })]); }))])]));
                 sec.appendChild(el("p", { class: "sd-nota", text: (pl.pendientes && pl.pendientes.length ? "Ojo: de " + pl.pendientes.join(", ") + " solo pude leer lo que falta pagar (lo ya pagado no aparece, por eso puede faltar costo). Para leer el costo real hay que compartir la planilla de detalle de cada uno como «Cualquier persona con el enlace · Lector»: ahí está la pestaña Historial. " : "Costo real del mes, leído de la pestaña Historial de cada planilla de detalle. ") + "Si una cuenta pendiente se paga y pasa a cero, acá queda el monto más alto leído en el mes." }));
+                if (pl.sueldoSinAcceso && pl.sueldoSinAcceso.length) sec.appendChild(el("p", { class: "sd-nota", text: "Sueldos de " + pl.sueldoSinAcceso.join(", ") + ": todavía no se pueden dividir por sucursal. Para leerlos hay que compartir el índice de esa área (y sus archivos mensuales) como «Cualquier persona con el enlace · Lector». Mientras tanto se reparten en partes iguales." }));
                 sec.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Volver a leer la planilla de cero", onclick: function () { S_RELEER = true; msg("Leyendo la planilla…"); cargar().then(function () { msg("Planilla leída de cero.", "ok"); pintar(); }, function () { msg("No se pudo leer.", "bad"); }); } })]));
             }
             var sin = sedes.filter(function (s) { return !ps[s.clave]; }).map(function (s) { return s.nombre; });
