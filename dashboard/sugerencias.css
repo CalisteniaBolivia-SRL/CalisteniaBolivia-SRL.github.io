@@ -7,11 +7,11 @@
 .sg-item.is-archivada { opacity: .7; }
 .sg-cab { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; color: #9CA3AF; }
 .sg-texto { margin: 8px 0 0; font-size: 15px; line-height: 1.5; color: #F2F4F8; white-space: pre-wrap; overflow-wrap: anywhere; }
-.sg-quien { margin: 8px 0 0; font-size: 13px; color: #D6D8DC; display: flex; flex-wrap: wrap; gap: 4px 14px; }
-.sg-quien a { color: #D6D8DC; }
+.sg-quien { margin: 8px 0 0; font-size: 13px; color: #EAECEF; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.sg-quien a { color: #EAECEF; }
 .sg-gestion { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .sg-gestion label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #9CA3AF; }
-.sg textarea { font: inherit; font-size: 13px; color: #F2F4F8; background: #0D0E10; border: 1px solid #2D3139; border-radius: 0; padding: 7px 9px; resize: vertical; min-height: 64px; }
+.sg textarea { font: inherit; font-size: 13px; color: #F2F4F8; background: #1E2024; border: 1px solid #2D3139; border-radius: 0; padding: 7px 9px; resize: vertical; min-height: 64px; }
 .sg textarea:focus { outline: none; border-color: #FFFFFF; }
 .sg-pie { font-size: 11px; color: #7C8088; }
 .rp-chip.is-ok { color: #6FBF95; border-color: #6FBF95; }

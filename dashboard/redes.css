@@ -53,14 +53,14 @@
 .rs-fb:hover:not(:disabled) { background: #166FE5; }
 .rs-fb:disabled { opacity: .5; cursor: not-allowed; }
 .rs-form summary { cursor: pointer; color: var(--color-fg-muted); }
-.rs-ig { font: inherit; font-weight: 600; color: #0D0E10; background: #FFFFFF; border: 1px solid #FFFFFF; padding: 10px 18px; cursor: pointer; border-radius: 0; }
-.rs-ig:hover:not(:disabled) { background: #D6D8DC; }
+.rs-ig { font: inherit; font-weight: 600; color: #1E2024; background: #FFFFFF; border: 1px solid #FFFFFF; padding: 10px 18px; cursor: pointer; border-radius: 0; }
+.rs-ig:hover:not(:disabled) { background: #EAECEF; }
 .rs-ig:disabled { opacity: .5; cursor: not-allowed; }
 .rs-conectar.is-ig { border-left-color: #3B82F6; }
 
 /* Instagram y WhatsApp del país: recorrido del cliente y accesos directos */
 .rs-lazo { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; counter-reset: lazo; }
-.rs-lazo li { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px 12px 14px; border: 1px solid var(--color-border-line); background: #121316; margin-right: 18px; }
+.rs-lazo li { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px 12px 14px; border: 1px solid var(--color-border-line); background: #1E2024; margin-right: 18px; }
 .rs-lazo li::before { counter-increment: lazo; content: counter(lazo); font-size: 20px; font-weight: 800; color: #3B82F6; line-height: 1; }
 .rs-lazo li:not(:last-child)::after { content: "→"; position: absolute; right: -16px; top: 50%; transform: translateY(-50%); color: #9CA3AF; font-size: 14px; }
 .rs-lazo li:last-child { margin-right: 0; border-color: #5a2b2b; }
@@ -82,7 +82,7 @@
 .rs-luz.is-ok > i { background: #4FA36B; } .rs-luz.is-warn > i { background: #D9AE5B; } .rs-luz.is-bad > i { background: #EF4444; }
 .rs-luz > div { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; } .rs-luz b { font-size: .92em; } .rs-luz span { font-size: .84em; color: #9CA3AF; }
 .rs-rec { margin-top: 10px; border-top: 1px solid #2D3139; padding-top: 10px; }
-.rs-subtabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; } .rs-subtabs .is-on { border-color: #F2F2F2; color: #fff; }
+.rs-subtabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; } .rs-subtabs .is-on { border-color: #F2F4F8; color: #fff; }
 .rs-pieza { border-left: 2px solid #5B9BE0; padding-left: 8px; }
 .rs-fila label[hidden] { display: none; }
 .rs-meta { display: flex; flex-direction: column; gap: 8px; border-left: 2px solid #2D3139; padding-left: 12px; } .rs-meta[hidden] { display: none; }

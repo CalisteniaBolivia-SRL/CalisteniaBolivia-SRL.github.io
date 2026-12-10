@@ -10,7 +10,7 @@
 .ap-qr img, .ap-qr svg { width: 136px; height: 136px; display: block; }
 .ap-qr-fila p { margin: 0 0 8px; }
 .ap-qr-fila a { color: #F2F4F8; overflow-wrap: anywhere; }
-.ap-cambios, .ap-notas { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #D6D8DC; }
+.ap-cambios, .ap-notas { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #EAECEF; }
 .ap-cambios .ap-fecha { color: #7C8088; font-size: 12px; margin-left: 6px; }
 .ap-hist { width: 100%; border-collapse: collapse; font-size: 13px; }
 .ap-hist th, .ap-hist td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #2D3139; vertical-align: top; }

@@ -8,7 +8,7 @@
 .cam-acc { display: flex; flex-wrap: wrap; gap: 6px; }
 .cam-btn { font: inherit; font-size: .85em; color: #F2F4F8; background: none; border: 1px solid var(--color-border-line, #2D3139); padding: 6px 12px; cursor: pointer; }
 .cam-btn:hover { border-color: #FFFFFF; }
-.cam-btn.is-fuerte { background: #FFFFFF; color: #0D0E10; border-color: #FFFFFF; }
+.cam-btn.is-fuerte { background: #FFFFFF; color: #1E2024; border-color: #FFFFFF; }
 .cam-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .cam-chip { font: inherit; font-size: .78em; color: var(--color-fg-muted, #9CA3AF); background: none; border: 1px solid var(--color-border-line, #2D3139); padding: 3px 9px; cursor: pointer; }
 .cam-chip.is-on { color: #F2F4F8; border-color: #3B82F6; }
@@ -20,7 +20,7 @@
 .cam-vacio b { color: #F2F4F8; margin-right: 4px; }
 .cam-form { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; padding: 12px; border: 1px solid var(--color-border-line, #2D3139); background: var(--color-panel, #1E2024); }
 .cam-form label { display: flex; flex-direction: column; gap: 4px; font-size: .82em; color: var(--color-fg-muted, #9CA3AF); }
-.cam-form input { font: inherit; font-size: 1.1em; color: #F2F4F8; background: #0D0E10; border: 1px solid var(--color-border-line, #2D3139); padding: 6px 8px; min-width: 120px; }
+.cam-form input { font: inherit; font-size: 1.1em; color: #F2F4F8; background: #1E2024; border: 1px solid var(--color-border-line, #2D3139); padding: 6px 8px; min-width: 120px; }
 .cam-form input[type=url] { min-width: min(420px, 70vw); }
 .cam-nota { margin: 0; color: #E5736B; font-size: .85em; flex-basis: 100%; }
 .cam-nota:empty { display: none; }
@@ -30,4 +30,4 @@
 .cam-espejo.is-viejo { border-color: #C76A62; }
 .cam-espejo.is-viejo img { opacity: .6; }
 .cam-hace { font-variant-numeric: tabular-nums; }
-.cam-form select { font: inherit; font-size: 1.1em; color: #F2F4F8; background: #0D0E10; border: 1px solid var(--color-border-line, #2D3139); padding: 6px 8px; }
+.cam-form select { font: inherit; font-size: 1.1em; color: #F2F4F8; background: #1E2024; border: 1px solid var(--color-border-line, #2D3139); padding: 6px 8px; }

@@ -6,9 +6,9 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Administración · Calistenia Company</title>
 <link rel="icon" href="../images/132458707.png">
-<link rel="stylesheet" href="tablero-base.css?v=1">
+<link rel="stylesheet" href="tablero-base.css?v=11">
 <link rel="stylesheet" href="cuentas-pagar.css?v=1">
-<link rel="stylesheet" href="operaciones.css?v=7">
+<link rel="stylesheet" href="operaciones.css?v=77">
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 <script src="pais.js?v=30"></script>
 <script src="cm-mcp.js?v=4"></script>
@@ -36,8 +36,8 @@
 <script>window.CM_PAGINA = {"datasets": {"activos": {"tool": "listar_clientes_activos", "args": {"limite": 1}}, "asis_suc_30": {"tool": "reporte_asistencia", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}", "agrupar_por": "sucursal"}}, "ocupacion": {"tool": "ocupacion_por_horario", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}"}}, "por_vencer": {"tool": "clientes_por_vencer", "args": {"dias": 7, "limite": 200}}, "vencidos": {"tool": "clientes_vencidos", "args": {"dias": 30, "limite": 200}}, "ventas_12m": {"tool": "reporte_ventas", "args": {"desde": "{{ini_12m}}", "hasta": "{{hoy}}", "agrupar_por": "mes"}}, "ventas_cajero": {"tool": "reporte_ventas", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "agrupar_por": "cajero"}}, "ventas_hoy_suc": {"tool": "reporte_ventas", "args": {"desde": "{{hoy}}", "hasta": "{{hoy}}", "agrupar_por": "sucursal"}}, "ventas_mesant_suc": {"tool": "reporte_ventas", "args": {"desde": "{{ant_ini}}", "hasta": "{{ant_fin}}", "agrupar_por": "sucursal"}}, "ventas_mes_suc": {"tool": "reporte_ventas", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "agrupar_por": "sucursal"}}, "ventas_paquete": {"tool": "reporte_ventas", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "agrupar_por": "paquete"}}, "ventas_paquete_ant": {"tool": "reporte_ventas", "args": {"desde": "{{ant_ini}}", "hasta": "{{ant_fin}}", "agrupar_por": "paquete"}}, "banco": {"tool": "movimientos_banco", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "limite": 1}}, "facturas": {"tool": "listar_facturas", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "limite": 1}}, "movs_caja": {"tool": "reporte_movimientos_caja", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "agrupar_por": "tipo_movimiento"}}, "prorrogas": {"tool": "listar_prorrogas", "args": {"desde": "{{ini_90}}", "hasta": "{{hoy}}", "limite": 200}}, "ventas_det": {"tool": "listar_ventas", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "limite": 200}}, "cajas": {"tool": "cajas_abiertas", "args": {}}, "comparar": {"tool": "comparar_asistencia", "args": {"a_desde": "{{ini_mes}}", "a_hasta": "{{hoy}}", "b_desde": "{{ant_ini}}", "b_hasta": "{{ant_fin}}"}}, "instructores": {"tool": "asistencia_por_instructor", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}"}}, "molinetes": {"tool": "estado_molinetes", "args": {"horas": 2}}, "sin_asistir": {"tool": "clientes_sin_asistir", "args": {"dias": 14, "limite": 200}}, "asis_30d": {"tool": "reporte_asistencia", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}", "agrupar_por": "dia"}}, "asis_hoy": {"tool": "asistencia_del_dia", "args": {"fecha": "{{hoy}}"}}, "frecuencia": {"tool": "frecuencia_asistencia", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}", "top": 0}}, "ventas_dia": {"tool": "reporte_ventas", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}", "agrupar_por": "dia"}}}, "params": {"hoy": "2026-11-10", "ini_mes": "2026-11-01", "ini_30": "2026-10-12", "ini_12m": "2025-12-01", "ant_ini": "2026-10-01", "ant_fin": "2026-10-10", "ini_90": "2026-08-13"}};</script>
 <script src="dash-motor.js?v=5"></script>
 <script src="periodo.js?v=2"></script>
-<link rel="stylesheet" href="sobrio.css?v=900">
-<link rel="stylesheet" href="sala.css?v=300">
+<link rel="stylesheet" href="sobrio.css?v=900900">
+<link rel="stylesheet" href="sala.css?v=300300">
 </head>
 <body>
 <div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#administracion">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>
@@ -137,13 +137,13 @@
 #dash-root { --dash-gutter: 0; }
 .cb {
   --cb-red: #3B82F6; --cb-red-dark: #2563EB; --cb-accent: #A9AEB5; --cb-accent-2: #5B6068;
-  --color-bg: #0D0E10; --color-panel: #1E2024; --color-border-line: #2D3139; --color-fg: #FFFFFF; --color-fg-muted: #9CA3AF;
+  --color-bg: #1E2024; --color-panel: #1E2024; --color-border-line: #2D3139; --color-fg: #FFFFFF; --color-fg-muted: #9CA3AF;
   --color-ok: #6FBF95; --color-warn: #D9AE5B; --color-bad: #D9776F;
-  --cds-text-secondary: #9CA3AF; --cds-chart-grid: #202327; --cds-chart-axis: #3A3E44; --cds-chart-muted: #4A4F56; --cds-chart-reference: #5B6068;
-  --cds-surface-popover: #1D2024; --cds-border: #2D3139; --cds-shadow-popover: 0 8px 24px rgba(0, 0, 0, .5);
+  --cds-text-secondary: #9CA3AF; --cds-chart-grid: #202327; --cds-chart-axis: #353A42; --cds-chart-muted: #4A4F56; --cds-chart-reference: #5B6068;
+  --cds-surface-popover: #1E2024; --cds-border: #2D3139; --cds-shadow-popover: 0 8px 24px rgba(0, 0, 0, .5);
   --font-anthropic-serif: "CB Russo", "Arial Black", Impact, sans-serif;
   --font-anthropic-sans: "CB Saira", "Segoe UI", Roboto, Arial, sans-serif;
-  color-scheme: dark; background: #0D0E10; color: #FFFFFF; font-family: var(--font-anthropic-sans);
+  color-scheme: dark; background: #1E2024; color: #FFFFFF; font-family: var(--font-anthropic-sans);
   padding-block: 20px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
 .cb-logo { width: 46px; height: 46px; flex: none; }
@@ -162,7 +162,7 @@
 .cb-btn, .cb-act { border-radius: 0; }
 .cb-act:hover, .cb-act:focus-visible, .cb-links a:hover { border-color: var(--cb-red); }
 .cb-card, .cb-kpi, .cb-task, .cb-links a { border-radius: 2px; }
-.cb-table th { color: #D6D8DC; }
+.cb-table th { color: #EAECEF; }
 .cb-foot summary { color: var(--color-fg-muted); }
 
 /* Sin parpadeo al actualizar: los valores se reemplazan en el lugar, sin atenuar */

@@ -83,7 +83,7 @@ a.sala-kpi:hover { background: var(--s-panel); }
    El número va en rojo solo cuando hay un problema (is-bad); ámbar si hay que mirarlo (is-warn).
    ===================================================================================================== */
 :is(.cb-kpi, .op-kpi, .co-kpi, .lg-kpi, .crm-kpi, .fd-kpi, .rp-kpi, .pe-kpi, .rf-kpi, .sn-kpi, .pp-kpi) {
-    background: var(--s-negro) !important; border: 1px solid var(--s-linea) !important; border-radius: 0 !important; box-shadow: none !important;
+    background: var(--s-panel) !important; border: 1px solid var(--s-linea) !important; border-radius: 0 !important; box-shadow: var(--s-sombra) !important;
 }
 :is(.cb-kpi, .op-kpi, .co-kpi, .lg-kpi, .crm-kpi, .fd-kpi, .rp-kpi, .pe-kpi, .rf-kpi, .sn-kpi, .pp-kpi) > :first-child { text-transform: none !important; letter-spacing: 0 !important; }
 :is(.cb-kpi-l, .co-kpi h3, .lg-kpi h3, .rf-kpi-t) { font-size: 13px !important; color: var(--s-plata-2) !important; font-weight: 500 !important; }
