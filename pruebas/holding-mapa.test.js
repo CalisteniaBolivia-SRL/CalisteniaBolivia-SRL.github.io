@@ -13,3 +13,16 @@ test("lugares: une ERP y manuales y descarta los sin ubicación", () => {
     const l = M.lugares([{ nombre: "A", lat: -17.7, lon: -63.1 }, { nombre: "B", lat: null, lon: null }, { nombre: "C", lat: 0, lon: 0 }], [{ id: "1", empresa: "hybrid", nombre: "H", lat: -25.2, lon: -57.5 }]);
     assert.deepEqual(l.map(x => [x.empresa, x.nombre]), [["calistenia_bo", "A"], ["hybrid", "H"]]);
 });
+
+test("empresas: se puede cambiar nombre y color y sumar una nueva", () => {
+    const l = M.empresas([{ id: "hybrid", nombre: "Hybrid Gym", color: "#00ff00" }, { id: "e_1", nombre: "Nueva", color: "#123456" }, { id: "x y", nombre: "Mala", color: "#fff" }, { id: "otra", nombre: "", color: "zz" }]);
+    const h = l.find(e => e.id === "hybrid"); assert.equal(h.nombre, "Hybrid Gym"); assert.equal(h.color, "#00FF00");
+    assert.ok(l.find(e => e.id === "e_1" && e.color === "#123456")); assert.ok(!l.find(e => e.id === "x y"));
+    assert.equal(l.find(e => e.id === "otra").color, "#8A8F96");
+    M.aplicar([{ id: "e_1", nombre: "Nueva", color: "#123456" }]); assert.equal(M.colorDe("e_1"), "#123456"); M.aplicar([]); assert.equal(M.colorDe("e_1"), "#8A8F96");
+});
+test("lugares: un ajuste mueve, renombra u oculta una sucursal del ERP", () => {
+    const erp = [{ nombre: "A", lat: -17.7, lon: -63.1 }, { nombre: "B", lat: -17.8, lon: -63.2 }];
+    const l = M.lugares(erp, [{ id: "1", ref: "A", nombre: "A nueva", lat: -17.9, lon: -63.3 }, { id: "2", ref: "B", oculto: true }]);
+    assert.deepEqual(l.map(x => [x.nombre, x.lat]), [["A nueva", -17.9]]);
+});

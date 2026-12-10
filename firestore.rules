@@ -19,11 +19,15 @@ service cloud.firestore {
     /* Mapa del grupo (holding): lugares de las empresas que no salen del ERP. Solo Dirección General. */
     match /hold_mapa/{id} {
       allow read, delete: if dueno();
-      allow create, update: if dueno() && soloCampos(['empresa', 'nombre', 'direccion', 'lat', 'lon', 'creado'])
-        && request.resource.data.empresa in ['calistenia_py', 'hybrid', 'otra']
-        && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 80
-        && texto('direccion', 200) && request.resource.data.lat is number && request.resource.data.lon is number
-        && request.resource.data.lat >= -90 && request.resource.data.lat <= 90 && request.resource.data.lon >= -180 && request.resource.data.lon <= 180;
+      allow create, update: if dueno() && (
+        (id == '_empresas' && soloCampos(['lista', 'actualizado']) && request.resource.data.lista is list && request.resource.data.lista.size() <= 40)
+        || (id != '_empresas' && soloCampos(['empresa', 'nombre', 'direccion', 'lat', 'lon', 'creado', 'ref', 'oculto'])
+          && request.resource.data.empresa is string && request.resource.data.empresa.size() > 0 && request.resource.data.empresa.size() <= 40
+          && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 80
+          && texto('direccion', 200) && request.resource.data.lat is number && request.resource.data.lon is number
+          && request.resource.data.lat >= -90 && request.resource.data.lat <= 90 && request.resource.data.lon >= -180 && request.resource.data.lon <= 180
+          && (!('ref' in request.resource.data) || (request.resource.data.ref is string && request.resource.data.ref.size() <= 80))
+          && (!('oculto' in request.resource.data) || request.resource.data.oculto is bool)));
     }
     match /hold_cfg/{d} {
       allow read: if dueno();
