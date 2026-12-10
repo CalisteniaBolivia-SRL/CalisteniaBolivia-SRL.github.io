@@ -425,3 +425,4 @@ Falta:
 - ✓ Muro Calistenia: botones Anterior/Siguiente (y flechas del teclado) para ver las láminas sin esperar los 20 s (records.js v11).
 - ✓ Tipo de contenido «Cumpleaños de hoy» para listas de Pantallas (pantalla.js v22): láminas solo de cumpleaños; se saltea si nadie cumple. Bolivia con datos; Paraguay a la espera del ERP.
 - ✓ «Mis referidos» y «Embajadores de marca» son UN solo módulo, «Embajadores y referidos» (10/12/2026): ahora se puede asignar por rol en roles.html (antes, al ser «de todos», no aparecía). Sin rol configurado lo siguen viendo todos. Bolivia y Paraguay.
+- ✓ Roles: asignación rápida por 7 perfiles (Dirección, Administración, Comercial, Marketing, Supervisión, Entrenadores, Talento), copiar de otro rol, marcar toda un área y buscador «¿Qué ve cada persona?» en roles.html (10/12/2026). Bolivia y Paraguay. Los módulos de cada perfil son una propuesta: se ajustan en roles.html.
