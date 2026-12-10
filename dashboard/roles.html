@@ -12,7 +12,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=16"></script>
-<script src="modulos.js?v=49"></script>
+<script src="modulos.js?v=50"></script>
 <script>
 (function () {
     var s = null;
@@ -64,7 +64,7 @@
 <main class="rl">
   <h1>Roles del ERP</h1>
   <p class="rl-muted">Estos son los roles de cada ERP (se traen solos cada vez que alguien entra al centro de mando). Abrí un rol y marcá <b>qué módulos ve</b>: toda persona que tenga ese rol en el ERP los ve en su portal, con sus datos, aunque no tenga permisos en /centro_mando. Si una persona tiene varios roles, ve la suma. Un rol <b>sin elegir</b> sigue como hasta ahora (los permisos de /centro_mando del ERP).</p>
-  <p class="rl-muted">El cambio se ve la próxima vez que la persona abra el portal; no hace falta que vuelva a poner la contraseña. «Mis referidos» lo ven todos siempre.</p>
+  <p class="rl-muted">El cambio se ve la próxima vez que la persona abra el portal; no hace falta que vuelva a poner la contraseña. «Embajadores y referidos» se elige como cualquier módulo; «Mi entrenamiento» y «Mi carrera» los ven todos.</p>
   <nav class="rl-paises" id="rl-paises" role="tablist" aria-label="País"></nav>
   <p class="rl-muted" id="rl-estado">Cargando…</p>
   <div class="rl-lista" id="rl-lista"></div>
@@ -77,8 +77,8 @@
   var datos = {};   // por país: { roles: {key: nombre}, cfg: {key: doc}, gente: {key: [nombres]} }
   $("cm-quien").textContent = window.CM_USUARIO ? "Hola, " + CM_USUARIO.nombre : "";
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
-  /* Módulos que se pueden elegir (Mis referidos es de todos: no se elige). */
-  var ELEGIBLES = M.lista.filter(function (m) { return !m.todos; });
+  /* Módulos que se pueden elegir (Mi entrenamiento y Mi carrera son de todos: no se eligen). */
+  var ELEGIBLES = M.lista.filter(function (m) { return !m.todos || m.elegible; });
   /* Permisos de datos que necesita cada módulo: el primero de su lista (mismos nombres que /centro_mando). */
   function tablerosDe(ids) {
     var t = [];
