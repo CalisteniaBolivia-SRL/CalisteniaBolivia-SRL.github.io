@@ -129,6 +129,7 @@
         img.onerror = function () { img.remove(); c.textContent = a.nombre.slice(0, 1); };
         c.appendChild(img); return c;
     }
+    var IR = null;   // «Anterior / Siguiente»: lo arma tele() para mirar las láminas sin esperar el cambio automático
     function pintar(nombreSede, tabs, i, leido) {
         var t = tabs[i], caja = el("div", { class: "rc-muro" });
         caja.appendChild(el("div", { class: "rc-cab" }, [el("div", {}, [el("small", { text: "Calistenia Company" }), el("h1", {}, ["Muro ", el("span", { text: "Calistenia" })])]), el("div", { class: "rc-sede", text: nombreSede })]));
@@ -151,6 +152,10 @@
         }
         caja.appendChild(el("div", { class: "rc-pie" }, [el("span", { text: "¿Querés estar acá? Vení a entrenar y pedile a tu entrenador que cargue tu marca. Actualizado " + leido + (EST.marcas === "ok" ? (EST.sede ? "" : " · Marcas: todavía no hay cargadas para esta sucursal (" + EST.n + " en total)") : EST.marcas ? " · Marcas: no se pudieron leer (" + (EST.marcas === "sin-sesion" ? "falta ingresar con tu usuario del ERP en esta pantalla" : EST.marcas === "sin-permiso" ? "tu usuario no tiene permiso" : "error de lectura") + ")" : "") }), el("div", { class: "rc-puntos" }, tabs.map(function (_, j) { return el("i", { class: j === i ? "is-on" : "" }); }))]));
         vista.textContent = ""; vista.appendChild(caja);
+        if (IR && tabs.length > 1) vista.appendChild(el("div", { class: "rc-nav" }, [
+            el("button", { type: "button", text: "‹ Anterior", onclick: function () { IR(-1); } }),
+            el("span", { text: (i + 1) + " / " + tabs.length }),
+            el("button", { type: "button", text: "Siguiente ›", onclick: function () { IR(1); } })]));
         vista.appendChild(el("button", { type: "button", class: "rc-salir", text: "Cambiar de sucursal", onclick: function () { location.search = PY ? "?pais=paraguay" : ""; } }));
     }
     function tele() {
@@ -166,9 +171,13 @@
                 EST.sede = rm.length;
                 var tabs = (a[4] ? [a[4]] : []).concat(a[1], rm), i = 0, leido = new Intl.DateTimeFormat("es-BO", { timeZone: "America/La_Paz", hour: "2-digit", minute: "2-digit" }).format(new Date());
                 msg(""); clearInterval(giro); pintar(nombreSede, tabs, 0, leido);
-                if (tabs.length > 1) giro = setInterval(function () { i = (i + 1) % tabs.length; pintar(nombreSede, tabs, i, leido); }, GIRO);
+                var avanzar = function (d) { i = (i + d + tabs.length) % tabs.length; pintar(nombreSede, tabs, i, leido); };
+                var arrancar = function () { clearInterval(giro); if (tabs.length > 1) giro = setInterval(function () { avanzar(1); }, GIRO); };
+                IR = function (d) { avanzar(d); arrancar(); };   // al tocar, vuelve a contar los segundos desde cero
+                arrancar();
             }, function (e) { msg("No se pudo leer: " + e.message + ". Se reintenta solo.", "bad"); });
         }
+        document.addEventListener("keydown", function (e) { if (IR && (e.key === "ArrowRight" || e.key === "ArrowLeft")) IR(e.key === "ArrowRight" ? 1 : -1); });
         msg("Armando el muro…"); cargar(); setInterval(cargar, REFRESCO);
     }
     if (sede || suc) tele(); else elegir();
