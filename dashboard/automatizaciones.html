@@ -28,18 +28,18 @@
 </script>
 <style>
   #au-vista { display: flex; flex-direction: column; gap: 14px; }
-  .au-alerta, .au-tarea { display: grid; grid-template-columns: minmax(150px, auto) 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #2B2E33; font-size: 13px; }
+  .au-alerta, .au-tarea { display: grid; grid-template-columns: minmax(150px, auto) 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #2D3139; font-size: 13px; }
   .au-alerta[hidden], .au-tarea[hidden] { display: none; } .au-mas { align-self: flex-start; }
   .au-tarea input { font: inherit; font-size: 13px; padding: 6px 8px; background: #0D0E10; color: #FFFFFF; border: 1px solid #3A3E44; border-radius: 0; min-width: 180px; }
-  .au-texto { margin: 0; white-space: pre-wrap; font: 14px/1.6 inherit; font-family: inherit; color: #FFFFFF; background: #0D0E10; border-left: 3px solid #E30613; padding: 10px 14px; }
+  .au-texto { margin: 0; white-space: pre-wrap; font: 14px/1.6 inherit; font-family: inherit; color: #FFFFFF; background: #0D0E10; border-left: 3px solid #3B82F6; padding: 10px 14px; }
   #au-vista select { font: inherit; font-size: 13px; padding: 6px 8px; background: #0D0E10; color: #FFFFFF; border: 1px solid #3A3E44; border-radius: 0; }
   #au-vista a.op-btn { text-decoration: none; display: inline-block; }
   #au-vista h3 { margin: 14px 0 4px; font-size: 14px; }
   #au-vista ul.op-muted { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
   @media (max-width: 640px) { .au-alerta, .au-tarea { grid-template-columns: 1fr; gap: 4px; } .op-tabla th:nth-child(3), .op-tabla td:nth-child(3) { min-width: 180px; } }
 </style>
-<link rel="stylesheet" href="sobrio.css?v=9">
-<link rel="stylesheet" href="sala.css?v=3">
+<link rel="stylesheet" href="sobrio.css?v=900">
+<link rel="stylesheet" href="sala.css?v=300">
 </head>
 <body>
 <div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#automatizaciones">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>

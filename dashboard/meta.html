@@ -32,33 +32,33 @@
 })();
 </script>
 <style>
-  .sd-barra { height: 10px; background: #17181B; margin-top: 8px; position: relative; } .sd-barra i { display: block; height: 100%; }
+  .sd-barra { height: 10px; background: #22252A; margin-top: 8px; position: relative; } .sd-barra i { display: block; height: 100%; }
   .sd-barra b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #FFFFFF; }
   .sd-tabla { border-collapse: collapse; width: 100%; font-size: 13px; }
-  .sd-tabla th, .sd-tabla td { padding: 8px 10px; border-bottom: 1px solid #25272B; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .sd-tabla th:first-child, .sd-tabla td:first-child { text-align: left; position: sticky; left: 0; background: #16181B; }
-  .sd-tabla th { color: #A4A8AF; font-weight: 600; cursor: pointer; user-select: none; }
+  .sd-tabla th, .sd-tabla td { padding: 8px 10px; border-bottom: 1px solid #2D3139; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .sd-tabla th:first-child, .sd-tabla td:first-child { text-align: left; position: sticky; left: 0; background: #1E2024; }
+  .sd-tabla th { color: #9CA3AF; font-weight: 600; cursor: pointer; user-select: none; }
   .sd-tabla th.is-on { color: #FFFFFF; }
   .sd-tabla tfoot td { font-weight: 700; border-top: 1px solid #3A3E44; }
   .sd-ok { color: #6FBF95; } .sd-mal { color: #E5736B; } .sd-med { color: #D9AE5B; }
   .sd-alertas { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
-  .sd-alertas li { border-left: 3px solid #D9AE5B; padding: 4px 10px; color: #D6D8DC; } .sd-alertas li.is-alta { border-left-color: #E30613; }
+  .sd-alertas li { border-left: 3px solid #D9AE5B; padding: 4px 10px; color: #D6D8DC; } .sd-alertas li.is-alta { border-left-color: #EF4444; }
   .sd-alertas b { color: #FFFFFF; }
-  .sd-nota { font-size: 12px; color: #A4A8AF; margin: 0; }
+  .sd-nota { font-size: 12px; color: #9CA3AF; margin: 0; }
   .mt-pasos { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; counter-reset: paso; }
-  .mt-pasos li { border: 1px solid #2B2E33; background: #121316; padding: 12px 14px; display: grid; grid-template-columns: 34px 1fr auto; gap: 4px 12px; align-items: start; }
-  .mt-pasos li::before { counter-increment: paso; content: counter(paso); grid-row: span 3; font-size: 22px; font-weight: 800; color: #E30613; }
+  .mt-pasos li { border: 1px solid #2D3139; background: #121316; padding: 12px 14px; display: grid; grid-template-columns: 34px 1fr auto; gap: 4px 12px; align-items: start; }
+  .mt-pasos li::before { counter-increment: paso; content: counter(paso); grid-row: span 3; font-size: 22px; font-weight: 800; color: #3B82F6; }
   .mt-pasos h3 { margin: 0; font-size: 15px; color: #FFFFFF; } .mt-pasos p { margin: 0; font-size: 13px; color: #D6D8DC; grid-column: 2 / 4; }
   .mt-pasos .mt-pot { font-weight: 800; color: #6FBF95; white-space: nowrap; text-align: right; }
-  .mt-pasos .mt-pie { font-size: 12px; color: #A4A8AF; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
-  .mt-pasos a, .mt-link { color: #FFFFFF; } .mt-cubre { height: 4px; background: #17181B; grid-column: 2 / 4; } .mt-cubre i { display: block; height: 100%; background: #6FBF95; }
+  .mt-pasos .mt-pie { font-size: 12px; color: #9CA3AF; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .mt-pasos a, .mt-link { color: #FFFFFF; } .mt-cubre { height: 4px; background: #22252A; grid-column: 2 / 4; } .mt-cubre i { display: block; height: 100%; background: #6FBF95; }
   .mt-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 14px; align-items: end; }
-  .mt-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #A4A8AF; }
+  .mt-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #9CA3AF; }
   .mt-form input { font: inherit; font-size: 14px; padding: 7px 9px; background: #0D0E10; color: #FFFFFF; border: 1px solid #3A3E44; border-radius: 0; }
   @media (max-width: 640px) { .mt-pasos li { grid-template-columns: 28px 1fr; } .mt-pasos .mt-pot { grid-column: 2; text-align: left; } .mt-pasos p, .mt-cubre { grid-column: 2; } }
 </style>
-<link rel="stylesheet" href="sobrio.css?v=9">
-<link rel="stylesheet" href="sala.css?v=3">
+<link rel="stylesheet" href="sobrio.css?v=900">
+<link rel="stylesheet" href="sala.css?v=300">
 </head>
 <body>
 <div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#meta">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>

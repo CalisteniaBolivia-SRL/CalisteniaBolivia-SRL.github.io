@@ -45,6 +45,6 @@ Palabras del director: «Nunca más me pidas hacerlo. Vos tenés como regla hace
 ## Otras reglas
 - Datos de clientes y cifras: nunca en el repositorio (es público). Van en Firestore con reglas (`firestore.rules`).
 - Reglas de Firestore: se publican con la API de firebaserules (ruleset + release `cloud.firestore`).
-- Diseño: sobrio, paleta del centro de mando (negro, gris, blanco, rojo #E30613 como acento), esquinas rectas.
+- Diseño: «Modo Oscuro Profesional», sobrio, 90 % neutro, esquinas rectas. Paleta (variables en `dashboard/sobrio.css`, `:root`): fondo #121212, tarjetas #1E2024, hover #22252A, bordes #2D3139, texto #F2F4F8 / #9CA3AF / #6B7280, acento y botón principal azul #3B82F6 (hover #2563EB), éxito #22C55E, aviso #F59E0B, error #EF4444. Sin degradados ni sombras de color. Excepción de marca: las pantallas de las teles (`pantalla.*`, muro de récords) y el chinche rojo de Calistenia en el mapa del grupo mantienen el rojo #E30613.
 - Texto para el usuario en español rioplatense/boliviano, simple y directo. Cada tablero tiene su parte en `dashboard/manual.html`.
 - Pendientes en `dashboard/PENDIENTES.md`.

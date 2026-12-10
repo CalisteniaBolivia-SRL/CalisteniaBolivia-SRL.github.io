@@ -25,37 +25,37 @@
 <style>
   .rl { max-width: 980px; margin: 0 auto; padding: 22px 16px 56px; display: flex; flex-direction: column; gap: 14px; }
   .rl h1 { font-family: "Arial Black", Impact, sans-serif; font-weight: 400; font-size: clamp(24px, 4vw, 34px); text-transform: uppercase; margin: 0; }
-  .rl-muted { margin: 0; color: #A4A8AF; font-size: 14px; line-height: 1.55; }
-  .rl-paises { display: flex; gap: 0; border-bottom: 1px solid #2B2E33; }
-  .rl-paises button { font: inherit; font-weight: 600; font-size: 14px; color: #A4A8AF; background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 16px; cursor: pointer; }
-  .rl-paises button.is-on { color: #FFFFFF; border-bottom-color: #E30613; }
+  .rl-muted { margin: 0; color: #9CA3AF; font-size: 14px; line-height: 1.55; }
+  .rl-paises { display: flex; gap: 0; border-bottom: 1px solid #2D3139; }
+  .rl-paises button { font: inherit; font-weight: 600; font-size: 14px; color: #9CA3AF; background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 16px; cursor: pointer; }
+  .rl-paises button.is-on { color: #FFFFFF; border-bottom-color: #3B82F6; }
   .rl-lista { display: flex; flex-direction: column; gap: 8px; }
-  .rl-rol { background: #16181B; border: 1px solid #2B2E33; }
+  .rl-rol { background: #1E2024; border: 1px solid #2D3139; }
   .rl-rol > summary { list-style: none; cursor: pointer; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
   .rl-rol > summary::-webkit-details-marker { display: none; }
   .rl-rol > summary b { font-size: 16px; }
-  .rl-rol > summary span { color: #A4A8AF; font-size: 13px; }
+  .rl-rol > summary span { color: #9CA3AF; font-size: 13px; }
   .rl-rol > summary .rl-est { margin-left: auto; font-size: 13px; font-weight: 600; }
-  .rl-est.is-cfg { color: #6FBF95; } .rl-est.is-erp { color: #A4A8AF; }
-  .rl-rol[open] > summary { border-bottom: 1px solid #2B2E33; }
+  .rl-est.is-cfg { color: #6FBF95; } .rl-est.is-erp { color: #9CA3AF; }
+  .rl-rol[open] > summary { border-bottom: 1px solid #2D3139; }
   .rl-cuerpo { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 12px; }
-  .rl-gente { color: #A4A8AF; font-size: 13px; margin: 0; }
-  .rl-area h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #A4A8AF; font-weight: 600; }
+  .rl-gente { color: #9CA3AF; font-size: 13px; margin: 0; }
+  .rl-area h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #9CA3AF; font-weight: 600; }
   .rl-mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
-  .rl-mods label { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 1px solid #2B2E33; cursor: pointer; font-size: 14px; }
-  .rl-mods label small { display: block; color: #A4A8AF; font-size: 12px; }
-  .rl-mods input { width: 18px; height: 18px; accent-color: #E30613; flex: none; margin-top: 1px; }
+  .rl-mods label { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 1px solid #2D3139; cursor: pointer; font-size: 14px; }
+  .rl-mods label small { display: block; color: #9CA3AF; font-size: 12px; }
+  .rl-mods input { width: 18px; height: 18px; accent-color: #3B82F6; flex: none; margin-top: 1px; }
   .rl-acc { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .rl-btn { font: inherit; font-weight: 600; font-size: 14px; color: #0D0E10; background: #FFFFFF; border: 0; padding: 10px 18px; cursor: pointer; }
   .rl-btn.is-sec { color: #FFFFFF; background: none; border: 1px solid #3A3E44; }
   .rl-btn:disabled { opacity: .5; cursor: default; }
-  .rl-msg { color: #A4A8AF; font-size: 14px; }
+  .rl-msg { color: #9CA3AF; font-size: 14px; }
   .rl-msg.is-ok { color: #6FBF95; } .rl-msg.is-bad { color: #E5736B; }
-  .rl-sep { color: #A4A8AF; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin: 10px 0 0; }
+  .rl-sep { color: #9CA3AF; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin: 10px 0 0; }
 .rl-sel{font:inherit;padding:8px 10px;border:1px solid #444;background:#111;color:#fff;border-radius:0}
 </style>
-<link rel="stylesheet" href="sobrio.css?v=9">
-<link rel="stylesheet" href="sala.css?v=3">
+<link rel="stylesheet" href="sobrio.css?v=900">
+<link rel="stylesheet" href="sala.css?v=300">
 </head>
 <body>
 <div class="cm-barra"><a href="./">← Centro de mando</a><a href="modulos.html">Módulos por país</a><a href="manual.html#roles">Manual</a><span class="cm-quien" id="cm-quien"></span></div>

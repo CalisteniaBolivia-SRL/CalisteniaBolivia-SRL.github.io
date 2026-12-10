@@ -25,27 +25,27 @@
 </script>
 <style>
   .em-col { display: flex; flex-direction: column; gap: 14px; }
-  .em-contrato { white-space: pre-wrap; font: inherit; line-height: 1.55; margin: 0 0 12px; padding: 14px; border: 1px solid #2B2E33; background: #0E0F11; color: #E6E6E6; }
+  .em-contrato { white-space: pre-wrap; font: inherit; line-height: 1.55; margin: 0 0 12px; padding: 14px; border: 1px solid #2D3139; background: #0E0F11; color: #E6E6E6; }
   .em-acepto { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0; font-weight: 600; }
-  .em-pieza { display: grid; grid-template-columns: 110px 1fr auto; gap: 14px; padding: 14px 0; border-top: 1px solid #25272B; align-items: start; }
-  .em-dia b { display: block; text-transform: uppercase; letter-spacing: .05em; } .em-dia span { color: #A4A8AF; font-size: 13px; }
-  .em-que p { margin: 4px 0 8px; color: #C4C8CE; } .em-nota { color: #E5736B !important; }
-  .em-subir { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .em-subir input[type=url] { flex: 1; min-width: 180px; } .em-file { max-width: 230px; color: #C4C8CE; font-size: 13px; }
-  .em-est { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; } .em-mini { width: 72px; height: 96px; object-fit: cover; border: 1px solid #2B2E33; }
-  .em-pieza.is-atrasada, .em-pieza.is-rechazada { border-left: 3px solid #E30613; padding-left: 10px; }
-  .em-h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #A4A8AF; margin: 16px 0 6px; }
-  .em-premio { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(80px, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #25272B; }
-  .em-premio small { display: block; color: #A4A8AF; font-size: 12px; } .em-premio.is-ok b { color: #6FBF95; } .em-falta { white-space: nowrap; }
-  .em-barra { height: 8px; background: #25272B; } .em-barra i { display: block; height: 100%; background: #E30613; } .em-premio.is-ok .em-barra i { background: #6FBF95; }
+  .em-pieza { display: grid; grid-template-columns: 110px 1fr auto; gap: 14px; padding: 14px 0; border-top: 1px solid #2D3139; align-items: start; }
+  .em-dia b { display: block; text-transform: uppercase; letter-spacing: .05em; } .em-dia span { color: #9CA3AF; font-size: 13px; }
+  .em-que p { margin: 4px 0 8px; color: #9CA3AF; } .em-nota { color: #E5736B !important; }
+  .em-subir { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .em-subir input[type=url] { flex: 1; min-width: 180px; } .em-file { max-width: 230px; color: #9CA3AF; font-size: 13px; }
+  .em-est { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; } .em-mini { width: 72px; height: 96px; object-fit: cover; border: 1px solid #2D3139; }
+  .em-pieza.is-atrasada, .em-pieza.is-rechazada { border-left: 3px solid #3B82F6; padding-left: 10px; }
+  .em-h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #9CA3AF; margin: 16px 0 6px; }
+  .em-premio { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(80px, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #2D3139; }
+  .em-premio small { display: block; color: #9CA3AF; font-size: 12px; } .em-premio.is-ok b { color: #6FBF95; } .em-falta { white-space: nowrap; }
+  .em-barra { height: 8px; background: #2D3139; } .em-barra i { display: block; height: 100%; background: #3B82F6; } .em-premio.is-ok .em-barra i { background: #6FBF95; }
   .em-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-  .em-rev { border: 1px solid #2B2E33; padding: 10px; display: flex; flex-direction: column; gap: 6px; } .em-rev img { width: 100%; height: 280px; object-fit: contain; background: #000; } .em-rev small { color: #A4A8AF; }
+  .em-rev { border: 1px solid #2D3139; padding: 10px; display: flex; flex-direction: column; gap: 6px; } .em-rev img { width: 100%; height: 280px; object-fit: contain; background: #000; } .em-rev small { color: #9CA3AF; }
   .op-card textarea { width: 100%; background: #0B0C0D; color: #fff; border: 1px solid #3A3E44; padding: 10px; font: inherit; font-size: 14px; }
   .op-acc h2 { margin-right: auto; }
   @media (max-width: 700px) { .em-pieza { grid-template-columns: 1fr; } .em-est { flex-direction: row; align-items: center; } .em-premio { grid-template-columns: 1fr; } }
 </style>
 
-<link rel="stylesheet" href="sobrio.css?v=9">
-<link rel="stylesheet" href="sala.css?v=3">
+<link rel="stylesheet" href="sobrio.css?v=900">
+<link rel="stylesheet" href="sala.css?v=300">
 </head>
 <body>
 <div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#embajadores">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>
