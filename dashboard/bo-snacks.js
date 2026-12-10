@@ -141,7 +141,7 @@
     function enTablero() {
         var hayKpi = !!document.querySelector(".cb-kpi");
         if (hayKpi) {
-            var css = document.createElement("style"); css.textContent = ".bo-snack{color:#9CA3AF;margin-top:4px}"; document.head.appendChild(css);
+            var css = document.createElement("style"); css.textContent = ".bo-snack{color:#5F6368;margin-top:4px}"; document.head.appendChild(css);
             oyentes.push(pintar);
         }
         enGraficos();

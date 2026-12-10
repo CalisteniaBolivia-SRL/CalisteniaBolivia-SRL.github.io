@@ -159,7 +159,7 @@
         var espera = el("input", { type: "checkbox" }); espera.checked = !!t.espera_direccion;
         espera.addEventListener("change", function () { guardarCampos(t, { espera_direccion: espera.checked }); });
         box.appendChild(el("div", { class: "op-acc" }, [el("label", { class: "op-campo" }, ["Prioridad", prio]),
-            el("label", { class: "op-acc", style: "font-size:13px;color:#EAECEF;align-self:flex-end" }, [espera, "Espera decisión de Dirección"])]));
+            el("label", { class: "op-acc", style: "font-size:13px;color:#1A1D21;align-self:flex-end" }, [espera, "Espera decisión de Dirección"])]));
         /* Comentarios y decisiones */
         var notas = t.notas || [];
         box.appendChild(el("div", { class: "tk-notas" }, [el("b", { text: "Comentarios y decisiones" })].concat(notas.length ? notas.map(function (n) {
@@ -250,9 +250,9 @@
         f.appendChild(dl);
         f.appendChild(el("div", { class: "op-grid" }, [lbl("Tarea", c.titulo, "is-todo"), lbl("Prioridad", c.prioridad), lbl("Sucursal", c.sucursal), lbl("Responsable", c.responsable), lbl("Fecha límite", c.fecha_limite),
             lbl("Detalle", c.detalle, "is-ancho"), lbl("Pasos (checklist)", c.pasos, "is-ancho")]));
-        f.appendChild(el("label", { class: "op-acc", style: "font-size:13px;color:#EAECEF" }, [esPago, "Es un pago (cuenta por pagar): mostrar el monto"]));
+        f.appendChild(el("label", { class: "op-acc", style: "font-size:13px;color:#1A1D21" }, [esPago, "Es un pago (cuenta por pagar): mostrar el monto"]));
         f.appendChild(cajaPago);
-        f.appendChild(el("label", { class: "op-acc", style: "font-size:13px;color:#EAECEF" }, [espera, "Necesita una decisión de Dirección"]));
+        f.appendChild(el("label", { class: "op-acc", style: "font-size:13px;color:#1A1D21" }, [espera, "Necesita una decisión de Dirección"]));
         f.appendChild(el("div", { class: "op-acc" }, [
             el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar", onclick: function (ev) {
                 var titulo = c.titulo.value.trim(); if (!titulo) { msg("Escribí qué hay que hacer.", "bad"); return; }

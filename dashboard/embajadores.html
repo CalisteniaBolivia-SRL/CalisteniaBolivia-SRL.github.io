@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Embajadores de marca · Calistenia Company</title>
 <link rel="icon" href="../images/132458707.png">
-<link rel="stylesheet" href="tablero-base.css?v=11">
-<link rel="stylesheet" href="operaciones.css?v=77">
+<link rel="stylesheet" href="tablero-base.css?v=1111">
+<link rel="stylesheet" href="operaciones.css?v=7777">
 <script src="pais.js?v=30"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -25,27 +25,27 @@
 </script>
 <style>
   .em-col { display: flex; flex-direction: column; gap: 14px; }
-  .em-contrato { white-space: pre-wrap; font: inherit; line-height: 1.55; margin: 0 0 12px; padding: 14px; border: 1px solid #2D3139; background: #1E2024; color: #E6E6E6; }
+  .em-contrato { white-space: pre-wrap; font: inherit; line-height: 1.55; margin: 0 0 12px; padding: 14px; border: 1px solid #E2E8F0; background: #FFFFFF; color: #5F6368; }
   .em-acepto { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0; font-weight: 600; }
-  .em-pieza { display: grid; grid-template-columns: 110px 1fr auto; gap: 14px; padding: 14px 0; border-top: 1px solid #2D3139; align-items: start; }
-  .em-dia b { display: block; text-transform: uppercase; letter-spacing: .05em; } .em-dia span { color: #9CA3AF; font-size: 13px; }
-  .em-que p { margin: 4px 0 8px; color: #9CA3AF; } .em-nota { color: #E5736B !important; }
-  .em-subir { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .em-subir input[type=url] { flex: 1; min-width: 180px; } .em-file { max-width: 230px; color: #9CA3AF; font-size: 13px; }
-  .em-est { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; } .em-mini { width: 72px; height: 96px; object-fit: cover; border: 1px solid #2D3139; }
-  .em-pieza.is-atrasada, .em-pieza.is-rechazada { border-left: 3px solid #3B82F6; padding-left: 10px; }
-  .em-h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #9CA3AF; margin: 16px 0 6px; }
-  .em-premio { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(80px, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #2D3139; }
-  .em-premio small { display: block; color: #9CA3AF; font-size: 12px; } .em-premio.is-ok b { color: #6FBF95; } .em-falta { white-space: nowrap; }
-  .em-barra { height: 8px; background: #2D3139; } .em-barra i { display: block; height: 100%; background: #3B82F6; } .em-premio.is-ok .em-barra i { background: #6FBF95; }
+  .em-pieza { display: grid; grid-template-columns: 110px 1fr auto; gap: 14px; padding: 14px 0; border-top: 1px solid #E2E8F0; align-items: start; }
+  .em-dia b { display: block; text-transform: uppercase; letter-spacing: .05em; } .em-dia span { color: #5F6368; font-size: 13px; }
+  .em-que p { margin: 4px 0 8px; color: #5F6368; } .em-nota { color: #E5736B !important; }
+  .em-subir { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .em-subir input[type=url] { flex: 1; min-width: 180px; } .em-file { max-width: 230px; color: #5F6368; font-size: 13px; }
+  .em-est { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; } .em-mini { width: 72px; height: 96px; object-fit: cover; border: 1px solid #E2E8F0; }
+  .em-pieza.is-atrasada, .em-pieza.is-rechazada { border-left: 3px solid #2563EB; padding-left: 10px; }
+  .em-h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #5F6368; margin: 16px 0 6px; }
+  .em-premio { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(80px, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #E2E8F0; }
+  .em-premio small { display: block; color: #5F6368; font-size: 12px; } .em-premio.is-ok b { color: #5F6368; } .em-falta { white-space: nowrap; }
+  .em-barra { height: 8px; background: #E2E8F0; } .em-barra i { display: block; height: 100%; background: #2563EB; } .em-premio.is-ok .em-barra i { background: #6FBF95; }
   .em-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-  .em-rev { border: 1px solid #2D3139; padding: 10px; display: flex; flex-direction: column; gap: 6px; } .em-rev img { width: 100%; height: 280px; object-fit: contain; background: #000; } .em-rev small { color: #9CA3AF; }
-  .op-card textarea { width: 100%; background: #0B0C0D; color: #fff; border: 1px solid #353A42; padding: 10px; font: inherit; font-size: 14px; }
+  .em-rev { border: 1px solid #E2E8F0; padding: 10px; display: flex; flex-direction: column; gap: 6px; } .em-rev img { width: 100%; height: 280px; object-fit: contain; background: #000; } .em-rev small { color: #5F6368; }
+  .op-card textarea { width: 100%; background: #0B0C0D; color: #fff; border: 1px solid #CBD5E1; padding: 10px; font: inherit; font-size: 14px; }
   .op-acc h2 { margin-right: auto; }
   @media (max-width: 700px) { .em-pieza { grid-template-columns: 1fr; } .em-est { flex-direction: row; align-items: center; } .em-premio { grid-template-columns: 1fr; } }
 </style>
 
-<link rel="stylesheet" href="sobrio.css?v=900900">
-<link rel="stylesheet" href="sala.css?v=300300">
+<link rel="stylesheet" href="sobrio.css?v=900900900900900900900900">
+<link rel="stylesheet" href="sala.css?v=300300300300">
 </head>
 <body>
 <div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#embajadores">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>

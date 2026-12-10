@@ -13,10 +13,10 @@
     ].filter(function (x) { return x.ve; });
     if (tabs.length < 2 && pag !== "calificaciones.html") return;
     var css = document.createElement("style");
-    css.textContent = ".sv-nav{display:flex;gap:0;flex-wrap:wrap;align-items:stretch;border-bottom:1px solid #2D3139;background:#121212;padding:0 16px}" +
-        ".sv-nav b{color:#9CA3AF;font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;align-self:center;margin-right:18px}" +
-        ".sv-nav a{color:#9CA3AF;text-decoration:none;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:12px 14px;border-bottom:2px solid transparent}" +
-        ".sv-nav a:hover{color:#F2F4F8}.sv-nav a.is-on{color:#F2F4F8;border-bottom-color:#9CA3AF}";
+    css.textContent = ".sv-nav{display:flex;gap:0;flex-wrap:wrap;align-items:stretch;border-bottom:1px solid #E2E8F0;background:#F4F5F7;padding:0 16px}" +
+        ".sv-nav b{color:#5F6368;font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;align-self:center;margin-right:18px}" +
+        ".sv-nav a{color:#5F6368;text-decoration:none;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:12px 14px;border-bottom:2px solid transparent}" +
+        ".sv-nav a:hover{color:#1A1D21}.sv-nav a.is-on{color:#1A1D21;border-bottom-color:#5F6368}";
     document.head.appendChild(css);
     var nav = document.createElement("nav"); nav.className = "sv-nav"; nav.setAttribute("aria-label", "Supervisores");
     var b = document.createElement("b"); b.textContent = "Supervisores"; nav.appendChild(b);

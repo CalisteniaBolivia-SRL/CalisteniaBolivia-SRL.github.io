@@ -140,7 +140,7 @@
             lbl("Hora de la clase", f.hora), lbl("Tipo de clase", f.tipo), lbl("Alumnos en la clase", f.alumnos)]));
         /* Clase sin alumnos: se registra la visita pero no se califica ni cuenta en los promedios */
         var sin = el("input", { type: "checkbox" }); sin.checked = b.sin_alumnos === true;
-        box.appendChild(el("label", { class: "op-acc", style: "font-size:13px;color:#EAECEF" }, [sin, "Clase sin alumnos o que no se pudo evaluar (no cuenta en el promedio del entrenador)"]));
+        box.appendChild(el("label", { class: "op-acc", style: "font-size:13px;color:#1A1D21" }, [sin, "Clase sin alumnos o que no se pudo evaluar (no cuenta en el promedio del entrenador)"]));
         var evaluable = el("div", {});
         box.appendChild(evaluable);
         var raiz = box; box = evaluable;
@@ -169,7 +169,7 @@
             lbl("Lo que acordaron", txt("acuerdo", "Ej.: llegar 10 minutos antes; revisar en la próxima visita"), "is-todo")
         ]));
         var dev = el("input", { type: "checkbox" }); dev.checked = b.devolucion !== false; dev.addEventListener("change", function () { b.devolucion = dev.checked; });
-        box.appendChild(el("label", { class: "op-acc", style: "font-size:13px;color:#EAECEF" }, [dev, "Le di la devolución al entrenador al terminar la clase"]));
+        box.appendChild(el("label", { class: "op-acc", style: "font-size:13px;color:#1A1D21" }, [dev, "Le di la devolución al entrenador al terminar la clase"]));
         verEval(); box = raiz;
         box.appendChild(el("div", { class: "op-acc" }, [
             el("button", { type: "button", class: "op-btn is-fuerte", text: C.editar ? "Guardar cambios" : "Guardar calificación", onclick: function (ev) { sync(); guardar(ev.currentTarget); } }),
