@@ -582,6 +582,34 @@ service cloud.firestore {
         && request.resource.data.cortado_por == yo() && request.resource.data.total is number && request.resource.data.total >= 0;
       allow update, delete: if false;
     }
+    // Documentos por sucursal: carpetas y archivos (el archivo va partido en datos/{n}, texto base64). Solo Dirección, Administración y Legal.
+    function veDoc() { return permiso('direccion') || permiso('administracion') || permiso('legal'); }
+    match /doc_sucursal/{id} {
+      allow read, delete: if veDoc();
+      allow create, update: if veDoc() && soloCampos(['nombre', 'creado_por']) && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() >= 2 && request.resource.data.nombre.size() <= 60 && request.resource.data.creado_por == yo();
+    }
+    match /doc_carpeta/{id} {
+      allow read, delete: if veDoc();
+      allow create, update: if veDoc() && soloCampos(['sucursal', 'padre', 'nombre', 'creado', 'creado_por', 'nombre_por'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() >= 2 && request.resource.data.nombre.size() <= 60
+        && request.resource.data.sucursal is string && request.resource.data.sucursal.size() <= 60 && request.resource.data.padre is string
+        && request.resource.data.creado_por == yo();
+    }
+    match /doc_archivo/{id} {
+      allow read, delete: if veDoc();
+      allow create, update: if veDoc() && soloCampos(['sucursal', 'carpeta', 'nombre', 'tipo', 'tamano', 'partes', 'fecha', 'subido_por', 'nombre_por'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() >= 1 && request.resource.data.nombre.size() <= 140
+        && request.resource.data.sucursal is string && request.resource.data.sucursal.size() <= 60 && request.resource.data.carpeta is string
+        && request.resource.data.tamano is number && request.resource.data.tamano > 0 && request.resource.data.tamano <= 5242880
+        && request.resource.data.partes is int && request.resource.data.partes >= 1 && request.resource.data.partes <= 12
+        && request.resource.data.subido_por == yo();
+      match /datos/{n} {
+        allow read, delete: if veDoc();
+        allow create, update: if veDoc() && soloCampos(['i', 'datos']) && request.resource.data.i is int && request.resource.data.i >= 0 && request.resource.data.i < 12
+          && request.resource.data.datos is string && request.resource.data.datos.size() <= 800000;
+      }
+    }
     match /com_guion/{id} {
       allow read: if veComercial();
       allow write: if central();
@@ -981,6 +1009,34 @@ service cloud.firestore {
       allow create: if (permisoPY('administracion') || permisoPY('direccion') || centralPY()) && soloCampos(['desde','hasta','total','ventas','contactados','filas','fecha_on','cortado_por','nombre_por'])
         && request.resource.data.cortado_por == yo() && request.resource.data.total is number && request.resource.data.total >= 0;
       allow update, delete: if false;
+    }
+    // Documentos por sucursal: carpetas y archivos (el archivo va partido en datos/{n}, texto base64). Solo Dirección, Administración y Legal.
+    function veDocPY() { return permisoPY('direccion') || permisoPY('administracion') || permisoPY('legal'); }
+    match /py_doc_sucursal/{id} {
+      allow read, delete: if veDocPY();
+      allow create, update: if veDocPY() && soloCampos(['nombre', 'creado_por']) && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() >= 2 && request.resource.data.nombre.size() <= 60 && request.resource.data.creado_por == yo();
+    }
+    match /py_doc_carpeta/{id} {
+      allow read, delete: if veDocPY();
+      allow create, update: if veDocPY() && soloCampos(['sucursal', 'padre', 'nombre', 'creado', 'creado_por', 'nombre_por'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() >= 2 && request.resource.data.nombre.size() <= 60
+        && request.resource.data.sucursal is string && request.resource.data.sucursal.size() <= 60 && request.resource.data.padre is string
+        && request.resource.data.creado_por == yo();
+    }
+    match /py_doc_archivo/{id} {
+      allow read, delete: if veDocPY();
+      allow create, update: if veDocPY() && soloCampos(['sucursal', 'carpeta', 'nombre', 'tipo', 'tamano', 'partes', 'fecha', 'subido_por', 'nombre_por'])
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() >= 1 && request.resource.data.nombre.size() <= 140
+        && request.resource.data.sucursal is string && request.resource.data.sucursal.size() <= 60 && request.resource.data.carpeta is string
+        && request.resource.data.tamano is number && request.resource.data.tamano > 0 && request.resource.data.tamano <= 5242880
+        && request.resource.data.partes is int && request.resource.data.partes >= 1 && request.resource.data.partes <= 12
+        && request.resource.data.subido_por == yo();
+      match /datos/{n} {
+        allow read, delete: if veDocPY();
+        allow create, update: if veDocPY() && soloCampos(['i', 'datos']) && request.resource.data.i is int && request.resource.data.i >= 0 && request.resource.data.i < 12
+          && request.resource.data.datos is string && request.resource.data.datos.size() <= 800000;
+      }
     }
     match /py_com_config/{id} {
       allow read: if veComercialPY();
