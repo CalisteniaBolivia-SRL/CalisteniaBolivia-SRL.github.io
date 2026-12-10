@@ -45,6 +45,16 @@
         var items = ((lista && lista.items) || []).filter(function (it) { return !itemValido(it) && tocaAhora(it, fecha); });
         return { urgente: false, items: items };
     }
+    /* Horario de la pantalla: «abre» y «cierra» (HH:MM). Fuera de esa franja la tele queda en negro. Sin horario, siempre encendida.
+       Puede cruzar la medianoche. Un aviso urgente «ahora» igual se muestra. */
+    function dormida(pantalla, ahoraMs, fecha) {
+        var p = pantalla || {}, h = p.horario || {}, d = fecha || new Date();
+        if (p.ahora && p.ahora.item && Number(p.ahora.hasta) > ahoraMs) return false;
+        var a = minutos(h.abre), b = minutos(h.cierra);
+        if (a == null || b == null || a === b) return false;
+        var n = hm(d);
+        return !(a < b ? (n >= a && n < b) : (n >= a || n < b));
+    }
     function siguiente(i, n) { return n > 0 ? (i + 1) % n : 0; }
     function enLinea(vistoMs, ahoraMs) { return !!vistoMs && ahoraMs - vistoMs < EN_LINEA_MS; }
     function haceCuanto(vistoMs, ahoraMs) {
@@ -57,6 +67,6 @@
     function firma(prog) { return JSON.stringify([prog.urgente ? prog.hasta : 0, prog.items.map(function (it) { return [it.id, it.tipo, it.medio, it.url, it.titulo, it.texto, it.seg]; })]); }
 
     var API = { TIPOS: TIPOS, SEG_DEFECTO: SEG_DEFECTO, MAX_IMAGEN: MAX_IMAGEN, MAX_ITEMS: MAX_ITEMS, EN_LINEA_MS: EN_LINEA_MS, normCodigo: normCodigo, codigoValido: codigoValido,
-        segundos: segundos, urlValida: urlValida, itemValido: itemValido, tocaAhora: tocaAhora, programa: programa, siguiente: siguiente, enLinea: enLinea, haceCuanto: haceCuanto, firma: firma };
+        segundos: segundos, urlValida: urlValida, itemValido: itemValido, tocaAhora: tocaAhora, programa: programa, dormida: dormida, siguiente: siguiente, enLinea: enLinea, haceCuanto: haceCuanto, firma: firma };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PantallasLogica = API;
 })(typeof window !== "undefined" ? window : this);

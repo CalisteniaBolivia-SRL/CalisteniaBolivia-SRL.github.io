@@ -112,12 +112,21 @@
         /* Molinete: la tele muestra a quien acaba de pasar (foto, nombre, días que le quedan). Solo Bolivia lee molinetes. */
         var molSel = el("select", { "aria-label": "Molinete de " + p.nombre }, [el("option", { value: "", text: "Sin molinete" })].concat((M.sucs || []).map(function (x) { return el("option", { value: x.key, text: x.nombre, selected: x.key === p.acceso_sucursal }); })));
         molSel.addEventListener("change", function () { hacer(molSel.value ? { acceso_sucursal: molSel.value, sucursal: molSel.options[molSel.selectedIndex].text } : { acceso_sucursal: null }, molSel.value ? p.nombre + " ahora muestra a quien pasa por el molinete de " + molSel.options[molSel.selectedIndex].text + "." : "Molinete quitado de " + p.nombre + "."); });
+        /* Horario: fuera de esa franja la pantalla queda en negro y sin sonido (y, con el APK nuevo, la tele se duerme). Vacío = siempre prendida. */
+        var hz = p.horario || {}, hAb = el("input", { type: "time", value: hz.abre || "", "aria-label": "Abre " + p.nombre }), hCi = el("input", { type: "time", value: hz.cierra || "", "aria-label": "Cierra " + p.nombre });
+        var guardarH = function () {
+            if (!!hAb.value !== !!hCi.value) { msg("Poné la hora de apertura y la de cierre (o dejá las dos vacías para que quede siempre prendida).", "bad"); return; }
+            hacer({ horario: hAb.value ? { abre: hAb.value, cierra: hCi.value } : null }, hAb.value ? p.nombre + ": prende a las " + hAb.value + " y se apaga a las " + hCi.value + "." : p.nombre + ": queda siempre prendida.");
+        };
+        hAb.addEventListener("change", guardarH); hCi.addEventListener("change", guardarH);
         var lista = M.listas.filter(function (l) { return l.id === p.lista; })[0];
         return el("article", { class: "op-card tv-pant" + (linea ? "" : " is-off") }, [
             el("div", { class: "tv-pant-cab" }, [el("span", { class: "tv-luz" + (linea ? " is-on" : ""), title: linea ? "En línea" : "Apagada" }), el("h3", { text: p.nombre || p.codigo }), chip(p.codigo), p.pausada ? chip("En pausa", "warn") : null, urg ? chip("Aviso hasta " + hora(p.ahora.hasta), "bad") : null]),
             el("p", { class: "op-muted", text: (p.sucursal ? p.sucursal + " · " : "") + L.haceCuanto(ms(p.visto), t) + (p.info ? " · " + p.info : "") }),
             el("p", { class: "tv-pasa", text: urg ? "Pasando el aviso: " + (p.ahora.item.titulo || L.TIPOS[p.ahora.item.tipo]) : p.pausada ? "En pausa: muestra solo el logo." : lista ? "Pasa «" + lista.nombre + "»: " + (lista.items || []).length + " contenidos." : "Sin lista asignada: muestra solo el logo." }),
             campo("Lista que pasa", sel),
+            el("div", { class: "op-fila" }, [campo("Prende a las", hAb), campo("Se apaga a las", hCi)]),
+            el("p", { class: "op-muted", text: hz.abre ? "Fuera de " + hz.abre + " a " + hz.cierra + " la pantalla queda en negro." : "Sin horario: siempre prendida." }),
             PY ? el("p", { class: "op-muted", text: "Molinetes: el ERP de Paraguay todavía no entrega los accesos; apenas los entregue, esta pantalla también muestra a quien pasa." }) : campo("Molinete que muestra (quien pasa aparece en la tele)", molSel),
             PY ? null : el("p", { class: "op-muted", text: estadoMolinetes() }),
             el("div", { class: "op-acc" }, [
