@@ -309,3 +309,12 @@ td.rc-hab { display: table-cell; } td.rc-hab .op-chip { margin: 1px 4px 1px 0; }
 .mm-memo-cab.is-fija { cursor: default; } button.mm-memo-cab:hover { background: var(--kb-1B1D21); } .mm-memo-cab b { font-weight: 600; } .mm-fecha { color: var(--kt-A4A8AF); font-size: 13px; min-width: 96px; }
 .mm-memo-cuerpo { padding: 14px 12px; border-top: 1px solid var(--kl-2B2E33); } .mm-entrega { border-top: 1px solid var(--kl-2B2E33); margin-top: 14px; }
 @media (max-width: 640px) { .mm-acc { flex-wrap: wrap; justify-content: flex-start; } .mm-carta { padding: 14px; } }
+/* Documentos por sucursal */
+.dc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.dc-suc { font: inherit; text-align: left; color: var(--kt-FFFFFF); background: var(--kb-0D0E10); border: 1px solid var(--kl-2B2E33); padding: 14px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+.dc-suc:hover { border-color: var(--kl-FFFFFF); } .dc-suc .dc-ico { font-size: 24px; } .dc-suc small { color: var(--kt-A4A8AF); } .dc-mas { border-style: dashed; justify-content: center; }
+.dc-migas { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; } .dc-sep { color: var(--kt-A4A8AF); }
+.dc-miga, .dc-abrir { font: inherit; background: none; border: 0; color: var(--kt-FFFFFF); cursor: pointer; padding: 2px 4px; text-decoration: underline; text-underline-offset: 3px; }
+.dc-abrir { font-weight: 700; text-decoration: none; text-align: left; } .dc-abrir:hover { text-decoration: underline; }
+.dc-buscar { font: inherit; font-size: 13px; padding: 7px 10px; min-width: 220px; flex: 1; color: var(--kt-FFFFFF); background: var(--kb-0D0E10); border: 1px solid var(--kl-2B2E33); border-radius: 0; }
+.dc-acc { white-space: nowrap; text-align: right; } .dc-acc .op-btn { margin-left: 4px; } .dc-ruta { color: var(--kt-A4A8AF); }
