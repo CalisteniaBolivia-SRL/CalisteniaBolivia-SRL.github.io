@@ -46,3 +46,13 @@
   .rc-nav span { font-size: 13px; color: #A4A8AF; }
   .rc-nav:hover, .rc-nav:focus-within, .rc-embed .rc-nav { opacity: 1; }
   .rc-muro:hover ~ .rc-nav { opacity: 1; }
+  /* Lámina de cumpleaños: fondo de globos, cohetes y confeti */
+  .rc-muro.is-cumple { background: #0A0A0B url("cumple-fondo.svg?v=1") center / cover no-repeat; }
+  .rc-muro.is-cumple .rc-tit { text-align: center; text-shadow: 0 2px 12px #000; }
+  .rc-muro.is-cumple .rc-tit small { color: #FFFFFF; text-shadow: 0 1px 8px #000; }
+  .rc-cumple b { text-shadow: 0 2px 10px #000; }
+  .rc-cumple span { background: #E30613; color: #FFFFFF; font-size: 2.2vh; font-weight: 700; padding: .5vh 1.2vw; text-transform: uppercase; letter-spacing: .06em; }
+  .rc-muro.is-cumple .rc-cab { background: rgba(10,10,11,.88); padding: 1.6vh 1.5vw; margin: -1vh -1vw 0; }
+  .rc-muro.is-cumple .rc-tit { background: rgba(10,10,11,.72); padding: 1.2vh 1.5vw; margin-top: 1.5vh; }
+  .rc-muro.is-cumple .rc-tit small { display: block; margin-top: .6vh; }
+  .rc-cumple b { background: rgba(10,10,11,.6); padding: .4vh .8vw; }

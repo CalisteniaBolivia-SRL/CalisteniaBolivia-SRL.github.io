@@ -176,9 +176,10 @@
         if (t.vacio) {
             var cv = el("div", "rc-cuerpo"); cv.appendChild(el("p", "rc-vacio", "Todavía no hay récords en esta sucursal. Pedile a tu entrenador que cargue tu marca.")); caja.appendChild(cv);
         } else if (t.cumples) {
-            var tc = el("h2", "rc-tit", "¡Cumpleaños de hoy! 🎂"); tc.appendChild(el("small", "", "¡Feliz cumple! Todo el equipo te manda un abrazo")); caja.appendChild(tc);
+            caja.className += " is-cumple";
+            var tc = el("h2", "rc-tit", R.felicidades(t.cumples)); tc.appendChild(el("small", "", "🎂 ¡Hoy cumplen años! Todo el equipo Calistenia te manda un abrazo")); caja.appendChild(tc);
             var cc = el("div", "rc-cumples");
-            t.cumples.forEach(function (a) { var it = el("div", "rc-cumple"); it.appendChild(fotoRc(a.key, a.nombre)); it.appendChild(el("b", "", a.nombre)); cc.appendChild(it); });
+            t.cumples.forEach(function (a) { var it = el("div", "rc-cumple"); it.appendChild(fotoRc(a.key, a.nombre)); it.appendChild(el("b", "", a.nombre)); it.appendChild(el("span", "", R.generoDe(a.nombre) === "M" ? "Bar Sister" : "Bar Brother")); cc.appendChild(it); });
             caja.appendChild(cc);
         } else if (t.ejercicio) {
             var tit = el("h2", "rc-tit", "Récord de " + t.ejercicio.nombre); tit.appendChild(el("small", "", "las mejores marcas de la sucursal")); caja.appendChild(tit);

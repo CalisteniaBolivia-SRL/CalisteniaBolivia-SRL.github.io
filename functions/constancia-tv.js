@@ -22,11 +22,11 @@ function periodos(h) {
 function topDe(r) {
     return ((r && r.mas_constantes) || []).map((x) => ({ key: x.key_usuario, nombre: nombre(x.cliente), n: Number(x.dias_que_vino) || 0 })).filter((x) => x.n > 0).slice(0, 10);
 }
-/* Cumpleañeros del día de una sucursal: solo alumnos con plan activo, nombre de pila y foto (sin teléfono ni edad). */
+/* Cumpleañeros del día de una sucursal: solo alumnos con plan activo, nombre completo y foto (sin teléfono ni edad). */
 function cumplesDeHoy(filas, hoy) {
     const md = String(hoy).slice(5);
     return (filas || []).filter((x) => x && x.activo && String(x.fecha_nacimiento || "").slice(5, 10) === md)
-        .map((x) => ({ key: x.key_usuario, nombre: nombre(String(x.cliente || "").trim().split(/\s+/)[0]) })).filter((x) => x.key && x.nombre).slice(0, 12);
+        .map((x) => ({ key: x.key_usuario, nombre: nombre(String(x.cliente || "").trim().replace(/\s+/g, " ")) })).filter((x) => x.key && x.nombre).slice(0, 12);
 }
 async function cumplesSuc(m, key, hoy) {
     const dia = hoy.slice(8), out = [];

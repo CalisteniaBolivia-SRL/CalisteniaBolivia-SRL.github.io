@@ -108,7 +108,7 @@
         };
         return pag(0, 0).then(function () {
             var l = acum.filter(function (x) { return x && x.activo && String(x.fecha_nacimiento || "").slice(5, 10) === md; })
-                .map(function (x) { return { key: x.key_usuario, nombre: nombre(String(x.cliente || "").trim().split(/\s+/)[0]) }; }).filter(function (x) { return x.key && x.nombre; }).slice(0, 12);
+                .map(function (x) { return { key: x.key_usuario, nombre: nombre(String(x.cliente || "").trim().replace(/\s+/g, " ")) }; }).filter(function (x) { return x.key && x.nombre; }).slice(0, 12);
             return l.length ? { cumples: l } : null;
         }, function () { return null; });
     }
@@ -135,8 +135,9 @@
         caja.appendChild(el("div", { class: "rc-cab" }, [el("div", {}, [el("small", { text: "Calistenia Company" }), el("h1", {}, ["Muro ", el("span", { text: "Calistenia" })])]), el("div", { class: "rc-sede", text: nombreSede })]));
         if (!t) { caja.appendChild(el("div", { class: "rc-cuerpo" }, [el("p", { class: "rc-vacio", text: "Todavía no hay récords en esta sucursal. Pedile a tu entrenador que cargue tu marca." })])); }
         else if (t.cumples) {
-            caja.appendChild(el("h2", { class: "rc-tit" }, ["¡Cumpleaños de hoy! 🎂", el("small", { text: "¡Feliz cumple! Todo el equipo te manda un abrazo" })]));
-            caja.appendChild(el("div", { class: "rc-cumples" }, t.cumples.map(function (a) { return el("div", { class: "rc-cumple" }, [foto(a), el("b", { text: a.nombre })]); })));
+            caja.className += " is-cumple";
+            caja.appendChild(el("h2", { class: "rc-tit" }, [R.felicidades(t.cumples), el("small", { text: "🎂 ¡Hoy cumplen años! Todo el equipo Calistenia te manda un abrazo" })]));
+            caja.appendChild(el("div", { class: "rc-cumples" }, t.cumples.map(function (a) { return el("div", { class: "rc-cumple" }, [foto(a), el("b", { text: a.nombre }), el("span", { text: R.generoDe(a.nombre) === "M" ? "Bar Sister" : "Bar Brother" })]); })));
         }
         else if (t.ejercicio) {
             caja.appendChild(el("h2", { class: "rc-tit" }, ["Récord de " + t.ejercicio.nombre, el("small", { text: "las mejores marcas de la sucursal" })]));
