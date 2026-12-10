@@ -116,7 +116,7 @@
     { id: "comercial", nombre: "3 · Comercial (ATC y Jefe de ATC)", mods: ["atc", "jefe_atc", "ref_ventas", "escuela_ventas", "snacks", "sugerencias", "entrenando", "records", "automatizaciones", "meta", "embajadores", "m_ventas_atc", "m_retencion", "m_asis_hoy"] },
     { id: "marketing", nombre: "4 · Marketing", mods: ["marketing", "meta", "redes", "creativo", "pantallas", "records", "escuela_ventas", "embajadores", "m_ventas", "m_paquetes", "m_sucursales"] },
     { id: "supervision", nombre: "5 · Supervisión", mods: ["ref_ventas", "meta", "atc", "sugerencias", "entrenando", "records", "supervision", "ruta", "plan_clases", "mantenimiento", "automatizaciones", "carrera", "embajadores", "m_asis_hoy", "m_asis_30", "m_retencion", "m_caja", "m_camaras"] },
-    { id: "entrenadores", nombre: "6 · Entrenadores", mods: ["entrenando", "records", "mantenimiento", "embajadores", "m_asis_hoy"] },
+    { id: "entrenadores", nombre: "6 · Entrenadores", mods: ["mantenimiento", "embajadores"] },
     { id: "talento", nombre: "7 · Talento (RRHH)", mods: ["rrhh", "reclutamiento", "memos", "denuncias", "carrera", "plan_clases", "sugerencias", "embajadores"] }
   ];
   function modsDe(p) { return ELEGIBLES.filter(function (m) { return p.todo || p.mods.indexOf(m.id) >= 0; }).map(function (m) { return m.id; }); }

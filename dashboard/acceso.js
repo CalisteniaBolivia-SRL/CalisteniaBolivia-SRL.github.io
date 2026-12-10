@@ -498,7 +498,10 @@
                 if (!hayAlgo) mostrarPortal(nombre, usuario, tableros);   // no se pudieron leer los permisos: el aviso de siempre
                 else entrar(ses && tableros !== null ? ses : { nombre: nombre, usuario: usuario, key_usuario: dl2.key || dl2.key_usuario || null, tableros: tableros || [], tableros_py: tablerosPy });
                 /* En el mismo ingreso se conectan los datos de Calistenia, una sola vez: después quedan recordados. */
-                if (tableros && tableros.length && window.CM && !window.CM.conSesion()) {
+                /* Pedido del director: los entrenadores (y quien solo ve módulos que no leen Calistenia) entran SOLO con el ERP, sin segundo ingreso. */
+                var SIN_CALISTENIA = ["mi_entrenamiento", "mi_carrera", "mantenimiento"];
+                var necesitaDatos = (tableros || []).concat(tablerosPy || []).some(function (t) { return SIN_CALISTENIA.indexOf(t) < 0; });
+                if (tableros && tableros.length && necesitaDatos && window.CM && !window.CM.conSesion()) {
                     boton.textContent = "Conectando los datos de Calistenia…";
                     window.CM.iniciarSesion("./");
                 }
