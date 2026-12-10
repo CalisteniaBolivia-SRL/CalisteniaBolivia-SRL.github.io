@@ -40,3 +40,9 @@
   .rc-cumple .rc-foto { width: 16vh; height: 16vh; border-radius: 50%; border: 4px solid #E30613; background: #17181B; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 7vh; font-weight: 700; color: #3A3E44; }
   .rc-cumple .rc-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .rc-cumple b { font-size: 3.4vh; text-align: center; }
+  /* Anterior / Siguiente: siempre visibles dentro del módulo de Pantallas; en la tele solo al pasar el mouse */
+  .rc-nav { position: fixed; right: 1vw; bottom: 1vh; display: flex; align-items: center; gap: 8px; opacity: 0; transition: opacity .2s; z-index: 5; }
+  .rc-nav button { font: inherit; font-size: 13px; background: #101113; color: #FFFFFF; border: 1px solid #3A3E44; padding: 6px 12px; cursor: pointer; }
+  .rc-nav span { font-size: 13px; color: #A4A8AF; }
+  .rc-nav:hover, .rc-nav:focus-within, .rc-embed .rc-nav { opacity: 1; }
+  .rc-muro:hover ~ .rc-nav { opacity: 1; }
