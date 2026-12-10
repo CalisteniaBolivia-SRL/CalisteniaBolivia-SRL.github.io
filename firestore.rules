@@ -575,6 +575,13 @@ service cloud.firestore {
         && request.resource.data.monto is number && request.resource.data.monto > 0 && request.resource.data.pagado_por == yo();
       allow delete: if false;
     }
+    // Cortes de comisiones: «se pagó todo hasta tal día y se empieza de cero». Solo se crean; no se editan ni se borran.
+    match /com_corte/{id} {
+      allow read: if permiso('administracion') || permiso('direccion') || central();
+      allow create: if (permiso('administracion') || permiso('direccion') || central()) && soloCampos(['desde','hasta','total','ventas','contactados','filas','fecha_on','cortado_por','nombre_por'])
+        && request.resource.data.cortado_por == yo() && request.resource.data.total is number && request.resource.data.total >= 0;
+      allow update, delete: if false;
+    }
     match /com_guion/{id} {
       allow read: if veComercial();
       allow write: if central();
@@ -967,6 +974,13 @@ service cloud.firestore {
         && soloCampos(['nombre', 'pct', 'bien', 'total', 'aprobado', 'mejor', 'intentos', 'fecha'])
         && request.resource.data.pct is int && request.resource.data.pct >= 0 && request.resource.data.pct <= 100
         && request.resource.data.mejor is int && request.resource.data.mejor >= 0 && request.resource.data.mejor <= 100;
+    }
+    // Cortes de comisiones: «se pagó todo hasta tal día y se empieza de cero». Solo se crean; no se editan ni se borran.
+    match /py_com_corte/{id} {
+      allow read: if permisoPY('administracion') || permisoPY('direccion') || centralPY();
+      allow create: if (permisoPY('administracion') || permisoPY('direccion') || centralPY()) && soloCampos(['desde','hasta','total','ventas','contactados','filas','fecha_on','cortado_por','nombre_por'])
+        && request.resource.data.cortado_por == yo() && request.resource.data.total is number && request.resource.data.total >= 0;
+      allow update, delete: if false;
     }
     match /py_com_config/{id} {
       allow read: if veComercialPY();

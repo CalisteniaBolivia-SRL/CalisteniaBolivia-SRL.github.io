@@ -275,10 +275,15 @@
       <div class="cb-card cb-card-wide">
         <div class="cxp-tools" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;justify-content:space-between">
           <h2 class="cb-h2" id="com-titulo" style="margin:0">Comisiones de los ATC</h2>
-          <span style="display:flex;gap:8px;align-items:flex-end"><label>Mes <input type="month" id="com-mes" aria-label="Mes de las comisiones"></label><button type="button" class="cb-btn" id="com-actualizar">Actualizar</button></span>
+          <span style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end">
+            <label>Ver <select id="com-modo" aria-label="Cómo ver las comisiones"><option value="corte">Desde el último corte</option><option value="mes">Por mes</option></select></label>
+            <label id="com-l-mes" hidden>Mes <input type="month" id="com-mes" aria-label="Mes de las comisiones"></label>
+            <label id="com-l-desde">Desde <input type="date" id="com-desde" aria-label="Desde qué día"></label>
+            <button type="button" class="cb-btn" id="com-actualizar">Actualizar</button>
+            <button type="button" class="cb-btn" id="com-cortar">Hacer corte (pagué todo)</button></span>
         </div>
         <div class="cb-kpis" style="margin-top:12px">
-          <article class="cb-kpi"><h3 class="cb-kpi-l">A pagar este mes</h3><p class="cb-kpi-v" id="com-k-total">—</p></article>
+          <article class="cb-kpi"><h3 class="cb-kpi-l" id="com-k-lbl">A pagar</h3><p class="cb-kpi-v" id="com-k-total">—</p></article>
           <article class="cb-kpi"><h3 class="cb-kpi-l">Clientes que volvieron</h3><p class="cb-kpi-v" id="com-k-ventas">—</p></article>
           <article class="cb-kpi"><h3 class="cb-kpi-l">Contactados</h3><p class="cb-kpi-v" id="com-k-cont">—</p></article>
           <article class="cb-kpi"><h3 class="cb-kpi-l">Conversión</h3><p class="cb-kpi-v" id="com-k-conv">—</p></article>
@@ -286,6 +291,8 @@
         <div class="cb-tablewrap"><table class="cb-table" id="com-tabla"><thead><tr><th>ATC</th><th>Sucursales</th><th class="cb-num">Contactados</th><th class="cb-num">Volvieron</th><th class="cb-num">Conversión</th><th class="cb-num">Meta</th><th class="cb-num">Comisión</th></tr></thead><tbody></tbody></table></div>
         <p class="cb-note" id="com-estado" role="status" aria-live="polite"></p>
         <div id="com-control" style="margin-top:12px"></div>
+        <h3 class="cb-h3" style="margin-top:18px">Cortes anteriores (lo que ya se pagó)</h3>
+        <div id="com-historial"><p class="cb-note">Cargando…</p></div>
       </div>
     </section>
   <details class="cb-foot" id="definiciones">
@@ -1290,7 +1297,7 @@ dash.draw('tareas_supervision', (ul) => CB.tareas(ul, ['molinetes', 'c_acceso', 
 <script src="pagos.js?v=1"></script>
 <script>PAGOS.auto("c-pagos");</script>
 <script src="fb-comercial.js?v=31"></script>
-<script src="comisiones-atc.js?v=2"></script>
+<script src="comisiones-atc.js?v=3"></script>
 <script src="tareas-aviso.js?v=1"></script>
 <script src="secciones.js?v=9"></script>
 <script>
