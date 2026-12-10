@@ -1,22 +1,22 @@
 /* Vista previa de la app · base de reemplazos.css (sobrio, esquinas rectas) */
 .ap-grid { display: grid; grid-template-columns: 420px minmax(0, 1fr); gap: 18px; align-items: start; }
 .ap-telefono { position: sticky; top: 12px; }
-.ap-marco { width: 390px; height: 800px; max-height: calc(100vh - 40px); margin: 0 auto; background: #000000; border: 10px solid #1F2125; border-radius: 34px; overflow: hidden; box-shadow: 0 0 0 1px #E2E8F0; }
+.ap-marco { width: 390px; height: 800px; max-height: calc(100vh - 40px); margin: 0 auto; background: #000000; border: 10px solid #1F2125; border-radius: 34px; overflow: hidden; box-shadow: 0 0 0 1px #2B2E33; }
 .ap-marco iframe { width: 100%; height: 100%; border: 0; display: block; background: #000000; }
 .ap-lado { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.ap-version { font-size: 20px; font-weight: 700; color: #1A1D21; }
+.ap-version { font-size: 20px; font-weight: 700; color: #FFFFFF; }
 .ap-qr-fila { display: flex; gap: 16px; align-items: flex-start; }
 .ap-qr { flex: 0 0 auto; background: #FFFFFF; padding: 8px; line-height: 0; }
 .ap-qr img, .ap-qr svg { width: 136px; height: 136px; display: block; }
 .ap-qr-fila p { margin: 0 0 8px; }
-.ap-qr-fila a { color: #1A1D21; overflow-wrap: anywhere; }
-.ap-cambios, .ap-notas { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #1A1D21; }
+.ap-qr-fila a { color: #FFFFFF; overflow-wrap: anywhere; }
+.ap-cambios, .ap-notas { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #D6D8DC; }
 .ap-cambios .ap-fecha { color: #7C8088; font-size: 12px; margin-left: 6px; }
 .ap-hist { width: 100%; border-collapse: collapse; font-size: 13px; }
-.ap-hist th, .ap-hist td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #E2E8F0; vertical-align: top; }
-.ap-hist th { color: #5F6368; font-weight: 600; }
-.ap-hist .is-actual td { color: #1A1D21; font-weight: 600; }
-.ap-hist .is-actual td:first-child { border-left: 2px solid #2563EB; }
+.ap-hist th, .ap-hist td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #2B2E33; vertical-align: top; }
+.ap-hist th { color: #A4A8AF; font-weight: 600; }
+.ap-hist .is-actual td { color: #FFFFFF; font-weight: 600; }
+.ap-hist .is-actual td:first-child { border-left: 2px solid #E30613; }
 @media (max-width: 900px) {
   .ap-grid { grid-template-columns: 1fr; }
   .ap-telefono { position: static; }

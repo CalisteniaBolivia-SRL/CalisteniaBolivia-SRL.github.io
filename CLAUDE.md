@@ -45,6 +45,6 @@ Palabras del director: «Nunca más me pidas hacerlo. Vos tenés como regla hace
 ## Otras reglas
 - Datos de clientes y cifras: nunca en el repositorio (es público). Van en Firestore con reglas (`firestore.rules`).
 - Reglas de Firestore: se publican con la API de firebaserules (ruleset + release `cloud.firestore`).
-- Diseño: «Modo Claro Ergonómico» (reemplazó al oscuro el 10/12), sobrio, 90 % neutro, esquinas rectas. Paleta (variables en `dashboard/sobrio.css`, `:root`): fondo #F4F5F7, tarjetas/barra #FFFFFF, hover #F8FAFC, bordes #E2E8F0, texto #1A1D21 / #5F6368 / #94A3B8 (deshabilitado), botón principal azul #2563EB (hover #1D4ED8, texto #FFFFFF), botón secundario fondo #FFFFFF borde #CBD5E1 (hover #F1F5F9), éxito #15803D, aviso #B45309, error #DC2626. Contraste mínimo 4,5:1; sombras muy suaves rgba(15,23,42,.06), sin degradados ni sombras de color. Los colores se tocan solo en las variables de `sobrio.css`. Excepción de marca: las pantallas de las teles (`pantalla.*`, muro de récords) y el chinche rojo de Calistenia en el mapa del grupo mantienen el rojo #E30613 (las teles quedan oscuras).
+- Diseño: sobrio, paleta del centro de mando (negro, gris, blanco, rojo #E30613 como acento), esquinas rectas.
 - Texto para el usuario en español rioplatense/boliviano, simple y directo. Cada tablero tiene su parte en `dashboard/manual.html`.
 - Pendientes en `dashboard/PENDIENTES.md`.

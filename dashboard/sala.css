@@ -1,10 +1,10 @@
 /* =====================================================================================================
    «Sala de control» (dirección A del rediseño, dic 2026). Se carga después de sobrio.css en el portal y en
    la vista del grupo. Oscuro, denso y quieto: barra lateral para moverse, números grandes arriba con su
-   comparación escrita, pendientes en filas finas y el rojo #DC2626 solo para lo que hay que resolver.
+   comparación escrita, pendientes en filas finas y el rojo #E30613 solo para lo que hay que resolver.
    Mismo archivo para Bolivia y Paraguay.
    ===================================================================================================== */
-:root { --sala-top: 0px; --sala-rojo: #DC2626; --sala-acento: #2563EB; --sala-sube: #15803D; --sala-baja: #DC2626; }
+:root { --sala-top: 0px; --sala-rojo: #E30613; --sala-sube: #8FCB9E; --sala-baja: #FF7A72; }
 
 /* ---------- Marco: barra lateral + contenido ---------- */
 .sala-marco { max-width: 1440px; margin: 0 auto; display: grid; grid-template-columns: 196px minmax(0, 1fr); }
@@ -15,7 +15,7 @@
 .sala-riel a { display: block; padding: 9px 20px 9px 18px; border-left: 2px solid transparent; color: var(--s-plata-2); text-decoration: none;
     font-size: 14px; line-height: 1.3; font-weight: 500; }
 .sala-riel a:hover, .sala-riel a:focus-visible { color: var(--s-blanco); background: var(--s-panel); outline: none; }
-.sala-riel a.is-on { color: var(--s-blanco); border-left-color: var(--sala-acento); }
+.sala-riel a.is-on { color: var(--s-blanco); border-left-color: var(--sala-rojo); }
 .sala-riel small { display: block; padding: 18px 20px 6px; font-size: 12px; color: var(--s-plata-3); }
 .sala-riel a b { float: right; font-weight: 600; color: var(--sala-rojo); }
 
@@ -26,7 +26,7 @@
     .sala-riel::-webkit-scrollbar { display: none; }
     .sala-riel small { display: none; }
     .sala-riel a { flex: none; padding: 13px 12px 11px; border-left: 0; border-bottom: 2px solid transparent; white-space: nowrap; }
-    .sala-riel a.is-on { border-bottom-color: var(--sala-acento); }
+    .sala-riel a.is-on { border-bottom-color: var(--sala-rojo); }
     .sala-riel a b { float: none; margin-left: 6px; }
 }
 [id^="sala-"], .cm-block, #ho-vista > section { scroll-margin-top: calc(var(--sala-top) + 64px); }
@@ -83,7 +83,7 @@ a.sala-kpi:hover { background: var(--s-panel); }
    El número va en rojo solo cuando hay un problema (is-bad); ámbar si hay que mirarlo (is-warn).
    ===================================================================================================== */
 :is(.cb-kpi, .op-kpi, .co-kpi, .lg-kpi, .crm-kpi, .fd-kpi, .rp-kpi, .pe-kpi, .rf-kpi, .sn-kpi, .pp-kpi) {
-    background: var(--s-panel) !important; border: 1px solid var(--s-linea) !important; border-radius: 0 !important; box-shadow: var(--s-sombra) !important;
+    background: var(--s-negro) !important; border: 1px solid var(--s-linea) !important; border-radius: 0 !important; box-shadow: none !important;
 }
 :is(.cb-kpi, .op-kpi, .co-kpi, .lg-kpi, .crm-kpi, .fd-kpi, .rp-kpi, .pe-kpi, .rf-kpi, .sn-kpi, .pp-kpi) > :first-child { text-transform: none !important; letter-spacing: 0 !important; }
 :is(.cb-kpi-l, .co-kpi h3, .lg-kpi h3, .rf-kpi-t) { font-size: 13px !important; color: var(--s-plata-2) !important; font-weight: 500 !important; }
@@ -96,9 +96,10 @@ a.sala-kpi:hover { background: var(--s-panel); }
 a:is(.cb-kpi, .op-kpi):hover { background: var(--s-panel) !important; }
 
 /* Mapa del grupo (holding) */
-.hm-mapa { height: 460px; border: 1px solid #E2E8F0; background: #FFFFFF; margin: 10px 0; }
+.hm-mapa { height: 460px; border: 1px solid #25272B; background: #101113; margin: 10px 0; }
+.hm-mapa .leaflet-tile { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.4); }
 .hm-chinche i { display: block; width: 22px; height: 22px; border: 2px solid #000000; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); margin: 2px 2px 0; box-shadow: 0 0 0 1px #FFFFFF55; }
 .hm-chinche i::after { content: ""; position: absolute; left: 9px; top: 9px; width: 8px; height: 8px; border-radius: 50%; background: #000000; opacity: .55; }
 .hm-muestra { display: inline-block; width: 12px; height: 12px; border: 1px solid #FFFFFF66; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
-.hm-lista { list-style: none; margin: 8px 0; padding: 0; } .hm-lista li { padding: 6px 0; border-bottom: 1px solid #E2E8F0; }
+.hm-lista { list-style: none; margin: 8px 0; padding: 0; } .hm-lista li { padding: 6px 0; border-bottom: 1px solid #25272B; }
 .hm-caja .ho-leyenda span { margin-right: 18px; }

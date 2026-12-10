@@ -129,11 +129,11 @@
         var d = pts.map(function (p, i) { return (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(p.valor).toFixed(1); }).join("");
         var ult = pts[pts.length - 1].valor, color = ult >= 100 ? "#6FBF95" : "#E5736B";
         var svg = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Cotización en el tiempo">' +
-            '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(100) + '" y2="' + Y(100) + '" stroke="#CBD5E1" stroke-dasharray="4 4"/>' +
-            '<text x="' + (ml - 6) + '" y="' + (Y(100) + 4) + '" text-anchor="end" font-size="11" fill="#5F6368">100</text>' +
+            '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(100) + '" y2="' + Y(100) + '" stroke="#3A3E44" stroke-dasharray="4 4"/>' +
+            '<text x="' + (ml - 6) + '" y="' + (Y(100) + 4) + '" text-anchor="end" font-size="11" fill="#A4A8AF">100</text>' +
             '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2"/>' +
             pts.map(function (p, i) { return '<circle cx="' + X(i) + '" cy="' + Y(p.valor) + '" r="3" fill="' + color + '"><title>' + fecha(p.fecha) + " · " + p.valor + (p.tipo ? " · " + (C.TIPOS[p.tipo] || p.tipo) : "") + "</title></circle>"; }).join("") +
-            '<text x="' + ml + '" y="' + (H - 6) + '" font-size="11" fill="#5F6368">' + fecha(pts[0].fecha) + '</text><text x="' + (W - mr) + '" y="' + (H - 6) + '" text-anchor="end" font-size="11" fill="#5F6368">' + fecha(pts[pts.length - 1].fecha) + "</text></svg>";
+            '<text x="' + ml + '" y="' + (H - 6) + '" font-size="11" fill="#A4A8AF">' + fecha(pts[0].fecha) + '</text><text x="' + (W - mr) + '" y="' + (H - 6) + '" text-anchor="end" font-size="11" fill="#A4A8AF">' + fecha(pts[pts.length - 1].fecha) + "</text></svg>";
         var w = el("div", { class: "cr-graf" }); w.innerHTML = svg; return w;
     }
     /* Qué hace falta para llegar a un escalón (volver a la base = cumplir el plan de mejora). */
@@ -381,7 +381,7 @@
                 var a = el("input", { maxlength: "60", value: n.nombre }), b = el("input", { maxlength: "160", value: n.pago }), c = el("textarea", { rows: "3" }), d = el("textarea", { rows: "3" });
                 c.value = (n.beneficios || []).join("\n"); d.value = (n.requisitos || []).join("\n");
                 [a, b, c, d].forEach(function (x) { x.addEventListener("input", function () { n.nombre = a.value; n.pago = b.value; n.beneficios = c.value.split("\n").map(function (t) { return t.trim(); }).filter(Boolean); n.requisitos = d.value.split("\n").map(function (t) { return t.trim(); }).filter(Boolean); }); });
-                return el("div", { class: "cr-form", style: "border-top:1px solid #E2E8F0;padding-top:10px" }, [el("label", { class: "op-campo" }, [(n.orden > 0 ? "▲ " : n.orden < 0 ? "▼ " : "● ") + "Escalón", a]), el("label", { class: "op-campo" }, ["Pago", b]),
+                return el("div", { class: "cr-form", style: "border-top:1px solid #2B2E33;padding-top:10px" }, [el("label", { class: "op-campo" }, [(n.orden > 0 ? "▲ " : n.orden < 0 ? "▼ " : "● ") + "Escalón", a]), el("label", { class: "op-campo" }, ["Pago", b]),
                     el("label", { class: "op-campo" }, ["Beneficios (uno por línea)", c]), el("label", { class: "op-campo" }, ["Requisitos para llegar (uno por línea)", d])]);
             }));
             var faltas = el("textarea", { rows: "4" }); faltas.value = ((M.cfg && M.cfg.faltas) || C.FALTAS).join("\n");

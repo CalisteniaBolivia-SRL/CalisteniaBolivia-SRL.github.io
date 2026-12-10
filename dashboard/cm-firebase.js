@@ -232,9 +232,9 @@
 
     /* Estilos de la barra (comunes a todos los tableros). */
     var css = document.createElement("style");
-    css.textContent = ".cm-fb-barra{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid #E2E8F0;background:#121417;color:#5F6368;font-size:13px}" +
-        ".cm-fb-barra.is-warn{color:#5F6368}.cm-fb-barra.is-bad{color:#D9776F}" +
-        ".cm-fb-ayuda{flex-basis:100%;color:#5F6368}.cm-fb-ayuda:empty{display:none}" +
-        ".cm-fb-barra button{font:inherit;color:#FFFFFF;background:#1D4ED8;border:0;padding:5px 12px;cursor:pointer}.cm-fb-barra button:hover{background:#2563EB}.cm-fb-barra button:disabled{opacity:.6}";
+    css.textContent = ".cm-fb-barra{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid #2B2E33;background:#121417;color:#A4A8AF;font-size:13px}" +
+        ".cm-fb-barra.is-warn{color:#D9AE5B}.cm-fb-barra.is-bad{color:#D9776F}" +
+        ".cm-fb-ayuda{flex-basis:100%;color:#F0C987}.cm-fb-ayuda:empty{display:none}" +
+        ".cm-fb-barra button{font:inherit;color:#FFFFFF;background:#B8050F;border:0;padding:5px 12px;cursor:pointer}.cm-fb-barra button:hover{background:#E30613}.cm-fb-barra button:disabled{opacity:.6}";
     (document.head || document.documentElement).appendChild(css);
 })();

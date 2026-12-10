@@ -410,7 +410,7 @@
         /* 3. consolidado mes a mes */
         var MC = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"], cabM = R.meses.map(function (x) { return MC[+x.slice(5) - 1] + " " + x.slice(2, 4); });
         var fila = function (rot, f, tot, cls) { return el("tr", { class: cls || "" }, [el("td", { text: rot })].concat(R.filas.map(function (x) { var v = f(x); return el("td", { class: cls && v < 0 ? "fr-mal" : "", text: local(v).replace(MON + " ", "") }); })).concat([el("td", { text: tot == null ? "" : local(tot).replace(MON + " ", "") })])); };
-        var sep = function (t) { return el("tr", {}, [el("th", { colspan: String(R.meses.length + 2), style: "text-align:left;color:#1A1D21;padding-top:14px", text: t })]); };
+        var sep = function (t) { return el("tr", {}, [el("th", { colspan: String(R.meses.length + 2), style: "text-align:left;color:#fff;padding-top:14px", text: t })]); };
         var s3 = el("section", { class: "op-card" }, [el("h2", { text: "3. Consolidado mes a mes (" + MON + ")" }), el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla fr-esc" }, [
             el("thead", {}, [el("tr", {}, [el("th", { text: "" })].concat(cabM.map(function (t) { return el("th", { text: t }); })).concat([el("th", { text: "12 meses" })]))]),
             el("tbody", {}, [sep("Hoy, sin vender"),
@@ -434,7 +434,7 @@
             grupos.forEach(function (G) {
                 var todos = G.l.every(function (l) { return l.paga; }), cg = el("input", { type: "checkbox", checked: todos, "aria-label": "Marcar todo " + G.g });
                 cg.onchange = function () { c.pagar = c.pagar || {}; G.l.forEach(function (l) { if (cg.checked) c.pagar[l.id] = true; else delete c.pagar[l.id]; }); cambiar(); };
-                cuerpo.push(el("tr", {}, [el("th", { colspan: "8", style: "text-align:left;color:#1A1D21;padding-top:14px" }, [el("label", { class: "fr-sw" }, [cg, " " + G.g + " · " + G.l.length])])]));
+                cuerpo.push(el("tr", {}, [el("th", { colspan: "8", style: "text-align:left;color:#fff;padding-top:14px" }, [el("label", { class: "fr-sw" }, [cg, " " + G.g + " · " + G.l.length])])]));
                 G.l.forEach(function (l) {
                     var ck = el("input", { type: "checkbox", checked: l.paga, "aria-label": "Pagar " + l.acreedor });
                     ck.onchange = function () { c.pagar = c.pagar || {}; if (ck.checked) c.pagar[l.id] = true; else delete c.pagar[l.id]; cambiar(); };
@@ -498,7 +498,7 @@
         var lista = el("section", { class: "op-card" }, [el("h2", { text: "Interesados que trajeron los embajadores" }), el("p", { class: "op-muted", text: "Cargando…" })]);
         w.appendChild(lista);
         Promise.all([col("emb_config").doc("programa").get().then(function (d) { return d.exists ? d.data() : null; }), col("emb_prospecto").get().then(function (s) { return s.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }); })]).then(function (a) {
-            var c = E.config(a[0], PY ? "paraguay" : "bolivia"), kit = el("textarea", { rows: "10", maxlength: "6000", style: "width:100%;background:#0B0C0D;color:#fff;border:1px solid #CBD5E1;padding:10px;font:inherit;font-size:14px" }); kit.value = c.kit;
+            var c = E.config(a[0], PY ? "paraguay" : "bolivia"), kit = el("textarea", { rows: "10", maxlength: "6000", style: "width:100%;background:#0B0C0D;color:#fff;border:1px solid #3A3E44;padding:10px;font:inherit;font-size:14px" }); kit.value = c.kit;
             var link = el("input", { type: "url", maxlength: "300", placeholder: "https://…" }); link.value = c.kit_link;
             var cuota = el("input", { type: "number", min: "0", step: "500" }); cuota.value = c.cuota_franquicia;
             var pc = el("input", { type: "number", min: "0", max: "100", step: "0.5" }); pc.value = c.pct_franquicia;
