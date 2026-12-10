@@ -52,7 +52,7 @@
             ".pp-btn { background:transparent; color:inherit; border:1px solid #353A42; padding:5px 10px; cursor:pointer; font-size:12px; white-space:nowrap; } .pp-btn:hover { border-color:#3B82F6; }",
             ".pp-btn.is-pagar { border-color:#2F5D46; color:#6FBF95; } .pp-btn.is-pagar:hover { border-color:#6FBF95; background:rgba(111,191,149,.08); }",
             ".pp-pagados summary { cursor:pointer; font-size:13px; color:#9CA3AF; padding:6px 0; } .pp-pagados[open] summary { margin-bottom:8px; }",
-            ".pp-tabla tr.is-grupo td { color:#9CA3AF; font-size:11px; letter-spacing:.06em; text-transform:uppercase; font-weight:700; background:#1B1D21; }",
+            ".pp-tabla tr.is-grupo td { color:#9CA3AF; font-size:11px; letter-spacing:.06em; text-transform:uppercase; font-weight:700; background:#22252A; }",
             ".pp-chk { display:inline-flex; align-items:center; gap:6px; cursor:pointer; white-space:nowrap; } .pp-chk input { width:18px; height:18px; accent-color:#3B82F6; }",
             ".pp-nro { display:inline-block; min-width:24px; padding:2px 6px; background:#3B82F6; color:#fff; font-weight:800; text-align:center; }",
             ".pp-vacio { border:1px dashed #353A42; padding:16px; text-align:center; color:#9CA3AF; }",

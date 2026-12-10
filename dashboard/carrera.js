@@ -129,7 +129,7 @@
         var d = pts.map(function (p, i) { return (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(p.valor).toFixed(1); }).join("");
         var ult = pts[pts.length - 1].valor, color = ult >= 100 ? "#6FBF95" : "#E5736B";
         var svg = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Cotización en el tiempo">' +
-            '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(100) + '" y2="' + Y(100) + '" stroke="#3A3E44" stroke-dasharray="4 4"/>' +
+            '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(100) + '" y2="' + Y(100) + '" stroke="#353A42" stroke-dasharray="4 4"/>' +
             '<text x="' + (ml - 6) + '" y="' + (Y(100) + 4) + '" text-anchor="end" font-size="11" fill="#9CA3AF">100</text>' +
             '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2"/>' +
             pts.map(function (p, i) { return '<circle cx="' + X(i) + '" cy="' + Y(p.valor) + '" r="3" fill="' + color + '"><title>' + fecha(p.fecha) + " · " + p.valor + (p.tipo ? " · " + (C.TIPOS[p.tipo] || p.tipo) : "") + "</title></circle>"; }).join("") +

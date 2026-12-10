@@ -92,9 +92,9 @@
     }
 
     /* ---------- barra ---------- */
-    var css = ".cm-periodo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 14px;padding:10px 12px;border:1px solid #3A3E44;background:#0D0E10;color:#FFFFFF;font-size:14px}" +
+    var css = ".cm-periodo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 14px;padding:10px 12px;border:1px solid #353A42;background:#1E2024;color:#FFFFFF;font-size:14px}" +
         ".cm-periodo b{letter-spacing:.06em;text-transform:uppercase;font-size:12px;color:#9CA3AF;margin-right:4px}" +
-        ".cm-periodo select,.cm-periodo button{font:inherit;background:#22252A;color:#FFFFFF;border:1px solid #3A3E44;border-radius:0;padding:6px 10px;min-height:36px;cursor:pointer}" +
+        ".cm-periodo select,.cm-periodo button{font:inherit;background:#22252A;color:#FFFFFF;border:1px solid #353A42;border-radius:0;padding:6px 10px;min-height:36px;cursor:pointer}" +
         ".cm-periodo button:disabled{opacity:.4;cursor:default}" +
         ".cm-periodo .cm-p-hoy{border-color:#3B82F6}" +
         ".cm-periodo.is-pasado{border-color:#3B82F6}" +

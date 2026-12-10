@@ -41,7 +41,7 @@
         var css = document.createElement("style");
         css.textContent = "body.cm-py-pendiente > *:not(.cm-barra):not(.cm-py-aviso):not(script):not(style){display:none!important}" +
             ".cm-py-aviso{max-width:720px;margin:48px auto;padding:22px 24px;background:#1E2024;border:1px solid #2D3139;border-top:2px solid #EF4444;color:#FFFFFF;font:15px/1.55 'Segoe UI',Roboto,Arial,sans-serif}" +
-            ".cm-py-aviso h1{font-size:20px;margin:0 0 8px}.cm-py-aviso p{margin:0 0 8px;color:#D6D8DC}";
+            ".cm-py-aviso h1{font-size:20px;margin:0 0 8px}.cm-py-aviso p{margin:0 0 8px;color:#EAECEF}";
         document.head.appendChild(css);
         document.body.classList.add("cm-py-pendiente");
         var d = document.createElement("section"); d.className = "cm-py-aviso"; d.setAttribute("role", "status");
