@@ -173,11 +173,11 @@ async function sesionDe(uid, vence) {
     if (!u.exists) return null;
     const d = u.data();
     const r = await porRoles(d.roles_bo, d.roles_py);
-    /* Con acceso base (sin áreas elegidas en el ERP): sus roles configurados mandan; sin configurar, ve todo. */
-    const deBase = (erp, base, rol) => (base && !(erp || []).length ? (rol ? rol.tableros : TABLEROS.slice()) : unir(erp, rol && rol.tableros));
+    /* Con acceso base (sin áreas elegidas en el ERP): sus roles configurados mandan; sin configurar, no ve nada hasta que Dirección le asigne. */
+    const deBase = (erp, base, rol) => (base && !(erp || []).length ? (rol ? rol.tableros : []) : unir(erp, rol && rol.tableros));
     const tableros = deBase(d.erp_bo, d.base_bo, r.bolivia);
     const tableros_py = deBase(d.erp_py, d.base_py, r.paraguay);
-    const cm = tableros.length || tableros_py.length ? 1 : 0;
+    const cm = tableros.length || tableros_py.length || d.base_bo || d.base_py ? 1 : 0;
     const token = await admin.auth().createCustomToken(uid, { cm, ref: 1, tableros, tableros_py, nombre: d.nombre, usuario: d.usuario, vence });
     return { token, uid, nombre: d.nombre, tableros, tableros_py, vence,
         rol_tableros: (r.bolivia && r.bolivia.tableros) || [], rol_tableros_py: (r.paraguay && r.paraguay.tableros) || [],
