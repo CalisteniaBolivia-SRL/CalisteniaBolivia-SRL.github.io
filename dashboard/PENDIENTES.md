@@ -433,3 +433,4 @@ Falta:
 - ✓ Comisiones (Administración): cortes. «Hacer corte (pagué todo)» guarda el período pagado (com_corte / py_com_corte) y empieza de cero; historial de cortes. Requiere publicar reglas de Firestore (pendiente de código de Google).
 - ✓ Muro Calistenia: la lámina de cumpleaños ocupa toda la pantalla de la tele (antes quedaba angosta y centrada).
 - ✓ Módulo «Documentos»: archivo por sucursal (más General) con carpetas y subcarpetas, subir/abrir/descargar/borrar/buscar. Firestore doc_carpeta, doc_archivo (+datos), doc_sucursal (py_ en Paraguay). Requiere publicar reglas de Firestore (pendiente de código de Google).
+- ✓ Embajadores: se quitó el aviso «Te dieron permisos nuevos en el ERP… Volver a ingresar» para embajadores/as sin permisos del centro de mando (10/12/2026).
