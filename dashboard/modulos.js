@@ -60,8 +60,7 @@
         { id: "sugerencias", tipo: "tablero", datosPY: true, nombre: "Buzón de sugerencias", quien: { bolivia: "German Gallardo" }, rol: "Recursos Humanos", que: "Quejas, ideas y felicitaciones que los clientes mandan desde la app", permisos: ["rrhh", "direccion"], href: function (p) { return url("sugerencias.html", p); } },
         { id: "app_prueba", tipo: "tablero", datosPY: true, nombre: "Vista previa de la app", quien: { bolivia: "Dirección", paraguay: "Dirección" }, rol: "Revisar la app antes de producción", que: "La app de clientes con los cambios que todavía no están en Play Store, dentro de un teléfono o en tu celular con un QR. Se actualiza sola cada vez que se trabaja en la app", permisos: ["direccion"], href: function (p) { return url("app-prueba.html", p); } },
         { id: "reportes", tipo: "tablero", nombre: "Reportes", quien: { bolivia: "Dirección · Administración" }, rol: "Control y auditoría", que: "Traspasos, paquetes eliminados, cambios de fecha, convenios y usuarios duplicados", permisos: ["reportes"], href: function (p) { return url("reportes.html", p); } },
-        { id: "referidos", tipo: "tablero", datosPY: true, todos: true, nombre: "Mis referidos", quien: { bolivia: "Todo el equipo", paraguay: "Todo el equipo" }, rol: "Tu código, tus cierres y tu comisión", que: "Compartí tu código por WhatsApp o QR y mirá cuánto ganás por cada cliente nuevo; Dirección y Administración liquidan desde acá", permisos: [], href: function (p) { return url("embajadores.html", p) + "#referidos"; } },
-        { id: "embajadores", tipo: "tablero", datosPY: true, todos: true, nombre: "Embajadores de marca", quien: { bolivia: "Todo el equipo · Marketing · Dirección", paraguay: "Todo el equipo · Marketing · Dirección" }, rol: "Contenido semanal, premios y ventas", que: "Firmás el contrato, subís cada semana el contenido del calendario con su captura y ganás comisión y premios por lo que vendés: planes, productos y franquicias. Marketing revisa las capturas y Dirección configura el programa", permisos: [], href: function (p) { return url("embajadores.html", p); } },
+        { id: "embajadores", alias: "referidos", elegible: true, tipo: "tablero", datosPY: true, todos: true, nombre: "Embajadores y referidos", quien: { bolivia: "Todo el equipo · Marketing · Dirección", paraguay: "Todo el equipo · Marketing · Dirección" }, rol: "Tu código de referidos, contenido semanal, premios y ventas", que: "Compartí tu código de referidos por WhatsApp o QR y mirá tu comisión; firmás el contrato de embajador, subís cada semana el contenido del calendario con su captura y ganás comisión y premios por lo que vendés: planes, productos y franquicias. Marketing revisa las capturas y Dirección configura el programa", permisos: [], href: function (p) { return url("embajadores.html", p); } },
         { id: "ref_ventas", tipo: "tablero", datosPY: true, nombre: "Referidos nuevos", quien: { bolivia: "ATC · Jefe de ATC · Administración", paraguay: "ATC · Jefe de ATC · Administración" }, rol: "Venta en el momento", que: "Quienes se anotaron con un código de referido: llamarlos al instante y confirmar los pagos que mandan con comprobante; la Jefa de ATC ve y cambia el descuento al cliente y la comisión a quien refiere", permisos: ["atencion", "atc", "jefe_atc", "administracion", "direccion"], href: function (p) { return url("referidos-ventas.html", p); } },
         { id: "snacks", tipo: "tablero", datosPY: true, nombre: "Snacks", quien: { bolivia: "Jefe de ATC · Administración · Dirección", paraguay: "Jefe de ATC · Administración · Dirección" }, rol: "Ventas, stock y compras de snacks", que: "Qué se vende más, cuánto se gana, stock por sucursal, qué comprar y consejos para mover el inventario", permisos: ["jefe_atc", "administracion", "direccion"], href: function (p) { return url("snacks.html", p); } },
         { id: "jefe_atc", datosPY: true, tipo: "tablero", nombre: "Jefe de ATC", quien: { bolivia: "Eliana Aguilera" }, rol: "Dirige al equipo de atención al cliente", que: "Asigna listas y campañas, sigue cómo vende cada ATC, lo que gana, las comisiones a pagar y el control de caja", permisos: ["jefe_atc"], href: function (p) { return url("comercial.html?vista=jefe", p); } },
@@ -118,7 +117,7 @@
         { id: "talento", nombre: "Talento y desempeño" }
     ];
     var AREA_DE = { ejecutiva: "pulso", ingresos: "pulso", sedes: "pulso", direccion: "pulso", puntos: "pulso", franquicias: "pulso", financiamiento: "pulso", hybrid_franquicia: "pulso", asistente: "pulso", reportes: "pulso", contabilidad: "pulso",
-        marketing: "comercial", meta: "comercial", redes: "comercial", creativo: "comercial", pantallas: "comercial", jefe_atc: "comercial", ref_ventas: "comercial", referidos: "comercial", embajadores: "comercial", escuela_ventas: "comercial", snacks: "comercial",
+        marketing: "comercial", meta: "comercial", redes: "comercial", creativo: "comercial", pantallas: "comercial", jefe_atc: "comercial", ref_ventas: "comercial", embajadores: "comercial", escuela_ventas: "comercial", snacks: "comercial",
         atc: "retencion", sugerencias: "retencion", entrenando: "retencion", records: "retencion",
         automatizaciones: "operaciones", supervision: "operaciones", ruta: "operaciones", plan_clases: "operaciones", mantenimiento: "operaciones", administracion: "operaciones", tareas: "operaciones", cobros_qr: "operaciones", legal: "operaciones",
         rrhh: "talento", carrera: "talento", mi_entrenamiento: "talento", mi_carrera: "talento", denuncias: "talento", reclutamiento: "talento", memos: "talento" };
@@ -127,12 +126,12 @@
     /* Dirección General, Ingresos en vivo y Tablero de sedes viven como pestañas de la Vista ejecutiva. */
     var DENTRO = { direccion: "ejecutiva", ingresos: "ejecutiva", sedes: "ejecutiva", puntos: "ejecutiva", records: "pantallas" };
     var ORDEN = ["hybrid_franquicia", "ejecutiva", "direccion", "ingresos", "sedes", "puntos", "franquicias", "financiamiento", "contabilidad", "asistente", "reportes",
-        "jefe_atc", "ref_ventas", "marketing", "meta", "redes", "creativo", "pantallas", "escuela_ventas", "snacks", "referidos", "embajadores",
+        "jefe_atc", "ref_ventas", "marketing", "meta", "redes", "creativo", "pantallas", "escuela_ventas", "snacks", "embajadores",
         "atc", "entrenando", "records", "sugerencias",
         "automatizaciones", "supervision", "ruta", "plan_clases", "mantenimiento", "administracion", "tareas", "cobros_qr", "legal",
         "rrhh", "memos", "reclutamiento", "carrera", "mi_entrenamiento", "mi_carrera", "denuncias"];
     var CORTO = { hybrid_franquicia: "La sede, los equipos y el plan a 10 años", ejecutiva: "Áreas, ingresos, sedes y equilibrio", ingresos: "Lo que entra, en vivo", sedes: "Cada sede medida igual", franquicias: "Modelo, regalías e inversionistas", financiamiento: "Cómo ayudar a financiar una franquicia", puntos: "Equilibrio, préstamos y deudas", asistente: "Preguntale lo que quieras, por voz", automatizaciones: "Alertas, cierre del día y renovaciones solas", direccion: "Semáforo de todas las áreas", reportes: "Control y auditoría",
-        atc: "Tu lista para llamar y vender", escuela_ventas: "Cómo vender cada plan y producto", jefe_atc: "Tu equipo, tus clientes, referidos y comisiones", ref_ventas: "Llamar y cobrar a los referidos", pantallas: "Las teles de las sucursales", snacks: "Qué se vende, stock y qué comprar", referidos: "Mis referidos: tu código y lo que ganás", embajadores: "Contenido semanal, premios y comisiones",
+        atc: "Tu lista para llamar y vender", escuela_ventas: "Cómo vender cada plan y producto", jefe_atc: "Tu equipo, tus clientes, referidos y comisiones", ref_ventas: "Llamar y cobrar a los referidos", pantallas: "Las teles de las sucursales", snacks: "Qué se vende, stock y qué comprar", embajadores: "Tu código de referidos, contenido semanal, premios y comisiones",
         marketing: "Ventas, paquetes y campañas", meta: "Qué hacer para llegar a la meta", redes: "Calendario, publicación y atención", creativo: "Piezas y videos con IA",
         supervision: "Sucursales, entrenadores y reemplazos", plan_clases: "Clases de la semana y trabajador del mes", ruta: "Visitas de la semana a cada sucursal", entrenando: "Nombre y foto de los que están en clase", mantenimiento: "Checklist de sucursales y fallas",
         administracion: "Cajas, ingresos y comisiones", tareas: "Pendientes por prioridad", cobros_qr: "Los QR de cada sucursal", contabilidad: "Caja contra banco y fiscalización", legal: "Contratos, permisos y casos",
@@ -152,7 +151,7 @@
         /* Si Dirección eligió los módulos de alguno de los roles del ERP de esta persona (roles.html), ve solo esos. */
         var porRol = Array.isArray(opc.modulos) ? opc.modulos : null;
         /* «tambien»: módulo nuevo que acompaña a otros: lo ve el rol que ya ve cualquiera de ellos (sin reconfigurar roles). */
-        var deRol = function (m) { return !porRol || m.todos || porRol.indexOf(m.id) >= 0 || (m.alias && porRol.indexOf(m.alias) >= 0) || (m.tambien || []).some(function (t) { return porRol.indexOf(t) >= 0; }); };
+        var deRol = function (m) { return !porRol || (m.todos && !m.elegible) || porRol.indexOf(m.id) >= 0 || (m.alias && porRol.indexOf(m.alias) >= 0) || (m.tambien || []).some(function (t) { return porRol.indexOf(t) >= 0; }); };
         var pant = MODULOS.filter(function (m) { return m.tipo === "pantalla" && tieneAlguno(m, perms) && visible(m, pais, cfg) && deRol(m); });
         var tabs = MODULOS.concat(pais === "hybrid" ? PROPIOS_HYBRID : []).filter(function (m) { return m.tipo === "tablero" && tieneAlguno(m, perms) && visible(m, pais, cfg) && deRol(m); });
         if (opc.pantallas) {
@@ -175,7 +174,7 @@
             var porId = {}; tabs.forEach(function (m) { porId[m.id] = m; });
             var propios = tabs.filter(function (m) {
                 /* «Mis referidos» dejó la barra de arriba: vive en Motor comercial. Lo demás de todo el personal, solo si no hay otro tablero. */
-                if (m.todos && m.id !== "referidos" && m.id !== "embajadores") return false;
+                if (m.todos && m.id !== "embajadores") return false;
                 var padre = porId[DENTRO[m.id]];
                 return !(padre && (pais !== "paraguay" || padre.datosPY));
             });
