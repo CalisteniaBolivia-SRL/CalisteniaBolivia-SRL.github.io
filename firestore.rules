@@ -16,6 +16,15 @@ service cloud.firestore {
 
     // ---------- Capital Corp · Vista general (holding.html): solo Dirección General (su usuario del ERP) ----------
     function dueno() { return sesion() && yo() in ['8f44fa04-0d56-453d-98a9-7af3fc13862d']; }
+    /* Mapa del grupo (holding): lugares de las empresas que no salen del ERP. Solo Dirección General. */
+    match /hold_mapa/{id} {
+      allow read, delete: if dueno();
+      allow create, update: if dueno() && soloCampos(['empresa', 'nombre', 'direccion', 'lat', 'lon', 'creado'])
+        && request.resource.data.empresa in ['calistenia_py', 'hybrid', 'otra']
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 80
+        && texto('direccion', 200) && request.resource.data.lat is number && request.resource.data.lon is number
+        && request.resource.data.lat >= -90 && request.resource.data.lat <= 90 && request.resource.data.lon >= -180 && request.resource.data.lon <= 180;
+    }
     match /hold_cfg/{d} {
       allow read: if dueno();
       allow write: if dueno() && d == 'general' && soloCampos(['cambio', 'modo', 'actualizado', 'por'])

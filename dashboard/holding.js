@@ -281,6 +281,7 @@
             kpi("Proyección del mes", usd(t.proyeccion), "según cómo vino el mes pasado, corregido por calendario (qué días de la semana quedan)"),
             kpi("MRR · ingreso recurrente", t.mrr > 0 ? usd(t.mrr) : "—", "aprox.: membresías cobradas en los últimos 30 días")]));
         v.appendChild(grupo);
+        if (window.HoldingMapa) v.appendChild(window.HoldingMapa.seccion());   // mapa con un chinche por lugar, cada empresa con su color
         /* Alerta de precios: una moneda perdió más de 10 % contra el dólar. */
         [["BOB", "El boliviano", "Bolivia"], ["PYG", "El guaraní", "Paraguay"]].forEach(function (m) {
             var a = H.alertaPrecios(H.movimiento(m[0], S.cambio, hoyRef, MESES_ATRAS), 10); if (!a) return;
