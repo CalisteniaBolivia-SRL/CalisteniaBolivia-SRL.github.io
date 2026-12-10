@@ -359,7 +359,7 @@
 /* tarjetas con sombra muy suave en blanco */
 :root[data-theme="light"] .cm-card, :root[data-theme="light"] .cb-kpi, :root[data-theme="light"] .op-kpi { box-shadow: var(--s-sombra); }
 /* botones sólidos (tinta): texto blanco */
-:root[data-theme="light"] .is-fuerte { color: #FFFFFF !important; }
+:root[data-theme="light"] :is(button, a, input[type="button"], input[type="submit"]).is-fuerte { color: #FFFFFF !important; }
 
 
 /* logos hechos para fondo oscuro: en blanco se invierten (los de fondo negro se funden con el blanco) */
