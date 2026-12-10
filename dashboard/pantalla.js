@@ -157,7 +157,7 @@
     }
     function cajaRecords(sede, t) {
         var R = window.RECORDS, caja = el("div", "rc-muro");
-        var cab = el("div", "rc-cab"), izq = el("div", ""); izq.appendChild(el("small", "", "Calistenia Company")); var h1 = el("h1", "", "Muro de "); h1.appendChild(el("span", "", "récords")); izq.appendChild(h1);
+        var cab = el("div", "rc-cab"), izq = el("div", ""); izq.appendChild(el("small", "", "Calistenia Company")); var h1 = el("h1", "", "Muro "); h1.appendChild(el("span", "", "Calistenia")); izq.appendChild(h1);
         cab.appendChild(izq); cab.appendChild(el("div", "rc-sede", sede)); caja.appendChild(cab);
         if (t.vacio) {
             var cv = el("div", "rc-cuerpo"); cv.appendChild(el("p", "rc-vacio", "Todavía no hay récords en esta sucursal. Pedile a tu entrenador que cargue tu marca.")); caja.appendChild(cv);

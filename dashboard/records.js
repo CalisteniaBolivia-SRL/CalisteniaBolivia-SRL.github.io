@@ -95,6 +95,23 @@
         return CM.llamar("frecuencia_asistencia", { desde: desde, hasta: hasta, key_sucursal: sede, top: 10 }).then(parse)
             .then(function (r) { return (r.mas_constantes || []).map(function (x) { return { key: x.key_usuario, nombre: nombre(x.cliente), n: Number(x.dias_que_vino) || 0 }; }).filter(function (x) { return x.n > 0; }); }, function () { return null; });
     }
+    /* Cumpleañeros del día de la sucursal (alumnos con plan activo): foto y nombre de pila, sin teléfono ni edad. */
+    function cumpleanos() {
+        if (PY || !sede) return Promise.resolve(null);
+        var h = hoyBO(), dia = h.slice(8), md = h.slice(5), acum = [];
+        var pag = function (off, n) {
+            return CM.llamar("clientes_cumpleanos", { mes: h.slice(0, 7), key_sucursal: sede, limite: 200, offset: off }).then(parse).then(function (r) {
+                var f = (r && r.filas) || []; acum = acum.concat(f);
+                var ult = f.length ? String(f[f.length - 1].fecha_nacimiento || "").slice(8, 10) : "99";
+                return f.length && r.siguiente_offset && ult <= dia && n < 25 ? pag(r.siguiente_offset, n + 1) : null;
+            });
+        };
+        return pag(0, 0).then(function () {
+            var l = acum.filter(function (x) { return x && x.activo && String(x.fecha_nacimiento || "").slice(5, 10) === md; })
+                .map(function (x) { return { key: x.key_usuario, nombre: nombre(String(x.cliente || "").trim().split(/\s+/)[0]) }; }).filter(function (x) { return x.key && x.nombre; }).slice(0, 12);
+            return l.length ? { cumples: l } : null;
+        }, function () { return null; });
+    }
     function tableros() {
         var h = hoyBO(), m = h.slice(0, 7), ma = mesAnt(m);
         return Promise.all([top(m + "-01", h), top(ma + "-01", finMes(ma)), top(h.slice(0, 4) + "-01-01", h)]).then(function (a) {
@@ -114,8 +131,12 @@
     }
     function pintar(nombreSede, tabs, i, leido) {
         var t = tabs[i], caja = el("div", { class: "rc-muro" });
-        caja.appendChild(el("div", { class: "rc-cab" }, [el("div", {}, [el("small", { text: "Calistenia Company" }), el("h1", {}, ["Muro de ", el("span", { text: "récords" })])]), el("div", { class: "rc-sede", text: nombreSede })]));
+        caja.appendChild(el("div", { class: "rc-cab" }, [el("div", {}, [el("small", { text: "Calistenia Company" }), el("h1", {}, ["Muro ", el("span", { text: "Calistenia" })])]), el("div", { class: "rc-sede", text: nombreSede })]));
         if (!t) { caja.appendChild(el("div", { class: "rc-cuerpo" }, [el("p", { class: "rc-vacio", text: "Todavía no hay récords en esta sucursal. Pedile a tu entrenador que cargue tu marca." })])); }
+        else if (t.cumples) {
+            caja.appendChild(el("h2", { class: "rc-tit" }, ["¡Cumpleaños de hoy! 🎂", el("small", { text: "¡Feliz cumple! Todo el equipo te manda un abrazo" })]));
+            caja.appendChild(el("div", { class: "rc-cumples" }, t.cumples.map(function (a) { return el("div", { class: "rc-cumple" }, [foto(a), el("b", { text: a.nombre })]); })));
+        }
         else if (t.ejercicio) {
             caja.appendChild(el("h2", { class: "rc-tit" }, ["Récord de " + t.ejercicio.nombre, el("small", { text: "las mejores marcas de la sucursal" })]));
             var cat = function (tit, l) { return el("div", { class: "rc-cat" }, [el("h3", { text: tit }), l.length ? el("ol", { class: "rc-lista" }, l.map(function (a, j) { var k = a.key || R.buscarKey(a.alumno, t.idx); return el("li", {}, [el("i", { text: (j + 1) + "." }), foto({ key: k, nombre: nombre(a.alumno) }), el("b", { text: nombre(a.alumno) }), el("span", { text: R.formato(a.marca, t.ejercicio) })]); })) : el("p", { class: "rc-sin", text: "Sin marcas todavía. ¿Quién se anima?" })]); };
@@ -136,14 +157,14 @@
         document.body.classList.add("rc-tele");
         var giro = null, nombreSede = "";
         function cargar() {
-            return Promise.all([nombreSede || suc ? Promise.resolve(null) : sucursales().catch(function () { return []; }), tableros(), marcas(), clientes()]).then(function (a) {
+            return Promise.all([nombreSede || suc ? Promise.resolve(null) : sucursales().catch(function () { return []; }), tableros(), marcas(), clientes(), cumpleanos()]).then(function (a) {
                 if (suc) nombreSede = suc;
                 setTimeout(function () { publicarAlumnos(nombreSede); }, 0);
                 if (a[0]) { var s = a[0].filter(function (x) { return x.key === sede; })[0]; nombreSede = s ? s.nombre : ""; }
                 /* una pantalla de constancia, después los récords de cada ejercicio */
                 var rm = nombreSede ? R.tableros(a[2], nombreSede, 5).map(function (x) { x.idx = a[3]; return x; }) : [];
                 EST.sede = rm.length;
-                var tabs = a[1].concat(rm), i = 0, leido = new Intl.DateTimeFormat("es-BO", { timeZone: "America/La_Paz", hour: "2-digit", minute: "2-digit" }).format(new Date());
+                var tabs = (a[4] ? [a[4]] : []).concat(a[1], rm), i = 0, leido = new Intl.DateTimeFormat("es-BO", { timeZone: "America/La_Paz", hour: "2-digit", minute: "2-digit" }).format(new Date());
                 msg(""); clearInterval(giro); pintar(nombreSede, tabs, 0, leido);
                 if (tabs.length > 1) giro = setInterval(function () { i = (i + 1) % tabs.length; pintar(nombreSede, tabs, i, leido); }, GIRO);
             }, function (e) { msg("No se pudo leer: " + e.message + ". Se reintenta solo.", "bad"); });
