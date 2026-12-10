@@ -34,6 +34,17 @@
         return permisos.todo ? TABLEROS.slice() : TABLEROS.filter(function (t) { return !!permisos[t]; });
     }
 
+    /* Acceso base: la página /centro_mando está dada en el ERP sin elegir áreas → entra a todo el centro de mando y lo que
+       ve lo deciden los roles (roles.html). Mismo cálculo que el puente (functions/index.js baseERP). */
+    function baseCM(paginas) {
+        if (!paginas) return false;
+        var p = null;
+        Object.keys(paginas).forEach(function (k) { var v = paginas[k]; if (v && (v.url === PAGINA_CM || k === PAGINA_CM)) p = v; });
+        if (!p) return false;
+        var permisos = p.permisos || {};
+        return !permisos.todo && !TABLEROS.some(function (t) { return !!permisos[t]; });
+    }
+
     /* Permisos de cada ERP: /centro_mando (mismos nombres) y la página /accionistas (cualquier permiso = solo ingresos en vivo). */
     function permisosPY(paginas) {
         if (!paginas) return null;
@@ -185,8 +196,10 @@
         if (!ses) return ses;
         if (!ses.erp_tableros) { ses.erp_tableros = (ses.tableros || []).slice(); ses.erp_tableros_py = (ses.tableros_py || []).slice(); }
         var r = porRol();
-        ses.tableros = unir(ses.erp_tableros, r && r.tableros);
-        ses.tableros_py = unir(ses.erp_tableros_py, r && r.tableros_py);
+        var deBase = function (erp, base, rolTab, cfg) { return base && !(erp || []).length ? (cfg ? (rolTab || []) : TABLEROS.slice()) : unir(erp, rolTab); };
+        var cfgBo = !!(r && r.modulos && Array.isArray(r.modulos.bolivia)), cfgPy = !!(r && r.modulos && Array.isArray(r.modulos.paraguay));
+        ses.tableros = deBase(ses.erp_tableros, ses.base_bo, r && r.tableros, cfgBo);
+        ses.tableros_py = deBase(ses.erp_tableros_py, ses.base_py, r && r.tableros_py, cfgPy);
         return ses;
     }
     function modulosDe(pais) { var r = porRol(); return r && r.modulos && Array.isArray(r.modulos[pais]) ? r.modulos[pais] : null; }
@@ -270,7 +283,7 @@
        le cambió o le quitó un rol, lo ve al instante (antes Paraguay quedaba con los permisos del primer ingreso). */
     function actualizarPermisos(ses) {
         if (!ses || !ses.key_usuario || !window.WebSocket) return;
-        var ws, buffer = "", idBo = "perm-bo-" + Date.now(), idPy = "perm-py-" + Date.now(), listo = false, bo, py, pidioPy = false;
+        var ws, buffer = "", idBo = "perm-bo-" + Date.now(), idPy = "perm-py-" + Date.now(), listo = false, bo, py, pidioPy = false, baseBo = false, basePy = null;
         var reloj = setTimeout(function () { cerrar(); }, 15000);
         function cerrar() { listo = true; clearTimeout(reloj); try { ws.close(); } catch (e) {} }
         function pedir(empresa, id) {
@@ -282,6 +295,7 @@
             if (bo === null) return;   // no se pudieron leer: se deja lo que había
             var actual = JSON.parse(localStorage.getItem(CLAVE) || "null");
             if (!actual || actual.usuario !== ses.usuario) return;
+            actual.base_bo = !!baseBo; if (basePy !== null) actual.base_py = !!basePy;
             var nuevoPy = py === null ? (actual.erp_tableros_py || actual.tableros_py || []) : py;
             var antes = JSON.stringify([actual.tableros, actual.tableros_py || []]);
             actual.erp_tableros = bo; actual.erp_tableros_py = nuevoPy; conRol(actual);
@@ -304,10 +318,10 @@
                 if (m.component === "servicio" && m.type === "init") pedir(KEY_EMPRESA, idBo);
                 else if (bo === undefined && (m._ssocket_promise === idBo || (!pidioPy && m.component === "usuarioPage" && m.type === "getAll"))) {
                     /* Mismo cálculo que al ingresar: /centro_mando más la página /accionistas. */
-                    bo = m.estado === "exito" ? permisosPY(m.data || {}) : null;
+                    bo = m.estado === "exito" ? permisosPY(m.data || {}) : null; baseBo = m.estado === "exito" && baseCM(m.data || {});
                     pidioPy = true; pedir(KEY_EMPRESA_PY, idPy);
                 } else if (pidioPy && (m._ssocket_promise === idPy || (m.component === "usuarioPage" && m.type === "getAll"))) {
-                    py = m.estado === "exito" ? (permisosPY(m.data || {}) || []) : null;
+                    py = m.estado === "exito" ? (permisosPY(m.data || {}) || []) : null; basePy = m.estado === "exito" ? baseCM(m.data || {}) : null;
                     aplicar();
                 }
             }
@@ -488,7 +502,7 @@
                 var ses = null;
                 try { ses = JSON.parse(localStorage.getItem(CLAVE) || "null"); } catch (e3) {}
                 if (ses && tableros !== null) {
-                    ses.erp_tableros = tableros.slice(); ses.erp_tableros_py = tablerosPy.slice(); conRol(ses);
+                    ses.erp_tableros = tableros.slice(); ses.erp_tableros_py = tablerosPy.slice(); ses.base_bo = baseCM(res.paginas); ses.base_py = baseCM(res.paginasPy); conRol(ses);
                     try { localStorage.setItem(CLAVE, JSON.stringify(ses)); } catch (e4) {}
                     tableros = ses.tableros; tablerosPy = ses.tableros_py;
                     hayAlgo = tableros.length || tablerosPy.length;

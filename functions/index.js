@@ -134,6 +134,16 @@ function permisosERP(paginas) {
     return t;
 }
 
+/* Acceso base: la página /centro_mando está dada en el ERP pero sin elegir áreas. Entra a todo el centro de mando
+   y lo que ve lo deciden los roles (roles.html). Si trae permisos por área elegidos (o "todo"), valen como antes. */
+function baseERP(paginas) {
+    let p = null;
+    Object.keys(paginas || {}).forEach((k) => { const v = paginas[k]; if (v && (v.url === PAGINA_CM || k === PAGINA_CM)) p = v; });
+    if (!p) return false;
+    const permisos = p.permisos || {};
+    return !permisos.todo && !TABLEROS.some((t) => !!permisos[t]);
+}
+
 function nombreDe(d, usuario) {
     const n = [d.Nombres || d.nombres || d.nombre || "", d.Apellidos || d.apellidos || ""].join(" ").replace(/\s+/g, " ").trim();
     return (n || usuario).slice(0, 120);
@@ -163,8 +173,10 @@ async function sesionDe(uid, vence) {
     if (!u.exists) return null;
     const d = u.data();
     const r = await porRoles(d.roles_bo, d.roles_py);
-    const tableros = unir(d.erp_bo, r.bolivia && r.bolivia.tableros);
-    const tableros_py = unir(d.erp_py, r.paraguay && r.paraguay.tableros);
+    /* Con acceso base (sin áreas elegidas en el ERP): sus roles configurados mandan; sin configurar, ve todo. */
+    const deBase = (erp, base, rol) => (base && !(erp || []).length ? (rol ? rol.tableros : TABLEROS.slice()) : unir(erp, rol && rol.tableros));
+    const tableros = deBase(d.erp_bo, d.base_bo, r.bolivia);
+    const tableros_py = deBase(d.erp_py, d.base_py, r.paraguay);
     const cm = tableros.length || tableros_py.length ? 1 : 0;
     const token = await admin.auth().createCustomToken(uid, { cm, ref: 1, tableros, tableros_py, nombre: d.nombre, usuario: d.usuario, vence });
     return { token, uid, nombre: d.nombre, tableros, tableros_py, vence,
@@ -181,7 +193,7 @@ async function ingresar(usuario, passwordMd5) {
        Si falla, no corta el ingreso: solo lo deja anotado. */
     await admin.auth().getUser(uid).catch((e) => e.code === "auth/user-not-found" ? admin.auth().createUser({ uid }) : null).catch((e) => console.warn("erpLogin crear usuario", e.code || e.message));
     /* Lo que trae el ERP queda guardado (sin contraseña) para poder renovar la sesión cuando Dirección cambia un rol. */
-    const ficha = { nombre, usuario: usuario.slice(0, 80), erp_bo: permisosERP(r.paginas), erp_py: permisosERP(r.paginasPY || {}), visto: new Date().toISOString() };
+    const ficha = { nombre, usuario: usuario.slice(0, 80), erp_bo: permisosERP(r.paginas), erp_py: permisosERP(r.paginasPY || {}), base_bo: baseERP(r.paginas), base_py: baseERP(r.paginasPY || {}), visto: new Date().toISOString() };
     const ro = r.roles;
     if (ro.leidos) { ficha.roles_bo = ro.mios_bo; ficha.roles_py = ro.mios_py; }
     await db.collection("cm_usuario").doc(uid).set(ficha, { merge: true });
