@@ -164,6 +164,11 @@
     function entrar(ses) {
         sesionActual = ses;
         hola.textContent = ses.nombre ? "Hola, " + ses.nombre : "";
+        /* Acceso base sin módulos asignados: entra, pero no ve nada hasta que Dirección le asigne su rol en Roles. */
+        var vacio = !!(ses.base_bo || ses.base_py) && !(ses.tableros || []).length && !(ses.tableros_py || []).length;
+        var av = document.getElementById("sin-asignar");
+        if (!av && vacio) { av = document.createElement("p"); av.id = "sin-asignar"; av.className = "cm-nota"; av.style.cssText = "text-align:center;margin:24px 16px"; av.textContent = "Ya tenés acceso al centro de mando, pero todavía no te asignaron módulos. Dirección los asigna según tu rol del ERP; avisale para que te los active."; document.body.insertBefore(av, document.body.firstChild); }
+        if (av) av.hidden = !vacio;
         var c = leerCtx();
         if (c.empresa === "hybrid" && permisosDe("hybrid").length) return irHybrid();
         if (c.empresa === "calistenia" && (c.pais === "bolivia" || c.pais === "paraguay")) {
@@ -196,13 +201,13 @@
         if (!ses) return ses;
         if (!ses.erp_tableros) { ses.erp_tableros = (ses.tableros || []).slice(); ses.erp_tableros_py = (ses.tableros_py || []).slice(); }
         var r = porRol();
-        var deBase = function (erp, base, rolTab, cfg) { return base && !(erp || []).length ? (cfg ? (rolTab || []) : TABLEROS.slice()) : unir(erp, rolTab); };
+        var deBase = function (erp, base, rolTab, cfg) { return base && !(erp || []).length ? (cfg ? (rolTab || []) : []) : unir(erp, rolTab); };
         var cfgBo = !!(r && r.modulos && Array.isArray(r.modulos.bolivia)), cfgPy = !!(r && r.modulos && Array.isArray(r.modulos.paraguay));
         ses.tableros = deBase(ses.erp_tableros, ses.base_bo, r && r.tableros, cfgBo);
         ses.tableros_py = deBase(ses.erp_tableros_py, ses.base_py, r && r.tableros_py, cfgPy);
         return ses;
     }
-    function modulosDe(pais) { var r = porRol(); return r && r.modulos && Array.isArray(r.modulos[pais]) ? r.modulos[pais] : null; }
+    function modulosDe(pais) { var r = porRol(); var m = r && r.modulos && Array.isArray(r.modulos[pais]) ? r.modulos[pais] : null; var s = sesionActual || {}; var base = pais === "paraguay" ? s.base_py : s.base_bo; return m || (base && !(pais === "paraguay" ? s.erp_tableros_py : s.erp_tableros || []).length ? [] : null); }
     /* Muro y tableros de cada país salen del registro único de módulos (modulos.js) + el checklist de Dirección. */
     function pintarModulos(pais, cfg) {
         if (!window.CM_MODULOS) return { pantallas: 0, tableros: 0 };
@@ -243,7 +248,7 @@
        - Sesión del portal guardada → entra (y si no tiene ningún tablero, va directo a «Mis referidos»).
        - Sin sesión del portal pero con la sesión de datos abierta (se borró una sola de las dos) → el portal se
          rearma con los permisos de esa sesión, sin pedir la contraseña. */
-    function sinNadaQueVer(ses) { return !(ses.tableros || []).length && !(ses.tableros_py || []).length; }
+    function sinNadaQueVer(ses) { return !(ses.base_bo || ses.base_py) && !(ses.tableros || []).length && !(ses.tableros_py || []).length; }
     var sesGuardada = null;
     try { sesGuardada = JSON.parse(localStorage.getItem(CLAVE) || "null"); } catch (e) {}
     if (sesGuardada && sesGuardada.vence > Date.now() && "tableros" in sesGuardada) {
@@ -270,7 +275,7 @@
             conRol(sesionActual);
             try { localStorage.setItem(CLAVE, JSON.stringify(sesionActual)); } catch (e) {}
             /* Sin nada del centro de mando (ni por el ERP ni por sus roles): su único módulo es «Mis referidos». */
-            if (!sesionActual.tableros.length && !permisosDe("paraguay").length) { location.href = "referidos.html"; return; }
+            if (!sesionActual.base_bo && !sesionActual.base_py && !sesionActual.tableros.length && !permisosDe("paraguay").length) { location.href = "referidos.html"; return; }
             var pPy = document.getElementById("portal-py");
             if (!portal.hidden) mostrarPortal(sesionActual.nombre, sesionActual.usuario, sesionActual.tableros);
             else if (pPy && !pPy.hidden) pintarModulos("paraguay");
@@ -508,8 +513,8 @@
                     hayAlgo = tableros.length || tablerosPy.length;
                 }
                 /* Sin tableros del centro de mando: su único módulo es «Mis referidos», va directo. */
-                if (!hayAlgo && tableros !== null) { location.href = "referidos.html"; return; }
-                if (!hayAlgo) mostrarPortal(nombre, usuario, tableros);   // no se pudieron leer los permisos: el aviso de siempre
+                if (!hayAlgo && tableros !== null && !(ses && (ses.base_bo || ses.base_py))) { location.href = "referidos.html"; return; }
+                if (!hayAlgo && !(ses && (ses.base_bo || ses.base_py))) mostrarPortal(nombre, usuario, tableros);   // no se pudieron leer los permisos: el aviso de siempre
                 else entrar(ses && tableros !== null ? ses : { nombre: nombre, usuario: usuario, key_usuario: dl2.key || dl2.key_usuario || null, tableros: tableros || [], tableros_py: tablerosPy });
                 /* En el mismo ingreso se conectan los datos de Calistenia, una sola vez: después quedan recordados. */
                 /* Pedido del director: los entrenadores (y quien solo ve módulos que no leen Calistenia) entran SOLO con el ERP, sin segundo ingreso. */
