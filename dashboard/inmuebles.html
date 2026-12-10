@@ -30,7 +30,7 @@
   #in-vista { display: flex; flex-direction: column; gap: 14px; }
   #in-vista .op-tabla td, #in-vista .op-tabla th { white-space: nowrap; }
   #in-vista .op-tabla td:first-child { white-space: normal; min-width: 150px; }
-  #in-vista .op-tabla td.is-neg { color: #E5736B; }
+  #in-vista .op-tabla td.is-neg { color: var(--kt-E5736B); }
   #in-vista .op-acc h2 { margin-right: auto; }
   #in-vista .op-kpi b { font-size: 20px; }
   @media (max-width: 760px) { #in-vista .op-grid { grid-template-columns: 1fr 1fr; } }
@@ -39,6 +39,8 @@
 
 <link rel="stylesheet" href="sobrio.css?v=9">
 <link rel="stylesheet" href="sala.css?v=3">
+<link rel="stylesheet" href="tema.css?v=1">
+<script src="tema.js?v=1"></script>
 </head>
 <body>
 <div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#inmuebles">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>

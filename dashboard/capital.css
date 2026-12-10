@@ -1,19 +1,19 @@
 /* Capital Corp: entrada maestra del centro de mando. Fondo negro, logo y letra blancos.
    Después de elegir empresa y país se pasa al portal de la empresa (Calistenia Company, con su rojo). */
-body.cc { background: #000000; color: #FFFFFF; }
-body.cc .nav { background: #000000; border-bottom: 1px solid #1F1F1F; }
-body.cc .red, body.cc .cm-eyebrow { color: #FFFFFF; }
+body.cc { background: var(--kb-000000); color: var(--kt-FFFFFF); }
+body.cc .nav { background: var(--kb-000000); border-bottom: 1px solid var(--kl-1F1F1F); }
+body.cc .red, body.cc .cm-eyebrow { color: var(--kt-FFFFFF); }
 body.cc .cm-eyebrow { opacity: .62; }
-body.cc .cm-lead, body.cc .cm-nota { color: #BDBDBD; }
-body.cc .cm-form { background: #0A0A0A; border-color: #262626; border-top: 2px solid #FFFFFF; }
-body.cc .cm-form input:focus-visible { outline-color: #FFFFFF; border-color: #FFFFFF; }
-body.cc .btn { background: #FFFFFF; color: #000000; border-color: #FFFFFF; }
-body.cc .btn:hover { background: #000000; color: #FFFFFF; border-color: #FFFFFF; }
-body.cc .cm-salir:hover, body.cc .cm-salir:focus-visible { border-color: #FFFFFF; color: #FFFFFF; }
-body.cc .cm-foot { border-top-color: #1F1F1F; color: #8A8A8A; }
+body.cc .cm-lead, body.cc .cm-nota { color: var(--kt-BDBDBD); }
+body.cc .cm-form { background: var(--kb-0A0A0A); border-color: var(--kl-262626); border-top: 2px solid var(--kl-FFFFFF); }
+body.cc .cm-form input:focus-visible { outline-color: var(--kl-FFFFFF); border-color: var(--kl-FFFFFF); }
+body.cc .btn { background: var(--kb-FFFFFF); color: var(--kt-000000); border-color: var(--kl-FFFFFF); }
+body.cc .btn:hover { background: var(--kb-000000); color: var(--kt-FFFFFF); border-color: var(--kl-FFFFFF); }
+body.cc .cm-salir:hover, body.cc .cm-salir:focus-visible { border-color: var(--kl-FFFFFF); color: var(--kt-FFFFFF); }
+body.cc .cm-foot { border-top-color: var(--kl-1F1F1F); color: var(--kt-8A8A8A); }
 
 /* Marca: logo de Capital Corp (images/capital-corp-logo.png, blanco sobre transparente) o, si no está, el nombre escrito. */
-.cc-marca { display: inline-flex; flex-direction: column; align-items: flex-start; gap: .35rem; color: #FFFFFF; text-decoration: none; }
+.cc-marca { display: inline-flex; flex-direction: column; align-items: flex-start; gap: .35rem; color: var(--kt-FFFFFF); text-decoration: none; }
 .cc-marca img { display: none; height: 100%; max-height: 64px; width: auto; }
 .cc-marca.con-img img { display: block; }
 .cc-marca.con-img .cc-texto { display: none; }
@@ -32,32 +32,32 @@ body.cc .cm-foot { border-top-color: #1F1F1F; color: #8A8A8A; }
 /* Pasos: empresa y país */
 .cc-paso { min-height: calc(100vh - 170px); justify-content: center; gap: 2.5rem; }
 .cc-paso__cab { display: flex; flex-direction: column; gap: .8rem; }
-.cc-paso h1 { font-size: clamp(1.8rem, 5vw, 3rem); color: #FFFFFF; }
+.cc-paso h1 { font-size: clamp(1.8rem, 5vw, 3rem); color: var(--kt-FFFFFF); }
 .cc-opciones { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
 .cc-opcion { display: flex; flex-direction: column; justify-content: space-between; gap: 1.25rem; min-height: 210px; padding: 1.6rem 1.6rem 1.4rem;
-    text-align: left; font: inherit; color: #FFFFFF; background: #0A0A0A; border: 1px solid #2A2A2A; cursor: pointer; transition: border-color .2s, background .2s, transform .2s; }
-.cc-opcion:hover:not(:disabled), .cc-opcion:focus-visible { border-color: #FFFFFF; background: #111111; outline: none; transform: translateY(-2px); }
+    text-align: left; font: inherit; color: var(--kt-FFFFFF); background: var(--kb-0A0A0A); border: 1px solid var(--kl-2A2A2A); cursor: pointer; transition: border-color .2s, background .2s, transform .2s; }
+.cc-opcion:hover:not(:disabled), .cc-opcion:focus-visible { border-color: var(--kl-FFFFFF); background: var(--kb-111111); outline: none; transform: translateY(-2px); }
 .cc-opcion:disabled { cursor: default; opacity: .55; }
 .cc-opcion img { max-width: 100%; height: 64px; width: auto; object-fit: contain; object-position: left center; }
 .cc-opcion__nombre { font-family: var(--font-display); text-transform: uppercase; font-size: 1.5rem; letter-spacing: .04em; line-height: 1.1; }
-.cc-opcion__det { color: #BDBDBD; font-size: .95rem; line-height: 1.45; }
-.cc-opcion__pie { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .12em; color: #8A8A8A; }
-.cc-opcion__pie b { color: #FFFFFF; font-weight: 600; }
+.cc-opcion__det { color: var(--kt-BDBDBD); font-size: .95rem; line-height: 1.45; }
+.cc-opcion__pie { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .12em; color: var(--kt-8A8A8A); }
+.cc-opcion__pie b { color: var(--kt-FFFFFF); font-weight: 600; }
 .cc-inm { cursor: default; }
 .cc-logos { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
 .cc-opcion img.cc-logo-oscuro { mix-blend-mode: lighten; }
-.cc-inm .cc-opcion__pie a { color: #FFFFFF; font-weight: 600; text-decoration: none; padding: .55rem .9rem; border: 1px solid #3A3A3A; }
-.cc-inm .cc-opcion__pie a:hover, .cc-inm .cc-opcion__pie a:focus-visible { border-color: #E30613; background: #111111; outline: none; }
+.cc-inm .cc-opcion__pie a { color: var(--kt-FFFFFF); font-weight: 600; text-decoration: none; padding: .55rem .9rem; border: 1px solid var(--kl-3A3A3A); }
+.cc-inm .cc-opcion__pie a:hover, .cc-inm .cc-opcion__pie a:focus-visible { border-color: #E30613; background: var(--kb-111111); outline: none; }
 .cc-codigo { font-family: var(--font-display); font-size: 3.2rem; line-height: 1; letter-spacing: .04em; }
-.cc-bloqueo { color: #E8857D; }
+.cc-bloqueo { color: var(--kt-E8857D); }
 
 /* Portal de un país */
 .cc-pais-cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1rem; }
 .cc-chip { display: inline-block; padding: .2rem .6rem; border: 1px solid var(--line); font-size: .75rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
 .cm-card--prox { opacity: .55; pointer-events: none; }
 body.cc .nav__brand--cal, body:not(.cc) .nav__brand--cc { display: none; }
-.cm-screen--cc { border-left-color: #FFFFFF; background: #050505; }
-.cm-screen--cc .cm-num { color: #FFFFFF; }
+.cm-screen--cc { border-left-color: var(--kl-FFFFFF); background: var(--kb-050505); }
+.cm-screen--cc .cm-num { color: var(--kt-FFFFFF); }
 .cm-nota a { color: var(--white); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 600px) {
     .cm-hola { display: none; }
@@ -82,4 +82,4 @@ body.cc .nav__brand--cal, body:not(.cc) .nav__brand--cc { display: none; }
 .nav .cc-marca img { height: 44px; max-height: none; }
 .cc-marca--grande img { max-width: 100%; height: auto; }
 @media (max-width: 700px) { .nav .cc-marca img { height: 34px; } }
-.cm-prox { display: block; margin-top: .45rem; font-size: .78rem; color: #D9AE5B; text-transform: none; letter-spacing: 0; }
+.cm-prox { display: block; margin-top: .45rem; font-size: .78rem; color: var(--kt-D9AE5B); text-transform: none; letter-spacing: 0; }

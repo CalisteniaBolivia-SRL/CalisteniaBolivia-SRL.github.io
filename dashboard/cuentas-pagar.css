@@ -28,7 +28,7 @@
 .cxp-form input:focus-visible, .cxp-form select:focus-visible, .cxp-inline input:focus-visible, .cxp-inline select:focus-visible, .cxp-tools input:focus-visible { outline: 2px solid var(--cb-red, #E30613); outline-offset: 1px; }
 .cxp-form .dash-select, .cxp-inline .dash-select { padding-right: 30px; }
 .cxp-acciones { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; grid-column: 1 / -1; }
-.cxp-primario, .cxp-peligro { font: inherit; font-weight: 600; color: #FFFFFF; border: 0; padding: 8px 16px; cursor: pointer; border-radius: 0; }
+.cxp-primario, .cxp-peligro { font: inherit; font-weight: 600; color: var(--kt-FFFFFF); border: 0; padding: 8px 16px; cursor: pointer; border-radius: 0; }
 .cxp-primario { background: var(--cb-red-dark, #B8050F); }
 .cxp-primario:hover { background: var(--cb-red, #E30613); }
 .cxp-peligro { background: #5B2420; }

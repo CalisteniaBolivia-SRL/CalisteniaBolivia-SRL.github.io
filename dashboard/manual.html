@@ -10,30 +10,32 @@
 <style>
   .mn { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; display: flex; flex-direction: column; gap: 18px; }
   .mn h1 { font-family: "Arial Black", Impact, sans-serif; font-weight: 400; font-size: clamp(26px, 5vw, 36px); margin: 0; text-transform: uppercase; letter-spacing: .02em; }
-  .mn-lede { margin: 0; color: #A4A8AF; line-height: 1.5; }
+  .mn-lede { margin: 0; color: var(--kt-A4A8AF); line-height: 1.5; }
   .mn-indice { display: flex; flex-wrap: wrap; gap: 6px; }
-  .mn-indice a { color: #D6D8DC; text-decoration: none; border: 1px solid #2B2E33; padding: 5px 10px; font-size: 13px; }
-  .mn-indice a:hover { border-color: #E30613; color: #FFFFFF; }
-  .mn-sec { background: #16181B; border: 1px solid #2B2E33; border-top: 2px solid #E30613; padding: 18px 20px; scroll-margin-top: 12px; }
+  .mn-indice a { color: var(--kt-D6D8DC); text-decoration: none; border: 1px solid var(--kl-2B2E33); padding: 5px 10px; font-size: 13px; }
+  .mn-indice a:hover { border-color: #E30613; color: var(--kt-FFFFFF); }
+  .mn-sec { background: var(--kb-16181B); border: 1px solid var(--kl-2B2E33); border-top: 2px solid #E30613; padding: 18px 20px; scroll-margin-top: 12px; }
   .mn-sec h2 { margin: 0 0 4px; font-size: 20px; }
-  .mn-perfil { margin: 0 0 12px; color: #A4A8AF; font-size: 13px; }
-  .mn-perfil code { color: #FFFFFF; background: #0D0E10; border: 1px solid #2B2E33; padding: 1px 6px; }
-  .mn-sec h3 { margin: 16px 0 6px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #A4A8AF; }
-  .mn-sec p, .mn-sec li { line-height: 1.55; color: #E6E7E9; }
+  .mn-perfil { margin: 0 0 12px; color: var(--kt-A4A8AF); font-size: 13px; }
+  .mn-perfil code { color: var(--kt-FFFFFF); background: var(--kb-0D0E10); border: 1px solid var(--kl-2B2E33); padding: 1px 6px; }
+  .mn-sec h3 { margin: 16px 0 6px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--kt-A4A8AF); }
+  .mn-sec p, .mn-sec li { line-height: 1.55; color: var(--kt-E6E7E9); }
   .mn-sec ol, .mn-sec ul { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 4px; }
-  .mn-sec b { color: #FFFFFF; }
-  .mn-erp { margin-top: 14px; padding: 10px 12px; border: 1px dashed #3A3E44; font-size: 13px; color: #A4A8AF; }
-  .mn-erp textarea { width: 100%; box-sizing: border-box; margin-top: 6px; font: 13px/1.5 "Segoe UI", Roboto, Arial, sans-serif; color: #FFFFFF; background: #0D0E10; border: 1px solid #2B2E33; padding: 8px 10px; resize: vertical; }
-  .mn-erp button { margin-top: 6px; font: inherit; color: #0D0E10; background: #FFFFFF; border: 0; padding: 6px 12px; cursor: pointer; }
-  .mn-vacio { color: #A4A8AF; }
+  .mn-sec b { color: var(--kt-FFFFFF); }
+  .mn-erp { margin-top: 14px; padding: 10px 12px; border: 1px dashed var(--kl-3A3E44); font-size: 13px; color: var(--kt-A4A8AF); }
+  .mn-erp textarea { width: 100%; box-sizing: border-box; margin-top: 6px; font: 13px/1.5 "Segoe UI", Roboto, Arial, sans-serif; color: var(--kt-FFFFFF); background: var(--kb-0D0E10); border: 1px solid var(--kl-2B2E33); padding: 8px 10px; resize: vertical; }
+  .mn-erp button { margin-top: 6px; font: inherit; color: var(--kt-0D0E10); background: var(--kb-FFFFFF); border: 0; padding: 6px 12px; cursor: pointer; }
+  .mn-vacio { color: var(--kt-A4A8AF); }
   .mn-rapida { border-top: 2px solid #E30613 !important; }
-  .mn-guia { border-top: 1px solid #2B2E33; padding: 8px 0; }
+  .mn-guia { border-top: 1px solid var(--kl-2B2E33); padding: 8px 0; }
   .mn-guia summary { cursor: pointer; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; font-size: 14px; padding: 6px 0; }
   .mn-guia ol { margin: 6px 0 4px; padding-left: 22px; line-height: 1.6; }
-  @media print { .cm-barra, .mn-indice, .mn-erp { display: none; } body { background: #FFF; color: #000; } .mn-sec { background: #FFF; border-color: #999; } .mn-sec p, .mn-sec li, .mn-sec b { color: #000; } }
+  @media print { .cm-barra, .mn-indice, .mn-erp { display: none; } body { background: var(--kb-FFFFFF); color: var(--kt-000000); } .mn-sec { background: var(--kb-FFFFFF); border-color: var(--kl-999999); } .mn-sec p, .mn-sec li, .mn-sec b { color: var(--kt-000000); } }
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
 <link rel="stylesheet" href="sala.css?v=3">
+<link rel="stylesheet" href="tema.css?v=1">
+<script src="tema.js?v=1"></script>
 </head>
 <body>
 <div class="cm-barra"><a href="./">← Centro de mando</a><span class="cm-quien" id="cm-quien"></span><button type="button" onclick="window.print()">Imprimir</button></div>

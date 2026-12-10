@@ -33,33 +33,35 @@
 })();
 </script>
 <style>
-  .sd-barra { height: 10px; background: #17181B; margin-top: 8px; position: relative; } .sd-barra i { display: block; height: 100%; }
-  .sd-barra b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #FFFFFF; }
+  .sd-barra { height: 10px; background: var(--kb-17181B); margin-top: 8px; position: relative; } .sd-barra i { display: block; height: 100%; }
+  .sd-barra b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--kb-FFFFFF); }
   .sd-tabla { border-collapse: collapse; width: 100%; font-size: 13px; }
-  .sd-tabla th, .sd-tabla td { padding: 8px 10px; border-bottom: 1px solid #25272B; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .sd-tabla th:first-child, .sd-tabla td:first-child { text-align: left; position: sticky; left: 0; background: #16181B; }
-  .sd-tabla th { color: #A4A8AF; font-weight: 600; cursor: pointer; user-select: none; }
-  .sd-tabla th.is-on { color: #FFFFFF; }
-  .sd-tabla tfoot td { font-weight: 700; border-top: 1px solid #3A3E44; }
-  .sd-ok { color: #6FBF95; } .sd-mal { color: #E5736B; } .sd-med { color: #D9AE5B; }
+  .sd-tabla th, .sd-tabla td { padding: 8px 10px; border-bottom: 1px solid var(--kl-25272B); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .sd-tabla th:first-child, .sd-tabla td:first-child { text-align: left; position: sticky; left: 0; background: var(--kb-16181B); }
+  .sd-tabla th { color: var(--kt-A4A8AF); font-weight: 600; cursor: pointer; user-select: none; }
+  .sd-tabla th.is-on { color: var(--kt-FFFFFF); }
+  .sd-tabla tfoot td { font-weight: 700; border-top: 1px solid var(--kl-3A3E44); }
+  .sd-ok { color: var(--kt-6FBF95); } .sd-mal { color: var(--kt-E5736B); } .sd-med { color: var(--kt-D9AE5B); }
   .sd-alertas { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
-  .sd-alertas li { border-left: 3px solid #D9AE5B; padding: 4px 10px; color: #D6D8DC; } .sd-alertas li.is-alta { border-left-color: #E30613; }
-  .sd-alertas b { color: #FFFFFF; }
-  .sd-nota { font-size: 12px; color: #A4A8AF; margin: 0; }
-  .sd-ver { background: none; border: 0; padding: 0; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer; text-align: left; border-bottom: 1px dotted #6A6F77; }
+  .sd-alertas li { border-left: 3px solid #D9AE5B; padding: 4px 10px; color: var(--kt-D6D8DC); } .sd-alertas li.is-alta { border-left-color: #E30613; }
+  .sd-alertas b { color: var(--kt-FFFFFF); }
+  .sd-nota { font-size: 12px; color: var(--kt-A4A8AF); margin: 0; }
+  .sd-ver { background: none; border: 0; padding: 0; color: var(--kt-FFFFFF); font: inherit; font-weight: 600; cursor: pointer; text-align: left; border-bottom: 1px dotted var(--kl-6A6F77); }
   .sd-ver:hover, .sd-ver:focus-visible { color: #E30613; border-bottom-color: #E30613; outline: none; }
-  .sd-tabla td.sd-det { white-space: normal; text-align: left; position: static; background: #101113; padding: 12px; border-left: 2px solid #E30613; }
-  .sd-det .sd-tabla td:last-child, .sd-det .sd-tabla th:last-child { text-align: left; white-space: normal; color: #A4A8AF; }
+  .sd-tabla td.sd-det { white-space: normal; text-align: left; position: static; background: var(--kb-101113); padding: 12px; border-left: 2px solid #E30613; }
+  .sd-det .sd-tabla td:last-child, .sd-det .sd-tabla th:last-child { text-align: left; white-space: normal; color: var(--kt-A4A8AF); }
   .sd-det .sd-tabla th { cursor: default; }
-  .sd-det .sd-tabla td:first-child, .sd-det .sd-tabla th:first-child { background: #101113; }
+  .sd-det .sd-tabla td:first-child, .sd-det .sd-tabla th:first-child { background: var(--kb-101113); }
   .sd-det .sd-nota { margin-top: 10px; }
-  .sd-aviso { border: 1px solid #E30613; border-left-width: 4px; padding: 10px 12px; margin: 0; font-size: 13px; color: #E6E6E6; }
-  .sd-inp { background: #0B0C0D; border: 1px solid #3A3E44; color: #FFFFFF; padding: 9px 10px; font: inherit; width: 220px; border-radius: 0; }
+  .sd-aviso { border: 1px solid #E30613; border-left-width: 4px; padding: 10px 12px; margin: 0; font-size: 13px; color: var(--kt-E6E6E6); }
+  .sd-inp { background: var(--kb-0B0C0D); border: 1px solid var(--kl-3A3E44); color: var(--kt-FFFFFF); padding: 9px 10px; font: inherit; width: 220px; border-radius: 0; }
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
 <link rel="stylesheet" href="sala.css?v=3">
 <script>if (/[?&]embebido=1\b/.test(location.search) && window.top !== window.self) document.documentElement.classList.add("embebido");</script>
 <style>html.embebido .cm-barra, html.embebido #cabecera, html.embebido header.top, html.embebido .op-top, html.embebido #cm-fb-barra { display: none !important; }</style>
+<link rel="stylesheet" href="tema.css?v=1">
+<script src="tema.js?v=1"></script>
 </head>
 <body>
 <div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#sedes">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>

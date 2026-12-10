@@ -28,32 +28,34 @@
 </script>
 <style>
   .cr-diamante { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; }
-  .cr-fila { box-sizing: border-box; min-height: 58px; padding: 8px 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; border: 1px solid #2B2E33; background: #121316; text-align: center; }
-  .cr-fila.is-arriba { border-color: #3B5A47; background: #111a15; }
-  .cr-fila.is-base { border-color: #FFFFFF; background: #17181B; }
-  .cr-fila.is-abajo { border-color: #5a2b2b; background: #1a1212; }
+  .cr-fila { box-sizing: border-box; min-height: 58px; padding: 8px 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; border: 1px solid var(--kl-2B2E33); background: var(--kb-121316); text-align: center; }
+  .cr-fila.is-arriba { border-color: #3B5A47; background: var(--kb-111A15); }
+  .cr-fila.is-base { border-color: var(--kl-FFFFFF); background: var(--kb-17181B); }
+  .cr-fila.is-abajo { border-color: #5a2b2b; background: var(--kb-1A1212); }
   .cr-fila.is-yo { outline: 2px solid #E30613; outline-offset: 2px; }
-  .cr-fila h3 { margin: 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #D6D8DC; display: flex; gap: 8px; align-items: baseline; justify-content: center; flex-wrap: wrap; }
-  .cr-fila h3 small { letter-spacing: 0; text-transform: none; color: #A4A8AF; font-weight: 400; }
+  .cr-fila h3 { margin: 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--kt-D6D8DC); display: flex; gap: 8px; align-items: baseline; justify-content: center; flex-wrap: wrap; }
+  .cr-fila h3 small { letter-spacing: 0; text-transform: none; color: var(--kt-A4A8AF); font-weight: 400; }
   .cr-nombres { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-  .cr-nombre { font: inherit; font-size: 13px; color: #FFFFFF; background: #0D0E10; border: 1px solid #3A3E44; border-radius: 0; padding: 4px 9px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
-  .cr-nombre:hover { border-color: #FFFFFF; }
-  .cr-nombre i { font-style: normal; font-size: 11px; color: #A4A8AF; }
-  .cr-sube { color: #6FBF95 !important; } .cr-baja { color: #E5736B !important; }
-  .cr-flecha { font-size: 12px; color: #A4A8AF; text-align: center; margin: 2px 0; }
+  .cr-nombre { font: inherit; font-size: 13px; color: var(--kt-FFFFFF); background: var(--kb-0D0E10); border: 1px solid var(--kl-3A3E44); border-radius: 0; padding: 4px 9px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .cr-nombre:hover { border-color: var(--kl-FFFFFF); }
+  .cr-nombre i { font-style: normal; font-size: 11px; color: var(--kt-A4A8AF); }
+  .cr-sube { color: var(--kt-6FBF95) !important; } .cr-baja { color: var(--kt-E5736B) !important; }
+  .cr-flecha { font-size: 12px; color: var(--kt-A4A8AF); text-align: center; margin: 2px 0; }
   .cr-aca { font-size: 13px; font-weight: 700; color: #FFFFFF; background: #E30613; padding: 3px 10px; }
-  .cr-lista { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; color: #D6D8DC; }
+  .cr-lista { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; color: var(--kt-D6D8DC); }
   .cr-graf { max-width: 640px; } .cr-graf svg { width: 100%; height: auto; display: block; }
-  .cr-carta { white-space: pre-wrap; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; background: #0D0E10; border: 1px solid #2B2E33; padding: 12px; max-height: 360px; overflow: auto; }
+  .cr-carta { white-space: pre-wrap; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--kb-0D0E10); border: 1px solid var(--kl-2B2E33); padding: 12px; max-height: 360px; overflow: auto; }
   .cr-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
   .cr-form .is-todo { grid-column: 1 / -1; }
   .cr-paso { font-weight: 700; }
-  .cr-listo { color: #D9AE5B; font-size: 13px; }
+  .cr-listo { color: var(--kt-D9AE5B); font-size: 13px; }
   .cr-nombre.is-alerta { border-color: #E5736B; }
   @media (max-width: 640px) { .cr-form { grid-template-columns: 1fr; } .cr-fila { width: 100% !important; } }
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
 <link rel="stylesheet" href="sala.css?v=3">
+<link rel="stylesheet" href="tema.css?v=1">
+<script src="tema.js?v=1"></script>
 </head>
 <body>
 <div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#carrera">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>

@@ -35,22 +35,24 @@
   .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
   .qr-card { display: flex; flex-direction: column; gap: 8px; }
   .qr-card h3 { margin: 0; font-size: 16px; }
-  .qr-img { box-sizing: border-box; width: 100%; max-width: 240px; align-self: center; aspect-ratio: 1; background: #FFFFFF; display: flex; align-items: center; justify-content: center; padding: 10px; }
+  .qr-img { box-sizing: border-box; width: 100%; max-width: 240px; align-self: center; aspect-ratio: 1; background: var(--kb-FFFFFF); display: flex; align-items: center; justify-content: center; padding: 10px; }
   .qr-img img { max-width: 100%; max-height: 100%; display: block; }
-  .qr-img.is-vacio { background: #121315; border: 1px dashed #3A3E44; color: #8D9299; font-size: 13px; text-align: center; padding: 16px; }
-  .qr-img.is-hereda { background: #121315; border: 1px solid #2B2E33; }
-  .qr-img.is-hereda img { opacity: .35; max-width: 60%; background: #FFFFFF; padding: 6px; }
-  .qr-datos { color: #A4A8AF; font-size: 13px; min-height: 1.4em; }
-  .qr-sec { margin: 22px 0 10px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #A4A8AF; }
+  .qr-img.is-vacio { background: var(--kb-121315); border: 1px dashed var(--kl-3A3E44); color: var(--kt-8D9299); font-size: 13px; text-align: center; padding: 16px; }
+  .qr-img.is-hereda { background: var(--kb-121315); border: 1px solid var(--kl-2B2E33); }
+  .qr-img.is-hereda img { opacity: .35; max-width: 60%; background: var(--kb-FFFFFF); padding: 6px; }
+  .qr-datos { color: var(--kt-A4A8AF); font-size: 13px; min-height: 1.4em; }
+  .qr-sec { margin: 22px 0 10px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--kt-A4A8AF); }
   .qr-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .qr-form .op-campo.is-ancho { grid-column: 1 / -1; }
-  .qr-form input[type=text] { font: inherit; background: #0D0E10; color: #FFFFFF; border: 1px solid #3A3E44; padding: 8px 10px; }
-  .qr-prev { max-width: 220px; background: #FFFFFF; padding: 8px; }
-  .qr-hist { color: #8D9299; font-size: 12px; }
+  .qr-form input[type=text] { font: inherit; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 8px 10px; }
+  .qr-prev { max-width: 220px; background: var(--kb-FFFFFF); padding: 8px; }
+  .qr-hist { color: var(--kt-8D9299); font-size: 12px; }
   @media (max-width: 560px) { .qr-form { grid-template-columns: 1fr; } }
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
 <link rel="stylesheet" href="sala.css?v=3">
+<link rel="stylesheet" href="tema.css?v=1">
+<script src="tema.js?v=1"></script>
 </head>
 <body>
 <div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#cobros_qr">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>

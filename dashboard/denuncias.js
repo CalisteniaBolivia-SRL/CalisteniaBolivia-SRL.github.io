@@ -196,7 +196,7 @@
         if (window.qrcode) { var q = qrcode(0, "M"); q.addData(url); q.make(); qr.innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); }
         var imprimir = el("button", { type: "button", class: "op-btn", text: "Imprimir cartel con QR", onclick: function () {
             var w = window.open("", "_blank"); if (!w) return;
-            w.document.write("<!doctype html><meta charset='utf-8'><title>Denuncia anónima</title><style>body{font-family:Arial,sans-serif;text-align:center;padding:40px;color:#000}h1{font-size:34px;margin:0 0 6px;text-transform:uppercase}p{font-size:18px;max-width:560px;margin:10px auto;line-height:1.45}.q svg{width:340px;height:340px}small{font-size:13px;word-break:break-all;color:#444}</style>" +
+            w.document.write("<!doctype html><meta charset='utf-8'><title>Denuncia anónima</title><style>body{font-family:Arial,sans-serif;text-align:center;padding:40px;color:var(--kt-000000)}h1{font-size:34px;margin:0 0 6px;text-transform:uppercase}p{font-size:18px;max-width:560px;margin:10px auto;line-height:1.45}.q svg{width:340px;height:340px}small{font-size:13px;word-break:break-all;color:var(--kt-444444)}</style>" +
                 "<h1>Denuncia anónima</h1><p><b>¿Viste o viviste algo que no está bien en el trabajo?</b> Maltrato, acoso, robo, riesgos para el personal o los clientes.</p><div class='q'>" + qr.innerHTML + "</div><p>Escaneá el código y contalo a Recursos Humanos. <b>No pide usuario, nombre ni teléfono.</b> Te da un código para ver la respuesta.</p><small>" + url.replace(/</g, "") + "</small><p style='font-size:14px;margin-top:24px'>Calistenia Company" + (PY ? " · Paraguay" : "") + "</p><script>setTimeout(function(){print()},300)<\/script>");
             w.document.close();
         } });
