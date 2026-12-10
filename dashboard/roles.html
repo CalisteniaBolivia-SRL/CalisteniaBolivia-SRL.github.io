@@ -52,6 +52,13 @@
   .rl-msg { color: var(--kt-A4A8AF); font-size: 14px; }
   .rl-msg.is-ok { color: var(--kt-6FBF95); } .rl-msg.is-bad { color: var(--kt-E5736B); }
   .rl-sep { color: var(--kt-A4A8AF); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin: 10px 0 0; }
+.rl-rapida h2, .rl-personas h2 { font-size: 15px; letter-spacing: .06em; text-transform: uppercase; margin: 6px 0; }
+  .rl-tabla { display: flex; flex-direction: column; border: 1px solid var(--kl-2B2E33); }
+  .rl-fila { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(220px, 1.2fr) minmax(90px, auto); gap: 10px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--kl-2B2E33); }
+  .rl-fila:first-child { border-top: 0; } .rl-c1 small { display: block; color: var(--kt-A4A8AF); font-size: 12px; }
+  .rl-mini { font: inherit; font-size: 12px; color: var(--kt-A4A8AF); background: none; border: 0; text-decoration: underline; cursor: pointer; text-transform: none; letter-spacing: 0; }
+  .rl-res { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; } .rl-persona { border: 1px solid var(--kl-2B2E33); padding: 10px 12px; } .rl-persona small { display: block; color: var(--kt-A4A8AF); font-size: 12px; }
+  @media (max-width: 640px) { .rl-fila { grid-template-columns: 1fr; } }
 .rl-sel{font:inherit;padding:8px 10px;border:1px solid var(--kl-444444);background:var(--kb-111111);color:var(--kt-FFFFFF);border-radius:0}
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
@@ -104,11 +111,27 @@
   }
   /* Matriz de permisos de Dirección: privilegio mínimo. Punto de partida por tipo de rol; se ajusta y se guarda. */
   var PLANTILLAS = [
-    { id: "direccion", nombre: "Dirección General (todo)", todo: true },
-    { id: "supervisor", nombre: "Supervisor", mods: ["ref_ventas", "meta", "atc", "sugerencias", "entrenando", "records", "supervision", "ruta", "plan_clases", "mantenimiento", "automatizaciones", "carrera", "m_asis_hoy", "m_asis_30", "m_retencion", "m_caja", "m_camaras"] },
-    { id: "atc", nombre: "ATC / Ventas", mods: ["ref_ventas", "escuela_ventas", "atc", "sugerencias", "entrenando", "records", "mantenimiento"] },
-    { id: "coach", nombre: "Coach", mods: ["entrenando", "records", "mantenimiento"] }
+    { id: "direccion", nombre: "1 · Dirección (todo)", todo: true },
+    { id: "administracion", nombre: "2 · Administración", mods: ["ejecutiva", "ingresos", "sedes", "puntos", "franquicias", "financiamiento", "reportes", "contabilidad", "administracion", "cobros_qr", "tareas", "automatizaciones", "mantenimiento", "legal", "snacks", "ref_ventas", "carrera", "embajadores", "m_resumen", "m_ventas", "m_sucursales", "m_paquetes", "m_caja", "m_asis_hoy"] },
+    { id: "comercial", nombre: "3 · Comercial (ATC y Jefe de ATC)", mods: ["atc", "jefe_atc", "ref_ventas", "escuela_ventas", "snacks", "sugerencias", "entrenando", "records", "automatizaciones", "meta", "embajadores", "m_ventas_atc", "m_retencion", "m_asis_hoy"] },
+    { id: "marketing", nombre: "4 · Marketing", mods: ["marketing", "meta", "redes", "creativo", "pantallas", "records", "escuela_ventas", "embajadores", "m_ventas", "m_paquetes", "m_sucursales"] },
+    { id: "supervision", nombre: "5 · Supervisión", mods: ["ref_ventas", "meta", "atc", "sugerencias", "entrenando", "records", "supervision", "ruta", "plan_clases", "mantenimiento", "automatizaciones", "carrera", "embajadores", "m_asis_hoy", "m_asis_30", "m_retencion", "m_caja", "m_camaras"] },
+    { id: "entrenadores", nombre: "6 · Entrenadores", mods: ["entrenando", "records", "mantenimiento", "embajadores", "m_asis_hoy"] },
+    { id: "talento", nombre: "7 · Talento (RRHH)", mods: ["rrhh", "reclutamiento", "memos", "denuncias", "carrera", "plan_clases", "sugerencias", "embajadores"] }
   ];
+  function modsDe(p) { return ELEGIBLES.filter(function (m) { return p.todo || p.mods.indexOf(m.id) >= 0; }).map(function (m) { return m.id; }); }
+  /* Perfil que coincide con lo elegido en un rol (o «Personalizado»). */
+  function perfilDe(cfg) {
+    if (!cfg) return "";
+    var a = (cfg.modulos || []).slice().sort().join(",");
+    var p = PLANTILLAS.filter(function (x) { return modsDe(x).sort().join(",") === a; })[0];
+    return p ? p.id : "personalizado";
+  }
+  /* Guarda los módulos de un rol (un solo lugar para todo: tarjeta, asignación rápida y copiar). */
+  function guardarRol(key, nombre, d, mods) {
+    var doc = { pais: pais, rol: nombre, modulos: mods.slice(), tableros: tablerosDe(mods), por: (window.CM_USUARIO && CM_USUARIO.nombre) || "", fecha: new Date().toISOString() };
+    return firebase.firestore().collection("cm_rol_cfg").doc(key).set(doc).then(function () { d.cfg[key] = doc; return doc; });
+  }
   function tarjeta(key, nombre, d) {
     var cfg = d.cfg[key], gente = d.gente[key] || [];
     var det = el("details", "rl-rol"), sum = el("summary");
@@ -120,7 +143,14 @@
     if (gente.length) cuerpo.appendChild(el("p", "rl-gente", "Con este rol: " + gente.join(", ") + "."));
     var marcados = cfg ? cfg.modulos.slice() : [];
     grupos().forEach(function (g) {
-      var a = el("div", "rl-area"); a.appendChild(el("h3", "", g.nombre));
+      var a = el("div", "rl-area"), h3 = el("h3", "", g.nombre + " "), todo = el("button", "rl-mini", "marcar toda el área"); todo.type = "button";
+      h3.appendChild(todo); a.appendChild(h3);
+      todo.onclick = function () {
+        var todas = g.mods.every(function (m) { return marcados.indexOf(m.id) >= 0; });
+        g.mods.forEach(function (m) { var k = marcados.indexOf(m.id); if (todas && k >= 0) marcados.splice(k, 1); if (!todas && k < 0) marcados.push(m.id); });
+        cuerpo.querySelectorAll(".rl-mods input").forEach(function (i) { i.checked = marcados.indexOf(i.value) >= 0; });
+        msg.textContent = "Sin guardar"; msg.className = "rl-msg";
+      };
       var grid = el("div", "rl-mods");
       g.mods.forEach(function (m) {
         var lb = el("label"), i = el("input"); i.type = "checkbox"; i.value = m.id; i.checked = marcados.indexOf(m.id) >= 0 || (m.alias && marcados.indexOf(m.alias) >= 0) || (m.tambien || []).some(function (t) { return marcados.indexOf(t) >= 0; });
@@ -136,18 +166,26 @@
     PLANTILLAS.forEach(function (p) { sel.appendChild(new Option(p.nombre, p.id)); });
     sel.onchange = function () {
       var p = PLANTILLAS.filter(function (x) { return x.id === sel.value; })[0]; if (!p) return;
-      marcados = ELEGIBLES.filter(function (m) { return p.todo || p.mods.indexOf(m.id) >= 0; }).map(function (m) { return m.id; });
+      marcados = modsDe(p);
       cuerpo.querySelectorAll(".rl-mods input").forEach(function (i) { i.checked = marcados.indexOf(i.value) >= 0; });
       msg.textContent = "Plantilla «" + p.nombre + "» marcada. Revisá y apretá Guardar."; msg.className = "rl-msg"; sel.value = "";
     };
-    pl.appendChild(sel); cuerpo.insertBefore(pl, cuerpo.querySelector(".rl-area"));
+    pl.appendChild(sel);
+    var cop = el("select", "rl-sel"); cop.appendChild(new Option("Copiar de otro rol…", ""));
+    Object.keys(d.cfg).filter(function (k) { return k !== key; }).forEach(function (k) { cop.appendChild(new Option(d.roles[k] || k, k)); });
+    cop.onchange = function () {
+      var o = d.cfg[cop.value]; if (!o) return;
+      marcados = o.modulos.slice(); cuerpo.querySelectorAll(".rl-mods input").forEach(function (i) { i.checked = marcados.indexOf(i.value) >= 0; });
+      msg.textContent = "Copiado de «" + (d.roles[cop.value] || cop.value) + "». Revisá y apretá Guardar."; msg.className = "rl-msg"; cop.value = "";
+    };
+    if (cop.options.length > 1) pl.appendChild(cop);
+    cuerpo.insertBefore(pl, cuerpo.querySelector(".rl-area"));
     var acc = el("div", "rl-acc"), guardar = el("button", "rl-btn", "Guardar"), quitar = el("button", "rl-btn is-sec", "Volver a los permisos del ERP"), msg = el("span", "rl-msg");
     guardar.type = quitar.type = "button"; quitar.disabled = !cfg;
     guardar.onclick = function () {
       guardar.disabled = true; msg.textContent = "Guardando…"; msg.className = "rl-msg";
-      var doc = { pais: pais, rol: nombre, modulos: marcados.slice(), tableros: tablerosDe(marcados), por: (window.CM_USUARIO && CM_USUARIO.nombre) || "", fecha: new Date().toISOString() };
-      firebase.firestore().collection("cm_rol_cfg").doc(key).set(doc).then(function () {
-        d.cfg[key] = doc; msg.textContent = "Guardado. Lo ven la próxima vez que abran el portal."; msg.className = "rl-msg is-ok";
+      guardarRol(key, nombre, d, marcados).then(function (doc) {
+        msg.textContent = "Guardado. Lo ven la próxima vez que abran el portal."; msg.className = "rl-msg is-ok";
         est.textContent = "Ve " + doc.modulos.length + (doc.modulos.length === 1 ? " módulo" : " módulos"); est.className = "rl-est is-cfg"; quitar.disabled = false;
       }, function (e) { msg.textContent = "No se pudo guardar: " + ((e && e.message) || e); msg.className = "rl-msg is-bad"; }).then(function () { guardar.disabled = false; });
     };
@@ -163,6 +201,58 @@
     det.appendChild(cuerpo);
     return det;
   }
+  /* Asignación rápida: cada rol del ERP con su perfil, un clic y queda guardado. */
+  function rapida(keys, d) {
+    var cont = el("section", "rl-rapida"); cont.appendChild(el("h2", "", "Asignación rápida por perfil"));
+    cont.appendChild(el("p", "rl-muted", "Elegí un perfil para cada rol del ERP y se guarda al instante. Si necesitás afinar, abrí el rol más abajo y sumá o sacá módulos sueltos."));
+    var tabla = el("div", "rl-tabla");
+    keys.forEach(function (k) {
+      var fila = el("div", "rl-fila"), gente = d.gente[k] || [], nom = d.roles[k];
+      var c1 = el("div", "rl-c1"); c1.appendChild(el("b", "", nom)); c1.appendChild(el("small", "", gente.length ? gente.length + (gente.length === 1 ? " persona" : " personas") : "sin gente todavía"));
+      var sel = el("select", "rl-sel"), msg = el("span", "rl-msg");
+      sel.appendChild(new Option("Sin elegir · permisos del ERP", ""));
+      PLANTILLAS.forEach(function (p) { sel.appendChild(new Option(p.nombre, p.id)); });
+      sel.appendChild(new Option("Personalizado", "personalizado")); sel.options[sel.options.length - 1].disabled = true;
+      sel.value = perfilDe(d.cfg[k]);
+      sel.onchange = function () {
+        var antes = perfilDe(d.cfg[k]);
+        if (!sel.value) {
+          if (!d.cfg[k]) return;
+          if (!confirm("¿Volver a los permisos del ERP para «" + nom + "»?")) { sel.value = antes; return; }
+          firebase.firestore().collection("cm_rol_cfg").doc(k).delete().then(function () { delete d.cfg[k]; msg.textContent = "Listo"; msg.className = "rl-msg is-ok"; pintar(); }, function (e) { msg.textContent = "No se pudo: " + ((e && e.message) || e); msg.className = "rl-msg is-bad"; sel.value = antes; });
+          return;
+        }
+        var p = PLANTILLAS.filter(function (x) { return x.id === sel.value; })[0]; if (!p) return;
+        if (antes === "personalizado" && !confirm("«" + nom + "» tiene módulos elegidos a mano. ¿Reemplazarlos por el perfil «" + p.nombre + "»?")) { sel.value = antes; return; }
+        sel.disabled = true; msg.textContent = "Guardando…"; msg.className = "rl-msg";
+        guardarRol(k, nom, d, modsDe(p)).then(function () { msg.textContent = "Guardado"; msg.className = "rl-msg is-ok"; pintar(); }, function (e) { sel.disabled = false; sel.value = antes; msg.textContent = "No se pudo guardar: " + ((e && e.message) || e); msg.className = "rl-msg is-bad"; });
+      };
+      fila.appendChild(c1); fila.appendChild(sel); fila.appendChild(msg); tabla.appendChild(fila);
+    });
+    cont.appendChild(tabla); return cont;
+  }
+  /* Buscar a una persona: qué roles tiene y qué módulos ve (para comprobar sin entrar como ella). */
+  function personas(d) {
+    var cont = el("section", "rl-personas"); cont.appendChild(el("h2", "", "¿Qué ve cada persona?"));
+    var q = el("input", "rl-sel"); q.type = "search"; q.placeholder = "Escribí un nombre…"; cont.appendChild(q);
+    var res = el("div", "rl-res"); cont.appendChild(res);
+    var gente = {}; Object.keys(d.gente).forEach(function (k) { d.gente[k].forEach(function (n) { (gente[n] = gente[n] || []).push(k); }); });
+    var nombres = Object.keys(gente).sort(function (a, b) { return a.localeCompare(b); });
+    function ver() {
+      var t = q.value.trim().toLowerCase(); res.textContent = "";
+      if (!t) return;
+      nombres.filter(function (n) { return n.toLowerCase().indexOf(t) >= 0; }).slice(0, 8).forEach(function (n) {
+        var roles = gente[n], ids = [], sinCfg = [];
+        roles.forEach(function (k) { if (d.cfg[k]) d.cfg[k].modulos.forEach(function (i) { if (ids.indexOf(i) < 0) ids.push(i); }); else sinCfg.push(d.roles[k]); });
+        var nom = ids.map(function (i) { var m = ELEGIBLES.filter(function (x) { return x.id === i; })[0]; return m ? m.nombre : null; }).filter(Boolean);
+        var c = el("div", "rl-persona"); c.appendChild(el("b", "", n)); c.appendChild(el("small", "", "Roles: " + roles.map(function (k) { return d.roles[k]; }).join(", ")));
+        c.appendChild(el("p", "rl-muted", (nom.length ? "Ve: " + nom.join(" · ") : "Ningún módulo elegido por rol") + (sinCfg.length ? ". Sin elegir (usa permisos del ERP): " + sinCfg.join(", ") : "") + ". «Mi entrenamiento» y «Mi carrera» los ve siempre."));
+        res.appendChild(c);
+      });
+      if (!res.firstChild) res.appendChild(el("p", "rl-muted", "No hay nadie con ese nombre entre quienes ya entraron al centro de mando."));
+    }
+    q.oninput = ver; return cont;
+  }
   function pintar() {
     var d = datos[pais], lista = $("rl-lista"); lista.textContent = "";
     if (!d) { $("rl-estado").textContent = "Cargando…"; return; }
@@ -173,8 +263,9 @@
     keys.sort(function (a, b) { return peso(a) - peso(b) || d.roles[a].localeCompare(d.roles[b]); });
     var usados = keys.filter(function (k) { return (d.gente[k] || []).length || d.cfg[k]; }), otros = keys.filter(function (k) { return usados.indexOf(k) < 0; });
     $("rl-estado").textContent = keys.length + " roles en el ERP de " + M.PAISES[pais] + (d.actualizado ? " · lista al " + new Date(d.actualizado).toLocaleDateString("es-BO") : "") + ".";
-    if (usados.length) { lista.appendChild(el("p", "rl-sep", "Roles que ya usan el centro de mando")); usados.forEach(function (k) { lista.appendChild(tarjeta(k, d.roles[k], d)); }); }
-    if (otros.length) { lista.appendChild(el("p", "rl-sep", "Otros roles del ERP")); otros.forEach(function (k) { lista.appendChild(tarjeta(k, d.roles[k], d)); }); }
+    lista.appendChild(rapida(usados.concat(otros), d)); lista.appendChild(personas(d));
+    if (usados.length) { lista.appendChild(el("p", "rl-sep", "Ajuste fino: roles que ya usan el centro de mando")); usados.forEach(function (k) { lista.appendChild(tarjeta(k, d.roles[k], d)); }); }
+    if (otros.length) { lista.appendChild(el("p", "rl-sep", "Ajuste fino: otros roles del ERP")); otros.forEach(function (k) { lista.appendChild(tarjeta(k, d.roles[k], d)); }); }
   }
   function cargar(p) {
     var db = firebase.firestore(), campo = p === "paraguay" ? "roles_py" : "roles_bo";
