@@ -434,3 +434,4 @@ Falta:
 - ✓ Muro Calistenia: la lámina de cumpleaños ocupa toda la pantalla de la tele (antes quedaba angosta y centrada).
 - ✓ Módulo «Documentos»: archivo por sucursal (más General) con carpetas y subcarpetas, subir/abrir/descargar/borrar/buscar. Firestore doc_carpeta, doc_archivo (+datos), doc_sucursal (py_ en Paraguay). Requiere publicar reglas de Firestore (pendiente de código de Google).
 - ✓ Embajadores: se quitó el aviso «Te dieron permisos nuevos en el ERP… Volver a ingresar» para embajadores/as sin permisos del centro de mando (10/12/2026).
+- ✓ Muro Calistenia: records.html (la vista del módulo Pantallas y la tele web) tenía estilos viejos propios sin la lámina de cumpleaños; ahora carga records-muro.css. Pantalla vertical sin pisar fotos (10/12/2026).
