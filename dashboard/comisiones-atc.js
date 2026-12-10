@@ -9,10 +9,59 @@
     var bs = function (v) { return "Bs " + Math.round(num(v)).toLocaleString("es-BO"); };
     var iso = function (d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
     function texto(n, t) { var e = document.createElement(n); e.textContent = t; return e; }
+    /* Cortes: «se pagó todo hasta tal día» y se vuelve a empezar de cero. Se guardan en com_corte (py_com_corte en Paraguay). */
+    var pref = window.CM_PAIS === "paraguay" ? "py_" : "";
+    var ultimo = null, actual = null;                       // último corte guardado / lo que se está mostrando ahora
+    function db() { return window.firebase && firebase.apps.length ? firebase.firestore() : null; }
+    function sumarDia(f, n) { var p = f.split("-"); return iso(new Date(+p[0], +p[1] - 1, +p[2] + n)); }
+    var fmt = function (f) { return String(f || "").split("-").reverse().join("/"); };
+    function modo() { return $("#com-modo").value; }
+    function leerCortes() {
+        var d = db(); if (!d) return Promise.resolve([]);
+        return d.collection(pref + "com_corte").orderBy("hasta", "desc").limit(30).get().then(function (q) { return q.docs.map(function (x) { var o = x.data(); o.id = x.id; return o; }); }).catch(function () { return []; });
+    }
+    function pintarHistorial(lista) {
+        var box = $("#com-historial"); box.textContent = "";
+        if (!lista.length) { box.appendChild(texto("p", "Todavía no se hizo ningún corte. Cuando pagues, apretá «Hacer corte» y queda guardado acá.")).className = "cb-note"; return; }
+        lista.forEach(function (c) {
+            var det = document.createElement("details"); det.style.margin = "6px 0";
+            var sm = texto("summary", "Pagado " + String(c.fecha_on || "").slice(0, 10).split("-").reverse().join("/") + " · del " + fmt(c.desde) + " al " + fmt(c.hasta) + " · " + bs(c.total) + " · " + num(c.ventas) + " ventas" + (c.nombre_por ? " · " + c.nombre_por : ""));
+            det.appendChild(sm);
+            var t = document.createElement("table"); t.className = "cb-table"; t.innerHTML = "<thead><tr><th>ATC</th><th class='cb-num'>Volvieron</th><th class='cb-num'>Pagado</th></tr></thead>";
+            var tb = document.createElement("tbody");
+            (c.filas || []).forEach(function (f) { var tr = document.createElement("tr"); [f.nombre, String(num(f.ventas)), bs(f.comision)].forEach(function (v, i) { var td = texto("td", v); if (i) td.className = "cb-num"; tr.appendChild(td); }); tb.appendChild(tr); });
+            t.appendChild(tb); var w = document.createElement("div"); w.className = "cb-tablewrap"; w.appendChild(t); det.appendChild(w); box.appendChild(det);
+        });
+    }
+    function refrescarCortes() { return leerCortes().then(function (l) { ultimo = l[0] || null; pintarHistorial(l); }); }
+    function cortar() {
+        if (!actual || modo() !== "corte") return;
+        if (!(actual.total > 0)) { $("#com-estado").textContent = "No hay comisiones para pagar en este período: no se hizo el corte."; return; }
+        if (!window.confirm("¿Pagaste " + bs(actual.total) + " a los ATC (del " + fmt(actual.desde) + " al " + fmt(actual.hasta) + ")?\n\nSe guarda el corte y las comisiones vuelven a empezar de cero desde mañana.")) return;
+        var d = db(); if (!d) return;
+        var u = firebase.auth().currentUser, claims = (window.CMFB && CMFB.estado && CMFB.estado.claims) || {};
+        $("#com-cortar").disabled = true;
+        d.collection(pref + "com_corte").add({ desde: actual.desde, hasta: actual.hasta, total: actual.total, ventas: actual.ventas, contactados: actual.contactados, filas: actual.filas,
+            fecha_on: new Date().toISOString(), cortado_por: u.uid, nombre_por: String(claims.nombre || "").slice(0, 80) })
+            .then(function () { return refrescarCortes(); }).then(cargar)
+            .catch(function (e) { $("#com-estado").textContent = "No se pudo guardar el corte: " + ((e && e.message) || e); })
+            .then(function () { $("#com-cortar").disabled = false; });
+    }
+    function rango() {
+        var hoy = new Date();
+        if (modo() === "mes") {
+            var mes = $("#com-mes").value || iso(hoy).slice(0, 7), p = mes.split("-");
+            var ini = new Date(+p[0], +p[1] - 1, 1), fin = new Date(+p[0], +p[1], 0);
+            return { desde: iso(ini), hasta: iso(fin < hoy ? fin : hoy) };
+        }
+        var d = ultimo ? sumarDia(ultimo.hasta, 1) : ($("#com-desde").value || iso(new Date(hoy.getFullYear(), hoy.getMonth(), 1)));
+        return { desde: d, hasta: iso(hoy) };
+    }
     function cargar() {
-        var mes = $("#com-mes").value || iso(new Date()).slice(0, 7), p = mes.split("-");
-        var ini = new Date(+p[0], +p[1] - 1, 1), fin = new Date(+p[0], +p[1], 0), hoy = new Date();
-        var desde = iso(ini), hasta = iso(fin < hoy ? fin : hoy);
+        var rg = rango(), desde = rg.desde, hasta = rg.hasta;
+        $("#com-l-mes").hidden = modo() !== "mes"; $("#com-l-desde").hidden = modo() !== "corte" || !!ultimo; $("#com-cortar").hidden = modo() !== "corte";
+        $("#com-k-lbl").textContent = modo() === "corte" ? "A pagar (desde el último corte)" : "A pagar este mes";
+        if (desde > hasta) { $("#com-estado").textContent = "Ya hiciste el corte de hoy. Las comisiones nuevas aparecen desde mañana."; actual = null; ["#com-k-total", "#com-k-ventas", "#com-k-conv", "#com-k-cont"].forEach(function (k) { $(k).textContent = "—"; }); $("#com-tabla tbody").textContent = ""; return; }
         $("#com-estado").textContent = "Cargando…";
         window.CM.llamar("comercial_resumen", { desde: desde, hasta: hasta }).then(function (r) {
             var filas = ((r && r.filas) || []).slice().sort(function (a, b) { return num(b.comision) - num(a.comision) || num(b.contactados) - num(a.contactados); });
@@ -29,6 +78,8 @@
                 tb.appendChild(tr);
             });
             if (!filas.length) { var tr = document.createElement("tr"), td = texto("td", "Todavía no hay ATC registrados en el equipo."); td.colSpan = 7; tr.appendChild(td); tb.appendChild(tr); }
+            actual = { desde: desde, hasta: hasta, total: Math.round(tot.comision * 100) / 100, ventas: tot.ventas, contactados: tot.contactados,
+                filas: filas.filter(function (f) { return num(f.comision) > 0; }).map(function (f) { return { nombre: String(f.nombre || "").slice(0, 80), ventas: num(f.ventas), contactados: num(f.contactados), comision: num(f.comision) }; }) };
             $("#com-k-total").textContent = bs(tot.comision);
             $("#com-k-ventas").textContent = String(tot.ventas);
             $("#com-k-conv").textContent = tot.contactados ? Math.round(tot.ventas / tot.contactados * 100) + "%" : "—";
@@ -52,7 +103,9 @@
         });
     }
     $("#com-mes").value = iso(new Date()).slice(0, 7);
-    $("#com-mes").addEventListener("change", cargar);
+    $("#com-desde").value = iso(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+    $("#com-mes").addEventListener("change", cargar); $("#com-desde").addEventListener("change", cargar); $("#com-modo").addEventListener("change", cargar);
+    $("#com-cortar").addEventListener("click", cortar);
     $("#com-actualizar").addEventListener("click", cargar);
-    if (window.CMFB) CMFB.listo.then(cargar); else cargar();
+    if (window.CMFB) CMFB.listo.then(function () { return refrescarCortes(); }).then(cargar); else cargar();
 })();
