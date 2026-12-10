@@ -94,3 +94,12 @@ a.sala-kpi:hover { background: var(--s-panel); }
 .cb-kpi.is-warn .cb-kpi-v, .op-kpi.is-warn b, .co-kpi.is-warn .co-kpi-v, .lg-kpi.is-warn .lg-kpi-v, .crm-kpi.is-warn b { color: var(--s-aviso) !important; }
 :is(.cb-kpi, .op-kpi, .co-kpi, .lg-kpi, .crm-kpi).is-ok { border-top-color: var(--s-linea) !important; }
 a:is(.cb-kpi, .op-kpi):hover { background: var(--s-panel) !important; }
+
+/* Mapa del grupo (holding) */
+.hm-mapa { height: 460px; border: 1px solid #25272B; background: #101113; margin: 10px 0; }
+.hm-mapa .leaflet-tile { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.4); }
+.hm-chinche i { display: block; width: 22px; height: 22px; border: 2px solid #000000; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); margin: 2px 2px 0; box-shadow: 0 0 0 1px #FFFFFF55; }
+.hm-chinche i::after { content: ""; position: absolute; left: 9px; top: 9px; width: 8px; height: 8px; border-radius: 50%; background: #000000; opacity: .55; }
+.hm-muestra { display: inline-block; width: 12px; height: 12px; border: 1px solid #FFFFFF66; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.hm-lista { list-style: none; margin: 8px 0; padding: 0; } .hm-lista li { padding: 6px 0; border-bottom: 1px solid #25272B; }
+.hm-caja .ho-leyenda span { margin-right: 18px; }
