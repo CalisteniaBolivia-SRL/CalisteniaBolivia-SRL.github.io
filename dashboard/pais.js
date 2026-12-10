@@ -40,8 +40,8 @@
         if (HY && LISTOS_HY.indexOf(pag) >= 0) return;
         var css = document.createElement("style");
         css.textContent = "body.cm-py-pendiente > *:not(.cm-barra):not(.cm-py-aviso):not(script):not(style){display:none!important}" +
-            ".cm-py-aviso{max-width:720px;margin:48px auto;padding:22px 24px;background:#16181B;border:1px solid #2B2E33;border-top:2px solid #E30613;color:#FFFFFF;font:15px/1.55 'Segoe UI',Roboto,Arial,sans-serif}" +
-            ".cm-py-aviso h1{font-size:20px;margin:0 0 8px}.cm-py-aviso p{margin:0 0 8px;color:#D6D8DC}";
+            ".cm-py-aviso{max-width:720px;margin:48px auto;padding:22px 24px;background:var(--kb-16181B);border:1px solid var(--kl-2B2E33);border-top:2px solid #E30613;color:var(--kt-FFFFFF);font:15px/1.55 'Segoe UI',Roboto,Arial,sans-serif}" +
+            ".cm-py-aviso h1{font-size:20px;margin:0 0 8px}.cm-py-aviso p{margin:0 0 8px;color:var(--kt-D6D8DC)}";
         document.head.appendChild(css);
         document.body.classList.add("cm-py-pendiente");
         var d = document.createElement("section"); d.className = "cm-py-aviso"; d.setAttribute("role", "status");

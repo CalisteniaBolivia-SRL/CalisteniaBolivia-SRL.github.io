@@ -62,7 +62,7 @@
     /* «Muro de récords» vive acá adentro: la misma página, incrustada (misma sesión del ERP, mismo país) */
     function vistaRecords() {
         /* Alto FIJO: el muro mide en «alto de pantalla»; si el marco creciera con su contenido se agrandaría sin parar. */
-        var w = el("div", {}), f = el("iframe", { src: "records.html?embed=1" + (PY ? "&pais=paraguay" : ""), title: "Muro de récords", style: "width:100%;height:78vh;min-height:560px;border:0;background:#000", loading: "lazy" });
+        var w = el("div", {}), f = el("iframe", { src: "records.html?embed=1" + (PY ? "&pais=paraguay" : ""), title: "Muro de récords", style: "width:100%;height:78vh;min-height:560px;border:0;background:var(--kb-000000)", loading: "lazy" });
         w.appendChild(f); return w;
     }
     function tabs() {

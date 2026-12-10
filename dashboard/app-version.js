@@ -14,11 +14,11 @@
         if (!v || !(v.versionCode > inst)) return;
         try { if (sessionStorage.getItem("cm_app_aviso") === String(v.versionCode)) return; } catch (e) {}
         var b = document.createElement("div"); b.setAttribute("role", "status");
-        b.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#000;color:#fff;border-top:3px solid #E30613;padding:12px 16px;font:14px/1.4 'Segoe UI',Roboto,Arial,sans-serif;display:flex;gap:12px;align-items:center;justify-content:space-between";
+        b.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:99999;background:var(--kb-000000);color:var(--kt-FFFFFF);border-top:3px solid #E30613;padding:12px 16px;font:14px/1.4 'Segoe UI',Roboto,Arial,sans-serif;display:flex;gap:12px;align-items:center;justify-content:space-between";
         var t = document.createElement("span"); t.textContent = "Hay una versión nueva de la app Capitalcorp (" + v.versionName + ").";
         var a = document.createElement("a"); a.href = "app/" + v.apk; a.textContent = "Actualizar"; a.setAttribute("download", "");
         a.style.cssText = "background:#E30613;color:#fff;text-decoration:none;padding:8px 14px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;font-size:12px";
-        var x = document.createElement("button"); x.type = "button"; x.textContent = "Después"; x.style.cssText = "background:none;border:1px solid #34373C;color:#C4C8CE;padding:8px 10px;font-size:12px;cursor:pointer";
+        var x = document.createElement("button"); x.type = "button"; x.textContent = "Después"; x.style.cssText = "background:none;border:1px solid var(--kl-34373C);color:var(--kt-C4C8CE);padding:8px 10px;font-size:12px;cursor:pointer";
         x.onclick = function () { try { sessionStorage.setItem("cm_app_aviso", String(v.versionCode)); } catch (e) {} b.remove(); };
         var d = document.createElement("span"); d.style.cssText = "display:flex;gap:8px"; d.appendChild(a); d.appendChild(x);
         b.appendChild(t); b.appendChild(d); document.body.appendChild(b);

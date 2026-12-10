@@ -285,7 +285,7 @@
             var fs = el("fieldset", {}, [el("legend", { text: p.titulo })]);
             p.ideas.forEach(function (t) { var ch = el("input", { type: "checkbox", checked: !!elegidos[p.tipo + "|" + t], disabled: !M.puedePremios }); cajas.push([p.tipo, t, ch]); fs.appendChild(el("label", {}, [ch, t])); });
             var propio = ((M.premio && M.premio.items) || []).filter(function (x) { return x.tipo === p.tipo && p.ideas.indexOf(x.texto) < 0; }).map(function (x) { return x.texto; }).join("; ");
-            otros[p.tipo] = el("input", { type: "text", maxlength: 200, value: propio, placeholder: "Otro (escribilo)", disabled: !M.puedePremios, style: "width:100%;margin-top:6px;font:inherit;font-size:13px;padding:6px 8px;background:#0D0E10;color:#fff;border:1px solid #3A3E44" });
+            otros[p.tipo] = el("input", { type: "text", maxlength: 200, value: propio, placeholder: "Otro (escribilo)", disabled: !M.puedePremios, style: "width:100%;margin-top:6px;font:inherit;font-size:13px;padding:6px 8px;background:var(--kb-0D0E10);color:var(--kt-FFFFFF);border:1px solid var(--kl-3A3E44)" });
             fs.appendChild(otros[p.tipo]); return fs;
         }));
         card.appendChild(grid);

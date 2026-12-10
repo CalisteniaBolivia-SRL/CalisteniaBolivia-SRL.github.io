@@ -413,3 +413,5 @@ Falta:
 - Hecho (10/12): la tele ya no se queda en «Conectando la pantalla…» si el contenido falla: muestra el motivo y reintenta sola. Las teles se recargan solas en hasta 5 minutos al publicarse una versión nueva.
 - Hecho (10/12): Capital Corp (holding) tiene un «Mapa del grupo» con un chinche por lugar y color por empresa (Calistenia rojo, Hybrid blanco, otras gris; los colores se cambian en holding-mapa.js). Bolivia sale del ERP; Paraguay, Hybrid y otras se agregan a mano (hold_mapa). **Falta publicar las reglas de hold_mapa** (requiere ingreso de Google del director) para poder agregar/quitar lugares; el mapa con las sucursales de Bolivia ya se ve.
 - Revertido (10/12): a pedido del director se deshicieron los rediseños de paleta (oscuro profesional y claro ergonómico); el centro de mando volvió a su paleta original negro/gris/blanco con rojo #E30613.
+
+- Hecho (10/12): tema blanco (por defecto) y oscuro con botón flotante en todas las páginas del centro de mando; Bolivia y Paraguay iguales. Si una página se ve rara en blanco (texto claro sobre blanco), avisar cuál.

@@ -381,7 +381,7 @@
                 var a = el("input", { maxlength: "60", value: n.nombre }), b = el("input", { maxlength: "160", value: n.pago }), c = el("textarea", { rows: "3" }), d = el("textarea", { rows: "3" });
                 c.value = (n.beneficios || []).join("\n"); d.value = (n.requisitos || []).join("\n");
                 [a, b, c, d].forEach(function (x) { x.addEventListener("input", function () { n.nombre = a.value; n.pago = b.value; n.beneficios = c.value.split("\n").map(function (t) { return t.trim(); }).filter(Boolean); n.requisitos = d.value.split("\n").map(function (t) { return t.trim(); }).filter(Boolean); }); });
-                return el("div", { class: "cr-form", style: "border-top:1px solid #2B2E33;padding-top:10px" }, [el("label", { class: "op-campo" }, [(n.orden > 0 ? "▲ " : n.orden < 0 ? "▼ " : "● ") + "Escalón", a]), el("label", { class: "op-campo" }, ["Pago", b]),
+                return el("div", { class: "cr-form", style: "border-top:1px solid var(--kl-2B2E33);padding-top:10px" }, [el("label", { class: "op-campo" }, [(n.orden > 0 ? "▲ " : n.orden < 0 ? "▼ " : "● ") + "Escalón", a]), el("label", { class: "op-campo" }, ["Pago", b]),
                     el("label", { class: "op-campo" }, ["Beneficios (uno por línea)", c]), el("label", { class: "op-campo" }, ["Requisitos para llegar (uno por línea)", d])]);
             }));
             var faltas = el("textarea", { rows: "4" }); faltas.value = ((M.cfg && M.cfg.faltas) || C.FALTAS).join("\n");

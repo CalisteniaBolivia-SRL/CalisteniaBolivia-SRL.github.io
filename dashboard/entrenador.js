@@ -235,7 +235,7 @@
         };
         card.appendChild(prev);
         card.appendChild(el("div", { class: "me-form", style: "margin-top:10px" }, [el("label", {}, ["Elegí o sacá una foto", file])]));
-        card.appendChild(el("label", { style: "display:flex;gap:8px;align-items:flex-start;font-size:13px;color:#D6D8DC;margin-top:8px" }, [ok, "Autorizo a Calistenia Company a usar esta foto en mis reconocimientos, en redes sociales y en el cuadro impreso."]));
+        card.appendChild(el("label", { style: "display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--kt-D6D8DC);margin-top:8px" }, [ok, "Autorizo a Calistenia Company a usar esta foto en mis reconocimientos, en redes sociales y en el cuadro impreso."]));
         card.appendChild(el("div", { class: "op-acc", style: "margin-top:10px" }, [btn]));
         v.appendChild(card);
     }

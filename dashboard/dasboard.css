@@ -23,7 +23,7 @@
     padding: 1.1rem 1.25rem; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--red);
     transition: border-color .2s, background .2s; height: 100%;
 }
-.cm-screen:hover, .cm-screen:focus-visible { background: #1d1d1d; border-color: var(--red); outline: none; }
+.cm-screen:hover, .cm-screen:focus-visible { background: var(--kb-1D1D1D); border-color: var(--red); outline: none; }
 .cm-num { grid-row: 1 / 3; font-family: var(--font-display); font-size: 2.6rem; line-height: 1; color: var(--red); min-width: 1.4ch; text-align: center; }
 .cm-name { font-family: var(--font-display); text-transform: uppercase; font-size: 1.05rem; letter-spacing: .02em; }
 .cm-desc { color: var(--muted); font-size: .9rem; line-height: 1.4; }
@@ -33,7 +33,7 @@
     display: flex; flex-direction: column; gap: .25rem; padding: 1.3rem 1.4rem;
     background: var(--panel); border: 1px solid var(--line); transition: border-color .2s, background .2s;
 }
-.cm-card:hover, .cm-card:focus-visible { border-color: var(--red); background: #1d1d1d; outline: none; }
+.cm-card:hover, .cm-card:focus-visible { border-color: var(--red); background: var(--kb-1D1D1D); outline: none; }
 .cm-area { font-family: var(--font-display); text-transform: uppercase; font-size: 1.15rem; color: var(--red); letter-spacing: .02em; }
 .cm-who { font-weight: 700; font-size: 1.05rem; }
 .cm-role { color: var(--muted); font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; }
@@ -56,7 +56,7 @@
 .cm-form input:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; border-color: var(--red); }
 .cm-form .btn { margin-top: .9rem; align-self: flex-start; }
 .cm-form .btn:disabled { opacity: .6; cursor: wait; }
-.cm-error { min-height: 1.4em; margin: .3rem 0 0; color: #E8857D; font-size: .9rem; }
+.cm-error { min-height: 1.4em; margin: .3rem 0 0; color: var(--kt-E8857D); font-size: .9rem; }
 .cm-nota { margin: 0; color: var(--muted); font-size: .8rem; }
 .cm-hola { color: var(--muted); text-transform: none; font-weight: 500; }
 .cm-salir { font: inherit; font-weight: 600; text-transform: uppercase; font-size: .85rem; letter-spacing: .04em; color: var(--white); background: none; border: 1px solid var(--line); padding: .3rem .8rem; cursor: pointer; }

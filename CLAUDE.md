@@ -45,6 +45,6 @@ Palabras del director: «Nunca más me pidas hacerlo. Vos tenés como regla hace
 ## Otras reglas
 - Datos de clientes y cifras: nunca en el repositorio (es público). Van en Firestore con reglas (`firestore.rules`).
 - Reglas de Firestore: se publican con la API de firebaserules (ruleset + release `cloud.firestore`).
-- Diseño: sobrio, paleta del centro de mando (negro, gris, blanco, rojo #E30613 como acento), esquinas rectas.
+- Diseño: dos temas, **blanco por defecto** (fondo #F4F5F7, tarjetas blancas, texto #1A1D21, azul/tinta para lo principal, sombras muy suaves) y **oscuro** (la paleta original: negro, gris, blanco, rojo #E30613 como acento). Cada persona los cambia con el botón de abajo a la derecha (`dashboard/tema.js`, se acuerda en su navegador). Todo color gris o de estado que se escriba en un módulo nuevo debe usar las fichas `--kt-/--kb-/--kl-HEX` de `dashboard/tema.css` (texto/fondo/borde; valor oscuro = el hex original) o las variables `--s-*` de `sobrio.css`, para que el tema blanco funcione; los módulos nuevos cargan `tema.css` y `tema.js` al final del `<head>`. Esquinas rectas. Excepción: las teles (`pantalla.*`, muro de récords) y el chinche rojo del mapa quedan siempre en su estilo de marca.
 - Texto para el usuario en español rioplatense/boliviano, simple y directo. Cada tablero tiene su parte en `dashboard/manual.html`.
 - Pendientes en `dashboard/PENDIENTES.md`.
