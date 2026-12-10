@@ -2,7 +2,7 @@
    Constancia para la tele · los alumnos más constantes de cada sucursal, listos para el Muro de récords de las pantallas.
    Cada 30 minutos el servidor (SOLO LECTURA, mismo MCP de Automatizaciones y Molinetes en vivo) pide la constancia de cada
    sucursal que tenga una pantalla con molinete elegido (tv_pantalla/<código>.acceso_sucursal) y la guarda en
-   tv_constancia/<key_sucursal> = { mes, anterior, anio: [{ key, nombre, n }], mesTxt, anteriorTxt, anioTxt, actualizado }.
+   tv_constancia/<key_sucursal> = { mes, anterior, anio: [{ key, nombre, n }], cumples: [{ key, nombre }], cumplesDia, mesTxt, anteriorTxt, anioTxt, actualizado }.
    La tele lo lee por su key (get, nunca list): solo nombre y días que vino; la foto sale de la dirección pública de fotos.
    Paraguay: el ERP de Paraguay no registra entradas → no se lee.
    ===================================================================================================== */
@@ -22,18 +22,38 @@ function periodos(h) {
 function topDe(r) {
     return ((r && r.mas_constantes) || []).map((x) => ({ key: x.key_usuario, nombre: nombre(x.cliente), n: Number(x.dias_que_vino) || 0 })).filter((x) => x.n > 0).slice(0, 10);
 }
-async function una(m, key, p) {
+/* Cumpleañeros del día de una sucursal: solo alumnos con plan activo, nombre de pila y foto (sin teléfono ni edad). */
+function cumplesDeHoy(filas, hoy) {
+    const md = String(hoy).slice(5);
+    return (filas || []).filter((x) => x && x.activo && String(x.fecha_nacimiento || "").slice(5, 10) === md)
+        .map((x) => ({ key: x.key_usuario, nombre: nombre(String(x.cliente || "").trim().split(/\s+/)[0]) })).filter((x) => x.key && x.nombre).slice(0, 12);
+}
+async function cumplesSuc(m, key, hoy) {
+    const dia = hoy.slice(8), out = [];
+    for (let off = 0, i = 0; i < 25; i++) {
+        const r = await m.llamar("clientes_cumpleanos", { mes: hoy.slice(0, 7), key_sucursal: key, limite: 200, offset: off });
+        const f = (r && r.filas) || [];
+        out.push(...f);
+        const ult = f.length ? String(f[f.length - 1].fecha_nacimiento || "").slice(8, 10) : "99";
+        if (!f.length || !r.siguiente_offset || ult > dia) break;
+        off = r.siguiente_offset;
+    }
+    return cumplesDeHoy(out, hoy);
+}
+async function una(m, key, p, hoy) {
     const pedir = (rango) => m.llamar("frecuencia_asistencia", { desde: rango[0], hasta: rango[1], key_sucursal: key, top: 10 }).then(topDe);
     const [mes, anterior, anio] = await Promise.all([pedir(p.mes), pedir(p.anterior), pedir(p.anio)]);
-    await db().collection("tv_constancia").doc(key).set({ mes, anterior, anio, mesTxt: p.mesTxt, anteriorTxt: p.anteriorTxt, anioTxt: p.anioTxt, actualizado: new Date().toISOString() });
+    let cumples = [];
+    try { cumples = await cumplesSuc(m, key, hoy); } catch (e) { console.warn("cumples", key, e.message); }
+    await db().collection("tv_constancia").doc(key).set({ mes, anterior, anio, cumples, cumplesDia: hoy, mesTxt: p.mesTxt, anteriorTxt: p.anteriorTxt, anioTxt: p.anioTxt, actualizado: new Date().toISOString() });
 }
 async function correr() {
     const { _internos } = require("./auto");
     const snap = await db().collection("tv_pantalla").get();
     const keys = Array.from(new Set(snap.docs.map((d) => d.data().acceso_sucursal).filter((k) => typeof k === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(k))));
     if (!keys.length) return;
-    const m = _internos.clienteMcp(), p = periodos(hoyBO());
-    for (const k of keys) { try { await una(m, k, p); } catch (e) { console.warn("constancia", k, e.message); if (e.sinConexion) break; } }
+    const m = _internos.clienteMcp(), hoy = hoyBO(), p = periodos(hoy);
+    for (const k of keys) { try { await una(m, k, p, hoy); } catch (e) { console.warn("constancia", k, e.message); if (e.sinConexion) break; } }
 }
 exports.constanciaTv = onSchedule({ schedule: "every 30 minutes", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 120, memory: "256MiB", retryCount: 0, maxInstances: 1 }, async () => { await correr(); });
-exports._internos = { periodos, topDe, nombre, finMes, mesAnt };
+exports._internos = { cumplesDeHoy, periodos, topDe, nombre, finMes, mesAnt };
