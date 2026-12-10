@@ -68,7 +68,7 @@
     function tabs() {
         var t = $("tv-tabs"); t.textContent = "";
         var apagadas = M.pantallas.filter(function (p) { return !L.enLinea(ms(p.visto), Date.now()); }).length;
-        [["pantallas", "Pantallas", apagadas], ["listas", "Listas de contenido", 0], ["ahora", "Mandar ahora", 0], ["records", "Muro de récords", 0], ["instalar", "Cómo instalar", 0]].forEach(function (x) {
+        [["pantallas", "Pantallas", apagadas], ["listas", "Listas de contenido", 0], ["ahora", "Mandar ahora", 0], ["records", "Muro Calistenia", 0], ["instalar", "Cómo instalar", 0]].forEach(function (x) {
             var b = el("button", { type: "button", role: "tab", class: M.vista === x[0] ? "is-on" : "", "aria-selected": M.vista === x[0] ? "true" : "false" }, [x[1], x[2] ? el("b", { text: String(x[2]), title: "Apagadas o sin conexión" }) : null]);
             b.addEventListener("click", function () { M.vista = x[0]; M.editando = null; M.escribiendo = false; pintar(); });
             t.appendChild(b);
