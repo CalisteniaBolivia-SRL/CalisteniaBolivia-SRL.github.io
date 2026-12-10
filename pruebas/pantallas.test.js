@@ -49,3 +49,19 @@ test("segundos por contenido, vuelta de la lista y firma que solo cambia si camb
   assert.equal(P.firma(p1), P.firma(p2));
   assert.notEqual(P.firma(p1), P.firma(P.programa({}, { items: [aviso, img] }, 1000)));
 });
+
+test("horario de la pantalla: negro fuera de la franja, también cruzando la medianoche", () => {
+    const L = require("../dashboard/pantallas-logica.js");
+    const a = (h, m) => new Date(2026, 11, 10, h, m);
+    assert.equal(L.dormida({}, 0, a(3, 0)), false);
+    const p = { horario: { abre: "06:00", cierra: "22:00" } };
+    assert.equal(L.dormida(p, 0, a(5, 59)), true);
+    assert.equal(L.dormida(p, 0, a(6, 0)), false);
+    assert.equal(L.dormida(p, 0, a(21, 59)), false);
+    assert.equal(L.dormida(p, 0, a(22, 0)), true);
+    const n = { horario: { abre: "18:00", cierra: "02:00" } };
+    assert.equal(L.dormida(n, 0, a(23, 0)), false);
+    assert.equal(L.dormida(n, 0, a(3, 0)), true);
+    const u = { horario: { abre: "06:00", cierra: "22:00" }, ahora: { item: { tipo: "texto", texto: "x" }, hasta: 5000 } };
+    assert.equal(L.dormida(u, 1000, a(23, 0)), false);
+});

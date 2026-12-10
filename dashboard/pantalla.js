@@ -205,6 +205,14 @@
     }
     /* Vuelve a calcular qué toca. Si el programa no cambió, no corta lo que se está pasando. */
     function reprogramar() {
+        /* Fuera del horario de la pantalla: negro y sin sonido. Si el APK nuevo la acompaña, también le avisa para dormir la tele. */
+        var dorm = L.dormida(E.pantalla, Date.now(), new Date());
+        if (dorm !== !!E.dormida) {
+            E.dormida = dorm; E.firma = null;
+            try { if (window.CalisteniaTV && window.CalisteniaTV.dormir) window.CalisteniaTV.dormir(dorm); } catch (e) {}
+            if (dorm) { clearTimeout(E.reloj); poner(el("div", "tv-negra")); } else { var q = document.querySelector(".tv-negra"); if (q) q.remove(); }
+        }
+        if (dorm) { $("tv-pie").textContent = ""; return; }
         var prog = L.programa(E.pantalla, E.lista, Date.now(), new Date()), f = L.firma(prog) + (E.pantalla && E.pantalla.pausada ? "p" : "") + ((E.pantalla && E.pantalla.nombre) || "");
         $("tv-pie").textContent = (E.pantalla && E.pantalla.nombre ? E.pantalla.nombre + " · " : "") + codigo;
         if (f === E.firma) return;
@@ -248,6 +256,7 @@
         return capa;
     }
     function mostrarAcceso(d) {
+        if (E.dormida) return;
         var tv = $("tv"), viejo = tv.querySelector(".tv-pasa");
         /* Mismo paso con datos completos: se completa el recuadro en el lugar, sin parpadear ni reiniciar el tiempo. */
         if (viejo && viejo.getAttribute("data-m") === d.marca) { var nuevo = recuadro(d); viejo.innerHTML = ""; while (nuevo.firstChild) viejo.appendChild(nuevo.firstChild); return; }
