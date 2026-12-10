@@ -124,7 +124,21 @@
             poner(f); luego(Math.max(seg, 15));
         } else if (it.tipo === "records") {
             muroRecords(seg, poner, avanzar, fallo, luego);
+        } else if (it.tipo === "cumples") {
+            cumplesTv(seg, poner, avanzar, luego);
         } else fallo();
+    }
+    /* Pantalla propia de cumpleaños: la lámina del día; sin cumpleañeros se la salta (o, si es lo único que pasa, avisa). */
+    function cumplesTv(seg, poner, avanzar, luego) {
+        var sede = (E.pantalla && E.pantalla.sucursal) || "Calistenia Company", ini = E.i;
+        leerConstancia().then(function (c) {
+            if (E.i !== ini) return;
+            var t = slidesConstancia(c).filter(function (x) { return x.cumples; })[0];
+            if (t) { poner(cajaRecords(sede, t)); E.reloj = setTimeout(E.items.length === 1 ? function () { mostrar(); } : avanzar, seg * 1000); return; }
+            if (E.items.length > 1) { E.reloj = setTimeout(avanzar, 800); return; }
+            poner(espera(sede, pais === "paraguay" ? "Cumpleaños: todavía no disponible en Paraguay" : !(E.pantalla && E.pantalla.acceso_sucursal) ? "Elegí el molinete de esta pantalla para ver los cumpleaños" : "Hoy no cumple años nadie en la sucursal. ¡Buen entrenamiento!"));
+            E.reloj = setTimeout(mostrar, 60000);
+        }, function () { E.reloj = setTimeout(E.items.length > 1 ? avanzar : mostrar, 30000); });
     }
     /* ---------- Muro de récords: las mejores marcas de la sucursal de esta pantalla (una pantalla por ejercicio) ---------- */
     var RM = { t: 0, marcas: null };

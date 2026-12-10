@@ -65,3 +65,9 @@ test("horario de la pantalla: negro fuera de la franja, también cruzando la med
     const u = { horario: { abre: "06:00", cierra: "22:00" }, ahora: { item: { tipo: "texto", texto: "x" }, hasta: 5000 } };
     assert.equal(L.dormida(u, 1000, a(23, 0)), false);
 });
+
+test("el tipo «Cumpleaños de hoy» es válido sin enlace", () => {
+    const L = require("../dashboard/pantallas-logica.js");
+    assert.equal(L.itemValido({ id: "c", tipo: "cumples", seg: 12 }), "");
+    assert.ok(L.TIPOS.cumples);
+});
