@@ -4,7 +4,7 @@
 (function (raiz) {
     "use strict";
 
-    var TIPOS = { imagen: "Imagen", video: "Video", texto: "Aviso con texto", web: "Página web", records: "Muro Calistenia (cumpleaños, constancia y récords)" };
+    var TIPOS = { imagen: "Imagen", video: "Video", texto: "Aviso con texto", web: "Página web", records: "Muro Calistenia (cumpleaños, constancia y récords)", cumples: "Cumpleaños de hoy" };
     var SEG_DEFECTO = 12, SEG_MIN = 4, SEG_MAX = 600;
     var EN_LINEA_MS = 3 * 60000;        // la tele avisa cada minuto; si pasan 3 sin aviso, se la da por apagada
     var MAX_IMAGEN = 900000;            // letras de la imagen ya achicada (entra en un documento de Firestore)
