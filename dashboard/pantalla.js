@@ -86,6 +86,13 @@
     }
     function avanzar() { clearTimeout(E.reloj); E.i = L.siguiente(E.i, E.items.length); mostrar(); }
     function mostrar() {
+        try { mostrar1(); } catch (e) {
+            /* Nunca quedarse en «Conectando»: se muestra qué pasó y se reintenta solo. */
+            poner(espera("No se pudo mostrar el contenido", "Pantalla " + codigo + " · " + String((e && e.message) || e).slice(0, 80)));
+            clearTimeout(E.reloj); E.reloj = setTimeout(function () { if (E.items.length > 1) avanzar(); else mostrar(); }, 30000);
+        }
+    }
+    function mostrar1() {
         clearTimeout(E.reloj);
         if (!E.items.length) {
             var p = E.pantalla || {};
