@@ -391,7 +391,7 @@
             col("cm_decision").add({ texto: t.slice(0, 500), responsable: rs.value.trim().slice(0, 80) || null, vence: vc.value || null, estado: "abierta", origen: "pantalla", por: firebase.auth().currentUser.uid, por_nombre: String((window.CM_USUARIO && CM_USUARIO.nombre) || "").slice(0, 80), fecha: new Date().toISOString() })
                 .then(cargar, function (e) { msg(e.message, "bad"); bt.disabled = false; });
         };
-        [tx, rs, vc].forEach(function (x) { x.style.font = "inherit"; x.style.fontSize = "13px"; x.style.padding = "6px 8px"; x.style.background = "#FFFFFF"; x.style.color = "#FFFFFF"; x.style.border = "1px solid #CBD5E1"; x.style.borderRadius = "0"; });
+        [tx, rs, vc].forEach(function (x) { x.style.font = "inherit"; x.style.fontSize = "13px"; x.style.padding = "6px 8px"; x.style.background = "#0D0E10"; x.style.color = "#FFFFFF"; x.style.border = "1px solid #3A3E44"; x.style.borderRadius = "0"; });
         s.appendChild(el("div", { class: "op-acc" }, [tx, rs, vc, bt]));
         function cerrar(d, estado) { return col("cm_decision").doc(d.id).update({ estado: estado, hecho_por: CMFB.usuarioKey(), fecha_hecho: new Date().toISOString() }).then(cargar, function (e) { msg(e.message, "bad"); }); }
         if (!abiertas.length) s.appendChild(el("p", { class: "op-vacio", text: "Nada abierto." }));
