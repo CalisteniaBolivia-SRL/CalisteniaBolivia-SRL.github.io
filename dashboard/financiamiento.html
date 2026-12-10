@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Financiar franquiciados · Calistenia Company</title>
+<link rel="icon" href="../images/132458707.png">
+<link rel="stylesheet" href="tablero-base.css?v=1">
+<link rel="stylesheet" href="operaciones.css?v=7">
+<script src="pais.js?v=31"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=2"></script>
+<script src="cm-firebase.js?v=16"></script>
+<script src="franquicias-logica.js?v=7"></script>
+<script src="financiamiento-logica.js?v=1"></script>
+<script>
+(function () {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+    if (s && s.vence > Date.now() && Array.isArray(s.tableros)) window.CM_USUARIO = s;
+})();
+</script>
+<style>
+  .fi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .fi-card { border: 1px solid var(--s-linea); background: var(--s-panel); padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+  .fi-card h3 { margin: 0; font-size: 16px; } .fi-card p { margin: 0; font-size: 13px; color: var(--s-plata); }
+  .fi-card .fi-n { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--s-plata-2); }
+  .fi-card dl { margin: 4px 0 0; display: grid; gap: 4px; font-size: 13px; } .fi-card dt { font-weight: 600; color: var(--s-blanco); } .fi-card dd { margin: 0 0 4px; color: var(--s-plata); }
+  .fi-dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; } @media (max-width: 900px) { .fi-dos { grid-template-columns: 1fr; } }
+  .fi-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; } @media (max-width: 520px) { .fi-campos { grid-template-columns: 1fr; } }
+  .fi-campos label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; } .fi-campos label small { font-weight: 400; color: var(--s-plata-2); }
+  .fi-campos input { width: 100%; min-width: 0; font-size: 16px; padding: 8px; background: var(--s-panel); color: var(--s-blanco); border: 1px solid var(--s-linea-2); border-radius: 0; text-align: right; }
+  .fi-res { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .fi-res .op-kpi { min-width: 0; }
+  .fi-sem { border: 1px solid var(--s-linea-2); border-left-width: 5px; padding: 12px 14px; font-size: 14px; }
+  .fi-sem.is-ok { border-left-color: var(--s-ok); } .fi-sem.is-warn { border-left-color: var(--s-aviso); } .fi-sem.is-bad { border-left-color: var(--s-rojo); }
+  .fi-sem b { display: block; font-size: 16px; margin-bottom: 2px; }
+  .fi-tabla { border-collapse: collapse; width: 100%; font-size: 13px; } .fi-tabla th, .fi-tabla td { padding: 8px 10px; border-bottom: 1px solid var(--s-linea); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .fi-tabla th:first-child, .fi-tabla td:first-child { text-align: left; } .fi-tabla th { color: var(--s-plata-2); font-weight: 600; } .fi-tabla tr.fi-tot td { font-weight: 700; border-top: 2px solid var(--s-linea-2); }
+  .fi-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } .fi-lista label { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; padding: 8px 10px; border: 1px solid var(--s-linea); background: var(--s-panel); cursor: pointer; }
+  .fi-lista input { margin-top: 3px; } .fi-lista .fi-hecho span { text-decoration: line-through; color: var(--s-plata-2); }
+  .fi-nota { font-size: 13px; color: var(--s-plata-2); margin: 0; }
+  .fi-scroll { overflow-x: auto; }
+</style>
+<link rel="stylesheet" href="sobrio.css?v=9">
+<link rel="stylesheet" href="sala.css?v=3">
+<link rel="stylesheet" href="tema.css?v=1">
+<script src="tema.js?v=1"></script>
+</head>
+<body>
+<div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#financiamiento">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>
+<main class="op" lang="es">
+  <header class="op-top">
+    <div>
+      <span class="op-eyebrow" id="fi-eyebrow">Calistenia Company · Bolivia · Franquicias</span>
+      <h1 class="op-titulo">Financiar franquiciados</h1>
+      <p class="op-muted">Cómo ayudamos a un franquiciado a juntar la inversión: las seis salidas que tenemos, un simulador para ver si la cuota le cierra, la comparación de caminos y la carpeta que pide el banco. Todo en dólares (USD). Son simulaciones, no ofertas; ningún dato de franquiciados se guarda acá.</p>
+    </div>
+  </header>
+  <nav class="op-tabs" id="fi-tabs" role="tablist" aria-label="Secciones"></nav>
+  <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
+  <div id="fi-vista" style="display:flex;flex-direction:column;gap:14px"></div>
+</main>
+<script src="financiamiento.js?v=1"></script>
+</body>
+</html>

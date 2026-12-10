@@ -415,3 +415,5 @@ Falta:
 - Revertido (10/12): a pedido del director se deshicieron los rediseños de paleta (oscuro profesional y claro ergonómico); el centro de mando volvió a su paleta original negro/gris/blanco con rojo #E30613.
 
 - Hecho (10/12): tema blanco (por defecto) y oscuro con botón flotante en todas las páginas del centro de mando; Bolivia y Paraguay iguales. Si una página se ve rara en blanco (texto claro sobre blanco), avisar cuál.
+
+- Hecho (10/12): módulo «Financiar franquiciados» (financiamiento.html): seis salidas, simulador de cuota y cobertura, comparación de caminos y carpeta para el banco. Bolivia y Paraguay iguales, en USD; no guarda datos. Pendiente de Dirección: confirmar con qué banco o cooperativa se firma convenio y las condiciones reales (tasa, plazo, garantías) para cargarlas como ejemplo.
