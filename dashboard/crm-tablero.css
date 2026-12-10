@@ -1,12 +1,12 @@
 /* Tablero del CRM de ventas (pantalla 7 del muro). Sobrio: la paleta del centro de mando, esquinas rectas. */
-.crm { --crm-card: var(--color-panel, #1E2024); --crm-line: var(--color-border-line, #2D3139); --crm-muted: var(--color-fg-muted, #9CA3AF);
+.crm { --crm-card: var(--color-panel, #FFFFFF); --crm-line: var(--color-border-line, #E2E8F0); --crm-muted: var(--color-fg-muted, #5F6368);
   --crm-ok: #6FBF95; --crm-warn: #D9AE5B; --crm-bad: #E5736B; --crm-acc: var(--cb-accent, #FFFFFF);
   display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; color: var(--color-fg, #FFFFFF); }
 .cb-fit .crm { flex: 1 1 0; }
 .crm-cab { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .crm-per { display: flex; border-bottom: 1px solid var(--crm-line); }
 .crm-per button { font: inherit; font-size: .9em; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--crm-muted); padding: 6px 14px; margin-bottom: -1px; cursor: pointer; }
-.crm-per button.is-on { color: #F2F4F8; border-bottom-color: #3B82F6; }
+.crm-per button.is-on { color: #1A1D21; border-bottom-color: #2563EB; }
 .crm-hora { color: var(--crm-muted); font-size: .82em; }
 .crm-vacio { color: var(--crm-muted); padding: 24px 0; margin: 0; }
 .crm-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }

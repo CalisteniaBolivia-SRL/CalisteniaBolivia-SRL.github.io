@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Mi entrenamiento · Calistenia Company</title>
 <link rel="icon" href="../images/132458707.png">
-<link rel="stylesheet" href="tablero-base.css?v=11">
-<link rel="stylesheet" href="operaciones.css?v=77">
+<link rel="stylesheet" href="tablero-base.css?v=1111">
+<link rel="stylesheet" href="operaciones.css?v=7777">
 <script src="pais.js?v=30"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -25,28 +25,28 @@
 })();
 </script>
 <style>
-  .me-hoy { border: 1px solid #2D3139; border-left: 4px solid #3B82F6; background: #1E2024; padding: 14px 16px; }
-  .me-hoy h2 { margin: 2px 0 6px; font-size: 22px; color: #FFFFFF; }
-  .me-bloque { margin: 14px 0 0; } .me-bloque h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #3B82F6; }
-  .me-ej { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 9px 0; border-bottom: 1px solid #2D3139; }
-  .me-ej b { color: #FFFFFF; font-size: 15px; } .me-ej .me-dosis { color: #EAECEF; font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; }
-  .me-ej small { grid-column: 1 / -1; color: #9CA3AF; font-size: 12px; } .me-ej a { color: #FFFFFF; font-size: 13px; }
+  .me-hoy { border: 1px solid #E2E8F0; border-left: 4px solid #2563EB; background: #FFFFFF; padding: 14px 16px; }
+  .me-hoy h2 { margin: 2px 0 6px; font-size: 22px; color: #1A1D21; }
+  .me-bloque { margin: 14px 0 0; } .me-bloque h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #2563EB; }
+  .me-ej { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 9px 0; border-bottom: 1px solid #E2E8F0; }
+  .me-ej b { color: #1A1D21; font-size: 15px; } .me-ej .me-dosis { color: #1A1D21; font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; }
+  .me-ej small { grid-column: 1 / -1; color: #5F6368; font-size: 12px; } .me-ej a { color: #1A1D21; font-size: 13px; }
   .me-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 12px; }
-  .me-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #9CA3AF; }
-  .me-form input, .me-form select { font: inherit; font-size: 15px; padding: 9px 10px; background: #1E2024; color: #FFFFFF; border: 1px solid #353A42; border-radius: 0; min-width: 0; }
+  .me-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #5F6368; }
+  .me-form input, .me-form select { font: inherit; font-size: 15px; padding: 9px 10px; background: #FFFFFF; color: #1A1D21; border: 1px solid #CBD5E1; border-radius: 0; min-width: 0; }
   .me-sug { display: flex; flex-direction: column; gap: 4px; } .me-sug .op-btn { text-align: left; font-size: 15px; padding: 11px 12px; }
-  .me-dia { display: grid; grid-template-columns: 110px 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid #2D3139; }
-  .me-dia.is-hoy b { color: #3B82F6; } .me-ok { color: #6FBF95; font-size: 13px; }
-  .me-gano { border: 2px solid #3B82F6; background: #1a0d0e; padding: 16px; text-align: center; }
-  .me-gano h2 { margin: 4px 0; font-size: 26px; color: #FFFFFF; letter-spacing: .02em; }
-  .me-arte { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 12px; } .me-arte canvas { width: 160px; height: auto; border: 1px solid #2D3139; }
-  .me-premios { display: flex; flex-wrap: wrap; gap: 6px; } .me-premio { border: 1px solid #353A42; padding: 6px 10px; font-size: 13px; color: #FFFFFF; background: #1E2024; }
-  .me-premio i { font-style: normal; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #EF4444; display: block; }
-  .me-foto img { width: 160px; height: 200px; object-fit: cover; border: 1px solid #2D3139; display: block; }
+  .me-dia { display: grid; grid-template-columns: 110px 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid #E2E8F0; }
+  .me-dia.is-hoy b { color: #2563EB; } .me-ok { color: #5F6368; font-size: 13px; }
+  .me-gano { border: 2px solid #2563EB; background: #1a0d0e; padding: 16px; text-align: center; }
+  .me-gano h2 { margin: 4px 0; font-size: 26px; color: #1A1D21; letter-spacing: .02em; }
+  .me-arte { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 12px; } .me-arte canvas { width: 160px; height: auto; border: 1px solid #E2E8F0; }
+  .me-premios { display: flex; flex-wrap: wrap; gap: 6px; } .me-premio { border: 1px solid #CBD5E1; padding: 6px 10px; font-size: 13px; color: #1A1D21; background: #FFFFFF; }
+  .me-premio i { font-style: normal; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #DC2626; display: block; }
+  .me-foto img { width: 160px; height: 200px; object-fit: cover; border: 1px solid #E2E8F0; display: block; }
   .me-links { display: flex; gap: 8px; flex-wrap: wrap; }
 </style>
-<link rel="stylesheet" href="sobrio.css?v=900900">
-<link rel="stylesheet" href="sala.css?v=300300">
+<link rel="stylesheet" href="sobrio.css?v=900900900900900900900900">
+<link rel="stylesheet" href="sala.css?v=300300300300">
 </head>
 <body>
 <div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#mi_entrenamiento">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>

@@ -207,7 +207,7 @@
                     LF.marker(ll, { icon: LF.divIcon({ className: "rt-pin", html: String(i + 1), iconSize: [26, 26] }) }).addTo(m)
                         .bindPopup("<b>" + s.nombre.replace(/</g, "") + "</b><br>" + (veces[s.key] || 0) + " visitas esta semana<br>" + (s.direccion || "").replace(/</g, ""));
                 });
-                if (pts.length > 1) LF.polyline(pts, { color: "#3B82F6", weight: 3, opacity: .8, dashArray: "6 6" }).addTo(m);
+                if (pts.length > 1) LF.polyline(pts, { color: "#2563EB", weight: 3, opacity: .8, dashArray: "6 6" }).addTo(m);
                 m.fitBounds(LF.latLngBounds(pts).pad(0.2));
             } catch (e) { div.remove(); }
         }, 0);

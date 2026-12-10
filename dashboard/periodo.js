@@ -92,14 +92,14 @@
     }
 
     /* ---------- barra ---------- */
-    var css = ".cm-periodo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 14px;padding:10px 12px;border:1px solid #353A42;background:#1E2024;color:#FFFFFF;font-size:14px}" +
-        ".cm-periodo b{letter-spacing:.06em;text-transform:uppercase;font-size:12px;color:#9CA3AF;margin-right:4px}" +
-        ".cm-periodo select,.cm-periodo button{font:inherit;background:#22252A;color:#FFFFFF;border:1px solid #353A42;border-radius:0;padding:6px 10px;min-height:36px;cursor:pointer}" +
+    var css = ".cm-periodo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 14px;padding:10px 12px;border:1px solid #CBD5E1;background:#FFFFFF;color:#1A1D21;font-size:14px}" +
+        ".cm-periodo b{letter-spacing:.06em;text-transform:uppercase;font-size:12px;color:#5F6368;margin-right:4px}" +
+        ".cm-periodo select,.cm-periodo button{font:inherit;background:#F8FAFC;color:#1A1D21;border:1px solid #CBD5E1;border-radius:0;padding:6px 10px;min-height:36px;cursor:pointer}" +
         ".cm-periodo button:disabled{opacity:.4;cursor:default}" +
-        ".cm-periodo .cm-p-hoy{border-color:#3B82F6}" +
-        ".cm-periodo.is-pasado{border-color:#3B82F6}" +
-        ".cm-periodo .cm-p-aviso{flex-basis:100%;margin:2px 0 0;color:#9CA3AF;font-size:13px}" +
-        ".cm-periodo .cm-p-aviso i{font-style:normal;color:#EF4444;font-weight:600}" +
+        ".cm-periodo .cm-p-hoy{border-color:#2563EB}" +
+        ".cm-periodo.is-pasado{border-color:#2563EB}" +
+        ".cm-periodo .cm-p-aviso{flex-basis:100%;margin:2px 0 0;color:#5F6368;font-size:13px}" +
+        ".cm-periodo .cm-p-aviso i{font-style:normal;color:#DC2626;font-weight:600}" +
         "@media (max-width:560px){.cm-periodo select{flex:1 1 40%}}";
     var barra, selA, selM, bAnt, bSig, bHoy, aviso;
     function opciones() {
