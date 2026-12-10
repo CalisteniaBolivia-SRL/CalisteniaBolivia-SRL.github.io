@@ -417,3 +417,5 @@ Falta:
 - Hecho (10/12): tema blanco (por defecto) y oscuro con botón flotante en todas las páginas del centro de mando; Bolivia y Paraguay iguales. Si una página se ve rara en blanco (texto claro sobre blanco), avisar cuál.
 
 - Hecho (10/12): módulo «Financiar franquiciados» (financiamiento.html): seis salidas, simulador de cuota y cobertura, comparación de caminos y carpeta para el banco. Bolivia y Paraguay iguales, en USD; no guarda datos. Pendiente de Dirección: confirmar con qué banco o cooperativa se firma convenio y las condiciones reales (tasa, plazo, garantías) para cargarlas como ejemplo.
+
+- Hecho (10/12): mapa del grupo editable: cada chinche se edita (nombre, ubicación, dirección), las sucursales del ERP se pueden mover o esconder, y cada empresa tiene nombre y color editables (se pueden sumar empresas). Falta publicar la regla de Firestore `hold_mapa` (incluye `_empresas`): necesita un código nuevo de Google de Dirección.
