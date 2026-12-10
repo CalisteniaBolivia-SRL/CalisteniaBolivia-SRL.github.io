@@ -129,7 +129,7 @@
     var RC = { t: 0, k: "", d: null };
     function leerConstancia() {
         var k = E.pantalla && E.pantalla.acceso_sucursal;
-        if (PY || !k) return Promise.resolve(null);
+        if (pais === "paraguay" || !k) return Promise.resolve(null);
         if (RC.k === k && Date.now() - RC.t < 600000) return Promise.resolve(RC.d);
         return db().collection("tv_constancia").doc(k).get().then(function (d) { RC = { t: Date.now(), k: k, d: d.exists ? d.data() : null }; return RC.d; }, function () { return RC.k === k ? RC.d : null; });
     }
