@@ -361,6 +361,13 @@
 /* botones sólidos (tinta): texto blanco */
 :root[data-theme="light"] .is-fuerte { color: #FFFFFF !important; }
 
+
+/* logos hechos para fondo oscuro: en blanco se invierten (los de fondo negro se funden con el blanco) */
+:root[data-theme="light"] img[src*="capital-corp-"] { filter: invert(1); }
+:root[data-theme="light"] img[src*="calistenia-logo"], :root[data-theme="light"] img[src*="hybrid-logo"], :root[data-theme="light"] img[src*="sp-logo"], :root[data-theme="light"] img[src*="132458707"] {
+    filter: invert(1) hue-rotate(180deg) saturate(2.4); mix-blend-mode: multiply !important;
+}
+
 /* ---------- Botón flotante de tema ---------- */
 .tema-btn {
     position: fixed; right: 14px; bottom: 14px; z-index: 2147483000; width: 40px; height: 40px;
