@@ -368,6 +368,13 @@
     filter: invert(1) hue-rotate(180deg) saturate(2.4); mix-blend-mode: multiply !important;
 }
 
+
+/* barra de arriba de cada empresa (viene de ../index.css, pensada para fondo negro) */
+:root[data-theme="light"] .nav, :root[data-theme="light"] body.cc .nav { background: rgba(255,255,255,.96) !important; border-bottom: 1px solid var(--s-linea) !important; box-shadow: var(--s-sombra); }
+:root[data-theme="light"] .nav a, :root[data-theme="light"] .nav span, :root[data-theme="light"] .nav b, :root[data-theme="light"] .nav button { color: var(--s-blanco) !important; }
+:root[data-theme="light"] .nav .cc-ruta a { text-decoration-color: var(--s-plata-3); }
+:root[data-theme="light"] .nav button { border-color: var(--s-linea-2) !important; background: var(--s-panel) !important; }
+
 /* ---------- Botón flotante de tema ---------- */
 .tema-btn {
     position: fixed; right: 14px; bottom: 14px; z-index: 2147483000; width: 40px; height: 40px;
