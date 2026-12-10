@@ -29,47 +29,47 @@
   .as-filtros input { flex: 1; min-width: 160px; }
   .as-info { margin: 6px 0 10px; }
   .as-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-  .as-al { display: flex; flex-direction: column; text-align: left; background: #101113; border: 1px solid #25272B; color: #FFFFFF; padding: 0; cursor: pointer; font: inherit; }
-  .as-al:hover, .as-al:focus-visible { border-color: #E30613; outline: none; }
-  .as-foto { display: block; aspect-ratio: 1 / 1; background: #17181B; overflow: hidden; }
+  .as-al { display: flex; flex-direction: column; text-align: left; background: #1E2024; border: 1px solid #2D3139; color: #FFFFFF; padding: 0; cursor: pointer; font: inherit; }
+  .as-al:hover, .as-al:focus-visible { border-color: #3B82F6; outline: none; }
+  .as-foto { display: block; aspect-ratio: 1 / 1; background: #22252A; overflow: hidden; }
   .as-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .as-sinfoto { display: flex; align-items: center; justify-content: center; height: 100%; color: #6F747B; font-size: 12px; }
   .as-txt { display: flex; flex-direction: column; gap: 2px; padding: 8px; }
   .as-txt b { font-size: 14px; line-height: 1.25; }
-  .as-txt small { font-size: 11px; color: #A4A8AF; line-height: 1.3; }
+  .as-txt small { font-size: 11px; color: #9CA3AF; line-height: 1.3; }
   .as-txt small.as-mal { color: #E5736B; }
   .as-grande { position: fixed; inset: 0; background: rgba(0,0,0,.88); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; }
   .as-grande[hidden] { display: none; }
-  .as-grande-in { display: flex; flex-direction: column; gap: 8px; max-width: 520px; width: 100%; background: #101113; border: 1px solid #2B2E33; padding: 12px; }
+  .as-grande-in { display: flex; flex-direction: column; gap: 8px; max-width: 520px; width: 100%; background: #1E2024; border: 1px solid #2D3139; padding: 12px; }
   .as-grande-in img { width: 100%; max-height: 70vh; object-fit: contain; background: #0D0E10; }
-  .as-grande-in b { font-size: 18px; } .as-grande-in small { color: #A4A8AF; font-size: 13px; }
+  .as-grande-in b { font-size: 18px; } .as-grande-in small { color: #9CA3AF; font-size: 13px; }
   .as-cerrar { align-self: flex-end; }
   @media (max-width: 420px) { .as-grilla { grid-template-columns: repeat(2, 1fr); } }
   .as-sucs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
-  .as-suc { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; font: inherit; color: #FFFFFF; background: #101113; border: 1px solid #25272B; padding: 12px; cursor: pointer; min-height: 120px; }
-  .as-suc:hover, .as-suc:focus-visible { border-color: #E30613; outline: none; }
+  .as-suc { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; font: inherit; color: #FFFFFF; background: #1E2024; border: 1px solid #2D3139; padding: 12px; cursor: pointer; min-height: 120px; }
+  .as-suc:hover, .as-suc:focus-visible { border-color: #3B82F6; outline: none; }
   .as-suc b { font-size: 15px; } .as-suc-n { font-size: 30px; font-weight: 700; line-height: 1.1; margin-top: 4px; }
-  .as-suc small { font-size: 11px; color: #8D9299; }
-  .as-suc-ahora { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #A4A8AF; margin: 6px 0 2px; }
+  .as-suc small { font-size: 11px; color: #9CA3AF; }
+  .as-suc-ahora { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #9CA3AF; margin: 6px 0 2px; }
   .as-suc-ahora i { width: 8px; height: 8px; background: #3A3E44; display: inline-block; }
-  .as-suc.is-viva .as-suc-ahora { color: #FFFFFF; } .as-suc.is-viva .as-suc-ahora i { background: #E30613; }
+  .as-suc.is-viva .as-suc-ahora { color: #FFFFFF; } .as-suc.is-viva .as-suc-ahora i { background: #3B82F6; }
   .as-volver { margin-bottom: 8px; }
   .as-tit { margin: 4px 0 10px; font-size: 20px; letter-spacing: .04em; text-transform: uppercase; }
   .as-horas { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
-  .as-hora { display: grid; grid-template-columns: 110px 1fr 90px; align-items: center; gap: 10px; font: inherit; color: #D6D8DC; background: #101113; border: 1px solid #25272B; padding: 9px 12px; cursor: pointer; text-align: left; }
+  .as-hora { display: grid; grid-template-columns: 110px 1fr 90px; align-items: center; gap: 10px; font: inherit; color: #D6D8DC; background: #1E2024; border: 1px solid #2D3139; padding: 9px 12px; cursor: pointer; text-align: left; }
   .as-hora b { font-size: 14px; color: #FFFFFF; } .as-cant { font-size: 13px; text-align: right; }
-  .as-barra { height: 8px; background: #17181B; } .as-barra i { display: block; height: 100%; background: #6F747B; }
-  .as-hora.is-on { border-color: #FFFFFF; background: #17181B; }
-  .as-hora.is-actual { border-color: #E30613; box-shadow: inset 4px 0 0 #E30613; background: #1A1112; grid-template-columns: 110px 1fr 90px; }
-  .as-hora.is-actual .as-barra i { background: #E30613; }
-  .as-vivo { grid-column: 1 / -1; order: -1; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #E30613; }
-  .as-det { border-top: 1px solid #25272B; padding-top: 12px; }
-  .as-det-tit { margin: 0 0 10px; font-size: 15px; } .as-det-tit small { color: #8D9299; font-weight: 400; }
-  .as-det-tit.is-actual { color: #FFFFFF; border-left: 4px solid #E30613; padding-left: 8px; }
+  .as-barra { height: 8px; background: #22252A; } .as-barra i { display: block; height: 100%; background: #6F747B; }
+  .as-hora.is-on { border-color: #FFFFFF; background: #22252A; }
+  .as-hora.is-actual { border-color: #3B82F6; box-shadow: inset 4px 0 0 #3B82F6; background: #1A1112; grid-template-columns: 110px 1fr 90px; }
+  .as-hora.is-actual .as-barra i { background: #3B82F6; }
+  .as-vivo { grid-column: 1 / -1; order: -1; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #3B82F6; }
+  .as-det { border-top: 1px solid #2D3139; padding-top: 12px; }
+  .as-det-tit { margin: 0 0 10px; font-size: 15px; } .as-det-tit small { color: #9CA3AF; font-weight: 400; }
+  .as-det-tit.is-actual { color: #FFFFFF; border-left: 4px solid #3B82F6; padding-left: 8px; }
   @media (max-width: 480px) { .as-hora { grid-template-columns: 92px 1fr 74px; gap: 8px; } .as-sucs { grid-template-columns: repeat(2, 1fr); } }
 </style>
-<link rel="stylesheet" href="sobrio.css?v=9">
-<link rel="stylesheet" href="sala.css?v=3">
+<link rel="stylesheet" href="sobrio.css?v=900">
+<link rel="stylesheet" href="sala.css?v=300">
 </head>
 <body>
 <div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#entrenando">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>

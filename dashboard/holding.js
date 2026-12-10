@@ -200,7 +200,7 @@
         zona.addEventListener("mousemove", function (ev) {
             var r = svg.getBoundingClientRect(), k = r.width / W, xs = (ev.clientX - r.left) / k, d = Math.max(1, Math.min(n, Math.round((xs - izq) / ancho * (n - 1)) + 1));
             var a = ac.este[d - 1], b = ac.ant[d - 1]; cruz.setAttribute("x1", X(d)); cruz.setAttribute("x2", X(d)); cruz.setAttribute("visibility", "visible");
-            mostrar(tip, caja, X(d) * k, Y(Math.max(a ? a.v : 0, b ? b.v : 0)) * k, [{ nombre: "Día " + d }, { color: "#E30613", linea: true, nombre: "Este mes", valor: a ? usd(a.v) : "—" }, { color: "#8A8F96", linea: true, nombre: "Mes pasado", valor: b ? usd(b.v) : "—" }]);
+            mostrar(tip, caja, X(d) * k, Y(Math.max(a ? a.v : 0, b ? b.v : 0)) * k, [{ nombre: "Día " + d }, { color: "#3B82F6", linea: true, nombre: "Este mes", valor: a ? usd(a.v) : "—" }, { color: "#9CA3AF", linea: true, nombre: "Mes pasado", valor: b ? usd(b.v) : "—" }]);
         });
         zona.addEventListener("mouseleave", function () { tip.hidden = true; cruz.setAttribute("visibility", "hidden"); });
         caja.appendChild(svg);
@@ -300,7 +300,7 @@
         /* 3. Acumulado contra el mes pasado */
         var ac = H.acumulados(con, S.cambio, hoyRef);
         var sa = seccion("¿Vamos mejor que el mes pasado?", "Lo acumulado día a día de todo el grupo, en dólares.");
-        sa.appendChild(leyenda([{ color: "#E30613", nombre: "Este mes", linea: true }, { color: "#8A8F96", nombre: "Mes pasado", linea: true, punteada: true }]));
+        sa.appendChild(leyenda([{ color: "#3B82F6", nombre: "Este mes", linea: true }, { color: "#9CA3AF", nombre: "Mes pasado", linea: true, punteada: true }]));
         sa.appendChild(lineas(ac));
         sa.appendChild(verTabla(["Día", "Este mes", "Mes pasado"], ac.ant.map(function (p, i) { return [String(p.dia), ac.este[i] ? usd(ac.este[i].v) : "—", usd(p.v)]; })));
         v.appendChild(sa);

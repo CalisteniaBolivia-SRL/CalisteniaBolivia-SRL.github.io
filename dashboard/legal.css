@@ -1,5 +1,5 @@
 /* Módulo legal: misma identidad sobria que los tableros (grafito, rojo de acento). */
-.lg { --lg-red: #E30613; --lg-red-dark: #B8050F; max-width: 1500px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px;
+.lg { --lg-red: #3B82F6; --lg-red-dark: #2563EB; max-width: 1500px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px;
     padding: 20px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); font-size: 15px; }
 .lg-muted { color: var(--color-fg-muted); margin: 0; font-size: .88em; line-height: 1.45; }
 .lg-top { display: flex; flex-wrap: wrap; gap: 14px 24px; justify-content: space-between; align-items: flex-end; padding-bottom: 14px; border-bottom: 1px solid var(--color-border-line); }
@@ -19,11 +19,11 @@
 .lg-msg.is-bad { color: var(--color-bad); } .lg-msg.is-warn { color: var(--color-warn); } .lg-msg.is-ok { color: var(--color-ok); }
 
 .lg-btn { font: inherit; font-size: .82em; padding: 5px 11px; border: 1px solid var(--color-border-line); background: var(--color-panel); color: #D6D8DC; cursor: pointer; border-radius: 0; text-decoration: none; display: inline-flex; align-items: center; white-space: nowrap; }
-.lg-btn:hover:not(:disabled) { border-color: var(--lg-red); color: #FFFFFF; }
-.lg-btn-fuerte { border-color: #5B6068; color: #FFFFFF; }
+.lg-btn:hover:not(:disabled) { border-color: var(--lg-red); color: #F2F4F8; }
+.lg-btn-fuerte { border-color: #5B6068; color: #F2F4F8; }
 .lg-wa { border-color: #2E6B4A; color: #A6E3C0; }
 .lg-wa:hover { border-color: #6FBF95 !important; }
-.lg-primario, .lg-peligro { font: inherit; font-weight: 600; color: #FFFFFF; border: 0; padding: 8px 16px; cursor: pointer; border-radius: 0; }
+.lg-primario, .lg-peligro { font: inherit; font-weight: 600; color: #F2F4F8; border: 0; padding: 8px 16px; cursor: pointer; border-radius: 0; }
 .lg-primario { background: var(--lg-red-dark); } .lg-primario:hover { background: var(--lg-red); }
 .lg-peligro { background: #5B2420; } .lg-peligro:hover { background: #7A2C26; }
 .lg-primario:disabled, .lg-btn:disabled { opacity: .55; cursor: wait; }
@@ -31,8 +31,8 @@
 
 .lg-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .lg-tab { font: inherit; font-size: .86em; padding: 7px 13px; border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg-muted); cursor: pointer; border-radius: 0; }
-.lg-tab:hover { color: #FFFFFF; }
-.lg-tab.is-on { background: var(--lg-red); border-color: var(--lg-red); color: #FFFFFF; }
+.lg-tab:hover { color: #F2F4F8; }
+.lg-tab.is-on { background: var(--lg-red); border-color: var(--lg-red); color: #F2F4F8; }
 @media (max-width: 640px) { .lg-tab { flex: 1 1 calc(50% - 6px); } }
 
 #lg-contenido { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -106,7 +106,7 @@
 /* Propio del módulo legal */
 .lg-check { flex-direction: row !important; align-items: center; gap: 8px !important; font-size: .85em !important; text-transform: none !important; letter-spacing: normal !important; color: var(--color-fg) !important; font-weight: 400 !important; }
 .lg-doc { color: #9FC4FF; font-size: .82em; white-space: nowrap; }
-.lg-btn-fuerte { border-color: #5B6068; color: #FFFFFF; }
+.lg-btn-fuerte { border-color: #5B6068; color: #F2F4F8; }
 .lg-table tr.is-mal td:first-child { box-shadow: inset 3px 0 0 var(--color-bad); }
 .lg-subfila td { background: var(--color-bg); }
 .lg-bitacora { display: flex; flex-direction: column; gap: 10px; }

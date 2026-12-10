@@ -6,18 +6,23 @@
 @import url("https://fonts.googleapis.com/css2?family=Saira:wght@300;400;500;600;700&display=swap");
 
 :root {
-    --s-negro: #09090A;
-    --s-panel: #121315;
-    --s-panel-2: #18191C;
-    --s-linea: #25272B;
-    --s-linea-2: #34373C;
-    --s-blanco: #F3F4F5;
-    --s-plata: #C4C8CE;
-    --s-plata-2: #8D9299;
-    --s-plata-3: #5C6168;
-    --s-rojo: #B3261E;          /* solo crítico */
-    --s-ok: #7FB79A;
-    --s-aviso: #C9A867;
+    /* Modo oscuro profesional · 90 % neutro, acentos solo para guiar la atención. Todo el centro de mando lee de acá. */
+    --s-negro: #121212;         /* fondo de página (nunca negro puro) */
+    --s-panel: #1E2024;         /* tarjetas, paneles, barra */
+    --s-panel-2: #22252A;       /* hover y fondos secundarios */
+    --s-linea: #2D3139;         /* bordes y divisores sutiles */
+    --s-linea-2: #353A42;
+    --s-blanco: #F2F4F8;        /* títulos, cifras, texto primario (blanco hueso) */
+    --s-plata: #9CA3AF;         /* texto secundario */
+    --s-plata-2: #9CA3AF;
+    --s-plata-3: #6B7280;       /* deshabilitado, notas al pie */
+    --s-acento: #3B82F6;        /* botón principal y enlaces activos */
+    --s-acento-hover: #2563EB;
+    --s-texto-btn: #EAECEF;     /* botones secundarios */
+    --s-rojo: #EF4444;          /* alertas y errores */
+    --s-ok: #22C55E;            /* éxito, beneficios, checks */
+    --s-aviso: #F59E0B;         /* aviso o urgencia */
+    --s-sombra: 0 1px 2px rgba(0, 0, 0, .35), 0 4px 12px rgba(0, 0, 0, .25);   /* profundidad sutil, sin color */
     --s-letra: "Saira", "Segoe UI", Roboto, Arial, sans-serif;
 
     /* Variables de cada tablero, alineadas al mismo criterio */
@@ -25,16 +30,16 @@
     --font-anthropic-serif: var(--s-letra);
     --font-display: var(--s-letra);
     --font-body: var(--s-letra);
-    --red: var(--s-plata);                 /* portal: el «rojo» decorativo pasa a plata */
+    --red: var(--s-acento);
     --cb-red: var(--s-rojo);
-    --cb-red-dark: #8E1E18;
-    --co-red: var(--s-plata);
-    --co-red-dark: var(--s-plata-2);
+    --cb-red-dark: #DC2626;
+    --co-red: var(--s-acento);
+    --co-red-dark: var(--s-acento-hover);
     --color-bg: var(--s-negro);
     --color-panel: var(--s-panel);
     --color-border-line: var(--s-linea);
-    --color-fg-muted: var(--s-plata-2);
-    --color-bad: #C76A62;
+    --color-fg-muted: var(--s-plata);
+    --color-bad: var(--s-rojo);
 }
 
 /* ---------- Tipografía única ---------- */
@@ -49,35 +54,35 @@ h1, [class*="titulo"], [class*="title"] { letter-spacing: .03em; }
 b, strong { font-weight: 600; }
 
 /* ---------- Rojo: fuera de lo decorativo ---------- */
-.red, .cm-hero .red, .cm-head .red { color: var(--s-plata) !important; }
-.cm-num { color: var(--s-plata) !important; }
+.red, .cm-hero .red, .cm-head .red { color: var(--s-acento) !important; }
+.cm-num { color: var(--s-acento) !important; }
 .cm-screen { border-left-color: var(--s-linea-2) !important; }
-.cm-screen:hover, .cm-screen:focus-visible { border-left-color: var(--s-plata) !important; }
+.cm-screen:hover, .cm-screen:focus-visible { border-left-color: var(--s-acento) !important; }
 .cm-card .cm-area { color: var(--s-blanco) !important; }
 .cm-card:hover, .cm-card:focus-visible { border-color: var(--s-plata-3) !important; }
-.cm-salir:hover, .cm-salir:focus-visible, .cm-barra a:hover, .cm-barra button:hover { border-color: var(--s-plata) !important; color: var(--s-blanco) !important; }
+.cm-salir:hover, .cm-salir:focus-visible, .cm-barra a:hover, .cm-barra button:hover { border-color: var(--s-acento) !important; color: var(--s-blanco) !important; }
 .cm-eyebrow, .cb-eyebrow, .rp-eyebrow, .lg-eyebrow, .co-eyebrow, [class*="eyebrow"] { color: var(--s-plata-2) !important; }
 
 /* Muro y tableros por área */
 .cb-kpi { border-left: 2px solid var(--s-linea-2) !important; }
 .cb-tab b { color: var(--s-plata-2) !important; }
-.cb-tab.is-on { background: var(--s-panel-2) !important; border-color: var(--s-plata) !important; color: var(--s-blanco) !important; }
+.cb-tab.is-on { background: var(--s-panel-2) !important; border-color: var(--s-acento) !important; color: var(--s-blanco) !important; }
 .cb-tab.is-on b { color: var(--s-blanco) !important; }
-.cb-act:hover, .cb-act:focus-visible, .cb-links a:hover { border-color: var(--s-plata) !important; }
+.cb-act:hover, .cb-act:focus-visible, .cb-links a:hover { border-color: var(--s-acento) !important; }
 
 /* Jefe de ATC, ATC, CRM, cámaras, reemplazos, legal, reportes */
 .co-tab.is-on, .co-mas.is-on, .lg-tab.is-on, [class*="-tab"].is-on:not(.cb-tab) {
-    background: var(--s-panel-2) !important; border-color: var(--s-plata) !important; color: var(--s-blanco) !important;
+    background: var(--s-panel-2) !important; border-color: var(--s-acento) !important; color: var(--s-blanco) !important;
 }
-.co-btn-fuerte, .co-primario { border-color: var(--s-plata) !important; }
-#co-contenido .ml-tabs button.is-on, .crm-per button.is-on { border-bottom-color: var(--s-plata) !important; }
+.co-btn-fuerte, .co-primario { border-color: var(--s-acento) !important; }
+#co-contenido .ml-tabs button.is-on, .crm-per button.is-on { border-bottom-color: var(--s-acento) !important; }
 #co-contenido .ml-nota.is-tarea, .ml-inc.is-meta, #rp-form, .mn-sec, .cm-py-aviso, .co-urgente { border-top-color: var(--s-linea-2); }
-#co-contenido .ml-nota.is-tarea { border-left-color: var(--s-plata) !important; }
-.ml-inc.is-meta { border-top-color: var(--s-plata) !important; }
+#co-contenido .ml-nota.is-tarea { border-left-color: var(--s-acento) !important; }
+.ml-inc.is-meta { border-top-color: var(--s-acento) !important; }
 .is-meta .ml-inc-barra i { background: var(--s-plata) !important; }
 #rp-form, .mn-sec, .cm-py-aviso { border-top: 1px solid var(--s-plata-3) !important; }
-.cam-chip.is-on { border-color: var(--s-plata) !important; color: var(--s-blanco) !important; }
-.md-tabla input, input[type="checkbox"] { accent-color: var(--s-plata); }
+.cam-chip.is-on { border-color: var(--s-acento) !important; color: var(--s-blanco) !important; }
+.md-tabla input, input[type="checkbox"] { accent-color: var(--s-acento); }
 .co-urgente { border-left-color: var(--s-rojo) !important; }   /* crítico: se queda */
 
 /* ---------- Recuadros: rectos, finos, mismo gris ---------- */
@@ -95,24 +100,24 @@ html body.acc {
     --ink: var(--s-blanco); --ink-2: var(--s-plata); --muted: var(--s-plata-2); --grid: #1D1F22; --axis: var(--s-linea-2);
     /* Un color bien distinto por concepto (validado para fondo oscuro y daltonismo): azul, naranja, verde agua, violeta.
        El plateado/dorado/lavanda anterior quedaba casi gris y no se distinguía. */
-    --s-memb: #3987e5; --s-snack: #d95926; --s-alq: #199e70; --s-otros: #9085e9;
-    --sel: rgba(255,255,255,.06); --up: var(--s-ok); --down: #C76A62; --error: #C76A62;
+    --s-memb: #3B82F6; --s-snack: #F59E0B; --s-alq: #22C55E; --s-otros: #9085e9;
+    --sel: rgba(255,255,255,.06); --up: var(--s-ok); --down: #EF4444; --error: #EF4444;
     color-scheme: dark;
 }
 
 /* Campos de texto del portal: siempre fondo oscuro y letra clara (también con autocompletar del navegador). */
-.cm-form input { background: var(--s-panel) !important; color: var(--s-blanco) !important; border-color: var(--s-linea-2) !important; caret-color: var(--s-blanco); }
-.cm-form input:focus-visible { outline: 1px solid var(--s-plata) !important; border-color: var(--s-plata) !important; }
+.cm-form input { background: var(--s-negro) !important; color: var(--s-blanco) !important; border-color: var(--s-linea-2) !important; caret-color: var(--s-blanco); }
+.cm-form input:focus-visible { outline: 1px solid var(--s-acento) !important; border-color: var(--s-acento) !important; }
 .cm-form input:-webkit-autofill, .cm-form input:-webkit-autofill:focus {
-    -webkit-text-fill-color: var(--s-blanco) !important; -webkit-box-shadow: 0 0 0 1000px var(--s-panel) inset !important; transition: background-color 9999s;
+    -webkit-text-fill-color: var(--s-blanco) !important; -webkit-box-shadow: 0 0 0 1000px var(--s-negro) inset !important; transition: background-color 9999s;
 }
 
 /* ---------- Detalles ---------- */
-::selection { background: rgba(196, 200, 206, .25); }
+::selection { background: rgba(59, 130, 246, .3); }
 a { text-underline-offset: 3px; }
 
 /* El muro y los tableros definen su rojo dentro de su bloque: se alinea acá (rojo apagado, solo para marcar lo bajo/crítico). */
-html body .cb, html body .cb-fit, html body { --cb-red: #9E3B35 !important; --cb-red-dark: #7A2B26 !important; --cb-accent: #C4C8CE !important; }
+html body .cb, html body .cb-fit, html body { --cb-red: #EF4444 !important; --cb-red-dark: #DC2626 !important; --cb-accent: #3B82F6 !important; }
 
 /* ---------- Portal: grilla ordenada (mismo alto por fila, mismas medidas, aviso siempre abajo) ---------- */
 .cm-screens { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)) !important; grid-auto-rows: 1fr; gap: 14px !important; }
@@ -144,13 +149,13 @@ html body .cb, html body .cb-fit, html body { --cb-red: #9E3B35 !important; --cb
 /* ---------- Todos los campos de texto, en todas las páginas: fondo oscuro, letra clara (también con autocompletar) ---------- */
 input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=button]):not([type=submit]):not([type=reset]):not([type=file]),
 select, textarea {
-    background-color: var(--s-panel) !important; color: var(--s-blanco) !important; caret-color: var(--s-blanco);
+    background-color: var(--s-negro) !important; border: 1px solid var(--s-linea-2); color: var(--s-blanco) !important; caret-color: var(--s-blanco);
     -webkit-text-fill-color: var(--s-blanco);
 }
 input::placeholder, textarea::placeholder { color: var(--s-plata-3) !important; -webkit-text-fill-color: var(--s-plata-3); }
-select option { background: var(--s-panel); color: var(--s-blanco); }
+select option { background: var(--s-negro); color: var(--s-blanco); }
 input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus, textarea:-webkit-autofill, select:-webkit-autofill {
-    -webkit-text-fill-color: var(--s-blanco) !important; -webkit-box-shadow: 0 0 0 1000px var(--s-panel) inset !important; caret-color: var(--s-blanco); transition: background-color 9999s;
+    -webkit-text-fill-color: var(--s-blanco) !important; -webkit-box-shadow: 0 0 0 1000px var(--s-negro) inset !important; caret-color: var(--s-blanco); transition: background-color 9999s;
 }
 
 /* ---------- Portal por áreas (Etapa 1 del orden) ---------- */
@@ -191,10 +196,21 @@ input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:foc
 .cb-secciones { display: flex !important; flex-wrap: wrap; gap: 0 !important; padding: 0 !important; }
 .cb-secciones .cb-tab { background: none !important; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0 !important; margin-bottom: -1px; padding: 12px 14px !important; font-size: 13px !important; font-weight: 600 !important; letter-spacing: .04em; color: var(--s-plata-2) !important; }
 .cb-secciones .cb-tab:hover { color: var(--s-blanco) !important; }
-.cb-secciones .cb-tab.is-on { color: var(--s-blanco) !important; border-bottom-color: #E30613 !important; background: none !important; }
+.cb-secciones .cb-tab.is-on { color: var(--s-blanco) !important; border-bottom-color: #3B82F6 !important; background: none !important; }
 .cb-secciones .cb-tab-link { border-style: none !important; color: var(--s-plata-3) !important; }
-.op-tabs button.is-on, .co-grupo.is-on { border-bottom-color: #E30613 !important; }
+.op-tabs button.is-on, .co-grupo.is-on { border-bottom-color: #3B82F6 !important; }
 /* Recuadros y tarjetas: el mismo fondo y borde en módulos viejos y nuevos. */
 .op-card, .op-kpi, .op-cli { background: var(--s-panel) !important; border-color: var(--s-linea) !important; }
 .op input, .op select, .op textarea { background: var(--s-negro) !important; border-color: var(--s-linea-2) !important; }
 .cb-secciones ~ .cb-page .cb-head .cb-h2 { display: none !important; }   /* el título ya está arriba */
+
+/* ---------- Botones y tarjetas (modo oscuro profesional) ---------- */
+.op-btn.is-fuerte, button.is-fuerte, .co-btn-fuerte, .co-primario { background: var(--s-acento) !important; border-color: var(--s-acento) !important; color: var(--s-blanco) !important; }
+.op-btn.is-fuerte:hover, button.is-fuerte:hover, .co-btn-fuerte:hover, .co-primario:hover { background: var(--s-acento-hover) !important; border-color: var(--s-acento-hover) !important; }
+.op-btn:not(.is-fuerte) { background: transparent; border-color: var(--s-linea); color: var(--s-texto-btn); }
+.op-btn:not(.is-fuerte):hover { background: var(--s-panel-2); }
+.op-card, .cb-card, .co-card, .crm-card, .rp-card, .lg-card, .cm-card, .cm-screen { box-shadow: var(--s-sombra); }
+a { color: var(--s-acento); }
+.op-msg.is-ok { color: var(--s-ok); } .op-msg.is-warn { color: var(--s-aviso); } .op-msg.is-bad { color: var(--s-rojo); }
+
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 1px solid var(--s-acento) !important; border-color: var(--s-acento) !important; }

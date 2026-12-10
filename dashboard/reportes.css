@@ -1,5 +1,5 @@
 /* Tablero Reportes: misma identidad sobria que los demás tableros (grafito, rojo como acento). */
-.rp { --rp-red: #E30613; --rp-red-dark: #B8050F; max-width: 1500px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px;
+.rp { --rp-red: #3B82F6; --rp-red-dark: #2563EB; max-width: 1500px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px;
     padding: 20px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); font-size: 15px; }
 .rp-muted { color: var(--color-fg-muted); margin: 0; font-size: .9em; line-height: 1.45; }
 .rp-top { display: flex; flex-wrap: wrap; gap: 16px 24px; justify-content: space-between; align-items: flex-end; padding-bottom: 14px; border-bottom: 1px solid var(--color-border-line); }
@@ -18,9 +18,9 @@
 .rp-msg.is-bad { color: var(--color-bad); }
 
 .rp-btn { font: inherit; font-size: .82em; padding: 5px 11px; border: 1px solid var(--color-border-line); background: var(--color-panel); color: #D6D8DC; cursor: pointer; border-radius: 0; }
-.rp-btn:hover:not(:disabled) { border-color: var(--rp-red); color: #FFFFFF; }
+.rp-btn:hover:not(:disabled) { border-color: var(--rp-red); color: #F2F4F8; }
 .rp-btn:disabled { opacity: .5; cursor: default; }
-.rp-primario { font: inherit; font-weight: 600; color: #FFFFFF; background: var(--rp-red-dark); border: 0; padding: 8px 18px; cursor: pointer; border-radius: 0; }
+.rp-primario { font: inherit; font-weight: 600; color: #F2F4F8; background: var(--rp-red-dark); border: 0; padding: 8px 18px; cursor: pointer; border-radius: 0; }
 .rp-primario:hover { background: var(--rp-red); }
 .rp-btn:focus-visible, .rp-primario:focus-visible, .rp-tab:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
 
@@ -28,9 +28,9 @@
 .rp-tab { font: inherit; font-size: .85em; padding: 7px 13px; border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg-muted); cursor: pointer; border-radius: 0; white-space: nowrap; }
 .rp-tab b { color: var(--rp-red); margin-right: 6px; font-variant-numeric: tabular-nums; }
 .rp-tab b:empty { display: none; }
-.rp-tab:hover { color: #FFFFFF; }
-.rp-tab.is-on { background: var(--rp-red); border-color: var(--rp-red); color: #FFFFFF; }
-.rp-tab.is-on b { color: #FFFFFF; }
+.rp-tab:hover { color: #F2F4F8; }
+.rp-tab.is-on { background: var(--rp-red); border-color: var(--rp-red); color: #F2F4F8; }
+.rp-tab.is-on b { color: #F2F4F8; }
 @media (max-width: 640px) { .rp-tab { white-space: normal; flex: 1 1 calc(50% - 6px); text-align: left; } }
 
 .rp-herramientas { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; justify-content: space-between; }
@@ -75,6 +75,6 @@
 .rp-cumple-msg p { margin: 0; line-height: 1.45; border-left: 3px solid #2E6B4A; padding-left: 8px; }
 .rp-wa { border-color: #2E6B4A; color: #A6E3C0; align-self: flex-start; text-decoration: none; }
 .rp-wa:hover { border-color: #6FBF95 !important; }
-.rp-table tr.is-hoy td { background: rgba(227, 6, 19, .12); }
+.rp-table tr.is-hoy td { background: rgba(59,130,246, .12); }
 .rp-table tr.is-hoy td:first-child { box-shadow: inset 3px 0 0 var(--rp-red); }
 .rp-table tr.is-paso td { opacity: .6; }

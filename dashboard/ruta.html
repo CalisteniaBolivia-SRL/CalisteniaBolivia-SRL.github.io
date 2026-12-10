@@ -35,39 +35,39 @@
 <style>
   .rt-dias { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
   .rt-dia { display: flex; flex-direction: column; gap: 8px; }
-  .rt-dia.is-hoy { border-color: #E30613; }
+  .rt-dia.is-hoy { border-color: #3B82F6; }
   .rt-dia h3 { margin: 0; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; display: flex; justify-content: space-between; gap: 8px; }
-  .rt-dia h3 small { color: #8D9299; letter-spacing: 0; text-transform: none; font-weight: 400; }
-  .rt-parada { border-top: 1px solid #25272B; padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .rt-dia h3 small { color: #9CA3AF; letter-spacing: 0; text-transform: none; font-weight: 400; }
+  .rt-parada { border-top: 1px solid #2D3139; padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
   .rt-parada b { font-size: 15px; }
   .rt-parada .op-muted { font-size: 12px; margin: 0; }
   .rt-ok { color: #6FBF95; font-size: 13px; }
-  .rt-barra { height: 8px; background: #17181B; margin-top: 6px; } .rt-barra i { display: block; height: 100%; background: #6FBF95; }
+  .rt-barra { height: 8px; background: #22252A; margin-top: 6px; } .rt-barra i { display: block; height: 100%; background: #6FBF95; }
   .rt-semana { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .rt-tabla td, .rt-tabla th { padding: 8px 10px; border-bottom: 1px solid #25272B; text-align: left; vertical-align: top; font-size: 13px; }
+  .rt-tabla td, .rt-tabla th { padding: 8px 10px; border-bottom: 1px solid #2D3139; text-align: left; vertical-align: top; font-size: 13px; }
   .rt-tabla { border-collapse: collapse; width: 100%; }
-  .rt-chk { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid #17181B; }
-  .rt-chk input[type=checkbox] { width: 18px; height: 18px; accent-color: #E30613; }
+  .rt-chk { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid #22252A; }
+  .rt-chk input[type=checkbox] { width: 18px; height: 18px; accent-color: #3B82F6; }
   .rt-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .rt-form input { font: inherit; background: #0D0E10; color: #FFFFFF; border: 1px solid #3A3E44; padding: 8px 10px; }
-  .rt-suc { justify-content: space-between; } .rt-suc-n { display: flex; gap: 8px; align-items: center; flex: 1; min-width: 0; } .rt-suc-n small { display: block; color: #8D9299; font-size: 12px; }
-  .rt-ed { padding: 4px 10px; } .rt-edit { padding: 10px 0; border-bottom: 1px solid #17181B; } .rt-edit .op-campo { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #8D9299; }
-  .rt-plan td { white-space: nowrap; } .rt-pl { font: inherit; font-size: 12px; font-weight: 700; min-width: 30px; height: 30px; margin: 2px; background: #0D0E10; color: #8D9299; border: 1px solid #3A3E44; cursor: pointer; }
-  .rt-pl.is-on { background: #E30613; color: #FFFFFF; border-color: #E30613; }
+  .rt-suc { justify-content: space-between; } .rt-suc-n { display: flex; gap: 8px; align-items: center; flex: 1; min-width: 0; } .rt-suc-n small { display: block; color: #9CA3AF; font-size: 12px; }
+  .rt-ed { padding: 4px 10px; } .rt-edit { padding: 10px 0; border-bottom: 1px solid #22252A; } .rt-edit .op-campo { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #9CA3AF; }
+  .rt-plan td { white-space: nowrap; } .rt-pl { font: inherit; font-size: 12px; font-weight: 700; min-width: 30px; height: 30px; margin: 2px; background: #0D0E10; color: #9CA3AF; border: 1px solid #3A3E44; cursor: pointer; }
+  .rt-pl.is-on { background: #3B82F6; color: #FFFFFF; border-color: #3B82F6; }
   @media (max-width: 560px) { .rt-form { grid-template-columns: 1fr; } }
   .rt-mal { color: #E5736B; }
-  .rt-mapa { height: 340px; border: 1px solid #2B2E33; background: #0D0E10; }
+  .rt-mapa { height: 340px; border: 1px solid #2D3139; background: #0D0E10; }
   .rt-mapa .leaflet-tile { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.4); }
-  .rt-pin { background: #E30613; color: #FFFFFF; font: 700 13px/26px Arial, sans-serif; text-align: center; border: 2px solid #FFFFFF; border-radius: 50%; }
+  .rt-pin { background: #3B82F6; color: #FFFFFF; font: 700 13px/26px Arial, sans-serif; text-align: center; border: 2px solid #FFFFFF; border-radius: 50%; }
   .rt-mapa-lista { margin: 8px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.7; color: #D6D8DC; }
   .rt-mapa-lista a { color: #D6D8DC; }
   .rt-tareas summary { cursor: pointer; font-size: 13px; color: #D6D8DC; }
-  .rt-tareas ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.6; color: #C4C8CE; }
+  .rt-tareas ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.6; color: #9CA3AF; }
   .rt-tareas a { color: #FFFFFF; }
   .rt-tabla td small { display: block; font-size: 11px; margin-top: 2px; }
   .rt-tabla .rt-barra { height: 6px; margin-top: 4px; }
 </style>
-<link rel="stylesheet" href="sobrio.css?v=9">
-<link rel="stylesheet" href="sala.css?v=3">
+<link rel="stylesheet" href="sobrio.css?v=900">
+<link rel="stylesheet" href="sala.css?v=300">
 </head>
 <body>
 <div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#ruta">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>
