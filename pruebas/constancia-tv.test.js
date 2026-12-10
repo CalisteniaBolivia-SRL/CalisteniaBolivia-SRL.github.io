@@ -11,10 +11,10 @@ test("topDe: nombres lindos, sin ceros, máximo 10", () => {
     assert.deepEqual(C.topDe(r), [{ key: "k1", nombre: "Juan Perez", n: 12 }]);
     assert.deepEqual(C.topDe(null), []);
 });
-test("cumplesDeHoy: solo activos con cumpleaños hoy, solo nombre de pila", () => {
+test("cumplesDeHoy: solo activos con cumpleaños hoy, nombre completo", () => {
     const f = [{ key_usuario: "a", cliente: "MARIA LOPEZ", fecha_nacimiento: "1994-12-10", activo: true, telefono: "1" },
         { key_usuario: "b", cliente: "Juan Paz", fecha_nacimiento: "2001-12-10", activo: false },
         { key_usuario: "c", cliente: "Ana Roca", fecha_nacimiento: "2001-12-11", activo: true }];
-    assert.deepEqual(C.cumplesDeHoy(f, "2026-12-10"), [{ key: "a", nombre: "Maria" }]);
+    assert.deepEqual(C.cumplesDeHoy(f, "2026-12-10"), [{ key: "a", nombre: "Maria Lopez" }]);
     assert.deepEqual(C.cumplesDeHoy(null, "2026-12-10"), []);
 });

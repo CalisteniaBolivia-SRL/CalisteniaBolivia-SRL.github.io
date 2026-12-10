@@ -64,6 +64,26 @@
         idx.l.forEach(function (c) { if (w.every(function (x) { return c.w.indexOf(x) >= 0; }) && !hallados[c.key]) { hallados[c.key] = 1; cant++; } });
         return cant === 1 ? Object.keys(hallados)[0] : null;
     }
-    var API = { indiceClientes: indiceClientes, buscarKey: buscarKey, EJERCICIOS: EJERCICIOS, SEDES: SEDES, norm: norm, mismaSede: mismaSede, ejercicio: ejercicio, formato: formato, revisar: revisar, tableros: tableros };
+    /* Cumpleañeros: «Bar Brother» / «Bar Sister» según el nombre de pila. El ERP no guarda el sexo, así que se deduce del nombre
+       (termina en «a» = mujer, salvo excepciones; unos pocos nombres de mujer no terminan en «a»). Si alguno sale mal, avisar y se agrega a las listas. */
+    var HOMBRES_A = ["joshua", "josua", "luca", "borja", "mustafa", "jha", "bautista", "nikita", "elia", "sasha", "ezra"];
+    var MUJERES_X = ["ruth", "raquel", "carmen", "beatriz", "mercedes", "lourdes", "milagros", "pilar", "esther", "miriam", "noemi", "abigail", "yaneth", "janeth", "janet", "elizabeth", "jennifer", "nicole", "michelle", "allison", "alison", "ashley", "kimberly", "lizeth", "lisbeth", "maribel", "isabel", "soledad", "dolores", "concepcion", "consuelo", "ines", "luz", "flor", "karen", "sharon", "stephanie", "estefani", "stefany", "mabel", "belen", "rocio", "yazmin", "jazmin", "ivonne", "yvonne", "liz", "lilian", "marisol", "rosario", "araceli", "thais", "emily", "emilie", "brenda", "meliza", "melisa", "shirley", "britany", "brittany", "kassandra", "cassandra", "dayana", "abril", "amparo", "mirian", "sofi", "naomi", "judith", "edith", "alejandra", "marian", "marlen", "marleny", "yoselin", "joselin", "jocelyn", "yuli", "mery", "mary", "kathy", "kathia", "katherine", "kathleen", "catherine"];
+    function generoDe(nombre) {
+        var p = norm(nombre).split(" ")[0] || "";
+        if (!p) return "H";
+        if (MUJERES_X.indexOf(p) >= 0) return "M";
+        if (/a$/.test(p) && HOMBRES_A.indexOf(p) < 0) return "M";
+        return "H";
+    }
+    /* «¡Felicidades Bar Brother!» / «Bar Sister» / «Bar Brothers y Bar Sisters», según quiénes cumplen hoy. */
+    function felicidades(lista) {
+        var h = 0, m = 0; (lista || []).forEach(function (a) { if (generoDe(a.nombre) === "M") m++; else h++; });
+        var t = [];
+        var ambos = h && m;   // si hay de los dos, siempre en plural
+        if (h) t.push(h === 1 && !ambos ? "Bar Brother" : "Bar Brothers");
+        if (m) t.push(m === 1 && !ambos ? "Bar Sister" : "Bar Sisters");
+        return "¡Felicidades " + (t.join(" y ") || "Bar Brothers y Bar Sisters") + "!";
+    }
+    var API = { generoDe: generoDe, felicidades: felicidades, indiceClientes: indiceClientes, buscarKey: buscarKey, EJERCICIOS: EJERCICIOS, SEDES: SEDES, norm: norm, mismaSede: mismaSede, ejercicio: ejercicio, formato: formato, revisar: revisar, tableros: tableros };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.RECORDS = API;
 })(typeof window !== "undefined" ? window : globalThis);
