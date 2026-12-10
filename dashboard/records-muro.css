@@ -56,3 +56,5 @@
   .rc-muro.is-cumple .rc-tit { background: rgba(10,10,11,.72); padding: 1.2vh 1.5vw; margin-top: 1.5vh; }
   .rc-muro.is-cumple .rc-tit small { display: block; margin-top: .6vh; }
   .rc-cumple b { background: rgba(10,10,11,.6); padding: .4vh .8vw; }
+  /* Pantalla vertical: los cumpleañeros se miden por el ancho para que no se pisen */
+  @media (orientation: portrait) { .rc-cumple { width: 29vw; } .rc-cumple .rc-foto { width: 22vw; height: 22vw; font-size: 9vw; } .rc-cumple b { font-size: 3.6vw; } .rc-cumple span { font-size: 2.6vw; } .rc-cumples { gap: 3vh 2vw; } }
