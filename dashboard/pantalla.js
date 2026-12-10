@@ -142,11 +142,13 @@
     }
     function slidesConstancia(c) {
         if (!c) return [];
-        return [
+        var hoy = new Date(), pd = function (n) { return (n < 10 ? "0" : "") + n; }, dia = hoy.getFullYear() + "-" + pd(hoy.getMonth() + 1) + "-" + pd(hoy.getDate());
+        var cum = c.cumplesDia === dia && c.cumples && c.cumples.length ? [{ cumples: c.cumples.slice(0, 12) }] : [];
+        return cum.concat([
             { t: "Los más constantes de " + (c.mesTxt || "este mes"), sub: "días entrenados en lo que va del mes", l: c.mes },
             { t: "Campeones de " + (c.anteriorTxt || "el mes pasado"), sub: "los que más vinieron el mes pasado", l: c.anterior },
             { t: "Los más constantes de " + (c.anioTxt || "este año"), sub: "días entrenados en el año", l: c.anio }
-        ].filter(function (x) { return x.l && x.l.length; });
+        ].filter(function (x) { return x.l && x.l.length; }));
     }
     function fotoRc(key, nom) {
         var fo = el("div", "rc-foto", (nom || "?").slice(0, 1).toUpperCase());
@@ -159,6 +161,11 @@
         cab.appendChild(izq); cab.appendChild(el("div", "rc-sede", sede)); caja.appendChild(cab);
         if (t.vacio) {
             var cv = el("div", "rc-cuerpo"); cv.appendChild(el("p", "rc-vacio", "Todavía no hay récords en esta sucursal. Pedile a tu entrenador que cargue tu marca.")); caja.appendChild(cv);
+        } else if (t.cumples) {
+            var tc = el("h2", "rc-tit", "¡Cumpleaños de hoy! 🎂"); tc.appendChild(el("small", "", "¡Feliz cumple! Todo el equipo te manda un abrazo")); caja.appendChild(tc);
+            var cc = el("div", "rc-cumples");
+            t.cumples.forEach(function (a) { var it = el("div", "rc-cumple"); it.appendChild(fotoRc(a.key, a.nombre)); it.appendChild(el("b", "", a.nombre)); cc.appendChild(it); });
+            caja.appendChild(cc);
         } else if (t.ejercicio) {
             var tit = el("h2", "rc-tit", "Récord de " + t.ejercicio.nombre); tit.appendChild(el("small", "", "las mejores marcas de la sucursal")); caja.appendChild(tit);
             var cats = el("div", "rc-cats");

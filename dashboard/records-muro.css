@@ -34,3 +34,9 @@
   .rc-salir { position: fixed; right: 1vw; bottom: 1vh; opacity: 0; font: inherit; font-size: 12px; background: #101113; color: #FFFFFF; border: 1px solid #3A3E44; padding: 6px 10px; cursor: pointer; }
   .rc-muro:hover ~ .rc-salir, .rc-salir:hover, .rc-salir:focus-visible { opacity: 1; }
   @media (max-width: 800px), (orientation: portrait) { .rc-muro { height: auto; min-height: 100vh; } .rc-cuerpo, .rc-cats { grid-template-columns: 1fr; } .rc-cab h1 { font-size: 4vh; } .rc-lista li { grid-template-columns: 40px 1fr auto; } .rc-cat .rc-lista li, .rc-cat .rc-lista li:first-child { grid-template-columns: 32px 7vh 1fr auto; } .rc-cat .rc-lista li:first-child .rc-foto { width: 7vh; height: 7vh; } .rc-puntos i { width: 24px; } }
+  /* Cumpleañeros del día */
+  .rc-cumples { flex: 1; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 3vh 3vw; padding: 2vh 0; }
+  .rc-cumple { display: flex; flex-direction: column; align-items: center; gap: 1.2vh; width: 16vw; }
+  .rc-cumple .rc-foto { width: 16vh; height: 16vh; border-radius: 50%; border: 4px solid #E30613; background: #17181B; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 7vh; font-weight: 700; color: #3A3E44; }
+  .rc-cumple .rc-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .rc-cumple b { font-size: 3.4vh; text-align: center; }
