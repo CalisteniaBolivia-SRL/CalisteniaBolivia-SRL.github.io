@@ -9,83 +9,36 @@
 (function () {
     "use strict";
     var V = window.RUTA_VIVO_LOGICA;
-    var J = { activa: false, watch: null, ult: null, ultPos: null, inicio: "", acepto: "", lock: null, error: "", enviadas: 0, ctx: null, repintar: null };
     var vivoUnsub = null, mapaVivo = null, mapaVisitas = null;
+    var JG = function () { return window.JORNADA; };
 
-    function clave(ctx) { return "cm_jornada_" + (ctx.PY ? "py" : "bo") + "_" + ctx.M.yo; }
     function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-    function guardarLocal(ctx) { try { if (J.activa) localStorage.setItem(clave(ctx), JSON.stringify({ inicio: J.inicio, acepto: J.acepto })); else localStorage.removeItem(clave(ctx)); } catch (e) {} }
-    function leerLocal(ctx) { try { return JSON.parse(localStorage.getItem(clave(ctx)) || "null"); } catch (e) { return null; } }
-
-    function enviar(ctx, pos, activo) {
-        var d = V.armarDoc({ key: ctx.M.yo, nombre: ctx.M.nombre, rol: ctx.rol ? ctx.rol() : null, pos: pos, ahoraMs: Date.now(), activo: activo, inicio: J.inicio, acepto: J.acepto, sucursales: ctx.sucursales ? ctx.sucursales() : [] });
-        return ctx.col("ub_vivo").doc(ctx.M.yo).set(d).then(function () {
-            J.ult = { lat: pos.lat, lon: pos.lon, t: Date.now() }; J.enviadas++; J.error = "";
-        }, function (e) { J.error = ctx.errTxt(e); });
-    }
-    function alPosicion(p) {
-        var ctx = J.ctx; if (!ctx || !J.activa) return;
-        var pos = { lat: p.coords.latitude, lon: p.coords.longitude, prec: p.coords.accuracy };
-        J.ultPos = pos;
-        if (V.jornadaVencida(J.inicio, Date.now())) { terminar(ctx, true); return; }
-        if (V.debeEnviar(J.ult, pos, Date.now())) enviar(ctx, pos, true).then(function () { if (J.repintar) J.repintar(); });
-    }
-    function alError(e) {
-        J.error = e && e.code === 1 ? "No diste permiso de ubicación. Activalo en los ajustes del navegador para esta página." : "No se pudo leer la ubicación (probá con el GPS prendido y al aire libre).";
-        if (J.repintar) J.repintar();
-    }
-    function pedirPantalla() {
-        try { if (navigator.wakeLock && navigator.wakeLock.request) navigator.wakeLock.request("screen").then(function (l) { J.lock = l; }, function () {}); } catch (e) {}
-    }
-    function seguir(ctx) {
-        J.ctx = ctx;
-        if (J.watch != null) navigator.geolocation.clearWatch(J.watch);
-        J.watch = navigator.geolocation.watchPosition(alPosicion, alError, { enableHighAccuracy: true, maximumAge: 30000, timeout: 30000 });
-        pedirPantalla();
-    }
-    document.addEventListener("visibilitychange", function () { if (J.activa && document.visibilityState === "visible") pedirPantalla(); });
-    function empezar(ctx) {
-        if (!navigator.geolocation) { J.error = "Este celular o navegador no permite leer la ubicación."; ctx.pintar(); return; }
-        J.error = "";
-        navigator.geolocation.getCurrentPosition(function (p) {
-            J.activa = true; J.inicio = new Date().toISOString(); J.acepto = J.inicio; J.ult = null; J.enviadas = 0; guardarLocal(ctx);
-            seguir(ctx); alPosicion(p); ctx.pintar();
-        }, function (e) { alError(e); ctx.pintar(); }, { enableHighAccuracy: true, timeout: 20000 });
-    }
-    function terminar(ctx, auto) {
-        if (J.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(J.watch);
-        J.watch = null; var pos = J.ultPos; J.activa = false; guardarLocal(ctx);
-        try { if (J.lock && J.lock.release) J.lock.release(); } catch (e) {} J.lock = null;
-        var fin = pos ? enviar(ctx, pos, false) : ctx.col("ub_vivo").doc(ctx.M.yo).set({ key_usuario: ctx.M.yo, nombre: String(ctx.M.nombre || "").slice(0, 80), rol: ctx.rol ? ctx.rol().id : "equipo", rol_nombre: ctx.rol ? ctx.rol().nombre : "Equipo", lat: 0.00001, lon: 0.00001, prec: null, fecha: new Date().toISOString(), activo: false, inicio: J.inicio, acepto: J.acepto }).catch(function () {});
-        Promise.resolve(fin).then(function () { ctx.msg(auto ? "La jornada se cerró sola (pasaron más de " + V.HORAS_MAX + " horas)." : "Jornada terminada. Ya no se manda tu ubicación.", "ok"); ctx.pintar(); });
-    }
-    /* Si el supervisor ya había empezado su jornada hoy y recarga la página, sigue sola. */
-    function retomar(ctx) {
-        if (!ctx.M.yo || J.activa || !navigator.geolocation) return;
-        var g = leerLocal(ctx); if (!g || V.jornadaVencida(g.inicio, Date.now())) { try { localStorage.removeItem(clave(ctx)); } catch (e) {} return; }
-        J.activa = true; J.inicio = g.inicio; J.acepto = g.acepto || g.inicio; J.ctx = ctx; seguir(ctx);
-    }
     function hora(iso) { try { return new Intl.DateTimeFormat("es", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso)); } catch (e) { return ""; } }
+    /* La jornada vive en jornada-global.js (una sola para todas las pantallas); acá solo se muestra y se manejan los botones. */
+    function retomar(ctx) { if (JG()) { JG().sucursales(ctx.sucursales); JG().retomar(); } }
 
-    /* ---------- supervisor: Mi jornada ---------- */
+    /* ---------- Mi jornada ---------- */
     function vistaJornada(ctx) {
-        var el = ctx.el; J.repintar = ctx.pintar;
+        var el = ctx.el, G = JG();
         var c = el("section", { class: "op-card" }, [el("h2", { text: "Mi jornada" })]);
-        c.appendChild(el("p", { class: "op-muted", text: "Cuando empezás tu jornada, tu celular le manda tu ubicación a Dirección cada pocos minutos, y deja de hacerlo apenas la terminás. Solo se guarda tu última posición, no un historial de recorridos. Tiene que estar abierta esta página: si bloqueás el celular o la cerrás, se corta." }));
-        if (J.activa) {
-            var q = el("p", { class: "rt-ok", text: "● Jornada en curso desde las " + hora(J.inicio) + (J.enviadas ? " · ubicación enviada " + J.enviadas + (J.enviadas === 1 ? " vez" : " veces") : " · buscando tu ubicación…") });
-            c.appendChild(q);
-            c.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn is-fuerte", text: "Terminar jornada", onclick: function () { terminar(ctx, false); } })]));
-            c.appendChild(el("p", { class: "op-muted", text: "Dejá esta página abierta mientras recorrés las sucursales. Al terminar, tocá «Terminar jornada»." }));
+        if (!G) { c.appendChild(el("p", { class: "op-vacio", text: "No se pudo cargar. Recargá la página." })); return c; }
+        G.sucursales(ctx.sucursales);
+        G.alCambiar(function () { if (document.body.contains(c)) ctx.pintar(); });
+        c.appendChild(el("p", { class: "op-muted", text: "Tu jornada empieza al registrar tu ingreso. Mientras dura, tu celular le manda tu ubicación a Dirección cada pocos minutos, y deja de hacerlo apenas la terminás. Solo se guarda tu última posición, no un historial de recorridos. Tiene que estar abierta alguna página del centro de mando: si bloqueás el celular o la cerrás, se corta." }));
+        if (G.ingreso()) c.appendChild(el("p", { class: "op-muted", text: "Ingreso de hoy registrado a las " + hora(G.ingreso()) + "." }));
+        if (G.activa()) {
+            c.appendChild(el("p", { class: "rt-ok", text: "● Jornada en curso desde las " + hora(G.inicio()) + (G.enviadas() ? " · ubicación enviada " + G.enviadas() + (G.enviadas() === 1 ? " vez" : " veces") : " · buscando tu ubicación…") }));
+            c.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn is-fuerte", text: "Terminar jornada", onclick: function () { G.terminar(false).then(function () { ctx.msg("Jornada terminada. Ya no se manda tu ubicación.", "ok"); ctx.pintar(); }); } })]));
+            c.appendChild(el("p", { class: "op-muted", text: "Podés moverte entre pantallas del centro de mando: la jornada sigue. Al terminar, tocá «Terminar jornada»." }));
         } else {
             var chk = el("input", { type: "checkbox", id: "vv-acepto" });
-            var b = el("button", { type: "button", class: "op-btn is-fuerte", text: "Empezar jornada", disabled: true });
+            var b = el("button", { type: "button", class: "op-btn is-fuerte", text: "Registrar ingreso y empezar jornada", disabled: true });
             chk.addEventListener("change", function () { b.disabled = !chk.checked; });
-            b.addEventListener("click", function () { if (chk.checked) empezar(ctx); });
-            c.appendChild(el("label", { class: "rt-chk" }, [chk, "Entiendo que mi ubicación se comparte con Dirección solo mientras dura mi jornada, y estoy de acuerdo."]));
+            b.addEventListener("click", function () { if (chk.checked) { b.disabled = true; G.empezar(function () { ctx.pintar(); }); } });
+            c.appendChild(el("label", { class: "rt-chk" }, [chk, "Entiendo que se guarda la hora y el lugar de mi ingreso del día, y que mi ubicación se comparte con Dirección solo mientras dura mi jornada. Estoy de acuerdo."]));
             c.appendChild(el("div", { class: "op-acc" }, [b]));
         }
-        if (J.error) c.appendChild(el("p", { class: "op-msg is-bad", text: J.error }));
+        if (G.error()) c.appendChild(el("p", { class: "op-msg is-bad", text: G.error() }));
         return c;
     }
 
@@ -177,5 +130,5 @@
         return c;
     }
 
-    window.RUTA_VIVO = { vistaJornada: vistaJornada, vistaDonde: vistaDonde, retomar: retomar, parar: pararVivo, activa: function () { return J.activa; } };
+    window.RUTA_VIVO = { vistaJornada: vistaJornada, vistaDonde: vistaDonde, retomar: retomar, parar: pararVivo, activa: function () { return !!(JG() && JG().activa()); } };
 })();

@@ -62,6 +62,17 @@
         if (c) { d.sucursal_cercana = String(c.nombre).slice(0, 80); d.dist_m = c.dist_m; }
         return d;
     }
+    /* Día local (AAAA-MM-DD) en la zona horaria de cada país. */
+    function diaLocal(ms, py) {
+        try { return new Intl.DateTimeFormat("en-CA", { timeZone: py ? "America/Asuncion" : "America/La_Paz", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms)).slice(0, 10); }
+        catch (e) { return new Date(ms - 4 * 3600000).toISOString().slice(0, 10); }
+    }
+    /* El registro de ingreso del día (ub_ingreso/<id>_<día>): la primera vez que la persona empieza su jornada ese día. */
+    function armarIngreso(o) {
+        var p = o.pos || {};
+        return { key_usuario: String(o.key || ""), nombre: String(o.nombre || "").slice(0, 80), rol: String((o.rol && o.rol.id) || "equipo").slice(0, 30), rol_nombre: String((o.rol && o.rol.nombre) || "Equipo").slice(0, 40),
+            dia: diaLocal(o.ahoraMs, o.py), fecha: new Date(o.ahoraMs).toISOString(), lat: redondear(p.lat, 5), lon: redondear(p.lon, 5), prec: p.prec != null ? Math.max(0, Math.round(Number(p.prec))) : null, acepto: String(o.acepto || "") };
+    }
     function minutos(ms) { return Math.max(0, Math.round(ms / 60000)); }
     function duracion(min) { return min < 60 ? min + " min" : (Math.floor(min / 60) + " h" + (min % 60 ? " " + (min % 60) + " min" : "")); }
     /* Cómo se ve un supervisor en la lista de Dirección. */
@@ -80,6 +91,6 @@
         return v.dist_m <= 500 ? { clave: "ok", color: "#6FBF95", texto: "En la sucursal (a " + v.dist_m + " m)" }
             : { clave: "lejos", color: "#E5736B", texto: "Lejos: a " + (Math.round(v.dist_m / 100) / 10) + " km de la sucursal" };
     }
-    var API = { CADA_MS: CADA_MS, HORAS_MAX: HORAS_MAX, EN_SUCURSAL_M: EN_SUCURSAL_M, km: km, posValida: posValida, cercana: cercana, debeEnviar: debeEnviar, jornadaVencida: jornadaVencida, armarDoc: armarDoc, ROLES: ROLES, rolDe: rolDe, estado: estado, visitaTono: visitaTono, duracion: duracion };
+    var API = { CADA_MS: CADA_MS, HORAS_MAX: HORAS_MAX, EN_SUCURSAL_M: EN_SUCURSAL_M, km: km, posValida: posValida, cercana: cercana, debeEnviar: debeEnviar, jornadaVencida: jornadaVencida, armarDoc: armarDoc, ROLES: ROLES, rolDe: rolDe, diaLocal: diaLocal, armarIngreso: armarIngreso, estado: estado, visitaTono: visitaTono, duracion: duracion };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.RUTA_VIVO_LOGICA = API;
 })(typeof window !== "undefined" ? window : globalThis);

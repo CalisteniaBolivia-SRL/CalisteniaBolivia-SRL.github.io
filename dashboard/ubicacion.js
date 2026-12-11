@@ -31,7 +31,7 @@
     }
     function tabs() {
         var t = $("ub-tabs"); t.textContent = "";
-        [["jornada", "Mi jornada" + (window.RUTA_VIVO && RUTA_VIVO.activa() ? " ●" : "")], M.esDir ? ["mapa", "Mapa del equipo"] : null].filter(Boolean).forEach(function (x) {
+        [["jornada", "Mi jornada" + (window.RUTA_VIVO && RUTA_VIVO.activa() ? " ●" : "")], M.esDir ? ["mapa", "Mapa del equipo"] : null, M.esDir ? ["ingresos", "Ingresos"] : null].filter(Boolean).forEach(function (x) {
             var b = el("button", { type: "button", role: "tab", class: M.vista === x[0] ? "is-on" : "", "aria-selected": M.vista === x[0] ? "true" : "false", text: x[1] });
             b.addEventListener("click", function () { M.vista = x[0]; pintar(); }); t.appendChild(b);
         });
@@ -40,7 +40,31 @@
         tabs(); var v = $("ub-vista"); v.textContent = "";
         if (!window.RUTA_VIVO || !V) { v.appendChild(el("p", { class: "op-vacio", text: "No se pudo cargar. Recargá la página." })); return; }
         if (M.vista !== "mapa") RUTA_VIVO.parar();
-        v.appendChild(M.vista === "mapa" ? RUTA_VIVO.vistaDonde(ctx()) : RUTA_VIVO.vistaJornada(ctx()));
+        v.appendChild(M.vista === "mapa" ? RUTA_VIVO.vistaDonde(ctx()) : M.vista === "ingresos" ? vistaIngresos() : RUTA_VIVO.vistaJornada(ctx()));
+    }
+    /* Dirección: quién registró su ingreso en un día, a qué hora y desde dónde (sucursal más cercana). */
+    function vistaIngresos() {
+        var c = el("section", { class: "op-card" }, [el("h2", { text: "Ingresos del día" })]);
+        var f = el("input", { type: "date", value: M.dia || V.diaLocal(Date.now(), PY) });
+        var lista = el("div", {});
+        c.appendChild(el("label", { class: "op-muted" }, ["Día: ", f])); c.appendChild(lista);
+        function cargar() {
+            M.dia = f.value; lista.textContent = "Cargando…";
+            col("ub_ingreso").where("dia", "==", f.value).get().then(function (q) {
+                var ds = q.docs.map(function (d) { return d.data(); }).sort(function (a, b) { return String(a.fecha).localeCompare(String(b.fecha)); });
+                lista.textContent = "";
+                if (!ds.length) { lista.appendChild(el("p", { class: "op-vacio", text: "Nadie registró su ingreso ese día." })); return; }
+                lista.appendChild(el("p", { class: "op-muted", text: ds.length + (ds.length === 1 ? " persona registró" : " personas registraron") + " su ingreso." }));
+                var tb = el("tbody", {});
+                ds.forEach(function (d) {
+                    var cer = V.cercana({ lat: d.lat, lon: d.lon }, M.sucs), donde = cer ? (cer.en_sucursal ? "En " : "Cerca de ") + cer.nombre + " (" + cer.dist_m + " m)" : "—";
+                    tb.appendChild(el("tr", {}, [el("td", { text: d.nombre || "—" }), el("td", { text: d.rol_nombre || "Equipo" }), el("td", { text: hora(d.fecha) }), el("td", { text: donde })]));
+                });
+                lista.appendChild(el("table", { class: "op-tabla" }, [el("thead", {}, [el("tr", {}, ["Persona", "Cargo", "Hora", "Dónde"].map(function (t) { return el("th", { text: t }); }))]), tb]));
+            }, function (e) { lista.textContent = ""; lista.appendChild(el("p", { class: "op-msg is-bad", text: errTxt(e) })); });
+        }
+        f.addEventListener("change", cargar); cargar();
+        return c;
     }
     if (PY) $("ub-eyebrow").textContent = "Calistenia Company · Paraguay · Todo el equipo";
     var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
