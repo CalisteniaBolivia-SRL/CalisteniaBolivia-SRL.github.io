@@ -55,7 +55,29 @@
         });
         return Object.keys(por).map(function (k) { return por[k]; });
     }
+    /* Maestro de ubicaciones: lo que Dirección configura en el Mapa del grupo (ub_sedes) manda sobre la ubicación y la dirección
+       de cada sucursal; en Paraguay, además, sus lugares entran solos como sucursales. */
+    function normN(t) { return String(t || "").trim().toLowerCase(); }
+    function aplicarMaestro(lugares) {
+        if (!M.config || !lugares || !lugares.length) return;
+        var l = M.config.sucursales = M.config.sucursales || [], usados = {};
+        l.forEach(function (s) {
+            var m = lugares.filter(function (x) { return [normN(s.nombre_erp), normN(s.nombre)].indexOf(normN(x.ref)) >= 0 || normN(x.nombre) === normN(s.nombre) || normN(x.nombre) === normN(s.nombre_erp); })[0];
+            if (!m || !isFinite(m.lat) || !isFinite(m.lon)) return;
+            usados[normN(m.nombre)] = 1; s.lat = m.lat; s.lon = m.lon; if (m.direccion) s.direccion = m.direccion; s.maestro = true;
+        });
+        if (PY) lugares.forEach(function (m) {
+            if (usados[normN(m.nombre)] || !isFinite(m.lat) || !isFinite(m.lon)) return;
+            l.push({ key: "mapa-" + normN(m.nombre).replace(/[^a-z0-9]+/g, "-"), nombre: m.nombre, lat: m.lat, lon: m.lon, direccion: m.direccion || "", activa: true, maestro: true });
+        });
+    }
+    function cargarMaestro() {
+        return firebase.firestore().collection("ub_sedes").doc(PY ? "paraguay" : "bolivia").get().then(function (d) { aplicarMaestro(d.exists ? d.data().lugares : []); }, function () {});
+    }
     function cargarConfig() {
+        return cargarConfigBase().then(cargarMaestro);
+    }
+    function cargarConfigBase() {
         return col("sup_config").doc("general").get().then(function (d) {
             M.config = d.exists ? d.data() : null;
             if (M.config || PY) return;
@@ -359,7 +381,7 @@
         function editarSuc(fila, s, idx) {
             var n = el("input", { type: "text", maxlength: "60", value: s.nombre, "aria-label": "Nombre" });
             var dir = el("input", { type: "text", maxlength: "120", value: s.direccion || "", placeholder: "Dirección", "aria-label": "Dirección" });
-            var ub = el("input", { type: "text", maxlength: "300", value: s.lat != null && s.lon != null ? s.lat + ", " + s.lon : (s.mapa || ""), placeholder: "Link de Google Maps o «-17.78, -63.18»", "aria-label": "Ubicación" });
+            var ub = el("input", { type: "text", maxlength: "300", value: s.lat != null && s.lon != null ? s.lat + ", " + s.lon : (s.mapa || ""), placeholder: s.maestro ? "Se configura en el Mapa del grupo (Vista general)" : "Link de Google Maps o «-17.78, -63.18»", "aria-label": "Ubicación", disabled: s.maestro ? "disabled" : null });
             var form = el("div", { class: "rt-form rt-edit" }, [el("label", { class: "op-campo" }, ["Nombre", n]), el("label", { class: "op-campo" }, ["Dirección", dir]), el("label", { class: "op-campo", style: "grid-column:1/-1" }, ["Ubicación (link de Google Maps o coordenadas; vacío = sin ubicación)", ub])]);
             var acc = el("div", { class: "op-acc", style: "grid-column:1/-1" }, [
                 el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar", onclick: function () {
@@ -367,7 +389,7 @@
                     var u = ub.value.trim(), c = ubicacion(u);
                     if (u && !c && !esLink(u)) { msg("No entiendo esa ubicación: pegá el link de Google Maps o las coordenadas «-17.78, -63.18».", "warn"); return; }
                     if (nom !== s.nombre && !/^manual-/.test(s.key) && !s.nombre_erp) s.nombre_erp = s.nombre;
-                    s.nombre = nom; s.direccion = dir.value.trim(); s.lat = c ? c[0] : null; s.lon = c ? c[1] : null; s.mapa = esLink(u) ? u : "";
+                    s.nombre = nom; s.direccion = dir.value.trim(); if (!s.maestro) { s.lat = c ? c[0] : null; s.lon = c ? c[1] : null; s.mapa = esLink(u) ? u : ""; }
                     guardarCfg().then(function () { pintar(); if (u && !c) msg(AYUDA_UB, "warn"); });
                 } }),
                 el("button", { type: "button", class: "op-btn", text: "Cancelar", onclick: pintar }),

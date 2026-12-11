@@ -73,7 +73,13 @@
         M.yo = CMFB.usuarioKey(); M.nombre = (window.CM_USUARIO && CM_USUARIO.nombre) || CMFB.nombre() || "";
         M.esDir = CMFB.tieneRolPais("direccion");
         M.rol = V.rolDe(function (r) { return CMFB.tieneRolPais(r); });
-        var carga = M.esDir ? col("sup_config").doc("general").get().then(function (d) { M.sucs = ((d.exists && d.data().sucursales) || []).filter(function (s) { return s.activa !== false; }); }, function () {}) : Promise.resolve();
+        /* Las ubicaciones salen del Mapa del grupo (ub_sedes), que configura Dirección; si todavía no está publicado, de la config de la ruta. */
+        var carga = firebase.firestore().collection("ub_sedes").doc(PY ? "paraguay" : "bolivia").get().then(function (d) {
+            M.sucs = d.exists ? (d.data().lugares || []).map(function (x) { return { nombre: x.nombre, lat: x.lat, lon: x.lon, key: x.ref || x.nombre }; }) : [];
+        }, function () {}).then(function () {
+            if (M.sucs.length || !M.esDir) return;
+            return col("sup_config").doc("general").get().then(function (d) { M.sucs = ((d.exists && d.data().sucursales) || []).filter(function (s) { return s.activa !== false; }); }, function () {});
+        });
         return carga.then(function () { RUTA_VIVO.retomar(ctx()); M.vista = M.esDir && !RUTA_VIVO.activa() ? "mapa" : "jornada"; pintar(); });
     });
 })();

@@ -29,6 +29,14 @@ service cloud.firestore {
           && (!('ref' in request.resource.data) || (request.resource.data.ref is string && request.resource.data.ref.size() <= 80))
           && (!('oculto' in request.resource.data) || request.resource.data.oculto is bool)));
     }
+    /* Copia del Mapa del grupo para los demás módulos (ruta, ubicación del equipo, jornada): la escribe Dirección General
+       desde holding.html cada vez que abre el mapa; cualquier sesión del centro de mando la lee. Bolivia y Paraguay. */
+    match /ub_sedes/{d} {
+      allow read: if sesion();
+      allow create, update: if dueno() && (d == 'bolivia' || d == 'paraguay') && soloCampos(['lugares', 'actualizado'])
+        && request.resource.data.lugares is list && request.resource.data.lugares.size() <= 60 && texto('actualizado', 40);
+      allow delete: if dueno();
+    }
     match /hold_cfg/{d} {
       allow read: if dueno();
       allow write: if dueno() && d == 'general' && soloCampos(['cambio', 'modo', 'actualizado', 'por'])
