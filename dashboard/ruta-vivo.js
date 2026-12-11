@@ -18,8 +18,8 @@
     function leerLocal(ctx) { try { return JSON.parse(localStorage.getItem(clave(ctx)) || "null"); } catch (e) { return null; } }
 
     function enviar(ctx, pos, activo) {
-        var d = V.armarDoc({ key: ctx.M.yo, nombre: ctx.M.nombre, pos: pos, ahoraMs: Date.now(), activo: activo, inicio: J.inicio, acepto: J.acepto, sucursales: ctx.sucursales() });
-        return ctx.col("sup_vivo").doc(ctx.M.yo).set(d).then(function () {
+        var d = V.armarDoc({ key: ctx.M.yo, nombre: ctx.M.nombre, rol: ctx.rol ? ctx.rol() : null, pos: pos, ahoraMs: Date.now(), activo: activo, inicio: J.inicio, acepto: J.acepto, sucursales: ctx.sucursales ? ctx.sucursales() : [] });
+        return ctx.col("ub_vivo").doc(ctx.M.yo).set(d).then(function () {
             J.ult = { lat: pos.lat, lon: pos.lon, t: Date.now() }; J.enviadas++; J.error = "";
         }, function (e) { J.error = ctx.errTxt(e); });
     }
@@ -56,12 +56,12 @@
         if (J.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(J.watch);
         J.watch = null; var pos = J.ultPos; J.activa = false; guardarLocal(ctx);
         try { if (J.lock && J.lock.release) J.lock.release(); } catch (e) {} J.lock = null;
-        var fin = pos ? enviar(ctx, pos, false) : ctx.col("sup_vivo").doc(ctx.M.yo).set({ key_supervisor: ctx.M.yo, supervisor: String(ctx.M.nombre || "").slice(0, 80), lat: 0.00001, lon: 0.00001, prec: null, fecha: new Date().toISOString(), activo: false, inicio: J.inicio, acepto: J.acepto }).catch(function () {});
+        var fin = pos ? enviar(ctx, pos, false) : ctx.col("ub_vivo").doc(ctx.M.yo).set({ key_usuario: ctx.M.yo, nombre: String(ctx.M.nombre || "").slice(0, 80), rol: ctx.rol ? ctx.rol().id : "equipo", rol_nombre: ctx.rol ? ctx.rol().nombre : "Equipo", lat: 0.00001, lon: 0.00001, prec: null, fecha: new Date().toISOString(), activo: false, inicio: J.inicio, acepto: J.acepto }).catch(function () {});
         Promise.resolve(fin).then(function () { ctx.msg(auto ? "La jornada se cerró sola (pasaron más de " + V.HORAS_MAX + " horas)." : "Jornada terminada. Ya no se manda tu ubicación.", "ok"); ctx.pintar(); });
     }
     /* Si el supervisor ya había empezado su jornada hoy y recarga la página, sigue sola. */
     function retomar(ctx) {
-        if (!ctx.M.esSup || J.activa || !navigator.geolocation) return;
+        if (!ctx.M.yo || J.activa || !navigator.geolocation) return;
         var g = leerLocal(ctx); if (!g || V.jornadaVencida(g.inicio, Date.now())) { try { localStorage.removeItem(clave(ctx)); } catch (e) {} return; }
         J.activa = true; J.inicio = g.inicio; J.acepto = g.acepto || g.inicio; J.ctx = ctx; seguir(ctx);
     }
@@ -101,13 +101,15 @@
     function pararVivo() { if (vivoUnsub) { try { vivoUnsub(); } catch (e) {} vivoUnsub = null; } mapaVivo = null; mapaVisitas = null; }
     function vistaDonde(ctx) {
         pararVivo();
-        var el = ctx.el, w = el("div", {});
-        var c = el("section", { class: "op-card" }, [el("h2", { text: "Dónde están ahora" }),
-            el("p", { class: "op-muted", text: "Se actualiza sola. Verde: manda ubicación ahora. Amarillo: hace unos minutos. Rojo: sin señal. Gris: no empezó o ya terminó su jornada. Solo se ve a quien empezó su jornada." })]);
+        var el = ctx.el, w = el("div", {}), filtro = "";
+        var c = el("section", { class: "op-card" }, [el("h2", { text: ctx.soloRol ? "Dónde están ahora" : "Dónde está el equipo ahora" }),
+            el("p", { class: "op-muted", text: "Se actualiza sola. Verde: manda ubicación ahora. Amarillo: hace unos minutos. Rojo: sin señal. Gris: ya terminó su jornada. Solo se ve a quien empezó su jornada." })]);
+        var sel = null;
+        if (!ctx.soloRol) { sel = el("select", { class: "op-select", "aria-label": "Filtrar por cargo" }, [el("option", { value: "", text: "Todos los cargos" })]); sel.addEventListener("change", function () { filtro = sel.value; if (docsUlt) dibujar(docsUlt); }); c.appendChild(sel); }
         var div = el("div", { class: "rt-mapa", role: "img", "aria-label": "Mapa con la última ubicación de cada supervisor" });
-        var tb = el("tbody"), tabla = el("div", { class: "op-scroll" }, [el("table", { class: "rt-tabla" }, [el("thead", {}, [el("tr", {}, ["Supervisor", "Estado", "Cerca de", "Hora", ""].map(function (x) { return el("th", { text: x }); }))]), tb])]);
+        var tb = el("tbody"), tabla = el("div", { class: "op-scroll" }, [el("table", { class: "rt-tabla" }, [el("thead", {}, [el("tr", {}, [ctx.soloRol ? "Supervisor" : "Persona", "Estado", "Cerca de", "Hora", ""].map(function (x) { return el("th", { text: x }); }))]), tb])]);
         c.appendChild(div); c.appendChild(tabla); w.appendChild(c);
-        var capa = null, sucs = ctx.sucursales().filter(function (s) { return s.lat != null && s.lon != null; }), primera = true;
+        var capa = null, sucs = (ctx.sucursales ? ctx.sucursales() : []).filter(function (s) { return s.lat != null && s.lon != null; }), primera = true;
         if (window.L && window.L.map) {
             setTimeout(function () {
                 try {
@@ -123,23 +125,28 @@
         var docsUlt = null;
         function dibujar(docs) {
             docsUlt = docs; var ahora = Date.now(); tb.textContent = "";
-            var lista = docs.slice().sort(function (a, b) { return String(a.supervisor).localeCompare(String(b.supervisor)); });
+            if (sel) { var roles = {}; docs.forEach(function (d) { roles[d.rol || "equipo"] = d.rol_nombre || "Equipo"; });
+                var tiene = Array.prototype.map.call(sel.options, function (o) { return o.value; });
+                Object.keys(roles).forEach(function (k) { if (tiene.indexOf(k) < 0) sel.appendChild(el("option", { value: k, text: roles[k] })); }); }
+            var lista = docs.filter(function (d) { return !filtro || d.rol === filtro; }).sort(function (a, b) { return String(a.nombre).localeCompare(String(b.nombre)); });
             if (capa) capa.clearLayers(); var pts = [];
-            if (!lista.length) tb.appendChild(el("tr", {}, [el("td", { colspan: "5", class: "op-muted", text: "Todavía ningún supervisor empezó su jornada." })]));
+            if (!lista.length) tb.appendChild(el("tr", {}, [el("td", { colspan: "5", class: "op-muted", text: (filtro ? "Nadie de ese cargo empezó su jornada." : "Todavía nadie empezó su jornada.") })]));
             lista.forEach(function (d) {
                 var e = V.estado(d, ahora, hora(d.fecha)), ll = [Number(d.lat), Number(d.lon)];
+                if (!d.sucursal_cercana && sucs.length) { var cc = V.cercana({ lat: d.lat, lon: d.lon }, sucs); if (cc) { d.sucursal_cercana = cc.nombre; d.dist_m = cc.dist_m; } }
                 var cerca = d.sucursal_cercana ? (d.dist_m <= V.EN_SUCURSAL_M ? "En " + d.sucursal_cercana : "A " + (d.dist_m >= 1000 ? (Math.round(d.dist_m / 100) / 10) + " km" : d.dist_m + " m") + " de " + d.sucursal_cercana) : "—";
                 var conPos = V.posValida({ lat: d.lat, lon: d.lon }) && Math.abs(Number(d.lat)) > 0.001;
-                tb.appendChild(el("tr", {}, [el("td", {}, [el("b", { text: d.supervisor || "—" })]), el("td", {}, [el("span", { style: "color:" + e.color, text: "● " }), e.texto]), el("td", { text: cerca }), el("td", { text: hora(d.fecha) }),
+                tb.appendChild(el("tr", {}, [el("td", {}, [el("b", { text: d.nombre || "—" }), ctx.soloRol ? null : el("small", { class: "op-muted", text: " · " + (d.rol_nombre || "Equipo") })]), el("td", {}, [el("span", { style: "color:" + e.color, text: "● " }), e.texto]), el("td", { text: cerca }), el("td", { text: hora(d.fecha) }),
                     el("td", {}, [conPos ? el("a", { href: "https://www.google.com/maps?q=" + ll[0] + "," + ll[1], target: "_blank", rel: "noopener", text: "Ver en Maps" }) : null])]));
-                if (capa && conPos) { capa.addLayer(window.L.marker(ll, { icon: pinColor(e.color, String(d.supervisor || "?").trim().charAt(0).toUpperCase()) }).bindPopup("<b>" + esc(d.supervisor) + "</b><br>" + esc(e.texto) + "<br>" + esc(cerca) + "<br>" + esc(hora(d.fecha)))); pts.push(ll); }
+                if (capa && conPos) { capa.addLayer(window.L.marker(ll, { icon: pinColor(e.color, String(d.nombre || "?").trim().charAt(0).toUpperCase()) }).bindPopup("<b>" + esc(d.nombre) + "</b>" + (ctx.soloRol ? "" : "<br>" + esc(d.rol_nombre || "")) + "<br>" + esc(e.texto) + "<br>" + esc(cerca) + "<br>" + esc(hora(d.fecha)))); pts.push(ll); }
             });
             if (primera && pts.length && mapaVivo) { primera = false; try { mapaVivo.fitBounds(window.L.latLngBounds(pts).pad(0.3), { maxZoom: 16 }); } catch (e) {} }
         }
-        vivoUnsub = ctx.col("sup_vivo").onSnapshot(function (s) { dibujar(s.docs.map(function (d) { return d.data(); })); }, function (e) { ctx.msg(ctx.errTxt(e), "bad"); });
+        var qv = ctx.soloRol ? ctx.col("ub_vivo").where("rol", "==", ctx.soloRol) : ctx.col("ub_vivo");
+        vivoUnsub = qv.onSnapshot(function (s) { dibujar(s.docs.map(function (d) { return d.data(); })); }, function (e) { ctx.msg(ctx.errTxt(e), "bad"); });
         /* Refresca los textos «hace N min» sin esperar un cambio. */
         var rel = setInterval(function () { if (!vivoUnsub) { clearInterval(rel); return; } if (docsUlt) dibujar(docsUlt); }, 60000);
-        w.appendChild(visitasMapa(ctx));
+        if (ctx.conVisitas) w.appendChild(visitasMapa(ctx));
         return w;
     }
 

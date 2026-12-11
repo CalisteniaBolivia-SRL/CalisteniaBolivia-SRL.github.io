@@ -517,9 +517,13 @@
             b.addEventListener("click", function () { M.vista = x[0]; pintar(); }); t.appendChild(b);
         });
     }
+    function ctxVivo() {
+        return { el: el, col: col, msg: msg, errTxt: errTxt, PY: PY, M: M, pintar: pintar, sucursales: activasSuc, hora: hora, fechaCorta: fechaCorta, soloRol: "supervision", conVisitas: true,
+            rol: function () { return { id: "supervision", nombre: "Supervisor" }; } };
+    }
     function vivoVista(que) {
         if (!window.RUTA_VIVO || !window.RUTA_VIVO_LOGICA) return el("p", { class: "op-vacio", text: "No se pudo cargar la ubicación. Recargá la página." });
-        return RUTA_VIVO[que]({ el: el, col: col, msg: msg, errTxt: errTxt, PY: PY, M: M, pintar: pintar, sucursales: activasSuc, hora: hora, fechaCorta: fechaCorta });
+        return RUTA_VIVO[que](ctxVivo());
     }
     function pintar() {
         tabs();
@@ -546,6 +550,6 @@
         M.esDir = r("direccion"); M.esSup = r("supervision") && !M.esDir; M.esAdm = r("administracion") && !M.esDir && !M.esSup;   // Dirección ve todo, pero no recibe visitas
         M.vista = M.esSup ? "mi" : "semana";
         msg("Cargando…");
-        return Promise.all([cargarConfig(), cargarSupervisores(), cargarNumeros(), cargarPropuestas()]).then(cargarSemana).then(asegurarRuta).then(function () { msg(""); if (window.RUTA_VIVO) RUTA_VIVO.retomar({ el: el, col: col, msg: msg, errTxt: errTxt, PY: PY, M: M, pintar: pintar, sucursales: activasSuc, hora: hora, fechaCorta: fechaCorta }); pintar(); }, function (e) { msg(errTxt(e), "bad"); pintar(); });
+        return Promise.all([cargarConfig(), cargarSupervisores(), cargarNumeros(), cargarPropuestas()]).then(cargarSemana).then(asegurarRuta).then(function () { msg(""); if (window.RUTA_VIVO) RUTA_VIVO.retomar(ctxVivo()); pintar(); }, function (e) { msg(errTxt(e), "bad"); pintar(); });
     });
 })();
