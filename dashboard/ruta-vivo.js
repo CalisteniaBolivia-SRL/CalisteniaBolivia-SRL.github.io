@@ -85,7 +85,7 @@
         function traerTel(docs) {
             docs.forEach(function (d) {
                 var k = d.key_usuario; if (!k || pedidos[k] || !window.firebase) return; pedidos[k] = 1;
-                try { firebase.firestore().collection("cm_usuario").doc(k).get().then(function (x) { if (x.exists && x.data().telefono) { tels[k] = x.data().telefono; if (docsUlt) dibujar(docsUlt); } }, function () {}); } catch (e) {}
+                try { firebase.firestore().collection("cm_telefonos").doc(k).get().then(function (x) { if (x.exists && x.data().telefono) { tels[k] = x.data().telefono; if (docsUlt) dibujar(docsUlt); } }, function () {}); } catch (e) {}
             });
         }
         function dibujar(docs) {

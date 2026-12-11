@@ -72,8 +72,11 @@ function loginERP(usuario, passwordMd5) {
                 pedir({ service: "roles_permisos", component: "usuarioRol", type: "getAllByUsuarios", keys: [key] }, 6000)
             ]);
             const ex = (m) => (m && m.estado === "exito" ? m.data : null);
+            /* Solo si quien ingresa es Dirección: la lista de usuarios del ERP, para guardar sus teléfonos (botón de WhatsApp del mapa del equipo). Si no responde, el ingreso sigue igual. */
+            let usuarios = null;
+            if (permisosERP(bo.data || {}).indexOf("direccion") >= 0) usuarios = ex(await pedir({ service: "usuario", component: "usuario", type: "getAll", key_empresa: KEY_EMPRESA }, 8000));
             fin();
-            resolver({ login, paginas: bo.data || {}, paginasPY: ex(py) || {}, roles: rolesDelERP(key, ex(rolesBO), ex(rolesPY), ex(mios)) });
+            resolver({ login, paginas: bo.data || {}, paginasPY: ex(py) || {}, usuarios, roles: rolesDelERP(key, ex(rolesBO), ex(rolesPY), ex(mios)) });
         };
         try { ws = new WebSocket(ERP_WS_URL); } catch (e) { return fallar("conexion"); }
         ws.on("error", () => fallar("conexion"));
@@ -194,8 +197,16 @@ async function ingresar(usuario, passwordMd5) {
     await admin.auth().getUser(uid).catch((e) => e.code === "auth/user-not-found" ? admin.auth().createUser({ uid }) : null).catch((e) => console.warn("erpLogin crear usuario", e.code || e.message));
     /* Lo que trae el ERP queda guardado (sin contraseña) para poder renovar la sesión cuando Dirección cambia un rol. */
     const ficha = { nombre, usuario: usuario.slice(0, 80), erp_bo: permisosERP(r.paginas), erp_py: permisosERP(r.paginasPY || {}), base_bo: baseERP(r.paginas), base_py: baseERP(r.paginasPY || {}), visto: new Date().toISOString() };
-    const tel = String(r.login.Telefono || r.login.telefono || r.login.Celular || r.login.celular || "").replace(/[^\d+]/g, "").slice(0, 20);
-    if (tel) ficha.telefono = tel;
+    /* Teléfonos de las personas (cm_telefonos/<key>): del que ingresa y, si es Dirección, de todos los usuarios del ERP. Solo Dirección los lee. */
+    const telDe = (x) => String((x && (x.Telefono || x.telefono || x.Celular || x.celular)) || "").replace(/[^\d+]/g, "").slice(0, 20);
+    const tels = {};
+    const propio = telDe(r.login); if (propio) tels[uid] = propio;
+    if (r.usuarios) {
+        const ver = (x, prof) => { if (!x || typeof x !== "object" || prof > 3) return; if (Array.isArray(x)) return x.forEach((y) => ver(y, prof + 1)); if (typeof x.key === "string" && telDe(x)) tels[x.key] = telDe(x); else Object.keys(x).forEach((k) => ver(x[k], prof + 1)); };
+        ver(r.usuarios, 0);
+    }
+    const llaves = Object.keys(tels).slice(0, 400);
+    if (llaves.length) { const b = db.batch(); llaves.forEach((k) => b.set(db.collection("cm_telefonos").doc(k), { telefono: tels[k], actualizado: new Date().toISOString() }, { merge: true })); await b.commit().catch((e) => console.warn("erpLogin teléfonos", e.message)); }
     const ro = r.roles;
     if (ro.leidos) { ficha.roles_bo = ro.mios_bo; ficha.roles_py = ro.mios_py; }
     await db.collection("cm_usuario").doc(uid).set(ficha, { merge: true });
