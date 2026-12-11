@@ -6,7 +6,7 @@
    ===================================================================================================== */
 (function () {
     "use strict";
-    var PY = window.CM_PAIS === "paraguay";
+    var PY = window.CM_PAIS === "paraguay", HY = window.CM_PAIS === "hybrid";
     var SERVIDOR = "https://34-69-126-63.sslip.io";
     var $ = function (id) { return document.getElementById(id); };
     function el(tag, attrs, hijos) {
@@ -22,7 +22,7 @@
     }
     function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); }
     function errTxt(e) { return e && e.code === "permission-denied" ? "Tu usuario no tiene permiso para esto." : (e && e.message) || String(e); }
-    var M = { pais: PY ? "paraguay" : "bolivia", equipos: [], sucs: [], yo: "", nombre: "" };
+    var M = { pais: PY ? "paraguay" : HY ? "hybrid" : "bolivia", equipos: [], sucs: [], yo: "", nombre: "" };
     function db() { return firebase.firestore(); }
     function guardar() {
         return db().collection("pc_lista").doc(M.pais).set({ equipos: M.equipos, actualizado: new Date().toISOString() }).then(function () { msg("Guardado.", "ok"); }, function (e) { msg(errTxt(e), "bad"); });
@@ -83,16 +83,16 @@
         v.appendChild(lista);
         /* Agregar */
         var nom = el("input", { type: "text", maxlength: "60", placeholder: "Nombre (ej. Recepción)", class: "op-input" });
-        var suc = el("select", { class: "op-select" }, [el("option", { value: "", text: "— Sucursal —" })].concat(M.sucs.map(function (s) { return el("option", { value: s, text: s }); })));
+        var suc = M.sucs.length ? el("select", { class: "op-select" }, [el("option", { value: "", text: "— Sucursal —" })].concat(M.sucs.map(function (s) { return el("option", { value: s, text: s }); }))) : el("input", { type: "text", maxlength: "60", placeholder: "Sucursal o sede", class: "op-input" });
         var lnk = el("input", { type: "text", placeholder: "Dirección del navegador del equipo en el panel", class: "op-input" });
         var nota = el("input", { type: "text", maxlength: "80", placeholder: "Nota (opcional)", class: "op-input" });
         v.appendChild(el("section", { class: "op-card" }, [
             el("h2", { text: "Agregar computadora" }),
             el("div", { class: "op-fila" }, [nom, suc]), el("div", { class: "op-fila" }, [lnk, nota]),
             el("button", { type: "button", class: "op-btn", text: "Agregar", onclick: function () {
-                if (!nom.value.trim() || !suc.value) { msg("Poné el nombre y elegí la sucursal.", "bad"); return; }
+                if (!nom.value.trim() || !suc.value.trim()) { msg("Poné el nombre y elegí la sucursal.", "bad"); return; }
                 if (M.equipos.length >= 80) { msg("Ya hay 80 computadoras: es el máximo.", "bad"); return; }
-                M.equipos.push({ nombre: nom.value.trim().slice(0, 60), sucursal: suc.value, nodeid: idDeLink(lnk.value), nota: nota.value.trim().slice(0, 80) });
+                M.equipos.push({ nombre: nom.value.trim().slice(0, 60), sucursal: suc.value.trim(), nodeid: idDeLink(lnk.value), nota: nota.value.trim().slice(0, 80) });
                 guardar().then(pintar);
             } })
         ]));
@@ -109,6 +109,7 @@
         }, function (e) { reg.appendChild(el("p", { class: "op-msg is-bad", text: errTxt(e) })); });
     }
     if (PY) $("pc-eyebrow").textContent = "Calistenia Company · Paraguay · Solo Dirección";
+    if (HY) $("pc-eyebrow").textContent = "Hybrid · Solo Dirección";
     var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
     CMFB.listo.then(function () {
         if (!CMFB.sesionVigente()) { msg("Salí del centro de mando y volvé a entrar con tu usuario del ERP.", "bad"); return; }
@@ -116,7 +117,7 @@
         M.yo = CMFB.usuarioKey(); M.nombre = (window.CM_USUARIO && CM_USUARIO.nombre) || CMFB.nombre() || "";
         return Promise.all([
             db().collection("pc_lista").doc(M.pais).get().then(function (d) { M.equipos = d.exists ? (d.data().equipos || []) : []; }, function (e) { msg(errTxt(e), "bad"); }),
-            db().collection("ub_sedes").doc(M.pais).get().then(function (d) { M.sucs = d.exists ? (d.data().lugares || []).map(function (x) { return x.nombre; }) : []; }, function () {})
+            (HY ? Promise.resolve({ exists: false }) : db().collection("ub_sedes").doc(M.pais).get()).then(function (d) { M.sucs = d.exists ? (d.data().lugares || []).map(function (x) { return x.nombre; }) : []; }, function () {})
         ]).then(pintar);
     });
 })();
