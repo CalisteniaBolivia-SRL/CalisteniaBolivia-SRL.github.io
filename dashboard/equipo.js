@@ -8,7 +8,7 @@
    ===================================================================================================== */
 (function () {
     "use strict";
-    var PY = window.CM_PAIS === "paraguay", P = PY ? "py_" : "";
+    var P = window.CM_PREF || "";
     var $ = function (id) { return document.getElementById(id); };
     function el(tag, attrs, hijos) {
         var e = document.createElement(tag);
@@ -127,7 +127,7 @@
             el("span", { class: "op-muted", text: (mia ? "De " + t.de_nombre : "Para " + t.para_nombre) + (t.vence ? " · para el " + t.vence.split("-").reverse().join("/") : "") + (hecha ? " · hecha " + cuando(t.hecho) : "") }),
             t.detalle ? el("p", { text: t.detalle }) : null,
             el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Hacer con Claude", onclick: function () {
-                aClaude("Ayudame a hacer esta tarea de " + (PY ? "Calistenia Paraguay" : "Calistenia Bolivia") + ".\n\nTarea: " + t.titulo + (t.detalle ? "\nDetalle: " + t.detalle : "") + (t.vence ? "\nFecha límite: " + t.vence : "") + "\n\nSi te falta un dato, preguntame antes de empezar.");
+                aClaude("Ayudame a hacer esta tarea de " + (P === "py_" ? "Calistenia Paraguay" : P === "hy_" ? "Hybrid" : "Calistenia Bolivia") + ".\n\nTarea: " + t.titulo + (t.detalle ? "\nDetalle: " + t.detalle : "") + (t.vence ? "\nFecha límite: " + t.vence : "") + "\n\nSi te falta un dato, preguntame antes de empezar.");
             } })])
         ]);
     }

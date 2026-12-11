@@ -578,6 +578,30 @@ service cloud.firestore {
       allow update: if eqPY() && yo() in resource.data.miembros && cambiaSolo(['estado', 'hecho']) && request.resource.data.estado in ['pendiente', 'hecha'];
     }
 
+    // Hybrid (sin ERP): el equipo son las personas de Dirección.
+    function eqHY() { return sesion() && permiso('direccion'); }
+    match /hy_eq_persona/{uid} {
+      allow read: if eqHY();
+      allow create, update: if eqHY() && uid == yo() && soloCampos(['nombre', 'visto']) && request.resource.data.nombre == request.auth.token.nombre;
+    }
+    match /hy_eq_chat/{chat} {
+      allow read: if eqHY() && (chat == 'general' || yo() in resource.data.miembros);
+      allow create: if eqHY() && eqChatOk(chat) && (chat == 'general' || yo() in request.resource.data.miembros);
+      // Los miembros y el tipo no cambian después de creado: nadie se agrega solo a un chat ajeno.
+      allow update: if eqHY() && eqChatOk(chat) && (chat == 'general' || yo() in resource.data.miembros)
+        && request.resource.data.miembros == resource.data.miembros && request.resource.data.tipo == resource.data.tipo;
+      match /msg/{m} {
+        allow read: if eqHY() && (chat == 'general' || yo() in get(/databases/$(database)/documents/hy_eq_chat/$(chat)).data.miembros);
+        allow create: if eqHY() && (chat == 'general' || yo() in get(/databases/$(database)/documents/hy_eq_chat/$(chat)).data.miembros)
+          && eqMsgOk();
+      }
+    }
+    match /hy_eq_tarea/{id} {
+      allow read: if eqHY() && yo() in resource.data.miembros;
+      allow create: if eqHY() && eqTareaOk();
+      allow update: if eqHY() && yo() in resource.data.miembros && cambiaSolo(['estado', 'hecho']) && request.resource.data.estado in ['pendiente', 'hecha'];
+    }
+
     // ---------- Roles del ERP (roles.html) ----------
     // La lista de roles de cada ERP y la ficha de cada usuario (permisos del ERP y sus roles) las escribe solo el
     // puente de ingreso. Dirección las lee y elige qué módulos ve cada rol (cm_rol_cfg, una por rol).
