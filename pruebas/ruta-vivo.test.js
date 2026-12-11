@@ -26,8 +26,8 @@ test("jornadaVencida: se cierra sola a las 14 horas", () => {
     assert.equal(V.jornadaVencida("", 1), true);
 });
 test("armarDoc: solo los campos permitidos, redondeado y con la sucursal cercana", () => {
-    const d = V.armarDoc({ key: "u1", nombre: "Ana", pos: { lat: -17.760123456, lon: -63.195123456, prec: 12.7 }, ahoraMs: 0, activo: true, inicio: "i", acepto: "i", sucursales: sucs });
-    assert.deepEqual(Object.keys(d).sort(), ["acepto", "activo", "dist_m", "fecha", "inicio", "key_supervisor", "lat", "lon", "prec", "sucursal_cercana", "supervisor"].sort());
+    const d = V.armarDoc({ key: "u1", nombre: "Ana", rol: { id: "supervision", nombre: "Supervisor" }, pos: { lat: -17.760123456, lon: -63.195123456, prec: 12.7 }, ahoraMs: 0, activo: true, inicio: "i", acepto: "i", sucursales: sucs });
+    assert.deepEqual(Object.keys(d).sort(), ["acepto", "activo", "dist_m", "fecha", "inicio", "key_usuario", "lat", "lon", "nombre", "prec", "rol", "rol_nombre", "sucursal_cercana"].sort());
     assert.equal(d.lat, -17.76012); assert.equal(d.prec, 13); assert.equal(d.sucursal_cercana, "Equipetrol");
 });
 test("estado: en vivo, hace un rato, sin señal, terminada, nunca", () => {
@@ -44,4 +44,10 @@ test("visitaTono: verde en la sucursal, rojo lejos, gris sin ubicación", () => 
     assert.equal(V.visitaTono({ dist_m: 3200 }).clave, "lejos");
     assert.match(V.visitaTono({ dist_m: 3200 }).texto, /3\.2 km/);
     assert.equal(V.visitaTono({}).clave, "sin_dato");
+});
+test("rolDe: el primero que tenga, o Equipo", () => {
+    assert.deepEqual(V.rolDe(p => p === "supervision"), { id: "supervision", nombre: "Supervisor" });
+    assert.deepEqual(V.rolDe(p => p === "atc"), { id: "atencion", nombre: "Atención al cliente" });
+    assert.deepEqual(V.rolDe(p => p === "direccion" || p === "supervision"), { id: "direccion", nombre: "Dirección" });
+    assert.deepEqual(V.rolDe(() => false), { id: "equipo", nombre: "Equipo" });
 });

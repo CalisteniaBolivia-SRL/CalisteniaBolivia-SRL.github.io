@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Ubicación del equipo · Calistenia Company</title>
+<link rel="icon" href="../images/132458707.png">
+<link rel="stylesheet" href="tablero-base.css?v=1">
+<link rel="stylesheet" href="operaciones.css?v=7">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="pais.js?v=34"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=2"></script>
+<script src="cm-firebase.js?v=16"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="ruta-vivo-logica.js?v=2"></script>
+<script src="ruta-vivo.js?v=2"></script>
+<script>
+/* Ubicación del equipo: cualquiera con sesión del ERP empieza su jornada; el mapa del equipo lo ve Dirección. */
+(function () {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+    if (!s || !(s.vence > Date.now())) { location.replace("./"); return; }
+    window.CM_USUARIO = s;
+})();
+</script>
+<style>
+  .rt-ok { color: var(--kt-6FBF95); font-size: 13px; }
+  .rt-chk { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--kl-17181B); }
+  .rt-chk input[type=checkbox] { width: 18px; height: 18px; accent-color: #E30613; }
+  .rt-tabla td, .rt-tabla th { padding: 8px 10px; border-bottom: 1px solid var(--kl-25272B); text-align: left; vertical-align: top; font-size: 13px; }
+  .rt-tabla { border-collapse: collapse; width: 100%; }
+  .rt-mapa { height: 420px; border: 1px solid var(--kl-2B2E33); background: var(--kb-0D0E10); margin: 10px 0; }
+  .rt-mapa .leaflet-tile { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.4); }
+  .rt-pin { background: transparent; border: 0; }
+  .op-select { font: inherit; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 8px 10px; }
+</style>
+<link rel="stylesheet" href="sobrio.css?v=9">
+<link rel="stylesheet" href="tema.css?v=6">
+<script src="tema.js?v=1"></script>
+</head>
+<body>
+<div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#ubicacion">Manual</a><span class="cm-quien" id="cm-quien"></span></div>
+<main class="op" lang="es">
+  <header class="op-top">
+    <div>
+      <span class="op-eyebrow" id="ub-eyebrow">Calistenia Company · Bolivia · Todo el equipo</span>
+      <h1 class="op-titulo">Ubicación del equipo</h1>
+      <p class="op-muted">Cada persona empieza y termina su jornada; mientras dura, Dirección ve dónde está. Solo se guarda la última posición, no un historial de recorridos.</p>
+    </div>
+  </header>
+  <nav class="op-tabs" id="ub-tabs" role="tablist" aria-label="Secciones"></nav>
+  <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
+  <div id="ub-vista"></div>
+</main>
+<script src="ubicacion.js?v=1"></script>
+</body>
+</html>

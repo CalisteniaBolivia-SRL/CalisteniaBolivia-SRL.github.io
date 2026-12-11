@@ -46,10 +46,16 @@
         return !(t > 0) || ahoraMs - t > HORAS_MAX * 3600000;
     }
     function redondear(n, d) { var f = Math.pow(10, d); return Math.round(Number(n) * f) / f; }
-    /* El documento que se guarda en sup_vivo/<id> (solo estos campos; las reglas de Firestore los exigen). */
+    /* Qué es cada persona para el mapa (el primero de la lista que tenga). */
+    var ROLES = [["direccion", "Dirección"], ["supervision", "Supervisor"], ["mi_entrenamiento", "Entrenador"], ["jefe_atc", "Jefa de ATC"], ["atencion", "Atención al cliente"], ["atc", "Atención al cliente"], ["administracion", "Administración"], ["marketing", "Marketing"], ["rrhh", "RRHH"], ["contabilidad", "Contabilidad"], ["mantenimiento", "Mantenimiento"]];
+    function rolDe(tiene) {
+        for (var i = 0; i < ROLES.length; i++) if (tiene(ROLES[i][0])) return { id: ROLES[i][0] === "atc" ? "atencion" : ROLES[i][0], nombre: ROLES[i][1] };
+        return { id: "equipo", nombre: "Equipo" };
+    }
+    /* El documento que se guarda en ub_vivo/<id> (solo estos campos; las reglas de Firestore los exigen). */
     function armarDoc(o) {
         var p = o.pos || {}, c = cercana(p, o.sucursales), d = {
-            key_supervisor: String(o.key || ""), supervisor: String(o.nombre || "").slice(0, 80),
+            key_usuario: String(o.key || ""), nombre: String(o.nombre || "").slice(0, 80), rol: String((o.rol && o.rol.id) || "equipo").slice(0, 30), rol_nombre: String((o.rol && o.rol.nombre) || "Equipo").slice(0, 40),
             lat: redondear(p.lat, 5), lon: redondear(p.lon, 5), prec: p.prec != null ? Math.max(0, Math.round(Number(p.prec))) : null,
             fecha: new Date(o.ahoraMs).toISOString(), activo: o.activo !== false, inicio: String(o.inicio || ""), acepto: String(o.acepto || "")
         };
@@ -74,6 +80,6 @@
         return v.dist_m <= 500 ? { clave: "ok", color: "#6FBF95", texto: "En la sucursal (a " + v.dist_m + " m)" }
             : { clave: "lejos", color: "#E5736B", texto: "Lejos: a " + (Math.round(v.dist_m / 100) / 10) + " km de la sucursal" };
     }
-    var API = { CADA_MS: CADA_MS, HORAS_MAX: HORAS_MAX, EN_SUCURSAL_M: EN_SUCURSAL_M, km: km, posValida: posValida, cercana: cercana, debeEnviar: debeEnviar, jornadaVencida: jornadaVencida, armarDoc: armarDoc, estado: estado, visitaTono: visitaTono, duracion: duracion };
+    var API = { CADA_MS: CADA_MS, HORAS_MAX: HORAS_MAX, EN_SUCURSAL_M: EN_SUCURSAL_M, km: km, posValida: posValida, cercana: cercana, debeEnviar: debeEnviar, jornadaVencida: jornadaVencida, armarDoc: armarDoc, ROLES: ROLES, rolDe: rolDe, estado: estado, visitaTono: visitaTono, duracion: duracion };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.RUTA_VIVO_LOGICA = API;
 })(typeof window !== "undefined" ? window : globalThis);
