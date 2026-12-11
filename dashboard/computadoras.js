@@ -41,97 +41,48 @@
         db().collection("pc_registro").add({ pais: M.pais, equipo: String(e.nombre || "").slice(0, 80), sucursal: String(e.sucursal || "").slice(0, 80), uid: M.yo, quien: String(M.nombre || "").slice(0, 80), fecha: new Date().toISOString() })
             .then(function () { if (w) w.location = enlace(e); else location.href = enlace(e); }, function (er) { if (w) w.close(); msg("No se pudo dejar el registro: " + errTxt(er), "bad"); });
     }
-    function vistaPasos() {
-        var c = el("section", { class: "op-card" }, [el("h2", { text: "Instalar en una computadora nueva" })]);
-        var ol = el("ol", {});
-        ["Entrá al panel de control remoto con el botón de arriba (usuario y contraseña de Dirección).",
-         "La primera vez, creá un grupo de equipos (por ejemplo «Calistenia») y elegí el aviso «Mostrar una barra con aviso» o «Pedir permiso» para que en la PC se vea cuando alguien la controla.",
-         "En ese grupo tocá «Agregar agente», elegí el sistema de la computadora (Windows, Linux o Mac) y descargá el instalador.",
-         "Ejecutá el instalador en la computadora de la sucursal. A los segundos aparece en el panel como un equipo en línea.",
-         "Abrí ese equipo en el panel, copiá la dirección del navegador y pegala acá abajo en «Agregar computadora»: así queda en su sucursal con el botón «Ver y controlar»."
-        ].forEach(function (t) { ol.appendChild(el("li", { text: t })); });
-        c.appendChild(ol); return c;
+    /* Cada computadora es una tarjeta: tocás «Ver pantalla» (solo mirar) o «Manejar» (mouse y teclado). */
+    function abrirEquipo(e, modo) {
+        var ec = { nombre: e.nombre, sucursal: e.sucursal, nodeid: e.nodeid };
+        var w = window.open("", "_blank");
+        db().collection("pc_registro").add({ pais: M.pais, equipo: String(e.nombre || "").slice(0, 60) + (modo === "ver" ? " (solo ver)" : " (manejar)"), sucursal: String(e.sucursal || "").slice(0, 80), uid: M.yo, quien: String(M.nombre || "").slice(0, 80), fecha: new Date().toISOString() })
+            .then(function () { var u = enlace(ec) + (modo === "ver" ? "&viewonly=1" : ""); if (w) w.location = u; else location.href = u; }, function (er) { if (w) w.close(); msg("No se pudo dejar el registro: " + errTxt(er), "bad"); });
     }
     function pintar() {
         var v = $("pc-vista"); v.textContent = "";
-        v.appendChild(el("section", { class: "op-card" }, [
-            el("h2", { text: "Panel de control remoto" }),
-            el("p", { class: "op-muted", text: "Entrás con tu usuario del panel (no es el del ERP) y activás la verificación en dos pasos." }),
-            el("div", { class: "op-fila" }, [el("a", { class: "op-btn", href: SERVIDOR + "/?viewmode=1", target: "_blank", rel: "noopener", text: "Ver quién está registrado" }), el("a", { class: "op-btn op-btn-sec", href: SERVIDOR + "/", target: "_blank", rel: "noopener", text: "Abrir el panel" })])
-        ]));
-        /* Registradas en el servidor (se actualiza sola cada 5 minutos) */
-        var usados = {}; M.equipos.forEach(function (e) { if (e.nodeid) usados[e.nodeid] = 1; });
-        Object.keys(M.otros).forEach(function (k) { (M.otros[k] || []).forEach(function (e) { if (e.nodeid) usados[e.nodeid] = 1; }); });
-        var libres = M.nodos.filter(function (n) { return !usados[n.nodeid]; });
-        var reg2 = el("section", { class: "op-card" }, [el("h2", { text: "Computadoras registradas (" + M.nodos.length + ")" })]);
-        if (!M.nodos.length) reg2.appendChild(el("p", { class: "op-vacio", text: "Todavía no se registró ninguna. Cuando instales el agente en una PC, aparece acá sola en unos minutos." }));
-        else {
-            reg2.appendChild(el("p", { class: "op-muted", text: "Tocá el nombre para ver su pantalla. Lista al " + (M.nodosAct ? new Date(M.nodosAct).toLocaleString("es-BO") : "—") + "." }));
-            var tbn = el("tbody", {});
-            M.nodos.forEach(function (n) {
-                var asig = M.equipos.filter(function (e) { return e.nodeid === n.nodeid; })[0];
-                var ec = { nombre: n.nombre, sucursal: asig ? asig.sucursal : (n.grupo || ""), nodeid: n.nodeid };
-                var vis = n.visto ? new Date(n.visto) : null;
-                var celda = el("td", {});
-                if (asig) celda.appendChild(document.createTextNode(asig.sucursal));
-                else if (!usados[n.nodeid]) {
-                    var sel = M.sucs.length ? el("select", { class: "op-select" }, [el("option", { value: "", text: "— Sucursal —" })].concat(M.sucs.map(function (s) { return el("option", { value: s, text: s }); }))) : el("input", { type: "text", maxlength: "60", placeholder: "Sucursal o sede", class: "op-input" });
-                    celda.appendChild(sel);
-                    celda.appendChild(el("button", { type: "button", class: "op-btn op-btn-sec", text: "Asignar", onclick: function () {
-                        if (!sel.value.trim()) { msg("Elegí la sucursal.", "bad"); return; }
-                        if (M.equipos.length >= 80) { msg("Ya hay 80 computadoras: es el máximo.", "bad"); return; }
-                        M.equipos.push({ nombre: String(n.nombre || "").slice(0, 60), sucursal: sel.value.trim(), nodeid: n.nodeid, nota: "" });
-                        guardar().then(pintar);
-                    } }));
-                } else celda.appendChild(document.createTextNode("En otro país"));
-                tbn.appendChild(el("tr", {}, [
-                    el("td", {}, [el("a", { href: enlace(ec), target: "_blank", rel: "noopener", text: n.nombre || "(sin nombre)", title: "Ver la pantalla", onclick: function (ev) { ev.preventDefault(); controlar(ec); } })]),
-                    el("td", { text: n.grupo || "" }),
-                    el("td", { text: vis && !isNaN(vis) ? "Último contacto " + vis.toLocaleString("es-BO") : "" }),
-                    celda
-                ]));
-            });
-            reg2.appendChild(el("table", { class: "op-tabla" }, [tbn]));
-        }
-        v.appendChild(reg2);
-        /* Lista por sucursal */
-        var grupos = {}, orden = [];
-        M.equipos.forEach(function (e, i) { var s = e.sucursal || "Sin sucursal"; if (!grupos[s]) { grupos[s] = []; orden.push(s); } grupos[s].push(i); });
-        M.sucs.forEach(function (s) { if (!grupos[s]) { grupos[s] = []; orden.push(s); } });
-        var lista = el("section", { class: "op-card" }, [el("h2", { text: "Computadoras por sucursal" })]);
-        if (!M.equipos.length) lista.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay computadoras cargadas. Instalá una y agregala abajo." }));
-        orden.forEach(function (s) {
-            var idx = grupos[s]; if (!idx.length) return;
-            lista.appendChild(el("h3", { text: s + " (" + idx.length + ")" }));
-            var tb = el("tbody", {});
-            idx.forEach(function (i) {
-                var e = M.equipos[i];
-                tb.appendChild(el("tr", {}, [
-                    el("td", {}, [el("a", { href: enlace(e), target: "_blank", rel: "noopener", text: e.nombre, title: "Ver la pantalla", onclick: function (ev) { ev.preventDefault(); controlar(e); } })]),
-                    el("td", { text: e.nota || "" }),
-                    el("td", {}, [el("button", { type: "button", class: "op-btn", text: "Ver y controlar", onclick: function () { controlar(e); } })]),
-                    el("td", {}, [el("button", { type: "button", class: "op-btn op-btn-sec", text: "Quitar", onclick: function () { if (confirm("¿Quitar «" + e.nombre + "» de la lista? No la desinstala de la computadora.")) { M.equipos.splice(i, 1); guardar().then(pintar); } } })])
-                ]));
-            });
-            lista.appendChild(el("table", { class: "op-tabla" }, [tb]));
+        /* Todas las computadoras: las registradas en el servidor + las que ya estaban cargadas a mano */
+        var todas = [], vistos = {};
+        M.nodos.forEach(function (n) {
+            var asig = M.equipos.filter(function (e) { return e.nodeid === n.nodeid; })[0];
+            var enOtro = Object.keys(M.otros).some(function (k) { return (M.otros[k] || []).some(function (e) { return e.nodeid === n.nodeid; }); });
+            if (enOtro) return;
+            vistos[n.nodeid] = 1;
+            todas.push({ nombre: (asig && asig.nombre) || n.nombre || "(sin nombre)", sucursal: (asig && asig.sucursal) || n.grupo || "Sin sucursal", nodeid: n.nodeid, visto: n.visto });
         });
-        v.appendChild(lista);
-        /* Agregar */
-        var nom = el("input", { type: "text", maxlength: "60", placeholder: "Nombre (ej. Recepción)", class: "op-input" });
-        var suc = M.sucs.length ? el("select", { class: "op-select" }, [el("option", { value: "", text: "— Sucursal —" })].concat(M.sucs.map(function (s) { return el("option", { value: s, text: s }); }))) : el("input", { type: "text", maxlength: "60", placeholder: "Sucursal o sede", class: "op-input" });
-        var lnk = el("input", { type: "text", placeholder: "Dirección del navegador del equipo en el panel", class: "op-input" });
-        var nota = el("input", { type: "text", maxlength: "80", placeholder: "Nota (opcional)", class: "op-input" });
-        v.appendChild(el("section", { class: "op-card" }, [
-            el("h2", { text: "Agregar computadora" }),
-            el("div", { class: "op-fila" }, [nom, suc]), el("div", { class: "op-fila" }, [lnk, nota]),
-            el("button", { type: "button", class: "op-btn", text: "Agregar", onclick: function () {
-                if (!nom.value.trim() || !suc.value.trim()) { msg("Poné el nombre y elegí la sucursal.", "bad"); return; }
-                if (M.equipos.length >= 80) { msg("Ya hay 80 computadoras: es el máximo.", "bad"); return; }
-                M.equipos.push({ nombre: nom.value.trim().slice(0, 60), sucursal: suc.value.trim(), nodeid: idDeLink(lnk.value), nota: nota.value.trim().slice(0, 80) });
-                guardar().then(pintar);
-            } })
-        ]));
-        v.appendChild(vistaPasos());
+        M.equipos.forEach(function (e) { if (!e.nodeid || !vistos[e.nodeid]) todas.push({ nombre: e.nombre, sucursal: e.sucursal || "Sin sucursal", nodeid: e.nodeid, visto: "" }); });
+        var sec = el("section", { class: "op-card" }, [el("h2", { text: "Computadoras (" + todas.length + ")" })]);
+        if (!todas.length) sec.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay computadoras registradas. Cuando se instale el agente en una PC, aparece sola acá." }));
+        else sec.appendChild(el("p", { class: "op-muted", text: "Elegí «Ver pantalla» para mirar sin tocar, o «Manejar» para usar el mouse y el teclado. Queda registro de cada entrada." + (M.nodosAct ? " Lista al " + new Date(M.nodosAct).toLocaleString("es-BO") + "." : "") }));
+        var grupos = {}, orden = [];
+        todas.forEach(function (e) { if (!grupos[e.sucursal]) { grupos[e.sucursal] = []; orden.push(e.sucursal); } grupos[e.sucursal].push(e); });
+        orden.forEach(function (s) {
+            sec.appendChild(el("h3", { text: s + " (" + grupos[s].length + ")" }));
+            var rej = el("div", { class: "pc-rejilla", style: "display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px" });
+            grupos[s].forEach(function (e) {
+                var vis = e.visto ? new Date(e.visto) : null;
+                rej.appendChild(el("div", { class: "op-card", style: "margin:0" }, [
+                    el("strong", { text: e.nombre }),
+                    el("p", { class: "op-muted", text: vis && !isNaN(vis) ? "Último contacto " + vis.toLocaleString("es-BO") : "" }),
+                    el("div", { class: "op-fila" }, [
+                        el("button", { type: "button", class: "op-btn", text: "Ver pantalla", onclick: function () { abrirEquipo(e, "ver"); } }),
+                        el("button", { type: "button", class: "op-btn op-btn-sec", text: "Manejar", onclick: function () { abrirEquipo(e, "manejar"); } })
+                    ])
+                ]));
+            });
+            sec.appendChild(rej);
+        });
+        sec.appendChild(el("p", { class: "op-muted" }, [el("a", { href: SERVIDOR + "/", target: "_blank", rel: "noopener", text: "Abrir el panel de control remoto" })]));
+        v.appendChild(sec);
         /* Registro de uso */
         var reg = el("section", { class: "op-card" }, [el("h2", { text: "Últimos controles" })]);
         v.appendChild(reg);
