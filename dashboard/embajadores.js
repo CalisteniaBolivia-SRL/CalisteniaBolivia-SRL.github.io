@@ -195,7 +195,8 @@
     function vistaFranquicia() {
         var w = el("div", { class: "em-col" }), com = E.comisionFranquicia(M.cfg);
         w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Paquete franquiciado: vender una franquicia" }),
-            el("div", { class: "op-kpis" }, [kpi("Cuota de entrada", usd(M.cfg.cuota_franquicia), "lo que paga quien compra la franquicia"), kpi("Tu comisión", usd(com), String(M.cfg.pct_franquicia).replace(".", ",") + " % de la cuota, cuando firma y paga", "ok")]),
+            el("div", { class: "op-kpis" }, [kpi("Tu ganancia por franquicia vendida", plata(com), M.cfg.ganancia_franquicia > 0 ? "monto fijo, cuando firma y paga" : String(M.cfg.pct_franquicia).replace(".", ",") + " % de la cuota, cuando firma y paga", "ok")]),
+            M.admin ? el("p", { class: "op-muted" }, ["Dirección: el modelo completo de la franquicia está en el módulo ", el("a", { href: "franquicias.html" + (PY ? "?pais=paraguay" : ""), text: "Franquicias" }), ". Lo que ve cada embajador es solo este texto y el link al material de venta."]) : null,
             el("h3", { class: "em-h3", text: "Cómo se vende" }), el("pre", { class: "em-contrato", text: M.cfg.kit }),
             M.cfg.kit_link ? el("a", { class: "op-btn", href: M.cfg.kit_link, target: "_blank", rel: "noopener", text: "Abrir el material de venta" }) : el("p", { class: "op-muted", text: "Dirección todavía no cargó el link al material (presentación y números)." })]));
         var n = inp("text", "", { maxlength: "80" }), t = inp("tel", "", { maxlength: "20" }), ci = inp("text", "", { maxlength: "60" }), no = inp("text", "", { maxlength: "300" });
@@ -206,7 +207,7 @@
                 guardarYSeguir(col("emb_prospecto").add({ key_usuario: M.yo, nombre: M.nombre, prospecto: n.value.trim(), telefono: t.value.trim(), ciudad: ci.value.trim(), nota: no.value.trim(), fecha_on: new Date().toISOString(), estado: "nuevo" }), "Interesado registrado.");
             }, "is-fuerte")])]));
         w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Tus interesados" }), tabla(["Fecha", "Interesado", "Ciudad", "Estado", "Comisión"], M.prospectos.slice().sort(function (a, b) { return a.fecha_on < b.fecha_on ? 1 : -1; }).map(function (p) {
-            return [fch(p.fecha_on), p.prospecto, p.ciudad || "—", chip(EST_P[p.estado] || p.estado, p.estado === "firmado" ? "ok" : p.estado === "descartado" ? "bad" : "warn"), p.estado === "firmado" ? usd(p.comision != null ? p.comision : com) : "—"];
+            return [fch(p.fecha_on), p.prospecto, p.ciudad || "—", chip(EST_P[p.estado] || p.estado, p.estado === "firmado" ? "ok" : p.estado === "descartado" ? "bad" : "warn"), p.estado === "firmado" ? plata(p.comision != null ? p.comision : com) : "—"];
         }), "Todavía no registraste interesados.")]));
         return w;
     }
@@ -273,11 +274,14 @@
         var nums = {}, n = function (k, rot, paso) { nums[k] = inp("number", c[k], { min: "0", step: paso || "1" }); return campo(rot, nums[k]); };
         var plan = el("textarea", { rows: "6" }); plan.value = c.plan.map(function (p) { return p.dia + " | " + p.tipo + " | " + p.consigna; }).join("\n");
         var premios = el("textarea", { rows: "10" }); premios.value = c.premios.map(function (p) { return p.nombre + " | " + p.linea + " | " + p.precio; }).join("\n");
+        var metas = el("textarea", { rows: "5" }); metas.value = c.metas.map(function (m) { return m.nombre + " | " + m.monto; }).join("\n");
         var catalogo = el("textarea", { rows: "8" }); catalogo.value = c.catalogo.map(function (p) { return p.nombre + " | " + p.precio; }).join("\n");
         function lineas(t) { return String(t.value).split("\n").map(function (l) { return l.split("|").map(function (x) { return x.trim(); }); }).filter(function (a) { return a[0]; }); }
         w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Reglas del programa" }), el("div", { class: "op-grid" }, [
             n("tolerancia", "Semanas seguidas sin cumplir que se perdonan"), n("pct_premios", "Presupuesto de premios (% de lo vendido)", "0.5"), n("pct_productos", "Comisión por productos (%)", "0.5"),
-            n("pct_franquicia", "Comisión por franquicia (% de la cuota)", "0.5"), n("cuota_franquicia", "Cuota de entrada de la franquicia (USD)", "500")])]));
+            n("pct_franquicia", "Comisión por franquicia (% de la cuota, si no hay monto fijo)", "0.5"), n("cuota_franquicia", "Cuota de entrada de la franquicia (USD)", "500"),
+            n("ganancia_franquicia", "Ganancia fija por franquicia vendida (" + MON + "; 0 = usar el %)", "1000")])]));
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Metas por acumulado vendido" }), el("p", { class: "op-muted", text: "Una meta por renglón: premio | monto acumulado en " + MON + " (planes y productos vendidos). Al llegar, el embajador gana ese premio." }), metas]));
         w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Calendario de la semana" }), el("p", { class: "op-muted", text: "Una pieza por renglón: día (1 = lunes … 7 = domingo) | tipo (historia, reel, post, estado) | consigna." }), plan]));
         w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Premios" }), el("p", { class: "op-muted", text: "Un premio por renglón: nombre | línea (blanca, negra, viaje) | valor en " + MON + ". Los valores cargados son aproximados de tiendas del país: revisalos antes de comprar." }), premios]));
         w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Productos que pueden vender" }), el("p", { class: "op-muted", text: "Un producto por renglón: nombre | precio de venta en " + MON + ". Solo el precio al público." }), catalogo]));
@@ -287,6 +291,7 @@
             var d = { contrato: contrato.value.trim(), contrato_v: (c.contrato_v || 1) + (contrato.value.trim() !== c.contrato ? 1 : 0), kit: kit.value.trim(), kit_link: kitLink.value.trim(),
                 plan: lineas(plan).map(function (a) { return { dia: Math.round(Number(a[0])), tipo: (a[1] || "historia").toLowerCase(), consigna: a[2] || "" }; }).filter(function (p) { return p.dia >= 1 && p.dia <= 7; }),
                 premios: lineas(premios).map(function (a) { return { nombre: a[0], linea: (a[1] || "blanca").toLowerCase(), precio: Number(String(a[2] || "").replace(/\./g, "").replace(",", ".")) }; }).filter(function (p) { return p.precio > 0; }),
+                metas: lineas(metas).map(function (a) { return { nombre: a[0], monto: Number(String(a[1] || "").replace(/\./g, "").replace(",", ".")) }; }).filter(function (m) { return m.monto > 0; }),
                 catalogo: lineas(catalogo).map(function (a) { return { nombre: a[0], precio: Number(String(a[1] || "").replace(/\./g, "").replace(",", ".")) }; }).filter(function (p) { return p.precio > 0; }),
                 fecha_mod: new Date().toISOString(), por: M.nombre };
             Object.keys(nums).forEach(function (k) { var v = Number(nums[k].value); if (isFinite(v) && v >= 0) d[k] = v; });
@@ -296,17 +301,101 @@
         return w;
     }
 
+
+    /* ---------- embajador: mis ganancias, metas y «cómo ganás plata» ---------- */
+    var MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+    function mesTxt(k) { return MESES[+k.slice(5, 7) - 1] + " " + k.slice(0, 4); }
+    function vistaGanancias(abrirReferidos) {
+        var w = el("div", { class: "em-col" }), h = E.historial(M.comisiones, M.ventas, M.prospectos, M.cfg, hoy()), v = E.ventas(M.comisiones, M.ventas), mt = E.metas(M.cfg, v.monto);
+        var dif = h.esteMes - h.mesAnterior;
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Tus ganancias" }),
+            el("div", { class: "op-kpis" }, [kpi("Este mes", plata(h.esteMes), h.mesAnterior ? (dif >= 0 ? "▲ " : "▼ ") + plata(Math.abs(dif)) + " contra el mes pasado" : "Tu primer mes suma desde ya", dif >= 0 ? "ok" : ""),
+                kpi("Ganado en total", plata(h.total), h.meses.length + (h.meses.length === 1 ? " mes" : " meses") + " con ganancias"),
+                kpi("Tu mejor mes", h.mejor ? plata(h.mejor.total) : "—", h.mejor ? mesTxt(h.mejor.mes) : "Todavía no hay"), kpi("Promedio por mes", plata(h.promedio), "")])]));
+        // metas
+        var sec = el("section", { class: "op-card" }, [el("h2", { text: "Tus metas" }), el("p", { class: "op-muted", text: "Vendiste " + plata(mt.acumulado) + " en total (planes y productos). Cada meta que alcanzás es un premio." })]);
+        mt.lista.forEach(function (m) {
+            sec.appendChild(el("div", { class: "em-premio" + (m.alcanzada ? " is-ok" : "") }, [el("div", {}, [el("b", { text: m.nombre }), el("small", { text: "al llegar a " + plata(m.monto) + " vendidos" })]),
+                el("div", { class: "em-barra" }, [el("i", { style: "width:" + m.avance + "%" })]),
+                el("span", { class: "em-falta", text: m.alcanzada ? "¡Ganado! 🎉" : "Faltan " + plata(m.falta) })]));
+        });
+        if (mt.siguiente) sec.appendChild(el("p", { class: "op-muted", text: "Tu próxima meta: " + mt.siguiente.nombre + ". Te faltan " + plata(mt.siguiente.falta) + "." }));
+        else if (mt.lista.length) sec.appendChild(el("p", { class: "op-msg is-ok", text: "¡Alcanzaste todas las metas! Dirección te va a contactar para tus premios." }));
+        w.appendChild(sec);
+        // histórico
+        var max = h.meses.reduce(function (a, x) { return Math.max(a, x.total); }, 1), ult = h.meses.slice(0, 12).reverse();
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Mes por mes" }),
+            ult.length ? el("div", { class: "em-gr" }, ult.map(function (x) { return el("div", { class: "em-gr-c", title: mesTxt(x.mes) + ": " + plata(x.total) }, [el("i", { style: "height:" + Math.max(3, Math.round(x.total / max * 100)) + "%" }), el("span", { text: x.mes.slice(5) + "/" + x.mes.slice(2, 4) })]); })) : null,
+            tabla(["Mes", "Planes", "Productos", "Franquicias", "Ganaste", "Vendiste"], h.meses.map(function (x) { return [mesTxt(x.mes), plata(x.planes), plata(x.productos), plata(x.franquicias), plata(x.total), plata(x.vendido)]; }), "Todavía no tenés ganancias. Compartí tu QR: cada venta con tu código aparece acá.")]));
+        // franquicia
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Ganá más: vendé una franquicia" }), el("p", { class: "op-muted", text: "Por cada franquicia que cierre alguien que vos traigas, ganás " + plata(E.comisionFranquicia(M.cfg)) + "." }), boton("Ver cómo se vende", function () { M.vista = "franquicia"; pintar(); }, "is-fuerte")]));
+        // mis referidos: escondido, se abre a pedido
+        var d = el("details", { class: "em-ref" }, [el("summary", { text: "Cómo ganás plata con tus referidos: tu código, tu link y quién se anotó" }), vistaReferidos()]);
+        if (abrirReferidos) d.open = true; w.appendChild(d);
+        return w;
+    }
+
+    /* ---------- embajador: mi foto con mi QR (para Instagram y demás redes) ---------- */
+    var FORMATOS = [["post", "Publicación de Instagram (4:5)", 1080, 1350], ["historia", "Historia o estado (9:16)", 1080, 1920], ["cuadrado", "Cuadrado (1:1)", 1080, 1080]];
+    function cargarImg(src) { return new Promise(function (ok, mal) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = mal; i.src = src; }); }
+    function vistaFoto() {
+        var w = el("div", { class: "em-col" });
+        if (!M.codigo || !window.qrcode) { w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Mi foto con mi QR" }), el("p", { class: "op-muted", text: !M.codigo ? "Todavía no tenés código de referido. Abrí «Mis ganancias» → «Cómo ganás plata con tus referidos» para generarlo." : "No se pudo cargar el generador de QR. Probá de nuevo con internet." })])); return w; }
+        var cod = M.codigo.codigo, link = "https://calisteniabolivia-srl.github.io/r/?c=" + encodeURIComponent(cod) + (PY ? "&p=py" : "");
+        var fmt = el("select", {}, FORMATOS.map(function (f, i) { return el("option", { value: String(i), text: f[1] }); })), nom = inp("text", M.nombre, { maxlength: "40" }), zoom = inp("range", 100, { min: "100", max: "300", step: "5" }), mx = inp("range", 50, { min: "0", max: "100" }), my = inp("range", 40, { min: "0", max: "100" });
+        var arch = el("input", { type: "file", accept: "image/*" }), cv = el("canvas", { class: "em-lienzo" }), foto = null, logo = null;
+        function pintarLienzo() {
+            var f = FORMATOS[+fmt.value], W = f[2], H = f[3], g = cv.getContext("2d"); cv.width = W; cv.height = H;
+            g.fillStyle = "#0B0B0C"; g.fillRect(0, 0, W, H);
+            var m = 54, top = 150, band = f[0] === "historia" ? 430 : 330, x0 = m, y0 = top, aw = W - 2 * m, ah = H - top - band - 28;
+            // foto (cubre el recuadro; zoom y posición ajustables)
+            g.save(); g.beginPath(); g.rect(x0, y0, aw, ah); g.clip();
+            if (foto) { var sc = Math.max(aw / foto.width, ah / foto.height) * (zoom.value / 100), dw = foto.width * sc, dh = foto.height * sc; g.drawImage(foto, x0 - (dw - aw) * (mx.value / 100), y0 - (dh - ah) * (my.value / 100), dw, dh); }
+            else { g.fillStyle = "#17181B"; g.fillRect(x0, y0, aw, ah); g.fillStyle = "#6A6F77"; g.font = "600 34px Helvetica, Arial, sans-serif"; g.textAlign = "center"; g.fillText("Elegí tu foto", W / 2, y0 + ah / 2); }
+            var gr = g.createLinearGradient(0, y0 + ah * 0.6, 0, y0 + ah); gr.addColorStop(0, "rgba(11,11,12,0)"); gr.addColorStop(1, "rgba(11,11,12,.55)"); g.fillStyle = gr; g.fillRect(x0, y0, aw, ah); g.restore();
+            // marco fino
+            g.strokeStyle = "#F2F2F2"; g.lineWidth = 3; g.strokeRect(x0 - 14, y0 - 14, aw + 28, ah + 28); g.strokeStyle = "#E30613"; g.lineWidth = 2; g.strokeRect(x0 - 26, y0 - 26, aw + 52, ah + 52);
+            // logo
+            g.textAlign = "center";
+            if (logo) { var lh = 70, lw = logo.width * lh / logo.height; g.drawImage(logo, (W - lw) / 2, 36, lw, lh); } else { g.fillStyle = "#fff"; g.font = "800 40px Helvetica, Arial, sans-serif"; g.fillText("CALISTENIA COMPANY", W / 2, 90); }
+            // franja inferior con nombre y QR
+            var by = y0 + ah + 56, qs = f[0] === "historia" ? 300 : 220, qx = W - m - qs - 12;
+            g.textAlign = "left"; g.fillStyle = "#E30613"; g.fillRect(m, by + 6, 46, 5);
+            g.fillStyle = "#9AA0A8"; g.font = "600 26px Helvetica, Arial, sans-serif"; g.fillText("EMBAJADOR" + (/a\s*$/i.test(String(nom.value).split(" ")[0]) ? "A" : "") + " DE MARCA", m, by + 46);
+            g.fillStyle = "#FFFFFF"; var nm = String(nom.value || "Tu nombre").toUpperCase(), fs = 58; g.font = "800 " + fs + "px Helvetica, Arial, sans-serif"; while (g.measureText(nm).width > qx - m - 30 && fs > 28) { fs -= 2; g.font = "800 " + fs + "px Helvetica, Arial, sans-serif"; }
+            g.fillText(nm, m, by + 46 + fs + 8);
+            g.fillStyle = "#C9CDD3"; g.font = "500 28px Helvetica, Arial, sans-serif"; g.fillText("Entrená conmigo y tené tu descuento", m, by + 46 + fs + 56);
+            g.fillStyle = "#FFFFFF"; g.font = "700 30px Helvetica, Arial, sans-serif"; g.fillText("Código: " + String(cod).replace(/-CAL$/, ""), m, by + 46 + fs + 104);
+            // QR sobre fondo blanco
+            var q = qrcode(0, "M"); q.addData(link); q.make(); var n = q.getModuleCount(), pad = 14, cs = Math.floor((qs - pad * 2) / n), tam = cs * n + pad * 2;
+            g.fillStyle = "#FFFFFF"; g.fillRect(qx, by, tam, tam); g.fillStyle = "#0B0B0C";
+            for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(qx + pad + c * cs, by + pad + r * cs, cs, cs);
+            g.fillStyle = "#9AA0A8"; g.font = "600 22px Helvetica, Arial, sans-serif"; g.textAlign = "center"; g.fillText("ESCANEÁ MI QR", qx + tam / 2, by + tam + 34);
+        }
+        [fmt, nom, zoom, mx, my].forEach(function (e) { e.addEventListener("input", pintarLienzo); });
+        arch.addEventListener("change", function () { var f = arch.files[0]; if (!f) return; var u = URL.createObjectURL(f); cargarImg(u).then(function (i) { foto = i; pintarLienzo(); }, function () { msg("No se pudo leer esa foto.", "warn"); }); });
+        cargarImg("../images/calistenia-logo.webp").then(function (i) { logo = i; pintarLienzo(); }, function () {});
+        var texto = "Entrená calistenia conmigo en Calistenia Company 💪 Escaneá mi QR o entrá a " + link + " y anotate con mi código " + String(cod).replace(/-CAL$/, "") + " para tener tu descuento.";
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Mi foto con mi QR" }), el("p", { class: "op-muted", text: "Subí tu foto y se arma sola con el marco de Calistenia Company y tu QR de referido. Bajala y subila a tu Instagram, tus historias o tu estado de WhatsApp. La foto no se sube a ningún lado: se arma en tu celular." }),
+            el("div", { class: "op-grid" }, [campo("Tu foto", arch, "is-ancho"), campo("Formato", fmt), campo("Tu nombre", nom), campo("Zoom", zoom), campo("Mover a los lados", mx), campo("Mover arriba y abajo", my)]),
+            el("div", { class: "em-lienzo-caja" }, [cv]),
+            el("div", { class: "op-acc" }, [boton("Bajar imagen", function () { var a = document.createElement("a"); a.href = cv.toDataURL("image/png"); a.download = "calistenia-" + FORMATOS[+fmt.value][0] + "-" + String(cod).replace(/-CAL$/, "") + ".png"; a.click(); }, "is-fuerte"),
+                boton("Copiar texto para la publicación", function () { if (navigator.clipboard) navigator.clipboard.writeText(texto).then(function () { msg("Texto copiado: pegalo en tu publicación.", "ok"); }); else msg(texto); })]),
+            el("p", { class: "op-muted", text: "Texto sugerido: " + texto })]));
+        pintarLienzo(); return w;
+    }
+
     /* ---------- armado ---------- */
     /* «Mis referidos» vive acá adentro: la misma página, incrustada (misma sesión del ERP, mismo país) */
     function vistaReferidos() {
-        var w = el("div", { class: "em-col" }), f = el("iframe", { src: "referidos.html?embed=1" + (PY ? "&pais=paraguay" : ""), title: "Mis referidos", style: "width:100%;min-height:720px;border:0;background:transparent", loading: "lazy" });
+        var w = el("div", { class: "em-col" }), f = el("iframe", { src: "referidos.html?embed=1" + (PY ? "&pais=paraguay" : ""), title: "Tus referidos", style: "width:100%;min-height:720px;border:0;background:transparent", loading: "lazy" });
         var ajustar = function () { try { var d = f.contentDocument; if (d && d.body) f.style.height = Math.max(720, d.documentElement.scrollHeight + 8) + "px"; } catch (x) {} };
         f.addEventListener("load", function () { ajustar(); var n = 0, t = setInterval(function () { ajustar(); if (!document.body.contains(f) || ++n > 600) clearInterval(t); }, 700); });
         w.appendChild(f); return w;
     }
     function tabs() {
         var t = $("em-tabs"); t.textContent = "";
-        var mias = (M.emb ? [["semana", "Mi semana"], ["premios", "Premios"], ["productos", "Vender productos"], ["franquicia", "Vender franquicias"], ["contrato", "Contrato"]] : [["contrato", "Contrato"]]).concat([["referidos", "Mis referidos"]]);
+        var mias = M.emb ? [["ganancias", "Mis ganancias"], ["semana", "Mi semana"], ["foto", "Mi foto con QR"], ["productos", "Vender productos"], ["franquicia", "Vender franquicias"], ["contrato", "Contrato"]] : [["contrato", "Contrato"]];
         var adm = M.admin ? [["revisar", "Revisar capturas", M.A ? M.A.pruebas.filter(function (p) { return p.estado === "revision"; }).length : 0], ["equipo", "Embajadores"], ["config", "Configuración"]] : [];
         mias.concat(adm).forEach(function (x) {
             var b = el("button", { type: "button", role: "tab", class: M.vista === x[0] ? "is-on" : "", "aria-selected": M.vista === x[0] ? "true" : "false" }, [x[1], x[2] ? el("b", { text: String(x[2]) }) : null]);
@@ -314,10 +403,10 @@
         });
     }
     function pintar() {
-        if (!M.emb && ["semana", "premios", "productos", "franquicia"].indexOf(M.vista) >= 0) M.vista = "contrato";
+        if (!M.emb && ["ganancias", "semana", "foto", "premios", "productos", "franquicia"].indexOf(M.vista) >= 0) M.vista = "contrato";
         tabs(); var v = $("em-vista"); v.textContent = "";
         if (M.sinReglas) v.appendChild(el("p", { class: "op-msg is-warn", text: "Este módulo todavía no está habilitado para guardar datos (falta publicar las reglas del sistema). Se puede recorrer, pero no guarda." }));
-        v.appendChild(M.vista === "referidos" ? vistaReferidos() : M.vista === "premios" ? vistaPremios() : M.vista === "productos" ? vistaProductos() : M.vista === "franquicia" ? vistaFranquicia() : M.vista === "revisar" ? vistaRevisar() : M.vista === "equipo" ? vistaEquipo()
+        v.appendChild(M.vista === "referidos" ? vistaGanancias(true) : M.vista === "ganancias" ? vistaGanancias(false) : M.vista === "foto" ? vistaFoto() : M.vista === "premios" ? vistaPremios() : M.vista === "productos" ? vistaProductos() : M.vista === "franquicia" ? vistaFranquicia() : M.vista === "revisar" ? vistaRevisar() : M.vista === "equipo" ? vistaEquipo()
             : M.vista === "config" ? vistaConfig() : M.vista === "semana" ? vistaSemana() : vistaContrato());
     }
 
@@ -335,7 +424,7 @@
         M.admin = CMFB.sesionVigente() && (CMFB.tieneRolPais("direccion") || CMFB.tieneRolPais("administracion") || CMFB.tieneRolPais("marketing"));
         msg("Cargando…");
         return Promise.all([cargar(), M.admin ? cargarAdmin() : null]).then(function () {
-            M.vista = /#referidos/.test(location.hash) ? "referidos" : M.emb ? "semana" : M.admin ? "equipo" : "contrato"; msg(""); pintar();
+            M.vista = /#referidos/.test(location.hash) ? "referidos" : M.emb ? "ganancias" : M.admin ? "equipo" : "contrato"; msg(""); pintar();
         }, function (e) { msg(errTxt(e), "bad"); pintar(); });
     });
 })();
