@@ -46,7 +46,7 @@
         var ec = { nombre: e.nombre, sucursal: e.sucursal, nodeid: e.nodeid };
         var w = window.open("", "_blank");
         db().collection("pc_registro").add({ pais: M.pais, equipo: String(e.nombre || "").slice(0, 60) + (modo === "ver" ? " (solo ver)" : " (manejar)"), sucursal: String(e.sucursal || "").slice(0, 80), uid: M.yo, quien: String(M.nombre || "").slice(0, 80), fecha: new Date().toISOString() })
-            .then(function () { var u = enlace(ec) + (modo === "ver" ? "&viewonly=1" : ""); if (w) w.location = u; else location.href = u; }, function (er) { if (w) w.close(); msg("No se pudo dejar el registro: " + errTxt(er), "bad"); });
+            .then(function () { var u = enlace(ec) + "&autoconnect=1" + (modo === "ver" ? "&viewonly=1" : ""); if (w) w.location = u; else location.href = u; }, function (er) { if (w) w.close(); msg("No se pudo dejar el registro: " + errTxt(er), "bad"); });
     }
     function pintar() {
         var v = $("pc-vista"); v.textContent = "";
