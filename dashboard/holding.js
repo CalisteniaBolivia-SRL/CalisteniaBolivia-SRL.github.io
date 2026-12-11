@@ -290,6 +290,8 @@
             kpi("Proyección del mes", usd(t.proyeccion), "según cómo vino el mes pasado, corregido por calendario (qué días de la semana quedan)"),
             kpi("MRR · ingreso recurrente", t.mrr > 0 ? usd(t.mrr) : "—", "aprox.: membresías cobradas en los últimos 30 días")]));
         v.appendChild(grupo);
+        var soloMes = S.filas.filter(function (f) { return f.empresa.fuente === "hx" && f.d && !Object.keys(f.d.dias || {}).length; });
+        if (soloMes.length) v.appendChild(el("p", { class: "op-msg", text: soloMes.map(function (f) { return f.empresa.nombre; }).join(" y ") + ": por ahora solo tienen totales por mes (histórico cargado de Xperto). Se ven en «Últimos 12 meses» y en la tabla por mes. «Hoy» y «Mes a la fecha» se llenan cuando la computadora de Xperto mande los días." }));
         if (window.HoldingMapa) v.appendChild(window.HoldingMapa.seccion());   // mapa con un chinche por lugar, cada empresa con su color
         /* Alerta de precios: una moneda perdió más de 10 % contra el dólar. */
         [["BOB", "El boliviano", "Bolivia"], ["PYG", "El guaraní", "Paraguay"]].forEach(function (m) {
