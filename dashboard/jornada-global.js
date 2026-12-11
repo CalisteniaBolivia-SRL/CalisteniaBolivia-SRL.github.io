@@ -40,8 +40,12 @@
     function avisar() { S.oyentes.forEach(function (f) { try { f(); } catch (e) {} }); franja(); }
 
     /* ---------- envío ---------- */
+    /* Ubicaciones de las sucursales: las del Mapa del grupo (ub_sedes), que configura Dirección. */
+    var SEDES = [];
+    function cargarSedes() { try { col("ub_sedes").doc(PY ? "paraguay" : "bolivia").get().then(function (d) { if (d.exists) SEDES = (d.data().lugares || []).map(function (x) { return { nombre: x.nombre, lat: x.lat, lon: x.lon, key: x.ref || x.nombre }; }); }, function () {}); } catch (e) {} }
+    function sucursales() { var l = S.sucs ? S.sucs() : []; return l && l.length ? l : SEDES; }
     function enviar(pos, activo) {
-        var d = V.armarDoc({ key: uid(), nombre: nombre(), rol: rol(), pos: pos, ahoraMs: Date.now(), activo: activo, inicio: S.inicio, acepto: S.acepto, sucursales: S.sucs ? S.sucs() : [], modulo: modulo() });
+        var d = V.armarDoc({ key: uid(), nombre: nombre(), rol: rol(), pos: pos, ahoraMs: Date.now(), activo: activo, inicio: S.inicio, acepto: S.acepto, sucursales: sucursales(), modulo: modulo() });
         return col("ub_vivo").doc(uid()).set(d).then(function () {
             S.ult = { lat: pos.lat, lon: pos.lon, t: Date.now() }; S.modEnviado = d.modulo || ""; S.enviadas++; S.error = ""; guardarLocal();
         }, function (e) { S.error = e && e.code === "permission-denied" ? "No se pudo guardar tu ubicación (falta un permiso en la base). Avisale a Dirección." : "No se pudo guardar tu ubicación."; });
@@ -165,6 +169,7 @@
         if (!window.CMFB) return;
         envolverSalida();
         CMFB.listo.then(function () {
+            if (CMFB.sesionVigente()) cargarSedes();
             var intentos = 0;
             (function esperar() {
                 if (window.CMFB && CMFB.sesionVigente()) {

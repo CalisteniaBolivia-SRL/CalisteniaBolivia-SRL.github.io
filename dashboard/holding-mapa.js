@@ -87,6 +87,16 @@
             M.manuales = todo.filter(function (x) { return x.id !== "_empresas"; }); aplicar(M.cfg); return M.manuales;
         }, function () { M.cfg = []; M.manuales = []; return M.manuales; });
     }
+    /* Maestro de ubicaciones: copia de los lugares de Calistenia Bolivia y Paraguay para los demás módulos (ub_sedes/<pais>).
+       Solo escribe si cambió desde la última vez; si el usuario no es Dirección General, la base lo rechaza y no pasa nada. */
+    var ULT_SYNC = {};
+    function sincronizar(ls) {
+        [["bolivia", "calistenia_bo"], ["paraguay", "calistenia_py"]].forEach(function (par) {
+            var lug = ls.filter(function (x) { return x.empresa === par[1]; }).map(function (x) { return { nombre: String(x.nombre || "").slice(0, 80), direccion: String(x.direccion || "").slice(0, 200), lat: Number(x.lat), lon: Number(x.lon), ref: String(x.ref || "").slice(0, 80) }; }).slice(0, 60);
+            var firma = JSON.stringify(lug); if (ULT_SYNC[par[0]] === firma) return; ULT_SYNC[par[0]] = firma;
+            try { firebase.firestore().collection("ub_sedes").doc(par[0]).set({ lugares: lug, actualizado: new Date().toISOString() }).catch(function () {}); } catch (e) {}
+        });
+    }
     function pin(color) { return window.L.divIcon({ className: "hm-chinche", html: '<i style="background:' + color + '"></i>', iconSize: [26, 34], iconAnchor: [13, 32], popupAnchor: [0, -28] }); }
     function dibujar(div, lista) {
         var LF = window.L; if (!LF || !LF.map) { div.textContent = "No se pudo cargar el mapa."; return; }
@@ -156,7 +166,7 @@
         var recargar = function () { armar(caja); };
         Promise.all([leerErp(), leerManuales()]).then(function (a) {
             LISTA.filter(function (e) { return e.id !== "calistenia_py"; }).forEach(function (e) { ley.appendChild(el("span", {}, [el("i", { class: "hm-muestra", style: "background:" + e.color }), e.id === "calistenia_bo" ? "Calistenia" : e.nombre])); });
-            var ls = lugares(a[0], a[1]); dibujar(div, ls);
+            var ls = lugares(a[0], a[1]); dibujar(div, ls); sincronizar(ls);
             var man = a[1], aj = {}; man.forEach(function (m) { if (m.ref) aj[m.ref] = m; });
             var resumen = (ls.length + (ls.length === 1 ? " lugar en el mapa" : " lugares en el mapa") + (a[0].length && a[0].length > ls.filter(function (x) { return x.empresa === "calistenia_bo"; }).length ? " · hay sucursales de Bolivia sin ubicación o ocultas" : "") );
             var filas = [];
