@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Equipo · Calistenia Company</title>
+<link rel="icon" href="../images/132458707.png">
+<link rel="stylesheet" href="tablero-base.css?v=1">
+<link rel="stylesheet" href="operaciones.css?v=7">
+<script src="pais.js?v=33"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=2"></script>
+<script src="cm-firebase.js?v=16"></script>
+<script>
+/* Equipo: chat y encargos entre usuarios. Entra cualquiera con sesión del ERP. */
+(function () {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+    if (!s || !(s.vence > Date.now())) { location.replace("./"); return; }
+    window.CM_USUARIO = s;
+})();
+</script>
+<link rel="stylesheet" href="sobrio.css?v=9">
+<link rel="stylesheet" href="equipo.css?v=1">
+<link rel="stylesheet" href="tema.css?v=6">
+<script src="tema.js?v=1"></script>
+</head>
+<body>
+<div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#equipo">Manual</a><span class="cm-quien" id="cm-quien"></span></div>
+<main class="op" lang="es">
+  <header class="op-top">
+    <div>
+      <span class="op-eyebrow">Calistenia Company · Todo el equipo</span>
+      <h1 class="op-titulo">Equipo</h1>
+      <p class="op-muted">Escribile a tu equipo, mandá tareas a una persona y pasalas a Claude con un toque.</p>
+    </div>
+  </header>
+  <p class="op-msg" id="eq-estado" role="status" aria-live="polite">Cargando…</p>
+  <div class="op-tabs" role="tablist">
+    <button type="button" role="tab" id="eq-tab-chat" class="is-on" aria-selected="true">Chats</button>
+    <button type="button" role="tab" id="eq-tab-tareas" aria-selected="false">Tareas</button>
+  </div>
+  <section class="eq" id="eq-chat">
+    <aside class="eq-lado">
+      <div class="op-acc">
+        <select id="eq-persona" aria-label="Escribirle a una persona"></select>
+        <button type="button" class="op-btn" id="eq-grupo">+ Grupo</button>
+      </div>
+      <div id="eq-grupo-form" class="op-card" hidden></div>
+      <nav class="eq-lista" id="eq-lista" aria-label="Chats"></nav>
+    </aside>
+    <div class="eq-conv">
+      <header class="eq-conv-top"><b id="eq-titulo">General</b><button type="button" class="op-link" id="eq-claude-chat">Pasar la conversación a Claude</button></header>
+      <div class="eq-msgs" id="eq-msgs" aria-live="polite"></div>
+      <form class="eq-escribir" id="eq-form">
+        <textarea id="eq-texto" rows="2" maxlength="4000" placeholder="Escribí un mensaje" aria-label="Mensaje"></textarea>
+        <button type="submit" class="op-btn is-fuerte">Enviar</button>
+      </form>
+    </div>
+  </section>
+  <section id="eq-tareas" hidden>
+    <form class="op-card is-rojo" id="eq-tarea-form">
+      <h2>Mandar una tarea</h2>
+      <div class="op-grid">
+        <label class="op-campo is-ancho">Qué hay que hacer<input id="eq-t-titulo" maxlength="160" required></label>
+        <label class="op-campo">Para quién<select id="eq-t-para" required></select></label>
+        <label class="op-campo">Para cuándo<input id="eq-t-vence" type="date"></label>
+        <label class="op-campo is-todo">Detalle (opcional)<textarea id="eq-t-detalle" rows="2" maxlength="2000"></textarea></label>
+      </div>
+      <div class="op-acc"><button type="submit" class="op-btn is-fuerte">Mandar tarea</button></div>
+    </form>
+    <h2 class="eq-sub">Para mí</h2><div class="eq-tareas" id="eq-para-mi"></div>
+    <h2 class="eq-sub">Las que mandé</h2><div class="eq-tareas" id="eq-mandadas"></div>
+  </section>
+</main>
+<script src="equipo.js?v=1"></script>
+</body>
+</html>
