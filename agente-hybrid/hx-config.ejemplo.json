@@ -1,0 +1,6 @@
+{
+  "url": "https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/hxIngesta",
+  "token": "PEGAR_AQUI_EL_TOKEN",
+  "carpeta": "C:\\Users\\hp\\Documents",
+  "cada_minutos": 10
+}
