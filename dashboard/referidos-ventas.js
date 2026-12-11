@@ -367,7 +367,7 @@
             if (q) { qrBox.appendChild(el("img", { class: "rv-qr", src: q.imagen, alt: "QR de cobro" })); qrBox.appendChild(el("p", { class: "op-muted", text: (q.id === "referidos" ? "QR de Referidos" : "QR general") + (COBRO_QR.datosTexto(q) ? " · " + COBRO_QR.datosTexto(q) : "") })); }
             else qrBox.appendChild(el("p", { class: "op-msg is-warn", text: "Todavía no hay QR cargado: mientras tanto, al cliente solo le dice «mostrá esta pantalla en caja»." }));
             estado.textContent = previa ? "Publicado el " + new Date(previa.fecha_on).toLocaleDateString("es-BO") + "." : "";
-            if (!paquetes.length) estado.textContent += " Falta la lista de paquetes: la trae Administración con «Actualizar ahora» en Mis referidos → Administración.";
+            if (!paquetes.length) estado.textContent += " Falta la lista de paquetes: la trae Administración con «Actualizar ahora» en Embajadores → Comisiones y referidos → Administración.";
         }, function (e) { estado.textContent = errTxt(e); });
         var form = el("form", { class: "rv-cobro-form" }, [
             qrBox,
@@ -380,7 +380,7 @@
         function guardar() {
             var d = Number(desc.value);
             if (!(d >= 0 && d <= 50)) { estado.textContent = "El descuento va de 0 a 50 %."; return Promise.resolve(false); }
-            if (!paquetes.length) { estado.textContent = "Falta la lista de paquetes: pedile a Administración que toque «Actualizar ahora» en Mis referidos → Administración."; return Promise.resolve(false); }
+            if (!paquetes.length) { estado.textContent = "Falta la lista de paquetes: pedile a Administración que toque «Actualizar ahora» en Embajadores → Comisiones y referidos → Administración."; return Promise.resolve(false); }
             var lista = paquetes.filter(function (p) { return p && p.nombre && Number(p.precio) > 0 && elegidos[p.nombre]; }).slice(0, 150).map(function (p) { return { nombre: String(p.nombre).slice(0, 120), precio: Number(p.precio) }; });
             estado.textContent = "Guardando…";
             return col("ref_publico").doc("oferta").set({ desc: d, paquetes: lista, pago_texto: "", pago_qr: "", fecha_on: ahoraISO(), editado_por: M.uid })

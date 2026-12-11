@@ -46,6 +46,9 @@
   .em-gr { display: flex; align-items: flex-end; gap: 6px; height: 140px; margin: 6px 0 14px; } .em-gr-c { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
   .em-gr-c i { display: block; width: 100%; background: #E30613; } .em-gr-c span { font-size: 11px; color: var(--kt-A4A8AF); }
   .em-lienzo-caja { display: flex; justify-content: center; background: var(--kb-0B0C0D); padding: 14px; border: 1px solid var(--kl-2B2E33); } .em-lienzo { width: min(100%, 420px); height: auto; box-shadow: 0 6px 22px rgba(0,0,0,.35); }
+  .em-hero { align-items: center; text-align: center; gap: 6px; padding: 26px 16px; background: linear-gradient(180deg, var(--kb-16181B), var(--kb-0E0F11)); border-top: 3px solid #E30613; }
+  .em-hero-t { font-size: 12px; letter-spacing: .18em; color: var(--kt-A4A8AF); font-weight: 700; } .em-hero-n { font-size: clamp(40px, 12vw, 64px); line-height: 1.05; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+  .em-hero-s { color: var(--kt-6FBF95); font-weight: 600; } .em-hero-r { font-weight: 700; } .em-hero-m { width: min(100%, 460px); margin-top: 12px; display: flex; flex-direction: column; gap: 6px; text-align: left; } .em-hero-m small { color: var(--kt-A4A8AF); }
   .em-ref { border: 1px solid var(--kl-2B2E33); padding: 4px 14px 14px; opacity: .92; } .em-ref > summary { cursor: pointer; padding: 10px 0; font-size: 13px; color: var(--kt-A4A8AF); font-weight: 600; }
   @media (max-width: 700px) { .em-pieza { grid-template-columns: 1fr; } .em-est { flex-direction: row; align-items: center; } .em-premio { grid-template-columns: 1fr; } }
 </style>
@@ -69,6 +72,6 @@
   <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
   <div id="em-vista" class="em-col"></div>
 </main>
-<script src="embajadores.js?v=3"></script>
+<script src="embajadores.js?v=4"></script>
 </body>
 </html>

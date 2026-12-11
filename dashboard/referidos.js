@@ -99,6 +99,8 @@
             if (!c.ref) { mostrarLogin(); return; }   // sesiones viejas (sin «ref») vuelven a ingresar una vez
             $("cm-quien").textContent = c.nombre ? "Hola, " + String(c.nombre).split(" ")[0] : "";
             $("rf-salir").hidden = false;
+            /* «Mis referidos» ya es parte de Embajadores: quien entra acá (y no está dentro de Embajadores) pasa al módulo. */
+            if (!/[?&]embed=1/.test(location.search)) { location.replace("embajadores.html" + (PY ? "?pais=paraguay" : "") + "#referidos"); return; }
             est.admin = esAdmin(c);
             return Promise.all([D.miCodigo(), D.config(), D.oferta().catch(function () { return null; })]).then(function (a) {
                 est.codigo = a[0]; est.cfg = a[1].cfg; est.todos = a[1].paquetes;

@@ -11,7 +11,7 @@
     /* «← Volver»: si se llegó desde otro tablero del centro de mando, un botón para volver ahí (a la misma pestaña). */
     var NOMBRES = { administracion: "Administración", contabilidad: "Contabilidad", direccion: "Dirección", rrhh: "Recursos Humanos", marketing: "Marketing",
         supervision: "Supervisores", calificaciones: "Supervisores", reemplazos: "Reemplazos", mantenimiento: "Mantenimiento", tareas: "Tareas", denuncias: "Denuncias", memos: "Memos", reclutamiento: "Reclutamiento", pantallas: "Pantallas",
-        sugerencias: "Sugerencias", redes: "Redes sociales", creativo: "Estudio creativo", "referidos-ventas": "Referidos nuevos", referidos: "Mis referidos", embajadores: "Embajadores de marca",
+        sugerencias: "Sugerencias", redes: "Redes sociales", creativo: "Estudio creativo", "referidos-ventas": "Referidos nuevos", referidos: "Embajadores", embajadores: "Embajadores de marca",
         legal: "Legal", reportes: "Reportes", muro: "Muro", manual: "Manual", modulos: "Módulos", jarvis: "Asistente", asistente: "Asistente" };
     function ponerVolver() {
         var barra = document.querySelector(".cm-barra"), r = document.referrer;

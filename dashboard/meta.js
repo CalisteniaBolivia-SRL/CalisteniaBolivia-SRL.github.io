@@ -25,7 +25,7 @@
     function llamar(t, a) { return window.CM.llamar(t, a).then(parse, function () { return {}; }); }
     function ir(base) { return base + (PY ? (base.indexOf("?") >= 0 ? "&" : "?") + "pais=paraguay" : ""); }
     var LINKS = { atc: [ir("comercial.html?vista=jefe") + "#panel", "Abrir Jefe de ATC"], campanas: [ir("comercial.html?vista=jefe") + "#campanas", "Abrir Campañas"],
-        referidos: [ir("referidos.html"), "Abrir Mis referidos"], marketing: [ir("sedes.html"), "Ver la mezcla de planes"] };
+        referidos: [ir("embajadores.html"), "Abrir Embajadores"], marketing: [ir("sedes.html"), "Ver la mezcla de planes"] };
 
     var D = null, CFG = { meta: null, sup: {} }, puedeEditar = false;
     function docMeta() { return firebase.firestore().collection("com_meta").doc(PAIS); }
