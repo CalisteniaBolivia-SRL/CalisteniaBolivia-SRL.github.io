@@ -131,7 +131,7 @@
             (PY || HY) ? null : el("p", { class: "op-muted", text: estadoMolinetes() }),
             el("div", { class: "op-acc" }, [
                 el("button", { type: "button", class: "op-btn", text: "Copiar enlace", onclick: function () { copiar(enlace(p.codigo), "Enlace de " + p.nombre + " copiado."); } }),
-                el("a", { class: "op-btn", href: enlace(p.codigo), target: "_blank", rel: "noopener", text: "Ver cómo se ve" }),
+                el("a", { class: "op-btn", href: enlace(p.codigo) + "&vista=1", target: "_blank", rel: "noopener", text: "Ver cómo se ve" }),
                 urg ? el("button", { type: "button", class: "op-btn", text: "Quitar el aviso", onclick: function () { hacer({ ahora: null }, "Aviso quitado de " + p.nombre + "."); } }) : null,
                 el("button", { type: "button", class: "op-btn", text: p.pausada ? "Reanudar" : "Pausar", onclick: function () { hacer({ pausada: !p.pausada }, p.nombre + (p.pausada ? " reanudada." : " en pausa.")); } }),
                 el("button", { type: "button", class: "op-btn", text: "Recargar", title: "La tele vuelve a abrir la página", onclick: function () { hacer({ recargar: Date.now() }, "Se le pidió a " + p.nombre + " que se recargue."); } }),
