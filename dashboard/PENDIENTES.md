@@ -436,3 +436,4 @@ Falta:
 - ✓ Embajadores: se quitó el aviso «Te dieron permisos nuevos en el ERP… Volver a ingresar» para embajadores/as sin permisos del centro de mando (10/12/2026).
 - ✓ Muro Calistenia: records.html (la vista del módulo Pantallas y la tele web) tenía estilos viejos propios sin la lámina de cumpleaños; ahora carga records-muro.css. Pantalla vertical sin pisar fotos (10/12/2026).
 - ✓ Mapa del grupo: se pueden agregar chinches a mano de cualquier empresa (también Calistenia Bolivia, sin depender del ingreso a Calistenia) y se sumó la empresa MCP (10/12/2026).
+- ✓ Hybrid: Dirección puede ocultar módulos de Hybrid desde «Módulos» (regla com_config/modulos_hybrid). Requiere publicar reglas.
