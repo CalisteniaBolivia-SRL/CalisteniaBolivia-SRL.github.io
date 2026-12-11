@@ -157,7 +157,7 @@
             LISTA.filter(function (e) { return e.id !== "calistenia_py"; }).forEach(function (e) { ley.appendChild(el("span", {}, [el("i", { class: "hm-muestra", style: "background:" + e.color }), e.id === "calistenia_bo" ? "Calistenia" : e.nombre])); });
             var ls = lugares(a[0], a[1]); dibujar(div, ls);
             var man = a[1], aj = {}; man.forEach(function (m) { if (m.ref) aj[m.ref] = m; });
-            lista.appendChild(el("p", { class: "op-muted", text: ls.length + (ls.length === 1 ? " lugar en el mapa" : " lugares en el mapa") + (a[0].length && a[0].length > ls.filter(function (x) { return x.empresa === "calistenia_bo"; }).length ? " · hay sucursales de Bolivia sin ubicación o ocultas" : "") }));
+            var resumen = (ls.length + (ls.length === 1 ? " lugar en el mapa" : " lugares en el mapa") + (a[0].length && a[0].length > ls.filter(function (x) { return x.empresa === "calistenia_bo"; }).length ? " · hay sucursales de Bolivia sin ubicación o ocultas" : "") );
             var filas = [];
             a[0].forEach(function (s) {
                 var o = aj[s.nombre] || {}, nombre = o.nombre || s.nombre;
@@ -174,7 +174,8 @@
                     el("button", { type: "button", class: "op-btn", text: "Editar", onclick: function () { armar(caja, ed); } }),
                     el("button", { type: "button", class: "op-btn", text: "Quitar", onclick: function () { if (confirm("¿Quitar «" + m.nombre + "» del mapa?")) db().doc(m.id).delete().then(function () { M.manuales = null; recargar(); }, function (e) { alert("No se pudo quitar: " + errTxt(e)); }); } })]));
             });
-            if (filas.length) lista.appendChild(el("ul", { class: "hm-lista" }, filas));
+            /* La lista de lugares va plegada: se despliega solo si hace falta. */
+            lista.appendChild(el("details", { class: "hm-plegable" }, [el("summary", { text: resumen }), filas.length ? el("ul", { class: "hm-lista" }, filas) : el("p", { class: "op-muted", text: "Todavía no hay lugares." })]));
             if (editando) { var d = el("details", { open: "open" }, [el("summary", { text: "Editar «" + (editando.nombre || "") + "»" }), formulario(recargar, editando)]); lista.appendChild(d); d.scrollIntoView && d.scrollIntoView({ block: "nearest" }); }
             else lista.appendChild(el("details", {}, [el("summary", { text: "Agregar un lugar (cualquier empresa, también Calistenia Bolivia)" }), formulario(recargar, null)]));
             lista.appendChild(el("details", {}, [el("summary", { text: "Empresas y colores" }), panelEmpresas(recargar)]));
