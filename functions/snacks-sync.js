@@ -42,6 +42,8 @@ function marca(tipos, keyModelo) {
 }
 function conMarca(it, tipos) { return String(it || "").split(";").filter(Boolean).map((x) => { const p = x.split(",").slice(0, 3), m = marca(tipos, p[0]); return (m ? p.concat([m]) : p).join(","); }).join(";"); }
 function lineas(it) { return String(it || "").split(";").filter(Boolean).map((x) => { const p = x.split(","); return [p[0], Number(p[1]) || 0, Number(p[2]) || 0, Number(p[3]) || 0]; }); }
+/* Venta cuyas líneas son todas paquetes u otros servicios (marca 2): no es de snacks. */
+function soloPaquetes(it) { const ls = lineas(it); return ls.length > 0 && ls.every((l) => l[3] === 2); }
 function valores(d) { if (!d) return []; return Array.isArray(d) ? d : Object.keys(d).map((k) => d[k]); }
 
 /* Conexión con el ERP: varios pedidos a la vez, cada respuesta se reconoce por su _ssocket_promise. */
@@ -93,7 +95,12 @@ async function procesarMes(erp, P, mes, hasta, limite, tipos) {
     let cambios = 0;
     anul.forEach((k) => { if (ventas[k] && !ventas[k].a) { ventas[k].a = 1; cambios++; } });
     /* Bolivia: vuelve a marcar las ventas ya guardadas (así se corrigen los paquetes que se sumaban como snacks). */
-    if (tipos) Object.keys(ventas).forEach((k) => { const v = ventas[k], n = conMarca(v.it, tipos); if (n !== v.it) { v.it = n; cambios++; } });
+    /* Las ventas que son solo paquetes (no traen snacks ni alquileres) no se guardan: el documento del mes pasaba el máximo de 1 MB. Solo se anota su clave. */
+    if (tipos) Object.keys(ventas).forEach((k) => {
+        const v = ventas[k], n = conMarca(v.it, tipos);
+        if (soloPaquetes(n)) { delete ventas[k]; otros[k] = 1; cambios++; return; }
+        if (n !== v.it) { v.it = n; cambios++; }
+    });
     const nuevas = [...keys].filter((k) => !ventas[k] && !otros[k] && !anul.has(k));
     let i = 0;
     async function hilo() {
@@ -108,6 +115,7 @@ async function procesarMes(erp, P, mes, hasta, limite, tipos) {
                 const it = (v.detalle || v.detalles || []).filter((d) => d.estado !== 0).map((d) => [d.key_modelo, Number(d.cantidad) || 0, Number(d.precio_unitario) || 0].concat(marca(tipos, d.key_modelo) ? [marca(tipos, d.key_modelo)] : []).join(",")).join(";");
                 const x = { f: String(v.fecha_on || "").slice(0, 16), s: v.key_sucursal || "", it };
                 if (v.state !== "vendido" || v.estado === 0) x.a = 1;
+                if (tipos && soloPaquetes(x.it)) { otros[k] = 1; cambios++; continue; }
                 if (x.f.slice(0, 7) === mes) { ventas[k] = x; cambios++; } else { otros[k] = 1; cambios++; }
             } catch (e) { /* se reintenta en la próxima vuelta */ }
         }
