@@ -397,6 +397,15 @@ service cloud.firestore {
     }
     match /sup_config/{d} { allow read: if veRuta(); allow write: if permiso('supervision') || permiso('direccion'); }
     match /sup_ruta/{semana} { allow read: if veRuta(); allow write: if permiso('supervision') || permiso('direccion'); }
+    // Dónde está cada supervisor durante su jornada: solo su última posición; la escribe él mismo, la ven Dirección y Administración.
+    match /sup_vivo/{id} {
+      allow read: if permiso('direccion') || permiso('administracion') || (permiso('supervision') && id == yo());
+      allow create, update: if permiso('supervision') && id == yo() && request.resource.data.key_supervisor == yo() && soloCampos(['key_supervisor', 'supervisor', 'lat', 'lon', 'prec', 'fecha', 'activo', 'inicio', 'acepto', 'sucursal_cercana', 'dist_m'])
+        && request.resource.data.lat is number && request.resource.data.lon is number
+        && request.resource.data.lat >= -90 && request.resource.data.lat <= 90 && request.resource.data.lon >= -180 && request.resource.data.lon <= 180
+        && request.resource.data.activo is bool && texto('supervisor', 80) && texto('sucursal_cercana', 80) && texto('fecha', 40) && texto('inicio', 40) && texto('acepto', 40);
+      allow delete: if permiso('direccion');
+    }
     match /sup_visita/{id} {
       allow read: if veRuta();
       allow create, update: if permiso('supervision') && request.resource.data.key_supervisor == yo() && texto('nota', 300);
@@ -423,6 +432,15 @@ service cloud.firestore {
     }
     match /py_sup_config/{d} { allow read: if veRutaPY(); allow write: if permisoPY('supervision') || permisoPY('direccion'); }
     match /py_sup_ruta/{semana} { allow read: if veRutaPY(); allow write: if permisoPY('supervision') || permisoPY('direccion'); }
+    // Dónde está cada supervisor durante su jornada: solo su última posición; la escribe él mismo, la ven Dirección y Administración.
+    match /py_sup_vivo/{id} {
+      allow read: if permisoPY('direccion') || permisoPY('administracion') || (permisoPY('supervision') && id == yo());
+      allow create, update: if permisoPY('supervision') && id == yo() && request.resource.data.key_supervisor == yo() && soloCampos(['key_supervisor', 'supervisor', 'lat', 'lon', 'prec', 'fecha', 'activo', 'inicio', 'acepto', 'sucursal_cercana', 'dist_m'])
+        && request.resource.data.lat is number && request.resource.data.lon is number
+        && request.resource.data.lat >= -90 && request.resource.data.lat <= 90 && request.resource.data.lon >= -180 && request.resource.data.lon <= 180
+        && request.resource.data.activo is bool && texto('supervisor', 80) && texto('sucursal_cercana', 80) && texto('fecha', 40) && texto('inicio', 40) && texto('acepto', 40);
+      allow delete: if permisoPY('direccion');
+    }
     match /py_sup_visita/{id} {
       allow read: if veRutaPY();
       allow create, update: if permisoPY('supervision') && request.resource.data.key_supervisor == yo() && texto('nota', 300);

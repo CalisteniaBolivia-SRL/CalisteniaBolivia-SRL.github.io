@@ -1,0 +1,47 @@
+const test = require("node:test"), assert = require("node:assert");
+const V = require("../dashboard/ruta-vivo-logica.js");
+
+const sucs = [{ key: "a", nombre: "Equipetrol", lat: -17.7600, lon: -63.1950 }, { key: "b", nombre: "Centro", lat: -17.7830, lon: -63.1820 }, { key: "c", nombre: "Sin ubicación" }];
+
+test("cercana: la sucursal más próxima y si está dentro", () => {
+    const c = V.cercana({ lat: -17.7601, lon: -63.1951 }, sucs);
+    assert.equal(c.nombre, "Equipetrol"); assert.equal(c.en_sucursal, true); assert.ok(c.dist_m < 50);
+    const l = V.cercana({ lat: -17.7700, lon: -63.1900 }, sucs);
+    assert.equal(l.en_sucursal, false);
+    assert.equal(V.cercana({ lat: 0, lon: 0 }, sucs), null);
+});
+test("debeEnviar: primera vez, cada 2 minutos, o si se movió", () => {
+    const p = { lat: -17.76, lon: -63.195 }, ahora = 1000000;
+    assert.equal(V.debeEnviar(null, p, ahora), true);
+    assert.equal(V.debeEnviar({ lat: p.lat, lon: p.lon, t: ahora - 10000 }, p, ahora), false);
+    assert.equal(V.debeEnviar({ lat: p.lat, lon: p.lon, t: ahora - 130000 }, p, ahora), true);
+    assert.equal(V.debeEnviar({ lat: -17.7, lon: -63.1, t: ahora - 60000 }, p, ahora), true);
+    assert.equal(V.debeEnviar({ lat: -17.7, lon: -63.1, t: ahora - 5000 }, p, ahora), false);
+    assert.equal(V.debeEnviar(null, { lat: NaN, lon: 1 }, ahora), false);
+});
+test("jornadaVencida: se cierra sola a las 14 horas", () => {
+    const base = Date.parse("2026-12-11T08:00:00Z"), ini = new Date(base).toISOString();
+    assert.equal(V.jornadaVencida(ini, base + 13 * 3600000), false);
+    assert.equal(V.jornadaVencida(ini, base + 15 * 3600000), true);
+    assert.equal(V.jornadaVencida("", 1), true);
+});
+test("armarDoc: solo los campos permitidos, redondeado y con la sucursal cercana", () => {
+    const d = V.armarDoc({ key: "u1", nombre: "Ana", pos: { lat: -17.760123456, lon: -63.195123456, prec: 12.7 }, ahoraMs: 0, activo: true, inicio: "i", acepto: "i", sucursales: sucs });
+    assert.deepEqual(Object.keys(d).sort(), ["acepto", "activo", "dist_m", "fecha", "inicio", "key_supervisor", "lat", "lon", "prec", "sucursal_cercana", "supervisor"].sort());
+    assert.equal(d.lat, -17.76012); assert.equal(d.prec, 13); assert.equal(d.sucursal_cercana, "Equipetrol");
+});
+test("estado: en vivo, hace un rato, sin señal, terminada, nunca", () => {
+    const ahora = Date.parse("2026-12-11T12:00:00Z"), hace = (m) => new Date(ahora - m * 60000).toISOString();
+    assert.equal(V.estado(null, ahora).clave, "nunca");
+    assert.equal(V.estado({ fecha: hace(1), activo: true }, ahora).clave, "vivo");
+    assert.equal(V.estado({ fecha: hace(12), activo: true }, ahora).clave, "reciente");
+    const s = V.estado({ fecha: hace(90), activo: true }, ahora);
+    assert.equal(s.clave, "sin_senal"); assert.match(s.texto, /1 h 30 min/);
+    assert.equal(V.estado({ fecha: hace(5), activo: false }, ahora, "17:30").texto, "Jornada terminada a las 17:30");
+});
+test("visitaTono: verde en la sucursal, rojo lejos, gris sin ubicación", () => {
+    assert.equal(V.visitaTono({ dist_m: 120 }).clave, "ok");
+    assert.equal(V.visitaTono({ dist_m: 3200 }).clave, "lejos");
+    assert.match(V.visitaTono({ dist_m: 3200 }).texto, /3\.2 km/);
+    assert.equal(V.visitaTono({}).clave, "sin_dato");
+});
