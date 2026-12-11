@@ -265,6 +265,7 @@ exports.creativoPublicar = require("./creativo-fabrica").creativoPublicar;
 
 /* Snacks: el servidor lee las ventas del ERP (Bolivia y Paraguay) y las guarda por mes (snacks-sync.js). */
 exports.snacksSync = require("./snacks-sync").snacksSync;
+exports.hxIngesta = require("./hx-ingesta").hxIngesta;
 
 /* Asistente de voz en tiempo real (Gemini Live): entrega el token temporal. */
 exports.liveToken = require("./live").liveToken;

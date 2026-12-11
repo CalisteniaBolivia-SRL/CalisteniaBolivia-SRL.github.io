@@ -15,7 +15,7 @@
     function kpi(t, v, s) { return el("div", { class: "op-kpi" }, [el("span", { text: t }), el("b", { text: v }), s ? el("small", { text: s }) : null]); }
     var emp = (new URLSearchParams(location.search).get("empresa") || "").toLowerCase();
     if (emp !== "hybrid" && emp !== "xtreme") emp = "";
-    var S = { filas: [], estado: null, emp: emp, nombre: (window.CM_USUARIO && CM_USUARIO.nombre) || "" };
+    var S = { filas: [], dias: [], estado: null, emp: emp, nombre: (window.CM_USUARIO && CM_USUARIO.nombre) || "" };
     var db = function () { return firebase.firestore(); };
 
     function pintar() {
@@ -34,6 +34,14 @@
                 kpi("Vendido desde " + meses[0].mes, X.bs(tot.ingresos), meses.length + " meses"),
                 kpi("Último mes cargado (" + ult.mes + ")", X.bs(ult.ingresos), va == null ? "" : (va >= 0 ? "▲ " : "▼ ") + String(Math.abs(va)).replace(".", ",") + " % contra el mes anterior"),
                 kpi("Egresos registrados", X.bs(tot.egresos), "Incompleto: los gastos reales se registran en el ERP")]));
+            var sd = (S.estado && S.estado.saldos) || null;
+            if (sd) { var pc = Object.keys(sd).filter(function (k) { return !S.emp || X.empresaDe(k) === S.emp; }).reduce(function (a, k) { return a + sd[k]; }, 0); v.lastChild.appendChild(kpi("Por cobrar", X.bs(pc), "Saldo de ventas con deuda")); }
+            var dd = S.dias.filter(function (x) { return !S.emp || x.empresa === S.emp; }), porDia = {};
+            dd.forEach(function (x) { var o = porDia[x.fecha] || (porDia[x.fecha] = { fecha: x.fecha, ingresos: 0, ventas: 0 }); o.ingresos += x.ingresos; o.ventas += x.ventas || 0; });
+            var dl = Object.keys(porDia).sort().reverse().slice(0, 10);
+            if (dl.length) { var tD = el("table", { class: "hx-tabla" }, [el("tr", {}, [el("th", { text: "Día" }), el("th", { text: "Ventas" }), el("th", { text: "Cantidad" })])]);
+                dl.forEach(function (k) { tD.appendChild(el("tr", {}, [el("td", { text: k }), el("td", { text: X.bs(porDia[k].ingresos) }), el("td", { text: String(porDia[k].ventas) })])); });
+                v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Últimos días" }), el("div", { class: "op-scroll" }, [tD])])); }
             // años
             var tA = el("table", { class: "hx-tabla" }, [el("tr", {}, [el("th", { text: "Año (dic a nov)" }), el("th", { text: "Ventas" }), el("th", { text: "Cambio" }), el("th", { text: "Egresos" })])]);
             anios.forEach(function (a, i) { var c = i ? X.variacion(a.ingresos, anios[i - 1].ingresos) : null;
@@ -48,7 +56,7 @@
             v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Por mes y sucursal" }), el("div", { class: "op-scroll" }, [tM])]));
         }
         var est = S.estado;
-        v.appendChild(el("p", { class: "op-muted", text: est ? "Último dato cargado: " + (est.ultimo_mes || "—") + ". Cargado el " + String(est.fecha || "").slice(0, 16).replace("T", " ") + (est.por ? " por " + est.por : "") + "." : "Sin cargas todavía." }));
+        v.appendChild(el("p", { class: "op-muted", text: est ? "Último dato cargado: " + (est.datos_hasta || est.ultimo_mes || "—") + ". Cargado el " + String(est.fecha || "").slice(0, 16).replace("T", " ") + (est.por ? " por " + est.por : "") + "." : "Sin cargas todavía." }));
         // cargador
         var arch = el("input", { type: "file", accept: ".csv,text/csv", id: "hx-arch" }), btn = el("button", { type: "button", class: "op-btn is-fuerte", text: "Cargar totales", onclick: cargar });
         v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Cargar totales de Xperto" }),
@@ -75,7 +83,9 @@
         r.readAsText(a, "utf-8");
     }
     function leer() {
-        return Promise.all([db().collection("hx_mensual").get(), db().collection("hx_estado").doc("ultimo").get()]).then(function (r) {
+        var desde = new Date(Date.now() - 12 * 864e5).toISOString().slice(0, 10);
+        return Promise.all([db().collection("hx_mensual").get(), db().collection("hx_estado").doc("ultimo").get(), db().collection("hx_diario").where("fecha", ">=", desde).get().catch(function () { return { docs: [] }; })]).then(function (r) {
+            S.dias = r[2].docs.map(function (d) { return d.data(); });
             S.filas = r[0].docs.map(function (d) { var x = d.data(); x.id = d.id; return x; }); S.estado = r[1].exists ? r[1].data() : null;
         });
     }

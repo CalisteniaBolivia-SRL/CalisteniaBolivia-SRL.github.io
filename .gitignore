@@ -6,3 +6,6 @@ dashboard/kiosco/camaras/espejo.log*
 android/capital.jks
 android/pw.txt
 *.jks
+
+# agente de Hybrid: token privado
+agente-hybrid/hx-config.json

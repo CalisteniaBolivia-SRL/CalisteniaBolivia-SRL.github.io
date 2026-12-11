@@ -57,9 +57,12 @@ service cloud.firestore {
         && request.resource.data.empresa in ['hybrid', 'xtreme']
         && request.resource.data.ingresos is number && request.resource.data.egresos is number && texto('sucursal', 60) && texto('por', 120);
     }
+    match /hx_diario/{d} {
+      allow read: if dueno();   // lo escribe solo la función hxIngesta (agente de la computadora de Hybrid)
+    }
     match /hx_estado/{d} {
       allow read: if dueno();
-      allow write: if dueno() && d == 'ultimo' && soloCampos(['ultimo_mes', 'fecha', 'por', 'filas']);
+      allow write: if dueno() && d == 'ultimo' && soloCampos(['ultimo_mes', 'fecha', 'por', 'filas', 'dias', 'saldos', 'datos_hasta']);
     }
     match /hy_modelo/{d} {
       allow read: if dueno();
