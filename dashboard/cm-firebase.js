@@ -234,7 +234,7 @@
     (function () {
         if (window.JORNADA || window.top !== window.self || document.querySelector('script[src*="jornada-global"]')) return;
         var base = (function () { var t = document.querySelector('script[src*="cm-firebase"]'); return t ? t.getAttribute("src").replace(/cm-firebase\.js.*$/, "") : ""; })();
-        function cargar(f, ok) { var x = document.createElement("script"); x.src = base + f + "?v=1"; x.onload = ok; document.head.appendChild(x); }
+        function cargar(f, ok) { var x = document.createElement("script"); x.src = base + f + "?v=2"; x.onload = ok; document.head.appendChild(x); }
         function seguir() { cargar("jornada-global.js", null); }
         if (window.RUTA_VIVO_LOGICA) seguir(); else cargar("ruta-vivo-logica.js", seguir);
     })();
