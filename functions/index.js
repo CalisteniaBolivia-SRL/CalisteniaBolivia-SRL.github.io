@@ -194,6 +194,8 @@ async function ingresar(usuario, passwordMd5) {
     await admin.auth().getUser(uid).catch((e) => e.code === "auth/user-not-found" ? admin.auth().createUser({ uid }) : null).catch((e) => console.warn("erpLogin crear usuario", e.code || e.message));
     /* Lo que trae el ERP queda guardado (sin contraseña) para poder renovar la sesión cuando Dirección cambia un rol. */
     const ficha = { nombre, usuario: usuario.slice(0, 80), erp_bo: permisosERP(r.paginas), erp_py: permisosERP(r.paginasPY || {}), base_bo: baseERP(r.paginas), base_py: baseERP(r.paginasPY || {}), visto: new Date().toISOString() };
+    const tel = String(r.login.Telefono || r.login.telefono || r.login.Celular || r.login.celular || "").replace(/[^\d+]/g, "").slice(0, 20);
+    if (tel) ficha.telefono = tel;
     const ro = r.roles;
     if (ro.leidos) { ficha.roles_bo = ro.mios_bo; ficha.roles_py = ro.mios_py; }
     await db.collection("cm_usuario").doc(uid).set(ficha, { merge: true });
