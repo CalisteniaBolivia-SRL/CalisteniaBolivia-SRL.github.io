@@ -57,7 +57,7 @@
             var enOtro = Object.keys(M.otros).some(function (k) { return (M.otros[k] || []).some(function (e) { return e.nodeid === n.nodeid; }); });
             if (enOtro) return;
             vistos[n.nodeid] = 1;
-            todas.push({ nombre: (asig && asig.nombre) || n.nombre || "(sin nombre)", sucursal: (asig && asig.sucursal) || n.grupo || "Sin sucursal", nodeid: n.nodeid, visto: n.visto });
+            todas.push({ nombre: (asig && asig.nombre) || n.nombre || "(sin nombre)", sucursal: (asig && asig.sucursal) || n.grupo || "Sin sucursal", nodeid: n.nodeid, visto: n.visto, enlinea: n.enlinea !== false });
         });
         M.equipos.forEach(function (e) { if (!e.nodeid || !vistos[e.nodeid]) todas.push({ nombre: e.nombre, sucursal: e.sucursal || "Sin sucursal", nodeid: e.nodeid, visto: "" }); });
         var sec = el("section", { class: "op-card" }, [el("h2", { text: "Computadoras (" + todas.length + ")" })]);
@@ -72,10 +72,10 @@
                 var vis = e.visto ? new Date(e.visto) : null;
                 rej.appendChild(el("div", { class: "op-card", style: "margin:0" }, [
                     el("strong", { text: e.nombre }),
-                    el("p", { class: "op-muted", text: vis && !isNaN(vis) ? "Último contacto " + vis.toLocaleString("es-BO") : "" }),
+                    el("p", { class: "op-muted", text: (e.enlinea === false ? "Apagada o sin internet" : "En línea") + (vis && !isNaN(vis) ? " · último contacto " + vis.toLocaleString("es-BO") : "") }),
                     el("div", { class: "op-fila" }, [
-                        el("button", { type: "button", class: "op-btn", text: "Ver pantalla", onclick: function () { abrirEquipo(e, "ver"); } }),
-                        el("button", { type: "button", class: "op-btn op-btn-sec", text: "Manejar", onclick: function () { abrirEquipo(e, "manejar"); } })
+                        el("button", { type: "button", class: "op-btn", text: "Ver pantalla", disabled: e.enlinea === false, title: e.enlinea === false ? "La computadora está apagada o sin internet" : "", onclick: function () { abrirEquipo(e, "ver"); } }),
+                        el("button", { type: "button", class: "op-btn op-btn-sec", text: "Manejar", disabled: e.enlinea === false, title: e.enlinea === false ? "La computadora está apagada o sin internet" : "", onclick: function () { abrirEquipo(e, "manejar"); } })
                     ])
                 ]));
             });
