@@ -22,7 +22,7 @@
     }
     function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); }
     function errTxt(e) { return e && e.code === "permission-denied" ? "Tu usuario no tiene permiso para esto." : (e && e.message) || String(e); }
-    var M = { pais: PY ? "paraguay" : HY ? "hybrid" : "bolivia", equipos: [], sucs: [], yo: "", nombre: "" };
+    var M = { pais: PY ? "paraguay" : HY ? "hybrid" : "bolivia", equipos: [], nodos: [], nodosAct: "", otros: {}, sucs: [], yo: "", nombre: "" };
     function db() { return firebase.firestore(); }
     function guardar() {
         return db().collection("pc_lista").doc(M.pais).set({ equipos: M.equipos, actualizado: new Date().toISOString() }).then(function () { msg("Guardado.", "ok"); }, function (e) { msg(errTxt(e), "bad"); });
@@ -59,6 +59,41 @@
             el("p", { class: "op-muted", text: "Entrás con tu usuario del panel (no es el del ERP) y activás la verificación en dos pasos." }),
             el("div", { class: "op-fila" }, [el("a", { class: "op-btn", href: SERVIDOR + "/?viewmode=1", target: "_blank", rel: "noopener", text: "Ver quién está registrado" }), el("a", { class: "op-btn op-btn-sec", href: SERVIDOR + "/", target: "_blank", rel: "noopener", text: "Abrir el panel" })])
         ]));
+        /* Registradas en el servidor (se actualiza sola cada 5 minutos) */
+        var usados = {}; M.equipos.forEach(function (e) { if (e.nodeid) usados[e.nodeid] = 1; });
+        Object.keys(M.otros).forEach(function (k) { (M.otros[k] || []).forEach(function (e) { if (e.nodeid) usados[e.nodeid] = 1; }); });
+        var libres = M.nodos.filter(function (n) { return !usados[n.nodeid]; });
+        var reg2 = el("section", { class: "op-card" }, [el("h2", { text: "Computadoras registradas (" + M.nodos.length + ")" })]);
+        if (!M.nodos.length) reg2.appendChild(el("p", { class: "op-vacio", text: "Todavía no se registró ninguna. Cuando instales el agente en una PC, aparece acá sola en unos minutos." }));
+        else {
+            reg2.appendChild(el("p", { class: "op-muted", text: "Tocá el nombre para ver su pantalla. Lista al " + (M.nodosAct ? new Date(M.nodosAct).toLocaleString("es-BO") : "—") + "." }));
+            var tbn = el("tbody", {});
+            M.nodos.forEach(function (n) {
+                var asig = M.equipos.filter(function (e) { return e.nodeid === n.nodeid; })[0];
+                var ec = { nombre: n.nombre, sucursal: asig ? asig.sucursal : (n.grupo || ""), nodeid: n.nodeid };
+                var vis = n.visto ? new Date(n.visto) : null;
+                var celda = el("td", {});
+                if (asig) celda.appendChild(document.createTextNode(asig.sucursal));
+                else if (!usados[n.nodeid]) {
+                    var sel = M.sucs.length ? el("select", { class: "op-select" }, [el("option", { value: "", text: "— Sucursal —" })].concat(M.sucs.map(function (s) { return el("option", { value: s, text: s }); }))) : el("input", { type: "text", maxlength: "60", placeholder: "Sucursal o sede", class: "op-input" });
+                    celda.appendChild(sel);
+                    celda.appendChild(el("button", { type: "button", class: "op-btn op-btn-sec", text: "Asignar", onclick: function () {
+                        if (!sel.value.trim()) { msg("Elegí la sucursal.", "bad"); return; }
+                        if (M.equipos.length >= 80) { msg("Ya hay 80 computadoras: es el máximo.", "bad"); return; }
+                        M.equipos.push({ nombre: String(n.nombre || "").slice(0, 60), sucursal: sel.value.trim(), nodeid: n.nodeid, nota: "" });
+                        guardar().then(pintar);
+                    } }));
+                } else celda.appendChild(document.createTextNode("En otro país"));
+                tbn.appendChild(el("tr", {}, [
+                    el("td", {}, [el("a", { href: enlace(ec), target: "_blank", rel: "noopener", text: n.nombre || "(sin nombre)", title: "Ver la pantalla", onclick: function (ev) { ev.preventDefault(); controlar(ec); } })]),
+                    el("td", { text: n.grupo || "" }),
+                    el("td", { text: vis && !isNaN(vis) ? "Último contacto " + vis.toLocaleString("es-BO") : "" }),
+                    celda
+                ]));
+            });
+            reg2.appendChild(el("table", { class: "op-tabla" }, [tbn]));
+        }
+        v.appendChild(reg2);
         /* Lista por sucursal */
         var grupos = {}, orden = [];
         M.equipos.forEach(function (e, i) { var s = e.sucursal || "Sin sucursal"; if (!grupos[s]) { grupos[s] = []; orden.push(s); } grupos[s].push(i); });
@@ -116,6 +151,8 @@
         if (!CMFB.tieneRolPais("direccion")) { msg("Este módulo es solo para Dirección.", "bad"); return; }
         M.yo = CMFB.usuarioKey(); M.nombre = (window.CM_USUARIO && CM_USUARIO.nombre) || CMFB.nombre() || "";
         return Promise.all([
+            db().collection("pc_nodos").doc("mesh").get().then(function (d) { if (d.exists) { M.nodos = d.data().equipos || []; M.nodosAct = d.data().actualizado || ""; } }, function () {}),
+            Promise.all(["bolivia", "paraguay", "hybrid"].filter(function (p) { return p !== M.pais; }).map(function (p) { return db().collection("pc_lista").doc(p).get().then(function (d) { M.otros[p] = d.exists ? (d.data().equipos || []) : []; }, function () {}); })),
             db().collection("pc_lista").doc(M.pais).get().then(function (d) { M.equipos = d.exists ? (d.data().equipos || []) : []; }, function (e) { msg(errTxt(e), "bad"); }),
             (HY ? Promise.resolve({ exists: false }) : db().collection("ub_sedes").doc(M.pais).get()).then(function (d) { M.sucs = d.exists ? (d.data().lugares || []).map(function (x) { return x.nombre; }) : []; }, function () {})
         ]).then(pintar);

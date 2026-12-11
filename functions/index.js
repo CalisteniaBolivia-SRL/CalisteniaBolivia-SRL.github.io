@@ -277,6 +277,7 @@ exports.creativoFabrica = require("./creativo-fabrica").creativoFabrica;
 exports.creativoPublicar = require("./creativo-fabrica").creativoPublicar;
 
 /* Snacks: el servidor lee las ventas del ERP (Bolivia y Paraguay) y las guarda por mes (snacks-sync.js). */
+exports.pcSync = require("./pc-sync").pcSync;
 exports.snacksSync = require("./snacks-sync").snacksSync;
 exports.hxIngesta = require("./hx-ingesta").hxIngesta;
 
