@@ -179,7 +179,8 @@
             var porId = {}; tabs.forEach(function (m) { porId[m.id] = m; });
             var propios = tabs.filter(function (m) {
                 /* «Mis referidos» dejó la barra de arriba: vive en Motor comercial. Lo demás de todo el personal, solo si no hay otro tablero. */
-                if (m.todos && m.id !== "embajadores" && m.id !== "equipo" && m.id !== "ubicacion") return false;
+                if (m.id === "ubicacion") return perms.indexOf("direccion") >= 0 || perms.indexOf("todo") >= 0;   /* la tarjeta de Ubicación la ve solo Dirección; el resto entra a su jornada por su propio link */
+                if (m.todos && m.id !== "embajadores" && m.id !== "equipo") return false;
                 var padre = porId[DENTRO[m.id]];
                 return !(padre && (pais !== "paraguay" || padre.datosPY));
             });
