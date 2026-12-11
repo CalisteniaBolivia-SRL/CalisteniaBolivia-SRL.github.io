@@ -49,7 +49,7 @@ test("ventas: solo planes cobrados y productos confirmados", () => {
   const v = E.ventas([{ estado: "ganada", cobrado: 300 }, { estado: "pagada", cobrado: 200 }, { estado: "pendiente", cobrado: 0 }, { estado: "revertida", cobrado: 300 }],
     [{ estado: "confirmada", total: 400 }, { estado: "por_confirmar", total: 999 }]);
   assert.equal(v.cierres, 2); assert.equal(v.montoPlanes, 500); assert.equal(v.montoProductos, 400); assert.equal(v.monto, 900); assert.equal(v.cantidad, 3);
-  assert.equal(E.comisionProducto(400, 10), 40); assert.equal(E.comisionFranquicia(cfg), 1250);
+  assert.equal(E.comisionProducto(400, 10), 40); assert.equal(E.comisionFranquicia(cfg), 35000); assert.equal(E.comisionFranquicia(Object.assign({}, cfg, { ganancia_franquicia: 0 })), 1250);
 });
 test("premios: el presupuesto es el 5 % de lo vendido, menos lo canjeado", () => {
   const c2 = E.config({ premios: [{ nombre: "Licuadora", precio: 350 }, { nombre: "Microondas", precio: 900 }, { nombre: "Tele", precio: 5600 }] });
@@ -67,4 +67,18 @@ test("tablero de Dirección: una fila por embajador, primero los que más faltan
   const t = E.tablero(embs, [].concat(semanaEntera("2026-11-16"), semanaEntera("2026-11-23"), semanaEntera("2026-11-30")), plan, "2026-12-09", 1);
   assert.equal(t[0].nombre, "Beto Prueba"); assert.equal(t[0].estado, "pausa"); assert.equal(t[0].faltas, 3);
   assert.equal(t[1].estado, "al_dia"); assert.equal(t[1].porRevisar, 12);
+});
+
+test("metas por acumulado y histórico mensual", () => {
+  const cfg = E.config(null, "bolivia");
+  assert.deepEqual(cfg.metas.map((m) => m.monto), [25000, 65000, 120000]);
+  const m = E.metas(cfg, 30000);
+  assert.equal(m.alcanzadas, 1); assert.equal(m.siguiente.nombre, "Televisor de 32 pulgadas"); assert.equal(m.siguiente.falta, 35000); assert.equal(m.lista[0].avance, 100);
+  const h = E.historial(
+    [{ estado: "ganada", comision: 50, cobrado: 1000, fecha_ganada: "2026-11-05T10:00:00Z" }, { estado: "pendiente", comision: 99, cobrado: 9, fecha_ganada: "2026-11-06" }],
+    [{ estado: "confirmada", comision: 40, total: 400, fecha_on: "2026-12-02" }, { estado: "por_confirmar", comision: 1, total: 1, fecha_on: "2026-12-02" }],
+    [{ estado: "firmado", fecha_on: "2026-12-03" }], cfg, "2026-12-11");
+  assert.equal(h.meses.length, 2); assert.equal(h.meses[0].mes, "2026-12"); assert.equal(h.meses[0].total, 35040); assert.equal(h.meses[0].franquicias, 35000);
+  assert.equal(h.esteMes, 35040); assert.equal(h.mesAnterior, 50); assert.equal(h.vendido, 1400); assert.equal(h.mejor.mes, "2026-12");
+  assert.equal(E.config(null, "paraguay").ganancia_franquicia, 38000000);
 });

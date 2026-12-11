@@ -46,6 +46,13 @@
         "Cómo se presenta: primero el negocio (cuánto se invierte y en cuánto se recupera), después la marca y el respaldo.\n" +
         "Qué hace el embajador: consigue el interesado, lo registra acá y coordina la reunión. La negociación y el contrato los lleva Dirección.\n" +
         "Qué no se promete: ganancias aseguradas ni plazos de recuperación fijos. Se muestran los números del modelo como proyección.";
+    /* Metas por acumulado vendido (planes + productos): al llegar a cada monto, el embajador gana ese premio. Dirección las cambia en Configuración. */
+    var METAS = {
+        bolivia: [{ nombre: "Licuadora", monto: 25000 }, { nombre: "Televisor de 32 pulgadas", monto: 65000 }, { nombre: "Pasaje", monto: 120000 }],
+        paraguay: [{ nombre: "Licuadora", monto: 25000000 }, { nombre: "Televisor de 32 pulgadas", monto: 65000000 }, { nombre: "Pasaje", monto: 120000000 }]
+    };
+    /* Lo que gana el embajador por cada franquicia vendida (monto fijo, en la moneda del país). */
+    var GANANCIA_FRANQ = { bolivia: 35000, paraguay: 38000000 };
     var DEFECTO = { tolerancia: 1, pct_premios: 5, pct_productos: 10, pct_franquicia: 5, cuota_franquicia: 25000 };
 
     function num(v, d) { var n = Number(v); return isFinite(n) && n >= 0 ? n : d; }
@@ -60,6 +67,10 @@
         o.premios = (Array.isArray(c.premios) && c.premios.length ? c.premios : PREMIOS[pais === "paraguay" ? "paraguay" : "bolivia"]).filter(function (p) { return p && p.nombre && num(p.precio, 0) > 0; })
             .map(function (p) { return { nombre: String(p.nombre), linea: p.linea || "blanca", precio: num(p.precio, 0) }; }).sort(function (a, b) { return a.precio - b.precio; });
         o.catalogo = (Array.isArray(c.catalogo) ? c.catalogo : []).filter(function (p) { return p && p.nombre && num(p.precio, 0) > 0; }).map(function (p) { return { nombre: String(p.nombre), precio: num(p.precio, 0) }; });
+        var pa = pais === "paraguay" ? "paraguay" : "bolivia";
+        o.ganancia_franquicia = num(c.ganancia_franquicia, GANANCIA_FRANQ[pa]);
+        o.metas = (Array.isArray(c.metas) && c.metas.length ? c.metas : METAS[pa]).filter(function (m) { return m && m.nombre && num(m.monto, 0) > 0; })
+            .map(function (m) { return { nombre: String(m.nombre), monto: num(m.monto, 0) }; }).sort(function (a, b) { return a.monto - b.monto; });
         o.kit = typeof c.kit === "string" && c.kit.trim() ? c.kit : KIT;
         o.kit_link = typeof c.kit_link === "string" ? c.kit_link : "";
         return o;
@@ -110,7 +121,30 @@
         return { cierres: planes.length, montoPlanes: r2(mp), ventasProductos: prod.length, montoProductos: r2(mq), cantidad: planes.length + prod.length, monto: r2(mp + mq) };
     }
     function comisionProducto(total, pct) { return r2(num(total, 0) * num(pct, 0) / 100); }
-    function comisionFranquicia(cfg) { return r2(cfg.cuota_franquicia * cfg.pct_franquicia / 100); }
+    function comisionFranquicia(cfg) { return cfg.ganancia_franquicia > 0 ? r2(cfg.ganancia_franquicia) : r2(cfg.cuota_franquicia * cfg.pct_franquicia / 100); }
+    /* Metas por acumulado vendido. */
+    function metas(cfg, acumulado) {
+        var ac = r2(acumulado), lista = cfg.metas.map(function (m) { return { nombre: m.nombre, monto: m.monto, alcanzada: ac >= m.monto, falta: Math.max(0, r2(m.monto - ac)), avance: Math.max(0, Math.min(100, Math.round(ac / m.monto * 100))) }; });
+        return { acumulado: ac, lista: lista, siguiente: lista.filter(function (m) { return !m.alcanzada; })[0] || null, alcanzadas: lista.filter(function (m) { return m.alcanzada; }).length };
+    }
+    /* Histórico por mes de lo que ganó: planes cobrados con su código, productos confirmados y franquicias firmadas.
+       Devuelve los meses (más nuevo primero) con total ganado y vendido, más el resumen para motivar. */
+    function historial(comisiones, productos, prospectos, cfg, hoy) {
+        var m = {};
+        function mes(f, campo, monto, vendido, tipo) {
+            var k = String(f || "").slice(0, 7); if (!/^\d{4}-\d{2}$/.test(k)) return;
+            var o = m[k] || (m[k] = { mes: k, planes: 0, productos: 0, franquicias: 0, total: 0, vendido: 0, ventas: 0 });
+            o[campo] = r2(o[campo] + monto); o.total = r2(o.total + monto); o.vendido = r2(o.vendido + vendido); if (tipo) o.ventas++;
+        }
+        (comisiones || []).filter(function (c) { return c.estado === "ganada" || c.estado === "pagada"; }).forEach(function (c) { mes(c.fecha_ganada || c.fecha_pago || c.fecha_on, "planes", num(c.comision, 0), num(c.cobrado, 0), true); });
+        (productos || []).filter(function (v) { return v.estado === "confirmada"; }).forEach(function (v) { mes(v.fecha_confirmada || v.fecha_on, "productos", num(v.comision, 0), num(v.total, 0), true); });
+        (prospectos || []).filter(function (p) { return p.estado === "firmado"; }).forEach(function (p) { mes(p.fecha_firma || p.fecha_mod || p.fecha_on, "franquicias", p.comision != null ? num(p.comision, 0) : comisionFranquicia(cfg), 0, true); });
+        var meses = Object.keys(m).sort().reverse().map(function (k) { return m[k]; });
+        var actual = String(hoy || "").slice(0, 7), prev = (function () { var y = +actual.slice(0, 4), n = +actual.slice(5, 7) - 1; if (n < 1) { n = 12; y--; } return y + "-" + String(n).padStart(2, "0"); })();
+        var total = r2(meses.reduce(function (s, x) { return s + x.total; }, 0)), mejor = meses.slice().sort(function (a, b) { return b.total - a.total; })[0] || null;
+        return { meses: meses, total: total, vendido: r2(meses.reduce(function (s, x) { return s + x.vendido; }, 0)), mejor: mejor, esteMes: m[actual] ? m[actual].total : 0, mesAnterior: m[prev] ? m[prev].total : 0,
+            promedio: meses.length ? r2(total / meses.length) : 0 };
+    }
     /* Escalera de premios. presupuesto = % de lo vendido − lo ya canjeado (pedido o entregado).
        ticket = venta promedio: sirve para decir cuántas ventas faltan. */
     function premios(cfg, v, canjes) {
@@ -136,6 +170,6 @@
     var ESTADOS = { al_dia: "Al día", riesgo: "En riesgo", pausa: "Código en pausa", suspendido: "Suspendido", baja: "De baja", sin_contrato: "Sin contrato" };
 
     var API = { DIAS: DIAS, TIPOS: TIPOS, PREMIOS: PREMIOS, CONTRATO: CONTRATO, PLAN: PLAN, KIT: KIT, ESTADOS: ESTADOS, config: config, semanaDe: semanaDe, mas: mas, idPrueba: idPrueba, calendario: calendario, cumplio: cumplio,
-        compromiso: compromiso, ventas: ventas, comisionProducto: comisionProducto, comisionFranquicia: comisionFranquicia, premios: premios, tablero: tablero, r2: r2 };
+        compromiso: compromiso, ventas: ventas, comisionProducto: comisionProducto, comisionFranquicia: comisionFranquicia, metas: metas, historial: historial, METAS: METAS, GANANCIA_FRANQ: GANANCIA_FRANQ, premios: premios, tablero: tablero, r2: r2 };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.EMB = API;
 })(typeof window !== "undefined" ? window : this);
