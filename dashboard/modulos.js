@@ -179,7 +179,7 @@
             var porId = {}; tabs.forEach(function (m) { porId[m.id] = m; });
             var propios = tabs.filter(function (m) {
                 /* «Mis referidos» dejó la barra de arriba: vive en Motor comercial. Lo demás de todo el personal, solo si no hay otro tablero. */
-                if (m.todos && m.id !== "embajadores" && m.id !== "equipo") return false;
+                if (m.todos && m.id !== "embajadores" && m.id !== "equipo" && m.id !== "ubicacion") return false;
                 var padre = porId[DENTRO[m.id]];
                 return !(padre && (pais !== "paraguay" || padre.datosPY));
             });
