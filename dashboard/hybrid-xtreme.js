@@ -29,10 +29,11 @@
         var f = X.filtrar(S.filas, S.emp), tot = X.sumar(f), meses = X.porMes(f), anios = X.porAnio(f);
         if (!f.length) { v.appendChild(el("section", { class: "op-card" }, [el("p", { class: "op-muted", text: "Todavía no hay totales cargados. Cargalos abajo, con el archivo de Xperto." })])); }
         else {
-            var ult = meses[meses.length - 1], ant = meses.length > 1 ? meses[meses.length - 2] : null, va = ant ? X.variacion(ult.ingresos, ant.ingresos) : null;
+            var curMes = new Date().toISOString().slice(0, 7), ci = meses.length - 1; if (meses[ci].mes === curMes && ci > 0) ci--;   // el mes en curso no se compara: está a medias
+            var ult = meses[ci], ant = ci > 0 ? meses[ci - 1] : null, va = ant ? X.variacion(ult.ingresos, ant.ingresos) : null;
             v.appendChild(el("div", { class: "op-kpis" }, [
                 kpi("Vendido desde " + meses[0].mes, X.bs(tot.ingresos), meses.length + " meses"),
-                kpi("Último mes cargado (" + ult.mes + ")", X.bs(ult.ingresos), va == null ? "" : (va >= 0 ? "▲ " : "▼ ") + String(Math.abs(va)).replace(".", ",") + " % contra el mes anterior"),
+                kpi("Último mes completo (" + X.nombreMes(ult.mes).toLowerCase() + " " + ult.mes.slice(0, 4) + ")", X.bs(ult.ingresos), va == null ? "" : (va >= 0 ? "▲ " : "▼ ") + String(Math.abs(va)).replace(".", ",") + " % contra el mes anterior"),
                 kpi("Egresos registrados", X.bs(tot.egresos), "Incompleto: los gastos reales se registran en el ERP")]));
             var sd = (S.estado && S.estado.saldos) || null;
             if (sd) { var pc = Object.keys(sd).filter(function (k) { return !S.emp || X.empresaDe(k) === S.emp; }).reduce(function (a, k) { return a + sd[k]; }, 0); v.lastChild.appendChild(kpi("Por cobrar", X.bs(pc), "Saldo de ventas con deuda")); }
@@ -42,18 +43,21 @@
             if (dl.length) { var tD = el("table", { class: "hx-tabla" }, [el("tr", {}, [el("th", { text: "Día" }), el("th", { text: "Ventas" }), el("th", { text: "Cantidad" })])]);
                 dl.forEach(function (k) { tD.appendChild(el("tr", {}, [el("td", { text: k }), el("td", { text: X.bs(porDia[k].ingresos) }), el("td", { text: String(porDia[k].ventas) })])); });
                 v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Últimos días" }), el("div", { class: "op-scroll" }, [tD])])); }
-            // años
-            var tA = el("table", { class: "hx-tabla" }, [el("tr", {}, [el("th", { text: "Año (dic a nov)" }), el("th", { text: "Ventas" }), el("th", { text: "Cambio" }), el("th", { text: "Egresos" })])]);
-            anios.forEach(function (a, i) { var c = i ? X.variacion(a.ingresos, anios[i - 1].ingresos) : null;
-                tA.appendChild(el("tr", {}, [el("td", { text: "Año " + a.anio + (a.anio === 0 ? " (antes de dic. 2023)" : "") }), el("td", { text: X.bs(a.ingresos) }), el("td", { class: c == null ? "" : c >= 0 ? "hx-sube" : "hx-baja", text: c == null ? "—" : (c >= 0 ? "+" : "") + String(c).replace(".", ",") + " %" }), el("td", { text: X.bs(a.egresos) })])); });
-            v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Por año" }), el("div", { class: "op-scroll" }, [tA])]));
-            // meses (más nuevo arriba)
-            var max = meses.reduce(function (m, x) { return Math.max(m, x.ingresos); }, 1), sucs = X.sucursales(f);
-            var tM = el("table", { class: "hx-tabla" }, [el("tr", {}, [el("th", { text: "Mes" }), el("th", { text: "Ventas" }), el("th", { text: "" })].concat(sucs.map(function (s) { return el("th", { text: s }); })))]);
-            meses.slice().reverse().forEach(function (m) {
-                tM.appendChild(el("tr", {}, [el("td", { text: m.mes }), el("td", { text: X.bs(m.ingresos) }), el("td", {}, [el("span", { class: "hx-barra", style: "width:" + Math.max(1, Math.round(m.ingresos / max * 120)) + "px" })])].concat(sucs.map(function (s) { return el("td", { text: m.suc[s] ? X.bs(m.suc[s]) : "—" }); }))));
+            // por año calendario: resumen y, debajo, cada año con sus meses por nombre
+            var cal = X.porAnioCalendario(f), tA = el("table", { class: "hx-tabla" }, [el("tr", {}, [el("th", { text: "Año" }), el("th", { text: "Ventas" }), el("th", { text: "Cambio" }), el("th", { text: "Egresos" })])]);
+            cal.forEach(function (a, i) { var ant = cal[i + 1], enCurso = a.meses.some(function (m) { return m.mes === curMes; }), parcial = a.meses.length < 12 || enCurso, antCompleto = ant && ant.meses.length === 12, c = ant && !parcial && antCompleto ? X.variacion(a.ingresos, ant.ingresos) : null;
+                tA.appendChild(el("tr", {}, [el("td", { text: String(a.anio) + (enCurso ? " (en curso)" : parcial ? " (" + a.meses.length + (a.meses.length === 1 ? " mes)" : " meses)") : "") }), el("td", { text: X.bs(a.ingresos) }), el("td", { class: c == null ? "" : c >= 0 ? "hx-sube" : "hx-baja", text: c == null ? "—" : (c >= 0 ? "+" : "") + String(c).replace(".", ",") + " %" }), el("td", { text: X.bs(a.egresos) })])); });
+            v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Por año" }), el("div", { class: "op-scroll" }, [tA]), el("p", { class: "op-muted", text: "El cambio se calcula solo entre años completos." })]));
+            var sucs = X.sucursales(f), max = meses.reduce(function (m, x) { return Math.max(m, x.ingresos); }, 1);
+            cal.forEach(function (a, i) {
+                var tM = el("table", { class: "hx-tabla" }, [el("tr", {}, [el("th", { text: "Mes" }), el("th", { text: "Ventas" }), el("th", { text: "vs " + (a.anio - 1) }), el("th", { text: "" })].concat(sucs.map(function (s) { return el("th", { text: s }); })))]);
+                a.meses.forEach(function (m) {
+                    tM.appendChild(el("tr", {}, [el("td", { text: m.nombre + (m.mes === curMes ? " (en curso)" : "") }), el("td", { text: X.bs(m.ingresos) }), el("td", { class: m.cambio == null ? "" : m.cambio >= 0 ? "hx-sube" : "hx-baja", text: m.cambio == null ? "—" : (m.cambio >= 0 ? "▲ " : "▼ ") + String(Math.abs(m.cambio)).replace(".", ",") + " %" }),
+                        el("td", {}, [el("span", { class: "hx-barra", style: "width:" + Math.max(1, Math.round(m.ingresos / max * 120)) + "px" })])].concat(sucs.map(function (s) { return el("td", { text: m.suc[s] ? X.bs(m.suc[s]) : "—" }); }))));
+                });
+                var d = el("details", { class: "hx-anio" }, [el("summary", {}, [el("b", { text: String(a.anio) }), el("span", { text: " · " + X.bs(a.ingresos) })]), el("div", { class: "op-scroll" }, [tM])]);
+                if (i === 0) d.open = true; v.appendChild(el("section", { class: "op-card" }, [d]));
             });
-            v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Por mes y sucursal" }), el("div", { class: "op-scroll" }, [tM])]));
         }
         var est = S.estado;
         v.appendChild(el("p", { class: "op-muted", text: est ? "Último dato cargado: " + (est.datos_hasta || est.ultimo_mes || "—") + ". Cargado el " + String(est.fecha || "").slice(0, 16).replace("T", " ") + (est.por ? " por " + est.por : "") + "." : "Sin cargas todavía." }));
