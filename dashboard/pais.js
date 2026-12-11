@@ -31,7 +31,7 @@
     var HY = pais === "hybrid", NOM = HY ? "Hybrid" : "Paraguay";
     var LISTOS = ["equipo.html", "ubicacion.html", "computadoras.html", "app-prueba.html", "memos.html", "records.html", "automatizaciones.html", "legal.html", "redes.html", "reemplazos.html", "manual.html", "modulos.html", "muro.html", "comercial.html", "asistente.html", "referidos.html", "embajadores.html", "jarvis.html", "mantenimiento.html", "calificaciones.html", "tareas.html", "denuncia.html", "denuncias.html", "reclutamiento.html", "documentos.html", "pantallas.html", "pantalla.html", "sugerencias.html", "creativo.html", "referidos-ventas.html", "cobros-qr.html", "ruta.html", "snacks.html", "escuela.html", "ejecutiva.html", "carrera.html", "sedes.html", "franquicias.html", "financiamiento.html", "puntos.html", "meta.html", "clases.html", "entrenador.html", "entrenando.html"];
     /* Hybrid: solo las páginas que no leen datos de ningún país. El resto muestra el aviso hasta conectar el ERP de Hybrid. */
-    var LISTOS_HY = ["manual.html", "modulos.html", "roles.html", "computadoras.html", "tareas.html", "pantallas.html", "pantalla.html", "documentos.html", "mantenimiento.html", "reclutamiento.html", "denuncias.html", "denuncia.html", "sugerencias.html"];
+    var LISTOS_HY = ["equipo.html","manual.html", "modulos.html", "roles.html", "computadoras.html", "tareas.html", "pantallas.html", "pantalla.html", "documentos.html", "mantenimiento.html", "reclutamiento.html", "denuncias.html", "denuncia.html", "sugerencias.html"];
     var pag = location.pathname.split("/").pop() || "index.html";
     document.documentElement.classList.add("cm-py");
     function aplicar() {
