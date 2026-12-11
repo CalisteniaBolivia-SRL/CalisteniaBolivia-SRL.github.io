@@ -57,7 +57,7 @@
         v.appendChild(el("section", { class: "op-card" }, [
             el("h2", { text: "Panel de control remoto" }),
             el("p", { class: "op-muted", text: "Entrás con tu usuario del panel (no es el del ERP) y activás la verificación en dos pasos." }),
-            el("a", { class: "op-btn", href: SERVIDOR + "/", target: "_blank", rel: "noopener", text: "Abrir el panel" })
+            el("div", { class: "op-fila" }, [el("a", { class: "op-btn", href: SERVIDOR + "/?viewmode=1", target: "_blank", rel: "noopener", text: "Ver quién está registrado" }), el("a", { class: "op-btn op-btn-sec", href: SERVIDOR + "/", target: "_blank", rel: "noopener", text: "Abrir el panel" })])
         ]));
         /* Lista por sucursal */
         var grupos = {}, orden = [];
@@ -72,7 +72,7 @@
             idx.forEach(function (i) {
                 var e = M.equipos[i];
                 tb.appendChild(el("tr", {}, [
-                    el("td", { text: e.nombre }),
+                    el("td", {}, [el("a", { href: enlace(e), target: "_blank", rel: "noopener", text: e.nombre, title: "Ver la pantalla", onclick: function (ev) { ev.preventDefault(); controlar(e); } })]),
                     el("td", { text: e.nota || "" }),
                     el("td", {}, [el("button", { type: "button", class: "op-btn", text: "Ver y controlar", onclick: function () { controlar(e); } })]),
                     el("td", {}, [el("button", { type: "button", class: "op-btn op-btn-sec", text: "Quitar", onclick: function () { if (confirm("¿Quitar «" + e.nombre + "» de la lista? No la desinstala de la computadora.")) { M.equipos.splice(i, 1); guardar().then(pintar); } } })])
