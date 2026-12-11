@@ -60,7 +60,7 @@
         var sel = null;
         if (!ctx.soloRol) { sel = el("select", { class: "op-select", "aria-label": "Filtrar por cargo" }, [el("option", { value: "", text: "Todos los cargos" })]); sel.addEventListener("change", function () { filtro = sel.value; if (docsUlt) dibujar(docsUlt); }); c.appendChild(sel); }
         var div = el("div", { class: "rt-mapa", role: "img", "aria-label": "Mapa con la última ubicación de cada supervisor" });
-        var tb = el("tbody"), tabla = el("div", { class: "op-scroll" }, [el("table", { class: "rt-tabla" }, [el("thead", {}, [el("tr", {}, [ctx.soloRol ? "Supervisor" : "Persona", "Estado", "Cerca de", "Último módulo que vio", "Hora", ""].map(function (x) { return el("th", { text: x }); }))]), tb])]);
+        var tb = el("tbody"), tabla = el("div", { class: "op-scroll" }, [el("table", { class: "rt-tabla" }, [el("thead", {}, [el("tr", {}, [ctx.soloRol ? "Supervisor" : "Persona", "Estado", "Cerca de", "Último módulo que vio", "Hora", "", ""].map(function (x) { return el("th", { text: x }); }))]), tb])]);
         c.appendChild(div); c.appendChild(tabla); w.appendChild(c);
         var capa = null, sucs = (ctx.sucursales ? ctx.sucursales() : []).filter(function (s) { return s.lat != null && s.lon != null; }), primera = true;
         if (window.L && window.L.map) {
@@ -75,22 +75,35 @@
                 } catch (e) { div.remove(); }
             }, 0);
         } else div.remove();
-        var docsUlt = null;
+        var docsUlt = null, tels = {}, pedidos = {};
+        /* Teléfono de cada persona (guardado al ingresar con el ERP, en cm_usuario; solo lo lee Dirección). */
+        function waLink(t) {
+            var d = String(t || "").replace(/\D/g, "");
+            if (ctx.PY) { if (d.indexOf("595") !== 0) { d = d.replace(/^0+/, ""); if (d.length === 9) d = "595" + d; } } else if (d.length === 8) d = "591" + d;
+            return d.length >= 11 ? "https://wa.me/" + d : "";
+        }
+        function traerTel(docs) {
+            docs.forEach(function (d) {
+                var k = d.key_usuario; if (!k || pedidos[k] || !window.firebase) return; pedidos[k] = 1;
+                try { firebase.firestore().collection("cm_usuario").doc(k).get().then(function (x) { if (x.exists && x.data().telefono) { tels[k] = x.data().telefono; if (docsUlt) dibujar(docsUlt); } }, function () {}); } catch (e) {}
+            });
+        }
         function dibujar(docs) {
-            docsUlt = docs; var ahora = Date.now(); tb.textContent = "";
+            docsUlt = docs; traerTel(docs); var ahora = Date.now(); tb.textContent = "";
             if (sel) { var roles = {}; docs.forEach(function (d) { roles[d.rol || "equipo"] = d.rol_nombre || "Equipo"; });
                 var tiene = Array.prototype.map.call(sel.options, function (o) { return o.value; });
                 Object.keys(roles).forEach(function (k) { if (tiene.indexOf(k) < 0) sel.appendChild(el("option", { value: k, text: roles[k] })); }); }
             var lista = docs.filter(function (d) { return !filtro || d.rol === filtro; }).sort(function (a, b) { return String(a.nombre).localeCompare(String(b.nombre)); });
             if (capa) capa.clearLayers(); var pts = [];
-            if (!lista.length) tb.appendChild(el("tr", {}, [el("td", { colspan: "6", class: "op-muted", text: (filtro ? "Nadie de ese cargo empezó su jornada." : "Todavía nadie empezó su jornada.") })]));
+            if (!lista.length) tb.appendChild(el("tr", {}, [el("td", { colspan: "7", class: "op-muted", text: (filtro ? "Nadie de ese cargo empezó su jornada." : "Todavía nadie empezó su jornada.") })]));
             lista.forEach(function (d) {
                 var e = V.estado(d, ahora, hora(d.fecha)), ll = [Number(d.lat), Number(d.lon)];
                 if (!d.sucursal_cercana && sucs.length) { var cc = V.cercana({ lat: d.lat, lon: d.lon }, sucs); if (cc) { d.sucursal_cercana = cc.nombre; d.dist_m = cc.dist_m; } }
                 var cerca = d.sucursal_cercana ? (d.dist_m <= V.EN_SUCURSAL_M ? "En " + d.sucursal_cercana : "A " + (d.dist_m >= 1000 ? (Math.round(d.dist_m / 100) / 10) + " km" : d.dist_m + " m") + " de " + d.sucursal_cercana) : "—";
                 var conPos = V.posValida({ lat: d.lat, lon: d.lon }) && Math.abs(Number(d.lat)) > 0.001;
                 tb.appendChild(el("tr", {}, [el("td", {}, [el("b", { text: d.nombre || "—" }), ctx.soloRol ? null : el("small", { class: "op-muted", text: " · " + (d.rol_nombre || "Equipo") })]), el("td", {}, [el("span", { style: "color:" + e.color, text: "● " }), e.texto]), el("td", { text: cerca }), el("td", { text: d.modulo ? d.modulo + (d.modulo_fecha ? " · " + hora(d.modulo_fecha) : "") : "—" }), el("td", { text: hora(d.fecha) }),
-                    el("td", {}, [conPos ? el("a", { href: "https://www.google.com/maps?q=" + ll[0] + "," + ll[1], target: "_blank", rel: "noopener", text: "Ver en Maps" }) : null])]));
+                    el("td", {}, [conPos ? el("a", { href: "https://www.google.com/maps?q=" + ll[0] + "," + ll[1], target: "_blank", rel: "noopener", text: "Ver en Maps" }) : null]),
+                    el("td", {}, [waLink(tels[d.key_usuario]) ? el("a", { href: waLink(tels[d.key_usuario]), target: "_blank", rel: "noopener", text: "WhatsApp" }) : el("span", { class: "op-muted", text: "Sin teléfono" })])]));
                 if (capa && conPos) { capa.addLayer(window.L.marker(ll, { icon: pinColor(e.color, String(d.nombre || "?").trim().charAt(0).toUpperCase()) }).bindPopup("<b>" + esc(d.nombre) + "</b>" + (ctx.soloRol ? "" : "<br>" + esc(d.rol_nombre || "")) + "<br>" + esc(e.texto) + "<br>" + esc(cerca) + "<br>Último módulo: " + esc(d.modulo || "—") + "<br>" + esc(hora(d.fecha)))); pts.push(ll); }
             });
             if (primera && pts.length && mapaVivo) { primera = false; try { mapaVivo.fitBounds(window.L.latLngBounds(pts).pad(0.3), { maxZoom: 16 }); } catch (e) {} }
