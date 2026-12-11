@@ -7,7 +7,7 @@
    ===================================================================================================== */
 (function () {
     "use strict";
-    var PY = window.CM_PAIS === "paraguay";
+    var PY = window.CM_PAIS === "paraguay", HY = window.CM_PAIS === "hybrid";
     var $ = function (id) { return document.getElementById(id); };
     function el(tag, attrs, hijos) {
         var e = document.createElement(tag);
@@ -27,7 +27,7 @@
     function corta(s) { var p = String(s || "").slice(0, 10).split("-"); return p.length === 3 ? p[2] + "/" + p[1] : "—"; }
     function cuando(s) { var d = new Date(s); return isNaN(d) ? "" : corta(s) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
     function db() { return firebase.firestore(); }
-    function col() { return db().collection((PY ? "py_" : "") + "adm_tarea"); }
+    function col() { return db().collection((PY ? "py_" : HY ? "hy_" : "") + "adm_tarea"); }
     function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); }
     function errTxt(e) { return e && e.code === "permission-denied" ? "Tu usuario del ERP no tiene permiso para esto en /centro_mando (Administración o Dirección). Si te lo dieron hace poco, salí y volvé a entrar." : (e && e.message) || String(e); }
     /* Pagos (cuentas por pagar): monto, deducciones (en plata o %) y lo que queda a pagar. */
@@ -309,7 +309,7 @@
     }
 
     /* ---------- arranque ---------- */
-    $("op-eyebrow").textContent = "Calistenia Company · " + (PY ? "Paraguay" : "Bolivia") + " · Administración y Dirección";
+    $("op-eyebrow").textContent = (HY ? "Hybrid" : "Calistenia Company · " + (PY ? "Paraguay" : "Bolivia")) + " · Administración y Dirección";
     var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
     $("cm-salir").onclick = function () { if (window.CM) CM.cerrarSesion(); if (window.CMFB) CMFB.salir(); try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
     $("tk-nueva").addEventListener("click", function () { formulario(); });
@@ -317,7 +317,7 @@
         if (!window.CMFB || !CMFB.sesionVigente()) { msg("Salí del centro de mando y volvé a entrar con tu usuario del ERP para usar las tareas.", "bad"); return; }
         T.uid = CMFB.usuarioKey(); T.nombre = (window.CM_USUARIO && CM_USUARIO.nombre) || CMFB.nombre() || "";
         T.esDir = CMFB.tieneRolPais("direccion");
-        CMFB.util.sucursales().then(function (l) { T.sucursales = l; }, function () {});
+        if (!HY) CMFB.util.sucursales().then(function (l) { T.sucursales = l; }, function () {});
         cargar();
         setInterval(function () { var ae = document.activeElement; if (!document.hidden && $("tk-form").hidden && !(ae && /TEXTAREA|INPUT|SELECT/.test(ae.tagName))) cargar(); }, 60000);   // se actualiza solo cada minuto
     });
