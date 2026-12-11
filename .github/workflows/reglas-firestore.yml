@@ -1,0 +1,22 @@
+name: Publicar reglas de Firestore
+# Cada vez que cambia firestore.rules en main, se publican solas (sin pedirle nada a nadie).
+# Necesita el secreto FIREBASE_SERVICE_ACCOUNT (clave JSON de una cuenta de servicio con rol «Administrador de reglas de Firebase»).
+on:
+  push:
+    branches: [main]
+    paths: ["firestore.rules"]
+  workflow_dispatch:
+jobs:
+  reglas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clave de la cuenta de servicio
+        env:
+          CLAVE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$CLAVE" ]; then echo "Falta el secreto FIREBASE_SERVICE_ACCOUNT"; exit 1; fi
+          printf '%s' "$CLAVE" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+      - name: Publicar reglas
+        run: npx --yes firebase-tools@13 deploy --only firestore:rules --project centro-de-comando-a57cf --non-interactive
