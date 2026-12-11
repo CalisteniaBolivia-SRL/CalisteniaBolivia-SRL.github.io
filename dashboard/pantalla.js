@@ -248,6 +248,7 @@
         E.bajaLista = col("tv_lista").doc(id).onSnapshot(function (d) { E.lista = d.exists ? d.data() : null; reprogramar(); }, function () {});
     }
     function latido() {
+        if (q.get("vista")) return;   // «Ver cómo se ve» desde el panel: es una vista previa, no cuenta como tele encendida
         var info = (screen.width || 0) + "x" + (screen.height || 0);
         col("tv_pantalla").doc(codigo).update({ visto: firebase.firestore.FieldValue.serverTimestamp(), info: info }).catch(function () {});
     }
