@@ -61,3 +61,11 @@ test("armarIngreso: solo los campos del registro de ingreso", () => {
     assert.deepEqual(Object.keys(d).sort(), ["acepto", "dia", "fecha", "key_usuario", "lat", "lon", "nombre", "prec", "rol", "rol_nombre"]);
     assert.equal(d.dia, "2026-12-11"); assert.equal(d.lat, -17.76012);
 });
+
+test("armarDoc guarda el último módulo que vio", () => {
+    const V = require("../dashboard/ruta-vivo-logica.js");
+    const d = V.armarDoc({ key: "u1", nombre: "Ana", pos: { lat: -17.7, lon: -63.1, prec: 10 }, ahoraMs: Date.now(), modulo: "Ventas del día" });
+    assert.equal(d.modulo, "Ventas del día");
+    assert.ok(d.modulo_fecha);
+    assert.equal(V.armarDoc({ key: "u1", pos: { lat: -17.7, lon: -63.1 }, ahoraMs: Date.now() }).modulo, undefined);
+});

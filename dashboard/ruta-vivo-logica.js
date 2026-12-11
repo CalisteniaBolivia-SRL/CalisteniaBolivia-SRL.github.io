@@ -59,6 +59,7 @@
             lat: redondear(p.lat, 5), lon: redondear(p.lon, 5), prec: p.prec != null ? Math.max(0, Math.round(Number(p.prec))) : null,
             fecha: new Date(o.ahoraMs).toISOString(), activo: o.activo !== false, inicio: String(o.inicio || ""), acepto: String(o.acepto || "")
         };
+        if (o.modulo) { d.modulo = String(o.modulo).slice(0, 60); d.modulo_fecha = d.fecha; }
         if (c) { d.sucursal_cercana = String(c.nombre).slice(0, 80); d.dist_m = c.dist_m; }
         return d;
     }

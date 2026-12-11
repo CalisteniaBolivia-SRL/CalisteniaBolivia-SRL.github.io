@@ -24,6 +24,15 @@
     function clave() { return "cm_jornada_" + (PY ? "py" : "bo") + "_" + uid(); }
     function hoy() { return V.diaLocal(Date.now(), PY); }
     function hora(iso) { try { return new Intl.DateTimeFormat("es", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso)); } catch (e) { return ""; } }
+    /* Qué módulo del sistema está mirando la persona (nombre del registro de módulos o título de la página). */
+    function modulo() {
+        try {
+            var f = location.pathname.split("/").pop() || "index.html", lista = (window.CM_MODULOS && CM_MODULOS.lista) || [];
+            if (f === "" || f === "index.html" || /\/dashboard\/?$/.test(location.pathname)) return "Portal (inicio)";
+            for (var i = 0; i < lista.length; i++) { var m = lista[i], h = ""; try { h = String(m.href(PY ? "paraguay" : "bolivia")).split(/[?#]/)[0]; } catch (e) {} if (h && h === f) return m.tipo === "pantalla" ? "Muro · " + m.nombre : m.nombre; }
+            return String(document.title || f).split(" · ")[0].slice(0, 60);
+        } catch (e) { return ""; }
+    }
     function guardarLocal() {
         try { if (S.activa) localStorage.setItem(clave(), JSON.stringify({ inicio: S.inicio, acepto: S.acepto, ult: S.ult })); else localStorage.removeItem(clave()); } catch (e) {}
     }
@@ -32,9 +41,9 @@
 
     /* ---------- envío ---------- */
     function enviar(pos, activo) {
-        var d = V.armarDoc({ key: uid(), nombre: nombre(), rol: rol(), pos: pos, ahoraMs: Date.now(), activo: activo, inicio: S.inicio, acepto: S.acepto, sucursales: S.sucs ? S.sucs() : [] });
+        var d = V.armarDoc({ key: uid(), nombre: nombre(), rol: rol(), pos: pos, ahoraMs: Date.now(), activo: activo, inicio: S.inicio, acepto: S.acepto, sucursales: S.sucs ? S.sucs() : [], modulo: modulo() });
         return col("ub_vivo").doc(uid()).set(d).then(function () {
-            S.ult = { lat: pos.lat, lon: pos.lon, t: Date.now() }; S.enviadas++; S.error = ""; guardarLocal();
+            S.ult = { lat: pos.lat, lon: pos.lon, t: Date.now() }; S.modEnviado = d.modulo || ""; S.enviadas++; S.error = ""; guardarLocal();
         }, function (e) { S.error = e && e.code === "permission-denied" ? "No se pudo guardar tu ubicación (falta un permiso en la base). Avisale a Dirección." : "No se pudo guardar tu ubicación."; });
     }
     /* El registro de ingreso del día: se crea una sola vez; si ya existe, la base lo rechaza y no pasa nada. */
@@ -52,7 +61,7 @@
         S.ultPos = pos;
         if (V.jornadaVencida(S.inicio, Date.now()) || V.diaLocal(Date.parse(S.inicio), PY) !== hoy()) { terminar(true); return; }
         if (!(window.CMFB && CMFB.sesionVigente())) { parar(); return; }
-        if (V.debeEnviar(S.ult, pos, Date.now())) enviar(pos, true).then(avisar);
+        if (V.debeEnviar(S.ult, pos, Date.now()) || (modulo() && modulo() !== S.modEnviado)) enviar(pos, true).then(avisar);
     }
     function alError(e) {
         S.error = e && e.code === 1 ? "No diste permiso de ubicación. Activalo en los ajustes del navegador para esta página." : "No se pudo leer la ubicación (probá con el GPS prendido y al aire libre).";

@@ -401,10 +401,10 @@ service cloud.firestore {
     // La ve Dirección (todos) y Administración (solo supervisores). Cada uno ve la suya.
     match /ub_vivo/{id} {
       allow read: if permiso('direccion') || (permiso('administracion') && resource.data.rol == 'supervision') || (sesion() && id == yo());
-      allow create, update: if sesion() && id == yo() && request.resource.data.key_usuario == yo() && soloCampos(['key_usuario', 'nombre', 'rol', 'rol_nombre', 'lat', 'lon', 'prec', 'fecha', 'activo', 'inicio', 'acepto', 'sucursal_cercana', 'dist_m'])
+      allow create, update: if sesion() && id == yo() && request.resource.data.key_usuario == yo() && soloCampos(['key_usuario', 'nombre', 'rol', 'rol_nombre', 'lat', 'lon', 'prec', 'fecha', 'activo', 'inicio', 'acepto', 'sucursal_cercana', 'dist_m', 'modulo', 'modulo_fecha'])
         && request.resource.data.lat is number && request.resource.data.lon is number
         && request.resource.data.lat >= -90 && request.resource.data.lat <= 90 && request.resource.data.lon >= -180 && request.resource.data.lon <= 180
-        && request.resource.data.activo is bool && texto('nombre', 80) && texto('rol', 30) && texto('rol_nombre', 40) && texto('sucursal_cercana', 80) && texto('fecha', 40) && texto('inicio', 40) && texto('acepto', 40);
+        && request.resource.data.activo is bool && texto('nombre', 80) && texto('rol', 30) && texto('rol_nombre', 40) && texto('sucursal_cercana', 80) && texto('modulo', 60) && texto('modulo_fecha', 40) && texto('fecha', 40) && texto('inicio', 40) && texto('acepto', 40);
       allow delete: if permiso('direccion');
     }
     // Registro de ingreso: la primera vez que cada persona empieza su jornada del día (hora y lugar). Se crea una sola vez
@@ -448,10 +448,10 @@ service cloud.firestore {
     // La ve Dirección (todos) y Administración (solo supervisores). Cada uno ve la suya.
     match /py_ub_vivo/{id} {
       allow read: if permisoPY('direccion') || (permisoPY('administracion') && resource.data.rol == 'supervision') || (sesion() && id == yo());
-      allow create, update: if sesion() && id == yo() && request.resource.data.key_usuario == yo() && soloCampos(['key_usuario', 'nombre', 'rol', 'rol_nombre', 'lat', 'lon', 'prec', 'fecha', 'activo', 'inicio', 'acepto', 'sucursal_cercana', 'dist_m'])
+      allow create, update: if sesion() && id == yo() && request.resource.data.key_usuario == yo() && soloCampos(['key_usuario', 'nombre', 'rol', 'rol_nombre', 'lat', 'lon', 'prec', 'fecha', 'activo', 'inicio', 'acepto', 'sucursal_cercana', 'dist_m', 'modulo', 'modulo_fecha'])
         && request.resource.data.lat is number && request.resource.data.lon is number
         && request.resource.data.lat >= -90 && request.resource.data.lat <= 90 && request.resource.data.lon >= -180 && request.resource.data.lon <= 180
-        && request.resource.data.activo is bool && texto('nombre', 80) && texto('rol', 30) && texto('rol_nombre', 40) && texto('sucursal_cercana', 80) && texto('fecha', 40) && texto('inicio', 40) && texto('acepto', 40);
+        && request.resource.data.activo is bool && texto('nombre', 80) && texto('rol', 30) && texto('rol_nombre', 40) && texto('sucursal_cercana', 80) && texto('modulo', 60) && texto('modulo_fecha', 40) && texto('fecha', 40) && texto('inicio', 40) && texto('acepto', 40);
       allow delete: if permisoPY('direccion');
     }
     // Registro de ingreso: la primera vez que cada persona empieza su jornada del día (hora y lugar). Se crea una sola vez
