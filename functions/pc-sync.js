@@ -17,7 +17,7 @@ exports.pcSync = onRequest({ region: "southamerica-east1", maxInstances: 2, time
     const lista = Array.isArray(req.body && req.body.equipos) ? req.body.equipos : [];
     const equipos = lista.slice(0, 200).map((e) => ({
         nodeid: txt(e.nodeid, 120).replace(/[^A-Za-z0-9$@%_\-]/g, ""),
-        nombre: txt(e.nombre, 80), grupo: txt(e.grupo, 60), visto: txt(e.visto, 40)
+        nombre: txt(e.nombre, 80), grupo: txt(e.grupo, 60), visto: txt(e.visto, 40), enlinea: e.enlinea === true
     })).filter((e) => e.nodeid);
     await admin.firestore().collection("pc_nodos").doc("mesh").set({ equipos, actualizado: new Date().toISOString() });
     res.json({ ok: true, equipos: equipos.length });
