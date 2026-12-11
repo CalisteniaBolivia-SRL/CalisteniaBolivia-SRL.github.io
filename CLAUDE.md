@@ -42,6 +42,13 @@ Palabras del director: «Nunca más me pidas hacerlo. Vos tenés como regla hace
 - No pedirle al director que entre a GitHub ni que apriete «Merge». Después se verifica que `main` tenga el cambio.
 - Si el sistema igual bloquea el merge, decírselo claro en una línea (qué PR quedó esperando); no buscar otro camino.
 
+## Regla permanente: lo técnico lo hago yo, nunca se lo pido al director
+Palabras del director: «Guardarlo automáticamente, que lo tenés que hacer vos siempre, toda la vida.»
+- Servidores, cuentas, claves de acceso de equipo, configuraciones en Google Cloud / Firebase / ERP: las hago yo. No le pido
+  al director pegar comandos ni entrar a consolas; solo le pido lo que es imposible sin él (código de Google de un solo uso,
+  login de una cuenta suya) y siempre con el link directo.
+- Contraseñas: las pone o las cambia el director por su cuenta; nunca van al repositorio ni se muestran en el chat.
+
 ## Otras reglas
 - Datos de clientes y cifras: nunca en el repositorio (es público). Van en Firestore con reglas (`firestore.rules`).
 - Reglas de Firestore: se publican con la API de firebaserules (ruleset + release `cloud.firestore`).
