@@ -12,6 +12,7 @@
         { id: "calistenia_bo", nombre: "Calistenia Bolivia", color: "#E30613" },
         { id: "calistenia_py", nombre: "Calistenia Paraguay", color: "#E30613" },
         { id: "hybrid", nombre: "Hybrid", color: "#FFFFFF" },
+        { id: "mcp", nombre: "MCP", color: "#8A8F96" },
         { id: "otra", nombre: "Otra empresa del grupo", color: "#8A8F96" }
     ];
     var COLOR_DEFECTO = "#8A8F96";
@@ -102,7 +103,7 @@
     /* Alta o edición de un chinche. ed = null (nuevo) | { id, empresa, nombre, lat, lon, direccion } | { ref, ... } para una sucursal del ERP. */
     function formulario(recargar, ed) {
         ed = ed || {}; var esErp = !!ed.ref;
-        var emp = el("select", {}, LISTA.filter(function (e) { return e.id !== "calistenia_bo"; }).map(function (e) { var o = el("option", { value: e.id, text: e.nombre }); if (e.id === ed.empresa) o.selected = true; return o; }));
+        var emp = el("select", {}, LISTA.map(function (e) { var o = el("option", { value: e.id, text: e.nombre }); if (e.id === ed.empresa) o.selected = true; return o; }));
         if (esErp) emp.disabled = true;
         var nom = el("input", { type: "text", maxlength: "80", placeholder: "Ej.: Sede Asunción", autocomplete: "off", value: ed.nombre || "" });
         var ub = el("input", { type: "text", maxlength: "400", placeholder: "Link de Google Maps o «-25.28, -57.63»", autocomplete: "off", value: ed.lat != null ? ed.lat + ", " + ed.lon : "" });
@@ -147,7 +148,7 @@
     function armar(caja, editando) {
         caja.textContent = "";
         caja.appendChild(el("h2", { text: "Mapa del grupo" }));
-        caja.appendChild(el("p", { class: "op-muted", text: "Cada chinche es un lugar de una empresa del grupo. Las sucursales de Calistenia Bolivia salen solas del ERP (las podés mover, renombrar u ocultar); el resto lo agregás y editás acá abajo." }));
+        caja.appendChild(el("p", { class: "op-muted", text: "Cada chinche es un lugar de una empresa del grupo. Las sucursales de Calistenia Bolivia salen solas del ERP (las podés mover, renombrar u ocultar) y, si el ERP no responde, las agregás a mano; el resto de las empresas también lo agregás y editás acá abajo." }));
         var ley = el("div", { class: "ho-leyenda" }); caja.appendChild(ley);
         var div = el("div", { class: "hm-mapa", role: "img", "aria-label": "Mapa de los lugares del grupo" }); caja.appendChild(div);
         var lista = el("div", {}); caja.appendChild(lista);
@@ -175,7 +176,7 @@
             });
             if (filas.length) lista.appendChild(el("ul", { class: "hm-lista" }, filas));
             if (editando) { var d = el("details", { open: "open" }, [el("summary", { text: "Editar «" + (editando.nombre || "") + "»" }), formulario(recargar, editando)]); lista.appendChild(d); d.scrollIntoView && d.scrollIntoView({ block: "nearest" }); }
-            else lista.appendChild(el("details", {}, [el("summary", { text: "Agregar un lugar (Paraguay, Hybrid, otras empresas)" }), formulario(recargar, null)]));
+            else lista.appendChild(el("details", {}, [el("summary", { text: "Agregar un lugar (cualquier empresa, también Calistenia Bolivia)" }), formulario(recargar, null)]));
             lista.appendChild(el("details", {}, [el("summary", { text: "Empresas y colores" }), panelEmpresas(recargar)]));
         });
     }
