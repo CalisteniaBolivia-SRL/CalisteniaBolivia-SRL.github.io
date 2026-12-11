@@ -118,7 +118,7 @@
         { id: "operaciones", nombre: "Operaciones y sedes" },
         { id: "talento", nombre: "Talento y desempeño" }
     ];
-    var AREA_DE = { ejecutiva: "pulso", ingresos: "pulso", sedes: "pulso", direccion: "pulso", puntos: "pulso", franquicias: "pulso", financiamiento: "pulso", hybrid_franquicia: "pulso", asistente: "pulso", reportes: "pulso", contabilidad: "pulso",
+    var AREA_DE = { ejecutiva: "pulso", ingresos: "pulso", sedes: "pulso", direccion: "pulso", puntos: "pulso", franquicias: "pulso", financiamiento: "pulso", hybrid_franquicia: "pulso", hybrid_ventas: "pulso", asistente: "pulso", reportes: "pulso", contabilidad: "pulso",
         marketing: "comercial", meta: "comercial", redes: "comercial", creativo: "comercial", pantallas: "comercial", jefe_atc: "comercial", ref_ventas: "comercial", embajadores: "comercial", escuela_ventas: "comercial", snacks: "comercial",
         atc: "retencion", sugerencias: "retencion", entrenando: "retencion", records: "retencion",
         automatizaciones: "operaciones", supervision: "operaciones", ruta: "operaciones", plan_clases: "operaciones", mantenimiento: "operaciones", administracion: "operaciones", tareas: "operaciones", equipo: "operaciones", cobros_qr: "operaciones", legal: "operaciones", documentos: "operaciones",
@@ -127,12 +127,12 @@
        Tareas, ATC y Referidos nuevos se escondían dentro de otro tablero; siguen también como pestaña ahí adentro.) */
     /* Dirección General, Ingresos en vivo y Tablero de sedes viven como pestañas de la Vista ejecutiva. */
     var DENTRO = { direccion: "ejecutiva", ingresos: "ejecutiva", sedes: "ejecutiva", puntos: "ejecutiva", records: "pantallas" };
-    var ORDEN = ["hybrid_franquicia", "ejecutiva", "direccion", "ingresos", "sedes", "puntos", "franquicias", "financiamiento", "contabilidad", "asistente", "reportes",
+    var ORDEN = ["hybrid_franquicia", "hybrid_ventas", "ejecutiva", "direccion", "ingresos", "sedes", "puntos", "franquicias", "financiamiento", "contabilidad", "asistente", "reportes",
         "jefe_atc", "ref_ventas", "marketing", "meta", "redes", "creativo", "pantallas", "escuela_ventas", "snacks", "embajadores",
         "atc", "entrenando", "records", "sugerencias",
         "automatizaciones", "supervision", "ruta", "plan_clases", "mantenimiento", "administracion", "equipo", "tareas", "cobros_qr", "legal", "documentos",
         "rrhh", "memos", "reclutamiento", "carrera", "mi_entrenamiento", "mi_carrera", "denuncias"];
-    var CORTO = { hybrid_franquicia: "La sede, los equipos y el plan a 10 años", ejecutiva: "Áreas, ingresos, sedes y equilibrio", ingresos: "Lo que entra, en vivo", sedes: "Cada sede medida igual", franquicias: "Modelo, regalías e inversionistas", financiamiento: "Cómo ayudar a financiar una franquicia", puntos: "Equilibrio, préstamos y deudas", asistente: "Preguntale lo que quieras, por voz", automatizaciones: "Alertas, cierre del día y renovaciones solas", direccion: "Semáforo de todas las áreas", reportes: "Control y auditoría",
+    var CORTO = { hybrid_franquicia: "La sede, los equipos y el plan a 10 años", hybrid_ventas: "Ventas por mes, año y sucursal", ejecutiva: "Áreas, ingresos, sedes y equilibrio", ingresos: "Lo que entra, en vivo", sedes: "Cada sede medida igual", franquicias: "Modelo, regalías e inversionistas", financiamiento: "Cómo ayudar a financiar una franquicia", puntos: "Equilibrio, préstamos y deudas", asistente: "Preguntale lo que quieras, por voz", automatizaciones: "Alertas, cierre del día y renovaciones solas", direccion: "Semáforo de todas las áreas", reportes: "Control y auditoría",
         atc: "Tu lista para llamar y vender", escuela_ventas: "Cómo vender cada plan y producto", jefe_atc: "Tu equipo, tus clientes, referidos y comisiones", ref_ventas: "Llamar y cobrar a los referidos", pantallas: "Las teles de las sucursales", snacks: "Qué se vende, stock y qué comprar", embajadores: "Tu código de referidos, contenido semanal, premios y comisiones",
         marketing: "Ventas, paquetes y campañas", meta: "Qué hacer para llegar a la meta", redes: "Calendario, publicación y atención", creativo: "Piezas y videos con IA",
         supervision: "Sucursales, entrenadores y reemplazos", plan_clases: "Clases de la semana y trabajador del mes", ruta: "Visitas de la semana a cada sucursal", entrenando: "Nombre y foto de los que están en clase", mantenimiento: "Checklist de sucursales y fallas",
@@ -144,7 +144,8 @@
 
     /* Módulos que solo existen en Hybrid y guardan sus propios datos (no leen el ERP): no aparecen en Bolivia ni en Paraguay. */
     var PROPIOS_HYBRID = [
-        { id: "hybrid_franquicia", propio: true, tipo: "tablero", nombre: "Franquicia y equipos", quien: { hybrid: "Dirección General" }, rol: "Central de franquicias y venta de equipos", que: "La sede, el paquete de equipos, lo que deja una sede y el plan a 10 años. Todo lo cargás vos.", permisos: ["direccion"], href: function () { return "hybrid.html"; } }
+        { id: "hybrid_franquicia", propio: true, tipo: "tablero", nombre: "Franquicia y equipos", quien: { hybrid: "Dirección General" }, rol: "Central de franquicias y venta de equipos", que: "La sede, el paquete de equipos, lo que deja una sede y el plan a 10 años. Todo lo cargás vos.", permisos: ["direccion"], href: function () { return "hybrid.html"; } },
+        { id: "hybrid_ventas", propio: true, tipo: "tablero", nombre: "Ventas de Hybrid y Xtreme", quien: { hybrid: "Dirección General" }, rol: "Ventas por sucursal, mes y año", que: "Los totales de Xperto por mes, año y sucursal. Se cargan acá, sin nombres de clientes.", permisos: ["direccion"], href: function () { return "hybrid-xtreme.html?empresa=hybrid"; } }
     ];
 
     /* Arma en el portal la lista del muro y las tarjetas de tableros de ese país, según permisos y checklist. */
