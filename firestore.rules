@@ -37,6 +37,20 @@ service cloud.firestore {
         && request.resource.data.lugares is list && request.resource.data.lugares.size() <= 60 && texto('actualizado', 40);
       allow delete: if dueno();
     }
+    /* Computadoras (control remoto de las PC de cada sucursal): lista por país y registro de cada control. Solo Dirección. */
+    match /pc_lista/{d} {
+      allow read: if permiso('direccion');
+      allow create, update: if permiso('direccion') && (d == 'bolivia' || d == 'paraguay') && soloCampos(['equipos', 'actualizado'])
+        && request.resource.data.equipos is list && request.resource.data.equipos.size() <= 80 && texto('actualizado', 40);
+      allow delete: if false;
+    }
+    match /pc_registro/{id} {
+      allow read: if permiso('direccion');
+      allow create: if permiso('direccion') && soloCampos(['pais', 'equipo', 'sucursal', 'uid', 'quien', 'fecha'])
+        && request.resource.data.pais in ['bolivia', 'paraguay'] && request.resource.data.uid == yo()
+        && texto('equipo', 80) && texto('sucursal', 80) && texto('quien', 80) && texto('fecha', 40);
+      allow update, delete: if false;
+    }
     match /hold_cfg/{d} {
       allow read: if dueno();
       allow write: if dueno() && d == 'general' && soloCampos(['cambio', 'modo', 'actualizado', 'por'])
