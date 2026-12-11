@@ -12,6 +12,7 @@
         { id: "calistenia_bo", nombre: "Calistenia Bolivia", color: "#E30613" },
         { id: "calistenia_py", nombre: "Calistenia Paraguay", color: "#E30613" },
         { id: "hybrid", nombre: "Hybrid", color: "#FFFFFF" },
+        { id: "xtreme", nombre: "Xtreme", color: "#8A8F96" },
         { id: "mcp", nombre: "MCP", color: "#8A8F96" },
         { id: "otra", nombre: "Otra empresa del grupo", color: "#8A8F96" }
     ];
@@ -166,16 +167,22 @@
                     el("button", { type: "button", class: "op-btn", text: o.oculto ? "Mostrar" : "Ocultar", onclick: function () {
                         db().doc(o.id || ("erp_" + s.nombre.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")))
                             .set({ empresa: "calistenia_bo", ref: s.nombre, nombre: nombre, direccion: ed.direccion || "", lat: Number(ed.lat) || 0, lon: Number(ed.lon) || 0, oculto: !o.oculto, creado: o.creado || new Date().toISOString() }).then(function () { M.manuales = null; recargar(); }, function (e) { alert("No se pudo guardar: " + errTxt(e)); }); } })];
-                filas.push(el("li", {}, [el("i", { class: "hm-muestra", style: "background:" + colorDe("calistenia_bo") }), el("b", { text: nombre }), " · " + nombreDe("calistenia_bo") + (o.oculto ? " · oculto" : (ed.lat == null ? " · sin ubicación" : "")), " "].concat(acc)));
+                filas.push({ e: "calistenia_bo", li: el("li", {}, [el("i", { class: "hm-muestra", style: "background:" + colorDe("calistenia_bo") }), el("b", { text: nombre }), " · " + nombreDe("calistenia_bo") + (o.oculto ? " · oculto" : (ed.lat == null ? " · sin ubicación" : "")), " "].concat(acc)) });
             });
             man.filter(function (m) { return !m.ref; }).forEach(function (m) {
                 var ed = { id: m.id, empresa: m.empresa, nombre: m.nombre, lat: m.lat, lon: m.lon, direccion: m.direccion, creado: m.creado };
-                filas.push(el("li", {}, [el("i", { class: "hm-muestra", style: "background:" + colorDe(m.empresa) }), el("b", { text: m.nombre }), " · " + nombreDe(m.empresa), " ",
+                filas.push({ e: m.empresa || "otra", li: el("li", {}, [el("i", { class: "hm-muestra", style: "background:" + colorDe(m.empresa) }), el("b", { text: m.nombre }), " · " + nombreDe(m.empresa), " ",
                     el("button", { type: "button", class: "op-btn", text: "Editar", onclick: function () { armar(caja, ed); } }),
-                    el("button", { type: "button", class: "op-btn", text: "Quitar", onclick: function () { if (confirm("¿Quitar «" + m.nombre + "» del mapa?")) db().doc(m.id).delete().then(function () { M.manuales = null; recargar(); }, function (e) { alert("No se pudo quitar: " + errTxt(e)); }); } })]));
+                    el("button", { type: "button", class: "op-btn", text: "Quitar", onclick: function () { if (confirm("¿Quitar «" + m.nombre + "» del mapa?")) db().doc(m.id).delete().then(function () { M.manuales = null; recargar(); }, function (e) { alert("No se pudo quitar: " + errTxt(e)); }); } })]) });
             });
             /* La lista de lugares va plegada: se despliega solo si hace falta. */
-            lista.appendChild(el("details", { class: "hm-plegable" }, [el("summary", { text: resumen }), filas.length ? el("ul", { class: "hm-lista" }, filas) : el("p", { class: "op-muted", text: "Todavía no hay lugares." })]));
+            var grupos = LISTA.map(function (e) {
+                var mias = filas.filter(function (f) { return f.e === e.id; });
+                return el("details", { class: "hm-grupo" }, [el("summary", {}, [el("i", { class: "hm-muestra", style: "background:" + e.color }), el("b", { text: " " + (e.id === "calistenia_bo" ? "Sucursales de Bolivia" : e.id === "calistenia_py" ? "Sucursales de Paraguay" : e.nombre) }), el("small", { class: "op-muted", text: " · " + mias.length + (mias.length === 1 ? " lugar" : " lugares") })]),
+                    mias.length ? el("ul", { class: "hm-lista" }, mias.map(function (f) { return f.li; })) : el("p", { class: "op-muted", text: "Todavía no hay lugares de esta empresa. Agregalos abajo, en «Agregar un lugar»." })]);
+            }).filter(function (d, i) { var e = LISTA[i]; return ["calistenia_bo", "calistenia_py", "hybrid", "xtreme"].indexOf(e.id) >= 0 || filas.some(function (f) { return f.e === e.id; }); });
+            /* Todo plegado: primero el total; adentro, un desplegable por empresa. */
+            lista.appendChild(el("details", { class: "hm-plegable" }, [el("summary", { text: resumen }), el("div", { class: "hm-grupos" }, grupos)]));
             if (editando) { var d = el("details", { open: "open" }, [el("summary", { text: "Editar «" + (editando.nombre || "") + "»" }), formulario(recargar, editando)]); lista.appendChild(d); d.scrollIntoView && d.scrollIntoView({ block: "nearest" }); }
             else lista.appendChild(el("details", {}, [el("summary", { text: "Agregar un lugar (cualquier empresa, también Calistenia Bolivia)" }), formulario(recargar, null)]));
             lista.appendChild(el("details", {}, [el("summary", { text: "Empresas y colores" }), panelEmpresas(recargar)]));
