@@ -51,3 +51,13 @@ test("rolDe: el primero que tenga, o Equipo", () => {
     assert.deepEqual(V.rolDe(p => p === "direccion" || p === "supervision"), { id: "direccion", nombre: "Dirección" });
     assert.deepEqual(V.rolDe(() => false), { id: "equipo", nombre: "Equipo" });
 });
+test("diaLocal: el día de cada país, no el de Greenwich", () => {
+    const ms = Date.parse("2026-12-12T02:30:00Z");   // 22:30 del 11 en Bolivia
+    assert.equal(V.diaLocal(ms, false), "2026-12-11");
+    assert.equal(V.diaLocal(Date.parse("2026-12-12T12:00:00Z"), true), "2026-12-12");
+});
+test("armarIngreso: solo los campos del registro de ingreso", () => {
+    const d = V.armarIngreso({ key: "u1", nombre: "Ana", rol: { id: "entrenador", nombre: "Entrenador" }, pos: { lat: -17.760123456, lon: -63.195123456, prec: 9.2 }, ahoraMs: Date.parse("2026-12-11T12:00:00Z"), py: false, acepto: "x" });
+    assert.deepEqual(Object.keys(d).sort(), ["acepto", "dia", "fecha", "key_usuario", "lat", "lon", "nombre", "prec", "rol", "rol_nombre"]);
+    assert.equal(d.dia, "2026-12-11"); assert.equal(d.lat, -17.76012);
+});

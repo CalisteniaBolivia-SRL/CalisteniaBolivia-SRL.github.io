@@ -1,0 +1,169 @@
+/* =====================================================================================================
+   Jornada y registro de ingreso · para TODOS los usuarios, en todas las pantallas del centro de mando.
+   Lo carga cm-firebase.js (una sola vez por página). Lo que hace:
+   - Al abrir el portal (index) sin jornada en curso, pide registrar el ingreso: queda guardada la hora y el lugar del primer
+     ingreso del día (ub_ingreso, una sola vez por día) y empieza la jornada: la última ubicación (ub_vivo) se manda cada ~2 min.
+   - La jornada sigue sola al pasar de una pantalla a otra (el estado vive en el navegador) y muestra una franja abajo con
+     «Terminar jornada». Se corta al terminar, al salir del centro de mando, a las 14 horas o al cambiar el día.
+   - Un navegador no sigue la ubicación con la pantalla bloqueada o la página cerrada.
+   Bolivia y Paraguay: py_ub_vivo / py_ub_ingreso cuando la página es de Paraguay.
+   ===================================================================================================== */
+(function () {
+    "use strict";
+    if (window.JORNADA || window.top !== window.self) return;
+    var V = window.RUTA_VIVO_LOGICA;
+    if (!V) return;
+    var PY = window.CM_PAIS === "paraguay";
+    var S = { activa: false, watch: null, ult: null, ultPos: null, inicio: "", acepto: "", lock: null, error: "", enviadas: 0, oyentes: [], sucs: null, ingreso: null, listo: false };
+
+    function db() { return firebase.firestore(); }
+    function col(n) { return db().collection((PY ? "py_" : "") + n); }
+    function uid() { return window.CMFB ? CMFB.usuarioKey() : ""; }
+    function nombre() { return (window.CM_USUARIO && CM_USUARIO.nombre) || (window.CMFB && CMFB.nombre()) || ""; }
+    function rol() { return V.rolDe(function (r) { return CMFB.tieneRolPais(r); }); }
+    function clave() { return "cm_jornada_" + (PY ? "py" : "bo") + "_" + uid(); }
+    function hoy() { return V.diaLocal(Date.now(), PY); }
+    function hora(iso) { try { return new Intl.DateTimeFormat("es", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso)); } catch (e) { return ""; } }
+    function guardarLocal() {
+        try { if (S.activa) localStorage.setItem(clave(), JSON.stringify({ inicio: S.inicio, acepto: S.acepto, ult: S.ult })); else localStorage.removeItem(clave()); } catch (e) {}
+    }
+    function leerLocal() { try { return JSON.parse(localStorage.getItem(clave()) || "null"); } catch (e) { return null; } }
+    function avisar() { S.oyentes.forEach(function (f) { try { f(); } catch (e) {} }); franja(); }
+
+    /* ---------- envío ---------- */
+    function enviar(pos, activo) {
+        var d = V.armarDoc({ key: uid(), nombre: nombre(), rol: rol(), pos: pos, ahoraMs: Date.now(), activo: activo, inicio: S.inicio, acepto: S.acepto, sucursales: S.sucs ? S.sucs() : [] });
+        return col("ub_vivo").doc(uid()).set(d).then(function () {
+            S.ult = { lat: pos.lat, lon: pos.lon, t: Date.now() }; S.enviadas++; S.error = ""; guardarLocal();
+        }, function (e) { S.error = e && e.code === "permission-denied" ? "No se pudo guardar tu ubicación (falta un permiso en la base). Avisale a Dirección." : "No se pudo guardar tu ubicación."; });
+    }
+    /* El registro de ingreso del día: se crea una sola vez; si ya existe, la base lo rechaza y no pasa nada. */
+    function registrarIngreso(pos) {
+        var dia = hoy(), marca = "cm_ingreso_" + (PY ? "py" : "bo") + "_" + uid() + "_" + dia;
+        try { var previo = localStorage.getItem(marca); if (previo) { S.ingreso = previo; return Promise.resolve(); } } catch (e) {}
+        var d = V.armarIngreso({ key: uid(), nombre: nombre(), rol: rol(), pos: pos, ahoraMs: Date.now(), py: PY, acepto: S.acepto });
+        return col("ub_ingreso").doc(uid() + "_" + dia).set(d).then(function () { S.ingreso = d.fecha; }, function () {
+            return col("ub_ingreso").doc(uid() + "_" + dia).get().then(function (x) { if (x.exists) S.ingreso = x.data().fecha; }, function () {});
+        }).then(function () { try { if (S.ingreso) localStorage.setItem(marca, S.ingreso); } catch (e) {} });
+    }
+    function alPosicion(p) {
+        if (!S.activa) return;
+        var pos = { lat: p.coords.latitude, lon: p.coords.longitude, prec: p.coords.accuracy };
+        S.ultPos = pos;
+        if (V.jornadaVencida(S.inicio, Date.now()) || V.diaLocal(Date.parse(S.inicio), PY) !== hoy()) { terminar(true); return; }
+        if (!(window.CMFB && CMFB.sesionVigente())) { parar(); return; }
+        if (V.debeEnviar(S.ult, pos, Date.now())) enviar(pos, true).then(avisar);
+    }
+    function alError(e) {
+        S.error = e && e.code === 1 ? "No diste permiso de ubicación. Activalo en los ajustes del navegador para esta página." : "No se pudo leer la ubicación (probá con el GPS prendido y al aire libre).";
+        avisar();
+    }
+    function pantallaPrendida() {
+        try { if (navigator.wakeLock && navigator.wakeLock.request) navigator.wakeLock.request("screen").then(function (l) { S.lock = l; }, function () {}); } catch (e) {}
+    }
+    document.addEventListener("visibilitychange", function () { if (S.activa && document.visibilityState === "visible") pantallaPrendida(); });
+    function seguir() {
+        if (S.watch != null) navigator.geolocation.clearWatch(S.watch);
+        S.watch = navigator.geolocation.watchPosition(alPosicion, alError, { enableHighAccuracy: true, maximumAge: 30000, timeout: 30000 });
+        pantallaPrendida();
+    }
+    function parar() {
+        if (S.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(S.watch);
+        S.watch = null; try { if (S.lock && S.lock.release) S.lock.release(); } catch (e) {} S.lock = null;
+    }
+
+    /* ---------- empezar / terminar ---------- */
+    function empezar(alTerminar) {
+        if (!navigator.geolocation) { S.error = "Este celular o navegador no permite leer la ubicación."; avisar(); if (alTerminar) alTerminar(false); return; }
+        S.error = "";
+        navigator.geolocation.getCurrentPosition(function (p) {
+            var pos = { lat: p.coords.latitude, lon: p.coords.longitude, prec: p.coords.accuracy };
+            S.activa = true; S.inicio = new Date().toISOString(); S.acepto = S.inicio; S.ult = null; S.enviadas = 0; S.ultPos = pos; guardarLocal();
+            seguir();
+            registrarIngreso(pos).then(function () { return enviar(pos, true); }).then(function () { avisar(); if (alTerminar) alTerminar(true); });
+            avisar();
+        }, function (e) { alError(e); if (alTerminar) alTerminar(false); }, { enableHighAccuracy: true, timeout: 20000 });
+    }
+    function terminar(auto, sinEsperar) {
+        parar(); var pos = S.ultPos, estaba = S.activa; S.activa = false; guardarLocal();
+        var fin = !estaba ? Promise.resolve() : pos ? enviar(pos, false) : col("ub_vivo").doc(uid()).set({ key_usuario: uid(), nombre: String(nombre()).slice(0, 80), rol: rol().id, rol_nombre: rol().nombre, lat: 0.00001, lon: 0.00001, prec: null, fecha: new Date().toISOString(), activo: false, inicio: S.inicio, acepto: S.acepto }).catch(function () {});
+        S.terminoAuto = !!auto; avisar();
+        return sinEsperar ? Promise.resolve() : Promise.resolve(fin).then(avisar);
+    }
+    /* Si había una jornada de hoy empezada, sigue sola al abrir otra pantalla. */
+    function retomar() {
+        if (S.activa || !navigator.geolocation) return;
+        var g = leerLocal();
+        if (!g || V.jornadaVencida(g.inicio, Date.now()) || V.diaLocal(Date.parse(g.inicio), PY) !== hoy()) { try { localStorage.removeItem(clave()); } catch (e) {} return; }
+        S.activa = true; S.inicio = g.inicio; S.acepto = g.acepto || g.inicio; S.ult = g.ult || null; seguir(); avisar();
+    }
+
+    /* ---------- piezas de pantalla (franja y aviso de ingreso) ---------- */
+    var estilo = document.createElement("style");
+    estilo.textContent = ".jg-franja{position:fixed;left:12px;bottom:12px;z-index:9998;display:flex;gap:10px;align-items:center;max-width:calc(100vw - 90px);padding:8px 12px;font:12px/1.3 system-ui,Arial,sans-serif;color:var(--kt-FFFFFF,#fff);background:var(--kb-17181B,#17181b);border:1px solid var(--kl-3A3E44,#3a3e44)}" +
+        ".jg-franja b{color:var(--kt-6FBF95,#6fbf95);font-weight:600}.jg-franja button{font:inherit;color:inherit;background:transparent;border:1px solid var(--kl-3A3E44,#3a3e44);padding:3px 8px;cursor:pointer}" +
+        ".jg-velo{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.6)}" +
+        ".jg-caja{max-width:440px;width:100%;padding:20px;font:14px/1.5 system-ui,Arial,sans-serif;color:var(--kt-FFFFFF,#fff);background:var(--kb-0D0E10,#0d0e10);border:1px solid var(--kl-3A3E44,#3a3e44)}" +
+        ".jg-caja h2{margin:0 0 8px;font-size:18px}.jg-caja p{margin:8px 0;color:var(--kt-D6D8DC,#d6d8dc)}.jg-caja label{display:flex;gap:8px;align-items:flex-start;margin:12px 0}.jg-caja input{width:18px;height:18px;flex:none;accent-color:#E30613}" +
+        ".jg-acc{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.jg-acc button{font:inherit;padding:9px 14px;cursor:pointer;border:1px solid var(--kl-3A3E44,#3a3e44);background:transparent;color:inherit}.jg-acc .jg-si{background:#E30613;border-color:#E30613;color:#fff}.jg-acc button:disabled{opacity:.5;cursor:default}.jg-mal{color:var(--kt-E5736B,#e5736b)}";
+    (document.head || document.documentElement).appendChild(estilo);
+    var elFranja = null;
+    function franja() {
+        if (!document.body) return;
+        if (!S.activa) { if (elFranja) { elFranja.remove(); elFranja = null; } return; }
+        if (!elFranja) { elFranja = document.createElement("div"); elFranja.className = "jg-franja"; elFranja.setAttribute("role", "status"); document.body.appendChild(elFranja); }
+        elFranja.textContent = "";
+        var b = document.createElement("b"); b.textContent = "● Jornada en curso"; elFranja.appendChild(b);
+        var t = document.createElement("span"); t.textContent = "desde las " + hora(S.inicio) + (S.error ? " · " + S.error : ""); elFranja.appendChild(t);
+        var x = document.createElement("button"); x.type = "button"; x.textContent = "Terminar"; x.onclick = function () { if (confirm("¿Terminar tu jornada? Dejás de mandar tu ubicación.")) terminar(false); }; elFranja.appendChild(x);
+    }
+    function aviso() {
+        if (document.getElementById("jg-velo")) return;
+        var velo = document.createElement("div"); velo.className = "jg-velo"; velo.id = "jg-velo";
+        var c = document.createElement("div"); c.className = "jg-caja"; c.setAttribute("role", "dialog"); c.setAttribute("aria-modal", "true"); c.setAttribute("aria-label", "Registrar ingreso");
+        var h = document.createElement("h2"); h.textContent = "Registrá tu ingreso"; c.appendChild(h);
+        var p1 = document.createElement("p"); p1.textContent = "Al registrar tu ingreso queda guardada la hora y el lugar desde donde entrás (una vez por día) y empieza tu jornada: Dirección ve tu última ubicación mientras trabajás."; c.appendChild(p1);
+        var p2 = document.createElement("p"); p2.textContent = "No se guarda un historial de recorridos. La jornada termina cuando tocás «Terminar», al salir del centro de mando o a las 14 horas. Dejá la página abierta: si bloqueás el celular, se corta."; c.appendChild(p2);
+        var lb = document.createElement("label"), ck = document.createElement("input"); ck.type = "checkbox"; lb.appendChild(ck); lb.appendChild(document.createTextNode("Entiendo y estoy de acuerdo.")); c.appendChild(lb);
+        var er = document.createElement("p"); er.className = "jg-mal"; c.appendChild(er);
+        var ac = document.createElement("div"); ac.className = "jg-acc";
+        var si = document.createElement("button"); si.type = "button"; si.className = "jg-si"; si.textContent = "Registrar ingreso"; si.disabled = true;
+        var no = document.createElement("button"); no.type = "button"; no.textContent = "Ahora no";
+        ck.onchange = function () { si.disabled = !ck.checked; };
+        no.onclick = function () { velo.remove(); };
+        si.onclick = function () {
+            si.disabled = true; er.textContent = "";
+            empezar(function (ok) { if (ok) velo.remove(); else { er.textContent = S.error || "No se pudo registrar el ingreso."; si.disabled = !ck.checked; } });
+        };
+        ac.appendChild(si); ac.appendChild(no); c.appendChild(ac); velo.appendChild(c); document.body.appendChild(velo);
+    }
+    function esPortal() { return /\/dashboard\/?$|\/dashboard\/index\.html$|^\/?$|\/index\.html$/.test(location.pathname) && !/[?&]embed=1/.test(location.search); }
+
+    /* Al cerrar sesión se termina la jornada primero (después ya no se puede escribir). */
+    function envolverSalida() {
+        if (!window.CMFB || CMFB.__jg) return; CMFB.__jg = true;
+        var orig = CMFB.salir;
+        if (typeof orig === "function") CMFB.salir = function () { var a = arguments, self = this; return Promise.resolve(S.activa ? terminar(false) : null).catch(function () {}).then(function () { return orig.apply(self, a); }); };
+    }
+
+    window.JORNADA = {
+        activa: function () { return S.activa; }, inicio: function () { return S.inicio; }, enviadas: function () { return S.enviadas; }, error: function () { return S.error; },
+        ingreso: function () { return S.ingreso; }, empezar: empezar, terminar: terminar, retomar: retomar, rol: rol,
+        alCambiar: function (f) { S.oyentes.push(f); }, sucursales: function (f) { S.sucs = f; }
+    };
+
+    function arrancar() {
+        if (!window.CMFB) return;
+        envolverSalida();
+        CMFB.listo.then(function () {
+            var intentos = 0;
+            (function esperar() {
+                if (window.CMFB && CMFB.sesionVigente()) {
+                    retomar(); franja();
+                    if (esPortal() && !S.activa) aviso();
+                } else if (esPortal() && intentos++ < 300) setTimeout(esperar, 2000);   // en el portal puede ingresar en esta misma página
+            })();
+        });
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", arrancar); else arrancar();
+})();

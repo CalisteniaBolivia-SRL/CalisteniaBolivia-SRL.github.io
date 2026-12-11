@@ -230,6 +230,15 @@
     instalarDesvio();
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", arrancar); else arrancar();
 
+    /* Jornada y registro de ingreso para todo el equipo: se carga en todas las pantallas (una sola vez). */
+    (function () {
+        if (window.JORNADA || window.top !== window.self || document.querySelector('script[src*="jornada-global"]')) return;
+        var base = (function () { var t = document.querySelector('script[src*="cm-firebase"]'); return t ? t.getAttribute("src").replace(/cm-firebase\.js.*$/, "") : ""; })();
+        function cargar(f, ok) { var x = document.createElement("script"); x.src = base + f + "?v=1"; x.onload = ok; document.head.appendChild(x); }
+        function seguir() { cargar("jornada-global.js", null); }
+        if (window.RUTA_VIVO_LOGICA) seguir(); else cargar("ruta-vivo-logica.js", seguir);
+    })();
+
     /* Estilos de la barra (comunes a todos los tableros). */
     var css = document.createElement("style");
     css.textContent = ".cm-fb-barra{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--kl-2B2E33);background:var(--kb-121417);color:var(--kt-A4A8AF);font-size:13px}" +
