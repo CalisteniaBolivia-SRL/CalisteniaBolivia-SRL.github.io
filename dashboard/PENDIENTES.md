@@ -437,3 +437,4 @@ Falta:
 - ✓ Muro Calistenia: records.html (la vista del módulo Pantallas y la tele web) tenía estilos viejos propios sin la lámina de cumpleaños; ahora carga records-muro.css. Pantalla vertical sin pisar fotos (10/12/2026).
 - ✓ Mapa del grupo: se pueden agregar chinches a mano de cualquier empresa (también Calistenia Bolivia, sin depender del ingreso a Calistenia) y se sumó la empresa MCP (10/12/2026).
 - ✓ Hybrid: Dirección puede ocultar módulos de Hybrid desde «Módulos» (regla com_config/modulos_hybrid). Requiere publicar reglas.
+- ✓ Módulo «Equipo» (10/12/2026): chat general, privados y grupos, tareas entre usuarios y botón «Pasar a Claude» (equipo.html/js/css; Firestore eq_persona, eq_chat, eq_tarea; py_ en Paraguay). **Falta publicar las reglas de Firestore** (ingreso de Google del director); hasta entonces no guarda. Reglas sin probar en el emulador. Siguiente paso posible: que Claude conteste dentro del chat (función con ANTHROPIC_API_KEY).

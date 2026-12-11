@@ -436,6 +436,69 @@ service cloud.firestore {
       allow delete: if permisoPY('direccion');
     }
 
+    // ---------- Equipo (equipo.html): chat y tareas entre usuarios, Bolivia y Paraguay por separado ----------
+    // Los privados, grupos y tareas los ven solo sus participantes (tampoco Dirección).
+    function eqChatOk(chat) {
+      return soloCampos(['tipo', 'nombre', 'miembros', 'ultimo', 'ultimo_uid', 'actualizado']) && request.resource.data.ultimo_uid == yo()
+        && texto('nombre', 60) && texto('ultimo', 120) && request.resource.data.miembros is list && request.resource.data.miembros.size() <= 60
+        && ((chat == 'general' && request.resource.data.tipo == 'general' && request.resource.data.miembros.size() == 0)
+          || (chat != 'general' && request.resource.data.tipo in ['privado', 'grupo']));
+    }
+    function eqMsgOk() {
+      return soloCampos(['uid', 'quien', 'texto', 'fecha']) && request.resource.data.uid == yo() && request.resource.data.quien == request.auth.token.nombre
+        && request.resource.data.texto is string && request.resource.data.texto.size() > 0 && request.resource.data.texto.size() <= 4000 && request.resource.data.fecha is string;
+    }
+    function eqTareaOk() {
+      return soloCampos(['titulo', 'detalle', 'vence', 'de', 'de_nombre', 'para', 'para_nombre', 'miembros', 'estado', 'creado', 'hecho'])
+        && request.resource.data.de == yo() && request.resource.data.de_nombre == request.auth.token.nombre && request.resource.data.estado == 'pendiente'
+        && request.resource.data.miembros == [yo(), request.resource.data.para]
+        && request.resource.data.titulo is string && request.resource.data.titulo.size() > 0 && request.resource.data.titulo.size() <= 160 && texto('detalle', 2000) && texto('vence', 10);
+    }
+    function eqBO() { return sesion() && (request.auth.token.tableros.size() > 0); }
+    match /eq_persona/{uid} {
+      allow read: if eqBO();
+      allow create, update: if eqBO() && uid == yo() && soloCampos(['nombre', 'visto']) && request.resource.data.nombre == request.auth.token.nombre;
+    }
+    match /eq_chat/{chat} {
+      allow read: if eqBO() && (chat == 'general' || yo() in resource.data.miembros);
+      allow create: if eqBO() && eqChatOk(chat) && (chat == 'general' || yo() in request.resource.data.miembros);
+      // Los miembros y el tipo no cambian después de creado: nadie se agrega solo a un chat ajeno.
+      allow update: if eqBO() && eqChatOk(chat) && (chat == 'general' || yo() in resource.data.miembros)
+        && request.resource.data.miembros == resource.data.miembros && request.resource.data.tipo == resource.data.tipo;
+      match /msg/{m} {
+        allow read: if eqBO() && (chat == 'general' || yo() in get(/databases/$(database)/documents/eq_chat/$(chat)).data.miembros);
+        allow create: if eqBO() && (chat == 'general' || yo() in get(/databases/$(database)/documents/eq_chat/$(chat)).data.miembros)
+          && eqMsgOk();
+      }
+    }
+    match /eq_tarea/{id} {
+      allow read: if eqBO() && yo() in resource.data.miembros;
+      allow create: if eqBO() && eqTareaOk();
+      allow update: if eqBO() && yo() in resource.data.miembros && cambiaSolo(['estado', 'hecho']) && request.resource.data.estado in ['pendiente', 'hecha'];
+    }
+    function eqPY() { return sesion() && (request.auth.token.tableros_py.size() > 0 || permiso('direccion')); }
+    match /py_eq_persona/{uid} {
+      allow read: if eqPY();
+      allow create, update: if eqPY() && uid == yo() && soloCampos(['nombre', 'visto']) && request.resource.data.nombre == request.auth.token.nombre;
+    }
+    match /py_eq_chat/{chat} {
+      allow read: if eqPY() && (chat == 'general' || yo() in resource.data.miembros);
+      allow create: if eqPY() && eqChatOk(chat) && (chat == 'general' || yo() in request.resource.data.miembros);
+      // Los miembros y el tipo no cambian después de creado: nadie se agrega solo a un chat ajeno.
+      allow update: if eqPY() && eqChatOk(chat) && (chat == 'general' || yo() in resource.data.miembros)
+        && request.resource.data.miembros == resource.data.miembros && request.resource.data.tipo == resource.data.tipo;
+      match /msg/{m} {
+        allow read: if eqPY() && (chat == 'general' || yo() in get(/databases/$(database)/documents/py_eq_chat/$(chat)).data.miembros);
+        allow create: if eqPY() && (chat == 'general' || yo() in get(/databases/$(database)/documents/py_eq_chat/$(chat)).data.miembros)
+          && eqMsgOk();
+      }
+    }
+    match /py_eq_tarea/{id} {
+      allow read: if eqPY() && yo() in resource.data.miembros;
+      allow create: if eqPY() && eqTareaOk();
+      allow update: if eqPY() && yo() in resource.data.miembros && cambiaSolo(['estado', 'hecho']) && request.resource.data.estado in ['pendiente', 'hecha'];
+    }
+
     // ---------- Roles del ERP (roles.html) ----------
     // La lista de roles de cada ERP y la ficha de cada usuario (permisos del ERP y sus roles) las escribe solo el
     // puente de ingreso. Dirección las lee y elige qué módulos ve cada rol (cm_rol_cfg, una por rol).

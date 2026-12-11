@@ -1,0 +1,29 @@
+/* Equipo: chat y tareas entre usuarios. */
+.eq { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 14px; height: 70vh; min-height: 420px; }
+.eq-lado, .eq-conv { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.eq-lado select { flex: 1; min-width: 0; }
+.eq-lista { overflow-y: auto; display: flex; flex-direction: column; border: 1px solid var(--kl-2B2E33); flex: 1; }
+.eq-item { font: inherit; text-align: left; background: none; color: var(--kt-FFFFFF); border: 0; border-bottom: 1px solid var(--kl-2B2E33); border-left: 3px solid transparent; padding: 10px 12px; cursor: pointer; }
+.eq-item.is-on { border-left-color: #E30613; background: var(--kb-16181B); }
+.eq-item small { display: block; color: var(--kt-A4A8AF); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eq-item.is-nuevo b::after { content: " ●"; color: #E30613; }
+.eq-conv { border: 1px solid var(--kl-2B2E33); background: var(--kb-16181B); gap: 0; }
+.eq-conv-top { display: flex; justify-content: space-between; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--kl-2B2E33); }
+.eq-msgs { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.eq-msg { max-width: min(75%, 620px); border: 1px solid var(--kl-2B2E33); background: var(--kb-0D0E10); padding: 8px 10px; align-self: flex-start; }
+.eq-msg.is-yo { align-self: flex-end; border-color: var(--kl-3A3E44); }
+.eq-msg span { display: block; font-size: 11px; color: var(--kt-A4A8AF); }
+.eq-msg p { margin: 3px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.eq-msg button { margin-right: 10px; }
+.eq-escribir { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--kl-2B2E33); }
+.eq-escribir textarea { flex: 1; }
+.eq-sub { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; margin: 18px 0 8px; }
+.eq-tareas { display: flex; flex-direction: column; gap: 8px; }
+.eq-tarea.is-hecha { opacity: .6; }
+.eq-tarea p { margin: 0; white-space: pre-wrap; }
+@media (max-width: 760px) {
+  .eq { grid-template-columns: 1fr; height: auto; }
+  .eq-lista { max-height: 220px; }
+  .eq-conv { height: 65vh; }
+  .eq-msg { max-width: 90%; }
+}
