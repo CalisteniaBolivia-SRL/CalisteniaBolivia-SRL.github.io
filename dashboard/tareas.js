@@ -60,7 +60,7 @@
         { id: "baja", nombre: "Baja", sub: "Cuando se pueda" }
     ];
     var NOMBRE_PRIO = {}; PRIO.forEach(function (p) { NOMBRE_PRIO[p.id] = p.nombre; });
-    var T = { lista: [], filtro: "pendientes", suc: "", abierta: {}, editar: null, uid: "", nombre: "", esDir: false, sucursales: [] };
+    var T = { lista: [], filtro: "pendientes", suc: "", tipo: "", abierta: {}, editar: null, uid: "", nombre: "", esDir: false, sucursales: [] };
 
     function cargar() {
         return col().get().then(function (q) {
@@ -74,6 +74,9 @@
         var lim = iso(new Date(Date.now() - 30 * 86400000));
         return T.lista.filter(function (t) {
             if (T.suc && t.sucursal !== T.suc) return false;
+            if (T.tipo === "pagos" && !t.pago) return false;
+            if (T.tipo === "solicitudes" && !t.espera_direccion) return false;
+            if (T.tipo === "otras" && (t.pago || t.espera_direccion)) return false;
             if (T.filtro === "pendientes") return t.estado !== "hecha";
             if (T.filtro === "hechas") return t.estado === "hecha" && String(t.fecha_hecha || "").slice(0, 10) >= lim;
             return true;
@@ -101,9 +104,18 @@
         }));
         var sucs = {}; T.lista.forEach(function (t) { if (t.sucursal) sucs[t.sucursal] = 1; });
         var sel = el("select", { "aria-label": "Sucursal", onchange: function (e) { T.suc = e.target.value; pintar(); } }, [el("option", { value: "", text: "Todas las sucursales" })].concat(Object.keys(sucs).sort().map(function (s) { return el("option", { value: s, text: s, selected: s === T.suc }); })));
-        f.appendChild(tabs); f.appendChild(sel);
+        /* Tipo: pagos (cuentas por pagar) y solicitudes (lo que espera una decisión de Dirección). Los números siguen el tab elegido. */
+        var base = T.lista.filter(function (t) { return T.filtro === "pendientes" ? t.estado !== "hecha" : T.filtro === "hechas" ? t.estado === "hecha" : true; });
+        var nPagos = base.filter(function (t) { return t.pago; }).length, nSol = base.filter(function (t) { return t.espera_direccion; }).length, nOtras = base.filter(function (t) { return !t.pago && !t.espera_direccion; }).length;
+        var tipoSel = el("select", { "aria-label": "Tipo de tarea", onchange: function (e) { T.tipo = e.target.value; pintar(); } }, [["", "Todos los tipos (" + base.length + ")"], ["pagos", "Pagos (" + nPagos + ")"], ["solicitudes", "Solicitudes a Dirección (" + nSol + ")"], ["otras", "Otras tareas (" + nOtras + ")"]].map(function (x) { return el("option", { value: x[0], text: x[1], selected: x[0] === T.tipo }); }));
+        f.appendChild(tabs); f.appendChild(tipoSel); f.appendChild(sel);
         var tb = $("tk-tablero"); tb.textContent = "";
         var l = filtradas();
+        if (T.tipo === "pagos" && l.length) {
+            var neto = l.reduce(function (a, t) { return a + cuentas(t).neto; }, 0);
+            tb.appendChild(el("p", { class: "op-msg", text: l.length + (l.length === 1 ? " pago" : " pagos") + " · total " + plata(neto) + (T.filtro === "hechas" ? " (pagado)" : T.filtro === "pendientes" ? " (por pagar)" : "") }));
+        }
+        if (T.tipo === "solicitudes" && l.length) tb.appendChild(el("p", { class: "op-msg", text: l.length + (l.length === 1 ? " solicitud espera" : " solicitudes esperan") + " una decisión de Dirección." }));
         PRIO.forEach(function (p) {
             var de = l.filter(function (t) { return (t.prioridad || "media") === p.id; }).sort(function (a, b) {
                 return (a.estado === "hecha" ? 1 : 0) - (b.estado === "hecha" ? 1 : 0) || String(a.fecha_limite || "9999").localeCompare(String(b.fecha_limite || "9999")) || String(a.fecha_on).localeCompare(String(b.fecha_on));
