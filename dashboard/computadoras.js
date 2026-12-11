@@ -42,11 +42,10 @@
             .then(function () { if (w) w.location = enlace(e); else location.href = enlace(e); }, function (er) { if (w) w.close(); msg("No se pudo dejar el registro: " + errTxt(er), "bad"); });
     }
     /* Cada computadora es una tarjeta: tocás «Ver pantalla» (solo mirar) o «Manejar» (mouse y teclado). */
-    function abrirEquipo(e, modo) {
-        var ec = { nombre: e.nombre, sucursal: e.sucursal, nodeid: e.nodeid };
-        var w = window.open("", "_blank");
-        db().collection("pc_registro").add({ pais: M.pais, equipo: String(e.nombre || "").slice(0, 60) + (modo === "ver" ? " (solo ver)" : " (manejar)"), sucursal: String(e.sucursal || "").slice(0, 80), uid: M.yo, quien: String(M.nombre || "").slice(0, 80), fecha: new Date().toISOString() })
-            .then(function () { var u = enlace(ec) + "&autoconnect=1" + (modo === "ver" ? "&viewonly=1" : ""); if (w) w.location = u; else location.href = u; }, function (er) { if (w) w.close(); msg("No se pudo dejar el registro: " + errTxt(er), "bad"); });
+    function urlEquipo(e, modo) { if (!e.nodeid) return SERVIDOR + "/"; return enlace({ nombre: e.nombre, sucursal: e.sucursal, nodeid: e.nodeid }) + "&autoconnect=1" + (modo === "ver" ? "&viewonly=1" : ""); }
+    /* El botón es un link directo (se abre solo, sin bloqueo de ventanas); el registro de quién entró se deja en segundo plano. */
+    function registrar(e, modo) {
+        try { db().collection("pc_registro").add({ pais: M.pais, equipo: String(e.nombre || "").slice(0, 60) + (modo === "ver" ? " (solo ver)" : " (manejar)"), sucursal: String(e.sucursal || "").slice(0, 80), uid: M.yo, quien: String(M.nombre || "").slice(0, 80), fecha: new Date().toISOString() }).catch(function () {}); } catch (x) {}
     }
     function pintar() {
         var v = $("pc-vista"); v.textContent = "";
@@ -74,8 +73,8 @@
                     el("strong", { text: e.nombre }),
                     el("p", { class: "op-muted", text: (e.enlinea === false ? "Apagada o sin internet" : "En línea") + (vis && !isNaN(vis) ? " · último contacto " + vis.toLocaleString("es-BO") : "") }),
                     el("div", { class: "op-fila" }, [
-                        el("button", { type: "button", class: "op-btn", text: "Ver pantalla", disabled: e.enlinea === false, title: e.enlinea === false ? "La computadora está apagada o sin internet" : "", onclick: function () { abrirEquipo(e, "ver"); } }),
-                        el("button", { type: "button", class: "op-btn op-btn-sec", text: "Manejar", disabled: e.enlinea === false, title: e.enlinea === false ? "La computadora está apagada o sin internet" : "", onclick: function () { abrirEquipo(e, "manejar"); } })
+                        el("a", { class: "op-btn", href: urlEquipo(e, "ver"), target: "_blank", rel: "noopener", text: "Ver pantalla", style: "text-decoration:none;display:inline-block", onclick: function () { registrar(e, "ver"); } }),
+                        el("a", { class: "op-btn op-btn-sec", href: urlEquipo(e, "manejar"), target: "_blank", rel: "noopener", text: "Manejar", style: "text-decoration:none;display:inline-block", onclick: function () { registrar(e, "manejar"); } })
                     ])
                 ]));
             });
