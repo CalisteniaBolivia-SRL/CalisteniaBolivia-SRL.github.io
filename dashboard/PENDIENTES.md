@@ -446,3 +446,4 @@ Falta:
 - Holding: Hybrid y Xtreme aparecen en «Últimos 12 meses» con el histórico mensual; «Hoy» y «Mes a la fecha» esperan los días que manda el agente de la PC de Xperto (aviso en pantalla).
 - Ubicación de supervisores (Hoja de ruta): «Mi jornada» (supervisor) y «Dónde están» + visitas en el mapa (Dirección/Administración), Bolivia y Paraguay. Seguimiento con la pantalla bloqueada: solo con la app instalada (APK).
 - Ubicación del equipo (módulo nuevo, todos): cada persona empieza su jornada y Dirección ve el mapa del equipo con filtro por cargo (ub_vivo / py_ub_vivo). Reglas nuevas por publicar (código de Google). Con la pantalla bloqueada se corta: seguimiento real solo con la app (APK).
+- Tareas de Administración: filtro por tipo (Pagos, Solicitudes a Dirección, Otras). «Solicitud» = tarea marcada «necesita una decisión de Dirección»; si querés otro criterio, se cambia.
