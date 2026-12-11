@@ -512,16 +512,21 @@
     }
     function tabs() {
         var t = $("rt-tabs"); t.textContent = "";
-        [M.esSup ? ["mi", "Mi ruta"] : null, [ "numeros", M.esSup ? "Mis números" : "Números" ], ["semana", "Semana"], ["propuestas", "Propuestas"], (M.esDir || M.esSup) ? ["config", "Configurar"] : null].filter(Boolean).forEach(function (x) {
+        [M.esSup ? ["mi", "Mi ruta"] : null, M.esSup ? ["jornada", "Mi jornada" + (window.RUTA_VIVO && RUTA_VIVO.activa() ? " ●" : "")] : null, [ "numeros", M.esSup ? "Mis números" : "Números" ], ["semana", "Semana"], (M.esDir || M.esAdm) ? ["donde", "Dónde están"] : null, ["propuestas", "Propuestas"], (M.esDir || M.esSup) ? ["config", "Configurar"] : null].filter(Boolean).forEach(function (x) {
             var b = el("button", { type: "button", role: "tab", class: M.vista === x[0] ? "is-on" : "", "aria-selected": M.vista === x[0] ? "true" : "false", text: x[1] });
             b.addEventListener("click", function () { M.vista = x[0]; pintar(); }); t.appendChild(b);
         });
+    }
+    function vivoVista(que) {
+        if (!window.RUTA_VIVO || !window.RUTA_VIVO_LOGICA) return el("p", { class: "op-vacio", text: "No se pudo cargar la ubicación. Recargá la página." });
+        return RUTA_VIVO[que]({ el: el, col: col, msg: msg, errTxt: errTxt, PY: PY, M: M, pintar: pintar, sucursales: activasSuc, hora: hora, fechaCorta: fechaCorta });
     }
     function pintar() {
         tabs();
         $("rt-sem").textContent = "Semana del " + fechaCorta(M.semana) + " al " + fechaCorta(L.fechaDia(M.semana, 5));
         var v = $("rt-vista"); v.textContent = "";
-        v.appendChild(M.vista === "mi" ? vistaMia() : M.vista === "config" ? vistaConfig() :  M.vista === "numeros" ? vistaNumeros() : M.vista === "propuestas" ? vistaPropuestas() : vistaSemana());
+        if (window.RUTA_VIVO && M.vista !== "donde") RUTA_VIVO.parar();
+        v.appendChild(M.vista === "jornada" ? vivoVista("vistaJornada") : M.vista === "donde" ? vivoVista("vistaDonde") : M.vista === "mi" ? vistaMia() : M.vista === "config" ? vistaConfig() :  M.vista === "numeros" ? vistaNumeros() : M.vista === "propuestas" ? vistaPropuestas() : vistaSemana());
     }
     function irSemana(delta) {
         var d = new Date(M.semana + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 7 * delta); M.semana = d.toISOString().slice(0, 10);
@@ -538,9 +543,9 @@
         if (!CMFB.sesionVigente()) { msg("Salí del centro de mando y volvé a entrar con tu usuario del ERP.", "bad"); return; }
         var r = function (x) { return CMFB.tieneRolPais(x); };
         M.yo = CMFB.usuarioKey(); M.nombre = (window.CM_USUARIO && CM_USUARIO.nombre) || CMFB.nombre() || "";
-        M.esDir = r("direccion"); M.esSup = r("supervision") && !M.esDir;   // Dirección ve todo, pero no recibe visitas
+        M.esDir = r("direccion"); M.esSup = r("supervision") && !M.esDir; M.esAdm = r("administracion") && !M.esDir && !M.esSup;   // Dirección ve todo, pero no recibe visitas
         M.vista = M.esSup ? "mi" : "semana";
         msg("Cargando…");
-        return Promise.all([cargarConfig(), cargarSupervisores(), cargarNumeros(), cargarPropuestas()]).then(cargarSemana).then(asegurarRuta).then(function () { msg(""); pintar(); }, function (e) { msg(errTxt(e), "bad"); pintar(); });
+        return Promise.all([cargarConfig(), cargarSupervisores(), cargarNumeros(), cargarPropuestas()]).then(cargarSemana).then(asegurarRuta).then(function () { msg(""); if (window.RUTA_VIVO) RUTA_VIVO.retomar({ el: el, col: col, msg: msg, errTxt: errTxt, PY: PY, M: M, pintar: pintar, sucursales: activasSuc, hora: hora, fechaCorta: fechaCorta }); pintar(); }, function (e) { msg(errTxt(e), "bad"); pintar(); });
     });
 })();

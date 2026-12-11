@@ -1,0 +1,79 @@
+/* =====================================================================================================
+   Ubicación de supervisores · lógica pura (sin pantalla), con pruebas en pruebas/ruta-vivo.test.js.
+   - La jornada la empieza y la termina el propio supervisor; solo se manda la ubicación mientras dura.
+   - Se guarda SOLO la última posición de cada supervisor (sup_vivo/<su id>), no un historial de recorridos.
+   ===================================================================================================== */
+(function (raiz) {
+    "use strict";
+    var CADA_MS = 120000;            // se manda una posición cada 2 minutos
+    var MOVIO_M = 150;               // o antes, si se movió más de esto (y pasó al menos medio minuto)
+    var MIN_ENTRE_MS = 30000;
+    var HORAS_MAX = 14;              // una jornada se cierra sola a las 14 horas
+    var EN_SUCURSAL_M = 300;         // «está en la sucursal» si está a menos de esto
+
+    function km(a, b) {
+        var R = 6371, rad = Math.PI / 180, dLa = (b.lat - a.lat) * rad, dLo = (b.lon - a.lon) * rad;
+        var x = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLo / 2) * Math.sin(dLo / 2);
+        return 2 * R * Math.asin(Math.sqrt(x));
+    }
+    function posValida(p) {
+        var la = Number(p && p.lat), lo = Number(p && p.lon);
+        return isFinite(la) && isFinite(lo) && p.lat != null && p.lon != null && Math.abs(la) <= 90 && Math.abs(lo) <= 180 && !(la === 0 && lo === 0);
+    }
+    /* La sucursal más cercana a una posición. { nombre, key, dist_m, en_sucursal } o null. */
+    function cercana(pos, sucursales) {
+        if (!posValida(pos)) return null;
+        var mejor = null;
+        (sucursales || []).forEach(function (s) {
+            if (s == null || !posValida({ lat: s.lat, lon: s.lon })) return;
+            var d = Math.round(km({ lat: Number(pos.lat), lon: Number(pos.lon) }, { lat: Number(s.lat), lon: Number(s.lon) }) * 1000);
+            if (!mejor || d < mejor.dist_m) mejor = { nombre: s.nombre || "", key: s.key || "", dist_m: d };
+        });
+        if (mejor) mejor.en_sucursal = mejor.dist_m <= EN_SUCURSAL_M;
+        return mejor;
+    }
+    /* ¿Toca mandar esta posición? ult = { lat, lon, t (ms) } de lo último que se mandó. */
+    function debeEnviar(ult, pos, ahoraMs) {
+        if (!posValida(pos)) return false;
+        if (!ult || !(ult.t > 0)) return true;
+        var pasado = ahoraMs - ult.t;
+        if (pasado >= CADA_MS) return true;
+        if (pasado < MIN_ENTRE_MS) return false;
+        return km({ lat: Number(ult.lat), lon: Number(ult.lon) }, { lat: Number(pos.lat), lon: Number(pos.lon) }) * 1000 >= MOVIO_M;
+    }
+    function jornadaVencida(inicioIso, ahoraMs) {
+        var t = Date.parse(inicioIso || "");
+        return !(t > 0) || ahoraMs - t > HORAS_MAX * 3600000;
+    }
+    function redondear(n, d) { var f = Math.pow(10, d); return Math.round(Number(n) * f) / f; }
+    /* El documento que se guarda en sup_vivo/<id> (solo estos campos; las reglas de Firestore los exigen). */
+    function armarDoc(o) {
+        var p = o.pos || {}, c = cercana(p, o.sucursales), d = {
+            key_supervisor: String(o.key || ""), supervisor: String(o.nombre || "").slice(0, 80),
+            lat: redondear(p.lat, 5), lon: redondear(p.lon, 5), prec: p.prec != null ? Math.max(0, Math.round(Number(p.prec))) : null,
+            fecha: new Date(o.ahoraMs).toISOString(), activo: o.activo !== false, inicio: String(o.inicio || ""), acepto: String(o.acepto || "")
+        };
+        if (c) { d.sucursal_cercana = String(c.nombre).slice(0, 80); d.dist_m = c.dist_m; }
+        return d;
+    }
+    function minutos(ms) { return Math.max(0, Math.round(ms / 60000)); }
+    function duracion(min) { return min < 60 ? min + " min" : (Math.floor(min / 60) + " h" + (min % 60 ? " " + (min % 60) + " min" : "")); }
+    /* Cómo se ve un supervisor en la lista de Dirección. */
+    function estado(doc, ahoraMs, horaTxt) {
+        if (!doc) return { clave: "nunca", color: "#8D9299", texto: "Todavía no empezó su jornada" };
+        var t = Date.parse(doc.fecha || ""), edad = t > 0 ? minutos(ahoraMs - t) : null;
+        if (doc.activo === false) return { clave: "terminada", color: "#8D9299", texto: "Jornada terminada" + (horaTxt ? " a las " + horaTxt : ""), minutos: edad };
+        if (edad == null) return { clave: "sin_senal", color: "#E5736B", texto: "Sin señal", minutos: null };
+        if (edad <= 5) return { clave: "vivo", color: "#6FBF95", texto: "En vivo" + (edad > 0 ? " · hace " + edad + " min" : ""), minutos: edad };
+        if (edad <= 20) return { clave: "reciente", color: "#E0B04A", texto: "Hace " + duracion(edad), minutos: edad };
+        return { clave: "sin_senal", color: "#E5736B", texto: "Sin señal hace " + duracion(edad), minutos: edad };
+    }
+    /* Una visita marcada: ¿se marcó en la sucursal? */
+    function visitaTono(v) {
+        if (v == null || v.dist_m == null) return { clave: "sin_dato", color: "#8D9299", texto: "Sin ubicación" };
+        return v.dist_m <= 500 ? { clave: "ok", color: "#6FBF95", texto: "En la sucursal (a " + v.dist_m + " m)" }
+            : { clave: "lejos", color: "#E5736B", texto: "Lejos: a " + (Math.round(v.dist_m / 100) / 10) + " km de la sucursal" };
+    }
+    var API = { CADA_MS: CADA_MS, HORAS_MAX: HORAS_MAX, EN_SUCURSAL_M: EN_SUCURSAL_M, km: km, posValida: posValida, cercana: cercana, debeEnviar: debeEnviar, jornadaVencida: jornadaVencida, armarDoc: armarDoc, estado: estado, visitaTono: visitaTono, duracion: duracion };
+    if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.RUTA_VIVO_LOGICA = API;
+})(typeof window !== "undefined" ? window : globalThis);
