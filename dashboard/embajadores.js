@@ -40,6 +40,20 @@
 
     var M = { yo: "", nombre: "", admin: false, vista: "semana", cfg: E.config(null, PAIS), cfgDoc: null, emb: null, codigo: null, pruebas: [], comisiones: [], ventas: [], prospectos: [], canjes: [], A: null, sinReglas: false };
 
+    /* ---------- vista de ejemplo (?demo=1): así ve su panel un embajador, con datos inventados y sin guardar nada ---------- */
+    var DEMO = /[?&]demo=1/.test(location.search);
+    function datosDemo() {
+        var h = hoy(), mm = function (n) { return E.mas(h.slice(0, 7) + "-01", -30 * n).slice(0, 10); };
+        M.yo = "demo"; M.nombre = "Camila Rojas"; M.admin = false; M.codigo = { codigo: "CAMILA-CAL" };
+        M.emb = { key_usuario: "demo", nombre: "Camila Rojas", codigo: "CAMILA-CAL", estado: "activo", contrato_fecha: E.mas(h, -90) };
+        var plan = [[5, 380, 3800], [4, 640, 6400], [3, 910, 9100], [2, 1250, 12500], [1, 1480, 14800], [0, 1730, 17300]];
+        M.comisiones = []; plan.forEach(function (x) { for (var i = 0; i < 4; i++) M.comisiones.push({ estado: i % 2 ? "pagada" : "ganada", comision: x[1] / 4, cobrado: x[2] / 4, fecha_ganada: E.mas(mm(x[0]), 3 + i * 5) }); });
+        M.ventas = [{ estado: "confirmada", comision: 85, total: 850, fecha_on: E.mas(mm(1), 6) }, { estado: "confirmada", comision: 120, total: 1200, fecha_on: E.mas(mm(0), 2) }];
+        M.prospectos = [{ estado: "reunion", prospecto: "Ejemplo 2", ciudad: "Santa Cruz", fecha_on: E.mas(h, -6) }];
+        M.canjes = []; M.pruebas = [];
+        var sem = E.semanaDe(h); M.cfg.plan.forEach(function (p, n) { if (E.mas(sem, p.dia - 1) < h) M.pruebas.push({ semana: sem, pieza: n, estado: "aprobada", key_usuario: "demo" }); });
+    }
+
     /* ---------- datos ---------- */
     function suave(p, d) { return p.then(function (x) { return x; }, function (e) { if (e && e.code === "permission-denied") M.sinReglas = true; return d; }); }
     function cargar() {
@@ -78,7 +92,7 @@
     }
     function comp() { return E.compromiso(M.emb, M.cfg.plan, M.pruebas, hoy(), M.cfg.tolerancia); }
     function recargar(t) { return cargar().then(function () { msg(t || "", t ? "ok" : ""); pintar(); }); }
-    function guardarYSeguir(p, t) { msg("Guardando…"); return p.then(function () { return recargar(t || "Guardado."); }, function (e) { msg(errTxt(e), "bad"); }); }
+    function guardarYSeguir(p, t) { if (DEMO) { msg("Vista de ejemplo: acá no se guarda nada.", "warn"); return Promise.resolve(); } msg("Guardando…"); return p.then(function () { return recargar(t || "Guardado."); }, function (e) { msg(errTxt(e), "bad"); }); }
 
     /* ---------- embajador: contrato ---------- */
     function vistaContrato() {
@@ -86,8 +100,8 @@
         w.appendChild(el("pre", { class: "em-contrato", text: M.cfg.contrato }));
         if (M.emb) { w.appendChild(el("p", { class: "op-muted", text: "Firmado el " + fch(M.emb.contrato_fecha) + "/" + String(M.emb.contrato_fecha).slice(0, 4) + " por " + M.emb.nombre + "." })); return w; }
         if (!M.codigo) {
-            w.appendChild(el("p", { class: "op-msg is-warn", text: "Primero creá tu código de referido en «Mis referidos». Después volvé acá a firmar el contrato." }));
-            w.appendChild(el("a", { class: "op-btn is-fuerte", href: "referidos.html" + (PY ? "?pais=paraguay" : ""), text: "Ir a Mis referidos" })); return w;
+            w.appendChild(el("p", { class: "op-msg is-warn", text: "Primero creá tu código de referido, acá abajo. Después firmás el contrato." }));
+            w.appendChild(vistaReferidos()); return w;
         }
         var ok = el("input", { type: "checkbox" }), ig = inp("text", "", { maxlength: "60", placeholder: "@tuusuario" }), tk = inp("text", "", { maxlength: "60", placeholder: "@tuusuario" });
         w.appendChild(el("div", { class: "op-grid" }, [campo("Tu Instagram", ig), campo("Tu TikTok (si tenés)", tk)]));
@@ -244,7 +258,7 @@
                     e.estado === "suspendido" ? boton("Reactivar", function () { act("emb_embajador", x.key_usuario, { estado: "activo", fecha_edicion: new Date().toISOString() }, "Reactivado."); })
                         : boton("Suspender", function () { if (confirm("¿Suspender a " + x.nombre + "? Su código deja de generar comisión hasta que lo reactives.")) act("emb_embajador", x.key_usuario, { estado: "suspendido", fecha_edicion: new Date().toISOString() }, "Suspendido."); })];
             }), "Todavía nadie firmó el contrato."),
-            el("p", { class: "op-muted", text: "Al liquidar comisiones en «Mis referidos», no pagues las de quien figure en pausa o suspendido: el código no genera comisión mientras no cumple." })]));
+            el("p", { class: "op-muted", text: "Al liquidar comisiones en «Comisiones y referidos», no pagues las de quien figure en pausa o suspendido: el código no genera comisión mientras no cumple." })]));
         var vp = A.ventas.filter(function (v) { return v.estado === "por_confirmar"; });
         w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Ventas de productos por confirmar · " + vp.length }), tabla(["Fecha", "Embajador", "Producto", "Cliente", "Total", "Comisión", ""], vp.map(function (v) {
             return [fch(v.fecha_on), v.nombre, v.cantidad + " × " + v.producto, v.cliente + (v.telefono ? " · " + v.telefono : ""), plata(v.total), plata(v.comision),
@@ -307,7 +321,14 @@
     function mesTxt(k) { return MESES[+k.slice(5, 7) - 1] + " " + k.slice(0, 4); }
     function vistaGanancias(abrirReferidos) {
         var w = el("div", { class: "em-col" }), h = E.historial(M.comisiones, M.ventas, M.prospectos, M.cfg, hoy()), v = E.ventas(M.comisiones, M.ventas), mt = E.metas(M.cfg, v.monto);
-        var dif = h.esteMes - h.mesAnterior;
+        var dif = h.esteMes - h.mesAnterior, racha = 0, ym = hoy().slice(0, 7), tiene = {}; h.meses.forEach(function (x) { if (x.total > 0) tiene[x.mes] = 1; });
+        if (!tiene[ym]) ym = E.mas(ym + "-01", -1).slice(0, 7);
+        while (tiene[ym] && racha < 60) { racha++; ym = E.mas(ym + "-01", -1).slice(0, 7); }
+        var sig = mt.siguiente, tk = v.cantidad ? v.monto / v.cantidad : 0, hacia = sig && tk > 0 ? Math.ceil(sig.falta / tk) : null;
+        w.appendChild(el("section", { class: "op-card em-hero" }, [el("span", { class: "em-hero-t", text: "ESTE MES GANASTE" }), el("b", { class: "em-hero-n", text: plata(h.esteMes) }),
+            el("span", { class: "em-hero-s", text: h.mesAnterior ? (dif >= 0 ? "▲ " + plata(dif) + " más que el mes pasado" : "Te faltan " + plata(-dif) + " para igualar el mes pasado") : "¡Tu primer mes! Cada venta con tu código suma acá." }),
+            racha > 1 ? el("span", { class: "em-hero-r", text: "🔥 " + racha + " meses seguidos ganando" }) : null,
+            sig ? el("div", { class: "em-hero-m" }, [el("span", { text: "Próxima meta: " + sig.nombre + (hacia ? " · a unas " + hacia + (hacia === 1 ? " venta" : " ventas") + " de lograrla" : "") }), el("div", { class: "em-barra" }, [el("i", { style: "width:" + sig.avance + "%" })]), el("small", { text: "Llevás " + sig.avance + " %: te faltan " + plata(sig.falta) })]) : null]));
         w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Tus ganancias" }),
             el("div", { class: "op-kpis" }, [kpi("Este mes", plata(h.esteMes), h.mesAnterior ? (dif >= 0 ? "▲ " : "▼ ") + plata(Math.abs(dif)) + " contra el mes pasado" : "Tu primer mes suma desde ya", dif >= 0 ? "ok" : ""),
                 kpi("Ganado en total", plata(h.total), h.meses.length + (h.meses.length === 1 ? " mes" : " meses") + " con ganancias"),
@@ -388,7 +409,8 @@
     /* ---------- armado ---------- */
     /* «Mis referidos» vive acá adentro: la misma página, incrustada (misma sesión del ERP, mismo país) */
     function vistaReferidos() {
-        var w = el("div", { class: "em-col" }), f = el("iframe", { src: "referidos.html?embed=1" + (PY ? "&pais=paraguay" : ""), title: "Tus referidos", style: "width:100%;min-height:720px;border:0;background:transparent", loading: "lazy" });
+        if (DEMO) return el("p", { class: "op-muted", text: "Acá el embajador ve su código, su link, su QR y quién se anotó con su código (en la vista de ejemplo no se muestra)." });
+        var w = el("div", { class: "em-col" }), f = el("iframe", { src: "referidos.html?embed=1" + (PY ? "&pais=paraguay" : ""), title: "Referidos", style: "width:100%;min-height:720px;border:0;background:transparent", loading: "lazy" });
         var ajustar = function () { try { var d = f.contentDocument; if (d && d.body) f.style.height = Math.max(720, d.documentElement.scrollHeight + 8) + "px"; } catch (x) {} };
         f.addEventListener("load", function () { ajustar(); var n = 0, t = setInterval(function () { ajustar(); if (!document.body.contains(f) || ++n > 600) clearInterval(t); }, 700); });
         w.appendChild(f); return w;
@@ -396,7 +418,7 @@
     function tabs() {
         var t = $("em-tabs"); t.textContent = "";
         var mias = M.emb ? [["ganancias", "Mis ganancias"], ["semana", "Mi semana"], ["foto", "Mi foto con QR"], ["productos", "Vender productos"], ["franquicia", "Vender franquicias"], ["contrato", "Contrato"]] : [["contrato", "Contrato"]];
-        var adm = M.admin ? [["revisar", "Revisar capturas", M.A ? M.A.pruebas.filter(function (p) { return p.estado === "revision"; }).length : 0], ["equipo", "Embajadores"], ["config", "Configuración"]] : [];
+        var adm = M.admin ? [["revisar", "Revisar capturas", M.A ? M.A.pruebas.filter(function (p) { return p.estado === "revision"; }).length : 0], ["equipo", "Embajadores"], ["admref", "Comisiones y referidos"], ["config", "Configuración"]] : [];
         mias.concat(adm).forEach(function (x) {
             var b = el("button", { type: "button", role: "tab", class: M.vista === x[0] ? "is-on" : "", "aria-selected": M.vista === x[0] ? "true" : "false" }, [x[1], x[2] ? el("b", { text: String(x[2]) }) : null]);
             b.onclick = function () { M.vista = x[0]; msg(""); pintar(); }; t.appendChild(b);
@@ -406,13 +428,17 @@
         if (!M.emb && ["ganancias", "semana", "foto", "premios", "productos", "franquicia"].indexOf(M.vista) >= 0) M.vista = "contrato";
         tabs(); var v = $("em-vista"); v.textContent = "";
         if (M.sinReglas) v.appendChild(el("p", { class: "op-msg is-warn", text: "Este módulo todavía no está habilitado para guardar datos (falta publicar las reglas del sistema). Se puede recorrer, pero no guarda." }));
-        v.appendChild(M.vista === "referidos" ? vistaGanancias(true) : M.vista === "ganancias" ? vistaGanancias(false) : M.vista === "foto" ? vistaFoto() : M.vista === "premios" ? vistaPremios() : M.vista === "productos" ? vistaProductos() : M.vista === "franquicia" ? vistaFranquicia() : M.vista === "revisar" ? vistaRevisar() : M.vista === "equipo" ? vistaEquipo()
+        v.appendChild(M.vista === "admref" ? vistaReferidos() : M.vista === "referidos" ? vistaGanancias(true) : M.vista === "ganancias" ? vistaGanancias(false) : M.vista === "foto" ? vistaFoto() : M.vista === "premios" ? vistaPremios() : M.vista === "productos" ? vistaProductos() : M.vista === "franquicia" ? vistaFranquicia() : M.vista === "revisar" ? vistaRevisar() : M.vista === "equipo" ? vistaEquipo()
             : M.vista === "config" ? vistaConfig() : M.vista === "semana" ? vistaSemana() : vistaContrato());
     }
 
     if (PY) $("em-eyebrow").textContent = "Calistenia Company · Paraguay · Embajadores de marca";
     var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
     $("cm-salir").onclick = function () { if (window.CM) CM.cerrarSesion(); if (window.CMFB) CMFB.salir(); try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
+    if (DEMO) {
+        $("em-eyebrow").textContent = "VISTA DE EJEMPLO · así ve su panel un embajador (datos inventados)";
+        datosDemo(); M.vista = "ganancias"; msg(""); pintar(); return;
+    }
     CMFB.listo.then(function () {
         var cl = (CMFB.estado && CMFB.estado.claims) || {}, personal = !!(CMFB.estado && CMFB.estado.usuario && Number(cl.vence) > Date.now());
         if (!CMFB.sesionVigente() && !personal) {
