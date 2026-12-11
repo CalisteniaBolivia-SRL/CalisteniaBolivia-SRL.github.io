@@ -560,6 +560,7 @@ service cloud.firestore {
     // La lista de roles de cada ERP y la ficha de cada usuario (permisos del ERP y sus roles) las escribe solo el
     // puente de ingreso. Dirección las lee y elige qué módulos ve cada rol (cm_rol_cfg, una por rol).
     match /cm_roles/{pais} { allow read: if permiso('direccion'); allow write: if false; }
+    match /cm_telefonos/{k} { allow read: if permiso('direccion'); allow write: if false; }
     match /cm_usuario/{uid} { allow read: if permiso('direccion') || (request.auth != null && yo() == uid); allow write: if false; }
     match /cm_rol_cfg/{key} {
       allow read: if permiso('direccion');
