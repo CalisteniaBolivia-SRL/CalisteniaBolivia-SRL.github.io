@@ -105,3 +105,4 @@ a:is(.cb-kpi, .op-kpi):hover { background: var(--s-panel) !important; }
 .hm-caja .ho-leyenda span { margin-right: 18px; }
 .hm-lista .op-btn { margin-left: 6px; padding: 3px 10px; font-size: 12px; }
 .hm-emp-fila { display: flex; gap: 10px; align-items: center; margin: 6px 0; } .hm-emp-fila input[type="text"] { flex: 1; min-width: 0; } .hm-emp-fila input[type="color"] { width: 44px; height: 34px; padding: 0; border: 1px solid var(--s-linea-2); background: none; flex: none; }
+.hm-grupos { margin-top: 6px; } .hm-grupo { border-top: 1px solid var(--kl-25272B); padding: 6px 0; } .hm-grupo > summary { cursor: pointer; padding: 4px 0; } .hm-grupo > .hm-lista, .hm-grupo > p { margin-left: 18px; } .hm-plegable > summary { cursor: pointer; }
