@@ -18,19 +18,19 @@
     function guardarCookie(v) { try { document.cookie = "cm_tv=" + (v ? encodeURIComponent(JSON.stringify(v)) : "") + "; max-age=" + (v ? 315360000 : 0) + "; path=/; SameSite=Lax"; } catch (e) {} }
     if (!guardado) guardado = leerCookie();
     var pais = q.get("pais") || (guardado && guardado.pais) || window.CM_PAIS || "bolivia";
-    if (pais !== "paraguay") pais = "bolivia";
+    if (pais !== "paraguay" && pais !== "hybrid") pais = "bolivia";
     var codigo = L.normCodigo(q.get("c") || (guardado && guardado.codigo) || "");
     var E = { pantalla: null, lista: null, listaId: null, bajaLista: null, firma: "", items: [], i: -1, reloj: null, medios: {}, capa: null, urgente: false };
 
     /* La tele no pasa por el ingreso del centro de mando: acá se enciende Firebase con la configuración del proyecto. */
     function db() { if (firebase.apps && !firebase.apps.length && window.CM_FIREBASE_CONFIG) firebase.initializeApp(window.CM_FIREBASE_CONFIG); return firebase.firestore(); }
-    function col(n) { return db().collection((pais === "paraguay" ? "py_" : "") + n); }
+    function col(n) { return db().collection((pais === "paraguay" ? "py_" : pais === "hybrid" ? "hy_" : "") + n); }
     function el(tag, clase, texto) { var e = document.createElement(tag); if (clase) e.className = clase; if (texto != null) e.textContent = texto; return e; }
 
     /* ---------- primera vez: la tele muestra SU código y espera a que la enlacen desde el centro de mando ---------- */
     var ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", KP = "cm_tv_pend", bajas = [];
     function nuevoCodigo() { var a = new Uint32Array(4), t = ""; (window.crypto || window.msCrypto).getRandomValues(a); for (var i = 0; i < 4; i++) t += ABC.charAt(a[i] % ABC.length); return t; }
-    function docs(c) { return [["bolivia", db().collection("tv_pantalla").doc(c)], ["paraguay", db().collection("py_tv_pantalla").doc(c)]]; }
+    function docs(c) { return [["bolivia", db().collection("tv_pantalla").doc(c)], ["paraguay", db().collection("py_tv_pantalla").doc(c)], ["hybrid", db().collection("hy_tv_pantalla").doc(c)]]; }
     function entrar(c, p) { guardarCookie({ codigo: c, pais: p }); try { localStorage.setItem(K, JSON.stringify({ codigo: c, pais: p })); localStorage.removeItem(KP); } catch (e) {} location.replace("pantalla.html?pais=" + p + "&c=" + c); }
     function esperar(c) {
         try { localStorage.setItem(KP, c); } catch (e) {}
@@ -42,7 +42,7 @@
        (si lo enlazaron con la tele apagada, entra apenas prende). */
     function elegir(c, propio, n) {
         Promise.all(docs(c).map(function (x) { return x[1].get(); })).then(function (r) {
-            var usado = r[0].exists ? "bolivia" : r[1].exists ? "paraguay" : "";
+            var usado = r[0].exists ? "bolivia" : r[1].exists ? "paraguay" : r[2].exists ? "hybrid" : "";
             if (usado && propio) { entrar(c, usado); return; }
             if (usado && n < 6) { elegir(nuevoCodigo(), false, n + 1); return; }
             esperar(c);
@@ -62,7 +62,7 @@
         $("tv-error").textContent = "Buscando la pantalla…";
         pais = p;
         col("tv_pantalla").doc(c).get().then(function (d) {
-            if (!d.exists) { $("tv-error").textContent = "No hay ninguna pantalla con el código " + c + " en " + (p === "paraguay" ? "Paraguay" : "Bolivia") + ". Revisalo en el centro de mando → Pantallas."; return; }
+            if (!d.exists) { $("tv-error").textContent = "No hay ninguna pantalla con el código " + c + " en " + (p === "paraguay" ? "Paraguay" : p === "hybrid" ? "Hybrid" : "Bolivia") + ". Revisalo en el centro de mando → Pantallas."; return; }
             entrar(c, p);
         }, function () { $("tv-error").textContent = "No se pudo conectar. Revisá el internet de la pantalla y probá de nuevo."; });
     });
@@ -136,7 +136,7 @@
             var t = slidesConstancia(c).filter(function (x) { return x.cumples; })[0];
             if (t) { poner(cajaRecords(sede, t)); E.reloj = setTimeout(E.items.length === 1 ? function () { mostrar(); } : avanzar, seg * 1000); return; }
             if (E.items.length > 1) { E.reloj = setTimeout(avanzar, 800); return; }
-            poner(espera(sede, pais === "paraguay" ? "Cumpleaños: todavía no disponible en Paraguay" : !(E.pantalla && E.pantalla.acceso_sucursal) ? "Elegí el molinete de esta pantalla para ver los cumpleaños" : "Hoy no cumple años nadie en la sucursal. ¡Buen entrenamiento!"));
+            poner(espera(sede, pais !== "bolivia" ? "Cumpleaños: todavía no disponible en " + (pais === "hybrid" ? "Hybrid" : "Paraguay") : !(E.pantalla && E.pantalla.acceso_sucursal) ? "Elegí el molinete de esta pantalla para ver los cumpleaños" : "Hoy no cumple años nadie en la sucursal. ¡Buen entrenamiento!"));
             E.reloj = setTimeout(mostrar, 60000);
         }, function () { E.reloj = setTimeout(E.items.length > 1 ? avanzar : mostrar, 30000); });
     }
@@ -150,7 +150,7 @@
     var RC = { t: 0, k: "", d: null };
     function leerConstancia() {
         var k = E.pantalla && E.pantalla.acceso_sucursal;
-        if (pais === "paraguay" || !k) return Promise.resolve(null);
+        if (pais !== "bolivia" || !k) return Promise.resolve(null);
         if (RC.k === k && Date.now() - RC.t < 600000) return Promise.resolve(RC.d);
         return db().collection("tv_constancia").doc(k).get().then(function (d) { RC = { t: Date.now(), k: k, d: d.exists ? d.data() : null }; return RC.d; }, function () { return RC.k === k ? RC.d : null; });
     }

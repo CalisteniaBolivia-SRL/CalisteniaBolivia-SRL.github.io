@@ -21,7 +21,7 @@
         (hijos || []).forEach(function (h) { if (h != null && h !== false) e.appendChild(typeof h === "string" || typeof h === "number" ? document.createTextNode(String(h)) : h); });
         return e;
     }
-    var pref = PY ? "py_" : "";
+    var pref = window.CM_PREF || "";
     function db() { return firebase.firestore(); }
     function col(n) { return db().collection(pref + n); }
     function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); }
@@ -39,7 +39,7 @@
         }).catch(function (e) { msg(errTxt(e), "bad"); });
     }
     function sucursales() {
-        var base = [D.GENERAL].concat(D.SEDES[PY ? "paraguay" : "bolivia"]), vistos = {};
+        var base = [D.GENERAL].concat((D.SEDES[PY ? "paraguay" : window.CM_PAIS === "hybrid" ? "hybrid" : "bolivia"] || [])), vistos = {};
         M.extra.forEach(function (x) { base.push(x.nombre); });
         return base.filter(function (s) { var k = D.llano(s); if (vistos[k]) return false; vistos[k] = 1; return true; });
     }
@@ -187,7 +187,7 @@
     }
 
     /* ---------- arranque ---------- */
-    $("op-eyebrow").textContent = "Calistenia Company · " + (PY ? "Paraguay" : "Bolivia") + " · Documentos";
+    $("op-eyebrow").textContent = (window.CM_PAIS === "hybrid" ? "Hybrid" : "Calistenia Company · " + (PY ? "Paraguay" : "Bolivia")) + " · Documentos";
     var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
     $("cm-salir").onclick = function () { if (window.CM) CM.cerrarSesion(); if (window.CMFB) CMFB.salir(); try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
     (window.CMFB ? CMFB.listo : Promise.resolve()).then(function () {

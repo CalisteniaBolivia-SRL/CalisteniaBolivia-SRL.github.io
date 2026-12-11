@@ -21,7 +21,7 @@
         (hijos || []).forEach(function (h) { if (h != null && h !== false) e.appendChild(typeof h === "string" || typeof h === "number" ? document.createTextNode(String(h)) : h); });
         return e;
     }
-    function col() { return firebase.firestore().collection(R.pais === "paraguay" ? "py_rh_sugerencia" : "rh_sugerencia"); }
+    function col() { return firebase.firestore().collection((window.CM_PREF || "") + "rh_sugerencia"); }
     function msg(t, tono) { var m = $("sg-msg"); m.textContent = t || ""; m.className = "rp-msg" + (tono ? " is-" + tono : ""); }
     function norm(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
     function fecha(iso) {
@@ -144,7 +144,7 @@
     }
 
     /* ---------- arranque ---------- */
-    var pais = R.pais === "paraguay" ? "Paraguay" : "Bolivia";
+    var pais = R.pais === "paraguay" ? "Paraguay" : R.pais === "hybrid" ? "Hybrid" : "Bolivia";
     document.querySelector(".rp-eyebrow").textContent = "Calistenia Company · " + pais + " · Recursos Humanos";
     if (R.pais === "paraguay") $("sg-volver").href = "rrhh.html?pais=paraguay";
     Object.keys(ESTADOS).forEach(function (k) { $("sg-estado").appendChild(el("option", { value: k, text: ESTADOS[k] })); });

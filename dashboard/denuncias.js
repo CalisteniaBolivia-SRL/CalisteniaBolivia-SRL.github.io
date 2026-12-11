@@ -22,7 +22,7 @@
         return e;
     }
     function db() { return firebase.firestore(); }
-    function col() { return db().collection((PY ? "py_" : "") + "rh_denuncia"); }
+    function col() { return db().collection((window.CM_PREF || "") + "rh_denuncia"); }
     var ahora = function () { return firebase.firestore.FieldValue.serverTimestamp(); };
     function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); }
     function errTxt(e) { return e && e.code === "permission-denied" ? "Tu usuario del ERP no tiene permiso para esto en /centro_mando (Recursos Humanos o Dirección). Si te lo dieron hace poco, salí y volvé a entrar." : (e && e.message) || String(e); }
@@ -186,7 +186,7 @@
 
     /* ---------- link y QR para el personal ---------- */
     function compartir() {
-        var url = new URL("denuncia.html" + (PY ? "?pais=paraguay" : ""), location.href).href;
+        var url = new URL("denuncia.html" + (PY ? "?pais=paraguay" : window.CM_PAIS === "hybrid" ? "?pais=hybrid" : ""), location.href).href;
         var wrap = el("div", { class: "dn-compartir" });
         var copiar = el("button", { type: "button", class: "op-btn is-fuerte", text: "Copiar link" });
         copiar.addEventListener("click", function () { (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { copiar.textContent = "Copiado"; }, function () { prompt("Copiá el link:", url); }); });
@@ -211,7 +211,7 @@
     }
 
     /* ---------- arranque ---------- */
-    $("op-eyebrow").textContent = "Calistenia Company · " + (PY ? "Paraguay" : "Bolivia") + " · Recursos Humanos";
+    $("op-eyebrow").textContent = (window.CM_PAIS === "hybrid" ? "Hybrid" : "Calistenia Company · " + (PY ? "Paraguay" : "Bolivia")) + " · Recursos Humanos";
     var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
     $("cm-salir").onclick = function () { if (window.CM) CM.cerrarSesion(); if (window.CMFB) CMFB.salir(); try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
     (window.CMFB ? CMFB.listo : Promise.resolve()).then(function () {

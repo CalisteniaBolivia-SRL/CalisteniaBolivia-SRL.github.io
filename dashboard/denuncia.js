@@ -42,7 +42,7 @@
     var app = firebase.apps.length ? firebase.app() : firebase.initializeApp(window.CM_FIREBASE_CONFIG);
     var db = app.firestore();
     if (window.CM_FIREBASE_EMULADOR && CM_FIREBASE_EMULADOR.firestore) { var h = CM_FIREBASE_EMULADOR.firestore.split(":"); db.useEmulator(h[0], Number(h[1])); }
-    var COL = (PY ? "py_" : "") + "rh_denuncia";
+    var COL = (window.CM_PREF || "") + "rh_denuncia";
     var ahora = function () { return firebase.firestore.FieldValue.serverTimestamp(); };
 
     /* Código al azar: 20 letras y números sin los que se confunden (0/O, 1/I). */
@@ -108,7 +108,7 @@
             var soloDir = (f.querySelector("input[name=dn-dest]:checked") || {}).value === "direccion";
             var codigo = nuevoCodigo();
             var doc = {
-                pais: PY ? "paraguay" : "bolivia", categoria: cat.value, sucursal: suc.value.trim() || null, cuando: cuando.value.trim() || null,
+                pais: PY ? "paraguay" : window.CM_PAIS === "hybrid" ? "hybrid" : "bolivia", categoria: cat.value, sucursal: suc.value.trim() || null, cuando: cuando.value.trim() || null,
                 involucrados: quienes.value.trim() || null, descripcion: d, pruebas: pruebas.value.trim() || null, solo_direccion: soloDir,
                 estado: "recibida", fecha: ahora(), ultima_actividad: ahora(), de_ultimo: "denunciante"
             };
