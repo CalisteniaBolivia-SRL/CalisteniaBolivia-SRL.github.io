@@ -49,6 +49,18 @@ service cloud.firestore {
     }
 
     // ---------- Hybrid (hybrid.html): modelo de franquicia con venta de equipos. Por ahora solo Dirección General ----------
+    /* Hybrid y Xtreme (sin ERP por ahora): totales de Xperto por mes y sucursal, sin nombres de clientes. Solo Dirección General. */
+    match /hx_mensual/{d} {
+      allow read, delete: if dueno();
+      allow create, update: if dueno() && request.resource.data.size() <= 8 && soloCampos(['mes', 'sucursal', 'empresa', 'ingresos', 'egresos', 'fecha', 'por'])
+        && request.resource.data.mes is string && request.resource.data.mes.size() == 7
+        && request.resource.data.empresa in ['hybrid', 'xtreme']
+        && request.resource.data.ingresos is number && request.resource.data.egresos is number && texto('sucursal', 60) && texto('por', 120);
+    }
+    match /hx_estado/{d} {
+      allow read: if dueno();
+      allow write: if dueno() && d == 'ultimo' && soloCampos(['ultimo_mes', 'fecha', 'por', 'filas']);
+    }
     match /hy_modelo/{d} {
       allow read: if dueno();
       allow write: if dueno() && d == 'franquicia' && request.resource.data.size() <= 45 && texto('por', 120)

@@ -437,3 +437,4 @@ Falta:
 - ✓ Muro Calistenia: records.html (la vista del módulo Pantallas y la tele web) tenía estilos viejos propios sin la lámina de cumpleaños; ahora carga records-muro.css. Pantalla vertical sin pisar fotos (10/12/2026).
 - ✓ Mapa del grupo: se pueden agregar chinches a mano de cualquier empresa (también Calistenia Bolivia, sin depender del ingreso a Calistenia) y se sumó la empresa MCP (10/12/2026).
 - ✓ Hybrid: Dirección puede ocultar módulos de Hybrid desde «Módulos» (regla com_config/modulos_hybrid). Requiere publicar reglas.
+- ✓ Hybrid y Xtreme: módulo «Ventas de Hybrid y Xtreme» (hybrid-xtreme.html) con totales de Xperto por mes/año/sucursal, cargados desde CSV a Firestore hx_mensual/hx_estado (solo Dirección General). Xtreme es una empresa más del selector, sin ERP por ahora. Requiere publicar reglas y cargar mensual.csv. Pendiente: carga diaria automática, saldos por cobrar, egresos reales desde el ERP (11/12/2026).
