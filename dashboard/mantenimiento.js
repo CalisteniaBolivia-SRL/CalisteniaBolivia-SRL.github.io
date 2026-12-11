@@ -10,7 +10,7 @@
 (function () {
     "use strict";
     var PY = window.CM_PAIS === "paraguay";
-    var PAIS = PY ? "paraguay" : "bolivia";
+    var PAIS = PY ? "paraguay" : window.CM_PAIS === "hybrid" ? "hybrid" : "bolivia";
     var $ = function (id) { return document.getElementById(id); };
     function el(tag, attrs, hijos) {
         var e = document.createElement(tag);
@@ -34,7 +34,7 @@
     function bonito(s) { return String(s || "").trim().replace(/\s+/g, " ").split(" ").map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); }).join(" "); }
     function idDe(s) { return norm(s).replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40) || ("p" + Date.now()); }
     function db() { return firebase.firestore(); }
-    function col(n) { return db().collection((PY ? "py_" : "") + n); }
+    function col(n) { return db().collection((window.CM_PREF || "") + n); }
     function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); }
     function errTxt(e) { return e && e.code === "permission-denied" ? "Tu usuario del ERP no tiene permiso para esto en /centro_mando (Mantenimiento, Supervisión o Administración). Si te lo dieron hace poco, salí y volvé a entrar." : (e && e.message) || String(e); }
     function chip(t, tono) { return el("span", { class: "op-chip" + (tono ? " is-" + tono : ""), text: t }); }
@@ -384,7 +384,7 @@
     }
 
     /* ---------- arranque ---------- */
-    $("op-eyebrow").textContent = "Calistenia Company · " + (PY ? "Paraguay" : "Bolivia") + " · Mantenimiento";
+    $("op-eyebrow").textContent = (window.CM_PAIS === "hybrid" ? "Hybrid" : "Calistenia Company · " + (PY ? "Paraguay" : "Bolivia")) + " · Mantenimiento";
     var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
     $("cm-salir").onclick = function () { if (window.CM) CM.cerrarSesion(); if (window.CMFB) CMFB.salir(); try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
     (window.CMFB ? CMFB.listo : Promise.resolve()).then(function () {

@@ -23,7 +23,7 @@
         return e;
     }
     function db() { return firebase.firestore(); }
-    function col() { return db().collection((PY ? "py_" : "") + "rh_candidato"); }
+    function col() { return db().collection((window.CM_PREF || "") + "rh_candidato"); }
     var ahora = function () { return firebase.firestore.FieldValue.serverTimestamp(); };
     function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); }
     function errTxt(e) { return e && e.code === "permission-denied" ? "Tu usuario del ERP no tiene permiso para esto en /centro_mando (Recursos Humanos o Dirección). Si te lo dieron hace poco, salí y volvé a entrar." : (e && e.message) || String(e); }
@@ -316,7 +316,7 @@
     }
 
     /* ---------- arranque ---------- */
-    $("op-eyebrow").textContent = "Calistenia Company · " + (PY ? "Paraguay" : "Bolivia") + " · Recursos Humanos";
+    $("op-eyebrow").textContent = (window.CM_PAIS === "hybrid" ? "Hybrid" : "Calistenia Company · " + (PY ? "Paraguay" : "Bolivia")) + " · Recursos Humanos";
     var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
     $("cm-salir").onclick = function () { if (window.CM) CM.cerrarSesion(); if (window.CMFB) CMFB.salir(); try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
     (window.CMFB ? CMFB.listo : Promise.resolve()).then(function () {

@@ -9,7 +9,7 @@
    ===================================================================================================== */
 (function () {
     "use strict";
-    var PY = window.CM_PAIS === "paraguay", L = window.PantallasLogica, PAIS = PY ? "paraguay" : "bolivia";
+    var PY = window.CM_PAIS === "paraguay", HY = window.CM_PAIS === "hybrid", L = window.PantallasLogica, PAIS = PY ? "paraguay" : HY ? "hybrid" : "bolivia";
     var $ = function (id) { return document.getElementById(id); };
     function el(tag, attrs, hijos) {
         var e = document.createElement(tag);
@@ -23,7 +23,7 @@
         return e;
     }
     function db() { return firebase.firestore(); }
-    function col(n) { return db().collection((PY ? "py_" : "") + n); }
+    function col(n) { return db().collection((window.CM_PREF || "") + n); }
     var ahora = function () { return firebase.firestore.FieldValue.serverTimestamp(); };
     function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); }
     function errTxt(e) { return e && e.code === "permission-denied" ? "Tu usuario del ERP no tiene permiso para esto en /centro_mando (Marketing o Dirección). Si te lo dieron hace poco, salí y volvé a entrar." : (e && e.message) || String(e); }
@@ -47,8 +47,8 @@
             if (f === M.firmaP && !primera) return;   // solo avisó que sigue encendida
             M.firmaP = f; if (primera || (!M.escribiendo && M.vista !== "ahora")) pintar();
         }, mal));
-        if (!PY) db().collection("srv_molinetes").doc("estado").onSnapshot(function (d) { M.estadoMol = d.exists ? d.data() : null; if (M.lp && !M.escribiendo) pintar(); }, function () {});
-        if (!PY) db().collection("srv_molinetes").doc("catalogo").get().then(function (d) { M.sucs = d.exists ? d.data().sucursales || [] : []; if (M.lp) pintar(); autoSede(); }, function () {});
+        if (!PY && !HY) db().collection("srv_molinetes").doc("estado").onSnapshot(function (d) { M.estadoMol = d.exists ? d.data() : null; if (M.lp && !M.escribiendo) pintar(); }, function () {});
+        if (!PY && !HY) db().collection("srv_molinetes").doc("catalogo").get().then(function (d) { M.sucs = d.exists ? d.data().sucursales || [] : []; if (M.lp) pintar(); autoSede(); }, function () {});
         M.bajas.push(col("tv_lista").onSnapshot(function (r) {
             M.listas = r.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (a, b) { return String(a.nombre || "").localeCompare(String(b.nombre || "")); });
             if (!M.listaId || !M.listas.some(function (l) { return l.id === M.listaId; })) M.listaId = M.listas[0] ? M.listas[0].id : null;
@@ -68,7 +68,7 @@
     function tabs() {
         var t = $("tv-tabs"); t.textContent = "";
         var apagadas = M.pantallas.filter(function (p) { return !L.enLinea(ms(p.visto), Date.now()); }).length;
-        [["pantallas", "Pantallas", apagadas], ["listas", "Listas de contenido", 0], ["ahora", "Mandar ahora", 0], ["records", "Muro Calistenia", 0], ["instalar", "Cómo instalar", 0]].forEach(function (x) {
+        [["pantallas", "Pantallas", apagadas], ["listas", "Listas de contenido", 0], ["ahora", "Mandar ahora", 0], ["records", "Muro Calistenia", 0], ["instalar", "Cómo instalar", 0]].filter(function (x) { return !(HY && x[0] === "records"); }).forEach(function (x) {
             var b = el("button", { type: "button", role: "tab", class: M.vista === x[0] ? "is-on" : "", "aria-selected": M.vista === x[0] ? "true" : "false" }, [x[1], x[2] ? el("b", { text: String(x[2]), title: "Apagadas o sin conexión" }) : null]);
             b.addEventListener("click", function () { M.vista = x[0]; M.editando = null; M.escribiendo = false; pintar(); });
             t.appendChild(b);
@@ -86,7 +86,7 @@
         var wrap = el("div", { class: "tv-wrap" }), t = Date.now();
         var on = M.pantallas.filter(function (p) { return L.enLinea(ms(p.visto), t); }).length, urg = M.pantallas.filter(function (p) { return p.ahora && Number(p.ahora.hasta) > t; }).length;
         wrap.appendChild(el("div", { class: "op-kpis" }, [
-            el("div", { class: "op-kpi" }, [el("span", { text: "Pantallas" }), el("b", { text: String(M.pantallas.length) }), el("small", { text: PY ? "Paraguay" : "Bolivia" })]),
+            el("div", { class: "op-kpi" }, [el("span", { text: "Pantallas" }), el("b", { text: String(M.pantallas.length) }), el("small", { text: PY ? "Paraguay" : HY ? "Hybrid" : "Bolivia" })]),
             el("div", { class: "op-kpi is-ok" }, [el("span", { text: "En línea" }), el("b", { text: String(on) })]),
             el("div", { class: "op-kpi" + (M.pantallas.length - on ? " is-warn" : "") }, [el("span", { text: "Apagadas o sin conexión" }), el("b", { text: String(M.pantallas.length - on) })]),
             el("div", { class: "op-kpi" }, [el("span", { text: "Con aviso ahora" }), el("b", { text: String(urg) })])
@@ -127,8 +127,8 @@
             campo("Lista que pasa", sel),
             el("div", { class: "op-fila" }, [campo("Prende a las", hAb), campo("Se apaga a las", hCi)]),
             el("p", { class: "op-muted", text: hz.abre ? "Fuera de " + hz.abre + " a " + hz.cierra + " la pantalla queda en negro." : "Sin horario: siempre prendida." }),
-            PY ? el("p", { class: "op-muted", text: "Molinetes: el ERP de Paraguay todavía no entrega los accesos; apenas los entregue, esta pantalla también muestra a quien pasa." }) : campo("Molinete que muestra (quien pasa aparece en la tele)", molSel),
-            PY ? null : el("p", { class: "op-muted", text: estadoMolinetes() }),
+            HY ? el("p", { class: "op-muted", text: "Hybrid no tiene molinetes conectados: la pantalla muestra solo su lista de contenido." }) : PY ? el("p", { class: "op-muted", text: "Molinetes: el ERP de Paraguay todavía no entrega los accesos; apenas los entregue, esta pantalla también muestra a quien pasa." }) : campo("Molinete que muestra (quien pasa aparece en la tele)", molSel),
+            (PY || HY) ? null : el("p", { class: "op-muted", text: estadoMolinetes() }),
             el("div", { class: "op-acc" }, [
                 el("button", { type: "button", class: "op-btn", text: "Copiar enlace", onclick: function () { copiar(enlace(p.codigo), "Enlace de " + p.nombre + " copiado."); } }),
                 el("a", { class: "op-btn", href: enlace(p.codigo), target: "_blank", rel: "noopener", text: "Ver cómo se ve" }),
@@ -143,7 +143,7 @@
        Así el Muro de récords sabe en qué sucursal está la tele y muestra los datos de esa sucursal, sin configurar nada. */
     function claveSuc(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/calistenia|sucursal|\bsede\b/g, "").replace(/[^a-z0-9]/g, ""); }
     function autoSede() {
-        if (PY || !M.sucs || !M.sucs.length || !M.lp || M.autoSede) return;
+        if (PY || HY || !M.sucs || !M.sucs.length || !M.lp || M.autoSede) return;
         M.autoSede = true;
         M.pantallas.forEach(function (p) {
             var x = null, k = p.acceso_sucursal;
@@ -159,7 +159,7 @@
     function copiar(t, ok) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { msg(ok, "ok"); }, function () { window.prompt("Copiá el enlace:", t); }); }
     function formPantalla() {
         var cod = el("input", { type: "text", maxlength: "12", placeholder: "K7P4", autocomplete: "off", style: "text-transform:uppercase;letter-spacing:.2em" });
-        var nom = el("input", { type: "text", maxlength: "60", placeholder: "Recepción", autocomplete: "off" }), suc = (!PY && M.sucs && M.sucs.length) ? el("select", {}, [el("option", { value: "", text: "Elegí la sucursal" })].concat(M.sucs.map(function (x) { return el("option", { value: x.key, text: x.nombre }); }))) : el("input", { type: "text", maxlength: "60", placeholder: "Nombre de la sucursal", autocomplete: "off" });
+        var nom = el("input", { type: "text", maxlength: "60", placeholder: "Recepción", autocomplete: "off" }), suc = (!PY && !HY && M.sucs && M.sucs.length) ? el("select", {}, [el("option", { value: "", text: "Elegí la sucursal" })].concat(M.sucs.map(function (x) { return el("option", { value: x.key, text: x.nombre }); }))) : el("input", { type: "text", maxlength: "60", placeholder: "Nombre de la sucursal", autocomplete: "off" });
         var lis = el("select", {}, opcionesLista("")), aviso = el("p", { class: "op-msg", role: "status" });
         var decir = function (t, tono) { aviso.textContent = t; aviso.className = "op-msg" + (tono ? " is-" + tono : ""); };
         var form = el("form", { class: "op-card", novalidate: true }, [
@@ -377,7 +377,7 @@
     }
 
     /* ---------- arranque ---------- */
-    $("op-eyebrow").textContent = "Calistenia Company · " + (PY ? "Paraguay" : "Bolivia") + " · Marketing";
+    $("op-eyebrow").textContent = (HY ? "Hybrid" : "Calistenia Company · " + (PY ? "Paraguay" : "Bolivia")) + " · Marketing";
     var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
     $("cm-salir").onclick = function () { if (window.CM) CM.cerrarSesion(); if (window.CMFB) CMFB.salir(); try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
     (window.CMFB ? CMFB.listo : Promise.resolve()).then(function () {
