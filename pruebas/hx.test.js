@@ -28,3 +28,12 @@ test("el archivo de Xperto del traspaso se lee completo", () => {
   const r = H.leerTotales(fs.readFileSync(p, "utf8")); assert.equal(r.errores.length, 0); assert.equal(r.filas.length, 111);
   assert.equal(Math.round(H.sumar(r.filas).ingresos), 10624168);
 });
+
+test("años calendario con meses por nombre y cambio contra el año anterior", () => {
+  const f = H.leerTotales("mes,sucursal,ingresos\n2025-01,Hybrid,100\n2025-05,Hybrid,200\n2026-01,Hybrid,150\n2026-05,Xtreme Paraguá,100").filas;
+  const a = H.porAnioCalendario(f);
+  assert.deepEqual(a.map((x) => x.anio), [2026, 2025]);
+  assert.equal(a[0].meses[0].nombre, "Enero"); assert.equal(a[0].meses[1].nombre, "Mayo");
+  assert.equal(a[0].meses[0].cambio, 50); assert.equal(a[0].meses[1].cambio, -50); assert.equal(a[1].meses[0].cambio, null);
+  assert.equal(a[0].ingresos, 250);
+});

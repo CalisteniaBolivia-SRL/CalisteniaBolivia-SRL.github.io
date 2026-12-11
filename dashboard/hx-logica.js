@@ -48,10 +48,23 @@
         var m = {}; (filas || []).forEach(function (x) { var a = anioComercial(x.mes), o = m[a] || (m[a] = { anio: a, ingresos: 0, egresos: 0, suc: {} }); o.ingresos += x.ingresos; o.egresos += x.egresos; o.suc[x.sucursal] = (o.suc[x.sucursal] || 0) + x.ingresos; });
         return Object.keys(m).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return m[k]; });
     }
+    var NOMBRES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+    function nombreMes(mes) { return NOMBRES[+String(mes).slice(5, 7) - 1] || mes; }
+    /* Años calendario (enero a diciembre), del más nuevo al más viejo; cada uno con sus meses en orden de calendario,
+       los totales y la comparación de cada mes contra el mismo mes del año anterior. */
+    function porAnioCalendario(filas) {
+        var m = porMes(filas), por = {};
+        m.forEach(function (x) { var a = x.mes.slice(0, 4), o = por[a] || (por[a] = { anio: +a, ingresos: 0, egresos: 0, meses: [] }); o.ingresos += x.ingresos; o.egresos += x.egresos; o.meses.push({ mes: x.mes, nombre: nombreMes(x.mes), ingresos: x.ingresos, egresos: x.egresos, suc: x.suc }); });
+        var idx = {}; m.forEach(function (x) { idx[x.mes] = x.ingresos; });
+        return Object.keys(por).map(Number).sort(function (a, b) { return b - a; }).map(function (a) {
+            var o = por[a]; o.meses.forEach(function (x) { var p = idx[(a - 1) + x.mes.slice(4)]; x.cambio = p ? variacion(x.ingresos, p) : null; });
+            return o;
+        });
+    }
     function variacion(actual, anterior) { return anterior > 0 ? Math.round((actual - anterior) / anterior * 1000) / 10 : null; }
     function sucursales(filas) { var v = {}, o = []; (filas || []).forEach(function (x) { if (!v[x.sucursal]) { v[x.sucursal] = 1; o.push(x.sucursal); } }); return o.sort(); }
     function bs(n) { return "Bs " + Math.round(Number(n) || 0).toLocaleString("es-BO"); }
     var API = { EMPRESAS: EMPRESAS, MES0: MES0, llano: llano, slug: slug, empresaDe: empresaDe, num: num, filasCSV: filasCSV, leerTotales: leerTotales, anioComercial: anioComercial,
-        filtrar: filtrar, sumar: sumar, porMes: porMes, porAnio: porAnio, variacion: variacion, sucursales: sucursales, bs: bs };
+        nombreMes: nombreMes, porAnioCalendario: porAnioCalendario, filtrar: filtrar, sumar: sumar, porMes: porMes, porAnio: porAnio, variacion: variacion, sucursales: sucursales, bs: bs };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.HXLogica = API;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -75,6 +75,15 @@
             });
         },
         sin_fuente: function (e) { return Promise.resolve({ d: null, aviso: "Todavía no está en el ERP. Cuando tenga su empresa en el ERP (o se defina de dónde salen sus números), se suma acá sola." }); },
+        hx: function (e, hoy) {
+            var desde = H.mesesHasta(hoy, MESES_ATRAS)[0], dd = H.mesAnterior(hoy.slice(0, 7)) + "-01";
+            return Promise.all([db().collection("hx_mensual").where("empresa", "==", e.id).get(), db().collection("hx_diario").where("empresa", "==", e.id).where("fecha", ">=", dd).get().then(null, function () { return { docs: [] }; })])
+                .then(function (a) {
+                    var m = a[0].docs.map(function (x) { return x.data(); }).filter(function (x) { return x.mes >= desde; });
+                    if (!m.length) return { d: null, aviso: "Todavía no se cargaron los totales de Xperto. Cargalos en el módulo Ventas de Hybrid y Xtreme." };
+                    return { d: H.datosHx(m, a[1].docs.map(function (x) { return x.data(); })) };
+                }, function () { return { d: null, aviso: "No se pudieron leer los totales de Hybrid y Xtreme." }; });
+        },
         erp: function (e, hoy) {
             if (!window.ERP || !ERP.pedir) return Promise.resolve({ d: null, aviso: "No se pudo abrir el ERP." });
             var desde = H.mesesHasta(hoy, MESES_ATRAS)[0] + "-01";
