@@ -1,4 +1,4 @@
-/* Computadoras del muro · cada computadora (o tele) con su código y las pantallas del muro que muestra, como en Pantallas.
+/* Muro · botón único + pantallas sueltas (todos los del muro) y, para Dirección, las computadoras del muro: cada computadora (o tele) con su código y las pantallas del muro que muestra, como en Pantallas.
    Solo Dirección. Bolivia, Paraguay y Hybrid: el mismo módulo (cada país guarda sus computadoras en su checklist com_config/modulos_<pais>,
    campo muro_pcs). La computadora abre muro.html?pais=…&pc=CÓDIGO y gira sola (muro-gira.js). */
 (function () {
@@ -57,9 +57,26 @@
         nuevo.addEventListener("click", function () { var c; do { c = nuevoCodigo(); } while (pcs[c]); pcs[c] = { nombre: "", seg: 20, pantallas: PANTALLAS.map(function (x) { return x[0]; }) }; pintar(); guardar(); });
         v.appendChild(nuevo);
     }
+    /* El muro: botón único (gira solo las pantallas que le tocan a esta persona) y cada pantalla por separado. */
+    function pintarMuro(cfgDoc) {
+        var u = window.CM_USUARIO || {}, perms = (PAIS === "paraguay" ? u.tableros_py : u.tableros) || [], cfg = {}; cfg[PAIS] = cfgDoc || {};
+        var M = window.CM_MODULOS, v = $("mp-muro"); v.textContent = "";
+        var pant = M ? M.lista.filter(function (m) { return m.tipo === "pantalla" && M.tieneAlguno(m, perms) && M.visible(m, PAIS, cfg) && /#p\d+/.test(m.href(PAIS)); }) : [];
+        if (!pant.length) { v.appendChild(el("p", { class: "op-muted", text: "Tu usuario no tiene pantallas del muro asignadas." })); return; }
+        var ids = pant.map(function (m) { return /#(p\d+)/.exec(m.href(PAIS))[1]; });
+        var go = el("a", { class: "mp-go", href: "muro.html?" + (PAIS === "bolivia" ? "" : "pais=" + PAIS + "&") + "gira=" + ids.join(",") + "&seg=20" }, [el("b", { text: "Pantalla de muro" }), el("small", { text: ids.length + (ids.length === 1 ? " pantalla" : " pantallas") + " pasando solas · tocá y listo" })]);
+        v.appendChild(go);
+        v.appendChild(el("p", { class: "op-muted", text: "Abrila en el monitor y tocá Pantalla completa. Se actualiza sola. O elegí una sola:" }));
+        var ol = el("ol", { class: "mp-lista" });
+        pant.forEach(function (m) { ol.appendChild(el("li", {}, [el("a", { href: m.href(PAIS) }, [el("b", { text: m.nombre }), el("small", { text: m.que })])])); });
+        v.appendChild(ol);
+    }
     CMFB.listo.then(function () {
         if (!CMFB.sesionVigente()) { msg("Salí del centro de mando y volvé a entrar con tu usuario del ERP.", "bad"); return; }
-        if (!CMFB.tieneRolPais("direccion")) { msg("Esta sección es solo para Dirección.", "bad"); return; }
-        return ref().get().then(function (d) { pcs = (d.exists && d.data().muro_pcs) || {}; pintar(); msg(""); }, function () { msg("No se pudo cargar.", "bad"); });
+        return ref().get().then(function (d) {
+            pintarMuro(d.exists ? d.data() : null);
+            if (CMFB.tieneRolPais("direccion")) { pcs = (d.exists && d.data().muro_pcs) || {}; $("mp-dir").hidden = false; pintar(); }
+            msg("");
+        }, function () { msg("No se pudo cargar.", "bad"); });
     });
 })();

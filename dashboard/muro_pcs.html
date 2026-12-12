@@ -4,11 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Computadoras del muro · Calistenia Company</title>
+<title>Muro · Calistenia Company</title>
 <link rel="icon" href="../images/132458707.png">
 <link rel="stylesheet" href="tablero-base.css?v=1">
 <link rel="stylesheet" href="operaciones.css?v=7">
 <script src="pais.js?v=36"></script>
+<script src="modulos.js?v=63"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -24,6 +25,12 @@
 })();
 </script>
 <style>
+  .mp-go { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; padding: 20px; margin: 14px 0; border: 1px solid var(--kl-2B2E33); border-left: 4px solid #E30613; text-decoration: none; color: inherit; font-size: 1.4rem; }
+  .mp-go b { font-weight: 700; }
+  .mp-go small { font-size: .85rem; color: var(--kt-9AA0A6); }
+  .mp-lista { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 10px; }
+  .mp-lista a { display: block; padding: 12px 14px; border: 1px solid var(--kl-2B2E33); text-decoration: none; color: inherit; height: 100%; }
+  .mp-lista b { display: block; } .mp-lista small { color: var(--kt-9AA0A6); }
   .rt-ok { color: var(--kt-6FBF95); font-size: 13px; }
   .rt-chk { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--kl-17181B); }
   .rt-chk input[type=checkbox] { width: 18px; height: 18px; accent-color: #E30613; }
@@ -41,13 +48,18 @@
   <header class="op-top">
     <div>
       <span class="op-eyebrow" id="mp-eyebrow">Calistenia Company · Bolivia · Dirección</span>
-      <h1 class="op-titulo">Computadoras del muro</h1>
-      <p class="op-muted">Cada computadora o tele del muro tiene un código. Acá elegís qué pantallas muestra y cada cuántos segundos las pasa. Abrís el link en esa computadora una vez y listo: si cambiás algo acá, lo toma sola.</p>
+      <h1 class="op-titulo">Muro</h1>
+      <p class="op-muted">Todo el muro en un solo lugar: abrí las pantallas (juntas, pasando solas, o una por una) y, si sos de Dirección, elegí qué pantallas muestra cada computadora o tele.</p>
     </div>
   </header>
   <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
-  <div id="mp-vista"></div>
+  <section id="mp-muro"></section>
+  <section id="mp-dir" hidden>
+    <h2 class="op-titulo" style="font-size:1.2rem;margin-top:28px">Computadoras del muro <small class="op-muted">· solo Dirección</small></h2>
+    <p class="op-muted">Cada computadora tiene un código: elegís qué pantallas muestra y cada cuántos segundos las pasa. Abrís su link una vez y se actualiza sola. Para las <b>teles con el APK</b> usá <a href="pantallas.html">Pantallas</a> → contenido «Pantalla del muro».</p>
+    <div id="mp-vista"></div>
+  </section>
 </main>
-<script src="muro_pcs.js?v=1"></script>
+<script src="muro_pcs.js?v=2"></script>
 </body>
 </html>
