@@ -439,7 +439,8 @@
         $("em-eyebrow").textContent = "VISTA DE EJEMPLO · así ve su panel un embajador (datos inventados)";
         datosDemo(); M.vista = "ganancias"; msg(""); pintar(); return;
     }
-    CMFB.listo.then(function () {
+    /* Antes de decidir si es administrador se rehacen los permisos (el token puede traer los del último ingreso, hasta 30 días). */
+    CMFB.listo.then(function () { return CMFB.renovar ? CMFB.renovar() : null; }).then(function () {
         var cl = (CMFB.estado && CMFB.estado.claims) || {}, personal = !!(CMFB.estado && CMFB.estado.usuario && Number(cl.vence) > Date.now());
         if (!CMFB.sesionVigente() && !personal) {
             msg("Entrá con tu usuario del ERP para ver tu programa de embajador.", "warn");

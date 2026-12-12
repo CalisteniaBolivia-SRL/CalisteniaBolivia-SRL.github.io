@@ -206,7 +206,8 @@
         if (!ses) return ses;
         if (!ses.erp_tableros) { ses.erp_tableros = (ses.tableros || []).slice(); ses.erp_tableros_py = (ses.tableros_py || []).slice(); }
         var r = porRol();
-        var deBase = function (erp, base, rolTab, cfg) { return base && !(erp || []).length ? (cfg ? (rolTab || []) : []) : unir(erp, rolTab); };
+        /* El ERP manda: sin /centro_mando vigente (ni áreas ni acceso base) los roles no suman nada. */
+        var deBase = function (erp, base, rolTab, cfg) { return (erp || []).length ? unir(erp, rolTab) : base ? (cfg ? (rolTab || []) : []) : []; };
         var cfgBo = !!(r && r.modulos && Array.isArray(r.modulos.bolivia)), cfgPy = !!(r && r.modulos && Array.isArray(r.modulos.paraguay));
         ses.tableros = deBase(ses.erp_tableros, ses.base_bo, r && r.tableros, cfgBo);
         ses.tableros_py = deBase(ses.erp_tableros_py, ses.base_py, r && r.tableros_py, cfgPy);

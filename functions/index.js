@@ -177,7 +177,8 @@ async function sesionDe(uid, vence) {
     const d = u.data();
     const r = await porRoles(d.roles_bo, d.roles_py);
     /* Con acceso base (sin áreas elegidas en el ERP): sus roles configurados mandan; sin configurar, no ve nada hasta que Dirección le asigne. */
-    const deBase = (erp, base, rol) => (base && !(erp || []).length ? (rol ? rol.tableros : []) : unir(erp, rol && rol.tableros));
+    /* El ERP manda: sin la página /centro_mando vigente (ni áreas ni acceso base) los roles de roles.html no dan nada. */
+    const deBase = (erp, base, rol) => ((erp || []).length ? unir(erp, rol && rol.tableros) : base ? (rol ? rol.tableros : []) : []);
     const tableros = deBase(d.erp_bo, d.base_bo, r.bolivia);
     const tableros_py = deBase(d.erp_py, d.base_py, r.paraguay);
     const cm = tableros.length || tableros_py.length || d.base_bo || d.base_py ? 1 : 0;
