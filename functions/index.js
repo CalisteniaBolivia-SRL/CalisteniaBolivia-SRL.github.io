@@ -302,6 +302,8 @@ exports.molinetesVivo = require("./molinetes-vivo").molinetesVivo;
 exports.constanciaTv = require("./constancia-tv").constanciaTv;
 exports.autoAlertas = auto.autoAlertas;
 exports.autoRecordatorio = auto.autoRecordatorio;
+/* Muro video wall en teles sin ingreso: sesión solo-muro y consultas de solo lectura, con la tele autorizada por Dirección. */
+exports.muroTv = require("./muro-tv").muroTv;
 
 /* Tipos de cambio de cada día (banco central de Bolivia y de Paraguay) para la Vista del grupo. */
 exports.cambioDia = require("./cambio").cambioDia;

@@ -33,11 +33,23 @@
     function guardar(aviso) { return ref().set({ muro_pcs: pcs }, { mergeFields: ["muro_pcs"] }).then(function () { msg(aviso || "Guardado. La pantalla lo toma sola en unos segundos.", "ok"); }, function () { msg("No se pudo guardar. Revisá que tu usuario sea de Dirección.", "bad"); }); }
     function copiar(t, ok) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { msg(ok, "ok"); }, function () { window.prompt("Copiá este link:", t); }); }
 
+    /* Autorizar el aparato: se copia la huella que publicó la tele («info») al campo «llave», que solo Dirección puede escribir.
+       Con eso la tele recibe el muro sin ingresar al centro de mando. La primera vez se hace sola, apenas la tele se prende. */
+    var HUELLA = /^k[A-Za-z0-9_-]{39}$/;
+    function autorizar(c, t) { return tv(c).update({ nombre: t.nombre || (pcs[c] && pcs[c].nombre) || "Video wall", llave: t.info, autorizada: new Date().toISOString() }).then(function () { msg("Tele " + c + " autorizada. Abre su muro sola en unos segundos.", "ok"); }, function () { msg("No se pudo autorizar la tele " + c + ".", "bad"); }); }
+    var autorizando = {};
+    function autorizarNuevas() {
+        Object.keys(teles).forEach(function (c) { var t = teles[c]; if (pcs[c] && pcs[c].tele && !t.llave && HUELLA.test(t.info || "") && !autorizando[c]) { autorizando[c] = 1; autorizar(c, t).then(function () { delete autorizando[c]; }); } });
+    }
+
     function tarjeta(c) {
         var m = pcs[c], t = teles[c], esTele = !!m.tele;
         var linea = esTele && t && L.enLinea(ms(t.visto), Date.now());
+        var pide = esTele && t && HUELLA.test(t.info || "") && t.info !== t.llave;   /* el aparato publicó su huella y no es la autorizada */
         var chip = !esTele ? el("span", { class: "op-chip", text: "Computadora · por link" })
             : !t ? el("span", { class: "op-chip is-bad", text: "Tele con la app · sin enlazar" })
+            : !t.llave ? el("span", { class: "op-chip is-warn", text: "Tele con la app · esperando que se prenda para autorizarla" })
+            : pide ? el("span", { class: "op-chip is-warn", text: "Tele con la app · otro aparato pide autorización" })
             : el("span", { class: "op-chip " + (linea ? "is-ok" : "is-bad"), text: "Tele con la app · " + (linea ? "encendida" : "apagada") });
         var nom = el("input", { type: "text", class: "op-select", value: m.nombre || "", maxlength: 60, placeholder: "Nombre (ej.: Oficina izquierda, Sala de reuniones)", style: "min-width:240px;flex:1" });
         nom.addEventListener("focus", function () { escribiendo = true; }); nom.addEventListener("blur", function () { escribiendo = false; });
@@ -62,6 +74,12 @@
         var bc = el("button", { type: "button", class: "op-btn is-fuerte", text: "Copiar el link" });
         bc.addEventListener("click", function () { copiar(link, "Link copiado. Abrilo en esa computadora y dejalo en pantalla completa."); });
         acc.appendChild(bc);
+        if (pide && t.llave) {
+            /* Ya había un aparato autorizado y aparece otro (app reinstalada o tele cambiada): lo decide Dirección, no se autoriza solo. */
+            var ba = el("button", { type: "button", class: "op-btn is-rojo", text: "Autorizar este aparato" });
+            ba.addEventListener("click", function () { if (window.confirm("¿Autorizar el aparato que ahora tiene el código " + c + "? Hacelo solo si reinstalaste la app o cambiaste la tele. El aparato anterior deja de recibir el muro.")) autorizar(c, t); });
+            acc.appendChild(ba);
+        }
         if (esTele && t) {
             var br = el("button", { type: "button", class: "op-btn", text: "Recargar la tele" });
             br.addEventListener("click", function () { tv(c).update({ nombre: t.nombre || m.nombre || "Video wall", recargar: Date.now() }).then(function () { msg("La tele " + c + " se recarga en unos segundos.", "ok"); }, function () { msg("No se pudo avisar a la tele.", "bad"); }); });
@@ -77,7 +95,7 @@
         return el("section", { class: "vw-card" }, [
             el("div", { class: "vw-cab" }, [el("span", { class: "vw-cod", text: c.split("").join(" ") }), chip, nom, seg]),
             el("p", { class: "op-muted", style: "margin:0", text: "Qué muestra, en orden:" }), lista, acc,
-            el("span", { class: "vw-link", text: esTele ? "En la tele no hace falta el link: la app abre su muro sola. El link sirve para verla desde una computadora: " + link : link })
+            el("span", { class: "vw-link", text: esTele ? "En la tele no hace falta el link ni ingresar: la app abre su muro sola. El link sirve para verla desde una computadora: " + link : link })
         ]);
     }
 
@@ -117,7 +135,7 @@
             }).then(function () {
                 pcs[c] = { nombre: n, seg: 20, pantallas: PANTALLAS.map(function (x) { return x[0]; }), tele: true };
                 cod.value = ""; nTv.value = ""; decir(""); pintar();
-                return guardar("Tele " + c + " enlazada al video wall. Se conecta sola en unos segundos; si pide entrar, ingresá una vez con un usuario con permiso de muro.");
+                return guardar("Tele " + c + " enlazada. Dejá esta página abierta unos segundos: apenas la tele responde, queda autorizada y abre su muro sola, sin ingresar.");
             }).catch(function (e) { decir(e && e.code === "permission-denied" ? "Tu usuario no tiene permiso para enlazar pantallas." : String((e && e.message) || e), "bad"); })
               .then(function () { bTv.disabled = false; });
         });
@@ -133,9 +151,9 @@
         if (!CMFB.sesionVigente()) { msg("Salí del centro de mando y volvé a entrar con tu usuario del ERP.", "bad"); return; }
         if (!CMFB.tieneRolPais("direccion")) { msg("El Muro video wall lo configura Dirección.", "warn"); return; }
         msg("Cargando…");
-        ref().onSnapshot(function (d) { pcs = (d.exists && d.data().muro_pcs) || {}; if (!$("vw-alta").firstChild) altas(); msg(""); pintar(); }, function () { msg("No se pudo cargar el video wall.", "bad"); });
+        ref().onSnapshot(function (d) { pcs = (d.exists && d.data().muro_pcs) || {}; if (!$("vw-alta").firstChild) altas(); msg(""); autorizarNuevas(); pintar(); }, function () { msg("No se pudo cargar el video wall.", "bad"); });
         /* Estado de las teles enlazadas (encendida / apagada): las marcadas «videowall» en tv_pantalla. */
-        db().collection(PREF + "tv_pantalla").where("videowall", "==", true).onSnapshot(function (r) { teles = {}; r.docs.forEach(function (x) { teles[x.id] = x.data(); }); pintar(); }, function () {});
+        db().collection(PREF + "tv_pantalla").where("videowall", "==", true).onSnapshot(function (r) { teles = {}; r.docs.forEach(function (x) { teles[x.id] = x.data(); }); autorizarNuevas(); pintar(); }, function () {});
         setInterval(pintar, 60000);
     });
 })();
