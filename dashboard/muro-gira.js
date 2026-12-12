@@ -8,6 +8,8 @@
     var IDS = ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10"];
     var q = new URLSearchParams(location.search);
     var pc = String(q.get("pc") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12), gira = q.get("gira");
+    /* ?kiosco=1 (la tele lo usa): sin barras ni botones, solo la pantalla. */
+    if (q.get("kiosco")) { var st = document.createElement("style"); st.textContent = ".cm-barra, .cb-nav, .cb-btn, #pantalla-completa { display: none !important; }"; document.head.appendChild(st); }
     if (!pc && !gira) return;
     var pais = window.CM_PAIS === "paraguay" ? "paraguay" : window.CM_PAIS === "hybrid" ? "hybrid" : "bolivia";
     var lista = [], i = -1, t = null;

@@ -71,3 +71,12 @@ test("el tipo «Cumpleaños de hoy» es válido sin enlace", () => {
     assert.equal(L.itemValido({ id: "c", tipo: "cumples", seg: 12 }), "");
     assert.ok(L.TIPOS.cumples);
 });
+
+test("pantalla del muro como contenido de la tele", () => {
+  assert.equal(P.itemValido({ id: "m1", tipo: "muro", muro: "p1", seg: 30 }), "");
+  assert.equal(P.itemValido({ id: "m2", tipo: "muro", muro: "gira", seg: 300 }), "");
+  assert.ok(P.itemValido({ id: "m3", tipo: "muro", muro: "p99" }));
+  assert.ok(P.itemValido({ id: "m4", tipo: "muro" }));
+  const a = P.firma({ urgente: false, items: [{ id: "m1", tipo: "muro", muro: "p1" }] }), b = P.firma({ urgente: false, items: [{ id: "m1", tipo: "muro", muro: "p2" }] });
+  assert.notEqual(a, b);
+});

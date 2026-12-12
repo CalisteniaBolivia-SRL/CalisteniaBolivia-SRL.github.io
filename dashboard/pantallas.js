@@ -208,32 +208,35 @@
     /* Campos de un contenido (los usan «Listas» y «Mandar ahora»). leer() devuelve una promesa con el item listo. */
     function camposItem(it, conHorario) {
         it = it || {};
-        var tipo = el("select", {}, Object.keys(L.TIPOS).map(function (k) { return el("option", { value: k, text: L.TIPOS[k], selected: (it.tipo || "imagen") === k }); }));
+        var tipo = el("select", {}, Object.keys(L.TIPOS).filter(function (k) { return !(HY && k === "muro"); }).map(function (k) { return el("option", { value: k, text: L.TIPOS[k], selected: (it.tipo || "imagen") === k }); }));
         var titulo = el("input", { type: "text", maxlength: "90", value: it.titulo || "", autocomplete: "off" }), texto = el("textarea", { rows: "3", maxlength: "400" }); texto.value = it.texto || "";
         var url = el("input", { type: "url", maxlength: "600", value: it.url || "", placeholder: "https://…", autocomplete: "off" }), archivo = el("input", { type: "file", accept: "image/jpeg,image/png,image/webp" });
         var seg = el("input", { type: "number", min: "4", max: "600", step: "1", inputmode: "numeric", value: String(it.seg || L.SEG_DEFECTO) }), sonido = el("input", { type: "checkbox", checked: !!it.sonido });
         var desde = el("input", { type: "time", value: it.desde || "" }), hasta = el("input", { type: "time", value: it.hasta || "" });
         var cT = campo("Título", titulo, "is-ancho"), cX = campo("Texto", texto, "is-todo"), cU = campo("Enlace", url, "is-ancho"), cA = campo(it.medio ? "Cambiar la imagen (ya tiene una)" : "Imagen desde esta computadora", archivo, "is-ancho");
+        var muroSel = el("select", {}, Object.keys(L.MUROS).map(function (k) { return el("option", { value: k, text: L.MUROS[k], selected: (it.muro || "gira") === k }); })), cM = campo("Pantalla del muro", muroSel, "is-ancho");
         var cS = campo("Segundos en pantalla", seg), cV = el("label", { class: "rc-check" }, [sonido, "Con sonido (si la tele lo permite)"]);
         var cD = campo("Solo desde las", desde), cH = campo("Hasta las", hasta), nota = el("p", { class: "op-muted is-todo" });
         function ver() {
             var k = tipo.value;
-            cX.hidden = k !== "texto"; cA.hidden = k !== "imagen"; cU.hidden = k === "texto" || k === "records" || k === "cumples"; cV.hidden = k !== "video"; cS.hidden = k === "video";
+            cX.hidden = k !== "texto"; cA.hidden = k !== "imagen"; cM.hidden = k !== "muro"; cU.hidden = k === "texto" || k === "records" || k === "cumples" || k === "muro"; cV.hidden = k !== "video"; cS.hidden = k === "video";
             cT.firstChild.textContent = k === "texto" ? "Título (lo grande) *" : "Nombre para reconocerlo";
             cU.firstChild.textContent = k === "imagen" ? "…o el enlace de la imagen" : k === "video" ? "Enlace del video (.mp4) *" : "Enlace de la página *";
             nota.textContent = k === "video" ? "El video se pasa entero y sigue con lo próximo. Tiene que ser un enlace directo al archivo .mp4 (por ejemplo, el de una pieza del Calendario de Redes); los de YouTube o Instagram no sirven."
                 : k === "web" ? "Sirve para páginas que permiten mostrarse dentro de otra. Si la tele la muestra en blanco, esa página no lo permite."
+                : k === "muro" ? "Muestra una pantalla del muro de gestión (Resumen, Ventas, Sucursales…) o todas pasando solas cada 20 segundos. La tele tiene que entrar UNA vez al centro de mando con un usuario con permiso de muro (si no, se lo pide en pantalla). Es el mismo muro del portal: con «Todas, girando solas» elegís «Segundos» largos (ej. 300) si la lista tiene más cosas."
                 : k === "cumples" ? "Pantalla solo de cumpleaños: muestra la foto y el nombre de los alumnos de la sucursal que cumplen años HOY. «Segundos» es lo que dura. Si hoy no cumple nadie, se la salta y sigue con lo próximo. La pantalla tiene que tener su molinete elegido (así sabe de qué sucursal es). Bolivia hoy; Paraguay apenas el ERP entregue la fecha de nacimiento."
                 : k === "records" ? "Muestra las mejores marcas de la sucursal de esta pantalla (las cargan los entrenadores desde «Mi entrenamiento → Récords de alumnos»): una pantalla por ejercicio, hombres y mujeres. «Segundos» es lo que dura cada ejercicio. Si la sucursal todavía no tiene marcas, se salta sola."
                 : k === "imagen" ? "Lo ideal es horizontal, 1920 × 1080. Se achica sola al subirla." : "Sale con la letra grande de la marca sobre fondo negro.";
         }
         tipo.addEventListener("change", ver); ver();
-        var nodos = [campo("Tipo", tipo), cT, cA, cU, cX, cS, cV].concat(conHorario ? [cD, cH] : []).concat([nota]);
+        var nodos = [campo("Tipo", tipo), cT, cA, cM, cU, cX, cS, cV].concat(conHorario ? [cD, cH] : []).concat([nota]);
         function leer() {
             var o = { id: it.id || id(), tipo: tipo.value, titulo: titulo.value.replace(/\s+/g, " ").trim(), seg: L.segundos(seg.value) };
             if (o.tipo === "texto") o.texto = texto.value.trim();
             if (o.tipo !== "texto" && url.value.trim()) o.url = url.value.trim();
             if (o.tipo === "video") o.sonido = sonido.checked;
+            if (o.tipo === "muro") { o.muro = muroSel.value; if (!o.titulo) o.titulo = L.MUROS[o.muro]; delete o.url; }
             if (conHorario && desde.value && hasta.value) { o.desde = desde.value; o.hasta = hasta.value; }
             var f = o.tipo === "imagen" && archivo.files && archivo.files[0];
             if (o.tipo === "imagen" && !f && it.medio && !o.url) o.medio = it.medio;
