@@ -632,6 +632,15 @@ async function atender(b, t) {
         try { return { status: 200, cuerpo: { ok: true, resultado: await correr(b.tarea, pais) } }; }
         catch (e) { return { status: e.sinConexion ? 409 : 500, cuerpo: { error: String(e.message || e).slice(0, 300) } }; }
     }
+    /* Alertas de posibles robos: Dirección pide revisar las asistencias de un período (hasta 7 días por pedido). */
+    if (b.accion === "robos_revisar") {
+        const R = require("./robos")._internos, LR = require("./robos-logica");
+        const desde = String(b.desde || ""), hasta = String(b.hasta || "");
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(desde) || !/^\d{4}-\d{2}-\d{2}$/.test(hasta) || hasta < desde || hasta > R.hoyBolivia() || LR.dias(desde, hasta).length > 7)
+            return { status: 400, cuerpo: { error: "Elegí un período de hasta 7 días, que no pase de hoy." } };
+        try { return { status: 200, cuerpo: await R.escanear(pais, desde, hasta) }; }
+        catch (e) { return { status: e.codigo === "sin_datos" ? 400 : e.sinConexion ? 409 : 502, cuerpo: { error: String(e.message || e).slice(0, 300) } }; }
+    }
     return { status: 400, cuerpo: { error: "Acción desconocida." } };
 }
 

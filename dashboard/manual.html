@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Manual de uso · Centro de mando</title>
 <link rel="icon" href="../images/132458707.png">
-<script src="pais.js?v=38"></script>
+<script src="pais.js?v=39"></script>
 <link rel="stylesheet" href="tablero-base.css?v=1">
 <style>
   .mn { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; display: flex; flex-direction: column; gap: 18px; }
@@ -205,6 +205,12 @@
       '<h3>Qué pasa</h3><p>Para usar el centro de mando hay que <b>dar permiso de ubicación</b>. Al entrar, el navegador te lo pregunta: elegí <b>Permitir</b>. Si no lo das, sale un cartel que tapa todo hasta que lo des.</p>' +
       '<h3>Qué NO hace</h3><p>No guarda ni manda tu posición: solo comprueba que el permiso esté dado. Las teles y el video wall no lo piden.</p>' +
       '<h3>Si no te deja</h3><ul><li>Navegador: tocá el candado de la barra de arriba → Ubicación → <b>Permitir</b>, y volvé a tocar «Dar permiso».</li><li>Celular: prendé el GPS.</li></ul>' },
+    { id: "robos", titulo: "Alertas de posibles robos", rol: "Dirección", permisos: ["direccion"], html:
+      '<h3>Qué es</h3><p>Todas las mañanas a las 6:00 el centro de mando revisa las asistencias del día anterior y marca lo sospechoso. Una alerta <b>no es una prueba</b>: es para mirar y decidir. Solo lo ve Dirección.</p>' +
+      '<h3>Qué alertas hay</h3><ul><li><b>Varias sucursales el mismo día</b>: el mismo cliente con asistencia en dos o más sucursales. Suele ser un código que alguien carga a mano en varias clases para que pase otra persona.</li><li><b>Dos veces el mismo día en la misma sucursal</b>: con horas de diferencia y al menos un registro cargado a mano.</li></ul>' +
+      '<h3>Gravedad</h3><ul><li><b>Alta</b>: tres sucursales en el día, o menos de 45 minutos entre una sucursal y la otra.</li><li><b>Media</b>: sucursales distintas con algún registro cargado a mano.</li><li><b>Baja</b>: pasó por molinete en las dos (lo más probable es que haya sido la persona).</li></ul>' +
+      '<h3>Cómo se usa</h3><ul><li>Elegí el mes. Arriba ves cuántas hay sin revisar, <b>los clientes que más se repiten</b> y <b>en qué sucursal se cargó a mano</b>.</li><li>En cada alerta está la línea del día: hora, sucursal y si fue por molinete o a mano (en amarillo).</li><li>Marcala como <b>Revisada</b>, <b>Robo confirmado</b> o <b>Descartar</b>, con una nota. Queda con tu nombre.</li><li>Para un mes viejo que no se revisó, tocá <b>Revisar este mes</b> (tarda unos minutos).</li></ul>' +
+      '<h3>Lo que todavía no dice</h3><p>El sistema de Calistenia no informa <b>qué persona</b> cargó cada asistencia a mano, solo en qué sucursal. Para saber quién fue hay que cruzarlo con el turno de esa sucursal.</p>' },
     { id: "camaras_sucursales", titulo: "Cámaras por sucursal", rol: "Dirección", permisos: ["direccion"], html:
       '<h3>Qué es</h3><p>Acá se liga el <b>grabador Dahua</b> de cada sucursal al centro de mando, una por una, y se ve cuáles ya andan. Sirve para Bolivia y Paraguay (cada sucursal lleva su país). Las cámaras ligadas aparecen solas en <b>Muro → Cámaras</b>.</p>' +
       '<h3>Ligar una sucursal</h3><ol><li><b>+ Agregar sucursal</b>: nombre, país, dirección del grabador (dominio o IP, sin http://) y cuántas cámaras tiene.</li><li>El técnico hace los <b>4 pasos en el grabador</b> y se van tildando: usuario de solo vista, dirección fija, puerto de video abierto y acceso limitado a la IP de la oficina.</li><li>En <b>Ligar al puente</b> escribí el usuario y la contraseña de ese usuario de solo vista y tocá el botón. Van directo a la computadora de la oficina y <b>no se guardan</b> en el centro de mando. Nunca se mandan por chat.</li><li><b>Probar imagen</b> pide una foto de cada cámara y marca cuál tiene imagen.</li></ol>' +
