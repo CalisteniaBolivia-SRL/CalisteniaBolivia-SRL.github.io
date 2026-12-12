@@ -157,7 +157,9 @@
         /* Si Dirección eligió los módulos de alguno de los roles del ERP de esta persona (roles.html), ve solo esos. */
         var porRol = Array.isArray(opc.modulos) ? opc.modulos : null;
         /* «tambien»: módulo nuevo que acompaña a otros: lo ve el rol que ya ve cualquiera de ellos (sin reconfigurar roles). */
-        var deRol = function (m) { return !porRol || (m.todos && !m.elegible) || porRol.indexOf(m.id) >= 0 || (m.alias && porRol.indexOf(m.alias) >= 0) || (m.tambien || []).some(function (t) { return porRol.indexOf(t) >= 0; }); };
+        var esDir = perms.indexOf("direccion") >= 0 || perms.indexOf("todo") >= 0;
+        /* Lo exclusivo de Dirección (Ubicación, Clientes de la app) no se esconde por la configuración de roles: si es Dirección, lo ve. */
+        var deRol = function (m) { return !porRol || (esDir && (m.id === "ubicacion" || m.id === "clientes_app" || m.id === "computadoras")) || (m.todos && !m.elegible) || porRol.indexOf(m.id) >= 0 || (m.alias && porRol.indexOf(m.alias) >= 0) || (m.tambien || []).some(function (t) { return porRol.indexOf(t) >= 0; }); };
         var pant = MODULOS.filter(function (m) { return m.tipo === "pantalla" && tieneAlguno(m, perms) && visible(m, pais, cfg) && deRol(m); });
         var tabs = MODULOS.concat(pais === "hybrid" ? PROPIOS_HYBRID : []).filter(function (m) { return m.tipo === "tablero" && tieneAlguno(m, perms) && visible(m, pais, cfg) && deRol(m); });
         if (opc.pantallas) {
