@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Manual de uso · Centro de mando</title>
 <link rel="icon" href="../images/132458707.png">
-<script src="pais.js?v=37"></script>
+<script src="pais.js?v=38"></script>
 <link rel="stylesheet" href="tablero-base.css?v=1">
 <style>
   .mn { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; display: flex; flex-direction: column; gap: 18px; }
@@ -201,6 +201,10 @@
       '<h3>Cómo se usa</h3><ul><li>Tocá <b>Computadoras</b> en el portal: entrás al panel con tu usuario del panel de control remoto (distinto al del ERP).</li><li>Elegí la PC y, en la pestaña <b>Escritorio</b>, apretá <b>Conectar</b>.</li></ul>' +
       '<h3>Instalar en una computadora nueva</h3><ol><li>En el panel, creá un grupo (una vez) y elegí que la PC muestre un aviso cuando alguien la controla.</li><li>«Agregar agente», descargá el instalador y ejecutalo en la PC de la sucursal.</li><li>Abrí el equipo en el panel, copiá la dirección del navegador y pegala en «Agregar computadora» acá.</li></ol>' +
       '<h3>Cuidado</h3><p>Las computadoras muestran un aviso mientras alguien las controla. El control es solo para soporte y supervisión del trabajo; no se instala en computadoras personales de nadie.</p>' },
+    { id: "camaras_sucursales", titulo: "Cámaras por sucursal", rol: "Dirección", permisos: ["direccion"], html:
+      '<h3>Qué es</h3><p>Acá se liga el <b>grabador Dahua</b> de cada sucursal al centro de mando, una por una, y se ve cuáles ya andan. Sirve para Bolivia y Paraguay (cada sucursal lleva su país). Las cámaras ligadas aparecen solas en <b>Muro → Cámaras</b>.</p>' +
+      '<h3>Ligar una sucursal</h3><ol><li><b>+ Agregar sucursal</b>: nombre, país, dirección del grabador (dominio o IP, sin http://) y cuántas cámaras tiene.</li><li>El técnico hace los <b>4 pasos en el grabador</b> y se van tildando: usuario de solo vista, dirección fija, puerto de video abierto y acceso limitado a la IP de la oficina.</li><li>En <b>Ligar al puente</b> escribí el usuario y la contraseña de ese usuario de solo vista y tocá el botón. Van directo a la computadora de la oficina y <b>no se guardan</b> en el centro de mando. Nunca se mandan por chat.</li><li><b>Probar imagen</b> pide una foto de cada cámara y marca cuál tiene imagen.</li></ol>' +
+      '<h3>Para que funcione</h3><ul><li>Este equipo tiene que tener <b>Tailscale</b> abierto y la computadora de la oficina (el puente) prendida. Si no, arriba dice «Puente sin conexión».</li><li>Si el puente no acepta la carga desde la pantalla, aparecen las líneas para pegar a mano en su archivo. Tienen la contraseña: se copian en esa computadora y se borran de la pantalla.</li></ul>' },
     { id: "videowall", titulo: "Muro video wall", rol: "Dirección", permisos: ["direccion"], html:
       '<h3>Qué es</h3><p>Módulo aparte para las pantallas del <b>video wall</b>. Cada pantalla tiene un <b>código</b>, las pantallas del muro que muestra (Resumen, Ventas, Cámaras…) y cada cuántos segundos las pasa. Lo que cambiás acá se ve en la pantalla en unos segundos, sin tocarla.</p>' +
       '<h3>Computadora (por link)</h3><ul><li>En <b>Agregar una computadora</b> ponele un nombre y tocá <b>Crear y copiar el link</b>.</li><li>Abrí ese link en la computadora del monitor y dejalo en pantalla completa. Tiene que haber entrado una vez al centro de mando con un usuario con permiso de muro.</li></ul>' +

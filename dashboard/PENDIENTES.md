@@ -2,6 +2,12 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Cámaras por sucursal: alta y estado de cada grabador (12/12/2026) · `dashboard/camaras-sucursales.{html,js}` + `-logica.js`
+- ✓ Bolivia y Paraguay en la misma lista (cada sucursal con su país). Ficha en `com_config/camaras.sucursales` (sin usuario ni clave). Solo Dirección edita (regla existente).
+- «Ligar al puente»: la página le pide al puente go2rtc (por Tailscale) `PUT /api/streams?name=…&src=rtsp://…` por cada cámara; el puente lo guarda en su archivo. Estado con `GET /api/streams` y `api/frame.jpeg`.
+- Sin probar contra un puente ni un grabador reales: probado con un puente simulado. Si el puente real rechaza el PUT desde el navegador (CORS), la pantalla arma las líneas para pegar a mano en `go2rtc.yaml`.
+- Sigue pendiente lo de siempre: IP fija de la oficina, puente instalado con Tailscale y los pasos del técnico en cada grabador.
+
 ## Muro video wall: módulo aparte (12/12/2026) · `dashboard/videowall.{html,js}`
 - ✓ Bolivia, Paraguay y Hybrid (mismo módulo). Pedido del director: el video wall NO va dentro de Pantallas ni como contenido «Pantalla del muro»; es un módulo propio, copia del modelo de Pantallas (código por pantalla).
 - Computadora: código + link `muro.html?pc=CÓDIGO`. Tele con la app «Pantalla Calistenia»: se enlaza con el código que muestra; queda `videowall: true` en `tv_pantalla/<código>` y `pantalla.js` abre su muro a pantalla completa. Lo que muestra cada una sigue en `com_config/modulos_<pais>.muro_pcs`.

@@ -30,7 +30,7 @@
     function ms(v) { return v && v.toMillis ? v.toMillis() : v ? Date.parse(v) || 0 : 0; }
     function nuevoCodigo() { var a = new Uint32Array(4), t = ""; crypto.getRandomValues(a); for (var i = 0; i < 4; i++) t += ABC.charAt(a[i] % ABC.length); return t; }
     function enlace(c) { return new URL("muro.html?" + (PAIS === "bolivia" ? "" : "pais=" + PAIS + "&") + "pc=" + c, location.href).href; }
-    function guardar(aviso) { return ref().set({ muro_pcs: pcs }, { merge: true }).then(function () { msg(aviso || "Guardado. La pantalla lo toma sola en unos segundos.", "ok"); }, function () { msg("No se pudo guardar. Revisá que tu usuario sea de Dirección.", "bad"); }); }
+    function guardar(aviso) { return ref().set({ muro_pcs: pcs }, { mergeFields: ["muro_pcs"] }).then(function () { msg(aviso || "Guardado. La pantalla lo toma sola en unos segundos.", "ok"); }, function () { msg("No se pudo guardar. Revisá que tu usuario sea de Dirección.", "bad"); }); }
     function copiar(t, ok) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { msg(ok, "ok"); }, function () { window.prompt("Copiá este link:", t); }); }
 
     function tarjeta(c) {
