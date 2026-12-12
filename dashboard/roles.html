@@ -12,7 +12,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=19"></script>
-<script src="modulos.js?v=67"></script>
+<script src="modulos.js?v=68"></script>
 <script>
 (function () {
     var s = null;
@@ -137,7 +137,7 @@
     var det = el("details", "rl-rol"), sum = el("summary");
     sum.appendChild(el("b", "", nombre));
     sum.appendChild(el("span", "", gente.length ? gente.length + (gente.length === 1 ? " persona ya entró" : " personas ya entraron") + " al centro de mando" : "Nadie con este rol entró todavía"));
-    var est = el("span", "rl-est " + (cfg ? "is-cfg" : "is-erp"), cfg ? "Ve " + cfg.modulos.length + (cfg.modulos.length === 1 ? " módulo" : " módulos") : "Sin elegir · usa los permisos del ERP");
+    var est = el("span", "rl-est " + (cfg ? "is-cfg" : "is-erp"), cfg ? "Ve " + cfg.modulos.length + (cfg.modulos.length === 1 ? " módulo" : " módulos") : "Sin elegir · ve todo lo que le dé el ERP");
     sum.appendChild(est); det.appendChild(sum);
     var cuerpo = el("div", "rl-cuerpo");
     if (gente.length) cuerpo.appendChild(el("p", "rl-gente", "Con este rol: " + gente.join(", ") + "."));
@@ -194,7 +194,7 @@
       quitar.disabled = true;
       firebase.firestore().collection("cm_rol_cfg").doc(key).delete().then(function () {
         delete d.cfg[key]; marcados = []; det.querySelectorAll(".rl-mods input").forEach(function (i) { i.checked = false; });
-        est.textContent = "Sin elegir · usa los permisos del ERP"; est.className = "rl-est is-erp"; msg.textContent = "Listo: vuelve a los permisos del ERP."; msg.className = "rl-msg is-ok";
+        est.textContent = "Sin elegir · ve todo lo que le dé el ERP"; est.className = "rl-est is-erp"; msg.textContent = "Listo: vuelve a lo que le dé el ERP."; msg.className = "rl-msg is-ok";
       }, function (e) { quitar.disabled = false; msg.textContent = "No se pudo: " + ((e && e.message) || e); msg.className = "rl-msg is-bad"; });
     };
     acc.appendChild(guardar); acc.appendChild(quitar); acc.appendChild(msg); cuerpo.appendChild(acc);
@@ -233,6 +233,9 @@
     keys.sort(function (a, b) { return peso(a) - peso(b) || d.roles[a].localeCompare(d.roles[b]); });
     var usados = keys.filter(function (k) { return (d.gente[k] || []).length || d.cfg[k]; }), otros = keys.filter(function (k) { return usados.indexOf(k) < 0; });
     $("rl-estado").textContent = keys.length + " roles en el ERP de " + M.PAISES[pais] + (d.actualizado ? " · lista al " + new Date(d.actualizado).toLocaleDateString("es-BO") : "") + ".";
+    /* Aviso: roles con gente adentro que todavía no tienen módulos elegidos (esas personas ven todo lo que les dé el ERP). */
+    var sinElegir = keys.filter(function (k) { return (d.gente[k] || []).length && !d.cfg[k]; });
+    if (sinElegir.length) { var av = el("p", "rl-muted", "Ojo: " + sinElegir.map(function (k) { return "«" + d.roles[k] + "» (" + d.gente[k].length + (d.gente[k].length === 1 ? " persona" : " personas") + ")"; }).join(", ") + " todavía no tienen módulos elegidos: esas personas ven todo lo que les dé el ERP. Abrí el rol y elegí qué ve (por ejemplo la plantilla «Entrenadores»)."); av.style.cssText = "border-left:4px solid #E30613;padding:8px 12px"; lista.appendChild(av); }
     lista.appendChild(personas(d));
     if (usados.length) { lista.appendChild(el("p", "rl-sep", "Ajuste fino: roles que ya usan el centro de mando")); usados.forEach(function (k) { lista.appendChild(tarjeta(k, d.roles[k], d)); }); }
     if (otros.length) { lista.appendChild(el("p", "rl-sep", "Ajuste fino: otros roles del ERP")); otros.forEach(function (k) { lista.appendChild(tarjeta(k, d.roles[k], d)); }); }

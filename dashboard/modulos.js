@@ -155,8 +155,8 @@
         { id: "hybrid_ventas", propio: true, tipo: "tablero", nombre: "Ventas de Hybrid y Xtreme", quien: { hybrid: "Dirección General" }, rol: "Ventas por sucursal, mes y año", que: "Los totales de Xperto por mes, año y sucursal. Se cargan acá, sin nombres de clientes.", permisos: ["direccion"], href: function () { return "hybrid-xtreme.html?empresa=hybrid"; } }
     ];
 
-    /* Arma en el portal la lista del muro y las tarjetas de tableros de ese país, según permisos y checklist. */
-    function pintar(opc) {
+    /* Qué módulos ve esta persona (permisos + checklist del país + roles). Lo usa el portal para pintar y para saber si necesita los datos de Calistenia. */
+    function filtrar(opc) {
         var pais = opc.pais, perms = opc.permisos || [], cfg = opc.cfg;
         /* Si Dirección eligió los módulos de alguno de los roles del ERP de esta persona (roles.html), ve solo esos. */
         var porRol = Array.isArray(opc.modulos) ? opc.modulos : null;
@@ -166,6 +166,12 @@
         var deRol = function (m) { return !porRol || (esDir && (m.id === "ubicacion" || m.id === "clientes_app" || m.id === "computadoras" || m.id === "muro_pcs" || m.id === "videowall" || m.id === "camaras_sucursales" || m.id === "robos")) || (m.todos && !m.elegible) || porRol.indexOf(m.id) >= 0 || (m.alias && porRol.indexOf(m.alias) >= 0) || (m.tambien || []).some(function (t) { return porRol.indexOf(t) >= 0; }); };
         var pant = MODULOS.filter(function (m) { return m.tipo === "pantalla" && tieneAlguno(m, perms) && visible(m, pais, cfg) && deRol(m); });
         var tabs = MODULOS.concat(pais === "hybrid" ? PROPIOS_HYBRID : []).filter(function (m) { return m.tipo === "tablero" && tieneAlguno(m, perms) && visible(m, pais, cfg) && deRol(m); });
+        return { pais: pais, perms: perms, pant: pant, tabs: tabs };
+    }
+
+    /* Arma en el portal la lista del muro y las tarjetas de tableros de ese país, según permisos y checklist. */
+    function pintar(opc) {
+        var F = filtrar(opc), pais = F.pais, perms = F.perms, cfg = opc.cfg, pant = F.pant, tabs = F.tabs;
         if (opc.pantallas) {
             opc.pantallas.textContent = "";
             pant.forEach(function (m, i) {
@@ -217,5 +223,5 @@
         return { pantallas: pant.length, tableros: tabs.length };
     }
 
-    window.CM_MODULOS = { AREAS: AREAS, AREA_DE: AREA_DE, ORDEN: ORDEN, CORTO: CORTO, PAISES: PAISES, lista: MODULOS, visible: visible, cargarConfig: cargarConfig, pintar: pintar, porDefecto: POR_DEFECTO, tieneAlguno: tieneAlguno };
+    window.CM_MODULOS = { AREAS: AREAS, AREA_DE: AREA_DE, ORDEN: ORDEN, CORTO: CORTO, PAISES: PAISES, lista: MODULOS, visible: visible, cargarConfig: cargarConfig, pintar: pintar, filtrar: filtrar, porDefecto: POR_DEFECTO, tieneAlguno: tieneAlguno };
 })();
