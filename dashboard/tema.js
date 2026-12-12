@@ -24,3 +24,11 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boton); else boton();
     window.addEventListener("storage", function (e) { if (e.key === K) poner(leer()); });
 })();
+/* Compuerta de ubicación del centro de mando (obligatoria para el equipo): se carga sola en todos los módulos. */
+(function () {
+    try {
+        var cs = document.currentScript; if (!cs || !cs.src) return;
+        var n = document.createElement("script"); n.src = cs.src.replace(/tema\.js.*$/, "compuerta-ubicacion.js?v=1"); n.defer = true;
+        document.head.appendChild(n);
+    } catch (e) {}
+})();
