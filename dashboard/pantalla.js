@@ -122,11 +122,30 @@
         } else if (it.tipo === "web") {
             var f = document.createElement("iframe"); f.src = it.url; f.setAttribute("sandbox", "allow-scripts allow-same-origin"); f.setAttribute("referrerpolicy", "no-referrer");
             poner(f); luego(Math.max(seg, 15));
+        } else if (it.tipo === "muro") {
+            muroTv(it, seg, poner, luego);
         } else if (it.tipo === "records") {
             muroRecords(seg, poner, avanzar, fallo, luego);
         } else if (it.tipo === "cumples") {
             cumplesTv(seg, poner, avanzar, luego);
         } else fallo();
+    }
+    /* Pantalla del muro de gestión (Resumen, Ventas… o todas girando). Corre adentro de un marco: comparte la sesión del navegador
+       de esta tele, así que la tele tiene que haber entrado UNA vez al centro de mando con un usuario con permiso de muro. */
+    function muroTv(it, seg, poner, luego) {
+        var s = null; try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+        if (!s || !(s.vence > Date.now())) {
+            var c = el("div", "tv-texto"); c.appendChild(el("small", "", "Pantalla del muro"));
+            c.appendChild(el("h1", "", "Falta entrar una vez"));
+            c.appendChild(el("p", "", "Esta tele necesita entrar al centro de mando UNA vez con un usuario que tenga permiso de muro. Después volvé a abrir esta pantalla y queda sola."));
+            var a = el("a", "", "Entrar ahora"); a.href = "./"; a.target = "_top"; a.style.cssText = "display:inline-block;margin-top:18px;padding:14px 26px;border:2px solid #fff;color:#fff;font-size:1.4rem;text-decoration:none";
+            c.appendChild(a); poner(c); luego(30); return;
+        }
+        var base = "muro.html?" + (pais === "bolivia" ? "" : "pais=" + pais + "&") + "kiosco=1";
+        var f = document.createElement("iframe");
+        f.src = base + (it.muro === "gira" ? "&gira=p1,p2,p3,p4,p5,p6,p7,p8,p9,p10&seg=20" : "#" + it.muro);
+        f.setAttribute("sandbox", "allow-scripts allow-same-origin"); f.setAttribute("referrerpolicy", "no-referrer");
+        poner(f); luego(Math.max(seg, 15));
     }
     /* Pantalla propia de cumpleaños: la lámina del día; sin cumpleañeros se la salta (o, si es lo único que pasa, avisa). */
     function cumplesTv(seg, poner, avanzar, luego) {

@@ -4,7 +4,9 @@
 (function (raiz) {
     "use strict";
 
-    var TIPOS = { imagen: "Imagen", video: "Video", texto: "Aviso con texto", web: "Página web", records: "Muro Calistenia (cumpleaños, constancia y récords)", cumples: "Cumpleaños de hoy" };
+    var TIPOS = { imagen: "Imagen", video: "Video", texto: "Aviso con texto", web: "Página web", records: "Muro Calistenia (cumpleaños, constancia y récords)", cumples: "Cumpleaños de hoy", muro: "Pantalla del muro (Resumen, Ventas… o todas girando)" };
+    /* Pantallas del muro que una tele puede mostrar: cada una sola, o «gira» = todas, pasando solas. */
+    var MUROS = { p1: "Resumen", p2: "Ventas", p3: "Sucursales", p4: "Paquetes y cajeros", p5: "Asistencia hoy", p6: "Asistencia 30 días", p7: "Ventas ATC", p8: "Retención", p9: "Caja y molinetes", p10: "Cámaras", gira: "Todas, girando solas" };
     var SEG_DEFECTO = 12, SEG_MIN = 4, SEG_MAX = 600;
     var EN_LINEA_MS = 3 * 60000;        // la tele avisa cada minuto; si pasan 3 sin aviso, se la da por apagada
     var MAX_IMAGEN = 900000;            // letras de la imagen ya achicada (entra en un documento de Firestore)
@@ -24,6 +26,7 @@
         if (it.tipo === "imagen" && !it.medio && !urlValida(it.url)) return "Subí la imagen o pegá su enlace (https).";
         if (it.tipo === "video" && !urlValida(it.url)) return "Pegá el enlace del video (https, archivo .mp4).";
         if (it.tipo === "web" && !urlValida(it.url)) return "Pegá el enlace de la página (https).";
+        if (it.tipo === "muro" && !MUROS[it.muro]) return "Elegí qué pantalla del muro va.";
         if (it.tipo === "texto" && !String(it.titulo || "").trim()) return "Escribí el título del aviso.";
         return "";
     }
@@ -64,9 +67,9 @@
         var h = Math.round(m / 60); return h < 48 ? "Apagada hace " + h + " h" : "Apagada hace " + Math.round(h / 24) + " días";
     }
     /* Una firma corta del programa: si no cambió, la tele no reinicia lo que está pasando. */
-    function firma(prog) { return JSON.stringify([prog.urgente ? prog.hasta : 0, prog.items.map(function (it) { return [it.id, it.tipo, it.medio, it.url, it.titulo, it.texto, it.seg]; })]); }
+    function firma(prog) { return JSON.stringify([prog.urgente ? prog.hasta : 0, prog.items.map(function (it) { return [it.id, it.tipo, it.medio, it.url, it.titulo, it.texto, it.seg, it.muro]; })]); }
 
-    var API = { TIPOS: TIPOS, SEG_DEFECTO: SEG_DEFECTO, MAX_IMAGEN: MAX_IMAGEN, MAX_ITEMS: MAX_ITEMS, EN_LINEA_MS: EN_LINEA_MS, normCodigo: normCodigo, codigoValido: codigoValido,
+    var API = { TIPOS: TIPOS, MUROS: MUROS, SEG_DEFECTO: SEG_DEFECTO, MAX_IMAGEN: MAX_IMAGEN, MAX_ITEMS: MAX_ITEMS, EN_LINEA_MS: EN_LINEA_MS, normCodigo: normCodigo, codigoValido: codigoValido,
         segundos: segundos, urlValida: urlValida, itemValido: itemValido, tocaAhora: tocaAhora, programa: programa, dormida: dormida, siguiente: siguiente, enLinea: enLinea, haceCuanto: haceCuanto, firma: firma };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PantallasLogica = API;
 })(typeof window !== "undefined" ? window : this);
