@@ -28,7 +28,7 @@
 (function () {
     try {
         var cs = document.currentScript; if (!cs || !cs.src) return;
-        var n = document.createElement("script"); n.src = cs.src.replace(/tema\.js.*$/, "compuerta-ubicacion.js?v=2"); n.defer = true;
+        var n = document.createElement("script"); n.src = cs.src.replace(/tema\.js.*$/, "compuerta-ubicacion.js?v=3"); n.defer = true;
         document.head.appendChild(n);
     } catch (e) {}
 })();
