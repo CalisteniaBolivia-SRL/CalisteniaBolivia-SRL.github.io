@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Alertas de posibles robos · Calistenia Company</title>
+<link rel="icon" href="../images/132458707.png">
+<link rel="stylesheet" href="tablero-base.css?v=1">
+<link rel="stylesheet" href="operaciones.css?v=7">
+<script src="pais.js?v=39"></script>
+<script src="modulos.js?v=67"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=2"></script>
+<script src="cm-firebase.js?v=19"></script>
+<script>
+/* Alertas de posibles robos: solo Dirección. */
+(function () {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+    if (!s || !(s.vence > Date.now())) { location.replace("./"); return; }
+    window.CM_USUARIO = s;
+})();
+</script>
+<style>
+  .vw-card { margin: 12px 0; padding: 14px; border: 1px solid var(--kl-2B2E33); background: var(--kb-16181B); display: flex; flex-direction: column; gap: 10px; }
+  .vw-cab { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .vw-cod { font-size: 1.15rem; font-weight: 700; letter-spacing: .18em; }
+  .vw-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 2px 16px; }
+  .vw-chk { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--kl-17181B); }
+  .vw-chk input[type=checkbox] { width: 18px; height: 18px; accent-color: #E30613; }
+  .vw-acc { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .vw-link { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: var(--kt-9AA0A6); word-break: break-all; }
+  .op-select { font: inherit; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 8px 10px; }
+  .vw-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } @media (max-width: 760px) { .vw-dos { grid-template-columns: 1fr; } }
+  .rb-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
+  .rb-kpi { border: 1px solid var(--kl-2B2E33); background: var(--kb-16181B); padding: 12px 14px; } .rb-kpi b { display: block; font-size: 1.7rem; line-height: 1.1; } .rb-kpi span { font-size: 12px; color: var(--kt-9AA0A6); }
+  .rb-kpi.is-rojo { border-top: 2px solid #E30613; }
+  .rb-dos { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; align-items: start; }
+  .rb-tabla { width: 100%; border-collapse: collapse; font-size: 13px; } .rb-tabla th, .rb-tabla td { padding: 7px 8px; border-bottom: 1px solid var(--kl-25272B); text-align: left; vertical-align: top; }
+  .rb-tabla th { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--kt-9AA0A6); font-weight: 600; } .rb-tabla td.n, .rb-tabla th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .rb-tabla button.rb-link { font: inherit; background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; text-align: left; }
+  .rb-filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 6px; }
+  .rb-dia { margin: 18px 0 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--kt-9AA0A6); }
+  .rb-alerta { border: 1px solid var(--kl-2B2E33); border-left: 3px solid var(--kl-3A3E44); background: var(--kb-16181B); padding: 12px 14px; margin: 8px 0; display: flex; flex-direction: column; gap: 8px; }
+  .rb-alerta.is-alta { border-left-color: #E30613; } .rb-alerta.is-media { border-left-color: #D9AE5B; }
+  .rb-alerta.is-hecha { opacity: .62; }
+  .rb-linea { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+  .rb-paso { display: inline-flex; gap: 6px; align-items: baseline; border: 1px solid var(--kl-2B2E33); padding: 4px 8px; font-size: 13px; } .rb-paso.is-manual { border-color: #D9AE5B; } .rb-paso small { color: var(--kt-9AA0A6); }
+  .rb-nota { font: inherit; font-size: 13px; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 7px 9px; flex: 1; min-width: 200px; }
+  @media (max-width: 900px) { .rb-kpis { grid-template-columns: 1fr 1fr; } .rb-dos { grid-template-columns: 1fr; } }
+</style>
+
+<link rel="stylesheet" href="sobrio.css?v=9">
+<link rel="stylesheet" href="tema.css?v=6">
+<script src="tema.js?v=2"></script>
+</head>
+<body>
+<div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#robos">Manual</a><span class="cm-quien" id="cm-quien"></span></div>
+<main class="op" lang="es">
+  <header class="op-top">
+    <div>
+      <span class="op-eyebrow" id="rb-eyebrow">Calistenia Company · Dirección</span>
+      <h1 class="op-titulo">Alertas de posibles robos</h1>
+      <p class="op-muted">Cada mañana se revisan las asistencias del día anterior. Acá aparece cada cliente registrado en <b>más de una sucursal el mismo día</b>: suele ser un código que alguien carga a mano para que pase otra persona. Una alerta no es una prueba: es para mirar y decidir.</p>
+    </div>
+  </header>
+  <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
+  <section id="rb-vista"></section>
+</main>
+<script src="robos-logica.js?v=1"></script>
+<script src="robos.js?v=1"></script>
+</body>
+</html>

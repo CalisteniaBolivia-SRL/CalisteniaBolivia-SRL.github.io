@@ -2,6 +2,12 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Alertas de posibles robos (12/12/2026) · `dashboard/robos.{html,js}` + `functions/robos.js` + `robos-logica.js`
+- Pedido del director. Primera alerta: mismo cliente con asistencia en más de una sucursal el mismo día (códigos cargados a mano para que pase otra persona). Segunda: dos registros el mismo día en la misma sucursal con ≥2 h de diferencia y algo a mano.
+- Servidor: `robosDiario` (6:00, revisa ayer y anteayer con la conexión de Automatizaciones) y la acción `robos_revisar` de la función `auto` (Dirección pide un período, hasta 7 días por pedido). Guarda en `rob_alerta` (sin pisar estado/nota) y `rob_estado/<pais>`. Solo Dirección (reglas).
+- Bolivia: con datos. Paraguay: aviso (una sola sucursal y sin detalle de asistencias por registro); el módulo queda listo.
+- Falta / ideas: el MCP de Calistenia no dice QUÉ usuario cargó la asistencia manual (solo la sucursal) → pedir a Servisofts ese campo en `detalle_asistencias`. Otras alertas posibles: asistencia con paquete vencido, anulaciones de venta, cambios de fecha de paquete, prórrogas repetidas, cajas con faltante.
+
 ## Estado al cierre del 12/12/2026 (madrugada) · para retomar
 - **Video wall en teles sin ingreso**: ✓ función `muroTv` instalada y abierta a las teles (servicio `murotv` sin control de invocación, igual que `appubic`; quien no es una tele autorizada recibe 403). Falta: enlazar una tele real desde «Muro video wall» y revisar qué pantallas del muro salen vacías con la sesión solo-muro.
 - **App de clientes en producción (rama `main` de `app-red-social`, código viejo)**: versión 2.1.2 compilada y subida como borrador a la pista interna de Play. Trae: la ubicación del estudio de mercado ahora prueba red y GPS (hasta el 12/12 no había llegado NINGÚN registro a `app_ubic_ev`: la app pedía la posición solo por red y no respondía) y la lista de sucursales ordenada por cercanía con distancia. Sin probar en un teléfono. Hay que publicar el borrador en Play Console para que llegue a los probadores.
