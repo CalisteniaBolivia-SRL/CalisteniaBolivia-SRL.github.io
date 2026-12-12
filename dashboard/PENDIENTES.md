@@ -2,6 +2,12 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Estado al cierre del 12/12/2026 (madrugada) · para retomar
+- **Video wall en teles sin ingreso**: función `muroTv` instalada, pero el servidor todavía no deja que las teles la llamen: falta quitarle el control de acceso al servicio `murotv` (igual que tiene `appubic`): `gcloud run services update murotv --region southamerica-east1 --no-invoker-iam-check`. Hasta entonces la tele muestra «No se pudo abrir el muro. Se reintenta sola». Después: enlazar una tele real y revisar qué pantallas del muro salen vacías con la sesión solo-muro.
+- **App de clientes en producción (rama `main` de `app-red-social`, código viejo)**: versión 2.1.2 compilada y subida como borrador a la pista interna de Play. Trae: la ubicación del estudio de mercado ahora prueba red y GPS (hasta el 12/12 no había llegado NINGÚN registro a `app_ubic_ev`: la app pedía la posición solo por red y no respondía) y la lista de sucursales ordenada por cercanía con distancia. Sin probar en un teléfono. Hay que publicar el borrador en Play Console para que llegue a los probadores.
+- **OJO**: `main` de la app es el código VIEJO (sin el rediseño). El rediseño (`diseno` / `prueba-apk`: puntos, canje, balanza, ruleta, entrenador personal) NO está en `main` y no se mezcló: son ramas separadas desde 2024 (269 archivos), sus archivos cifrados usan otra contraseña (`SECRET_KEY_NODE18`, sin cargar) y dependen del servidor nuevo sin instalar. Llevarlo a producción es una decisión aparte.
+- **Clientes de la app**: la pantalla pedía 20.000 registros (máximo 10.000) y fallaba; corregido. Las reglas ya estaban publicadas.
+
 ## Cámaras por sucursal: alta y estado de cada grabador (12/12/2026) · `dashboard/camaras-sucursales.{html,js}` + `-logica.js`
 - ✓ Bolivia y Paraguay en la misma lista (cada sucursal con su país). Ficha en `com_config/camaras.sucursales` (sin usuario ni clave). Solo Dirección edita (regla existente).
 - «Ligar al puente»: la página le pide al puente go2rtc (por Tailscale) `PUT /api/streams?name=…&src=rtsp://…` por cada cámara; el puente lo guarda en su archivo. Estado con `GET /api/streams` y `api/frame.jpeg`.
