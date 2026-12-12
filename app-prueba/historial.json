@@ -1,5 +1,12 @@
 [
   {
+    "fecha": "2026-12-12T04:06:26.252Z",
+    "version": "2.0.72",
+    "rama": "prueba-apk",
+    "commit": "790d046",
+    "mensaje": "Simulador de la vista previa fuera del APK"
+  },
+  {
     "fecha": "2026-12-06T06:08:12.992Z",
     "version": "2.0.72",
     "rama": "prueba-apk",

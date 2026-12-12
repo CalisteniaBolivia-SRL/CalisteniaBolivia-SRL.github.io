@@ -1,11 +1,15 @@
 {
-  "fecha": "2026-12-06T06:08:12.992Z",
+  "fecha": "2026-12-12T04:06:26.252Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "bc8f3a6",
+  "commit": "790d046",
   "demo": true,
-  "mensaje": "Vista previa: el entrenador personal exige paquete vigente (el real de la cuenta)",
+  "mensaje": "Simulador de la vista previa fuera del APK",
   "cambios": [
+    {
+      "fecha": "2026-12-12T04:04:13Z",
+      "texto": "Simulador de la vista previa fuera del APK"
+    },
     {
       "fecha": "2026-12-06T06:06:15Z",
       "texto": "Vista previa: el entrenador personal exige paquete vigente (el real de la cuenta)"
@@ -61,11 +65,7 @@
     {
       "fecha": "2026-11-28T00:24:24-04:00",
       "texto": "Tienda: primera cuota promocional y aceptación del débito automático"
-    },
-    {
-      "fecha": "2026-11-25T17:57:10Z",
-      "texto": "Buzón de sugerencias para clientes, dirigido a Recursos Humanos"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · bc8f3a6"
+  "resumen": "2.0.72 · prueba-apk · 790d046"
 }
