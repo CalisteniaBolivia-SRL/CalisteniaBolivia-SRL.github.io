@@ -41,7 +41,9 @@
         msg("Cargando…");
         var mal = function (e) { msg(errTxt(e), "bad"); };
         M.bajas.push(col("tv_pantalla").onSnapshot(function (r) {
-            M.pantallas = r.docs.map(function (d) { return Object.assign({ codigo: d.id }, d.data()); }).sort(function (a, b) { return String(a.sucursal || "").localeCompare(String(b.sucursal || "")) || String(a.nombre || "").localeCompare(String(b.nombre || "")); });
+            /* Las del «Muro video wall» tienen su propio módulo: acá no se listan. */
+            M.deVideowall = r.docs.filter(function (d) { return d.data().videowall; }).map(function (d) { return d.id; });
+            M.pantallas = r.docs.map(function (d) { return Object.assign({ codigo: d.id }, d.data()); }).filter(function (p) { return !p.videowall; }).sort(function (a, b) { return String(a.sucursal || "").localeCompare(String(b.sucursal || "")) || String(a.nombre || "").localeCompare(String(b.nombre || "")); });
             var t = Date.now(), f = JSON.stringify(M.pantallas.map(function (p) { return [p.codigo, p.nombre, p.sucursal, p.lista, p.pausada, p.info, L.enLinea(ms(p.visto), t), p.ahora && p.ahora.hasta]; }));
             var primera = !M.lp; M.lp = true; setTimeout(autoSede, 0); if (M.ll && primera) msg("");
             if (f === M.firmaP && !primera) return;   // solo avisó que sigue encendida
@@ -173,6 +175,7 @@
             var c = L.normCodigo(cod.value), n = nom.value.replace(/\s+/g, " ").trim();
             if (!L.codigoValido(c)) { decir("Escribí el código que muestra la tele (4 letras o números).", "bad"); cod.focus(); return; }
             if (!n) { decir("Ponele un nombre a la pantalla (ej.: Recepción).", "bad"); nom.focus(); return; }
+            if ((M.deVideowall || []).indexOf(c) >= 0) { decir("El código " + c + " ya está enlazado en el Muro video wall. Si la querés acá, quitala primero de ese módulo.", "bad"); return; }
             if (M.pantallas.some(function (p) { return p.codigo === c; })) { decir("Ya hay una pantalla con el código " + c + ".", "bad"); return; }
             decir("Guardando…");
             col("tv_pantalla").doc(c).set({ nombre: n, sucursal: suc.tagName === "SELECT" ? (suc.selectedIndex > 0 ? suc.options[suc.selectedIndex].text : "") : suc.value.replace(/\s+/g, " ").trim(), acceso_sucursal: suc.tagName === "SELECT" && suc.value ? suc.value : null, lista: lis.value || null, pausada: false, ahora: null, visto: null, info: "", recargar: 0, creado: ahora(), creado_por: M.uid, actualizado: ahora(), actualizado_por: M.uid })
@@ -208,7 +211,7 @@
     /* Campos de un contenido (los usan «Listas» y «Mandar ahora»). leer() devuelve una promesa con el item listo. */
     function camposItem(it, conHorario) {
         it = it || {};
-        var tipo = el("select", {}, Object.keys(L.TIPOS).filter(function (k) { return !(HY && k === "muro"); }).map(function (k) { return el("option", { value: k, text: L.TIPOS[k], selected: (it.tipo || "imagen") === k }); }));
+        var tipo = el("select", {}, /* «Pantalla del muro» ya no se manda desde acá (tiene su módulo: Muro video wall); solo se conserva en lo ya cargado. */ Object.keys(L.TIPOS).filter(function (k) { return k !== "muro" || it.tipo === "muro"; }).map(function (k) { return el("option", { value: k, text: L.TIPOS[k], selected: (it.tipo || "imagen") === k }); }));
         var titulo = el("input", { type: "text", maxlength: "90", value: it.titulo || "", autocomplete: "off" }), texto = el("textarea", { rows: "3", maxlength: "400" }); texto.value = it.texto || "";
         var url = el("input", { type: "url", maxlength: "600", value: it.url || "", placeholder: "https://…", autocomplete: "off" }), archivo = el("input", { type: "file", accept: "image/jpeg,image/png,image/webp" });
         var seg = el("input", { type: "number", min: "4", max: "600", step: "1", inputmode: "numeric", value: String(it.seg || L.SEG_DEFECTO) }), sonido = el("input", { type: "checkbox", checked: !!it.sonido });

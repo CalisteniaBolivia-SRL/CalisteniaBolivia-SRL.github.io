@@ -2,6 +2,12 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Muro video wall: módulo aparte (12/12/2026) · `dashboard/videowall.{html,js}`
+- ✓ Bolivia, Paraguay y Hybrid (mismo módulo). Pedido del director: el video wall NO va dentro de Pantallas ni como contenido «Pantalla del muro»; es un módulo propio, copia del modelo de Pantallas (código por pantalla).
+- Computadora: código + link `muro.html?pc=CÓDIGO`. Tele con la app «Pantalla Calistenia»: se enlaza con el código que muestra; queda `videowall: true` en `tv_pantalla/<código>` y `pantalla.js` abre su muro a pantalla completa. Lo que muestra cada una sigue en `com_config/modulos_<pais>.muro_pcs`.
+- Pantallas ya no ofrece el tipo «Pantalla del muro» (lo ya cargado sigue andando) ni lista las teles del video wall.
+- Sin probar en una tele real con la app: probado en navegador con datos simulados. La tele necesita haber entrado una vez al centro de mando (igual que una computadora).
+
 ## Página de entrada (09/12/2026): la raíz del sitio es el isologo palpitando + «Entrar» → `dashboard/`. La página de Calistenia Company pasó a `inicio/` (link al pie). Las cotizaciones vuelven a `inicio/`.
 
 - Pantallas que se «desenlazaban» (09/12/2026): al prender sin internet Firestore daba «no existe» desde su caché vacía y la tele olvidaba su código. Ahora solo se da por borrada si el servidor lo confirma, y el código queda también en una cookie larga.
