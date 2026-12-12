@@ -147,6 +147,27 @@
         f.setAttribute("sandbox", "allow-scripts allow-same-origin"); f.setAttribute("referrerpolicy", "no-referrer");
         poner(f); luego(Math.max(seg, 15));
     }
+    /* Muro video wall en una tele con la app: el muro de esta pantalla (muro.html?pc=CÓDIGO) a pantalla completa, sin barras.
+       Igual que en una computadora, la tele tiene que haber entrado UNA vez al centro de mando; si no, lo pide y reintenta sola. */
+    function videowallTv() {
+        clearTimeout(E.reloj);
+        var s = null; try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+        if (!s || !(s.vence > Date.now())) {
+            var c = el("div", "tv-texto"); c.appendChild(el("small", "", "Muro video wall · " + codigo));
+            c.appendChild(el("h1", "", "Falta entrar una vez"));
+            c.appendChild(el("p", "", "Esta pantalla necesita entrar al centro de mando UNA vez con un usuario que tenga permiso de muro. Después queda sola."));
+            var a = el("a", "", "Entrar ahora"); a.href = "./"; a.target = "_top"; a.style.cssText = "display:inline-block;margin-top:18px;padding:14px 26px;border:2px solid #fff;color:#fff;font-size:1.4rem;text-decoration:none";
+            c.appendChild(a); poner(c);
+            E.reloj = setTimeout(function () { E.firma = null; reprogramar(); }, 30000); return;
+        }
+        var f = document.createElement("iframe");
+        f.src = "muro.html?" + (pais === "bolivia" ? "" : "pais=" + pais + "&") + "kiosco=1&pc=" + encodeURIComponent(codigo);
+        f.setAttribute("sandbox", "allow-scripts allow-same-origin"); f.setAttribute("referrerpolicy", "no-referrer");
+        poner(f);
+        /* La sesión vence cada tanto: se vuelve a mirar cada 10 minutos para pedir el ingreso si hace falta. */
+        var vigilar = function () { var v = null; try { v = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {} if (!v || !(v.vence > Date.now())) { E.firma = null; reprogramar(); } else E.reloj = setTimeout(vigilar, 600000); };
+        E.reloj = setTimeout(vigilar, 600000);
+    }
     /* Pantalla propia de cumpleaños: la lámina del día; sin cumpleañeros se la salta (o, si es lo único que pasa, avisa). */
     function cumplesTv(seg, poner, avanzar, luego) {
         var sede = (E.pantalla && E.pantalla.sucursal) || "Calistenia Company", ini = E.i;
@@ -254,6 +275,8 @@
             if (dorm) { clearTimeout(E.reloj); poner(el("div", "tv-negra")); } else { var q = document.querySelector(".tv-negra"); if (q) q.remove(); }
         }
         if (dorm) { $("tv-pie").textContent = ""; return; }
+        /* Pantalla del «Muro video wall»: no pasa listas; muestra fija las pantallas del muro que Dirección le eligió (por su código). */
+        if (E.pantalla && E.pantalla.videowall) { $("tv-pie").textContent = ""; if (E.firma !== "videowall") { E.firma = "videowall"; E.items = []; videowallTv(); } return; }
         var prog = L.programa(E.pantalla, E.lista, Date.now(), new Date()), f = L.firma(prog) + (E.pantalla && E.pantalla.pausada ? "p" : "") + ((E.pantalla && E.pantalla.nombre) || "");
         $("tv-pie").textContent = (E.pantalla && E.pantalla.nombre ? E.pantalla.nombre + " · " : "") + codigo;
         if (f === E.firma) return;
