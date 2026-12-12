@@ -16,6 +16,19 @@ exports.appUbic = onRequest({ region: "southamerica-east1", maxInstances: 3, tim
     const id = typeof b.id === "string" ? b.id.trim() : "";
     const lat = num(b.lat), lon = num(b.lon);
     if (id.length < 8 || id.length > 120 || lat === null || lon === null) { res.status(400).json({ ok: false }); return; }
+    if (b.ev === true) {
+        /* Eventos mientras la app está abierta (mapa de calor y recorridos entre zonas). El identificador cambia cada día:
+           se puede ver por dónde se movió un celular en el día, pero no seguirlo de un día a otro. */
+        const e3 = (n) => Math.round(n * 1000) / 1000, a = e3(lat), o = e3(lon);
+        const bolivia = dentro(a, o, BOL), paraguay = dentro(a, o, PAR);
+        const pa = bolivia && paraguay ? "frontera" : bolivia ? "bolivia" : paraguay ? "paraguay" : "otro";
+        const ahora = Date.now(), loc = new Date(ahora - 4 * 3600 * 1000), d = loc.toISOString().slice(0, 10);
+        const h = crypto.createHash("sha256").update("app-ubic-ev:" + id + ":" + d).digest("hex").slice(0, 24);
+        const cubo = Math.floor(ahora / 120000);   /* a lo sumo un registro cada 2 minutos por celular */
+        const pl = ["android", "ios"].indexOf(String(b.plataforma)) >= 0 ? String(b.plataforma) : "otro";
+        await admin.firestore().collection("app_ubic_ev").doc(h + "_" + cubo).set({ idh: h, dia: d, hora: loc.getUTCHours(), lat: a, lon: o, pais: pa, plataforma: pl, ts: admin.firestore.FieldValue.serverTimestamp() });
+        res.json({ ok: true }); return;
+    }
     const la = Math.round(lat * 100) / 100, lo = Math.round(lon * 100) / 100;   /* otra vez ~1 km, por si el celular mandó más */
     const enB = dentro(la, lo, BOL), enP = dentro(la, lo, PAR);
     const pais = enB && enP ? "frontera" : enB ? "bolivia" : enP ? "paraguay" : "otro";
