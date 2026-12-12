@@ -2,6 +2,12 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## App de clientes: Google Play ya NO acepta el código viejo (12/12/2026)
+- La compilación de `main` (app-red-social) sube bien el archivo, pero al publicarlo Play responde **«Target SDK of artifact is too low»**: `main` apunta a Android 13 (targetSdk 33, React Native 0.64, Gradle 6.7) y Play exige uno más nuevo. Las 2.1.0, 2.1.1 y 2.1.2 quedaron como borrador y por eso no se notaba; ninguna se puede publicar.
+- Desde el 12/12 la publicación usa `status: completed` (pista interna): si Play la rechaza, la compilación queda en rojo en el paso «Publish to Play Store» en vez de dejar un borrador que no sirve.
+- No subir el targetSdk «a ciegas» en `main`: con React Native 0.64 la app se cierra en Android 14+ (receptores sin la marca exported) y no hay cómo probarlo acá.
+- Camino real: publicar desde la línea `node-18` / `diseno` (targetSdk 36, React Native 0.71), que es donde está el rediseño. Falta la contraseña de sus archivos cifrados como secreto `SECRET_KEY_NODE18` en GitHub (la tiene quien los cifró, Servisofts). Lo hecho en `main` (ubicación por red y GPS, sucursal más cercana, estudio de mercado) hay que llevarlo a esa línea.
+
 ## Alertas de posibles robos (12/12/2026) · `dashboard/robos.{html,js}` + `functions/robos.js` + `robos-logica.js`
 - Pedido del director. Primera alerta: mismo cliente con asistencia en más de una sucursal el mismo día (códigos cargados a mano para que pase otra persona). Segunda: dos registros el mismo día en la misma sucursal con ≥2 h de diferencia y algo a mano.
 - Servidor: `robosDiario` (6:00, revisa ayer y anteayer con la conexión de Automatizaciones) y la acción `robos_revisar` de la función `auto` (Dirección pide un período, hasta 7 días por pedido). Guarda en `rob_alerta` (sin pisar estado/nota) y `rob_estado/<pais>`. Solo Dirección (reglas).
