@@ -1,5 +1,6 @@
-/* Clientes de la app · estudio de mercado. Solo Dirección. Bolivia y Paraguay, el mismo módulo (cada uno ve solo su país).
-   Datos: app_ubic (la app manda zona aproximada, una vez al día, con permiso). Aquí solo se muestra agrupado por zona. */
+/* Clientes de la app · estudio de mercado: mapa de calor y recorridos entre zonas. Solo Dirección.
+   Bolivia y Paraguay, el mismo módulo (cada uno ve solo los clientes de su país).
+   Datos: app_ubic_ev (posición ~100 m mientras la app está abierta; el id cambia cada día) y app_ubic (zona diaria, versión vieja). */
 (function () {
     "use strict";
     var PAIS = window.CM_PAIS === "paraguay" ? "paraguay" : "bolivia", PY = PAIS === "paraguay";
@@ -13,42 +14,71 @@
     function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); }
     function km(a, b, c, d) { var R = 6371, r = Math.PI / 180, x = (c - a) * r, y = (d - b) * r, h = Math.sin(x / 2) * Math.sin(x / 2) + Math.cos(a * r) * Math.cos(c * r) * Math.sin(y / 2) * Math.sin(y / 2); return 2 * R * Math.asin(Math.sqrt(h)); }
     function desde(dias) { return new Date(Date.now() - 4 * 3600 * 1000 - dias * 86400000).toISOString().slice(0, 10); }
+    var FRANJAS = { todo: [0, 23, "Todo el día"], man: [5, 11, "Mañana (5 a 11)"], tar: [12, 17, "Tarde (12 a 17)"], noc: [18, 23, "Noche (18 a 23)"] };
     if (PY) $("ca-eyebrow").textContent = "Calistenia Company · Paraguay · Dirección";
     var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
-    var sedes = [], mapa = null, capa = null;
+    var sedes = [], mapa = null, datos = { ev: [], viejos: [] }, filtro = { dias: 7, franja: "todo" };
 
-    function pintar(docs, dias) {
+    function cerca(lat, lon) {
+        var b = null; sedes.forEach(function (s) { var d = km(lat, lon, s.lat, s.lon); if (!b || d < b.d) b = { d: d, nombre: s.nombre }; });
+        return b && b.d <= 4 ? "Cerca de " + b.nombre : "Zona " + lat.toFixed(2) + ", " + lon.toFixed(2);
+    }
+    function pintar() {
         var v = $("ca-vista"); v.textContent = "";
-        var disp = {}, zonas = {};
-        docs.forEach(function (d) { disp[d.idh] = 1; var k = d.lat.toFixed(2) + "," + d.lon.toFixed(2); var z = zonas[k] || (zonas[k] = { lat: d.lat, lon: d.lon, n: 0, ids: {} }); z.n++; z.ids[d.idh] = 1; });
-        var lista = Object.keys(zonas).map(function (k) { var z = zonas[k]; z.personas = Object.keys(z.ids).length; return z; }).sort(function (a, b) { return b.personas - a.personas || b.n - a.n; });
-        var c = el("section", { class: "op-card" }, [el("h2", { text: "Últimos " + dias + " días" })]);
-        var sel = el("select", { class: "op-select" }, [30, 90, 7].map(function (n) { return el("option", { value: String(n), text: "Últimos " + n + " días" }); }));
-        sel.value = String(dias); sel.addEventListener("change", function () { cargar(+sel.value); });
-        c.appendChild(sel);
-        if (!docs.length) { c.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay datos. Se empiezan a juntar cuando los clientes actualicen la app y acepten compartir su zona." })); v.appendChild(c); return; }
-        c.appendChild(el("p", { class: "op-muted", text: Object.keys(disp).length + " celulares distintos · " + lista.length + " zonas" }));
+        var f = FRANJAS[filtro.franja];
+        var ev = datos.ev.filter(function (d) { return d.hora >= f[0] && d.hora <= f[1]; });
+        var viejos = filtro.franja === "todo" ? datos.viejos : [];
+        var c = el("section", { class: "op-card" }, [el("h2", { text: "Mapa de calor" })]);
+        var sd = el("select", { class: "op-select" }, [1, 7, 30].map(function (n) { return el("option", { value: String(n), text: n === 1 ? "Hoy" : "Últimos " + n + " días" }); }));
+        var sf = el("select", { class: "op-select" }, Object.keys(FRANJAS).map(function (k) { return el("option", { value: k, text: FRANJAS[k][2] }); }));
+        sd.value = String(filtro.dias); sf.value = filtro.franja;
+        sd.addEventListener("change", function () { filtro.dias = +sd.value; cargar(); });
+        sf.addEventListener("change", function () { filtro.franja = sf.value; pintar(); });
+        c.appendChild(el("div", { class: "op-fila" }, [sd, sf]));
+        var ids = {}; ev.forEach(function (d) { ids[d.idh] = 1; });
+        if (!ev.length && !viejos.length) { c.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay datos para este filtro. Se juntan cuando los clientes usan la versión nueva de la app y aceptan compartir su ubicación." })); v.appendChild(c); return; }
+        c.appendChild(el("p", { class: "op-muted", text: ev.length + " registros de ubicación · " + Object.keys(ids).length + " celulares-día" + (viejos.length ? " · " + viejos.length + " zonas diarias de la versión anterior" : "") }));
         var cont = el("div", { class: "rt-mapa", id: "ca-mapa" }); c.appendChild(cont); v.appendChild(c);
+        var pts = ev.map(function (d) { return [d.lat, d.lon, 1]; }).concat(viejos.map(function (d) { return [d.lat, d.lon, 1]; }));
         if (window.L) {
             if (mapa) { mapa.remove(); mapa = null; }
-            mapa = L.map(cont, { zoomControl: true }); L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(mapa);
-            var max = lista[0].personas, pts = [];
-            lista.forEach(function (z) { pts.push([z.lat, z.lon]); L.circleMarker([z.lat, z.lon], { radius: 6 + 18 * Math.sqrt(z.personas / max), color: "#E30613", weight: 1, fillColor: "#E30613", fillOpacity: .45 }).bindTooltip(z.personas + (z.personas === 1 ? " celular" : " celulares")).addTo(mapa); });
+            mapa = L.map(cont); L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(mapa);
+            if (L.heatLayer) L.heatLayer(pts, { radius: 22, blur: 18, maxZoom: 15 }).addTo(mapa);
+            else { var celdas = {}; pts.forEach(function (p) { var k = p[0].toFixed(2) + "," + p[1].toFixed(2); (celdas[k] = celdas[k] || { lat: p[0], lon: p[1], n: 0 }).n++; }); Object.keys(celdas).forEach(function (k) { var z = celdas[k]; L.circleMarker([z.lat, z.lon], { radius: 5 + Math.min(20, z.n), color: "#E30613", weight: 1, fillColor: "#E30613", fillOpacity: .4 }).addTo(mapa); }); }
             sedes.forEach(function (s) { L.circleMarker([s.lat, s.lon], { radius: 4, color: "#1A1D21", weight: 2, fillColor: "#fff", fillOpacity: 1 }).bindTooltip(s.nombre).addTo(mapa); });
-            mapa.fitBounds(pts, { padding: [30, 30], maxZoom: 13 });
+            mapa.fitBounds(pts.map(function (p) { return [p[0], p[1]]; }), { padding: [30, 30], maxZoom: 14 });
         }
-        var tb = el("tbody", {});
-        lista.slice(0, 25).forEach(function (z) {
-            var best = null; sedes.forEach(function (s) { var d = km(z.lat, z.lon, s.lat, s.lon); if (!best || d < best.d) best = { d: d, nombre: s.nombre }; });
-            tb.appendChild(el("tr", {}, [el("td", { text: z.lat.toFixed(2) + ", " + z.lon.toFixed(2) }), el("td", { text: String(z.personas) }), el("td", { text: best ? best.nombre + " (" + best.d.toFixed(1) + " km)" : "—" })]));
+        /* Recorridos: de qué zona a qué zona se movió un mismo celular en el día (zonas de ~1 km). */
+        var porCel = {}; ev.forEach(function (d) { (porCel[d.idh] = porCel[d.idh] || []).push(d); });
+        var flujos = {};
+        Object.keys(porCel).forEach(function (k) {
+            var l = porCel[k].sort(function (a, b) { return a.t - b.t; }), prev = null;
+            l.forEach(function (d) {
+                var cel = d.lat.toFixed(2) + "," + d.lon.toFixed(2);
+                if (prev && prev !== cel) { var kk = prev + ">" + cel; flujos[kk] = (flujos[kk] || 0) + 1; }
+                prev = cel;
+            });
         });
-        var t = el("section", { class: "op-card" }, [el("h2", { text: "Zonas con más clientes" }), el("table", { class: "rt-tabla" }, [el("thead", {}, [el("tr", {}, ["Zona (aprox.)", "Celulares", "Sucursal más cercana"].map(function (x) { return el("th", { text: x }); }))]), tb])]);
-        v.appendChild(t);
+        var lista = Object.keys(flujos).map(function (k) { var p = k.split(">"), a = p[0].split(",").map(Number), b = p[1].split(",").map(Number); return { de: cerca(a[0], a[1]), a: cerca(b[0], b[1]), n: flujos[k] }; });
+        /* se juntan los que quedan "cerca de" la misma sucursal */
+        var uni = {}; lista.forEach(function (x) { var k = x.de + ">" + x.a; if (x.de === x.a) return; (uni[k] = uni[k] || { de: x.de, a: x.a, n: 0 }).n += x.n; });
+        var top = Object.keys(uni).map(function (k) { return uni[k]; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 15);
+        var tb = el("tbody", {});
+        top.forEach(function (x) { tb.appendChild(el("tr", {}, [el("td", { text: x.de }), el("td", { text: x.a }), el("td", { text: String(x.n) })])); });
+        v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "De dónde a dónde se mueven" }),
+            top.length ? el("table", { class: "rt-tabla" }, [el("thead", {}, [el("tr", {}, ["Sale de", "Llega a", "Veces"].map(function (x) { return el("th", { text: x }); }))]), tb]) : el("p", { class: "op-vacio", text: "Todavía no hay movimientos entre zonas." }),
+            el("p", { class: "op-muted", text: "Cuenta los cambios de zona de un mismo celular dentro del mismo día. No se puede seguir a una persona de un día a otro." })]));
     }
-    function cargar(dias) {
-        msg("Cargando…");
-        firebase.firestore().collection("app_ubic").where("dia", ">=", desde(dias)).limit(20000).get().then(function (q) {
-            msg(""); pintar(q.docs.map(function (d) { return d.data(); }).filter(function (d) { return d.pais === PAIS; }), dias);
+    function cargar() {
+        msg("Cargando…"); var d0 = desde(filtro.dias), db = firebase.firestore();
+        Promise.all([
+            db.collection("app_ubic_ev").where("dia", ">=", d0).limit(20000).get(),
+            db.collection("app_ubic").where("dia", ">=", d0).limit(5000).get()
+        ]).then(function (r) {
+            msg("");
+            datos.ev = r[0].docs.map(function (d) { var x = d.data(); x.t = x.ts && x.ts.toMillis ? x.ts.toMillis() : 0; return x; }).filter(function (d) { return d.pais === PAIS; });
+            datos.viejos = r[1].docs.map(function (d) { return d.data(); }).filter(function (d) { return d.pais === PAIS; });
+            pintar();
         }, function (e) { msg(e && e.code === "permission-denied" ? "Tu usuario no tiene permiso para esto." : "No se pudo cargar.", "bad"); });
     }
     CMFB.listo.then(function () {
@@ -56,6 +86,6 @@
         if (!CMFB.tieneRolPais("direccion")) { msg("Esta sección es solo para Dirección.", "bad"); return; }
         return firebase.firestore().collection("ub_sedes").doc(PAIS).get().then(function (d) {
             sedes = d.exists ? (d.data().lugares || []).map(function (x) { return { nombre: x.nombre, lat: x.lat, lon: x.lon }; }) : [];
-        }, function () {}).then(function () { cargar(30); });
+        }, function () {}).then(cargar);
     });
 })();
