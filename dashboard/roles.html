@@ -206,17 +206,24 @@
     var cont = el("section", "rl-personas"); cont.appendChild(el("h2", "", "¿Qué ve cada persona?"));
     var q = el("input", "rl-sel"); q.type = "search"; q.placeholder = "Escribí un nombre…"; cont.appendChild(q);
     var res = el("div", "rl-res"); cont.appendChild(res);
-    var gente = {}; Object.keys(d.gente).forEach(function (k) { d.gente[k].forEach(function (n) { (gente[n] = gente[n] || []).push(k); }); });
-    var nombres = Object.keys(gente).sort(function (a, b) { return a.localeCompare(b); });
+    var us = (d.usuarios || []).slice().sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
+    var NOM = { direccion: "Dirección", administracion: "Administración", contabilidad: "Contabilidad", atencion: "Atención", supervision: "Supervisión", marketing: "Marketing", rrhh: "RRHH", reportes: "Reportes", legal: "Legal", atc: "ATC", jefe_atc: "Jefe de ATC", accionistas: "Accionistas", mantenimiento: "Mantenimiento", muro: "Muro" };
     function ver() {
       var t = q.value.trim().toLowerCase(); res.textContent = "";
       if (!t) return;
-      nombres.filter(function (n) { return n.toLowerCase().indexOf(t) >= 0; }).slice(0, 8).forEach(function (n) {
-        var roles = gente[n], ids = [], sinCfg = [];
-        roles.forEach(function (k) { if (d.cfg[k]) d.cfg[k].modulos.forEach(function (i) { if (ids.indexOf(i) < 0) ids.push(i); }); else sinCfg.push(d.roles[k]); });
+      us.filter(function (u) { return (u.nombre + " " + u.usuario).toLowerCase().indexOf(t) >= 0; }).slice(0, 8).forEach(function (u) {
+        var roles = u.roles, ids = [], sinCfg = [], conDir = [];
+        roles.forEach(function (k) { if (d.cfg[k]) { d.cfg[k].modulos.forEach(function (i) { if (ids.indexOf(i) < 0) ids.push(i); }); if ((d.cfg[k].tableros || []).indexOf("direccion") >= 0) conDir.push(d.roles[k] || k); } else sinCfg.push(d.roles[k] || k); });
         var nom = ids.map(function (i) { var m = ELEGIBLES.filter(function (x) { return x.id === i; })[0]; return m ? m.nombre : null; }).filter(Boolean);
-        var c = el("div", "rl-persona"); c.appendChild(el("b", "", n)); c.appendChild(el("small", "", "Roles: " + roles.map(function (k) { return d.roles[k]; }).join(", ")));
-        c.appendChild(el("p", "rl-muted", (nom.length ? "Ve: " + nom.join(" · ") : "Ningún módulo elegido por rol") + (sinCfg.length ? ". Sin elegir (usa permisos del ERP): " + sinCfg.join(", ") : "") + ". «Mi entrenamiento» y «Mi carrera» los ve siempre."));
+        var c = el("div", "rl-persona"); c.appendChild(el("b", "", u.nombre)); c.appendChild(el("small", "", (u.usuario ? "Usuario: " + u.usuario + " · " : "") + "Roles: " + (roles.length ? roles.map(function (k) { return d.roles[k] || k; }).join(", ") : "ninguno")));
+        var erpTxt = u.erp.length ? u.erp.map(function (k) { return NOM[k] || k; }).join(", ") : (u.base ? "ninguna área (acceso base: lo decide el rol)" : "ninguna");
+        c.appendChild(el("p", "rl-muted", "Permisos del ERP en «Centro de mando»: " + erpTxt + "."));
+        c.appendChild(el("p", "rl-muted", (nom.length ? "Por sus roles ve: " + nom.join(" · ") : "Ningún módulo elegido por rol") + (sinCfg.length ? ". Roles sin elegir (usan lo del ERP): " + sinCfg.join(", ") : "") + ". «Mi entrenamiento» y «Mi carrera» los ve siempre."));
+        var dir = u.erp.indexOf("direccion") >= 0;
+        if (dir || conDir.length) {
+          var w = el("p", "rl-muted", "⚠ Tiene permiso de Dirección (entra a Roles y a todos los datos de Dirección)" + (dir ? ": se lo da el ERP en su usuario (página Centro de mando). Para quitárselo hay que sacar «Dirección»/«Todo» ahí, en el ERP; lo que se marque acá no se lo quita." : "") + (conDir.length ? " Lo trae también el rol: " + conDir.join(", ") + " (tiene marcados módulos de Dirección; desmarcalos en ese rol)." : ""));
+          w.style.cssText = "border-left:4px solid #E30613;padding:6px 10px"; c.appendChild(w);
+        }
         res.appendChild(c);
       });
       if (!res.firstChild) res.appendChild(el("p", "rl-muted", "No hay nadie con ese nombre entre quienes ya entraron al centro de mando."));
@@ -251,6 +258,8 @@
       r[1].docs.forEach(function (x) { d.cfg[x.id] = x.data(); if (!d.roles[x.id]) d.roles[x.id] = x.data().rol || x.id; });
       r[2].docs.forEach(function (x) { var u = x.data(); (u[campo] || []).forEach(function (k) { (d.gente[k] = d.gente[k] || []).push(u.nombre || u.usuario || x.id); }); });
       Object.keys(d.gente).forEach(function (k) { d.gente[k].sort(function (a, b) { return a.localeCompare(b); }); });
+      /* Cada persona con lo que le da el ERP (áreas de /centro_mando) y sus roles: sirve para ver por qué ve lo que ve. */
+      d.usuarios = r[2].docs.map(function (x) { var u = x.data(); return { id: x.id, nombre: u.nombre || u.usuario || x.id, usuario: u.usuario || "", erp: (p === "paraguay" ? u.erp_py : u.erp_bo) || [], base: !!(p === "paraguay" ? u.base_py : u.base_bo), roles: u[campo] || [] }; });
       datos[p] = d;
     });
   }
