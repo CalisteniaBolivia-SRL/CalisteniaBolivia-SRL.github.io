@@ -25,6 +25,32 @@
     function hora(iso) { var d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString(PY ? "es-PY" : "es-BO", { hour: "2-digit", minute: "2-digit" }); }
     function fechaCorta(iso) { var d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString(PY ? "es-PY" : "es-BO", { day: "numeric", month: "short" }); }
 
+    /* Compuerta de ubicación: para usar esta sección el GPS tiene que estar abierto. Un solo botón para aceptar; no se guarda nada acá. */
+    var G = { ok: false, motivo: "", probando: false };
+    function leer(cb, viejo) {
+        if (!navigator.geolocation) { cb(false, "Este celular o navegador no permite leer la ubicación."); return; }
+        navigator.geolocation.getCurrentPosition(function () { cb(true, ""); }, function (e) {
+            if (e && e.code === 1) cb(false, "denegado");
+            else if (e && e.code === 2) cb(false, "apagado");
+            else cb(true, "");   /* tardó de más: no se bloquea por eso */
+        }, { enableHighAccuracy: false, maximumAge: viejo || 0, timeout: 15000 });
+    }
+    function verificar(luego) {
+        if (G.probando) return; G.probando = true;
+        leer(function (ok, motivo) { G.probando = false; var cambio = ok !== G.ok || motivo !== G.motivo; G.ok = ok; G.motivo = motivo; if (luego) luego(); else if (cambio) pintar(); }, 60000);
+    }
+    function vistaCompuerta() {
+        var denegado = G.motivo === "denegado", apagado = G.motivo === "apagado";
+        var c = el("section", { class: "op-card" }, [el("h2", { text: "Para entrar tenés que dar permiso de ubicación" })]);
+        c.appendChild(el("p", { text: "Es obligatorio tener el GPS abierto para usar esta sección." }));
+        if (denegado) c.appendChild(el("p", { class: "op-muted", text: "Tu navegador tiene la ubicación bloqueada para esta página. Tocá el candado de la barra de arriba, elegí «Permitir» en Ubicación y volvé a tocar el botón." }));
+        else if (apagado) c.appendChild(el("p", { class: "op-muted", text: "El GPS del celular está apagado. Prendelo y volvé a tocar el botón." }));
+        else if (G.motivo) c.appendChild(el("p", { class: "op-muted", text: G.motivo }));
+        c.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn is-fuerte", text: "Dar permiso", onclick: function () { verificar(function () { pintar(); }); } })]));
+        return c;
+    }
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) verificar(); });
+    try { if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: "geolocation" }).then(function (p) { p.onchange = function () { verificar(); }; }, function () {}); } catch (x) {}
     var M = { yo: "", nombre: "", esDir: false, vista: "jornada", sucs: [], rol: { id: "equipo", nombre: "Equipo" } };
     function ctx() {
         return { el: el, col: col, msg: msg, errTxt: errTxt, PY: PY, M: M, pintar: pintar, sucursales: function () { return M.sucs; }, hora: hora, fechaCorta: fechaCorta, soloRol: null, conVisitas: false, rol: function () { return M.rol; } };
@@ -37,7 +63,9 @@
         });
     }
     function pintar() {
-        tabs(); var v = $("ub-vista"); v.textContent = "";
+        var v = $("ub-vista"); v.textContent = "";
+        if (!G.ok) { $("ub-tabs").textContent = ""; v.appendChild(vistaCompuerta()); return; }
+        tabs();
         if (!window.RUTA_VIVO || !V) { v.appendChild(el("p", { class: "op-vacio", text: "No se pudo cargar. Recargá la página." })); return; }
         if (M.vista !== "mapa") RUTA_VIVO.parar();
         v.appendChild(M.vista === "mapa" ? RUTA_VIVO.vistaDonde(ctx()) : M.vista === "ingresos" ? vistaIngresos() : RUTA_VIVO.vistaJornada(ctx()));
@@ -80,6 +108,6 @@
             if (M.sucs.length || !M.esDir) return;
             return col("sup_config").doc("general").get().then(function (d) { M.sucs = ((d.exists && d.data().sucursales) || []).filter(function (s) { return s.activa !== false; }); }, function () {});
         });
-        return carga.then(function () { RUTA_VIVO.retomar(ctx()); M.vista = M.esDir && !RUTA_VIVO.activa() ? "mapa" : "jornada"; pintar(); });
+        return carga.then(function () { M.vista = M.esDir && !RUTA_VIVO.activa() ? "mapa" : "jornada"; verificar(function () { if (G.ok) RUTA_VIVO.retomar(ctx()); pintar(); }); });
     });
 })();
