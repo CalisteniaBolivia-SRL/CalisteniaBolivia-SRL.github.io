@@ -44,6 +44,7 @@ service cloud.firestore {
         && request.resource.data.equipos is list && request.resource.data.equipos.size() <= 80 && texto('actualizado', 40);
       allow delete: if false;
     }
+    match /app_ubic/{d} { allow read: if permiso('direccion'); allow write: if false; }
     match /pc_nodos/{d} { allow read: if permiso('direccion'); allow write: if false; }
     match /pc_registro/{id} {
       allow read: if permiso('direccion');
