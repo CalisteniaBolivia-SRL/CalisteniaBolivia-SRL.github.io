@@ -1,11 +1,19 @@
 {
-  "fecha": "2026-12-12T04:10:13.808Z",
+  "fecha": "2026-12-12T05:41:07.280Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "d75acbf",
+  "commit": "3b98fac",
   "demo": true,
-  "mensaje": "Sucursales: volver a pedir la ubicación si no llegó al abrir la app",
+  "mensaje": "Pesarme: el QR de la balanza abre la app ya conectada; código corto para escribir a mano",
   "cambios": [
+    {
+      "fecha": "2026-12-12T05:39:00Z",
+      "texto": "Pesarme: el QR de la balanza abre la app ya conectada; código corto para escribir a mano"
+    },
+    {
+      "fecha": "2026-12-12T05:21:06Z",
+      "texto": "Puntos con saldo del servidor, canje en caja y Mi cuerpo con balanza"
+    },
     {
       "fecha": "2026-12-12T04:08:07Z",
       "texto": "Sucursales: volver a pedir la ubicación si no llegó al abrir la app"
@@ -57,15 +65,7 @@
     {
       "fecha": "2026-12-06T03:55:34Z",
       "texto": "Entrenamiento personalizado: Mi entrenador (alumno) y Panel de entrenador"
-    },
-    {
-      "fecha": "2026-11-29T00:06:24Z",
-      "texto": "Precios de Fidelidad y Black con primera cuota, como se pidió"
-    },
-    {
-      "fecha": "2026-11-28T23:57:41Z",
-      "texto": "CI Android: modo 'solo APK de prueba' al lanzarlo a mano (no publica en Play)"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · d75acbf"
+  "resumen": "2.0.72 · prueba-apk · 3b98fac"
 }

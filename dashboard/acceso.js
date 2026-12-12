@@ -225,6 +225,11 @@
         ["bolivia", "paraguay", "hybrid"].forEach(function (p) { var n = document.getElementById(p === "paraguay" ? "portal-py" : p === "hybrid" ? "portal-hy" : "portal"); if (n && !n.hidden) pintarModulos(p, cfg); });
     });
     function mostrarPortal(nombre, usuario, permitidos) {
+        /* Una pantalla del video wall que pidió ingresar vuelve sola a su muro (lo anotó muro.html antes de mandar acá). */
+        try {
+            var vv = JSON.parse(localStorage.getItem("cm_volver") || "null");
+            if (vv) { localStorage.removeItem("cm_volver"); if (Date.now() - vv.t < 30 * 60000 && /^muro\.html[?#]/.test(String(vv.u)) && !/[?&](code|error)=/.test(location.search)) { location.replace(vv.u); return; } }
+        } catch (e) {}
         var lista = permitidos || [];
         pintarRuta("bolivia");
         var r = pintarModulos("bolivia");

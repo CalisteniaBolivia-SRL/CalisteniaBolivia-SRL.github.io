@@ -1,5 +1,19 @@
 [
   {
+    "fecha": "2026-12-12T05:41:07.280Z",
+    "version": "2.0.72",
+    "rama": "prueba-apk",
+    "commit": "3b98fac",
+    "mensaje": "Pesarme: el QR de la balanza abre la app ya conectada; código corto para escribir a mano"
+  },
+  {
+    "fecha": "2026-12-12T05:23:05.198Z",
+    "version": "2.0.72",
+    "rama": "prueba-apk",
+    "commit": "df9e650",
+    "mensaje": "Puntos con saldo del servidor, canje en caja y Mi cuerpo con balanza"
+  },
+  {
     "fecha": "2026-12-12T04:10:13.808Z",
     "version": "2.0.72",
     "rama": "prueba-apk",

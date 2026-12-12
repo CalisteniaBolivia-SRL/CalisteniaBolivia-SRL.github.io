@@ -2,6 +2,20 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Cámaras por sucursal: alta y estado de cada grabador (12/12/2026) · `dashboard/camaras-sucursales.{html,js}` + `-logica.js`
+- ✓ Bolivia y Paraguay en la misma lista (cada sucursal con su país). Ficha en `com_config/camaras.sucursales` (sin usuario ni clave). Solo Dirección edita (regla existente).
+- «Ligar al puente»: la página le pide al puente go2rtc (por Tailscale) `PUT /api/streams?name=…&src=rtsp://…` por cada cámara; el puente lo guarda en su archivo. Estado con `GET /api/streams` y `api/frame.jpeg`.
+- Sin probar contra un puente ni un grabador reales: probado con un puente simulado. Si el puente real rechaza el PUT desde el navegador (CORS), la pantalla arma las líneas para pegar a mano en `go2rtc.yaml`.
+- Sigue pendiente lo de siempre: IP fija de la oficina, puente instalado con Tailscale y los pasos del técnico en cada grabador.
+
+## Muro video wall: módulo aparte (12/12/2026) · `dashboard/videowall.{html,js}`
+- ✓ Bolivia, Paraguay y Hybrid (mismo módulo). Pedido del director: el video wall NO va dentro de Pantallas ni como contenido «Pantalla del muro»; es un módulo propio, copia del modelo de Pantallas (código por pantalla).
+- Computadora: código + link `muro.html?pc=CÓDIGO`. Tele con la app «Pantalla Calistenia»: se enlaza con el código que muestra; queda `videowall: true` en `tv_pantalla/<código>` y `pantalla.js` abre su muro a pantalla completa. Lo que muestra cada una sigue en `com_config/modulos_<pais>.muro_pcs`.
+- Pantallas ya no ofrece el tipo «Pantalla del muro» (lo ya cargado sigue andando) ni lista las teles del video wall.
+- **Teles sin ingreso (12/12, pedido del director: «tal cual las pantallas»)**: la tele no abre el sitio ni pide usuario. Guarda un secreto propio y publica su huella en `tv_pantalla.info`; el módulo la copia a `llave` al enlazarla (autorización de Dirección). La función `muroTv` (`functions/muro-tv.js`) le da a ese aparato una sesión solo-muro de 12 h y consultas de solo lectura (lista cerrada) con la conexión del servidor de Automatizaciones. Paraguay/Hybrid leen de Firestore con esa sesión. **Hay que publicar `muroTv`** (código de Google) y tener conectado «Automatizaciones → Conectar con Calistenia» para los datos de Bolivia. Pantallas del muro que piden otros permisos (ej. Ventas ATC) pueden salir vacías en la tele.
+- Arreglo 12/12: al pedir el ingreso, `muro.html` volvía sin `?pc=` (se perdía el código y el video wall no giraba); ahora vuelve con la dirección completa, también después del ingreso al portal (`cm_volver`). La tele ya no usa un marco: abre `muro.html?kiosco=1&tv=1&pc=` como página entera y `muro-gira.js` hace el latido, la recarga y la vuelta a `pantalla.html` si la quitan.
+- Sin probar en una tele real con la app: probado en navegador con datos simulados. La tele necesita haber entrado una vez al centro de mando (igual que una computadora).
+
 ## Página de entrada (09/12/2026): la raíz del sitio es el isologo palpitando + «Entrar» → `dashboard/`. La página de Calistenia Company pasó a `inicio/` (link al pie). Las cotizaciones vuelven a `inicio/`.
 
 - Pantallas que se «desenlazaban» (09/12/2026): al prender sin internet Firestore daba «no existe» desde su caché vacía y la tele olvidaba su código. Ahora solo se da por borrada si el servidor lo confirma, y el código queda también en una cookie larga.

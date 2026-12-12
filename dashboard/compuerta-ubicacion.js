@@ -1,7 +1,7 @@
 /* Compuerta de ubicación del centro de mando: para usar el centro de mando (portal y módulos) con una sesión iniciada,
    el aparato tiene que dar permiso de ubicación (GPS). Un solo botón para aceptar. Acá NO se guarda ni se manda ninguna posición:
    solo se comprueba que el permiso esté dado. (La ubicación del equipo en su jornada se carga aparte, en el módulo Ubicación.)
-   No se aplica a: pantallas de teles y video wall (?kiosco, ?gira, ?pc), páginas dentro de un marco, ni a quien todavía no inició sesión.
+   No se aplica a: pantallas de teles y video wall (?kiosco, ?gira, ?pc, sesión de tele), páginas dentro de un marco, ni a quien todavía no inició sesión.
    Se carga sola desde tema.js, que ya está en todos los módulos. */
 (function () {
     "use strict";
@@ -9,7 +9,7 @@
     if (q.get("kiosco") || q.get("gira") || q.get("pc") || q.get("sinubic")) return;
     try { if (window.self !== window.top) return; } catch (e) { return; }
     if (/\/ubicacion\.html$/.test(location.pathname)) return;   /* ese módulo ya tiene su propia compuerta */
-    function sesion() { try { var s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); return !!(s && s.vence > Date.now()); } catch (e) { return false; } }
+    function sesion() { try { var s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); return !!(s && s.vence > Date.now() && !s.tv);   /* la sesión de una tele (video wall) no pide ubicación */ } catch (e) { return false; } }
     var estado = { ok: null, motivo: "", probando: false }, capa = null;
     function leer(cb) {
         if (!navigator.geolocation) { cb(false, "sin-api"); return; }

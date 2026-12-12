@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Muro video wall · Calistenia Company</title>
+<link rel="icon" href="../images/132458707.png">
+<link rel="stylesheet" href="tablero-base.css?v=1">
+<link rel="stylesheet" href="operaciones.css?v=7">
+<script src="pais.js?v=38"></script>
+<script src="modulos.js?v=66"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=2"></script>
+<script src="cm-firebase.js?v=19"></script>
+<script>
+/* Muro video wall: módulo aparte (Dirección). */
+(function () {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+    if (!s || !(s.vence > Date.now())) { location.replace("./"); return; }
+    window.CM_USUARIO = s;
+})();
+</script>
+<style>
+  .vw-card { margin: 12px 0; padding: 14px; border: 1px solid var(--kl-2B2E33); background: var(--kb-16181B); display: flex; flex-direction: column; gap: 10px; }
+  .vw-cab { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .vw-cod { font-size: 1.15rem; font-weight: 700; letter-spacing: .18em; }
+  .vw-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 2px 16px; }
+  .vw-chk { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--kl-17181B); }
+  .vw-chk input[type=checkbox] { width: 18px; height: 18px; accent-color: #E30613; }
+  .vw-acc { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .vw-link { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: var(--kt-9AA0A6); word-break: break-all; }
+  .op-select { font: inherit; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 8px 10px; }
+  .vw-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } @media (max-width: 760px) { .vw-dos { grid-template-columns: 1fr; } }
+</style>
+
+<link rel="stylesheet" href="sobrio.css?v=9">
+<link rel="stylesheet" href="tema.css?v=6">
+<script src="tema.js?v=2"></script>
+</head>
+<body>
+<div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#videowall">Manual</a><span class="cm-quien" id="cm-quien"></span></div>
+<main class="op" lang="es">
+  <header class="op-top">
+    <div>
+      <span class="op-eyebrow" id="vw-eyebrow">Calistenia Company · Bolivia · Dirección</span>
+      <h1 class="op-titulo">Muro video wall</h1>
+      <p class="op-muted">Cada pantalla del video wall tiene su código. Elegís qué pantallas del muro muestra (Resumen, Ventas, Cámaras…) y cada cuántos segundos las pasa. Sirve para computadoras (se abre un link) y para las teles con la app «Pantalla Calistenia» (la misma app de siempre): la tele muestra solo el muro, sin ingresar y sin abrir el sitio. Lo que cambiás acá se ve solo en la pantalla, sin tocarla.</p>
+    </div>
+  </header>
+  <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
+  <section id="vw-alta" hidden></section>
+  <section id="vw-vista"></section>
+</main>
+<script src="pantallas-logica.js?v=6"></script>
+<script src="videowall.js?v=3"></script>
+</body>
+</html>

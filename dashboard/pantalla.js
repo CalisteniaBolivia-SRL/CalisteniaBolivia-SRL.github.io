@@ -147,6 +147,54 @@
         f.setAttribute("sandbox", "allow-scripts allow-same-origin"); f.setAttribute("referrerpolicy", "no-referrer");
         poner(f); luego(Math.max(seg, 15));
     }
+    /* ---------- Muro video wall en una tele con la app: SIN ingreso y sin mostrar el sitio (igual que una pantalla común) ----------
+       La tele tiene un secreto propio (queda en el aparato) y publica su huella en «info». Dirección, al enlazarla en el módulo
+       «Muro video wall», copia esa huella a «llave»: desde ahí la función muroTv le da a ESTE aparato una sesión solo-muro y la tele
+       abre su muro (muro.html?pc=CÓDIGO) a pantalla completa. Si la quitan del video wall, vuelve a ser una pantalla común. */
+    var KS = "cm_tv_s", MURO_TV = window.CM_MURO_TV || ("https://southamerica-east1-" + ((window.CM_FIREBASE_CONFIG && window.CM_FIREBASE_CONFIG.projectId) || "centro-de-comando-a57cf") + ".cloudfunctions.net/muroTv");
+    function secretoTv() {
+        var s = ""; try { s = localStorage.getItem(KS) || ""; } catch (e) {}
+        if (!s) { var m = /(?:^|; )cm_tv_s=([A-Za-z0-9_-]{40,})/.exec(document.cookie || ""); if (m) s = m[1]; }
+        if (!/^[A-Za-z0-9_-]{40,}$/.test(s)) { var a = new Uint8Array(36); (window.crypto || window.msCrypto).getRandomValues(a); s = btoa(String.fromCharCode.apply(null, a)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+        try { localStorage.setItem(KS, s); } catch (e) {}
+        try { document.cookie = "cm_tv_s=" + s + "; max-age=315360000; path=/; SameSite=Lax"; } catch (e) {}
+        return s;
+    }
+    function huellaTv(s) {
+        return crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)).then(function (b) {
+            return "k" + btoa(String.fromCharCode.apply(null, new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "").slice(0, 39);
+        });
+    }
+    function videowallTv() {
+        clearTimeout(E.reloj);
+        if (q.get("vista")) { poner(espera((E.pantalla && E.pantalla.nombre) || "Muro video wall", "Esta pantalla muestra el muro video wall · " + codigo)); return; }
+        var otra = function (seg) { E.reloj = setTimeout(function () { E.firma = null; reprogramar(); }, seg * 1000); };
+        if (!window.crypto || !crypto.subtle || !firebase.auth) { poner(espera("Muro video wall", "Esta tele necesita la app actualizada · " + codigo)); otra(60); return; }
+        var s = secretoTv();
+        huellaTv(s).then(function (h) {
+            E.huella = h;
+            if (!E.pantalla || !E.pantalla.videowall) return;
+            if (E.pantalla.llave !== h) {
+                /* Todavía no la autorizó Dirección (o es otro aparato con el mismo código): publica su huella y espera. */
+                col("tv_pantalla").doc(codigo).update({ visto: firebase.firestore.FieldValue.serverTimestamp(), info: h }).catch(function () {});
+                poner(espera((E.pantalla && E.pantalla.nombre) || "Muro video wall", "Esperando la autorización de Dirección · " + codigo)); otra(20); return;
+            }
+            poner(espera("Calistenia Company", "Abriendo el muro video wall · " + codigo));
+            return fetch(MURO_TV, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accion: "entrar", pais: pais, codigo: codigo, secreto: s }) })
+                .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || !d.token) throw new Error(d.error || ("servidor " + r.status)); return d; }); })
+                .then(function (d) {
+                    return firebase.auth().signInWithCustomToken(d.token).then(function () {
+                        /* Sesión del portal solo-muro para esta tele (la lee muro.html). No es una persona: no abre nada más. */
+                        try { localStorage.setItem("cb_centro_mando", JSON.stringify({ nombre: d.nombre || "Video wall", usuario: "tv", key_usuario: d.uid, tableros: ["muro"], tableros_py: ["muro"], vence: d.vence, tv: { pais: pais, codigo: codigo } })); } catch (e) {}
+                        location.replace("muro.html?" + (pais === "bolivia" ? "" : "pais=" + pais + "&") + "kiosco=1&tv=1&pc=" + encodeURIComponent(codigo));
+                    });
+                });
+        }).catch(function (e) {
+            var m = String((e && e.message) || e);
+            poner(espera((E.pantalla && E.pantalla.nombre) || "Muro video wall", m === "sin_autorizar" ? "Esperando la autorización de Dirección · " + codigo : "No se pudo abrir el muro. Se reintenta sola · " + codigo));
+            otra(30);
+        });
+    }
     /* Pantalla propia de cumpleaños: la lámina del día; sin cumpleañeros se la salta (o, si es lo único que pasa, avisa). */
     function cumplesTv(seg, poner, avanzar, luego) {
         var sede = (E.pantalla && E.pantalla.sucursal) || "Calistenia Company", ini = E.i;
@@ -254,6 +302,8 @@
             if (dorm) { clearTimeout(E.reloj); poner(el("div", "tv-negra")); } else { var q = document.querySelector(".tv-negra"); if (q) q.remove(); }
         }
         if (dorm) { $("tv-pie").textContent = ""; return; }
+        /* Pantalla del «Muro video wall»: no pasa listas; muestra fija las pantallas del muro que Dirección le eligió (por su código). */
+        if (E.pantalla && E.pantalla.videowall) { $("tv-pie").textContent = ""; var fv = "videowall:" + (E.pantalla.llave || ""); if (E.firma !== fv) { E.firma = fv; E.items = []; videowallTv(); } return; }
         var prog = L.programa(E.pantalla, E.lista, Date.now(), new Date()), f = L.firma(prog) + (E.pantalla && E.pantalla.pausada ? "p" : "") + ((E.pantalla && E.pantalla.nombre) || "");
         $("tv-pie").textContent = (E.pantalla && E.pantalla.nombre ? E.pantalla.nombre + " · " : "") + codigo;
         if (f === E.firma) return;
@@ -268,7 +318,8 @@
     }
     function latido() {
         if (q.get("vista")) return;   // «Ver cómo se ve» desde el panel: es una vista previa, no cuenta como tele encendida
-        var info = (screen.width || 0) + "x" + (screen.height || 0);
+        /* Una tele del video wall publica su huella (para que Dirección la autorice); las demás, el tamaño de pantalla. */
+        var info = E.pantalla && E.pantalla.videowall && E.huella ? E.huella : (screen.width || 0) + "x" + (screen.height || 0);
         col("tv_pantalla").doc(codigo).update({ visto: firebase.firestore.FieldValue.serverTimestamp(), info: info }).catch(function () {});
     }
 
@@ -345,8 +396,18 @@
                 if (++E.dudas > 3) { E.dudas = 99; guardarCookie(null); try { localStorage.removeItem(K); } catch (e) {} pedirCodigo("La pantalla " + codigo + " se borró del centro de mando. Enlazala de nuevo con este código."); } else setTimeout(chequeo, 20000);
             }, function () { setTimeout(chequeo, 20000); }); }; setTimeout(chequeo, 20000); return; }
         if (E.dudas && !d.exists) return;
-        if (!d.exists) { if (primera) { guardarCookie(null); try { localStorage.removeItem(K); } catch (e) {} pedirCodigo("La pantalla " + codigo + " se borró del centro de mando. Enlazala de nuevo con este código."); } else { E.pantalla = null; escucharLista(null); reprogramar(); } primera = false; return; }
-        var antes = E.pantalla; E.pantalla = d.data();
+        if (!d.exists) { if (primera) { guardarCookie(null); try { localStorage.removeItem(K); } catch (e) {} pedirCodigo("La pantalla " + codigo + " se borró del centro de mando. Enlazala de nuevo con este código."); } else if (!E.borrada) {
+            /* Borrada con la tele prendida: antes quedaba en «Sin contenido» hasta que alguien la reiniciaba.
+               Se confirma con el servidor 3 veces (cada 20 s) y recién ahí se desenlaza y muestra el código para enlazarla de nuevo. */
+            E.borrada = 1; E.pantalla = null; escucharLista(null); reprogramar();
+            var confirmar = function () {
+                col("tv_pantalla").doc(codigo).get({ source: "server" }).then(function (r) {
+                    if (r.exists) { E.borrada = 0; return; }
+                    if (++E.borrada > 3) { guardarCookie(null); try { localStorage.removeItem(K); } catch (e) {} location.replace("pantalla.html?pais=" + pais); } else setTimeout(confirmar, 20000);
+                }, function () { setTimeout(confirmar, 20000); });
+            }; setTimeout(confirmar, 20000);
+        } primera = false; return; }
+        E.borrada = 0; var antes = E.pantalla; E.pantalla = d.data();
         /* «Recargar» desde el panel: la pantalla vuelve a abrir la página (toma la última versión). */
         if (!primera && antes && E.pantalla.recargar && E.pantalla.recargar !== antes.recargar) { location.reload(); return; }
         if (primera) { primera = false; latido(); setInterval(latido, 60000); }
