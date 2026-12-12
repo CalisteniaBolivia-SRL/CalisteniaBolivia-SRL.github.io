@@ -198,3 +198,8 @@ input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:foc
 .op-card, .op-kpi, .op-cli { background: var(--s-panel) !important; border-color: var(--s-linea) !important; }
 .op input, .op select, .op textarea { background: var(--s-negro) !important; border-color: var(--s-linea-2) !important; }
 .cb-secciones ~ .cb-page .cb-head .cb-h2 { display: none !important; }   /* el título ya está arriba */
+/* Botón único «Pantalla de muro» del portal */
+.cm-muro-go { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; padding: 18px 20px; margin-bottom: 10px; background: var(--s-panel); border: 1px solid var(--s-linea); border-left: 4px solid #E30613; text-decoration: none; color: inherit; font-size: clamp(1.1rem, 2.4vw, 1.4rem); }
+.cm-muro-go b { font-weight: 700; letter-spacing: .02em; }
+.cm-muro-go small { font-size: .85rem; font-weight: 400; color: var(--s-plata-2); }
+.cm-muro-go:hover { border-color: #E30613; }
