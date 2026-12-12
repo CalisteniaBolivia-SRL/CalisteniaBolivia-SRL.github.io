@@ -1,11 +1,15 @@
 {
-  "fecha": "2026-12-12T04:10:13.808Z",
+  "fecha": "2026-12-12T05:23:05.198Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "d75acbf",
+  "commit": "df9e650",
   "demo": true,
-  "mensaje": "Sucursales: volver a pedir la ubicación si no llegó al abrir la app",
+  "mensaje": "Puntos con saldo del servidor, canje en caja y Mi cuerpo con balanza",
   "cambios": [
+    {
+      "fecha": "2026-12-12T05:21:06Z",
+      "texto": "Puntos con saldo del servidor, canje en caja y Mi cuerpo con balanza"
+    },
     {
       "fecha": "2026-12-12T04:08:07Z",
       "texto": "Sucursales: volver a pedir la ubicación si no llegó al abrir la app"
@@ -61,11 +65,7 @@
     {
       "fecha": "2026-11-29T00:06:24Z",
       "texto": "Precios de Fidelidad y Black con primera cuota, como se pidió"
-    },
-    {
-      "fecha": "2026-11-28T23:57:41Z",
-      "texto": "CI Android: modo 'solo APK de prueba' al lanzarlo a mano (no publica en Play)"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · d75acbf"
+  "resumen": "2.0.72 · prueba-apk · df9e650"
 }
