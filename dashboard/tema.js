@@ -1,7 +1,7 @@
-/* Tema blanco / oscuro del centro de mando. Blanco por defecto; cada persona lo cambia con el botón de abajo a la derecha. */
+/* Tema oscuro / blanco del centro de mando. OSCURO (negro) por defecto, siempre; quien quiere blanco lo cambia con el botón de abajo a la derecha. */
 (function () {
-    var K = "cm_tema", R = document.documentElement;
-    function leer() { try { return localStorage.getItem(K) === "oscuro" ? "dark" : "light"; } catch (e) { return "light"; } }
+    var K = "cm_tema_v2", R = document.documentElement;
+    function leer() { try { return localStorage.getItem(K) === "blanco" ? "light" : "dark"; } catch (e) { return "dark"; } }
     function poner(t) {
         R.setAttribute("data-theme", t);
         var m = document.querySelector('meta[name="theme-color"]');
@@ -28,7 +28,7 @@
 (function () {
     try {
         var cs = document.currentScript; if (!cs || !cs.src) return;
-        var n = document.createElement("script"); n.src = cs.src.replace(/tema\.js.*$/, "compuerta-ubicacion.js?v=1"); n.defer = true;
+        var n = document.createElement("script"); n.src = cs.src.replace(/tema\.js.*$/, "compuerta-ubicacion.js?v=2"); n.defer = true;
         document.head.appendChild(n);
     } catch (e) {}
 })();

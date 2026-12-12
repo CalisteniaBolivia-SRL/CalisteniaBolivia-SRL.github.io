@@ -20,32 +20,39 @@
         }, { enableHighAccuracy: false, maximumAge: 60000, timeout: 15000 });
     }
     function el(t, css, txt) { var e = document.createElement(t); if (css) e.style.cssText = css; if (txt != null) e.textContent = txt; return e; }
+    /* Colores propios del cartel según el tema vigente (no depende de las variables del módulo: así nunca queda texto oscuro sobre fondo oscuro). */
+    function paleta() {
+        var claro = document.documentElement.getAttribute("data-theme") === "light";
+        return claro ? { fondo: "#F4F5F7", tarjeta: "#FFFFFF", texto: "#1A1D21", suave: "#5B6169", linea: "#D5D8DD" } : { fondo: "#09090A", tarjeta: "#17181B", texto: "#FFFFFF", suave: "#B5B9BF", linea: "#2B2E33" };
+    }
     function pintar() {
         if (estado.ok !== false) { if (capa) { capa.remove(); capa = null; document.documentElement.style.overflow = ""; } return; }
         if (!capa) {
-            capa = el("div", "position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--s-fondo,#F4F5F7);color:var(--s-texto,#1A1D21);font-family:inherit");
+            capa = el("div", "position:fixed;inset:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;padding:20px;font-family:inherit");
             capa.setAttribute("role", "alertdialog"); capa.setAttribute("aria-live", "assertive");
             document.documentElement.style.overflow = "hidden"; document.body.appendChild(capa);
         }
-        capa.textContent = "";
-        var c = el("section", "max-width:460px;width:100%;padding:26px;background:var(--s-panel,#fff);border:1px solid var(--s-linea,#D5D8DD);border-left:4px solid #E30613;box-shadow:0 2px 12px rgba(0,0,0,.08)");
+        capa.textContent = ""; var P = paleta(); capa.style.background = P.fondo; capa.style.color = P.texto;
+        var c = el("section", "max-width:460px;width:100%;padding:26px;background:" + P.tarjeta + ";color:" + P.texto + ";border:1px solid " + P.linea + ";border-left:4px solid #E30613;box-shadow:0 2px 12px rgba(0,0,0,.18)");
         c.appendChild(el("h2", "margin:0 0 10px;font-size:1.3rem", "Para entrar tenés que dar permiso de ubicación"));
         c.appendChild(el("p", "margin:0 0 10px", "Es obligatorio para usar el centro de mando. No guardamos tu ubicación acá: solo comprobamos que el permiso esté dado."));
         var m = estado.motivo;
-        c.appendChild(el("p", "margin:0 0 16px;opacity:.75;font-size:.92rem", m === "denegado" ? "Tu navegador tiene la ubicación bloqueada para esta página. Tocá el candado de la barra de arriba, elegí «Permitir» en Ubicación y volvé a tocar el botón."
+        c.appendChild(el("p", "margin:0 0 16px;color:" + P.suave + ";font-size:.92rem", m === "denegado" ? "Tu navegador tiene la ubicación bloqueada para esta página. Tocá el candado de la barra de arriba, elegí «Permitir» en Ubicación y volvé a tocar el botón."
             : m === "apagado" ? "El GPS está apagado. Prendelo y volvé a tocar el botón."
             : m === "sin-api" ? "Este navegador no permite leer la ubicación. Usá otro navegador o el celular."
             : "Tocá el botón y elegí «Permitir» cuando el navegador te pregunte."));
         var b = el("button", "font:inherit;font-weight:700;padding:12px 22px;border:0;background:#E30613;color:#fff;cursor:pointer", "Dar permiso");
-        b.type = "button"; b.onclick = function () { verificar(true); }; c.appendChild(b);
+        b.type = "button"; if (estado.probando) { b.textContent = "Probando…"; b.disabled = true; b.style.opacity = ".7"; }
+        b.onclick = function () { b.textContent = "Probando…"; b.disabled = true; verificar(true); }; c.appendChild(b);
         capa.appendChild(c);
     }
     function verificar(forzar) {
         if (!sesion() || estado.probando) return;
-        estado.probando = true;
+        estado.probando = true; if (forzar) pintar();
         leer(function (ok, motivo) { estado.probando = false; var cambio = estado.ok !== ok || estado.motivo !== motivo; estado.ok = ok; estado.motivo = motivo; if (cambio || forzar) pintar(); });
     }
     function arrancar() {
+        try { new MutationObserver(function () { if (estado.ok === false) pintar(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] }); } catch (x) {}
         verificar();
         document.addEventListener("visibilitychange", function () { if (!document.hidden) verificar(); });
         try { if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: "geolocation" }).then(function (p) { p.onchange = function () { verificar(); }; }, function () {}); } catch (x) {}
