@@ -345,8 +345,18 @@
                 if (++E.dudas > 3) { E.dudas = 99; guardarCookie(null); try { localStorage.removeItem(K); } catch (e) {} pedirCodigo("La pantalla " + codigo + " se borró del centro de mando. Enlazala de nuevo con este código."); } else setTimeout(chequeo, 20000);
             }, function () { setTimeout(chequeo, 20000); }); }; setTimeout(chequeo, 20000); return; }
         if (E.dudas && !d.exists) return;
-        if (!d.exists) { if (primera) { guardarCookie(null); try { localStorage.removeItem(K); } catch (e) {} pedirCodigo("La pantalla " + codigo + " se borró del centro de mando. Enlazala de nuevo con este código."); } else { E.pantalla = null; escucharLista(null); reprogramar(); } primera = false; return; }
-        var antes = E.pantalla; E.pantalla = d.data();
+        if (!d.exists) { if (primera) { guardarCookie(null); try { localStorage.removeItem(K); } catch (e) {} pedirCodigo("La pantalla " + codigo + " se borró del centro de mando. Enlazala de nuevo con este código."); } else if (!E.borrada) {
+            /* Borrada con la tele prendida: antes quedaba en «Sin contenido» hasta que alguien la reiniciaba.
+               Se confirma con el servidor 3 veces (cada 20 s) y recién ahí se desenlaza y muestra el código para enlazarla de nuevo. */
+            E.borrada = 1; E.pantalla = null; escucharLista(null); reprogramar();
+            var confirmar = function () {
+                col("tv_pantalla").doc(codigo).get({ source: "server" }).then(function (r) {
+                    if (r.exists) { E.borrada = 0; return; }
+                    if (++E.borrada > 3) { guardarCookie(null); try { localStorage.removeItem(K); } catch (e) {} location.replace("pantalla.html?pais=" + pais); } else setTimeout(confirmar, 20000);
+                }, function () { setTimeout(confirmar, 20000); });
+            }; setTimeout(confirmar, 20000);
+        } primera = false; return; }
+        E.borrada = 0; var antes = E.pantalla; E.pantalla = d.data();
         /* «Recargar» desde el panel: la pantalla vuelve a abrir la página (toma la última versión). */
         if (!primera && antes && E.pantalla.recargar && E.pantalla.recargar !== antes.recargar) { location.reload(); return; }
         if (primera) { primera = false; latido(); setInterval(latido, 60000); }
