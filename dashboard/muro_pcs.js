@@ -1,4 +1,4 @@
-/* Muro · botón único + pantallas sueltas (todos los del muro) y, para Dirección, las computadoras del muro: cada computadora (o tele) con su código y las pantallas del muro que muestra, como en Pantallas.
+/* Muro · botón único + pantallas sueltas (todos los del muro) y, para Dirección, el video wall: cada pantalla (o tele) con su código y las pantallas del muro que muestra, como en Pantallas.
    Solo Dirección. Bolivia, Paraguay y Hybrid: el mismo módulo (cada país guarda sus computadoras en su checklist com_config/modulos_<pais>,
    campo muro_pcs). La computadora abre muro.html?pais=…&pc=CÓDIGO y gira sola (muro-gira.js). */
 (function () {
@@ -21,12 +21,12 @@
     function nuevoCodigo() { var a = new Uint32Array(4), t = ""; crypto.getRandomValues(a); for (var i = 0; i < 4; i++) t += ABC.charAt(a[i] % ABC.length); return t; }
     function enlace(c) { return new URL("muro.html?" + (PAIS === "bolivia" ? "" : "pais=" + PAIS + "&") + "pc=" + c, location.href).href; }
     function ref() { return firebase.firestore().collection("com_config").doc("modulos_" + PAIS); }
-    function guardar() { msg("Guardando…"); return ref().set({ muro_pcs: pcs }, { merge: true }).then(function () { msg("Guardado. Las computadoras lo toman solas en unos segundos.", "ok"); }, function () { msg("No se pudo guardar.", "bad"); }); }
+    function guardar() { msg("Guardando…"); return ref().set({ muro_pcs: pcs }, { merge: true }).then(function () { msg("Guardado. Las pantallas lo toman solas en unos segundos.", "ok"); }, function () { msg("No se pudo guardar.", "bad"); }); }
 
     function pintar() {
         var v = $("mp-vista"); v.textContent = "";
         var cods = Object.keys(pcs);
-        if (!cods.length) v.appendChild(el("p", { class: "op-muted", text: "Todavía no hay computadoras. Agregá la primera." }));
+        if (!cods.length) v.appendChild(el("p", { class: "op-muted", text: "Todavía no hay pantallas de video wall. Agregá la primera." }));
         cods.forEach(function (c) {
             var m = pcs[c], card = el("section", { class: "op-card", style: "margin:12px 0;padding:14px;border:1px solid var(--kl-2B2E33)" });
             var nom = el("input", { type: "text", class: "op-select", value: m.nombre || "", placeholder: "Nombre (ej. Oficina, Sucursal Equipetrol)", style: "min-width:260px" });
@@ -44,16 +44,16 @@
                 lista.appendChild(el("label", { class: "rt-chk" }, [chk, " " + p[1]]));
             });
             var link = enlace(c);
-            var abrir = el("a", { href: link, target: "_blank", rel: "noopener", class: "op-btn", text: "Abrir en esta computadora" });
+            var abrir = el("a", { href: link, target: "_blank", rel: "noopener", class: "op-btn", text: "Abrir en esta pantalla" });
             var copiar = el("button", { type: "button", class: "op-btn", text: "Copiar el link" });
-            copiar.addEventListener("click", function () { (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(function () { msg("Link copiado. Abrilo en esa computadora.", "ok"); }, function () { window.prompt("Copiá este link:", link); }); });
+            copiar.addEventListener("click", function () { (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(function () { msg("Link copiado. Abrilo en esa pantalla.", "ok"); }, function () { window.prompt("Copiá este link:", link); }); });
             var borrar = el("button", { type: "button", class: "op-btn", text: "Quitar" });
-            borrar.addEventListener("click", function () { if (!confirm("¿Quitar esta computadora?")) return; delete pcs[c]; pintar(); guardar(); });
+            borrar.addEventListener("click", function () { if (!confirm("¿Quitar esta pantalla del video wall?")) return; delete pcs[c]; pintar(); guardar(); });
             card.appendChild(cab); card.appendChild(lista);
             card.appendChild(el("div", { style: "display:flex;flex-wrap:wrap;gap:8px" }, [abrir, copiar, borrar]));
             v.appendChild(card);
         });
-        var nuevo = el("button", { type: "button", class: "op-btn", text: "+ Agregar computadora" });
+        var nuevo = el("button", { type: "button", class: "op-btn", text: "+ Agregar pantalla de video wall" });
         nuevo.addEventListener("click", function () { var c; do { c = nuevoCodigo(); } while (pcs[c]); pcs[c] = { nombre: "", seg: 20, pantallas: PANTALLAS.map(function (x) { return x[0]; }) }; pintar(); guardar(); });
         v.appendChild(nuevo);
     }
