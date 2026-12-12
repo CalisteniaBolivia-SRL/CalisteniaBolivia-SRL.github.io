@@ -32,6 +32,24 @@
     /* A dónde volver después de ingresar: con TODO lo de la dirección (?pc= del video wall, ?pais=, ?kiosco=). Antes se perdía
        el código de la pantalla y el video wall quedaba quieto en la primera pantalla. */
     var volver = location.pathname.split("/").pop() + location.search + location.hash;
+    /* Tele del video wall (llegó desde pantalla.html, sin ingreso): nunca se la manda al sitio. Si su sesión venció,
+       vuelve a su pantalla, que la renueva sola. */
+    var qTv = new URLSearchParams(location.search), esTv = !!qTv.get("tv") && !!qTv.get("pc");
+    if (esTv && (!s || !(s.vence > Date.now()) || !s.tv)) { location.replace("pantalla.html?" + (qTv.get("pais") ? "pais=" + qTv.get("pais") + "&" : "") + "c=" + encodeURIComponent(qTv.get("pc"))); return; }
+    if (esTv) {
+        /* Los datos de Calistenia los pide la función muroTv (solo lectura, con el secreto de este aparato): acá no hay usuario. */
+        window.CM_USUARIO = s;
+        var secreto = ""; try { secreto = localStorage.getItem("cm_tv_s") || ""; } catch (e) {}
+        var MURO_TV = "https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/muroTv";
+        window.CM.conSesion = function () { return true; };
+        window.CM.iniciarSesion = function () {}; window.CM.cerrarSesion = function () {}; window.CM.borrarMemoria = function () {};
+        window.CM.token = function () { return Promise.reject(new Error("sin_token")); };
+        window.CM.llamar = function (tool, args) {
+            return fetch(MURO_TV, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accion: "llamar", pais: s.tv.pais, codigo: s.tv.codigo, secreto: secreto, tool: tool, args: args || {} }) })
+                .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error === "herramienta_no_permitida" ? "Dato no disponible en la tele" : (d.detalle || d.error || ("servidor " + r.status))); return d.dato; }); });
+        };
+        return;
+    }
     if (!s || !(s.vence > Date.now()) || !Array.isArray(s.tableros)) {
         if (/[?&](pc|gira)=/.test(location.search)) { try { localStorage.setItem("cm_volver", JSON.stringify({ u: volver, t: Date.now() })); } catch (e) {} }
         location.replace("./"); return;
@@ -1590,7 +1608,7 @@ dash.draw('semaforo', (tb) => {
 })();
 </script>
 <script src="kiosco/configurar.js?v=3"></script>
-<script src="muro-gira.js?v=3"></script>
+<script src="muro-gira.js?v=4"></script>
 <script>
 /* Alumnos con membresía (el mismo dato que «Ingresos en vivo»): bajo el número, la sucursal que más alumnos tiene. */
 (function () {

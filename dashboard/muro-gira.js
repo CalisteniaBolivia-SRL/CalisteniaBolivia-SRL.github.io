@@ -27,7 +27,7 @@
     function tele() {
         var pref = pais === "paraguay" ? "py_" : pais === "hybrid" ? "hy_" : "", doc = firebase.firestore().collection(pref + "tv_pantalla").doc(pc);
         var volver = function () { location.replace("pantalla.html?" + (pais === "bolivia" ? "" : "pais=" + pais + "&") + "c=" + pc); };
-        var latido = function () { doc.update({ visto: firebase.firestore.FieldValue.serverTimestamp(), info: (screen.width || 0) + "x" + (screen.height || 0) }).catch(function () {}); };
+        var latido = function () { doc.update({ visto: firebase.firestore.FieldValue.serverTimestamp() }).catch(function () {}); };   /* «info» no se toca: guarda la huella del aparato */
         var recarga = null, primera = true, dudas = 0;
         doc.onSnapshot({ includeMetadataChanges: true }, function (d) {
             if (d.metadata.fromCache) return;                       /* sin internet no se decide nada */
@@ -38,6 +38,16 @@
             recarga = r;
             if (primera) { primera = false; latido(); setInterval(latido, 60000); }
         }, function () {});
+        /* La sesión solo-muro de la tele dura 12 horas: cada 3 se pide otra, así no se corta nunca mientras esté prendida. */
+        var renovar = function () {
+            var s = ""; try { s = localStorage.getItem("cm_tv_s") || ""; } catch (e) {}
+            if (!s || !firebase.auth) return;
+            fetch("https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/muroTv", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accion: "entrar", pais: pais, codigo: pc, secreto: s }) })
+                .then(function (r) { return r.json().then(function (d) { if (r.status === 403) { volver(); return; } if (!r.ok || !d.token) return;
+                    return firebase.auth().signInWithCustomToken(d.token).then(function () { try { var v = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); if (v && v.tv) { v.vence = d.vence; localStorage.setItem("cb_centro_mando", JSON.stringify(v)); } } catch (e) {} }); }); })
+                .catch(function () {});
+        };
+        setInterval(renovar, 3 * 3600000);
     }
     function leer() {
         if (!window.CMFB || !window.firebase) return;
