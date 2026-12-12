@@ -1,11 +1,15 @@
 {
-  "fecha": "2026-12-12T05:23:05.198Z",
+  "fecha": "2026-12-12T05:41:07.280Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "df9e650",
+  "commit": "3b98fac",
   "demo": true,
-  "mensaje": "Puntos con saldo del servidor, canje en caja y Mi cuerpo con balanza",
+  "mensaje": "Pesarme: el QR de la balanza abre la app ya conectada; código corto para escribir a mano",
   "cambios": [
+    {
+      "fecha": "2026-12-12T05:39:00Z",
+      "texto": "Pesarme: el QR de la balanza abre la app ya conectada; código corto para escribir a mano"
+    },
     {
       "fecha": "2026-12-12T05:21:06Z",
       "texto": "Puntos con saldo del servidor, canje en caja y Mi cuerpo con balanza"
@@ -61,11 +65,7 @@
     {
       "fecha": "2026-12-06T03:55:34Z",
       "texto": "Entrenamiento personalizado: Mi entrenador (alumno) y Panel de entrenador"
-    },
-    {
-      "fecha": "2026-11-29T00:06:24Z",
-      "texto": "Precios de Fidelidad y Black con primera cuota, como se pidió"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · df9e650"
+  "resumen": "2.0.72 · prueba-apk · 3b98fac"
 }
