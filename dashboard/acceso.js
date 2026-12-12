@@ -195,7 +195,12 @@
     /* Roles del ERP: lo que Dirección eligió para los roles del usuario (roles.html) se suma a sus permisos de
        /centro_mando, y si alguno de sus roles está configurado, el portal muestra solo esos módulos. */
     function unir(a, b) { var o = (a || []).slice(); (b || []).forEach(function (t) { if (o.indexOf(t) < 0) o.push(t); }); return o; }
-    function porRol() { return window.CMFB && CMFB.porRol ? CMFB.porRol() : null; }
+    /* Los roles de esta persona. Al abrir el portal la sesión de datos todavía no arrancó: se leen igual del equipo (si son de ella), para no mostrar de más. */
+    function porRol() {
+        var r = window.CMFB && CMFB.porRol ? CMFB.porRol() : null;
+        if (!r) { try { var g = JSON.parse(localStorage.getItem("cm_por_rol") || "null"); if (g && sesionActual && sesionActual.key_usuario && String(g.uid) === String(sesionActual.key_usuario)) r = g; } catch (e) {} }
+        return r;
+    }
     /* Sesión del portal = permisos del ERP (erp_*) + los de sus roles. Guarda los del ERP aparte para recalcular. */
     function conRol(ses) {
         if (!ses) return ses;
@@ -207,7 +212,12 @@
         ses.tableros_py = deBase(ses.erp_tableros_py, ses.base_py, r && r.tableros_py, cfgPy);
         return ses;
     }
-    function modulosDe(pais) { var r = porRol(); var m = r && r.modulos && Array.isArray(r.modulos[pais]) ? r.modulos[pais] : null; var s = sesionActual || {}; var base = pais === "paraguay" ? s.base_py : s.base_bo; return m || (base && !(pais === "paraguay" ? s.erp_tableros_py : s.erp_tableros || []).length ? [] : null); }
+    function modulosDe(pais) { var r = porRol(); var m = r && r.modulos && Array.isArray(r.modulos[pais]) ? r.modulos[pais] : null; var s = sesionActual || {}; var base = pais === "paraguay" ? s.base_py : s.base_bo; if (m) return m;
+        if (base && !(pais === "paraguay" ? s.erp_tableros_py : s.erp_tableros || []).length) return [];
+        /* Si todavía no se sabe qué roles tiene (sin datos de roles de esta persona), no se muestra todo: solo lo básico, y se completa cuando llegan. Dirección no se afecta. */
+        var dir = (s.erp_tableros || s.tableros || []).indexOf("direccion") >= 0 || (s.tableros || []).indexOf("direccion") >= 0;
+        if (!r && !dir && pais !== "hybrid" && window.CMFB && CMFB.estado && CMFB.estado.configurado) return [];
+        return null; }
     /* Muro y tableros de cada país salen del registro único de módulos (modulos.js) + el checklist de Dirección. */
     function pintarModulos(pais, cfg) {
         if (!window.CM_MODULOS) return { pantallas: 0, tableros: 0 };
@@ -523,9 +533,11 @@
                 else entrar(ses && tableros !== null ? ses : { nombre: nombre, usuario: usuario, key_usuario: dl2.key || dl2.key_usuario || null, tableros: tableros || [], tableros_py: tablerosPy });
                 /* En el mismo ingreso se conectan los datos de Calistenia, una sola vez: después quedan recordados. */
                 /* Pedido del director: los entrenadores (y quien solo ve módulos que no leen Calistenia) entran SOLO con el ERP, sin segundo ingreso. */
-                var SIN_CALISTENIA = ["mi_entrenamiento", "mi_carrera", "mantenimiento"];
-                var necesitaDatos = (tableros || []).concat(tablerosPy || []).some(function (t) { return SIN_CALISTENIA.indexOf(t) < 0; });
-                if (tableros && tableros.length && necesitaDatos && window.CM && !window.CM.conSesion()) {
+                /* Antes se miraban los nombres de permisos (que nunca coinciden con estos módulos): un entrenador con un solo permiso pedía el segundo ingreso. Ahora se miran los módulos que de verdad ve. */
+                var SIN_CALISTENIA = ["mi_entrenamiento", "mi_carrera", "mantenimiento", "equipo", "ubicacion"];
+                var necesitaDatos = false;
+                try { var F = window.CM_MODULOS.filtrar({ pais: "bolivia", permisos: permisosDe("bolivia"), modulos: modulosDe("bolivia") }); necesitaDatos = F.pant.concat(F.tabs).some(function (m) { return SIN_CALISTENIA.indexOf(m.id) < 0; }); } catch (e5) { necesitaDatos = true; }
+                if (necesitaDatos && window.CM && !window.CM.conSesion()) {
                     boton.textContent = "Conectando los datos de Calistenia…";
                     window.CM.iniciarSesion("./");
                 }
