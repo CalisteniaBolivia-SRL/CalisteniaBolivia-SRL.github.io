@@ -71,15 +71,21 @@
     }
     function cargar() {
         msg("Cargando…"); var d0 = desde(filtro.dias), db = firebase.firestore();
-        Promise.all([
-            db.collection("app_ubic_ev").where("dia", ">=", d0).limit(20000).get(),
-            db.collection("app_ubic").where("dia", ">=", d0).limit(5000).get()
-        ]).then(function (r) {
-            msg("");
+        /* La base no deja pedir más de 10.000 registros de una vez (antes se pedían 20.000 y la consulta entera fallaba):
+           se lee de a 10.000, hasta 3 tandas, siguiendo desde el último. */
+        var tandas = function (col, max) {
+            var todos = [], una = function (desdeDoc, n) {
+                var q = db.collection(col).where("dia", ">=", d0).orderBy("dia").limit(10000); if (desdeDoc) q = q.startAfter(desdeDoc);
+                return q.get().then(function (r) { todos = todos.concat(r.docs); return r.docs.length === 10000 && n < max ? una(r.docs[r.docs.length - 1], n + 1) : { docs: todos }; });
+            };
+            return una(null, 1);
+        };
+        Promise.all([tandas("app_ubic_ev", 3), tandas("app_ubic", 1)]).then(function (r) {
+            msg(r[0].docs.length || r[1].docs.length ? "" : "Todavía no llegó ningún dato de ubicación en este período. Llegan con la app nueva abierta, con el permiso de ubicación aceptado.");
             datos.ev = r[0].docs.map(function (d) { var x = d.data(); x.t = x.ts && x.ts.toMillis ? x.ts.toMillis() : 0; return x; }).filter(function (d) { return d.pais === PAIS; });
             datos.viejos = r[1].docs.map(function (d) { return d.data(); }).filter(function (d) { return d.pais === PAIS; });
             pintar();
-        }, function (e) { msg(e && e.code === "permission-denied" ? "Tu usuario no tiene permiso para esto." : "No se pudo cargar.", "bad"); });
+        }, function (e) { msg(e && e.code === "permission-denied" ? "Tu usuario no tiene permiso para esto (o falta publicar la regla de estos datos)." : "No se pudo cargar" + (e && e.code ? " (" + e.code + ")" : "") + ".", "bad"); });
     }
     CMFB.listo.then(function () {
         if (!CMFB.sesionVigente()) { msg("Salí del centro de mando y volvé a entrar con tu usuario del ERP.", "bad"); return; }
