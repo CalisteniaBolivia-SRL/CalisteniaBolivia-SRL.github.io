@@ -22,8 +22,26 @@
         if (lista.length) { pasar(); t = setInterval(pasar, s * 1000); }
     }
     if (gira) { arrancar(gira.split(","), q.get("seg")); return; }
+    /* ?tv=1: es una tele con la app (llegó desde pantalla.html). Avisa cada minuto que está encendida, se recarga si se lo piden
+       desde el módulo y, si la quitan del video wall o la borran, vuelve a pantalla.html (que la desenlaza o le pasa su lista). */
+    function tele() {
+        var pref = pais === "paraguay" ? "py_" : pais === "hybrid" ? "hy_" : "", doc = firebase.firestore().collection(pref + "tv_pantalla").doc(pc);
+        var volver = function () { location.replace("pantalla.html?" + (pais === "bolivia" ? "" : "pais=" + pais + "&") + "c=" + pc); };
+        var latido = function () { doc.update({ visto: firebase.firestore.FieldValue.serverTimestamp(), info: (screen.width || 0) + "x" + (screen.height || 0) }).catch(function () {}); };
+        var recarga = null, primera = true, dudas = 0;
+        doc.onSnapshot({ includeMetadataChanges: true }, function (d) {
+            if (d.metadata.fromCache) return;                       /* sin internet no se decide nada */
+            if (!d.exists || !d.data().videowall) { if (++dudas >= 2 || (d.exists && !d.data().videowall)) volver(); else setTimeout(function () { doc.get({ source: "server" }).then(function (r) { if (!r.exists || !r.data().videowall) volver(); else dudas = 0; }, function () {}); }, 20000); return; }
+            dudas = 0;
+            var r = d.data().recargar || null;
+            if (!primera && r && r !== recarga) { location.reload(); return; }
+            recarga = r;
+            if (primera) { primera = false; latido(); setInterval(latido, 60000); }
+        }, function () {});
+    }
     function leer() {
         if (!window.CMFB || !window.firebase) return;
+        if (q.get("tv")) { try { tele(); } catch (e) {} }
         window.CMFB.listo.then(function () {
             firebase.firestore().collection("com_config").doc("modulos_" + pais).onSnapshot(function (d) {
                 var m = ((d.exists && d.data().muro_pcs) || {})[pc];

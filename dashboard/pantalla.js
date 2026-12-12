@@ -147,26 +147,14 @@
         f.setAttribute("sandbox", "allow-scripts allow-same-origin"); f.setAttribute("referrerpolicy", "no-referrer");
         poner(f); luego(Math.max(seg, 15));
     }
-    /* Muro video wall en una tele con la app: el muro de esta pantalla (muro.html?pc=CÓDIGO) a pantalla completa, sin barras.
-       Igual que en una computadora, la tele tiene que haber entrado UNA vez al centro de mando; si no, lo pide y reintenta sola. */
+    /* Muro video wall en una tele con la app: la tele ABRE su muro (muro.html?pc=CÓDIGO) como página entera, no en un marco:
+       así, si hace falta ingresar (una vez), el ingreso funciona y vuelve solo al muro. Desde ahí muro-gira.js sigue avisando
+       que la tele está encendida, la recarga a pedido y la devuelve a esta página si la quitan del video wall. */
     function videowallTv() {
         clearTimeout(E.reloj);
-        var s = null; try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
-        if (!s || !(s.vence > Date.now())) {
-            var c = el("div", "tv-texto"); c.appendChild(el("small", "", "Muro video wall · " + codigo));
-            c.appendChild(el("h1", "", "Falta entrar una vez"));
-            c.appendChild(el("p", "", "Esta pantalla necesita entrar al centro de mando UNA vez con un usuario que tenga permiso de muro. Después queda sola."));
-            var a = el("a", "", "Entrar ahora"); a.href = "./"; a.target = "_top"; a.style.cssText = "display:inline-block;margin-top:18px;padding:14px 26px;border:2px solid #fff;color:#fff;font-size:1.4rem;text-decoration:none";
-            c.appendChild(a); poner(c);
-            E.reloj = setTimeout(function () { E.firma = null; reprogramar(); }, 30000); return;
-        }
-        var f = document.createElement("iframe");
-        f.src = "muro.html?" + (pais === "bolivia" ? "" : "pais=" + pais + "&") + "kiosco=1&pc=" + encodeURIComponent(codigo);
-        f.setAttribute("sandbox", "allow-scripts allow-same-origin"); f.setAttribute("referrerpolicy", "no-referrer");
-        poner(f);
-        /* La sesión vence cada tanto: se vuelve a mirar cada 10 minutos para pedir el ingreso si hace falta. */
-        var vigilar = function () { var v = null; try { v = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {} if (!v || !(v.vence > Date.now())) { E.firma = null; reprogramar(); } else E.reloj = setTimeout(vigilar, 600000); };
-        E.reloj = setTimeout(vigilar, 600000);
+        if (q.get("vista")) { poner(espera((E.pantalla && E.pantalla.nombre) || "Muro video wall", "Esta pantalla muestra el muro video wall · " + codigo)); return; }
+        poner(espera("Calistenia Company", "Abriendo el muro video wall · " + codigo));
+        E.reloj = setTimeout(function () { location.replace("muro.html?" + (pais === "bolivia" ? "" : "pais=" + pais + "&") + "kiosco=1&tv=1&pc=" + encodeURIComponent(codigo)); }, 1200);
     }
     /* Pantalla propia de cumpleaños: la lámina del día; sin cumpleañeros se la salta (o, si es lo único que pasa, avisa). */
     function cumplesTv(seg, poner, avanzar, luego) {
