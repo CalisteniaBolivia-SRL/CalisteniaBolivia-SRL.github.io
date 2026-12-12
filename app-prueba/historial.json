@@ -1,5 +1,12 @@
 [
   {
+    "fecha": "2026-12-12T04:10:13.808Z",
+    "version": "2.0.72",
+    "rama": "prueba-apk",
+    "commit": "d75acbf",
+    "mensaje": "Sucursales: volver a pedir la ubicación si no llegó al abrir la app"
+  },
+  {
     "fecha": "2026-12-12T04:06:26.252Z",
     "version": "2.0.72",
     "rama": "prueba-apk",

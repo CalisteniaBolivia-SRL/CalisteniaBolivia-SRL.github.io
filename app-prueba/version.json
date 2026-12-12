@@ -1,11 +1,15 @@
 {
-  "fecha": "2026-12-12T04:06:26.252Z",
+  "fecha": "2026-12-12T04:10:13.808Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "790d046",
+  "commit": "d75acbf",
   "demo": true,
-  "mensaje": "Simulador de la vista previa fuera del APK",
+  "mensaje": "Sucursales: volver a pedir la ubicación si no llegó al abrir la app",
   "cambios": [
+    {
+      "fecha": "2026-12-12T04:08:07Z",
+      "texto": "Sucursales: volver a pedir la ubicación si no llegó al abrir la app"
+    },
     {
       "fecha": "2026-12-12T04:04:13Z",
       "texto": "Simulador de la vista previa fuera del APK"
@@ -61,11 +65,7 @@
     {
       "fecha": "2026-11-28T23:57:41Z",
       "texto": "CI Android: modo 'solo APK de prueba' al lanzarlo a mano (no publica en Play)"
-    },
-    {
-      "fecha": "2026-11-28T00:24:24-04:00",
-      "texto": "Tienda: primera cuota promocional y aceptación del débito automático"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · 790d046"
+  "resumen": "2.0.72 · prueba-apk · d75acbf"
 }
