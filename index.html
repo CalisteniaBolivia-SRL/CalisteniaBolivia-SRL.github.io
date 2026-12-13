@@ -22,29 +22,16 @@
             70%, 100% { transform: scale(1); opacity: .85; }
         }
         @media (prefers-reduced-motion: reduce) { .iso { animation: none; } }
-        .acceso { position: fixed; left: 0; right: 0; bottom: 20px; display: flex; flex-direction: column; align-items: center; gap: .7rem; font-size: .78rem; }
-        .acceso__abrir { font: inherit; letter-spacing: .14em; text-transform: uppercase; color: var(--gris); opacity: .45; background: none; border: 0; padding: .4rem .8rem; cursor: pointer; transition: opacity .2s; }
-        .acceso__abrir:hover, .acceso__abrir:focus-visible, .acceso__abrir[aria-expanded="true"] { opacity: 1; outline: none; }
-        .acceso__op { display: none; gap: 1.6rem; }
-        .acceso__op.on { display: flex; }
-        .acceso__op a { color: var(--blanco); text-decoration: none; letter-spacing: .1em; text-transform: uppercase; padding-bottom: 3px; border-bottom: 1px solid var(--linea); }
-        .acceso__op a:hover, .acceso__op a:focus-visible { border-color: var(--rojo); outline: none; }
+        .acceso { position: fixed; left: 0; right: 0; bottom: 22px; display: flex; justify-content: center; }
+        .acceso a { display: inline-flex; align-items: center; gap: .55rem; font-size: .78rem; letter-spacing: .16em; text-transform: uppercase; color: var(--gris); text-decoration: none; opacity: .45; padding: .5rem .9rem; transition: opacity .2s; }
+        .acceso a:hover, .acceso a:focus-visible { opacity: 1; color: var(--blanco); outline: none; }
+        .acceso svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; }
     </style>
 </head>
 <body>
     <img class="iso" src="images/capital-corp-simbolo.png" width="246" height="256" alt="CapitalCorp Holdings">
     <div class="acceso">
-        <button class="acceso__abrir" id="abrir" type="button" aria-expanded="false" aria-controls="op">Acceso del personal</button>
-        <nav class="acceso__op" id="op" aria-label="Acceso del personal">
-            <a href="https://serp.servisofts.com/">Sistema</a>
-            <a href="dashboard/">Centro de comando</a>
-        </nav>
+        <a href="dashboard/" aria-label="Sistema"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5"/><rect x="13.5" y="4" width="6.5" height="6.5"/><rect x="4" y="13.5" width="6.5" height="6.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5"/></svg>Sistema</a>
     </div>
-    <script>
-        (function () {
-            var b = document.getElementById("abrir"), o = document.getElementById("op");
-            b.addEventListener("click", function () { var on = o.classList.toggle("on"); b.setAttribute("aria-expanded", on ? "true" : "false"); });
-        })();
-    </script>
 </body>
 </html>
