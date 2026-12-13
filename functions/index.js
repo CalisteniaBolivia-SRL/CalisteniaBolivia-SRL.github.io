@@ -307,6 +307,8 @@ exports.autoRecordatorio = auto.autoRecordatorio;
 exports.muroTv = require("./muro-tv").muroTv;
 /* Alertas de posibles robos: revisa las asistencias de cada día y guarda las sospechosas (solo Dirección). */
 exports.robosDiario = require("./robos").robosDiario;
+/* Aviso al teléfono cuando se publica una versión nueva en la Vista previa de la app. */
+exports.appPreviaAviso = require("./app-previa-aviso").appPreviaAviso;
 
 /* Tipos de cambio de cada día (banco central de Bolivia y de Paraguay) para la Vista del grupo. */
 exports.cambioDia = require("./cambio").cambioDia;

@@ -22,3 +22,5 @@
   .ap-telefono { position: static; }
   .ap-marco { width: 100%; max-width: 390px; height: 720px; }
 }
+
+.ap-cambios .ap-nuevo { display: inline-block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #FFFFFF; background: #E30613; padding: 1px 6px; margin-right: 8px; }

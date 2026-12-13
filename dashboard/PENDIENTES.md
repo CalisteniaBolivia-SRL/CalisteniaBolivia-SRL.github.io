@@ -2,6 +2,10 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Aviso «La app se actualizó» (13/12/2026)
+- Pedido del director: enterarse cada vez que se cambia la app. Franja en el portal para Dirección (`app-prueba-aviso.js`, compara `app-prueba/version.json` con lo último visto en ese navegador), marca «Nuevo» en la vista previa y aviso al teléfono (`appPreviaAviso`, cada 10 min, a quien activó los avisos en Automatizaciones). Regla anotada en CLAUDE.md.
+- La app de Paraguay todavía no existe en el repositorio: el aviso es el mismo para los dos países.
+
 ## Muro video wall: UN solo módulo (13/12/2026)
 - Pedido del director: no quiere «Muro» y «Muro video wall» por separado. Queda un solo módulo, «Muro video wall» (id `muro_pcs`, página `muro_pcs.html`): arriba el botón y las pantallas del muro para todos los del muro; abajo, solo Dirección, las pantallas del video wall (lo arma `videowall.js` en la misma página). `videowall.html` quedó como puerta vieja que redirige. No volver a separarlos.
 
