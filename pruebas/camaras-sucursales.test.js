@@ -35,3 +35,28 @@ test("líneas para el archivo del puente", () => {
   const y = L.lineasYaml(berea, "u", "c").split("\n");
   assert.equal(y.length, 3); assert.equal(y[0], '  "Berea - Recepción": rtsp://u:c@berea.dyndns.org:554/cam/realmonitor?channel=1&subtype=1');
 });
+
+/* ---------- P2P: número de serie en vez de abrir el módem ---------- */
+const p2p = { nombre: "Cristo", modo: "p2p", serie: "7k0123abcdef45", puerto_local: 15541, camaras: [{ n: 1, nombre: "" }, { n: 2, nombre: "" }] };
+test("P2P: el video se pide al túnel de la oficina (127.0.0.1:puerto), no a una dirección pública", () => {
+  assert.equal(L.rtsp(p2p, p2p.camaras[1], "u", "c"), "rtsp://u:c@127.0.0.1:15541/cam/realmonitor?channel=2&subtype=1");
+  assert.equal(L.destino(p2p), "P2P · serie 7k0123abcdef45");
+  assert.equal(L.destino(berea), "berea.dyndns.org:554");
+});
+test("P2P: validación del número de serie y del puerto del túnel", () => {
+  assert.equal(L.validar(p2p), "");
+  assert.match(L.validar(Object.assign({}, p2p, { serie: "123" })), /número de serie/);
+  assert.match(L.validar(Object.assign({}, p2p, { puerto_local: 80 })), /puerto del túnel/);
+  assert.equal(L.validar(Object.assign({}, p2p, { direccion: "" })), "", "en P2P no hace falta dirección");
+  assert.equal(L.serie(" 7k01-23 abcdef45 "), "7K0123ABCDEF45");
+});
+test("P2P: pasos propios y puertos de túnel sin repetir", () => {
+  assert.deepEqual(L.pasos(p2p).map((x) => x[0]), ["usuario", "p2p", "prueba"]);
+  assert.deepEqual(L.pasos(berea).map((x) => x[0]), ["usuario", "ddns", "puerto", "filtro"]);
+  assert.equal(L.siguientePuertoLocal({}), 15540);
+  assert.equal(L.siguientePuertoLocal({ a: p2p, b: berea, c: { modo: "p2p", puerto_local: 15540 } }), 15542);
+});
+test("P2P: archivo de túneles de la oficina (puerto serie) solo con las sucursales en P2P", () => {
+  const f = L.lineasTuneles({ a: p2p, b: berea, c: { nombre: "Mala", modo: "p2p", serie: "x", puerto_local: 15542 } });
+  assert.equal(f, "15541 7K0123ABCDEF45   # Cristo");
+});
