@@ -527,3 +527,8 @@ Falta:
 - Armado: cada sucursal puede ir «Directo» (como antes) o «P2P» (número de serie Dahua). En P2P la computadora de la oficina abre un túnel por sucursal (`dh-p2p`, prueba de concepto de código abierto) y el puente (go2rtc) lee `127.0.0.1:<puerto>` (`camaras-sucursales*.js`, `kiosco/camaras/iniciar-tuneles-p2p.bat`, `probar-p2p.ps1`). Bolivia y Paraguay, igual.
 - SIN COMPROBAR: no hay un grabador real a mano. Falta correr `probar-p2p.ps1 -Serie <numero>` con UN grabador (hace falta el número de serie, P2P activo y `dh-p2p.exe` en `C:\camaras`). Solo con «RTSP responde» se sigue con las demás sucursales.
 - Riesgos: el túnel pasa por la nube de Dahua; si cambian el servicio puede dejar de andar; la imagen puede ir más lenta que en directo.
+
+## Avisos de vencimiento al cliente (app)
+- Hecho en el servidor de la app (repo `server`, rama `listo-para-instalar`, `docs/aviso-vencimiento.md`): aviso al teléfono a 7, 3 y 1 día del vencimiento y al día siguiente de vencer.
+- Falta: que Servisofts lo instale (ejecutar `db/aviso-vencimiento.sql` y desplegar el `server.jar`). Hasta entonces no sale ningún aviso.
+- Paraguay: confirmar con Servisofts si la app de Paraguay usa otro servidor; si es así, instalar lo mismo ahí.
