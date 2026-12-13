@@ -1,11 +1,15 @@
 {
-  "fecha": "2026-12-12T05:41:07.280Z",
+  "fecha": "2026-12-13T17:52:18.960Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "3b98fac",
+  "commit": "716796f",
   "demo": true,
-  "mensaje": "Pesarme: el QR de la balanza abre la app ya conectada; código corto para escribir a mano",
+  "mensaje": "Estudio de mercado en el rediseño: ubicación aproximada con permiso, por red y GPS",
   "cambios": [
+    {
+      "fecha": "2026-12-13T17:50:04Z",
+      "texto": "Estudio de mercado en el rediseño: ubicación aproximada con permiso, por red y GPS"
+    },
     {
       "fecha": "2026-12-12T05:39:00Z",
       "texto": "Pesarme: el QR de la balanza abre la app ya conectada; código corto para escribir a mano"
@@ -61,11 +65,7 @@
     {
       "fecha": "2026-12-06T04:31:01Z",
       "texto": "Vista previa web de la app para el centro de mando"
-    },
-    {
-      "fecha": "2026-12-06T03:55:34Z",
-      "texto": "Entrenamiento personalizado: Mi entrenador (alumno) y Panel de entrenador"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · 3b98fac"
+  "resumen": "2.0.72 · prueba-apk · 716796f"
 }
