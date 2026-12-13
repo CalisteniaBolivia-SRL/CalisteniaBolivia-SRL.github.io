@@ -152,6 +152,12 @@
 
     window.CAM_muro = {
         montar: function (cont) {
+            /* El puente y el espejo de la oficina son de Bolivia: en otro país no se muestran (no mezclar países). */
+            if (window.CM_PAIS && window.CM_PAIS !== "bolivia") {
+                cont.textContent = "";
+                cont.appendChild(el("div", { class: "cam-vacio" }, [el("b", { text: "Todavía no hay cámaras de Paraguay conectadas." }), " La pantalla ya está lista: falta conectar los grabadores de Paraguay. Las cámaras de Bolivia no se muestran acá."]));
+                return;
+            }
             var primera = C.cont !== cont; C.cont = cont;
             if (primera || !C.cfg) cargar(); else pintar();
             programar();
