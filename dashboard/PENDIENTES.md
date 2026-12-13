@@ -2,6 +2,9 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Muro video wall: UN solo módulo (13/12/2026)
+- Pedido del director: no quiere «Muro» y «Muro video wall» por separado. Queda un solo módulo, «Muro video wall» (id `muro_pcs`, página `muro_pcs.html`): arriba el botón y las pantallas del muro para todos los del muro; abajo, solo Dirección, las pantallas del video wall (lo arma `videowall.js` en la misma página). `videowall.html` quedó como puerta vieja que redirige. No volver a separarlos.
+
 ## App de clientes: Google Play ya NO acepta el código viejo (12/12/2026)
 - La compilación de `main` (app-red-social) sube bien el archivo, pero al publicarlo Play responde **«Target SDK of artifact is too low»**: `main` apunta a Android 13 (targetSdk 33, React Native 0.64, Gradle 6.7) y Play exige uno más nuevo. Las 2.1.0, 2.1.1 y 2.1.2 quedaron como borrador y por eso no se notaba; ninguna se puede publicar.
 - Desde el 12/12 la publicación usa `status: completed` (pista interna): si Play la rechaza, la compilación queda en rojo en el paso «Publish to Play Store» en vez de dejar un borrador que no sirve.
