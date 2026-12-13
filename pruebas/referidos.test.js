@@ -30,9 +30,9 @@ test("cliente registrado sin compras cuenta como nuevo", () => {
   assert.equal(v.ok, true);
 });
 
-test("cliente actual (con compras previas) también vale", () => {
+test("cliente actual (con compras previas) NO vale: es solo para clientes nuevos", () => {
   const v = R.validarInscripcion(ins(), juan, { key_usuario: "c1", compras: 3, primera_compra: "2025-01-05" }, null);
-  assert.equal(v.ok, true); assert.equal(v.alertas.length, 0);
+  assert.equal(v.ok, false); assert.equal(v.alertas[0].tipo, "existente");
 });
 
 test("código propio (mismo carnet o celular) → rechazado y alerta «propio»", () => {
@@ -56,11 +56,11 @@ test("un cliente queda con el primer código que usó", () => {
   assert.equal(v.ok, false); assert.equal(v.alertas[0].tipo, "duplicado");
 });
 
-test("venta del referido: primera compra desde que se anotó, también para clientes actuales", () => {
+test("venta del referido: primera compra desde que se anotó; los clientes que ya compraban no cuentan", () => {
   const h = [{ key_paquete_venta: "v2", fecha_venta: "2026-11-12", anulada: false }, { key_paquete_venta: "v1", fecha_venta: "2026-11-10", anulada: true }];
   assert.equal(R.ventaDelReferido(h, "2026-11-10").venta.key_paquete_venta, "v2");
   const act = R.ventaDelReferido([{ key_paquete_venta: "v0", fecha_venta: "2026-10-01", anulada: false }, { key_paquete_venta: "v3", fecha_venta: "2026-11-15", anulada: false }], "2026-11-10");
-  assert.equal(act.existente, true); assert.equal(act.venta.key_paquete_venta, "v3");
+  assert.equal(act.existente, true); assert.equal(act.venta, null);
   assert.equal(R.ventaDelReferido([{ fecha_venta: "2026-10-01", anulada: false }], "2026-11-10").venta, null);
   assert.equal(R.ventaDelReferido([], "2026-11-10").venta, null);
 });
@@ -138,4 +138,11 @@ test("tabla «si vendés este paquete, ganás» y ranking", () => {
   assert.deepEqual(t.map((x) => x.gana), [6.25, 1]);
   const k = R.ranking([{ nombre: "A", cierres: 2, comision: 5 }, { nombre: "B", cierres: 5, comision: 12 }]);
   assert.equal(k[0].nombre, "B"); assert.equal(k[0].puesto, 1);
+});
+
+test("inscripción de alguien que ya es cliente: rechazada con «Ya es cliente»", () => {
+  const v = R.validarInscripcion({ codigo: "JUAN", ci: "9999", telefono: "70000000", nombre: "Pedro Gómez", fecha: "2026-12-10T10:00:00Z" }, juan, { key_usuario: "k1", compras: 3, primera_compra: "2026-05-01" }, null);
+  assert.equal(v.ok, false); assert.match(v.motivo, /Ya es cliente/); assert.equal(v.alertas[0].tipo, "existente");
+  const nuevo = R.validarInscripcion({ codigo: "JUAN", ci: "9999", telefono: "70000000", nombre: "Pedro Gómez", fecha: "2026-12-10T10:00:00Z" }, juan, { key_usuario: "k1", compras: 1, primera_compra: "2026-12-10" }, null);
+  assert.equal(nuevo.ok, true);
 });
