@@ -1,11 +1,15 @@
 {
-  "fecha": "2026-12-13T17:52:18.960Z",
+  "fecha": "2026-12-13T18:36:00.161Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "716796f",
+  "commit": "6727641",
   "demo": true,
-  "mensaje": "Estudio de mercado en el rediseño: ubicación aproximada con permiso, por red y GPS",
+  "mensaje": "Recuperar contraseña y registro: ahora avisan qué pasó",
   "cambios": [
+    {
+      "fecha": "2026-12-13T18:34:00Z",
+      "texto": "Recuperar contraseña y registro: ahora avisan qué pasó"
+    },
     {
       "fecha": "2026-12-13T17:50:04Z",
       "texto": "Estudio de mercado en el rediseño: ubicación aproximada con permiso, por red y GPS"
@@ -61,11 +65,7 @@
     {
       "fecha": "2026-12-06T04:31:59Z",
       "texto": "Vista previa: el resumen usa el último cambio real (no el merge)"
-    },
-    {
-      "fecha": "2026-12-06T04:31:01Z",
-      "texto": "Vista previa web de la app para el centro de mando"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · 716796f"
+  "resumen": "2.0.72 · prueba-apk · 6727641"
 }

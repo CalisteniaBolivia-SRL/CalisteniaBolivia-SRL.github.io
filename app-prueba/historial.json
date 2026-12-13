@@ -1,5 +1,12 @@
 [
   {
+    "fecha": "2026-12-13T18:36:00.161Z",
+    "version": "2.0.72",
+    "rama": "prueba-apk",
+    "commit": "6727641",
+    "mensaje": "Recuperar contraseña y registro: ahora avisan qué pasó"
+  },
+  {
     "fecha": "2026-12-13T17:52:18.960Z",
     "version": "2.0.72",
     "rama": "prueba-apk",
