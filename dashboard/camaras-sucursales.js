@@ -76,11 +76,18 @@
 
     /* ---------- pantalla ---------- */
     function formulario(id) {
-        var nuevo = !id, s = nuevo ? { nombre: "", pais: M.verPais, direccion: "", puerto: 554, camaras: L.conCantidad({}, 4), pasos: {} } : JSON.parse(JSON.stringify(M.suc[id]));
+        var nuevo = !id, s = nuevo ? { nombre: "", pais: M.verPais, modo: "directo", direccion: "", puerto: 554, serie: "", camaras: L.conCantidad({}, 4), pasos: {} } : JSON.parse(JSON.stringify(M.suc[id]));
         var nom = el("input", { type: "text", maxlength: 40, value: s.nombre, placeholder: "Ej.: Berea" });
         var pais = el("select", {}, Object.keys(PAISES).map(function (k) { return el("option", { value: k, text: PAISES[k], selected: s.pais === k }); }));
         var dir = el("input", { type: "text", maxlength: 120, value: s.direccion, placeholder: "berea.dyndns.org o 200.87.10.20", autocapitalize: "none", spellcheck: "false" });
         var pto = el("input", { type: "number", min: 1, max: 65535, value: s.puerto || 554 });
+        var modo = el("select", {}, [el("option", { value: "directo", text: "Directo: dirección fija (DDNS/IP) y puerto abierto en el módem", selected: !L.esP2P(s) }), el("option", { value: "p2p", text: "P2P: número de serie del grabador (sin tocar el módem)", selected: L.esP2P(s) })]);
+        var serie = el("input", { type: "text", maxlength: 30, value: s.serie || "", placeholder: "Ej.: 7K0123ABCDEF45", autocapitalize: "characters", spellcheck: "false" });
+        var lDir = el("label", { class: "is-2" }, ["Dirección del grabador (dominio o IP, sin http://) *", dir]), lPto = el("label", {}, ["Puerto de video", pto]);
+        var lSerie = el("label", { class: "is-2" }, ["Número de serie P2P del grabador *", serie]);
+        var lP2p = el("p", { class: "op-muted is-4", style: "margin:0", text: "P2P: el grabador sale solo a la nube de Dahua y la computadora de la oficina lo alcanza con su número de serie. No hace falta tocar el módem ni tener IP fija. Es una prueba: primero se comprueba con un grabador (probar-p2p.ps1) antes de usarlo en todas." });
+        var verModo = function () { var p = modo.value === "p2p"; lDir.hidden = lPto.hidden = p; lSerie.hidden = lP2p.hidden = !p; };
+        modo.addEventListener("change", verModo); verModo();
         var cant = el("input", { type: "number", min: 1, max: 64, value: L.camaras(s).length || 4 });
         var cams = el("div", { class: "cs-cams is-4" }), aviso = el("p", { class: "op-msg", role: "status" });
         var pintarCams = function () { cams.textContent = ""; s.camaras.forEach(function (c) { var i = el("input", { type: "text", maxlength: 40, value: c.nombre || "", placeholder: "Cámara " + c.n + " (ej.: Recepción)" }); i.addEventListener("input", function () { c.nombre = i.value; }); cams.appendChild(el("label", {}, ["Cámara " + c.n, i])); }); };
@@ -88,7 +95,8 @@
         pintarCams();
         return el("form", { class: "vw-card", novalidate: true, onsubmit: function (ev) {
             ev.preventDefault();
-            s.nombre = L.limpiar(nom.value, 40); s.pais = pais.value; s.direccion = dir.value.trim().toLowerCase(); s.puerto = L.puerto(pto.value);
+            s.nombre = L.limpiar(nom.value, 40); s.pais = pais.value; s.modo = modo.value; s.direccion = dir.value.trim().toLowerCase(); s.puerto = L.puerto(pto.value); s.serie = L.serie(serie.value);
+            if (s.modo === "p2p") { s.puerto_local = L.puertoLocal(s.puerto_local) || L.siguientePuertoLocal(M.suc); s.pasos = s.pasos || {}; }
             s.camaras = s.camaras.map(function (c) { return { n: c.n, nombre: L.limpiar(c.nombre, 40) }; });
             var e = L.validar(s); if (e) { aviso.textContent = e; aviso.className = "op-msg is-bad"; return; }
             var otro = Object.keys(M.suc).filter(function (k) { return k !== id && L.limpiar(M.suc[k].nombre).toLowerCase() === s.nombre.toLowerCase(); })[0];
@@ -99,7 +107,7 @@
             el("b", { text: nuevo ? "Agregar una sucursal" : "Editar " + s.nombre }),
             el("div", { class: "cs-form" }, [
                 el("label", { class: "is-2" }, ["Sucursal *", nom]), el("label", {}, ["País", pais]), el("label", {}, ["Cantidad de cámaras *", cant]),
-                el("label", { class: "is-2" }, ["Dirección del grabador (dominio o IP, sin http://) *", dir]), el("label", {}, ["Puerto de video", pto]),
+                el("label", { class: "is-2" }, ["Cómo llega el video *", modo]), lDir, lPto, lSerie, lP2p,
                 el("p", { class: "op-muted is-4", style: "margin:0", text: "Nombre de cada cámara (opcional). Así se van a ver en el muro: «" + (nom.value || "Sucursal") + " - Recepción»." }), cams
             ]),
             aviso,
@@ -110,12 +118,20 @@
         var s = M.suc[id], est = L.estado(s, M.enPuente, M.pruebas[id]), pr = M.pruebas[id], cont = el("div", { style: "display:flex;flex-direction:column;gap:12px" });
         /* Pasos del técnico en el grabador (se tildan a medida que se hacen). */
         var pasos = el("div", { class: "vw-lista" });
-        L.PASOS.forEach(function (p) {
+        L.pasos(s).forEach(function (p) {
             var chk = el("input", { type: "checkbox", disabled: !M.puedeEditar }); chk.checked = !!(s.pasos && s.pasos[p[0]]);
             chk.addEventListener("change", function () { s.pasos = s.pasos || {}; s.pasos[p[0]] = chk.checked; guardar(); pintar(); });
             pasos.appendChild(el("label", { class: "vw-chk" }, [chk, " " + p[1]]));
         });
         cont.appendChild(el("div", {}, [el("p", { class: "op-muted", style: "margin:0 0 4px", text: "1. En el grabador de la sucursal (lo hace el técnico, una sola vez):" }), pasos]));
+        /* P2P: el archivo de túneles de la computadora de la oficina (lleva el número de serie: se arma acá y no se guarda en ningún archivo). */
+        if (L.esP2P(s) && M.puedeEditar) {
+            var tun = L.lineasTuneles(M.suc);
+            cont.appendChild(el("div", {}, [
+                el("p", { class: "op-muted", style: "margin:0 0 4px", text: "En la computadora de la oficina (una sola vez): guardá esto como C:\\camaras\\tuneles-p2p.txt y corré iniciar-tuneles-p2p.bat. Cada línea es «puerto serie»; el puente de esta sucursal mira el puerto " + s.puerto_local + ". Primero probá con probar-p2p.ps1." }),
+                el("textarea", { class: "cs-yaml", readonly: true, "aria-label": "Archivo tuneles-p2p.txt" }, [tun])
+            ]));
+        }
         /* Ligar: usuario y clave del grabador, solo en este momento. */
         if (M.puedeEditar) {
             var usu = el("input", { type: "text", autocomplete: "off", maxlength: 60, placeholder: "Usuario de solo vista", autocapitalize: "none", spellcheck: "false" });
@@ -186,7 +202,7 @@
                 el("div", { class: "vw-cab" }, [
                     el("b", { style: "font-size:1.05rem", text: s.nombre }),
                     el("span", { class: "op-chip" + (est.tono ? " is-" + est.tono : ""), text: est.texto }),
-                    el("span", { class: "op-muted", text: s.direccion + ":" + L.puerto(s.puerto) + " · pasos del técnico " + L.pasosHechos(s) + " de " + L.PASOS.length }),
+                    el("span", { class: "op-muted", text: L.destino(s) + " · pasos del técnico " + L.pasosHechos(s) + " de " + L.pasos(s).length }),
                     el("button", { type: "button", class: "op-btn", style: "margin-left:auto", text: abierta ? "Cerrar" : "Abrir", "aria-expanded": abierta ? "true" : "false", onclick: function () { M.abierta = abierta ? null : id; M.forzar = true; pintar(); } })
                 ]),
                 abierta ? detalle(id) : null

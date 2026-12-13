@@ -522,3 +522,8 @@ Falta:
 - Quien ya es cliente de Calistenia (compras antes de anotarse) se rechaza con «Ya es cliente» y no genera venta ni comisión (`referidos-logica.js`, `fb-referidos.js`). La página del link (`r/`) avisa que la oferta es solo para clientes nuevos.
 - Falta decidir: las comisiones que ya se ganaron antes de este cambio por clientes que ya compraban quedan congeladas; hay que revisar si se revierten.
 - Falta (límite): la página pública no puede decirle al instante «ya estás registrado» porque no consulta el ERP; el rechazo se hace al sincronizar y lo ve el equipo.
+
+## Cámaras por P2P (número de serie), sin tocar los módems (13/12/2026)
+- Armado: cada sucursal puede ir «Directo» (como antes) o «P2P» (número de serie Dahua). En P2P la computadora de la oficina abre un túnel por sucursal (`dh-p2p`, prueba de concepto de código abierto) y el puente (go2rtc) lee `127.0.0.1:<puerto>` (`camaras-sucursales*.js`, `kiosco/camaras/iniciar-tuneles-p2p.bat`, `probar-p2p.ps1`). Bolivia y Paraguay, igual.
+- SIN COMPROBAR: no hay un grabador real a mano. Falta correr `probar-p2p.ps1 -Serie <numero>` con UN grabador (hace falta el número de serie, P2P activo y `dh-p2p.exe` en `C:\camaras`). Solo con «RTSP responde» se sigue con las demás sucursales.
+- Riesgos: el túnel pasa por la nube de Dahua; si cambian el servicio puede dejar de andar; la imagen puede ir más lenta que en directo.
