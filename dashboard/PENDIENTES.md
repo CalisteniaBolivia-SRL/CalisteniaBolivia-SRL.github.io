@@ -517,3 +517,8 @@ Falta:
 - Falta: publicar las reglas y cargar las 4 cotizaciones en Firestore (necesita el código de Google de un solo uso). Hasta entonces el módulo muestra «sin permiso / falta publicar las reglas».
 - El historial de git conserva las páginas viejas (el repo es público); si se quiere borrarlas del historial hay que reescribirlo.
 - Portada (`index.html`): solo el isologo y un acceso discreto «Acceso del personal» con Sistema y Centro de comando.
+
+## Mis referidos: solo clientes nuevos (13/12/2026)
+- Quien ya es cliente de Calistenia (compras antes de anotarse) se rechaza con «Ya es cliente» y no genera venta ni comisión (`referidos-logica.js`, `fb-referidos.js`). La página del link (`r/`) avisa que la oferta es solo para clientes nuevos.
+- Falta decidir: las comisiones que ya se ganaron antes de este cambio por clientes que ya compraban quedan congeladas; hay que revisar si se revierten.
+- Falta (límite): la página pública no puede decirle al instante «ya estás registrado» porque no consulta el ERP; el rechazo se hace al sincronizar y lo ve el equipo.

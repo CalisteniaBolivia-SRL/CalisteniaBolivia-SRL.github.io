@@ -11,7 +11,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="../dashboard/firebase-config.js?v=2"></script>
-<script src="../dashboard/referidos-logica.js?v=4"></script>
+<script src="../dashboard/referidos-logica.js?v=5"></script>
 <script src="../dashboard/cobro-qr.js?v=3"></script>
 <style>
   :root { color-scheme: dark; }
@@ -63,7 +63,7 @@
   <img class="logo" src="../images/132458707.png" alt="Calistenia Company">
   <h1>Entrená <span>calistenia</span></h1>
   <p id="intro">Te invitaron a Calistenia Company. Anotate en 30 segundos y después pagás tu paquete en caja.</p>
-  <div class="oferta" id="oferta" hidden><b><span id="desc-n">15</span>%</b><span>de descuento en tu paquete por venir con este código.<small>Para clientes nuevos y actuales. Se aplica en caja al pagar.</small></span></div>
+  <div class="oferta" id="oferta" hidden><b><span id="desc-n">15</span>%</b><span>de descuento en tu paquete por venir con este código.<small>Solo para clientes nuevos, que todavía no se anotaron en Calistenia. Si ya sos cliente, esta oferta no corre: pagás tu paquete normal en caja.</small></span></div>
   <div class="codigo" id="codigo-box" hidden><div><small>Código de</small><br><span id="codigo-de">—</span></div><b id="codigo">—</b></div>
   <form id="f" hidden>
     <label>Nombre y apellido <input type="text" name="nombre" required minlength="3" maxlength="80" autocomplete="name"></label>
