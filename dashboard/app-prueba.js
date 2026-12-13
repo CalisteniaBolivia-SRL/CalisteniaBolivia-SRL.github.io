@@ -38,8 +38,14 @@
         $("ap-version").textContent = "Versión " + (v.version || "—");
         $("ap-cuando").textContent = "Publicada " + fecha(v.fecha) + " (" + hace(v.fecha) + ") · rama " + (v.rama || "—") + " · " + (v.commit || "");
         var ul = $("ap-cambios"); ul.textContent = "";
+        /* Lo que cambió desde la última vez que esta persona abrió la vista previa se marca «Nuevo». Al abrir, queda como visto. */
+        var ya = {}; try { ya = JSON.parse(localStorage.getItem("cm_app_vista") || "null") || {}; } catch (e) {}
+        var nuevos = (v.cambios || []).filter(function (c) { return ya.fecha && Date.parse(c.fecha) > Date.parse(ya.fecha); }).length;
+        if (ya.commit && ya.commit !== v.commit) $("ap-cuando").textContent += " · " + (nuevos > 1 ? nuevos + " cambios nuevos" : "1 cambio nuevo") + " desde tu última revisión";
+        try { localStorage.setItem("cm_app_vista", JSON.stringify({ commit: v.commit, fecha: v.fecha })); } catch (e) {}
         (v.cambios || []).slice(0, 12).forEach(function (c) {
-            var li = el("li", null, c.texto);
+            var li = el("li", ya.fecha && Date.parse(c.fecha) > Date.parse(ya.fecha) ? "is-nuevo" : null, c.texto);
+            if (ya.fecha && Date.parse(c.fecha) > Date.parse(ya.fecha)) li.insertBefore(el("b", "ap-nuevo", "Nuevo"), li.firstChild);
             li.appendChild(el("span", "ap-fecha", fecha(c.fecha, false)));
             ul.appendChild(li);
         });

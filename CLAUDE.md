@@ -49,6 +49,13 @@ Palabras del director: «Guardarlo automáticamente, que lo tenés que hacer vos
   login de una cuenta suya) y siempre con el link directo.
 - Contraseñas: las pone o las cambia el director por su cuenta; nunca van al repositorio ni se muestran en el chat.
 
+## Regla permanente: todo cambio de la app pasa por «Vista previa de la app»
+Palabras del director: «Siempre que actualicemos algo de la app, tiene que salir ahí o llegar una notificación, para que yo pueda entrar y revisar cada vez que modifiquemos algo.»
+- Todo cambio de la app de clientes (`app-red-social`) se integra en la rama `prueba-apk`: eso publica la vista previa web en `app-prueba/` y el tablero «Vista previa de la app» (`dashboard/app-prueba.html`) la muestra.
+- Dirección se entera sola: franja «La app se actualizó» en el portal (`dashboard/app-prueba-aviso.js`), marca «Nuevo» en la lista de cambios y aviso al teléfono (`functions/app-previa-aviso.js`, cada 10 min).
+- El mensaje del último commit es lo que lee el director en el aviso: escribirlo en español simple, diciendo qué cambió para el cliente.
+- Si un cambio de la app se hace en otra línea (ej. `main`), llevarlo también a `prueba-apk` para que se pueda revisar ahí.
+
 ## Otras reglas
 - Datos de clientes y cifras: nunca en el repositorio (es público). Van en Firestore con reglas (`firestore.rules`).
 - Reglas de Firestore: se publican con la API de firebaserules (ruleset + release `cloud.firestore`).
