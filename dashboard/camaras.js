@@ -78,7 +78,13 @@
             return fetch(base() + "/api/streams", { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("El puente respondió " + r.status); return r.json(); })
                 .then(function (j) { C.grupos = agrupar(Object.keys(j || {})); C.error = null; if (C.i >= C.grupos.length) C.i = 0; })
                 .catch(function () { C.error = "No llego al puente de cámaras. Revise que la computadora de la oficina esté encendida y que este equipo tenga Tailscale abierto."; });
-        }).then(function () { C.cargando = false; pintar(); programar(); });
+        }).then(function () {
+            C.cargando = false;
+            /* Si nada cambió, no se redibuja: redibujar corta el video y lo vuelve a cargar. */
+            var firma = JSON.stringify([C.cfg, C.grupos, C.error]);
+            if (firma !== C.firma || !(C.cont && C.cont.querySelector(".cam-grilla"))) { C.firma = firma; pintar(); }
+            programar();
+        });
     }
 
     function siguiente(paso) {
@@ -88,7 +94,7 @@
     }
     function programar() {
         clearInterval(C.reloj);
-        C.reloj = setInterval(function () { if (!C.pausa && C.cont && C.cont.offsetParent && !document.hidden) siguiente(1); }, segundos() * 1000);
+        C.reloj = setInterval(function () { if (C.grupos.length > 1 && !C.pausa && C.cont && C.cont.offsetParent && !document.hidden) siguiente(1); }, segundos() * 1000);
     }
 
     function formulario() {
