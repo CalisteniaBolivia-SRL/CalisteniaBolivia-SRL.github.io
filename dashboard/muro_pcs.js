@@ -75,7 +75,7 @@
         if (!CMFB.sesionVigente()) { msg("Salí del centro de mando y volvé a entrar con tu usuario del ERP.", "bad"); return; }
         return ref().get().then(function (d) {
             pintarMuro(d.exists ? d.data() : null);
-            if (CMFB.tieneRolPais("direccion")) { var vw = $("mp-vw"); if (vw && PAIS !== "bolivia") vw.href = "videowall.html?pais=" + PAIS; $("mp-dir").hidden = false; }
+            if (CMFB.tieneRolPais("direccion")) $("mp-dir").hidden = false;   /* el video wall lo arma videowall.js en esta misma página */
             msg("");
         }, function () { msg("No se pudo cargar.", "bad"); });
     });

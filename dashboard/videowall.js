@@ -20,8 +20,7 @@
         return e;
     }
     function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); }
-    var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
-    $("vw-eyebrow").textContent = "Calistenia Company · " + NOMBRE_PAIS + " · Dirección";
+        
 
     var pcs = {}, teles = {}, escribiendo = false;
     function db() { return firebase.firestore(); }
@@ -148,10 +147,9 @@
     }
 
     CMFB.listo.then(function () {
-        if (!CMFB.sesionVigente()) { msg("Salí del centro de mando y volvé a entrar con tu usuario del ERP.", "bad"); return; }
-        if (!CMFB.tieneRolPais("direccion")) { msg("El Muro video wall lo configura Dirección.", "warn"); return; }
-        msg("Cargando…");
-        ref().onSnapshot(function (d) { pcs = (d.exists && d.data().muro_pcs) || {}; if (!$("vw-alta").firstChild) altas(); msg(""); autorizarNuevas(); pintar(); }, function () { msg("No se pudo cargar el video wall.", "bad"); });
+        if (!CMFB.sesionVigente()) return;   /* el aviso lo da muro_pcs.js */
+        if (!CMFB.tieneRolPais("direccion")) return;   /* quien no es Dirección ve solo el muro (arriba) */
+        ref().onSnapshot(function (d) { pcs = (d.exists && d.data().muro_pcs) || {}; if (!$("vw-alta").firstChild) altas(); autorizarNuevas(); pintar(); }, function () { msg("No se pudo cargar el video wall.", "bad"); });
         /* Estado de las teles enlazadas (encendida / apagada): las marcadas «videowall» en tv_pantalla. */
         db().collection(PREF + "tv_pantalla").where("videowall", "==", true).onSnapshot(function (r) { teles = {}; r.docs.forEach(function (x) { teles[x.id] = x.data(); }); autorizarNuevas(); pintar(); }, function () {});
         setInterval(pintar, 60000);
