@@ -1,4 +1,4 @@
-# =====================================================================================================
+﻿# =====================================================================================================
 # Prueba del acceso P2P (número de serie) a un grabador Dahua, SIN tocar el módem. Se corre una vez, antes de usarlo en las demás sucursales.
 # Uso (PowerShell, en la computadora de la oficina):  powershell -ExecutionPolicy Bypass -File C:\camaras\probar-p2p.ps1 -Serie 7K0123ABCDEF45
 # Necesita dh-p2p.exe en C:\camaras (https://github.com/khoanguyen-3fc/dh-p2p: es una prueba de concepto; hay que bajar o compilar su ejecutable).
@@ -7,7 +7,7 @@
 # =====================================================================================================
 param([Parameter(Mandatory = $true)][string]$Serie, [int]$Puerto = 15999, [int]$Espera = 12)
 $ErrorActionPreference = 'Stop'
-$exe = 'C:\camaras\dh-p2p.exe'
+$exe = Join-Path $PSScriptRoot 'dh-p2p.exe'
 if (-not (Test-Path $exe)) { Write-Host "Falta $exe. Bajá o compilá dh-p2p y copialo ahí." -ForegroundColor Red; exit 2 }
 if ($Serie -notmatch '^[A-Za-z0-9]{8,24}$') { Write-Host 'El número de serie son letras y números, de 8 a 24 caracteres.' -ForegroundColor Red; exit 2 }
 Write-Host "1) Abriendo el túnel P2P hacia $Serie (puerto $Puerto)..."
