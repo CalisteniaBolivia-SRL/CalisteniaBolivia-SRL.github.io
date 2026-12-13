@@ -525,7 +525,7 @@ Falta:
 
 ## Cámaras por P2P (número de serie), sin tocar los módems (13/12/2026)
 - Armado: cada sucursal puede ir «Directo» (como antes) o «P2P» (número de serie Dahua). En P2P la computadora de la oficina abre un túnel por sucursal (`dh-p2p`, prueba de concepto de código abierto) y el puente (go2rtc) lee `127.0.0.1:<puerto>` (`camaras-sucursales*.js`, `kiosco/camaras/iniciar-tuneles-p2p.bat`, `probar-p2p.ps1`). Bolivia y Paraguay, igual.
-- SIN COMPROBAR: no hay un grabador real a mano. Falta correr `probar-p2p.ps1 -Serie <numero>` con UN grabador (hace falta el número de serie, P2P activo y `dh-p2p.exe` en `C:\camaras`). Solo con «RTSP responde» se sigue con las demás sucursales.
+- PROBADO el 13/12/2026 con un grabador real (Cristo): «RTSP responde», video en H.265 (7 cámaras) y arranque solo después de reiniciar. El túnel se puede colgar sin reintentar: lo reinicia `vigilar-tunel.ps1`. Faltan las demás sucursales (usuario y clave de cada grabador) y Tailscale en la PC puente para ligar desde el centro de mando. En la PC de la prueba hubo que desactivar el Control inteligente de aplicaciones de Windows, que bloqueaba `dh-p2p.exe`.
 - Riesgos: el túnel pasa por la nube de Dahua; si cambian el servicio puede dejar de andar; la imagen puede ir más lenta que en directo.
 
 ## Avisos de vencimiento al cliente (app)
