@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>CapitalCorp Holdings · Entrar</title>
-    <meta name="description" content="Acceso al centro de mando de Capital Corp y Calistenia Company.">
+    <title>CapitalCorp Holdings</title>
+    <meta name="description" content="CapitalCorp Holdings.">
     <meta name="robots" content="noindex, nofollow">
     <meta name="theme-color" content="#000000">
     <link rel="icon" href="images/capital-corp-simbolo.png">
@@ -22,16 +22,29 @@
             70%, 100% { transform: scale(1); opacity: .85; }
         }
         @media (prefers-reduced-motion: reduce) { .iso { animation: none; } }
-        .entrar { font: inherit; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--blanco); background: var(--rojo); border: 0; border-radius: 0; padding: 1rem 3.2rem; text-decoration: none; display: inline-block; }
-        .entrar:hover, .entrar:focus-visible { background: #FFFFFF; color: #000000; outline: none; }
-        .pie { position: fixed; left: 0; right: 0; bottom: 18px; font-size: .85rem; }
-        .pie a { color: var(--gris); text-decoration: none; border-bottom: 1px solid var(--linea); padding-bottom: 2px; }
-        .pie a:hover, .pie a:focus-visible { color: var(--blanco); border-color: var(--rojo); outline: none; }
+        .acceso { position: fixed; left: 0; right: 0; bottom: 20px; display: flex; flex-direction: column; align-items: center; gap: .7rem; font-size: .78rem; }
+        .acceso__abrir { font: inherit; letter-spacing: .14em; text-transform: uppercase; color: var(--gris); opacity: .45; background: none; border: 0; padding: .4rem .8rem; cursor: pointer; transition: opacity .2s; }
+        .acceso__abrir:hover, .acceso__abrir:focus-visible, .acceso__abrir[aria-expanded="true"] { opacity: 1; outline: none; }
+        .acceso__op { display: none; gap: 1.6rem; }
+        .acceso__op.on { display: flex; }
+        .acceso__op a { color: var(--blanco); text-decoration: none; letter-spacing: .1em; text-transform: uppercase; padding-bottom: 3px; border-bottom: 1px solid var(--linea); }
+        .acceso__op a:hover, .acceso__op a:focus-visible { border-color: var(--rojo); outline: none; }
     </style>
 </head>
 <body>
     <img class="iso" src="images/capital-corp-simbolo.png" width="246" height="256" alt="CapitalCorp Holdings">
-    <a class="entrar" href="dashboard/">Entrar</a>
-    <p class="pie"><a href="inicio/">Página de Calistenia Company →</a></p>
+    <div class="acceso">
+        <button class="acceso__abrir" id="abrir" type="button" aria-expanded="false" aria-controls="op">Acceso del personal</button>
+        <nav class="acceso__op" id="op" aria-label="Acceso del personal">
+            <a href="https://serp.servisofts.com/">Sistema</a>
+            <a href="dashboard/">Centro de comando</a>
+        </nav>
+    </div>
+    <script>
+        (function () {
+            var b = document.getElementById("abrir"), o = document.getElementById("op");
+            b.addEventListener("click", function () { var on = o.classList.toggle("on"); b.setAttribute("aria-expanded", on ? "true" : "false"); });
+        })();
+    </script>
 </body>
 </html>

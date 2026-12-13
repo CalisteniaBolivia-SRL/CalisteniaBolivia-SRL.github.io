@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Manual de uso · Centro de mando</title>
 <link rel="icon" href="../images/132458707.png">
-<script src="pais.js?v=40"></script>
+<script src="pais.js?v=41"></script>
 <link rel="stylesheet" href="tablero-base.css?v=1">
 <style>
   .mn { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; display: flex; flex-direction: column; gap: 18px; }
@@ -270,6 +270,9 @@
       '<h3>Entregarlo</h3><ul><li><b>Enviar por WhatsApp</b>: si el trabajador tiene su usuario del ERP vinculado, le llega el enlace a «Mis memos», donde lo lee y toca <b>«Leí y recibí este memo»</b> (queda la fecha y la hora, y puede escribir su versión). Si no tiene usuario, le llega el texto completo.</li><li><b>Imprimir para firmar</b>: es el respaldo más fuerte. Una vez firmado, en «Cómo se entregó» marcá <b>Firmado</b> y subí la <b>foto del memo firmado</b>. Si no quiere firmar, marcá «No quiso firmar» y anotá el nombre de un testigo.</li><li>El usuario del ERP de cada persona se vincula en Diamante del equipo → Configurar.</li></ul>' +
       '<h3>El file de cada uno</h3><ul><li><b>Ver file</b> muestra todos sus memos, el estado de cada uno, su descargo y lo que ya tenía en el Diamante del equipo (llamadas, méritos, capacitación).</li><li><b>Descargar el file (PDF)</b>: abre todo listo para imprimir; elegí «Guardar como PDF» y guardalo también fuera del sistema.</li><li>En <b>Historial de memos</b> están todos, con filtros por tipo, estado y sucursal, y <b>Descargar respaldo (PDF)</b>. El Excel lo baja solo Dirección.</li><li>Un memo hecho por error lo <b>anula</b> solo Dirección, con el motivo; sigue en el file marcado como anulado.</li></ul>' +
       '<h3>Para cada trabajador</h3><p>En <b>calisteniabolivia-srl.github.io/dashboard/memos.html</b> (Paraguay: con <b>?pais=paraguay</b>), con su usuario del ERP, ve solo sus memos. Confirmar que lo recibió no es darle la razón a la empresa: si no está de acuerdo, escribe su versión y queda guardada junto al memo.</p>' },
+    { id: "cotizaciones", titulo: "Cotizaciones de Servisofts", rol: "Dirección · Administración", permisos: ["direccion", "administracion"], html:
+      '<p>Las propuestas de desarrollo y servicios tecnológicos de Servisofts para Calistenia Company. Tocá una para ver su detalle (alcance, plazos e inversión) y descargarla en PDF.</p>' +
+      '<h3>Quién lo ve</h3><p>Solo Dirección y Administración, con el usuario del ERP. Las cotizaciones <b>ya no están en el sitio público</b>: viven en la base de datos del centro de mando y las reglas de seguridad las entregan solo a esos permisos.</p>' },
     { id: "documentos", titulo: "Documentos por sucursal", rol: "Dirección · Administración · Legal", permisos: ["direccion", "administracion", "legal"], html:
       '<p>El archivo de documentos de la empresa. Hay una tarjeta por sucursal (y una «General» para lo de toda la empresa). Bolivia y Paraguay usan la misma pantalla y cada país guarda lo suyo.</p>' +
       '<h3>Cómo se usa</h3><ul><li>Entrá a la sucursal y creá carpetas con <b>＋ Nueva carpeta</b>; adentro de una carpeta podés crear otras (subcarpetas) sin límite.</li><li><b>⬆ Subir documentos</b>: podés elegir varios a la vez. Se aceptan PDF, Word, Excel, PowerPoint, fotos y texto, hasta 5 MB cada uno.</li><li>Cada documento se puede <b>abrir</b>, <b>descargar</b> o <b>borrar</b>. Una carpeta se renombra o se borra solo si está vacía.</li><li>El buscador encuentra documentos por nombre dentro de toda la sucursal, estén en la carpeta que estén.</li><li><b>Agregar sucursal</b> suma una sede nueva a la lista.</li></ul>' +

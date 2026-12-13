@@ -507,3 +507,9 @@ Falta:
 - Sin la página /centro_mando vigente en el ERP (ni áreas ni acceso base), lo que Dirección configura en roles.html ya no suma nada (portal `acceso.js` y puente `sesionDe`).
 - Embajadores rehace la sesión (`CMFB.renovar`) antes de decidir si la persona es administrador.
 - Falta: publicar las funciones (`cmRenovar`/`erpLogin`) — necesita el código de Google de un solo uso — y definir cada cuánto se vuelve a pedir la contraseña, porque los permisos del ERP solo se releen al ingresar con contraseña.
+
+## Cotizaciones de Servisofts dentro del centro de mando (13/12/2026)
+- La página pública de Calistenia (`/inicio/`) y `/cotizaciones/` salieron del sitio público. Las cotizaciones (precios y plazos) ahora son el módulo «Cotizaciones de Servisofts» (`cotizaciones.html`), solo Dirección y Administración, leyendo Firestore `cotizaciones` (regla en `firestore.rules`).
+- Falta: publicar las reglas y cargar las 4 cotizaciones en Firestore (necesita el código de Google de un solo uso). Hasta entonces el módulo muestra «sin permiso / falta publicar las reglas».
+- El historial de git conserva las páginas viejas (el repo es público); si se quiere borrarlas del historial hay que reescribirlo.
+- Portada (`index.html`): solo el isologo y un acceso discreto «Acceso del personal» con Sistema y Centro de comando.

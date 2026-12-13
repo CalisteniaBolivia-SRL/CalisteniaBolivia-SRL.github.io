@@ -14,6 +14,12 @@ service cloud.firestore {
     function soloCampos(campos) { return request.resource.data.keys().hasOnly(campos); }
     function texto(c, max) { return !(c in request.resource.data) || request.resource.data[c] == null || (request.resource.data[c] is string && request.resource.data[c].size() <= max); }
 
+    /* Cotizaciones de Servisofts (precios y plazos): solo las leen Dirección y Administración; las carga Dirección General. */
+    match /cotizaciones/{id} {
+      allow read: if permiso('direccion') || permiso('administracion');
+      allow write: if dueno();
+    }
+
     // ---------- Capital Corp · Vista general (holding.html): solo Dirección General (su usuario del ERP) ----------
     function dueno() { return sesion() && yo() in ['8f44fa04-0d56-453d-98a9-7af3fc13862d']; }
     /* Mapa del grupo (holding): lugares de las empresas que no salen del ERP. Solo Dirección General. */
