@@ -70,7 +70,14 @@ async function catalogo(m) {
     const vistos = {};
     lista.forEach((x) => { const k = x.key_sucursal || x.sucursal_key; if (k && !vistos[k]) vistos[k] = String(x.sucursal || x.nombre_sucursal || x.nombre || k); });
     const sucursales = Object.keys(vistos).map((k) => ({ key: k, nombre: vistos[k] })).sort((a, b) => a.nombre.localeCompare(b.nombre));
-    if (sucursales.length) await db().collection("srv_molinetes").doc("catalogo").set({ sucursales, actualizado: new Date().toISOString() });
+    /* Sucursales con huellero USB (sin molinete): también se pueden elegir en la pantalla; el programa de su computadora escribe tv_acceso. */
+    const hu = await db().collection("hu_equipo").get();
+    hu.docs.forEach((d) => { if (d.data().activo !== false && !vistos[d.id]) { vistos[d.id] = String(d.data().nombre || d.id); sucursales.push({ key: d.id, nombre: vistos[d.id] }); } });
+    sucursales.sort((a, b) => a.nombre.localeCompare(b.nombre));
+    /* Todas las sucursales de gimnasio (para que Dirección elija en qué sucursal activar el huellero). */
+    let todas = [];
+    try { const l = await m.llamar("listar_sucursales", {}); todas = (Array.isArray(l) ? l : (l && (l.result || l.sucursales)) || []).filter((x) => x && x.key && x.tipo_tienda !== true).map((x) => ({ key: String(x.key), nombre: String(x.descripcion || x.key).trim() })).sort((a, b) => a.nombre.localeCompare(b.nombre)); } catch (e) { todas = []; }
+    if (sucursales.length) await db().collection("srv_molinetes").doc("catalogo").set({ sucursales, todas, actualizado: new Date().toISOString() });
 }
 
 /* Foto de la persona, ya dentro del dato: así la tele no tiene que bajarla aparte (en una tele con wifi lento tardaba más
@@ -148,10 +155,13 @@ async function correr() {
     const { _internos } = require("./auto");
     const estado = (o) => db().collection("srv_molinetes").doc("estado").set(Object.assign({ vuelta: new Date().toISOString() }, o), { merge: true }).catch(() => {});
     const snap = await db().collection("tv_pantalla").get();
-    const keys = Array.from(new Set(snap.docs.map((d) => d.data().acceso_sucursal).filter((k) => typeof k === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(k))));
+    /* Las sucursales con huellero USB no tienen molinete que leer: su programa escribe tv_acceso directo. */
+    const conHuellero = new Set((await db().collection("hu_equipo").get()).docs.map((d) => d.id));
+    const keys = Array.from(new Set(snap.docs.map((d) => d.data().acceso_sucursal).filter((k) => typeof k === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(k) && !conHuellero.has(k))));
     const m = _internos.clienteMcp();
     const cat = await db().collection("srv_molinetes").doc("catalogo").get();
-    if (!cat.exists || Date.now() - Date.parse((cat.data() || {}).actualizado || 0) > 6 * 3600000) {
+    const enCat = new Set(((cat.exists && cat.data().sucursales) || []).map((x) => x.key));
+    if (!cat.exists || Date.now() - Date.parse((cat.data() || {}).actualizado || 0) > 6 * 3600000 || !(cat.data().todas || []).length || Array.from(conHuellero).some((k) => !enCat.has(k))) {
         try { await catalogo(m); } catch (e) { console.warn("molinetes catálogo:", e.message); await estado({ error: e.message, conectado: !e.sinConexion, sucursales: keys.length }); if (e.sinConexion) return; }
     }
     if (!keys.length) { await estado({ error: "Ninguna pantalla tiene molinete elegido.", conectado: true, sucursales: 0 }); return; }
@@ -165,4 +175,4 @@ async function correr() {
 }
 
 exports.molinetesVivo = onSchedule({ schedule: "* * * * *", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 80, memory: "256MiB", retryCount: 0, maxInstances: 2 }, async () => { await correr(); });
-exports._internos = { ultimaEntrada, fotoDe, cargoDe, partirNombre, diasRestantes, filasDe, vuelta, esPersonal };
+exports._internos = { ultimaEntrada, fotoDe, cargoDe, partirNombre, diasRestantes, filasDe, vuelta, esPersonal, rolesERP };

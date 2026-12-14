@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Manual de uso · Centro de mando</title>
 <link rel="icon" href="../images/132458707.png">
-<script src="pais.js?v=41"></script>
+<script src="pais.js?v=42"></script>
 <link rel="stylesheet" href="tablero-base.css?v=1">
 <style>
   .mn { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; display: flex; flex-direction: column; gap: 18px; }
@@ -274,6 +274,12 @@
     { id: "cotizaciones", titulo: "Cotizaciones de Servisofts", rol: "Dirección · Administración", permisos: ["direccion", "administracion"], html:
       '<p>Las propuestas de desarrollo y servicios tecnológicos de Servisofts para Calistenia Company. Tocá una para ver su detalle (alcance, plazos e inversión) y descargarla en PDF.</p>' +
       '<h3>Quién lo ve</h3><p>Solo Dirección y Administración, con el usuario del ERP. Las cotizaciones <b>ya no están en el sitio público</b>: viven en la base de datos del centro de mando y las reglas de seguridad las entregan solo a esos permisos.</p>' },
+    { id: "huellero", titulo: "Huellero sin molinete", rol: "Dirección · Atención al Cliente", permisos: ["direccion", "administracion", "jefe_atc", "atencion", "atc"], html:
+      '<p>Para las sucursales que todavía no tienen molinete (por ejemplo Equipetrol): un <b>lector de huellas USB (ZKTeco ZK9500)</b> en la computadora de atención al cliente. El cliente pone el dedo y la <b>tele de la sucursal</b> muestra su foto, su nombre y cuántos días le quedan, igual que con el molinete. Atención al cliente no tiene que hacer nada: el programa trabaja escondido.</p>' +
+      '<h3>Cómo se conecta (una sola vez por sucursal)</h3><ol><li><b>Dirección</b>: en este tablero elige la sucursal y aprieta <b>Activar huellero</b>, y luego <b>Generar clave de la computadora</b>. El texto que aparece se ve una sola vez: se copia al archivo <b>C:\\huellero\\config.json</b> de la computadora de esa sucursal.</li><li>En esa computadora: instalar el programa del lector ZK9500 (ZKFinger SDK de ZKTeco), copiar la carpeta <b>dashboard/kiosco/huellero</b> a <b>C:\\huellero</b> y abrir <b>probar-lector.bat</b>: tiene que decir «LISTO».</li><li>Pegar un acceso directo de <b>iniciar-huellero.bat</b> en <b>shell:startup</b> para que arranque solo.</li><li>En <b>Pantallas</b>, a la tele de esa sucursal se le elige la sucursal en «Molinete» (aparece en la lista apenas se activa el huellero).</li></ol>' +
+      '<h3>Registrar la huella de un cliente</h3><p>Con <b>registrar-huella.bat</b>: se escribe el CI del cliente (o <b>t:</b> teléfono / <b>c:</b> correo, exactos), se confirma que es la persona y pone el mismo dedo tres veces. Se hace una vez por cliente en cada sucursal sin molinete. <b>Las huellas quedan solo en esa computadora</b>; al centro de mando solo viaja «entró esta persona».</p>' +
+      '<h3>Qué ve la tele y qué queda guardado</h3><p>Con paquete vigente: «Faltan N días». Vencido: «Paquete vencido · acercate a recepción». Cada ingreso queda en este tablero (una asistencia por persona y por hora). Si no hay internet, el programa guarda la entrada y la manda cuando vuelve.</p>' +
+      '<h3>Lo que todavía no hace</h3><p>No marca la asistencia dentro del ERP (solo en el centro de mando y en la tele) y todavía no existe en Paraguay: su ERP no entrega a este módulo los datos de clientes.</p>' },
     { id: "documentos", titulo: "Documentos por sucursal", rol: "Dirección · Administración · Legal", permisos: ["direccion", "administracion", "legal"], html:
       '<p>El archivo de documentos de la empresa. Hay una tarjeta por sucursal (y una «General» para lo de toda la empresa). Bolivia y Paraguay usan la misma pantalla y cada país guarda lo suyo.</p>' +
       '<h3>Cómo se usa</h3><ul><li>Entrá a la sucursal y creá carpetas con <b>＋ Nueva carpeta</b>; adentro de una carpeta podés crear otras (subcarpetas) sin límite.</li><li><b>⬆ Subir documentos</b>: podés elegir varios a la vez. Se aceptan PDF, Word, Excel, PowerPoint, fotos y texto, hasta 5 MB cada uno.</li><li>Cada documento se puede <b>abrir</b>, <b>descargar</b> o <b>borrar</b>. Una carpeta se renombra o se borra solo si está vacía.</li><li>El buscador encuentra documentos por nombre dentro de toda la sucursal, estén en la carpeta que estén.</li><li><b>Agregar sucursal</b> suma una sede nueva a la lista.</li></ul>' +
