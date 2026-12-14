@@ -532,3 +532,5 @@ Falta:
 - Hecho en el servidor de la app (repo `server`, rama `listo-para-instalar`, `docs/aviso-vencimiento.md`): aviso al teléfono a 7, 3 y 1 día del vencimiento y al día siguiente de vencer.
 - Falta: que Servisofts lo instale (ejecutar `db/aviso-vencimiento.sql` y desplegar el `server.jar`). Hasta entonces no sale ningún aviso.
 - Paraguay: confirmar con Servisofts si la app de Paraguay usa otro servidor; si es así, instalar lo mismo ahí.
+
+- Cámaras P2P (13/12): Cristo estable con las 7 cámaras usando dh-p2p corregido (kiosco/camaras/dh-p2p-estable.patch → dh-p2p-v2.exe en la PC puente). Faltan las otras sucursales: hay que escribir la clave de cada grabador (AGREGAR-CAMARAS en la PC puente).
