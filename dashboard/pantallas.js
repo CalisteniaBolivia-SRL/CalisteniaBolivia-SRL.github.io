@@ -124,8 +124,8 @@
         sel.addEventListener("change", function () { hacer({ lista: sel.value || null }, "Lista cambiada en " + p.nombre + "."); });
         /* Molinete: la tele muestra a quien acaba de pasar (foto, nombre, días que le quedan). Solo Bolivia lee molinetes. */
         /* Siempre se puede elegir la sucursal. Cada una dice si tiene molinete, huellero USB o si todavía no tiene ninguno. */
-        var molSel = el("select", { "aria-label": "Sucursal de " + p.nombre }, [el("option", { value: "", text: "Sin molinete ni huellero" })].concat(sucOpciones().map(function (x) { return el("option", { value: x.key, text: x.nombre + " · " + x.tipo, selected: x.key === p.acceso_sucursal }); })));
-        molSel.addEventListener("change", function () { var nom = molSel.value ? molSel.options[molSel.selectedIndex].text.split(" · ")[0] : ""; hacer(molSel.value ? { acceso_sucursal: molSel.value, sucursal: nom } : { acceso_sucursal: null }, molSel.value ? p.nombre + " ahora muestra a quien entra en " + nom + "." : "Sucursal quitada de " + p.nombre + "."); });
+        var molSel = el("select", { "aria-label": "Sucursal de " + p.nombre }, [el("option", { value: "", text: "Sin sucursal" })].concat(sucOpciones().map(function (x) { return el("option", { value: x.key, text: x.nombre, selected: x.key === p.acceso_sucursal }); })));
+        molSel.addEventListener("change", function () { var nom = molSel.value ? molSel.options[molSel.selectedIndex].text : ""; hacer(molSel.value ? { acceso_sucursal: molSel.value, sucursal: nom } : { acceso_sucursal: null }, molSel.value ? p.nombre + " ahora muestra a quien entra en " + nom + "." : "Sucursal quitada de " + p.nombre + "."); });
         /* Horario: fuera de esa franja la pantalla queda en negro y sin sonido (y, con el APK nuevo, la tele se duerme). Vacío = siempre prendida. */
         var hz = p.horario || {}, hAb = el("input", { type: "time", value: hz.abre || "", "aria-label": "Abre " + p.nombre }), hCi = el("input", { type: "time", value: hz.cierra || "", "aria-label": "Cierra " + p.nombre });
         var guardarH = function () {
