@@ -1,0 +1,300 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 58fdd11..0826a15 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -12,5 +12,6 @@ chrono = "0.4.31"
+ clap = { version = "4.4.11", features = ["derive"] }
+ rand = "0.8.5"
+ sha1 = "0.10.6"
++socket2 = "0.5"
+ tokio = { version = "1", features = ["full"] }
+ xml-rs = "0.8.19"
+diff --git a/src/main.rs b/src/main.rs
+index 5798cbf..c79314a 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -35,6 +35,12 @@ struct Cli {
+ async fn main() {
+     let args = Cli::parse();
+ 
++    // Si una parte se cae, termina todo el proceso y el vigilante lo vuelve a abrir.
++    std::panic::set_hook(Box::new(|info| {
++        eprintln!("{}", info);
++        std::process::exit(2);
++    }));
++
+     let serial = args.serial;
+     let port = args.port.unwrap_or("127.0.0.1:1554:554".to_string());
+ 
+@@ -70,6 +76,9 @@ async fn main() {
+ 
+     println!("PTCP session established");
+ 
++    // Colchón de entrada grande para no perder paquetes cuando hay varias cámaras a la vez.
++    let _ = socket2::SockRef::from(&socket).set_recv_buffer_size(8 * 1024 * 1024);
++
+     /*
+      * Clone the handles
+      */
+@@ -112,7 +121,7 @@ async fn main() {
+     loop {
+         // The second item contains the IP and port of the new connection.
+         let (client, addr) = listener.accept().await.unwrap();
+-        println!("Accepted connection from {}", addr);
++        eprintln!("Accepted connection from {}", addr);
+ 
+         // Create a channel for the client
+         let (tx, rx) = mpsc::channel::<Vec<u8>>(128);
+@@ -126,7 +135,15 @@ async fn main() {
+         conn_channels2.lock().unwrap().insert(realm_id, conn_tx);
+ 
+         dh_tx.send(PTCPEvent::Connect(realm_id)).await.unwrap();
+-        conn_rx.await.unwrap();
++        // Si el equipo no confirma, se descarta esta conexión y se sigue atendiendo a las demás.
++        if !matches!(
++            tokio::time::timeout(tokio::time::Duration::from_secs(8), conn_rx).await,
++            Ok(Ok(_))
++        ) {
++            channels2.lock().unwrap().remove(&realm_id);
++            conn_channels2.lock().unwrap().remove(&realm_id);
++            continue;
++        }
+ 
+         let (reader, writer) = client.into_split();
+ 
+diff --git a/src/process.rs b/src/process.rs
+index ae5cec4..fc53f05 100644
+--- a/src/process.rs
++++ b/src/process.rs
+@@ -2,13 +2,14 @@ use std::{
+     collections::HashMap,
+     sync::{Arc, Mutex},
+ };
++use tokio::time::{timeout, Duration, Instant};
+ use tokio::{
+     io::{AsyncReadExt, AsyncWriteExt},
+     net::UdpSocket,
+     sync::{mpsc, oneshot},
+ };
+ 
+-use crate::ptcp::{PTCPBody, PTCPEvent, PTCPPayload, PTCPSession, PTCP};
++use crate::ptcp::{PTCPBody, PTCPEvent, PTCPPacket, PTCPPayload, PTCPSession, PTCP};
+ 
+ /**
+  * Read data from the channel and write it back to the client
+@@ -17,8 +18,7 @@ pub async fn process_writer(
+     mut writer: tokio::net::tcp::OwnedWriteHalf,
+     mut rx: mpsc::Receiver<Vec<u8>>,
+ ) {
+-    loop {
+-        let data = rx.recv().await.unwrap();
++    while let Some(data) = rx.recv().await {
+         if writer.write_all(&data).await.is_err() {
+             println!("Writer: Socket closed by peer.");
+             break;
+@@ -103,46 +103,98 @@ pub async fn dh_writer(
+     }
+ }
+ 
++type Channels = Arc<Mutex<HashMap<u32, mpsc::Sender<Vec<u8>>>>>;
++type ConnChannels = Arc<Mutex<HashMap<u32, oneshot::Sender<bool>>>>;
++
++async fn deliver(body: PTCPBody, channels: &Channels, conn_channels: &ConnChannels) {
++    match body {
++        PTCPBody::Status(realm, status) => {
++            if status == "CONN" {
++                let waiting = conn_channels.lock().unwrap().remove(&realm);
++                if let Some(tx) = waiting {
++                    let _ = tx.send(true);
++                }
++            } else if status == "DISC" {
++                channels.lock().unwrap().remove(&realm);
++            }
++        }
++        PTCPBody::Payload(p) => {
++            let tx = channels.lock().unwrap().get(&p.realm).cloned();
++            if let Some(tx) = tx {
++                let _ = tx.send(p.data).await;
++            }
++        }
++        _ => {}
++    }
++}
++
+ /**
+- * Read data from devices and send it to clients
++ * Read data from devices and send it to clients, in order: duplicates are dropped and
++ * packets that arrive early wait for the missing one (the device sends it again).
+  */
+ pub async fn dh_reader(
+     session: Arc<Mutex<PTCPSession>>,
+     socket: Arc<UdpSocket>,
+-    channels: Arc<Mutex<HashMap<u32, mpsc::Sender<Vec<u8>>>>>,
+-    conn_channels: Arc<Mutex<HashMap<u32, oneshot::Sender<bool>>>>,
++    channels: Channels,
++    conn_channels: ConnChannels,
+ ) {
++    let mut early: HashMap<u32, PTCPPacket> = HashMap::new();
++    let mut gap_since: Option<Instant> = None;
++
+     loop {
+-        let packet = socket.ptcp_read().await;
+-        let packet = session.lock().unwrap().recv(packet);
++        // Heartbeats go out every 5 s and the device answers: silence means the link is dead.
++        let packet = match timeout(Duration::from_secs(25), socket.ptcp_read()).await {
++            Ok(p) => p,
++            Err(_) => {
++                eprintln!("Sin respuesta del equipo: se cierra para reconectar");
++                std::process::exit(3);
++            }
++        };
+ 
+         if let PTCPBody::Empty = packet.body {
++            session.lock().unwrap().recv(packet);
+             continue;
+         }
+ 
+-        let p = session.lock().unwrap().send(PTCPBody::Empty);
+-        socket.ptcp_request(p).await;
+-
+-        match packet.body {
+-            PTCPBody::Status(realm, status) => {
+-                if status == "CONN" {
+-                    conn_channels
+-                        .lock()
+-                        .unwrap()
+-                        .remove(&realm)
+-                        .unwrap()
+-                        .send(true)
+-                        .unwrap();
+-                }
++        let diff = packet.sent.wrapping_sub(session.lock().unwrap().expected()) as i32;
++        if diff > 0 {
++            early.insert(packet.sent, packet);
++            gap_since.get_or_insert_with(Instant::now);
++        } else if diff == 0 {
++            let packet = session.lock().unwrap().recv(packet);
++            deliver(packet.body, &channels, &conn_channels).await;
++        }
++
++        // The missing data never came: continue from the oldest one that did.
++        if !early.is_empty()
++            && (early.len() > 2000
++                || gap_since.map_or(false, |t| t.elapsed() > Duration::from_secs(3)))
++        {
++            let mut s = session.lock().unwrap();
++            let base = s.expected();
++            if let Some(next) = early.keys().copied().min_by_key(|k| k.wrapping_sub(base)) {
++                eprintln!("Se perdieron datos: se sigue desde el siguiente paquete");
++                s.skip_to(next);
+             }
+-            PTCPBody::Payload(p) => {
+-                let tx = channels.lock().unwrap().get(&p.realm).unwrap().clone();
++        }
+ 
+-                if tx.send(p.data).await.is_err() {
+-                    println!("Realm {:08x} unavailable", p.realm);
++        loop {
++            let next = session.lock().unwrap().expected();
++            match early.remove(&next) {
++                Some(p) => {
++                    let p = session.lock().unwrap().recv(p);
++                    deliver(p.body, &channels, &conn_channels).await;
+                 }
++                None => break,
+             }
+-            _ => {}
+         }
++        let base = session.lock().unwrap().expected();
++        early.retain(|k, _| (k.wrapping_sub(base) as i32) > 0);
++        if early.is_empty() {
++            gap_since = None;
++        }
++
++        let ack = session.lock().unwrap().send(PTCPBody::Empty);
++        socket.ptcp_request(ack).await;
+     }
+ }
+diff --git a/src/ptcp.rs b/src/ptcp.rs
+index 660b5be..aa72e95 100644
+--- a/src/ptcp.rs
++++ b/src/ptcp.rs
+@@ -25,7 +25,7 @@ pub enum PTCPBody {
+ }
+ 
+ pub struct PTCPPacket {
+-    sent: u32,
++    pub sent: u32,
+     recv: u32,
+     pid: u32,
+     lmid: u32,
+@@ -262,7 +262,7 @@ impl PTCPSession {
+         /*
+          * Update counters
+          */
+-        self.sent += body.len() as u32;
++        self.sent = self.sent.wrapping_add(body.len() as u32);
+ 
+         self.id += 1;
+         self.count += match body {
+@@ -282,11 +282,20 @@ impl PTCPSession {
+     }
+ 
+     pub fn recv(&mut self, packet: PTCPPacket) -> PTCPPacket {
+-        self.recv += packet.body.len() as u32;
++        self.recv = self.recv.wrapping_add(packet.body.len() as u32);
+         self.rmid = packet.lmid;
+ 
+         packet
+     }
++
++    /// Posición del próximo byte que se espera del equipo.
++    pub fn expected(&self) -> u32 {
++        self.recv
++    }
++
++    pub fn skip_to(&mut self, offset: u32) {
++        self.recv = offset;
++    }
+ }
+ 
+ #[async_trait]
+@@ -297,28 +306,19 @@ pub trait PTCP {
+ 
+ #[async_trait]
+ impl PTCP for UdpSocket {
++    // Sin imprimir cada paquete: en Windows la consola frena la lectura y se pierden datos.
+     async fn ptcp_request(&self, packet: PTCPPacket) {
+-        println!(">>> {}", self.peer_addr().unwrap());
+-        println!("{:?}", packet);
+-        packet.try_print_data();
+-        println!("---");
+-
+-        let packet = packet.serialize();
+-        self.send(&packet).await.unwrap();
++        let _ = self.send(&packet.serialize()).await;
+     }
+ 
+     async fn ptcp_read(&self) -> PTCPPacket {
+-        println!("### {}", self.peer_addr().unwrap());
+-
+-        let mut buf = [0u8; 4096];
+-        let n = self.recv(&mut buf).await.unwrap();
+-
+-        println!("<<< {}", self.peer_addr().unwrap());
+-        let packet = PTCPPacket::parse(&buf[0..n]);
+-        println!("{:?}", packet);
+-        packet.try_print_data();
+-        println!("---");
+-
+-        packet
++        let mut buf = [0u8; 65536];
++        loop {
++            match self.recv(&mut buf).await {
++                Ok(n) if n >= 24 && &buf[0..4] == b"PTCP" => return PTCPPacket::parse(&buf[0..n]),
++                Ok(_) => continue,
++                Err(_) => tokio::time::sleep(std::time::Duration::from_millis(20)).await,
++            }
++        }
+     }
+ }
