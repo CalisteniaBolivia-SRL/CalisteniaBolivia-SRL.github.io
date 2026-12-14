@@ -534,3 +534,12 @@ Falta:
 - Paraguay: confirmar con Servisofts si la app de Paraguay usa otro servidor; si es así, instalar lo mismo ahí.
 
 - Cámaras P2P (13/12): Cristo estable con las 7 cámaras usando dh-p2p corregido (kiosco/camaras/dh-p2p-estable.patch → dh-p2p-v2.exe en la PC puente). Faltan las otras sucursales: hay que escribir la clave de cada grabador (AGREGAR-CAMARAS en la PC puente).
+
+## Huellero sin molinete: lector USB ZK9500 en Equipetrol y otras sucursales (14/12/2026)
+Pedido del director: en sucursales sin molinete, el cliente pone la huella en un lector USB de la computadora de atención al cliente, sin interrumpirla, y la tele muestra quién entró y cuántos días le quedan.
+- ✓ Servidor: `functions/huellero.js` (`huelleroIngesta` con clave propia por sucursal, `huelleroClave` solo Dirección) + reglas puras `huellero-logica.js` (probadas). Escribe `tv_acceso/<sucursal>` (la tele no cambia) y `hu_asistencia`.
+- ✓ Tablero `dashboard/huellero.html` (activar sucursal, clave de la computadora, estado y entradas de hoy), en el manual. Bolivia; Paraguay muestra el aviso (su ERP no entrega datos de clientes a este módulo).
+- ✓ Programa de la computadora: `dashboard/kiosco/huellero/` (PowerShell + `libzkfp.dll` de ZKTeco): `-Probar`, `-Registrar`, modo de fondo con cola sin internet. Las huellas quedan solo en `C:\huellero\huellas.json`.
+- ⏳ **Falta probarlo con el lector real** (no se pudo desde acá): `probar-lector.bat` debe decir «LISTO»; luego registrar una huella y ver la tele. Si el programa del lector no trae `libzkfp.dll` o los nombres de funciones difieren, corregir `huellero.ps1`.
+- ⏳ Falta desplegar las funciones y publicar las reglas (necesita el código de Google del director).
+- ⏳ Falta: marcar la asistencia dentro del ERP (pedir a Servisofts una puerta de ingreso); registrar las huellas de los clientes de Equipetrol; elegir la sucursal en la tele (Pantallas → Molinete).

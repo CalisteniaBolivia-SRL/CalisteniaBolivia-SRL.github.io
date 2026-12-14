@@ -1542,6 +1542,14 @@ service cloud.firestore {
     }
     // Último acceso por molinete (lo escribe el servidor): la tele lo lee por su key de sucursal, sin listar.
     match /tv_acceso/{key} { allow get: if true; allow list, write: if false; }
+    /* Huellero sin molinete (lector USB en la computadora de la sucursal). La clave solo la crea el servidor; el programa no entra por acá. */
+    match /hu_equipo/{suc} {
+      allow read: if refAdmin() || equipoATC();
+      allow create: if refAdmin() && !('clave_sha256' in request.resource.data);
+      allow update: if refAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activo', 'nombre']);
+      allow delete: if false;
+    }
+    match /hu_asistencia/{id} { allow read: if refAdmin() || equipoATC(); allow write: if false; }
     /* Constancia de cada sucursal para el Muro de récords de la tele (la prepara el servidor). */
     match /tv_constancia/{key} { allow get: if true; allow list, write: if false; }
     match /srv_molinetes/{d} { allow read: if veTv(); allow write: if false; }

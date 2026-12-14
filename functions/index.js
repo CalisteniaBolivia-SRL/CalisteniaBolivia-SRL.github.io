@@ -299,6 +299,10 @@ exports.autoAgenda = auto.autoAgenda;
 
 /* Molinetes en vivo: la tele muestra a quien acaba de pasar (molinetes-vivo.js). */
 exports.molinetesVivo = require("./molinetes-vivo").molinetesVivo;
+/* Huellero sin molinete: lector USB en la computadora de la sucursal (huellero.js). */
+const huellero = require("./huellero");
+exports.huelleroIngesta = huellero.huelleroIngesta;
+exports.huelleroClave = huellero.huelleroClave;
 /* Constancia para la tele: los más constantes de cada sucursal (constancia-tv.js). */
 exports.constanciaTv = require("./constancia-tv").constanciaTv;
 exports.autoAlertas = auto.autoAlertas;
