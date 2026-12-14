@@ -543,3 +543,5 @@ Pedido del director: en sucursales sin molinete, el cliente pone la huella en un
 - ⏳ **Falta probarlo con el lector real** (no se pudo desde acá): `probar-lector.bat` debe decir «LISTO»; luego registrar una huella y ver la tele. Si el programa del lector no trae `libzkfp.dll` o los nombres de funciones difieren, corregir `huellero.ps1`.
 - ⏳ Falta desplegar las funciones y publicar las reglas (necesita el código de Google del director).
 - ⏳ Falta: marcar la asistencia dentro del ERP (pedir a Servisofts una puerta de ingreso); registrar las huellas de los clientes de Equipetrol; elegir la sucursal en la tele (Pantallas → Molinete).
+- ✓ Pantallas: el menú de la tele ahora es «Sucursal» y lista TODAS las del gimnasio con su tipo (con molinete / huellero USB / sin molinete). Falta desplegar `molinetesVivo` (lee la lista completa de sucursales del ERP): sin eso Equipetrol no aparece todavía ni se puede activar el huellero desde su tablero.
+- ⏳ Falta: que Dirección autorice el acceso público de `huelleroIngesta` y `huelleroClave` (Cloud Functions Invoker para allUsers): el control de seguridad bloqueó ese cambio.

@@ -50,7 +50,9 @@
             M.firmaP = f; if (primera || (!M.escribiendo && M.vista !== "ahora")) pintar();
         }, mal));
         if (!PY && !HY) db().collection("srv_molinetes").doc("estado").onSnapshot(function (d) { M.estadoMol = d.exists ? d.data() : null; if (M.lp && !M.escribiendo) pintar(); }, function () {});
-        if (!PY && !HY) db().collection("srv_molinetes").doc("catalogo").get().then(function (d) { M.sucs = d.exists ? d.data().sucursales || [] : []; if (M.lp) pintar(); autoSede(); }, function () {});
+        if (!PY && !HY) db().collection("srv_molinetes").doc("catalogo").get().then(function (d) { M.sucs = d.exists ? d.data().sucursales || [] : []; M.todas = d.exists ? d.data().todas || [] : []; if (M.lp) pintar(); autoSede(); }, function () {});
+        /* Sucursales con huellero USB (sin molinete): se listan junto a las de molinete. */
+        if (!PY && !HY) db().collection("hu_equipo").onSnapshot(function (s) { M.hu = {}; s.docs.forEach(function (d) { if (d.data().activo !== false) M.hu[d.id] = d.data().nombre || d.id; }); if (M.lp) pintar(); }, function () {});
         M.bajas.push(col("tv_lista").onSnapshot(function (r) {
             M.listas = r.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (a, b) { return String(a.nombre || "").localeCompare(String(b.nombre || "")); });
             if (!M.listaId || !M.listas.some(function (l) { return l.id === M.listaId; })) M.listaId = M.listas[0] ? M.listas[0].id : null;
@@ -98,6 +100,15 @@
         wrap.appendChild(formPantalla());
         return wrap;
     }
+    /* Opciones de sucursal para una pantalla: todas las del gimnasio (si el servidor ya las envió), con su tipo. */
+    function sucOpciones() {
+        var con = {}; (M.sucs || []).forEach(function (x) { con[x.key] = x.nombre; });
+        var hu = M.hu || {}, base = (M.todas && M.todas.length) ? M.todas : (M.sucs || []).concat(Object.keys(hu).map(function (k) { return { key: k, nombre: hu[k] }; }));
+        var vistos = {}, out = [];
+        base.forEach(function (x) { if (!x || !x.key || vistos[x.key]) return; vistos[x.key] = 1; out.push({ key: x.key, nombre: x.nombre, tipo: hu[x.key] ? "huellero USB" : con[x.key] ? "con molinete" : "sin molinete" }); });
+        Object.keys(hu).forEach(function (k) { if (!vistos[k]) out.push({ key: k, nombre: hu[k], tipo: "huellero USB" }); });
+        return out.sort(function (a, b) { return String(a.nombre).localeCompare(String(b.nombre)); });
+    }
     /* Lo que dice el servidor sobre la lectura de molinetes (srv_molinetes/estado). */
     function estadoMolinetes() {
         var e = M.estadoMol; if (!e) return "Molinetes: el servidor todavía no los leyó.";
@@ -112,8 +123,9 @@
         var sel = el("select", { "aria-label": "Lista de " + p.nombre }, opcionesLista(p.lista || ""));
         sel.addEventListener("change", function () { hacer({ lista: sel.value || null }, "Lista cambiada en " + p.nombre + "."); });
         /* Molinete: la tele muestra a quien acaba de pasar (foto, nombre, días que le quedan). Solo Bolivia lee molinetes. */
-        var molSel = el("select", { "aria-label": "Molinete de " + p.nombre }, [el("option", { value: "", text: "Sin molinete" })].concat((M.sucs || []).map(function (x) { return el("option", { value: x.key, text: x.nombre, selected: x.key === p.acceso_sucursal }); })));
-        molSel.addEventListener("change", function () { hacer(molSel.value ? { acceso_sucursal: molSel.value, sucursal: molSel.options[molSel.selectedIndex].text } : { acceso_sucursal: null }, molSel.value ? p.nombre + " ahora muestra a quien pasa por el molinete de " + molSel.options[molSel.selectedIndex].text + "." : "Molinete quitado de " + p.nombre + "."); });
+        /* Siempre se puede elegir la sucursal. Cada una dice si tiene molinete, huellero USB o si todavía no tiene ninguno. */
+        var molSel = el("select", { "aria-label": "Sucursal de " + p.nombre }, [el("option", { value: "", text: "Sin molinete ni huellero" })].concat(sucOpciones().map(function (x) { return el("option", { value: x.key, text: x.nombre + " · " + x.tipo, selected: x.key === p.acceso_sucursal }); })));
+        molSel.addEventListener("change", function () { var nom = molSel.value ? molSel.options[molSel.selectedIndex].text.split(" · ")[0] : ""; hacer(molSel.value ? { acceso_sucursal: molSel.value, sucursal: nom } : { acceso_sucursal: null }, molSel.value ? p.nombre + " ahora muestra a quien entra en " + nom + "." : "Sucursal quitada de " + p.nombre + "."); });
         /* Horario: fuera de esa franja la pantalla queda en negro y sin sonido (y, con el APK nuevo, la tele se duerme). Vacío = siempre prendida. */
         var hz = p.horario || {}, hAb = el("input", { type: "time", value: hz.abre || "", "aria-label": "Abre " + p.nombre }), hCi = el("input", { type: "time", value: hz.cierra || "", "aria-label": "Cierra " + p.nombre });
         var guardarH = function () {
