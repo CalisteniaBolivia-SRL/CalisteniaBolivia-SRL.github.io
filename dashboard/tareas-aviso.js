@@ -31,7 +31,7 @@
     }
     CMFB.listo.then(function () {
         if (!CMFB.sesionVigente() || !(CMFB.tieneRolPais("administracion") || CMFB.tieneRolPais("direccion"))) return;
-        firebase.firestore().collection((PY ? "py_" : "") + "adm_tarea").where("estado", "==", "pendiente").get()
+        firebase.firestore().collection((window.CM_PREF || "") + "adm_tarea").where("estado", "==", "pendiente").get()
             .then(function (q) { pintar(q.docs.map(function (x) { return x.data(); })); }, function () {});
     });
 })();

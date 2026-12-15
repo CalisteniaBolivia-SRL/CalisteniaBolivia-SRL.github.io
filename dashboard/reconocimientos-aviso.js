@@ -12,7 +12,7 @@
     document.head.appendChild(css);
     var ancla = document.getElementById("cm-sesion") || document.querySelector(".cm-barra");
     if (ancla && ancla.parentNode) ancla.parentNode.insertBefore(franja, ancla.nextSibling); else document.body.insertBefore(franja, document.body.firstChild);
-    function col() { return firebase.firestore().collection((PY ? "py_" : "") + "car_publicar"); }
+    function col() { return firebase.firestore().collection((window.CM_PREF || "") + "car_publicar"); }
     function pintar(l) {
         franja.textContent = "";
         if (!l.length) { franja.hidden = true; return; }

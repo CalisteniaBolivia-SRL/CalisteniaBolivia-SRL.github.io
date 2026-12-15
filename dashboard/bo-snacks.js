@@ -9,7 +9,7 @@
    ===================================================================================================== */
 (function () {
     "use strict";
-    if (window.CM_PAIS === "paraguay") return;
+    if (window.CM_PAIS === "paraguay" || window.CM_PAIS === "hybrid") return;   // Hybrid: sin snacks de Calistenia
     var INICIO = "2026-04-07";   // primera venta de snacks en el ERP de Bolivia
     /* Limpieza: las memorias viejas de snacks llenaban el navegador. */
     ["bo_acc_snack_v1", "bo_snack_modelos_v1", "snk_bo_v1", "snk_py_v1"].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });

@@ -77,4 +77,43 @@ function resumir(d, hoy, diasAtras) {
     const hasta = Object.values(d.cobertura).sort().pop() || "";
     return { meses: red(mes).sort((a, b) => a.mes.localeCompare(b.mes)), dias: red(dia).sort((a, b) => a.fecha.localeCompare(b.fecha)), saldos, datos_hasta: hasta };
 }
-module.exports = { parseCSV, cargar, resumir };
+/* Detalle completo (pedido del director, 14/12): cada fila de venta y de movimiento tal como la exporta Xperto, con la
+   cabecera del reporte, agrupada por tipo, sucursal y mes. Sirve para que los tableros de Calistenia funcionen con Hybrid
+   y Xtreme hasta conectar el ERP. Lleva nombres de clientes: el servidor lo guarda solo para Dirección General. */
+const celda = (x) => String(x == null ? "" : x).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 200);
+function cabeceraDe(rows, esDato) {
+    const i = rows.findIndex(esDato); if (i <= 0) return [];
+    for (let j = i - 1; j >= 0; j--) if (rows[j].filter((x) => String(x).trim()).length >= 4) return rows[j].slice(0, 60).map(celda);
+    return [];
+}
+function detalle(DIR) {
+    const files = fs.readdirSync(DIR).filter((n) => /^xperto.*\.csv$/i.test(n)).map((n) => ({ n, t: fs.statSync(path.join(DIR, n)).mtimeMs })).sort((a, b) => a.t - b.t);
+    const grupos = new Map();
+    const poner = (tipo, suc, mes, cab, clave, fila) => {
+        const k = tipo + "|" + suc + "|" + mes, g = grupos.get(k) || { tipo, sucursal: suc, mes, cabecera: cab, filas: new Map() };
+        if (cab.length) g.cabecera = cab; g.filas.set(clave, fila.slice(0, 60).map(celda)); grupos.set(k, g);
+    };
+    for (const { n } of files) {
+        const buf = fs.readFileSync(path.join(DIR, n));
+        let txt = buf.toString("utf8"); if (txt.includes("�")) txt = buf.toString("latin1");
+        const rows = parseCSV(txt.replace(/^﻿/, "")); if (!rows.length) continue;
+        const titulo = rows[0][0].toUpperCase(), low = n.toLowerCase();
+        if (titulo.startsWith("REGISTRO GENERAL DE VENTAS")) {
+            const suc = low.includes("central") ? "Hybrid Central" : low.includes("paragua") ? "Xtreme Paraguá" : low.includes("hybrid") ? "Hybrid" : null;
+            if (!suc) continue;
+            const esDato = (r) => !!iso(r[11]) && /^\d+$/.test(r[9] || "");
+            const cab = cabeceraDe(rows, esDato);
+            for (const r of rows) if (esDato(r)) poner("ventas", suc, iso(r[11]).slice(0, 7), cab, r[9], r);
+        } else if (titulo.startsWith("DETALLE DE TRANSACCIONES")) {
+            const esDato = (r) => r.some((x) => x === "EGRESO" || x === "INGRESO");
+            const cab = cabeceraDe(rows, esDato);
+            for (const r of rows) {
+                if (!esDato(r)) continue;
+                const i = r.findIndex((x) => x === "EGRESO" || x === "INGRESO"), fecha = iso(r[i + 2]), suc = EGR_SUC[r[4]] || celda(r[4]) || "Sin sucursal";
+                if (fecha) poner("transacciones", suc, fecha.slice(0, 7), cab, r[i] + "|" + r[i + 1], r);
+            }
+        }
+    }
+    return [...grupos.values()].map((g) => Object.assign({}, g, { filas: [...g.filas.values()] }));
+}
+module.exports = { parseCSV, cargar, resumir, detalle };
