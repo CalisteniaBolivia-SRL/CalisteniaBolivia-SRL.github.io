@@ -1,22 +1,41 @@
 name: Publicar reglas de Firestore
 # Cada vez que cambia firestore.rules en main, se publican solas (sin pedirle nada a nadie).
-# Necesita el secreto FIREBASE_SERVICE_ACCOUNT (clave JSON de una cuenta de servicio con rol «Administrador de reglas de Firebase»).
+# Acceso SIN claves (la organización bloquea las claves de cuentas de servicio): GitHub se identifica ante Google
+# (Workload Identity Federation, pool «github», proveedor «centro-de-comando») y actúa como la cuenta
+# github-reglas-firestore, que solo tiene el rol «Administrador de reglas de Firebase».
+# El proveedor solo acepta este repositorio (repository_id 1406577882) y la rama main.
 on:
   push:
     branches: [main]
     paths: ["firestore.rules"]
   workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
 jobs:
   reglas:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Clave de la cuenta de servicio
-        env:
-          CLAVE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          if [ -z "$CLAVE" ]; then echo "Falta el secreto FIREBASE_SERVICE_ACCOUNT"; exit 1; fi
-          printf '%s' "$CLAVE" > "$RUNNER_TEMP/sa.json"
-          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+      - name: Identificarse ante Google (sin claves)
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/144672542100/locations/global/workloadIdentityPools/github/providers/centro-de-comando
+          service_account: github-reglas-firestore@centro-de-comando-a57cf.iam.gserviceaccount.com
+          token_format: access_token
       - name: Publicar reglas
-        run: npx --yes firebase-tools@13 deploy --only firestore:rules --project centro-de-comando-a57cf --non-interactive
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          PROYECTO: centro-de-comando-a57cf
+        run: |
+          set -euo pipefail
+          API="https://firebaserules.googleapis.com/v1/projects/$PROYECTO"
+          # 1) Crea el ruleset (Google valida la sintaxis; si hay un error, falla acá y no se publica nada).
+          jq -n --rawfile c firestore.rules '{source:{files:[{name:"firestore.rules",content:$c}]}}' > "$RUNNER_TEMP/ruleset.json"
+          curl -sS --fail-with-body -X POST "$API/rulesets" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data @"$RUNNER_TEMP/ruleset.json" > "$RUNNER_TEMP/creado.json"
+          RULESET=$(jq -r .name "$RUNNER_TEMP/creado.json")
+          echo "Ruleset creado: $RULESET"
+          # 2) Lo pone en vigor para Firestore.
+          jq -n --arg n "projects/$PROYECTO/releases/cloud.firestore" --arg r "$RULESET" '{release:{name:$n,rulesetName:$r}}' > "$RUNNER_TEMP/release.json"
+          curl -sS --fail-with-body -X PATCH "$API/releases/cloud.firestore" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data @"$RUNNER_TEMP/release.json" | jq -r '"Reglas en vigor: " + .rulesetName'
