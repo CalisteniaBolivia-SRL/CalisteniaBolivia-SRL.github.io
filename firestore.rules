@@ -101,6 +101,11 @@ service cloud.firestore {
     match /hx_diario/{d} {
       allow read: if dueno();   // lo escribe solo la función hxIngesta (agente de la computadora de Hybrid)
     }
+    /* Detalle de Xperto (ventas y movimientos con nombres de clientes) para los tableros de Hybrid y Xtreme. Lo escribe
+       solo la función hxIngesta; lo lee solo Dirección General. */
+    match /hy_xperto/{d} {
+      allow read: if dueno();
+    }
     match /hx_estado/{d} {
       allow read: if dueno();
       allow write: if dueno() && d == 'ultimo' && soloCampos(['ultimo_mes', 'fecha', 'por', 'filas', 'dias', 'saldos', 'datos_hasta']);

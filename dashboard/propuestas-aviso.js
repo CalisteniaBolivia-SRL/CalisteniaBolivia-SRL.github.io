@@ -11,7 +11,7 @@
     document.head.appendChild(css);
     var ancla = document.getElementById("cm-sesion") || document.querySelector(".cm-barra");
     if (ancla && ancla.parentNode) ancla.parentNode.insertBefore(franja, ancla.nextSibling); else document.body.insertBefore(franja, document.body.firstChild);
-    function col() { return firebase.firestore().collection((PY ? "py_" : "") + "sup_propuesta"); }
+    function col() { return firebase.firestore().collection((window.CM_PREF || "") + "sup_propuesta"); }
     function responder(p, estado, btns) {
         var r = estado === "rechazada" ? prompt("¿Por qué no va? (le llega al supervisor)", "") : "";
         if (r === null) return;
