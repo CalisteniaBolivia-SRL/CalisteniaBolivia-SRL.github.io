@@ -5,6 +5,7 @@
    Se carga sola desde tema.js, que ya está en todos los módulos. */
 (function () {
     "use strict";
+    return;   /* DESACTIVADA por el director (15/12/2026): bloqueaba a todos. Se reactiva solo cuando se pruebe una solución. */
     var q = new URLSearchParams(location.search);
     if (q.get("kiosco") || q.get("gira") || q.get("pc") || q.get("sinubic")) return;
     try { if (window.self !== window.top) return; } catch (e) { return; }
