@@ -51,10 +51,10 @@
         }, function (e) { S.error = e && e.code === "permission-denied" ? "No se pudo guardar tu ubicación (falta un permiso en la base). Avisale a Dirección." : "No se pudo guardar tu ubicación."; });
     }
     /* El registro de ingreso del día: se crea una sola vez; si ya existe, la base lo rechaza y no pasa nada. */
-    function registrarIngreso(pos) {
+    function registrarIngreso(pos, sinUbic) {
         var dia = hoy(), marca = "cm_ingreso_" + (PY ? "py" : "bo") + "_" + uid() + "_" + dia;
         try { var previo = localStorage.getItem(marca); if (previo) { S.ingreso = previo; return Promise.resolve(); } } catch (e) {}
-        var d = V.armarIngreso({ key: uid(), nombre: nombre(), rol: rol(), pos: pos, ahoraMs: Date.now(), py: PY, acepto: S.acepto });
+        var d = V.armarIngreso({ key: uid(), nombre: nombre(), rol: rol(), pos: pos, sinUbic: sinUbic, equipo: V.equipo ? V.equipo(navigator.userAgent) : "", ahoraMs: Date.now(), py: PY, acepto: S.acepto });
         return col("ub_ingreso").doc(uid() + "_" + dia).set(d).then(function () { S.ingreso = d.fecha; }, function () {
             return col("ub_ingreso").doc(uid() + "_" + dia).get().then(function (x) { if (x.exists) S.ingreso = x.data().fecha; }, function () {});
         }).then(function () { try { if (S.ingreso) localStorage.setItem(marca, S.ingreso); } catch (e) {} });
@@ -62,7 +62,7 @@
     function alPosicion(p) {
         if (!S.activa) return;
         var pos = { lat: p.coords.latitude, lon: p.coords.longitude, prec: p.coords.accuracy };
-        S.ultPos = pos;
+        S.ultPos = pos; if (!S.ult && S.error && /todavía|Sin señal/.test(S.error)) S.error = "";
         if (V.jornadaVencida(S.inicio, Date.now()) || V.diaLocal(Date.parse(S.inicio), PY) !== hoy()) { terminar(true); return; }
         if (!(window.CMFB && CMFB.sesionVigente())) { parar(); return; }
         if (V.debeEnviar(S.ult, pos, Date.now()) || (modulo() && modulo() !== S.modEnviado)) enviar(pos, true).then(avisar);
@@ -86,16 +86,36 @@
     }
 
     /* ---------- empezar / terminar ---------- */
+    /* Funciona en cualquier celular, navegador o compu:
+       1. Pide una posición rápida (sin exigir GPS fino, sirve la de los últimos 5 min). Hasta 15 s como máximo, conteste o no el navegador.
+       2. Si la dio: entra con su lugar. Si no contestó o no tenía señal: entra igual y el ingreso queda «sin ubicación» con el motivo
+          (Dirección lo ve); el seguimiento sigue intentando y la manda apenas la consiga.
+       3. Solo no entra si la ubicación está BLOQUEADA (o el navegador no la tiene): ahí se explica cómo darla en ese celular.
+       Nunca espera a internet: el ingreso se guarda por detrás (con mala señal la base lo manda cuando puede). */
+    function ubicarRapido(cb) {
+        if (!navigator.geolocation) { cb(null, "sin-api"); return; }
+        var listo = false; function fin(p, m) { if (listo) return; listo = true; cb(p, m); }
+        try {
+            navigator.geolocation.getCurrentPosition(function (p) { fin({ lat: p.coords.latitude, lon: p.coords.longitude, prec: p.coords.accuracy }, ""); },
+                function (e) { fin(null, e && e.code === 1 ? "denegado" : e && e.code === 2 ? "sin-senal" : "sin-respuesta"); },
+                { enableHighAccuracy: false, maximumAge: 300000, timeout: 12000 });
+        } catch (e) { fin(null, "sin-api"); return; }
+        setTimeout(function () { fin(null, "sin-respuesta"); }, 15000);
+    }
     function empezar(alTerminar) {
-        if (!navigator.geolocation) { S.error = "Este celular o navegador no permite leer la ubicación."; avisar(); if (alTerminar) alTerminar(false); return; }
         S.error = "";
-        navigator.geolocation.getCurrentPosition(function (p) {
-            var pos = { lat: p.coords.latitude, lon: p.coords.longitude, prec: p.coords.accuracy };
+        ubicarRapido(function (pos, motivo) {
+            if (motivo === "denegado" || motivo === "sin-api") {
+                S.error = motivo === "denegado" ? "denegado" : "sin-api"; avisar();
+                if (alTerminar) alTerminar(false, motivo); return;
+            }
             S.activa = true; S.inicio = new Date().toISOString(); S.acepto = S.inicio; S.ult = null; S.enviadas = 0; S.ultPos = pos; guardarLocal();
+            if (!pos) S.error = motivo === "sin-senal" ? "Sin señal de ubicación: se manda apenas el celular la consiga." : "El celular no dio la ubicación todavía: se manda apenas la consiga.";
             seguir();
-            registrarIngreso(pos).then(function () { return enviar(pos, true); }).then(function () { avisar(); if (alTerminar) alTerminar(true); });
+            registrarIngreso(pos, pos ? "" : motivo).then(function () { return pos ? enviar(pos, true) : null; }).then(avisar, avisar);
             avisar();
-        }, function (e) { alError(e); if (alTerminar) alTerminar(false); }, { enableHighAccuracy: true, timeout: 20000 });
+            if (alTerminar) alTerminar(true, motivo);
+        });
     }
     function terminar(auto, sinEsperar) {
         parar(); var pos = S.ultPos, estaba = S.activa; S.activa = false; guardarLocal();
@@ -127,8 +147,17 @@
         if (!elFranja) { elFranja = document.createElement("div"); elFranja.className = "jg-franja"; elFranja.setAttribute("role", "status"); document.body.appendChild(elFranja); }
         elFranja.textContent = "";
         var b = document.createElement("b"); b.textContent = "● Jornada en curso"; elFranja.appendChild(b);
-        var t = document.createElement("span"); t.textContent = "desde las " + hora(S.inicio) + (S.error ? " · " + S.error : ""); elFranja.appendChild(t);
+        var t = document.createElement("span"); t.textContent = "desde las " + hora(S.inicio) + (S.error && S.error !== "denegado" && S.error !== "sin-api" ? " · " + S.error : ""); elFranja.appendChild(t);
         var x = document.createElement("button"); x.type = "button"; x.textContent = "Terminar"; x.onclick = function () { if (confirm("¿Terminar tu jornada? Dejás de mandar tu ubicación.")) terminar(false); }; elFranja.appendChild(x);
+    }
+    var UA = navigator.userAgent || "", APP_INTERNA = /FBAN|FBAV|FB_IAB|Instagram|TikTok|musical_ly|Line\/|Snapchat|; wv\)/i.test(UA);
+    var IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1), ANDROID = /Android/i.test(UA);
+    function ayuda(motivo) {
+        if (APP_INTERNA) return "Estás dentro de otra app (Instagram, Facebook, TikTok…), que no deja dar la ubicación. Tocá «Copiar enlace» y abrilo en Chrome o Safari.";
+        if (motivo === "sin-api") return "Este navegador no permite dar la ubicación. Tocá «Copiar enlace» y abrilo en Chrome o Safari.";
+        if (IOS) return "La ubicación está bloqueada. En el iPhone: Ajustes → Privacidad y seguridad → Localización: activada, y en «Safari» (o «Chrome») elegí «Al usar la app». Volvé y tocá «Registrar ingreso».";
+        if (ANDROID) return "La ubicación está bloqueada. Prendé la Ubicación del celular (bajá la barra de arriba) y tocá el candado o los ajustes al lado de la dirección → Permisos → Ubicación → Permitir. Después tocá «Registrar ingreso».";
+        return "La ubicación está bloqueada. Tocá el candado de la barra de direcciones → Ubicación → Permitir y volvé a tocar «Registrar ingreso». En Windows también: Configuración → Privacidad → Ubicación.";
     }
     function aviso() {
         if (document.getElementById("jg-velo")) return;
@@ -144,11 +173,20 @@
         var no = document.createElement("button"); no.type = "button"; no.textContent = "Ahora no";
         ck.onchange = function () { si.disabled = !ck.checked; };
         no.onclick = function () { velo.remove(); };
+        var copiar = document.createElement("button"); copiar.type = "button"; copiar.textContent = "Copiar enlace"; copiar.style.display = "none";
+        copiar.onclick = function () { var u = location.href; try { navigator.clipboard.writeText(u).then(function () { copiar.textContent = "Copiado: pegalo en Chrome o Safari"; }, function () { copiar.textContent = u; }); } catch (x) { copiar.textContent = u; } };
         si.onclick = function () {
-            si.disabled = true; er.textContent = "";
-            empezar(function (ok) { if (ok) velo.remove(); else { er.textContent = S.error || "No se pudo registrar el ingreso."; si.disabled = !ck.checked; } });
+            si.disabled = true; er.textContent = ""; var seg = 0;
+            si.textContent = "Buscando tu ubicación…";
+            var reloj = setInterval(function () { seg++; si.textContent = "Buscando tu ubicación… " + seg + " s"; }, 1000);
+            empezar(function (ok, motivo) {
+                clearInterval(reloj); si.textContent = "Registrar ingreso";
+                if (ok) { velo.remove(); return; }
+                er.textContent = ayuda(motivo); si.disabled = !ck.checked;
+                if (APP_INTERNA || motivo === "sin-api") copiar.style.display = "";
+            });
         };
-        ac.appendChild(si); ac.appendChild(no); c.appendChild(ac); velo.appendChild(c); document.body.appendChild(velo);
+        ac.appendChild(si); ac.appendChild(no); ac.appendChild(copiar); c.appendChild(ac); velo.appendChild(c); document.body.appendChild(velo);
     }
     function esPortal() { return /\/dashboard\/?$|\/dashboard\/index\.html$|^\/?$|\/index\.html$/.test(location.pathname) && !/[?&]embed=1/.test(location.search); }
 
@@ -160,7 +198,7 @@
     }
 
     window.JORNADA = {
-        activa: function () { return S.activa; }, inicio: function () { return S.inicio; }, enviadas: function () { return S.enviadas; }, error: function () { return S.error; },
+        activa: function () { return S.activa; }, inicio: function () { return S.inicio; }, enviadas: function () { return S.enviadas; }, error: function () { return S.error === "denegado" || S.error === "sin-api" ? ayuda(S.error) : S.error; },
         ingreso: function () { return S.ingreso; }, empezar: empezar, terminar: terminar, retomar: retomar, rol: rol,
         alCambiar: function (f) { S.oyentes.push(f); }, sucursales: function (f) { S.sucs = f; }
     };

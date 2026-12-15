@@ -69,10 +69,22 @@
         catch (e) { return new Date(ms - 4 * 3600000).toISOString().slice(0, 10); }
     }
     /* El registro de ingreso del día (ub_ingreso/<id>_<día>): la primera vez que la persona empieza su jornada ese día. */
+    /* Sin posición (el celular no contestó o no tenía señal): el ingreso queda igual, con sin_ubic = motivo y sin coordenadas. */
     function armarIngreso(o) {
-        var p = o.pos || {};
-        return { key_usuario: String(o.key || ""), nombre: String(o.nombre || "").slice(0, 80), rol: String((o.rol && o.rol.id) || "equipo").slice(0, 30), rol_nombre: String((o.rol && o.rol.nombre) || "Equipo").slice(0, 40),
-            dia: diaLocal(o.ahoraMs, o.py), fecha: new Date(o.ahoraMs).toISOString(), lat: redondear(p.lat, 5), lon: redondear(p.lon, 5), prec: p.prec != null ? Math.max(0, Math.round(Number(p.prec))) : null, acepto: String(o.acepto || "") };
+        var p = o.pos, d = { key_usuario: String(o.key || ""), nombre: String(o.nombre || "").slice(0, 80), rol: String((o.rol && o.rol.id) || "equipo").slice(0, 30), rol_nombre: String((o.rol && o.rol.nombre) || "Equipo").slice(0, 40),
+            dia: diaLocal(o.ahoraMs, o.py), fecha: new Date(o.ahoraMs).toISOString(), acepto: String(o.acepto || "") };
+        if (p && posValida(p)) { d.lat = redondear(p.lat, 5); d.lon = redondear(p.lon, 5); d.prec = p.prec != null ? Math.max(0, Math.round(Number(p.prec))) : null; }
+        else d.sin_ubic = String(o.sinUbic || "sin-respuesta").slice(0, 20);
+        if (o.equipo) d.equipo = String(o.equipo).slice(0, 60);
+        return d;
+    }
+    /* Celular y navegador en pocas palabras, para saber desde qué equipo entró cada uno (ej. «iPhone · Safari»). */
+    function equipo(ua) {
+        ua = String(ua || "");
+        var so = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? ((/;\s*([^;)]+?)\s+Build\//.exec(ua) || [])[1] || "Android") : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "Otro";
+        var nav = /Instagram/.test(ua) ? "dentro de Instagram" : /FBAN|FBAV|FB_IAB/.test(ua) ? "dentro de Facebook" : /TikTok|musical_ly/.test(ua) ? "dentro de TikTok" : /; wv\)/.test(ua) ? "dentro de otra app"
+            : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /EdgA?\//.test(ua) ? "Edge" : /OPR\/|Opera/.test(ua) ? "Opera" : /Firefox|FxiOS/.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "otro navegador";
+        return so + " · " + nav;
     }
     function minutos(ms) { return Math.max(0, Math.round(ms / 60000)); }
     function duracion(min) { return min < 60 ? min + " min" : (Math.floor(min / 60) + " h" + (min % 60 ? " " + (min % 60) + " min" : "")); }
@@ -92,6 +104,6 @@
         return v.dist_m <= 500 ? { clave: "ok", color: "#6FBF95", texto: "En la sucursal (a " + v.dist_m + " m)" }
             : { clave: "lejos", color: "#E5736B", texto: "Lejos: a " + (Math.round(v.dist_m / 100) / 10) + " km de la sucursal" };
     }
-    var API = { CADA_MS: CADA_MS, HORAS_MAX: HORAS_MAX, EN_SUCURSAL_M: EN_SUCURSAL_M, km: km, posValida: posValida, cercana: cercana, debeEnviar: debeEnviar, jornadaVencida: jornadaVencida, armarDoc: armarDoc, ROLES: ROLES, rolDe: rolDe, diaLocal: diaLocal, armarIngreso: armarIngreso, estado: estado, visitaTono: visitaTono, duracion: duracion };
+    var API = { CADA_MS: CADA_MS, HORAS_MAX: HORAS_MAX, EN_SUCURSAL_M: EN_SUCURSAL_M, km: km, posValida: posValida, cercana: cercana, debeEnviar: debeEnviar, jornadaVencida: jornadaVencida, armarDoc: armarDoc, ROLES: ROLES, rolDe: rolDe, diaLocal: diaLocal, armarIngreso: armarIngreso, equipo: equipo, estado: estado, visitaTono: visitaTono, duracion: duracion };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.RUTA_VIVO_LOGICA = API;
 })(typeof window !== "undefined" ? window : globalThis);
