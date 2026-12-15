@@ -12,7 +12,7 @@
 # =====================================================================================================
 param([switch]$Probar, [switch]$Registrar, [switch]$Estado)
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.0'
+$VERSION = '1.1'
 $Dir = 'C:\huellero'
 $Url = 'https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/huelleroIngesta'
 $ArchHuellas = Join-Path $Dir 'huellas.json'; $ArchCola = Join-Path $Dir 'cola.json'; $ArchConfig = Join-Path $Dir 'config.json'; $Pausa = Join-Path $Dir 'pausa.flag'; $Log = Join-Path $Dir 'huellero.log'
@@ -65,7 +65,7 @@ function Leer-Dedo($L, [int]$seg) {
     while ((Get-Date) -lt $fin) {
         $t = New-Object byte[] 2048; [uint32]$cb = 2048
         if ([ZK]::ZKFPM_AcquireFingerprint($L.Dev, $L.Img, [uint32]$L.Img.Length, $t, [ref]$cb) -eq 0 -and $cb -gt 0) { $r = New-Object byte[] $cb; [Array]::Copy($t, $r, $cb); return , $r }
-        Start-Sleep -Milliseconds 150
+        Start-Sleep -Milliseconds 50
     }
     return $null
 }
@@ -87,6 +87,16 @@ function Llamar($c, $cuerpo) {
     $h = @{ 'x-huellero-sucursal' = [string]$c.sucursal; 'x-huellero-clave' = [string]$c.clave }
     $bytes = [Text.Encoding]::UTF8.GetBytes(($cuerpo | ConvertTo-Json -Compress))
     return Invoke-RestMethod -Uri $Url -Method Post -Headers $h -ContentType 'application/json; charset=utf-8' -Body $bytes -TimeoutSec 25
+}
+# Envío SIN ESPERAR (modo de fondo): la conexión queda abierta y se reusa, y el lector sigue leyendo mientras el servidor responde.
+Add-Type -AssemblyName System.Net.Http
+$script:Http = $null
+function Enviar-Sin-Esperar($c, $cuerpo) {
+    if (-not $script:Http) { $script:Http = New-Object System.Net.Http.HttpClient; $script:Http.Timeout = [TimeSpan]::FromSeconds(25) }
+    $m = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Post, $Url)
+    [void]$m.Headers.TryAddWithoutValidation('x-huellero-sucursal', [string]$c.sucursal); [void]$m.Headers.TryAddWithoutValidation('x-huellero-clave', [string]$c.clave)
+    $m.Content = New-Object System.Net.Http.StringContent(($cuerpo | ConvertTo-Json -Compress), [Text.Encoding]::UTF8, 'application/json')
+    return $script:Http.SendAsync($m)
 }
 function Sonar($c, $tipo) { if (-not $c.sonido) { return }; try { if ($tipo -eq 'ok') { [Console]::Beep(1200, 120) } else { [Console]::Beep(400, 250); [Console]::Beep(400, 250) } } catch { } }
 
@@ -122,9 +132,21 @@ if ($Registrar) {
             $cuerpo = @{ accion = 'buscar' }
             if ($q -like 't:*') { $cuerpo.telefono = $q.Substring(2).Trim() } elseif ($q -like 'c:*') { $cuerpo.correo = $q.Substring(2).Trim() } else { $cuerpo.ci = $q.Trim() }
             try { $r = Llamar $c $cuerpo } catch { Write-Host ('No se pudo buscar: ' + $_.Exception.Message) -ForegroundColor Red; continue }
-            if (-not $r.cliente) { Write-Host 'No encontré a nadie con ese dato (tiene que ser exacto).' -ForegroundColor Yellow; continue }
-            Write-Host ('Cliente: ' + $r.cliente.nombre + '  (CI ' + $r.cliente.ci + ')') -ForegroundColor Cyan
-            if ((Read-Host '¿Es la persona? (s/n)') -notmatch '^[sSyY]') { continue }
+            $lista = @($r.clientes | Where-Object { $_ }); if (-not $lista.Count -and $r.cliente) { $lista = @($r.cliente) }
+            if (-not $lista.Count) { Write-Host 'No encontré a nadie con ese dato en el sistema (tiene que ser exacto).' -ForegroundColor Yellow; continue }
+            if ($lista.Count -eq 1) {
+                Write-Host ('Cliente: ' + $lista[0].nombre + '  (CI ' + $lista[0].ci + ')') -ForegroundColor Cyan
+                if ((Read-Host '¿Es la persona? (s/n)') -notmatch '^[sSyY]') { continue }
+                $elegido = $lista[0]
+            } else {
+                # El sistema tiene varias fichas con ese dato: se elige la que usa la persona (la del paquete vigente).
+                Write-Host "El sistema tiene $($lista.Count) fichas con ese dato:" -ForegroundColor Cyan
+                for ($i = 0; $i -lt $lista.Count; $i++) { $v = if ($null -eq $lista[$i].vigentes) { '' } elseif ($lista[$i].vigentes -gt 0) { '  · con paquete vigente' } else { '  · sin paquete vigente' }; Write-Host ("  {0}) {1}  (CI {2}){3}" -f ($i + 1), $lista[$i].nombre, $lista[$i].ci, $v) }
+                $n = Read-Host 'Número de la ficha correcta (Enter vacío para cancelar)'
+                if (-not ($n -match '^\d+$') -or [int]$n -lt 1 -or [int]$n -gt $lista.Count) { continue }
+                $elegido = $lista[[int]$n - 1]
+            }
+            $r = @{ cliente = $elegido }
             $m = @()
             for ($i = 1; $i -le 3; $i++) {
                 Write-Host "Toma $i de 3: poné el MISMO dedo en el lector..."
@@ -149,7 +171,24 @@ if ($Registrar) {
 # ---------- modo normal: funciona de fondo ----------
 $c = Leer-Config
 Registrar-Log "inicio v$VERSION sucursal=$($c.sucursal)"
-$L = $null; $ultimoCambio = [datetime]::MinValue; $ultimoLatido = [datetime]::MinValue; $ultFid = -1; $ultHora = [datetime]::MinValue; $mapa = @{}; $nHuellas = 0
+$L = $null; $ultimoCambio = [datetime]::MinValue; $ultimoLatido = [datetime]::MinValue; $ultFid = -1; $ultHora = [datetime]::MinValue; $mapa = @{}; $nombres = @{}; $nHuellas = 0
+$enCamino = New-Object System.Collections.ArrayList   # entradas enviadas sin esperar: se revisan en cada vuelta
+function A-La-Cola($key, $fecha) {
+    $cola = @(); if (Test-Path $ArchCola) { $cola = @(Get-Content $ArchCola -Raw -Encoding UTF8 | ConvertFrom-Json) }
+    $cola += [pscustomobject]@{ key_usuario = $key; fecha = $fecha }; (ConvertTo-Json -InputObject @($cola) -Compress) | Set-Content $ArchCola -Encoding UTF8
+}
+function Revisar-Envios {
+    foreach ($e in @($enCamino)) {
+        if (-not $e.T.IsCompleted) { continue }
+        [void]$enCamino.Remove($e)
+        if ($e.T.IsFaulted -or $e.T.IsCanceled) { Registrar-Log 'entrada sin enviar (sin conexión): queda en la cola'; A-La-Cola $e.Key $e.Fecha; continue }
+        $cod = [int]$e.T.Result.StatusCode
+        if ($cod -ge 200 -and $cod -lt 300) { Registrar-Log ("entrada ok en {0} ms" -f [int]((Get-Date) - $e.Desde).TotalMilliseconds) }
+        elseif ($cod -ge 500) { Registrar-Log "entrada sin enviar (servidor $cod): queda en la cola"; A-La-Cola $e.Key $e.Fecha }
+        else { Registrar-Log "entrada rechazada (servidor $cod)" }
+        $e.T.Result.Dispose()
+    }
+}
 while ($true) {
     try {
         if (Test-Path $Pausa) { if ($L) { Cerrar-Lector $L; $L = $null }; Start-Sleep -Seconds 2; continue }   # se está registrando una huella
@@ -157,9 +196,11 @@ while ($true) {
         $mod = if (Test-Path $ArchHuellas) { (Get-Item $ArchHuellas).LastWriteTime } else { [datetime]::MinValue }
         if ($mod -ne $ultimoCambio) {   # huellas nuevas: se vuelven a cargar
             [void][ZK]::ZKFPM_DBFree($L.Db); $L.Db = [ZK]::ZKFPM_DBInit(); $lista = Leer-Huellas; Cargar-En-Memoria $L $lista
-            $mapa = @{}; foreach ($h in $lista) { $mapa[[int]$h.fid] = $h.key_usuario }; $nHuellas = $lista.Count; $ultimoCambio = $mod
+            $mapa = @{}; $nombres = @{}; foreach ($h in $lista) { $mapa[[int]$h.fid] = $h.key_usuario; $nombres[[int]$h.fid] = [string]$h.nombre }; $nHuellas = $lista.Count; $ultimoCambio = $mod
         }
-        if (((Get-Date) - $ultimoLatido).TotalSeconds -gt 60) { $ultimoLatido = Get-Date; try { [void](Llamar $c @{ accion = 'latido'; version = $VERSION; registradas = $nHuellas; lector = $true }) } catch { Registrar-Log ('latido: ' + $_.Exception.Message) } }
+        Revisar-Envios
+        # latido sin esperar: además mantiene despierto el servidor y abierta la conexión, para que la próxima entrada llegue al toque
+        if (((Get-Date) - $ultimoLatido).TotalSeconds -gt 60) { $ultimoLatido = Get-Date; try { [void](Enviar-Sin-Esperar $c @{ accion = 'latido'; version = $VERSION; registradas = $nHuellas; lector = $true }) } catch { Registrar-Log ('latido: ' + $_.Exception.Message) } }
         # entradas que quedaron sin enviar (sin internet)
         if ((Test-Path $ArchCola) -and ((Get-Date).Second % 15 -eq 0)) {
             $cola = @(Get-Content $ArchCola -Raw -Encoding UTF8 | ConvertFrom-Json); $quedan = @()
@@ -174,13 +215,11 @@ while ($true) {
         if ([int]$fid -eq $ultFid -and ((Get-Date) - $ultHora).TotalSeconds -lt 20) { continue }   # el mismo dedo apoyado de más
         $ultFid = [int]$fid; $ultHora = Get-Date
         $key = $mapa[[int]$fid]; $fecha = (Get-Date).ToUniversalTime().ToString('o')
-        try { $r = Llamar $c @{ accion = 'entrada'; key_usuario = $key; fecha = $fecha }; Sonar $c 'ok'; Registrar-Log "entrada ok estado=$($r.estado)" }
-        catch {
-            Registrar-Log ('entrada sin enviar: ' + $_.Exception.Message); Sonar $c 'ok'
-            $cola = @(); if (Test-Path $ArchCola) { $cola = @(Get-Content $ArchCola -Raw -Encoding UTF8 | ConvertFrom-Json) }
-            $cola += [pscustomobject]@{ key_usuario = $key; fecha = $fecha }; (ConvertTo-Json -InputObject @($cola) -Compress) | Set-Content $ArchCola -Encoding UTF8
-        }
-        Start-Sleep -Milliseconds 1200
+        # EN VIVO: avisa al servidor sin esperar la respuesta (con el nombre guardado, para que la tele lo muestre al instante) y suena enseguida.
+        try { $tarea = Enviar-Sin-Esperar $c @{ accion = 'entrada'; key_usuario = $key; fecha = $fecha; nombre = $nombres[[int]$fid] }; [void]$enCamino.Add(@{ T = $tarea; Key = $key; Fecha = $fecha; Desde = Get-Date }) }
+        catch { Registrar-Log ('entrada sin enviar: ' + $_.Exception.Message); A-La-Cola $key $fecha }
+        Sonar $c 'ok'
+        Start-Sleep -Milliseconds 400
     } catch {
         Registrar-Log ('error: ' + $_.Exception.Message); if ($L) { Cerrar-Lector $L; $L = $null }; Start-Sleep -Seconds 10
     }
