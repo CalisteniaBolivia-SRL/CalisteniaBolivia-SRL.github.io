@@ -31,6 +31,32 @@ function conTope(p, ms, porDefecto) {
     return Promise.race([Promise.resolve(p).catch(() => porDefecto), new Promise((ok) => { t = setTimeout(() => ok(porDefecto), ms); })]).finally(() => clearTimeout(t));
 }
 
+/* ---------- Datos traídos de antemano (hu_ficha/<key_usuario>) ----------
+   Para que la tele muestre a la persona AL INSTANTE, el servidor tiene listos los datos del ERP de quienes tienen huella en esa computadora:
+   el latido (cada minuto) trae la lista de personas registradas y el servidor refresca las que están viejas. Al poner el dedo se muestra
+   lo que ya está y después se confirma con el ERP. Los días cambian de un día para otro: lo de otro día no se usa. */
+const REFRESCO_MS = 10 * 60000;
+function keysValidas(l) {
+    if (!Array.isArray(l)) return [];
+    return Array.from(new Set(l.map(String).filter((k) => KEY.test(k)))).slice(0, 500);
+}
+const fichaVigente = (f, ahora) => !!(f && f.dia === diaLocal(ahora) && Number(f.t) > 0 && ahora - Number(f.t) < 6 * 3600000);
+/* Las que faltan o están viejas (más de 10 min o de otro día), las más viejas primero, hasta «max». fichas: { key: ficha|null }. */
+function aRefrescar(keys, fichas, ahora, max) {
+    return keys.map((k) => ({ k, f: fichas[k] }))
+        .filter((x) => !x.f || x.f.dia !== diaLocal(ahora) || !(ahora - Number(x.f.t) < REFRESCO_MS))
+        .sort((a, b) => (Number(a.f && a.f.t) || 0) - (Number(b.f && b.f.t) || 0))
+        .slice(0, max).map((x) => x.k);
+}
+/* Junta lo recién traído del ERP con lo que ya había: si el cargo o la foto no llegaron a tiempo (null), queda lo anterior. */
+function combinar(fresco, previo) {
+    const p = previo || {}, cargo = fresco.cargo != null ? String(fresco.cargo) : String(p.cargo || "");
+    return { nombre: fresco.nombre || p.nombre || "", apellido: fresco.apellido || p.apellido || "", dias: fresco.dias == null ? null : Number(fresco.dias),
+        paquete: fresco.paquete || "", personal: !!cargo || fresco.dias == null, cargo, foto: fresco.foto || p.foto || "" };
+}
+/* ¿Cambió algo que se ve en la tele entre lo que se mostró y lo que dice el ERP ahora? */
+const cambioVisible = (a, b) => !a || !b || a.dias !== b.dias || !!a.personal !== !!b.personal || a.nombre !== b.nombre || a.apellido !== b.apellido || (a.cargo || "") !== (b.cargo || "");
+
 /* La misma persona, en la misma sucursal y la misma hora: cuenta una sola asistencia (igual que el ERP). Hora de Bolivia/Paraguay no importa: es solo una llave. */
 function idAsistencia(key_sucursal, key_usuario, t) {
     const d = new Date(t - 4 * 3600000).toISOString().slice(0, 13).replace(/[-T]/g, "");
@@ -41,4 +67,4 @@ const diaLocal = (t) => new Date(t - 4 * 3600000).toISOString().slice(0, 10);
 /* Estado que ve la tele y la asistencia: sin paquete vigente → días null; paquete vencido → días negativo. */
 function estado(dias) { return dias == null ? "sin_paquete" : dias < 0 ? "vencido" : "habilitado"; }
 
-module.exports = { KEY, sha, iguales, claveNueva, validarEntrada, enVivo, conTope, idAsistencia, diaLocal, estado };
+module.exports = { KEY, sha, iguales, claveNueva, validarEntrada, enVivo, conTope, idAsistencia, diaLocal, estado, REFRESCO_MS, keysValidas, fichaVigente, aRefrescar, combinar, cambioVisible };
