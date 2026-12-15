@@ -1,11 +1,12 @@
-/* Compuerta de ubicación del centro de mando: para usar el centro de mando (portal y módulos) con una sesión iniciada,
-   el aparato tiene que dar permiso de ubicación (GPS). Un solo botón para aceptar. Acá NO se guarda ni se manda ninguna posición:
-   solo se comprueba que el permiso esté dado. (La ubicación del equipo en su jornada se carga aparte, en el módulo Ubicación.)
+/* Aviso de ubicación del centro de mando: a quien tiene sesión iniciada y no dio permiso de ubicación (GPS) le muestra una
+   FRANJA arriba con «Dar permiso» y cómo darlo en su aparato. NO bloquea la pantalla: el 15/12/2026 el cartel a pantalla
+   completa dejó afuera a todos (PCs sin GPS, ubicación de Windows apagada, navegadores que nunca contestan). Quién entra
+   sin ubicación ya queda anotado en el registro de ingreso (jornada-global.js, `sin_ubic`), que ve Dirección.
+   Acá NO se guarda ni se manda ninguna posición. (La ubicación del equipo en su jornada se carga aparte, en el módulo Ubicación.)
    No se aplica a: pantallas de teles y video wall (?kiosco, ?gira, ?pc, sesión de tele), páginas dentro de un marco, ni a quien todavía no inició sesión.
    Se carga sola desde tema.js, que ya está en todos los módulos. */
 (function () {
     "use strict";
-    return;   /* DESACTIVADA por el director (15/12/2026): bloqueaba a todos. Se reactiva solo cuando se pruebe una solución. */
     var q = new URLSearchParams(location.search);
     if (q.get("kiosco") || q.get("gira") || q.get("pc") || q.get("sinubic")) return;
     try { if (window.self !== window.top) return; } catch (e) { return; }
@@ -75,24 +76,27 @@
         var claro = document.documentElement.getAttribute("data-theme") === "light";
         return claro ? { fondo: "#F4F5F7", tarjeta: "#FFFFFF", texto: "#1A1D21", suave: "#5B6169", linea: "#D5D8DD" } : { fondo: "#09090A", tarjeta: "#17181B", texto: "#FFFFFF", suave: "#B5B9BF", linea: "#2B2E33" };
     }
+    /* «Ocultar» esconde la franja hasta cerrar la pestaña (no cambia nada más: el ingreso igual queda «sin ubicación»). */
+    function oculto() { try { return sessionStorage.getItem("cm_ubic_oculto") === "1"; } catch (e) { return false; } }
     function pintar() {
-        if (estado.ok !== false) { if (capa) { capa.remove(); capa = null; document.documentElement.style.overflow = ""; } return; }
+        if (estado.ok !== false || oculto()) { if (capa) { capa.remove(); capa = null; } return; }
         if (!capa) {
-            capa = el("div", "position:fixed;inset:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;padding:20px;font-family:inherit");
-            capa.setAttribute("role", "alertdialog"); capa.setAttribute("aria-live", "assertive");
-            document.documentElement.style.overflow = "hidden"; document.body.appendChild(capa);
+            capa = el("div", "position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147482000;width:min(640px,calc(100vw - 20px));font-family:inherit");
+            capa.setAttribute("role", "status"); capa.setAttribute("aria-live", "polite");
+            document.body.appendChild(capa);
         }
-        capa.textContent = ""; var P = paleta(); capa.style.background = P.fondo; capa.style.color = P.texto;
-        var c = el("section", "max-width:460px;width:100%;padding:26px;background:" + P.tarjeta + ";color:" + P.texto + ";border:1px solid " + P.linea + ";border-left:4px solid #E30613;box-shadow:0 2px 12px rgba(0,0,0,.18)");
-        c.appendChild(el("h2", "margin:0 0 10px;font-size:1.3rem", "Para entrar tenés que dar permiso de ubicación"));
-        c.appendChild(el("p", "margin:0 0 10px", "Es obligatorio para usar el centro de mando. No guardamos tu ubicación acá: solo comprobamos que el permiso esté dado."));
+        capa.textContent = ""; var P = paleta();
+        var c = el("section", "padding:12px 14px;background:" + P.tarjeta + ";color:" + P.texto + ";border:1px solid " + P.linea + ";border-left:4px solid #E30613;box-shadow:0 4px 16px rgba(0,0,0,.28);font-size:.9rem");
+        c.appendChild(el("strong", "display:block;margin:0 0 4px;font-size:.95rem", "Activá la ubicación en este aparato"));
         var m = estado.motivo;
-        c.appendChild(el("p", "margin:0 0 16px;color:" + P.suave + ";font-size:.92rem", m === "denegado" ? ayudaBloqueado()
+        c.appendChild(el("p", "margin:0 0 10px;color:" + P.suave, m === "denegado" ? ayudaBloqueado()
             : m === "sin-api" ? (APP_INTERNA ? ayudaBloqueado() : "Este navegador no permite leer la ubicación. Abrí el enlace en Chrome o Safari.")
-            : estado.probando ? "Si el celular te muestra un aviso, elegí «Permitir». Esperamos unos segundos…"
-            : "Tocá el botón y elegí «Permitir» cuando el navegador te pregunte."));
-        var fila = el("div", "display:flex;flex-wrap:wrap;gap:10px");
-        var bs = "font:inherit;min-height:46px;padding:12px 20px;cursor:pointer;touch-action:manipulation;";
+            : estado.probando ? "Si te aparece un aviso, elegí «Permitir». Esperamos unos segundos…"
+            : "Tocá «Dar permiso» y elegí «Permitir». Mientras tanto podés seguir usando el centro de mando; tu ingreso queda «sin ubicación»."));
+        var fila = el("div", "display:flex;flex-wrap:wrap;gap:8px");
+        var bs = "font:inherit;min-height:38px;padding:8px 14px;cursor:pointer;touch-action:manipulation;";
+        var x = el("button", bs + "font-weight:600;border:1px solid " + P.linea + ";background:transparent;color:" + P.suave, "Ocultar");
+        x.type = "button"; x.onclick = function () { try { sessionStorage.setItem("cm_ubic_oculto", "1"); } catch (e) {} pintar(); };
         var b = el("button", bs + "font-weight:700;border:0;background:#E30613;color:#fff", "Dar permiso");
         b.type = "button"; if (estado.probando) { b.textContent = "Esperando…"; b.disabled = true; b.style.opacity = ".7"; }
         b.onclick = function () { verificar(true); }; fila.appendChild(b);
@@ -108,6 +112,7 @@
             };
             fila.appendChild(k);
         }
+        fila.appendChild(x);
         c.appendChild(fila);
         capa.appendChild(c);
     }
