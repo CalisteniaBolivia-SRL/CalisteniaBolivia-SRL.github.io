@@ -26,27 +26,49 @@
     function fechaCorta(iso) { var d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString(PY ? "es-PY" : "es-BO", { day: "numeric", month: "short" }); }
 
     /* Compuerta de ubicación: para usar esta sección el GPS tiene que estar abierto. Un solo botón para aceptar; no se guarda nada acá. */
-    var G = { ok: false, motivo: "", probando: false };
+    var G = { ok: false, motivo: "", probando: false, intento: 0 };
+    /* Igual en todos los celulares: error 1 = bloqueado; error 2 = GPS apagado o sin señal; error 3 (tardó) = se entra.
+       Si el navegador no contesta nunca (navegador de Instagram/Facebook/TikTok, algunos Samsung), a los 12 s deja de esperar. */
     function leer(cb, viejo) {
-        if (!navigator.geolocation) { cb(false, "Este celular o navegador no permite leer la ubicación."); return; }
-        navigator.geolocation.getCurrentPosition(function () { cb(true, ""); }, function (e) {
-            if (e && e.code === 1) cb(false, "denegado");
-            else if (e && e.code === 2) cb(false, "apagado");
-            else cb(true, "");   /* tardó de más: no se bloquea por eso */
-        }, { enableHighAccuracy: false, maximumAge: viejo || 0, timeout: 15000 });
+        if (!navigator.geolocation) { cb(false, "Este navegador no permite leer la ubicación. Abrí el enlace en Chrome o Safari."); return; }
+        var listo = false, colgado = false; function fin(ok, m) { if (listo && !(colgado && ok)) return; listo = true; colgado = m === "sin-respuesta"; cb(ok, m); }   /* si dio «Permitir» después de los 12 s, igual entra */
+        try {
+            navigator.geolocation.getCurrentPosition(function () { fin(true, ""); }, function (e) {
+                if (e && e.code === 1) fin(false, "denegado");
+                else if (e && e.code === 2) fin(false, "apagado");
+                else fin(true, "");   /* tardó de más: no se bloquea por eso */
+            }, { enableHighAccuracy: false, maximumAge: viejo || 0, timeout: 10000 });
+        } catch (x) { fin(false, "Este navegador no permite leer la ubicación. Abrí el enlace en Chrome o Safari."); return; }
+        setTimeout(function () { fin(false, "sin-respuesta"); }, 12000);
     }
-    function verificar(luego) {
-        if (G.probando) return; G.probando = true;
-        leer(function (ok, motivo) { G.probando = false; var cambio = ok !== G.ok || motivo !== G.motivo; G.ok = ok; G.motivo = motivo; if (luego) luego(); else if (cambio) pintar(); }, 60000);
+    function verificar(luego, forzar) {
+        if (G.probando && !forzar) return;   /* el botón siempre arranca un intento nuevo, aunque otro haya quedado colgado */
+        var mio = ++G.intento; G.probando = true;
+        leer(function (ok, motivo) { if (mio !== G.intento && !ok) return; G.probando = false; var cambio = ok !== G.ok || motivo !== G.motivo; G.ok = ok; G.motivo = motivo; if (luego) luego(); else if (cambio) pintar(); }, 60000);
+    }
+    var UA = navigator.userAgent || "", APP_INTERNA = /FBAN|FBAV|FB_IAB|Instagram|TikTok|musical_ly|Line\/|Snapchat|; wv\)/i.test(UA);
+    var IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    function ayuda(m) {
+        if (APP_INTERNA) return "Estás dentro de otra app (Instagram, Facebook, TikTok…), que no deja dar la ubicación. Copiá el enlace y abrilo en Chrome o Safari.";
+        if (m === "apagado") return IOS ? "La Localización del iPhone está apagada o sin señal: Ajustes → Privacidad y seguridad → Localización → activada. Después tocá el botón." : "El GPS del celular está apagado o sin señal. Prendé la Ubicación (bajá la barra de arriba) y tocá el botón.";
+        if (m === "sin-respuesta") return "El celular no contestó. Si te apareció un aviso, elegí «Permitir» y tocá el botón otra vez. Si no aparece nada, abrí el enlace en Chrome o Safari.";
+        if (IOS) return "En el iPhone: Ajustes → Privacidad y seguridad → Localización: activada, y en «Safari» (o «Chrome») elegí «Al usar la app». Después tocá el botón.";
+        return "Tu navegador tiene la ubicación bloqueada. Tocá el candado o los ajustes al lado de la dirección de la página → Permisos → Ubicación → Permitir, y tocá el botón.";
     }
     function vistaCompuerta() {
         var denegado = G.motivo === "denegado", apagado = G.motivo === "apagado";
         var c = el("section", { class: "op-card" }, [el("h2", { text: "Para entrar tenés que dar permiso de ubicación" })]);
         c.appendChild(el("p", { text: "Es obligatorio tener el GPS abierto para usar esta sección." }));
-        if (denegado) c.appendChild(el("p", { class: "op-muted", text: "Tu navegador tiene la ubicación bloqueada para esta página. Tocá el candado de la barra de arriba, elegí «Permitir» en Ubicación y volvé a tocar el botón." }));
-        else if (apagado) c.appendChild(el("p", { class: "op-muted", text: "El GPS del celular está apagado. Prendelo y volvé a tocar el botón." }));
+        if (denegado || apagado || G.motivo === "sin-respuesta" || APP_INTERNA) c.appendChild(el("p", { class: "op-muted", text: ayuda(G.motivo) }));
         else if (G.motivo) c.appendChild(el("p", { class: "op-muted", text: G.motivo }));
-        c.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn is-fuerte", text: "Dar permiso", onclick: function () { verificar(function () { pintar(); }); } })]));
+        if (G.probando) c.appendChild(el("p", { class: "op-muted", text: "Si el celular te muestra un aviso, elegí «Permitir». Esperando…" }));
+        var acc = el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn is-fuerte", text: G.probando ? "Esperando…" : "Dar permiso", onclick: function () { verificar(function () { pintar(); }, true); pintar(); } })]);
+        if (APP_INTERNA || G.motivo === "sin-respuesta") {
+            var k = el("button", { type: "button", class: "op-btn", text: "Copiar enlace" });
+            k.addEventListener("click", function () { var u = location.href; try { navigator.clipboard.writeText(u).then(function () { k.textContent = "Copiado: pegalo en Chrome o Safari"; }, function () { k.textContent = u; }); } catch (x) { k.textContent = u; } });
+            acc.appendChild(k);
+        }
+        c.appendChild(acc);
         return c;
     }
     document.addEventListener("visibilitychange", function () { if (!document.hidden) verificar(); });
