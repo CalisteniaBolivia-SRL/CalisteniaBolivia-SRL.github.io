@@ -13,26 +13,55 @@
     var estado = { ok: null, motivo: "", probando: false }, capa = null;
     /* Estado del permiso según el navegador ("granted" | "denied" | "prompt"); null si el navegador no lo informa. Se guarda la referencia para no perder el aviso de cambios. */
     function permiso(cb) {
+        var hecho = false; function una(v) { if (!hecho) { hecho = true; cb(v); } }
         try {
             if (navigator.permissions && navigator.permissions.query) {
-                navigator.permissions.query({ name: "geolocation" }).then(function (p) { window.__cmPermGeo = p; p.onchange = function () { verificar(); }; cb(p.state); }, function () { cb(null); });
+                setTimeout(function () { una(null); }, 1500);   /* algunos navegadores nunca contestan esta consulta */
+                navigator.permissions.query({ name: "geolocation" }).then(function (p) { window.__cmPermGeo = p; p.onchange = function () { verificar(); }; una(p.state); }, function () { una(null); });
                 return;
             }
         } catch (e) {}
-        cb(null);
+        una(null);
     }
-    /* Alcanza con que el permiso esté DADO: no hace falta que el GPS de esa compu responda (muchas compus de oficina no tienen). */
-    function leer(cb) {
+    /* Alcanza con que el permiso esté DADO: no hace falta que el GPS de esa compu responda (muchas compus de oficina no tienen).
+       Funciona igual en todos los celulares y navegadores:
+       - Error 2 (sin señal) o 3 (tardó de más) solo pueden pasar DESPUÉS de dar el permiso: se entra.
+       - iPhone (Safari) con «Permitir una vez» sigue informando «prompt»: se recuerda el último permiso dado (12 h) para no
+         volver a preguntar a cada rato ni dejar a nadie trabado.
+       - Si el navegador no contesta nunca (navegador de Instagram, Facebook o TikTok, algunos Samsung, o la ventanita quedó
+         abierta), a los 10 s se entra igual, salvo que la ubicación esté bloqueada. Una respuesta que llegue después manda. */
+    var RECUERDO = "cm_ubic_ok", DOCE_H = 12 * 3600 * 1000;
+    function recordado() { try { return Date.now() - Number(localStorage.getItem(RECUERDO) || 0) < DOCE_H; } catch (e) { return false; } }
+    function recordar() { try { localStorage.setItem(RECUERDO, String(Date.now())); } catch (e) {} }
+    function leer(cb, pedir) {
+        var listo = false;
+        function fin(ok, motivo) { if (ok) recordar(); if (listo) { cb(ok, motivo, true); return; } listo = true; cb(ok, motivo, false); }
         permiso(function (st) {
-            if (st === "granted") { cb(true, ""); return; }
-            if (!navigator.geolocation) { cb(false, "sin-api"); return; }
-            if (st === "denied") { cb(false, "denegado"); return; }
-            navigator.geolocation.getCurrentPosition(function () { cb(true, ""); }, function (e) {
-                if (e && e.code === 1) cb(false, "denegado");
-                else if (e && e.code === 2) permiso(function (st2) { if (st2 === "granted") cb(true, ""); else cb(false, "apagado"); });
-                else permiso(function (st3) { cb(st3 !== "denied", st3 === "denied" ? "denegado" : ""); });   /* tardó de más: no se bloquea por eso, salvo que esté bloqueado */
-            }, { enableHighAccuracy: false, maximumAge: 60000, timeout: 15000 });
+            if (st === "granted") { fin(true, ""); return; }
+            if (st === "denied") { fin(false, "denegado"); return; }
+            if (!navigator.geolocation) { fin(false, "sin-api"); return; }
+            if (!pedir && recordado()) { fin(true, ""); return; }   /* ya lo dio hace poco: no se vuelve a preguntar solo */
+            try {
+                navigator.geolocation.getCurrentPosition(function () { fin(true, ""); }, function (e) {
+                    if (e && e.code === 1) { try { localStorage.removeItem(RECUERDO); } catch (x) {} fin(false, "denegado"); }
+                    else fin(true, "");
+                }, { enableHighAccuracy: false, maximumAge: 600000, timeout: 10000 });
+            } catch (e) { fin(false, "sin-api"); return; }
+            setTimeout(function () {
+                if (listo) return;
+                permiso(function (st2) { if (!listo) fin(st2 !== "denied", st2 === "denied" ? "denegado" : ""); });
+            }, 10000);
         });
+    }
+    var UA = navigator.userAgent || "";
+    var APP_INTERNA = /FBAN|FBAV|FB_IAB|Instagram|TikTok|musical_ly|Line\/|Snapchat|; wv\)/i.test(UA);
+    var IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    var ANDROID = /Android/i.test(UA);
+    function ayudaBloqueado() {
+        if (APP_INTERNA) return "Estás dentro de otra app (Instagram, Facebook, TikTok…), que no deja dar la ubicación. Copiá el enlace con el botón de abajo y abrilo en Chrome o Safari.";
+        if (IOS) return "En el iPhone: Ajustes → Privacidad y seguridad → Localización: que esté activada, y en «Safari» (o «Chrome») elegí «Al usar la app». Después volvé acá y tocá «Dar permiso».";
+        if (ANDROID) return "Prendé la Ubicación del celular (bajá la barra de arriba). Después tocá el candado o los ajustes al lado de la dirección de la página → Permisos → Ubicación → Permitir, y tocá «Dar permiso».";
+        return "Tocá el candado de la barra de arriba, elegí «Permitir» en Ubicación y volvé a tocar el botón. Si sigue igual, en Windows: Configuración → Privacidad → Ubicación.";
     }
     function el(t, css, txt) { var e = document.createElement(t); if (css) e.style.cssText = css; if (txt != null) e.textContent = txt; return e; }
     /* Colores propios del cartel según el tema vigente (no depende de las variables del módulo: así nunca queda texto oscuro sobre fondo oscuro). */
@@ -52,24 +81,41 @@
         c.appendChild(el("h2", "margin:0 0 10px;font-size:1.3rem", "Para entrar tenés que dar permiso de ubicación"));
         c.appendChild(el("p", "margin:0 0 10px", "Es obligatorio para usar el centro de mando. No guardamos tu ubicación acá: solo comprobamos que el permiso esté dado."));
         var m = estado.motivo;
-        c.appendChild(el("p", "margin:0 0 16px;color:" + P.suave + ";font-size:.92rem", m === "denegado" ? "Tu navegador tiene la ubicación bloqueada para esta página. Tocá el candado de la barra de arriba, elegí «Permitir» en Ubicación y volvé a tocar el botón."
-            : m === "apagado" ? "La ubicación del equipo está apagada. Prendela (en la compu: Configuración de Windows → Privacidad → Ubicación; en el celular: el GPS) y volvé a tocar el botón."
-            : m === "sin-api" ? "Este navegador no permite leer la ubicación. Usá otro navegador o el celular."
+        c.appendChild(el("p", "margin:0 0 16px;color:" + P.suave + ";font-size:.92rem", m === "denegado" ? ayudaBloqueado()
+            : m === "sin-api" ? (APP_INTERNA ? ayudaBloqueado() : "Este navegador no permite leer la ubicación. Abrí el enlace en Chrome o Safari.")
+            : estado.probando ? "Si el celular te muestra un aviso, elegí «Permitir». Esperamos unos segundos…"
             : "Tocá el botón y elegí «Permitir» cuando el navegador te pregunte."));
-        var b = el("button", "font:inherit;font-weight:700;padding:12px 22px;border:0;background:#E30613;color:#fff;cursor:pointer", "Dar permiso");
-        b.type = "button"; if (estado.probando) { b.textContent = "Probando…"; b.disabled = true; b.style.opacity = ".7"; }
-        b.onclick = function () { b.textContent = "Probando…"; b.disabled = true; verificar(true); }; c.appendChild(b);
-        var r = el("button", "font:inherit;font-weight:600;padding:12px 18px;margin-left:10px;border:1px solid " + P.linea + ";background:transparent;color:" + P.texto + ";cursor:pointer", "Ya lo permití: recargar");
-        r.type = "button"; r.onclick = function () { location.reload(); }; c.appendChild(r);
+        var fila = el("div", "display:flex;flex-wrap:wrap;gap:10px");
+        var bs = "font:inherit;min-height:46px;padding:12px 20px;cursor:pointer;touch-action:manipulation;";
+        var b = el("button", bs + "font-weight:700;border:0;background:#E30613;color:#fff", "Dar permiso");
+        b.type = "button"; if (estado.probando) { b.textContent = "Esperando…"; b.disabled = true; b.style.opacity = ".7"; }
+        b.onclick = function () { verificar(true); }; fila.appendChild(b);
+        var r = el("button", bs + "font-weight:600;border:1px solid " + P.linea + ";background:transparent;color:" + P.texto, "Ya lo permití: recargar");
+        r.type = "button"; r.onclick = function () { location.reload(); }; fila.appendChild(r);
+        if (APP_INTERNA || m === "sin-api") {
+            var k = el("button", bs + "font-weight:600;border:1px solid " + P.linea + ";background:transparent;color:" + P.texto, "Copiar enlace");
+            k.type = "button";
+            k.onclick = function () {
+                var u = location.href;
+                try { navigator.clipboard.writeText(u).then(function () { k.textContent = "Copiado: pegalo en Chrome o Safari"; }, function () { k.textContent = u; }); }
+                catch (x) { k.textContent = u; }
+            };
+            fila.appendChild(k);
+        }
+        c.appendChild(fila);
         capa.appendChild(c);
     }
-    var perro = null;
+    var intento = 0;
     function verificar(forzar) {
         if (!sesion()) return;
-        if (estado.probando && !forzar) return;
+        if (estado.probando && !forzar) return;   /* tocar el botón SIEMPRE arranca un intento nuevo, aunque otro haya quedado colgado */
+        var mio = ++intento;
         estado.probando = true; if (forzar) pintar();
-        clearTimeout(perro); perro = setTimeout(function () { if (estado.probando) { estado.probando = false; pintar(); } }, 25000);   /* si el navegador no contesta nunca, no se queda "Probando…" */
-        leer(function (ok, motivo) { clearTimeout(perro); estado.probando = false; var cambio = estado.ok !== ok || estado.motivo !== motivo; estado.ok = ok; estado.motivo = motivo; if (cambio || forzar) pintar(); });
+        leer(function (ok, motivo, tarde) {
+            if (mio !== intento && !tarde) return;   /* un intento viejo que contesta mientras hay otro en curso */
+            estado.probando = false; var cambio = estado.ok !== ok || estado.motivo !== motivo; estado.ok = ok; estado.motivo = motivo;
+            if (cambio || forzar) pintar();
+        }, !!forzar);
     }
     /* Mientras el cartel está puesto, mira cada 2 segundos si ya dieron el permiso (por el candado del navegador, por ejemplo) y lo saca solo. */
     function vigilar() { if (estado.ok !== false) return; permiso(function (st) { if (st === "granted" && estado.ok === false) { estado.ok = true; estado.motivo = ""; pintar(); } }); }
