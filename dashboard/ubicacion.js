@@ -107,10 +107,11 @@
                 lista.appendChild(el("p", { class: "op-muted", text: ds.length + (ds.length === 1 ? " persona registró" : " personas registraron") + " su ingreso." }));
                 var tb = el("tbody", {});
                 ds.forEach(function (d) {
-                    var cer = V.cercana({ lat: d.lat, lon: d.lon }, M.sucs), donde = cer ? (cer.en_sucursal ? "En " : "Cerca de ") + cer.nombre + " (" + cer.dist_m + " m)" : "—";
-                    tb.appendChild(el("tr", {}, [el("td", { text: d.nombre || "—" }), el("td", { text: d.rol_nombre || "Equipo" }), el("td", { text: hora(d.fecha) }), el("td", { text: donde })]));
+                    var SIN = { "sin-respuesta": "Sin ubicación: el celular no contestó", "sin-senal": "Sin ubicación: sin señal de GPS" };
+                    var cer = d.sin_ubic ? null : V.cercana({ lat: d.lat, lon: d.lon }, M.sucs), donde = d.sin_ubic ? (SIN[d.sin_ubic] || "Sin ubicación") : cer ? (cer.en_sucursal ? "En " : "Cerca de ") + cer.nombre + " (" + cer.dist_m + " m)" : "—";
+                    tb.appendChild(el("tr", {}, [el("td", { text: d.nombre || "—" }), el("td", { text: d.rol_nombre || "Equipo" }), el("td", { text: hora(d.fecha) }), el("td", { class: d.sin_ubic ? "op-muted" : "", text: donde }), el("td", { class: "op-muted", text: d.equipo || "—" })]));
                 });
-                lista.appendChild(el("table", { class: "op-tabla" }, [el("thead", {}, [el("tr", {}, ["Persona", "Cargo", "Hora", "Dónde"].map(function (t) { return el("th", { text: t }); }))]), tb]));
+                lista.appendChild(el("table", { class: "op-tabla" }, [el("thead", {}, [el("tr", {}, ["Persona", "Cargo", "Hora", "Dónde", "Celular"].map(function (t) { return el("th", { text: t }); }))]), tb]));
             }, function (e) { lista.textContent = ""; lista.appendChild(el("p", { class: "op-msg is-bad", text: errTxt(e) })); });
         }
         f.addEventListener("change", cargar); cargar();

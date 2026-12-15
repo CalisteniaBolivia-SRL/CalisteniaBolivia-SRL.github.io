@@ -457,11 +457,12 @@ service cloud.firestore {
     // por día (nadie lo puede cambiar después); lo ve Dirección y cada uno el suyo.
     match /ub_ingreso/{id} {
       allow read: if permiso('direccion') || (sesion() && resource.data.key_usuario == yo());
-      allow create: if sesion() && request.resource.data.key_usuario == yo() && id == yo() + '_' + request.resource.data.dia && soloCampos(['key_usuario', 'nombre', 'rol', 'rol_nombre', 'dia', 'fecha', 'lat', 'lon', 'prec', 'acepto'])
+      allow create: if sesion() && request.resource.data.key_usuario == yo() && id == yo() + '_' + request.resource.data.dia && soloCampos(['key_usuario', 'nombre', 'rol', 'rol_nombre', 'dia', 'fecha', 'lat', 'lon', 'prec', 'acepto', 'sin_ubic', 'equipo'])
         && request.resource.data.dia is string && request.resource.data.dia.size() == 10
-        && request.resource.data.lat is number && request.resource.data.lon is number
-        && request.resource.data.lat >= -90 && request.resource.data.lat <= 90 && request.resource.data.lon >= -180 && request.resource.data.lon <= 180
-        && texto('nombre', 80) && texto('rol', 30) && texto('rol_nombre', 40) && texto('fecha', 40) && texto('acepto', 40);
+        && ((request.resource.data.sin_ubic is string && !('lat' in request.resource.data) && !('lon' in request.resource.data))
+            || (request.resource.data.lat is number && request.resource.data.lon is number
+                && request.resource.data.lat >= -90 && request.resource.data.lat <= 90 && request.resource.data.lon >= -180 && request.resource.data.lon <= 180))
+        && texto('nombre', 80) && texto('rol', 30) && texto('rol_nombre', 40) && texto('fecha', 40) && texto('acepto', 40) && texto('sin_ubic', 20) && texto('equipo', 60);
       allow delete: if permiso('direccion');
     }
     match /sup_visita/{id} {
@@ -504,11 +505,12 @@ service cloud.firestore {
     // por día (nadie lo puede cambiar después); lo ve Dirección y cada uno el suyo.
     match /py_ub_ingreso/{id} {
       allow read: if permisoPY('direccion') || (sesion() && resource.data.key_usuario == yo());
-      allow create: if sesion() && request.resource.data.key_usuario == yo() && id == yo() + '_' + request.resource.data.dia && soloCampos(['key_usuario', 'nombre', 'rol', 'rol_nombre', 'dia', 'fecha', 'lat', 'lon', 'prec', 'acepto'])
+      allow create: if sesion() && request.resource.data.key_usuario == yo() && id == yo() + '_' + request.resource.data.dia && soloCampos(['key_usuario', 'nombre', 'rol', 'rol_nombre', 'dia', 'fecha', 'lat', 'lon', 'prec', 'acepto', 'sin_ubic', 'equipo'])
         && request.resource.data.dia is string && request.resource.data.dia.size() == 10
-        && request.resource.data.lat is number && request.resource.data.lon is number
-        && request.resource.data.lat >= -90 && request.resource.data.lat <= 90 && request.resource.data.lon >= -180 && request.resource.data.lon <= 180
-        && texto('nombre', 80) && texto('rol', 30) && texto('rol_nombre', 40) && texto('fecha', 40) && texto('acepto', 40);
+        && ((request.resource.data.sin_ubic is string && !('lat' in request.resource.data) && !('lon' in request.resource.data))
+            || (request.resource.data.lat is number && request.resource.data.lon is number
+                && request.resource.data.lat >= -90 && request.resource.data.lat <= 90 && request.resource.data.lon >= -180 && request.resource.data.lon <= 180))
+        && texto('nombre', 80) && texto('rol', 30) && texto('rol_nombre', 40) && texto('fecha', 40) && texto('acepto', 40) && texto('sin_ubic', 20) && texto('equipo', 60);
       allow delete: if permisoPY('direccion');
     }
     match /py_sup_visita/{id} {

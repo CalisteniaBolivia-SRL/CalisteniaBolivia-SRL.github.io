@@ -69,3 +69,17 @@ test("armarDoc guarda el último módulo que vio", () => {
     assert.ok(d.modulo_fecha);
     assert.equal(V.armarDoc({ key: "u1", pos: { lat: -17.7, lon: -63.1 }, ahoraMs: Date.now() }).modulo, undefined);
 });
+
+test("armarIngreso sin posición: queda «sin ubicación» con el motivo y sin coordenadas", () => {
+    const d = V.armarIngreso({ key: "u1", nombre: "Ana", rol: { id: "entrenador", nombre: "Entrenador" }, pos: null, sinUbic: "sin-senal", equipo: "iPhone · Safari", ahoraMs: Date.parse("2026-12-11T12:00:00Z"), py: false, acepto: "x" });
+    assert.strictEqual(d.sin_ubic, "sin-senal");
+    assert.ok(!("lat" in d) && !("lon" in d) && !("prec" in d));
+    assert.strictEqual(d.equipo, "iPhone · Safari");
+});
+
+test("equipo: celular y navegador en pocas palabras", () => {
+    assert.strictEqual(V.equipo("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"), "iPhone · Safari");
+    assert.strictEqual(V.equipo("Mozilla/5.0 (Linux; Android 13; SM-A145M Build/TP1A) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/23.0 Chrome/115.0 Mobile Safari/537.36"), "SM-A145M · Samsung Internet");
+    assert.strictEqual(V.equipo("Mozilla/5.0 (Linux; Android 12; K; wv) AppleWebKit/537.36 Instagram 300.0"), "Android · dentro de Instagram");
+    assert.strictEqual(V.equipo("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"), "Windows · Chrome");
+});

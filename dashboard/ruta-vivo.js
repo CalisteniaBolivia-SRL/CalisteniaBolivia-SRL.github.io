@@ -34,7 +34,7 @@
             var chk = el("input", { type: "checkbox", id: "vv-acepto" });
             var b = el("button", { type: "button", class: "op-btn is-fuerte", text: "Registrar ingreso y empezar jornada", disabled: true });
             chk.addEventListener("change", function () { b.disabled = !chk.checked; });
-            b.addEventListener("click", function () { if (chk.checked) { b.disabled = true; G.empezar(function () { ctx.pintar(); }); } });
+            b.addEventListener("click", function () { if (chk.checked) { b.disabled = true; b.textContent = "Buscando tu ubicación… (hasta 15 s)"; G.empezar(function () { ctx.pintar(); }); } });
             c.appendChild(el("label", { class: "rt-chk" }, [chk, "Entiendo que se guarda la hora y el lugar de mi ingreso del día, y que mi ubicación se comparte con Dirección solo mientras dura mi jornada. Estoy de acuerdo."]));
             c.appendChild(el("div", { class: "op-acc" }, [b]));
         }
