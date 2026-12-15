@@ -43,7 +43,12 @@
             if (!pedir && recordado()) { fin(true, ""); return; }   /* ya lo dio hace poco: no se vuelve a preguntar solo */
             try {
                 navigator.geolocation.getCurrentPosition(function () { fin(true, ""); }, function (e) {
-                    if (e && e.code === 1) { try { localStorage.removeItem(RECUERDO); } catch (x) {} fin(false, "denegado"); }
+                    /* Error 1 también sale cuando el permiso del sitio está dado pero la ubicación de Windows (o del celular) está
+                       apagada: Chrome lo informa igual. Solo se traba si el NAVEGADOR tiene el sitio bloqueado ("denied"). */
+                    if (e && e.code === 1) permiso(function (st2) {
+                        if (st2 === "denied") { try { localStorage.removeItem(RECUERDO); } catch (x) {} fin(false, "denegado"); }
+                        else fin(true, "");
+                    });
                     else fin(true, "");
                 }, { enableHighAccuracy: false, maximumAge: 600000, timeout: 10000 });
             } catch (e) { fin(false, "sin-api"); return; }
