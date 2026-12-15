@@ -24,12 +24,11 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boton); else boton();
     window.addEventListener("storage", function (e) { if (e.key === K) poner(leer()); });
 })();
-/* Compuerta de ubicación: DESACTIVADA por el director el 15/12/2026 (bloqueaba a todos). Para reactivarla, sacar el «return». */
+/* Aviso de ubicación (franja que no bloquea; reemplaza a la compuerta que trabó a todos el 15/12/2026): se carga sola en todos los módulos. */
 (function () {
-    return;
     try {
         var cs = document.currentScript; if (!cs || !cs.src) return;
-        var n = document.createElement("script"); n.src = cs.src.replace(/tema\.js.*$/, "compuerta-ubicacion.js?v=6"); n.defer = true;
+        var n = document.createElement("script"); n.src = cs.src.replace(/tema\.js.*$/, "compuerta-ubicacion.js?v=7"); n.defer = true;
         document.head.appendChild(n);
     } catch (e) {}
 })();
