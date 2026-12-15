@@ -12,7 +12,7 @@
 # =====================================================================================================
 param([switch]$Probar, [switch]$Registrar, [switch]$Estado)
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.1'
+$VERSION = '1.2'
 $Dir = 'C:\huellero'
 $Url = 'https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/huelleroIngesta'
 $ArchHuellas = Join-Path $Dir 'huellas.json'; $ArchCola = Join-Path $Dir 'cola.json'; $ArchConfig = Join-Path $Dir 'config.json'; $Pausa = Join-Path $Dir 'pausa.flag'; $Log = Join-Path $Dir 'huellero.log'
@@ -197,10 +197,12 @@ while ($true) {
         if ($mod -ne $ultimoCambio) {   # huellas nuevas: se vuelven a cargar
             [void][ZK]::ZKFPM_DBFree($L.Db); $L.Db = [ZK]::ZKFPM_DBInit(); $lista = Leer-Huellas; Cargar-En-Memoria $L $lista
             $mapa = @{}; $nombres = @{}; foreach ($h in $lista) { $mapa[[int]$h.fid] = $h.key_usuario; $nombres[[int]$h.fid] = [string]$h.nombre }; $nHuellas = $lista.Count; $ultimoCambio = $mod
+            $ultimoLatido = [datetime]::MinValue   # huellas nuevas: latido ya, para que el servidor traiga sus datos del ERP antes de que entren
         }
         Revisar-Envios
-        # latido sin esperar: además mantiene despierto el servidor y abierta la conexión, para que la próxima entrada llegue al toque
-        if (((Get-Date) - $ultimoLatido).TotalSeconds -gt 60) { $ultimoLatido = Get-Date; try { [void](Enviar-Sin-Esperar $c @{ accion = 'latido'; version = $VERSION; registradas = $nHuellas; lector = $true }) } catch { Registrar-Log ('latido: ' + $_.Exception.Message) } }
+        # latido sin esperar (cada minuto): manda quiénes tienen huella acá (solo sus keys, nunca la huella) para que el servidor tenga listos
+        # sus datos del ERP; además mantiene despierto el servidor y abierta la conexión, para que la entrada llegue al toque
+        if (((Get-Date) - $ultimoLatido).TotalSeconds -gt 60) { $ultimoLatido = Get-Date; try { [void](Enviar-Sin-Esperar $c @{ accion = 'latido'; version = $VERSION; registradas = $nHuellas; lector = $true; keys = @($mapa.Values) }) } catch { Registrar-Log ('latido: ' + $_.Exception.Message) } }
         # entradas que quedaron sin enviar (sin internet)
         if ((Test-Path $ArchCola) -and ((Get-Date).Second % 15 -eq 0)) {
             $cola = @(Get-Content $ArchCola -Raw -Encoding UTF8 | ConvertFrom-Json); $quedan = @()

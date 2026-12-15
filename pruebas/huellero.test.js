@@ -51,3 +51,27 @@ test("conTope: no espera a una consulta lenta ni se cae si falla", async () => {
     assert.strictEqual(await L.conTope(Promise.resolve("rápido"), 200, ""), "rápido");
     assert.strictEqual(await L.conTope(Promise.reject(new Error("x")), 200, "nada"), "nada");
 });
+test("datos de antemano: solo valen los de hoy y de menos de 6 horas", () => {
+    const ahora = Date.parse("2026-12-14T20:00:00Z");
+    assert.ok(L.fichaVigente({ dia: L.diaLocal(ahora), t: ahora - 3600000 }, ahora));
+    assert.ok(!L.fichaVigente({ dia: "2026-12-13", t: ahora - 3600000 }, ahora));
+    assert.ok(!L.fichaVigente({ dia: L.diaLocal(ahora), t: ahora - 7 * 3600000 }, ahora));
+    assert.ok(!L.fichaVigente(null, ahora));
+});
+test("latido: refresca primero las que faltan o están viejas, con tope", () => {
+    const ahora = Date.parse("2026-12-14T20:00:00Z"), hoy = L.diaLocal(ahora);
+    const fichas = { a: { dia: hoy, t: ahora - 60000 }, b: { dia: hoy, t: ahora - 20 * 60000 }, c: null, d: { dia: "2026-12-13", t: ahora - 30 * 60000 } };
+    assert.deepStrictEqual(L.aRefrescar(["a", "b", "c", "d"], fichas, ahora, 10), ["c", "d", "b"]);
+    assert.deepStrictEqual(L.aRefrescar(["a", "b", "c", "d"], fichas, ahora, 1), ["c"]);
+    assert.deepStrictEqual(L.keysValidas(["a", "a", "x/../y", 5, "b"]), ["a", "5", "b"]);
+    assert.deepStrictEqual(L.keysValidas("a"), []);
+});
+test("combinar: si cargo o foto no llegaron a tiempo, queda lo anterior", () => {
+    const previo = { nombre: "Ana", apellido: "Pérez", cargo: "Instructora", foto: "data:x", dias: 3 };
+    const r = L.combinar({ nombre: "Ana", apellido: "Pérez", dias: 2, paquete: "Mensual", cargo: null, foto: null }, previo);
+    assert.strictEqual(r.cargo, "Instructora"); assert.strictEqual(r.foto, "data:x"); assert.strictEqual(r.dias, 2); assert.ok(r.personal);
+    const s = L.combinar({ nombre: "Luis", apellido: "", dias: 10, paquete: "Mensual", cargo: "", foto: null }, null);
+    assert.strictEqual(s.personal, false); assert.strictEqual(s.cargo, "");
+    assert.ok(L.cambioVisible({ dias: 3, nombre: "Ana" }, { dias: 2, nombre: "Ana" }));
+    assert.ok(!L.cambioVisible({ dias: 3, nombre: "Ana", apellido: "P", cargo: "", personal: false }, { dias: 3, nombre: "Ana", apellido: "P", cargo: "", personal: false }));
+});

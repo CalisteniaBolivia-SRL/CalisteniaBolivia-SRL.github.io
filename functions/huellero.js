@@ -30,6 +30,19 @@ const datosClientes = (r) => {
     return l.map(unCliente).filter(Boolean).slice(0, 10);
 };
 
+/* Datos de una persona en el ERP de Calistenia (MCP): nombre, días, paquete, cargo y foto. Cargo/foto = null si no llegaron dentro de «tope». */
+async function fichaERP(v, mcp, key, tope) {
+    const [ficha, cargo, foto] = await Promise.all([
+        L.conTope(mcp.llamar("ver_cliente", { key_usuario: key }), 8000, null),
+        L.conTope(Promise.resolve(v.rolesERP(key)).then((x) => (x == null ? null : x)), tope, null),
+        L.conTope(Promise.resolve(v.fotoDe(key)).then((x) => x || null), tope, null)]);
+    if (!ficha) return null;   // el ERP no respondió
+    const cli = ficha.cliente || {}, n = v.partirNombre(cli.nombre || ""), d = v.diasRestantes(ficha);
+    return { nombre: n.nombre, apellido: n.apellido, dias: d.dias, paquete: d.paquete, cargo, foto };
+}
+const FICHAS = () => db().collection("hu_ficha");
+const paraTv = (f) => ({ nombre: f.nombre || "", apellido: f.apellido || "", dias: f.dias == null ? null : f.dias, paquete: f.paquete || "", personal: !!f.personal, cargo: f.cargo || "", foto: f.foto || "" });
+
 exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances: 3, timeoutSeconds: 60, memory: "256MiB", cors: false }, async (req, res) => {
     if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
     const suc = String(req.get("x-huellero-sucursal") || ""), clave = String(req.get("x-huellero-clave") || "");
@@ -40,7 +53,18 @@ exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances
     try {
         if (c.accion === "latido") {
             await ref.set({ visto: admin.firestore.FieldValue.serverTimestamp(), version: String(c.version || "").slice(0, 20), registradas: Math.max(0, Number(c.registradas) || 0), lector: c.lector === true }, { merge: true });
-            res.json({ ok: true }); return;
+            /* Trae de antemano los datos del ERP de quienes tienen huella en esta computadora (las más viejas, hasta 12 por latido). */
+            const keys = L.keysValidas(c.keys); let refrescadas = 0;
+            if (keys.length) {
+                const snaps = await db().getAll(...keys.map((k) => FICHAS().doc(k))), fichas = {};
+                snaps.forEach((s) => { fichas[s.id] = s.exists ? s.data() : null; });
+                const { v, mcp } = internos();
+                await L.conTope(Promise.all(L.aRefrescar(keys, fichas, ahora, 12).map(async (k) => {
+                    const fr = await fichaERP(v, mcp, k, 6000).catch(() => null);
+                    if (fr) { await FICHAS().doc(k).set(Object.assign(L.combinar(fr, fichas[k]), { t: Date.now(), dia: L.diaLocal(Date.now()) })); refrescadas++; }
+                })), 45000, null);
+            }
+            res.json({ ok: true, refrescadas }); return;
         }
         if (c.accion === "buscar") {
             const q = {}; const ci = String(c.ci || "").trim(), tel = String(c.telefono || "").trim(), mail = String(c.correo || "").trim();
@@ -56,30 +80,30 @@ exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances
             const tv = db().collection("tv_acceso").doc(suc), enVivo = L.enVivo(o.t, ahora);
             const marca = new Date(o.t).toISOString() + "|" + o.key_usuario;
             const base = { marca, key_sucursal: suc, fecha: new Date(o.t).toISOString(), sentido: "entrada", puerta: "huellero", key_usuario: o.key_usuario };
-            /* 1) EN VIVO: la tele muestra a la persona al instante con el nombre que guardó la computadora (salió del ERP al registrar la huella)
-                  y «· · ·» en los días. Mientras tanto se consulta el ERP, sin esperar a esta escritura. */
-            const rapido = enVivo && o.nombre ? (() => { const n0 = v.partirNombre(o.nombre);
-                return tv.set(Object.assign({}, base, { nombre: n0.nombre, apellido: n0.apellido, dias: null, paquete: "", personal: false, cargo: "", foto: "", pendiente: true,
-                    recibido: admin.firestore.FieldValue.serverTimestamp() })).catch(() => null); })() : Promise.resolve();
-            /* 2) Datos del ERP (días, foto, cargo). La foto y el cargo tienen tope de tiempo: si el ERP tarda, la tele no los espera. */
-            const id = L.idAsistencia(suc, o.key_usuario, o.t);
-            const [ficha, cargo, foto, ya] = await Promise.all([
-                mcp.llamar("ver_cliente", { key_usuario: o.key_usuario }).catch(() => null),
-                L.conTope(v.rolesERP(o.key_usuario), 2500, ""), L.conTope(v.fotoDe(o.key_usuario), 2500, ""),
-                db().collection("hu_asistencia").doc(id).get(), rapido]);
-            const cli = (ficha && ficha.cliente) || {}, n = v.partirNombre(cli.nombre || o.nombre || ""), d = v.diasRestantes(ficha);
-            const personal = !!cargo || d.dias == null;
+            const recibido = admin.firestore.FieldValue.serverTimestamp(), id = L.idAsistencia(suc, o.key_usuario, o.t);
+            const [fs, ya] = await Promise.all([FICHAS().doc(o.key_usuario).get(), db().collection("hu_asistencia").doc(id).get()]);
+            const previo = fs.exists ? fs.data() : null;
+            /* 1) EN VIVO: si los datos del ERP ya estaban traídos (latido), la tele muestra TODO al instante (nombre, días, foto, cargo).
+                  Si no, muestra el nombre que guardó la computadora al registrar la huella (salió del ERP) con «· · ·» en los días. */
+            let mostrado = null;
+            if (enVivo && L.fichaVigente(previo, ahora)) { mostrado = paraTv(previo); await tv.set(Object.assign({}, base, mostrado, { pendiente: false, recibido })); }
+            else if (enVivo && o.nombre) { const n0 = v.partirNombre(o.nombre);
+                await tv.set(Object.assign({}, base, { nombre: n0.nombre, apellido: n0.apellido, dias: null, paquete: "", personal: false, cargo: "", foto: "", pendiente: true, recibido })); }
+            /* 2) Se confirma con el ERP. Si ya se mostró todo, se puede esperar más a la foto/cargo (la tele no está esperando). */
+            const fr = await fichaERP(v, mcp, o.key_usuario, mostrado ? 6000 : 2500).catch(() => null);
+            const nRes = v.partirNombre(o.nombre || "");
+            const datos = fr ? L.combinar(fr, previo) : previo ? paraTv(previo) : { nombre: nRes.nombre, apellido: nRes.apellido, dias: null, paquete: "", personal: true, cargo: "", foto: "" };
+            if (fr) await FICHAS().doc(o.key_usuario).set(Object.assign({}, datos, { t: Date.now(), dia: L.diaLocal(Date.now()) }));
             /* Se muestra en la tele siempre (aunque sea la segunda vez de la hora); la asistencia se cuenta una sola vez por hora.
-               Una entrada vieja (quedó en la cola sin internet) solo cuenta la asistencia: no aparece en la tele. */
-            if (enVivo) await tv.set(Object.assign({}, base, {
-                nombre: n.nombre, apellido: n.apellido, dias: d.dias, paquete: d.paquete, personal, cargo: cargo || "", foto: foto || "", pendiente: false,
-                recibido: admin.firestore.FieldValue.serverTimestamp()
-            }));
+               Una entrada vieja (quedó en la cola sin internet) solo cuenta la asistencia: no aparece en la tele.
+               Si lo mostrado al instante difiere de lo que dice el ERP ahora (ej.: renovó hace un rato), se vuelve a mostrar corregido. */
+            if (enVivo && !mostrado) await tv.set(Object.assign({}, base, paraTv(datos), { pendiente: false, recibido }));
+            else if (enVivo && fr && L.cambioVisible(mostrado, datos)) await tv.set(Object.assign({}, base, paraTv(datos), { marca: marca + "|erp", pendiente: false, recibido }));
             if (!ya.exists) await db().collection("hu_asistencia").doc(id).set({
-                key_sucursal: suc, key_usuario: o.key_usuario, nombre: (n.nombre + " " + n.apellido).trim(), dia: L.diaLocal(o.t), fecha: new Date(o.t).toISOString(),
-                dias: d.dias, paquete: d.paquete, personal, estado: personal ? "personal" : L.estado(d.dias), creado: admin.firestore.FieldValue.serverTimestamp()
+                key_sucursal: suc, key_usuario: o.key_usuario, nombre: (datos.nombre + " " + datos.apellido).trim(), dia: L.diaLocal(o.t), fecha: new Date(o.t).toISOString(),
+                dias: datos.dias, paquete: datos.paquete, personal: datos.personal, estado: datos.personal ? "personal" : L.estado(datos.dias), creado: admin.firestore.FieldValue.serverTimestamp()
             });
-            res.json({ ok: true, estado: personal ? "personal" : L.estado(d.dias), dias: d.dias, nombre: n.nombre, repetida: ya.exists }); return;
+            res.json({ ok: true, estado: datos.personal ? "personal" : L.estado(datos.dias), dias: datos.dias, nombre: datos.nombre, repetida: ya.exists, alInstante: !!mostrado }); return;
         }
         res.status(400).json({ ok: false, error: "Acción desconocida." });
     } catch (e) {
