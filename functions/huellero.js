@@ -43,7 +43,9 @@ async function fichaERP(v, mcp, key, tope) {
 const FICHAS = () => db().collection("hu_ficha");
 const paraTv = (f) => ({ nombre: f.nombre || "", apellido: f.apellido || "", dias: f.dias == null ? null : f.dias, paquete: f.paquete || "", personal: !!f.personal, cargo: f.cargo || "", foto: f.foto || "" });
 
-exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances: 3, timeoutSeconds: 60, memory: "256MiB", cors: false }, async (req, res) => {
+exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances: 3, timeoutSeconds: 60, memory: "256MiB", cors: ORIGENES }, async (req, res) => {
+    /* Con sesión del centro de mando (tablero) = pedido de Dirección/Administración: quitar huella. La PC no manda sesión. */
+    if (req.get("authorization")) { await comandoHandler(req, res); return; }
     if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
     const suc = String(req.get("x-huellero-sucursal") || ""), clave = String(req.get("x-huellero-clave") || "");
     if (!L.KEY.test(suc) || !clave) { res.status(401).json({ ok: false, error: "Falta la clave." }); return; }
@@ -124,7 +126,7 @@ exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances
 });
 
 /* Dirección o Administración: pide a la computadora de una sucursal que quite la huella de una persona. Queda pendiente hasta el próximo latido. */
-exports.huelleroComando = onRequest({ region: "southamerica-east1", cors: ORIGENES, maxInstances: 2, timeoutSeconds: 30, memory: "256MiB" }, async (req, res) => {
+const comandoHandler = async (req, res) => {
     if (req.method !== "POST") { res.status(405).json({ error: "Solo POST." }); return; }
     const m = /^Bearer (.+)$/.exec(String(req.headers.authorization || ""));
     if (!m) { res.status(401).json({ error: "Falta la sesión." }); return; }
@@ -140,7 +142,8 @@ exports.huelleroComando = onRequest({ region: "southamerica-east1", cors: ORIGEN
         const ref = await db().collection("hu_comando").add({ key_sucursal: v.key_sucursal, accion: v.accion, key_usuario: v.key_usuario, estado: "pendiente", creado: admin.firestore.FieldValue.serverTimestamp(), por: String(t.email || "").slice(0, 120) });
         res.json({ ok: true, id: ref.id });
     } catch (e) { res.status(401).json({ error: "Sesión no válida." }); }
-});
+};
+exports.huelleroComando = onRequest({ region: "southamerica-east1", cors: ORIGENES, maxInstances: 2, timeoutSeconds: 30, memory: "256MiB" }, comandoHandler);
 
 /* Dirección: genera la clave de una sucursal. La clave se ve una sola vez; en la base queda solo su huella digital. */
 exports.huelleroClave = onRequest({ region: "southamerica-east1", cors: ORIGENES, maxInstances: 2, timeoutSeconds: 30, memory: "256MiB" }, async (req, res) => {
