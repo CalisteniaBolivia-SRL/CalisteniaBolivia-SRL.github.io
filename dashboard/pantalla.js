@@ -229,7 +229,7 @@
             if (E.i !== ini) return;
             if (c && c.vencer && c.vencer.length) { poner(cajaVencer(sede, c.vencer)); E.reloj = setTimeout(E.items.length === 1 ? function () { mostrar(); } : avanzar, seg * 1000); return; }
             if (E.items.length > 1) { E.reloj = setTimeout(avanzar, 800); return; }
-            poner(espera(sede, pais !== "bolivia" ? "Packs por vencer: todavía no disponible en " + (pais === "hybrid" ? "Hybrid" : "Paraguay") : !(E.pantalla && E.pantalla.acceso_sucursal) ? "Elegí el molinete de esta pantalla para ver los packs por vencer" : "Ningún pack vence en los próximos 7 días."));
+            poner(espera(sede, pais !== "bolivia" ? "Packs por vencer: todavía no disponible en " + (pais === "hybrid" ? "Hybrid" : "Paraguay") : !(E.pantalla && E.pantalla.acceso_sucursal) ? "Elegí la sucursal de esta pantalla para ver los packs por vencer" : "Ningún pack vence en los próximos 7 días."));
             E.reloj = setTimeout(mostrar, 60000);
         }, function () { E.reloj = setTimeout(E.items.length > 1 ? avanzar : mostrar, 30000); });
     }
