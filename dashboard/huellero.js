@@ -22,6 +22,21 @@
         return s < 90 ? "hace un momento" : s < 3600 ? "hace " + Math.round(s / 60) + " min" : s < 86400 ? "hace " + Math.round(s / 3600) + " h" : "hace " + Math.round(s / 86400) + " días";
     }
     var ESTADO = { habilitado: "Habilitado", vencido: "Paquete vencido", sin_paquete: "Sin paquete", personal: "Personal" };
+    M.puedeBorrar = T.indexOf("direccion") >= 0 || T.indexOf("administracion") >= 0;
+
+    /* Quitar la huella de una persona: el pedido queda pendiente y la computadora lo hace en su próximo latido (máximo ~1 minuto). */
+    function quitarHuella(id, p) {
+        if (!confirm("¿Quitar la huella de " + (p.nombre || "esta persona") + " de la computadora de esta sucursal? Tendrá que volver a registrarse para entrar con el dedo.")) return;
+        msg("Pidiendo que se quite la huella…");
+        var u = firebase.auth().currentUser;
+        if (!u) { msg("Volvé a ingresar con tu usuario del ERP.", "warn"); return; }
+        u.getIdToken().then(function (tok) {
+            return fetch("https://southamerica-east1-" + (window.CM_FIREBASE_CONFIG ? window.CM_FIREBASE_CONFIG.projectId : "centro-de-comando-a57cf") + ".cloudfunctions.net/huelleroComando", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ key_sucursal: id, accion: "borrar", key_usuario: p.key_usuario }) });
+        }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (r) {
+            if (!r.ok) { msg((r.j && r.j.error) || "No se pudo pedir el cambio.", "bad"); return; }
+            msg("Listo: la computadora quita la huella de " + (p.nombre || "esa persona") + " en menos de un minuto. Si la computadora está apagada, se hace cuando vuelva a conectarse.");
+        }).catch(function (e) { msg("No se pudo pedir el cambio: " + (e && e.message), "bad"); });
+    }
 
     function pintar() {
         var v = $("hu-vista"); v.textContent = "";
@@ -47,6 +62,17 @@
                 card.appendChild(acc);
                 if (M.claves[id]) card.appendChild(el("div", { class: "hu-clave" }, [el("b", { text: "Texto para C:\\huellero\\config.json de la computadora de esa sucursal (se muestra una sola vez; copialo ahora): " }), el("div", { text: M.claves[id] })]));
                 else if (e.clave_fecha) card.appendChild(el("p", { class: "op-muted", text: "Clave creada el " + String(e.clave_fecha).slice(0, 10) + ". Si se perdió, generá una nueva (la anterior deja de servir)." }));
+            }
+            var gente = Array.isArray(e.personas) ? e.personas : [];
+            if (visto) {
+                var hu = el("div", { class: "hu-personas" }, [el("b", { text: "Huellas guardadas en esta computadora (" + gente.length + ")" })]);
+                if (!gente.length) hu.appendChild(el("p", { class: "op-muted", text: "Todavía no hay huellas registradas en esta computadora." }));
+                gente.slice(0, 200).forEach(function (p) {
+                    hu.appendChild(el("div", { class: "hu-persona" }, [el("span", { text: p.nombre || p.key_usuario }),
+                        M.puedeBorrar ? el("button", { type: "button", class: "op-btn", onclick: function () { quitarHuella(id, p); } }, ["Quitar huella"]) : null]));
+                });
+                if (M.puedeBorrar) hu.appendChild(el("p", { class: "op-muted", text: "Para actualizar una huella: que la persona vuelva a registrarse en la computadora con el programa (reemplaza la anterior)." }));
+                card.appendChild(hu);
             }
             if (lista.length) {
                 var t = el("table", { class: "hu-tabla" }, [el("thead", {}, [el("tr", {}, ["Hora", "Persona", "Estado", "Días"].map(function (x) { return el("th", { text: x }); }))])]);

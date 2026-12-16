@@ -67,4 +67,26 @@ const diaLocal = (t) => new Date(t - 4 * 3600000).toISOString().slice(0, 10);
 /* Estado que ve la tele y la asistencia: sin paquete vigente → días null; paquete vencido → días negativo. */
 function estado(dias) { return dias == null ? "sin_paquete" : dias < 0 ? "vencido" : "habilitado"; }
 
-module.exports = { KEY, sha, iguales, claveNueva, validarEntrada, enVivo, conTope, idAsistencia, diaLocal, estado, REFRESCO_MS, keysValidas, fichaVigente, aRefrescar, combinar, cambioVisible };
+/* ---------- Personas registradas en cada computadora (hu_equipo/<sucursal>.personas) ----------
+   Solo nombre y key: la huella (plantilla) nunca sale de la computadora. Lo manda el latido para que el tablero pueda ver a quién quitar. */
+const limpiarTexto = (s, max) => (typeof s === "string" ? s.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "");
+function personasValidas(l) {
+    if (!Array.isArray(l)) return [];
+    const m = new Map();
+    l.slice(0, 500).forEach((p) => { const k = String(p && p.key_usuario || ""); if (KEY.test(k) && !m.has(k)) m.set(k, { key_usuario: k, nombre: limpiarTexto(p.nombre, 120) }); });
+    return Array.from(m.values());
+}
+
+/* ---------- Órdenes para la computadora (hu_comando) ----------
+   El tablero pide «borrar» la huella de una persona; la computadora la recibe en su latido (cada minuto), la borra de su archivo
+   y avisa el resultado (comando_hecho). Hoy hay una sola acción: borrar. Actualizar = volver a registrar con el programa (reemplaza la anterior). */
+const ACCIONES_COMANDO = ["borrar"];
+function validarComando(b) {
+    const e = [], c = b && typeof b === "object" ? b : {};
+    if (!KEY.test(String(c.key_sucursal || ""))) e.push("key_sucursal");
+    if (ACCIONES_COMANDO.indexOf(c.accion) < 0) e.push("accion");
+    if (!KEY.test(String(c.key_usuario || ""))) e.push("key_usuario");
+    return { errores: e, key_sucursal: String(c.key_sucursal || ""), accion: String(c.accion || ""), key_usuario: String(c.key_usuario || "") };
+}
+
+module.exports = { KEY, sha, iguales, claveNueva, validarEntrada, enVivo, conTope, idAsistencia, diaLocal, estado, REFRESCO_MS, keysValidas, fichaVigente, aRefrescar, combinar, cambioVisible, personasValidas, validarComando, ACCIONES_COMANDO, limpiarTexto };

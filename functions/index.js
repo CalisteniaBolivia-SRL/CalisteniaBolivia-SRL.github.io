@@ -306,6 +306,7 @@ exports.molinetesVivo = require("./molinetes-vivo").molinetesVivo;
 const huellero = require("./huellero");
 exports.huelleroIngesta = huellero.huelleroIngesta;
 exports.huelleroClave = huellero.huelleroClave;
+exports.huelleroComando = huellero.huelleroComando;
 /* Constancia para la tele: los más constantes de cada sucursal (constancia-tv.js). */
 exports.constanciaTv = require("./constancia-tv").constanciaTv;
 exports.autoAlertas = auto.autoAlertas;
