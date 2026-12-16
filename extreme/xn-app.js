@@ -91,6 +91,34 @@
         if (!em) { $("in-error").textContent = "Escribí tu correo arriba y tocá de nuevo."; return; }
         auth.sendPasswordResetEmail(em).then(function () { $("in-error").textContent = "Te mandamos un correo para elegir una contraseña nueva."; }).catch(function () { $("in-error").textContent = "Te mandamos un correo para elegir una contraseña nueva (si la cuenta existe)."; });
     };
+    /* Cambiar la contraseña desde la app, sin correo: hay que escribir la actual (así no la cambia alguien que pase con la sesión abierta). */
+    function cambiarClave() {
+        modal("<h2>Cambiar mi contraseña</h2><p class='xn-nota'>Escribí tu contraseña actual y después la nueva (mínimo 6 caracteres).</p>" +
+            "<div class='xn-fila'><label>Contraseña actual<input id='cc-act' type='password' autocomplete='current-password'></label></div>" +
+            "<div class='xn-fila'><label>Contraseña nueva<input id='cc-nue' type='password' autocomplete='new-password'></label><label>Repetir la nueva<input id='cc-rep' type='password' autocomplete='new-password'></label></div>" +
+            "<p id='cc-err' class='xn-nota' style='color:#E30613'></p>" +
+            "<div class='xn-botones'><button type='button' class='xn-btn xn-btn--rojo' id='cc-guardar'>Cambiar</button><button type='button' class='xn-btn' data-cerrar>Cancelar</button></div>");
+        $("cc-guardar").onclick = function () {
+            var act = $("cc-act").value, nue = $("cc-nue").value, rep = $("cc-rep").value, u = auth.currentUser;
+            $("cc-err").textContent = "";
+            if (!u || !u.email) { $("cc-err").textContent = "Volvé a entrar y probá de nuevo."; return; }
+            if (!act) { $("cc-err").textContent = "Escribí tu contraseña actual."; return; }
+            if (nue.length < 6) { $("cc-err").textContent = "La contraseña nueva necesita al menos 6 caracteres."; return; }
+            if (nue !== rep) { $("cc-err").textContent = "Las dos contraseñas nuevas no coinciden."; return; }
+            if (nue === act) { $("cc-err").textContent = "La contraseña nueva tiene que ser distinta de la actual."; return; }
+            $("cc-guardar").disabled = true;
+            var cred = firebase.auth.EmailAuthProvider.credential(u.email, act);
+            u.reauthenticateWithCredential(cred).then(function () { return u.updatePassword(nue); }).then(function () {
+                cerrarModal(); toast("Contraseña cambiada. La próxima vez entrá con la nueva.", 6000);
+            }).catch(function (e) {
+                $("cc-guardar").disabled = false;
+                $("cc-err").textContent = e && (e.code === "auth/wrong-password" || e.code === "auth/invalid-credential") ? "La contraseña actual no es correcta." :
+                    e && e.code === "auth/weak-password" ? "La contraseña nueva es muy débil: elegí otra." :
+                    e && e.code === "auth/too-many-requests" ? "Demasiados intentos. Esperá unos minutos." :
+                    e && e.code === "auth/requires-recent-login" ? "Por seguridad, salí y volvé a entrar, y después cambiá la contraseña." : "No se pudo cambiar. Probá de nuevo.";
+            });
+        };
+    }
     /* Salir cierra solo la cuenta de Extreme Nutrition (la sesión del centro de mando queda como estaba). */
     function salir() {
         S.subs.forEach(function (u) { try { u(); } catch (e) {} }); S.subs = [];
@@ -124,8 +152,9 @@
                 mostrar("sin-acceso"); return;
             }
             S.yo = yo;
-            $("quien").innerHTML = "<b>" + esc(yo.nombre || yo.id) + "</b> · " + esc(X.ROLES[yo.rol]) + (yo.sucursal ? " · <span id='quien-suc'></span>" : "") + " <button type='button' class='xn-btn xn-btn--chico' id='salir'>Salir</button>";
+            $("quien").innerHTML = "<b>" + esc(yo.nombre || yo.id) + "</b> · " + esc(X.ROLES[yo.rol]) + (yo.sucursal ? " · <span id='quien-suc'></span>" : "") + " <button type='button' class='xn-btn xn-btn--chico' id='mi-clave'>Mi contraseña</button> <button type='button' class='xn-btn xn-btn--chico' id='salir'>Salir</button>";
             $("salir").onclick = salir;
+            $("mi-clave").onclick = cambiarClave;
             mostrar("app");
             escuchar();
         }

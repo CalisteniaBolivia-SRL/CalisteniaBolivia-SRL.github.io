@@ -587,3 +587,7 @@ Pedido del director: en sucursales sin molinete, el cliente pone la huella en un
 - ⏳ Falta: marcar la asistencia dentro del ERP (pedir a Servisofts una puerta de ingreso); registrar las huellas de los clientes de Equipetrol; elegir la sucursal en la tele (Pantallas → Molinete).
 - ✓ Pantallas: el menú de la tele ahora es «Sucursal» y lista TODAS las del gimnasio con su tipo (con molinete / huellero USB / sin molinete). ✓ `molinetesVivo` desplegada (14/12/2026, revisión `molinetesvivo-00007`, desde main `c9dde65`): en su primera vuelta rehace `srv_molinetes/catalogo` con la lista completa (`todas`). Confirmado por el director: Equipetrol aparece en Pantallas → Sucursal.
 - ✓ Acceso público de `huelleroIngesta` y `huelleroClave` (14/12/2026): etiqueta `acceso-publico = si` solo en esas dos funciones, excepción en el proyecto `centro-de-comando-a57cf` para lo que tenga esa etiqueta (el resto sigue solo para cuentas de Capital Corp; la política de la organización no cambió) e «Invocador de Cloud Run» para allUsers. Comprobado: GET → 405 y POST sin clave → 401 («Falta la clave.» / «Falta la sesión.»), respuestas del propio código. Para que otra función sea pública alcanza con ponerle esa etiqueta.
+
+## Extreme: cambiar la contraseña desde la app, sin correo (16/12/2026)
+- Pedido del director: poder cambiar la contraseña sin mandar correo. Botón «Mi contraseña» junto a Salir: pide la contraseña actual, reautentica y cambia la contraseña (Firebase `updatePassword`).
+- FALTA probar en el navegador con una cuenta de prueba.
