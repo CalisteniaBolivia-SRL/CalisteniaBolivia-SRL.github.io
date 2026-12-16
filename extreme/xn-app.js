@@ -809,7 +809,7 @@
             "<div class='xn-fila' style='margin-top:8px'><label>Rol<select id='u-rol'>" + Object.keys(X.ROLES).map(function (k) { return "<option value='" + k + "'" + (k === "vendedor" ? " selected" : "") + ">" + X.ROLES[k] + "</option>"; }).join("") + "</select></label><label>Tienda<select id='u-suc'><option value=''>Todas</option>" + optsSuc("") + "</select></label><button type='button' class='xn-btn xn-btn--rojo' id='u-alta'>Crear cuenta</button></div>" +
             "<p class='xn-tenue' style='margin-top:8px'>Vendedor: vende en su tienda, ve sus clientes y su seguimiento. Supervisor: inventario, traspasos, conteos, control diario y ventas de todas las tiendas. Administración: todo, más esta configuración.</p></section>" +
             "<section class='xn-panel'><h2>Personas</h2><div class='xn-tabla-envoltura'><table class='xn-tabla'><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Tienda</th><th>Activo</th><th></th></tr></thead><tbody>" +
-            S.usuarios.sort(function (a, b) { return String(a.nombre).localeCompare(String(b.nombre)); }).map(function (u) { return "<tr><td><input data-u='" + esc(u.id) + ":nombre' value='" + esc(u.nombre || "") + "'></td><td>" + esc(u.id) + "</td><td><select data-u='" + esc(u.id) + ":rol'>" + Object.keys(X.ROLES).map(function (k) { return "<option value='" + k + "'" + (k === u.rol ? " selected" : "") + ">" + X.ROLES[k] + "</option>"; }).join("") + "</select></td><td><select data-u='" + esc(u.id) + ":sucursal'><option value=''>Todas</option>" + optsSuc(u.sucursal) + "</select></td><td><input type='checkbox' data-u='" + esc(u.id) + ":activo'" + (u.activo !== false ? " checked" : "") + "></td><td><button type='button' class='xn-btn xn-btn--chico' data-reset='" + esc(u.id) + "'>Mandar cambio de clave</button> <button type='button' class='xn-btn xn-btn--chico' data-borrar='" + esc(u.id) + "'>Eliminar</button></td></tr>"; }).join("") +
+            S.usuarios.sort(function (a, b) { return String(a.nombre).localeCompare(String(b.nombre)); }).map(function (u) { return "<tr><td><input data-u='" + esc(u.id) + ":nombre' value='" + esc(u.nombre || "") + "'></td><td>" + esc(u.id) + "</td><td><select data-u='" + esc(u.id) + ":rol'>" + Object.keys(X.ROLES).map(function (k) { return "<option value='" + k + "'" + (k === u.rol ? " selected" : "") + ">" + X.ROLES[k] + "</option>"; }).join("") + "</select></td><td><select data-u='" + esc(u.id) + ":sucursal'><option value=''>Todas</option>" + optsSuc(u.sucursal) + "</select></td><td><input type='checkbox' data-u='" + esc(u.id) + ":activo'" + (u.activo !== false ? " checked" : "") + "></td><td><input type='password' data-clave-nueva='" + esc(u.id) + "' placeholder='Nueva contraseña' autocomplete='new-password' style='width:150px'> <button type='button' class='xn-btn xn-btn--chico' data-clave='" + esc(u.id) + "'>Guardar clave</button> <button type='button' class='xn-btn xn-btn--chico' data-borrar='" + esc(u.id) + "'>Eliminar</button></td></tr>"; }).join("") +
             "</tbody></table></div>" + (!S.usuarios.length ? "<div class='xn-vacio'>Todavía no hay nadie. Empezá por los vendedores de cada tienda.</div>" : "") + "</section>";
         $("u-alta").onclick = function () {
             var nom = $("u-nom").value.trim(), em = $("u-em").value.trim().toLowerCase(), cl = $("u-cl").value, r = $("u-rol").value, suc = $("u-suc").value;
@@ -840,7 +840,20 @@
             if (!confirm("¿Eliminar a " + em + "? Deja de poder entrar a Extreme Nutrition. Su historial de ventas queda.")) return;
             db.collection("xn_usuario").doc(em).delete().then(function () { toast("Eliminado. Si además querés borrar su cuenta de acceso, hacelo en la consola de Firebase (Authentication)."); }).catch(fallo);
         }; });
-        el.querySelectorAll("[data-reset]").forEach(function (b) { b.onclick = function () { var em = b.getAttribute("data-reset"); if (confirm("¿Mandar a " + em + " un correo para elegir contraseña nueva?")) auth.sendPasswordResetEmail(em).then(function () { toast("Correo enviado a " + em + "."); }).catch(fallo); }; });
+        /* Cambiar la contraseña de otra persona: la hace el servidor (xnClave), porque el navegador no puede cambiar la de otros. */
+        el.querySelectorAll("[data-clave]").forEach(function (b) { b.onclick = function () {
+            var em = b.getAttribute("data-clave"), campo = el.querySelector("[data-clave-nueva='" + em + "']"), clave = campo ? campo.value : "";
+            if (clave.length < 6) { toast("La contraseña nueva necesita al menos 6 caracteres."); return; }
+            if (!confirm("¿Cambiar la contraseña de " + em + "? Tiene que entrar con la nueva.")) return;
+            b.disabled = true;
+            var u = auth.currentUser;
+            (u ? u.getIdToken() : Promise.reject({ message: "Volvé a entrar." })).then(function (tok) {
+                return fetch("https://southamerica-east1-" + CFG.projectId + ".cloudfunctions.net/xnClave", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ email: em, password: clave }) });
+            }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (r) {
+                if (!r.ok) { toast((r.j && r.j.error) || "No se pudo cambiar la contraseña.", 7000); return; }
+                if (campo) campo.value = ""; toast("Contraseña cambiada para " + em + ".");
+            }).catch(function (e) { toast("No se pudo cambiar la contraseña: " + ((e && e.message) || "sin conexión"), 7000); }).then(function () { b.disabled = false; });
+        }; });
     }
     function cfSucursales(el) {
         var suc = S.cfg.sucursales;

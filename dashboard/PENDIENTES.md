@@ -591,3 +591,5 @@ Pedido del director: en sucursales sin molinete, el cliente pone la huella en un
 ## Extreme: cambiar la contraseña desde la app, sin correo (16/12/2026)
 - Pedido del director: poder cambiar la contraseña sin mandar correo. Botón «Mi contraseña» junto a Salir: pide la contraseña actual, reautentica y cambia la contraseña (Firebase `updatePassword`).
 - FALTA probar en el navegador con una cuenta de prueba.
+- ✓ (16/12) Configuración → Usuarios: se quitó «Mandar cambio de clave» (correo). Ahora cada persona tiene un campo «Nueva contraseña» + «Guardar clave», que llama a la función `xnClave` (`functions/xn-clave.js`, solo Administración y Dirección General; no toca la de Dirección General).
+- ⏳ FALTA desplegar `xnClave` (necesita código de Google) y que la política de la organización permita el acceso público a esa función: si no, el botón «Guardar clave» dará error hasta que se permita.
