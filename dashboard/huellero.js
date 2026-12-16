@@ -31,7 +31,7 @@
         var u = firebase.auth().currentUser;
         if (!u) { msg("Volvé a ingresar con tu usuario del ERP.", "warn"); return; }
         u.getIdToken().then(function (tok) {
-            return fetch("https://southamerica-east1-" + (window.CM_FIREBASE_CONFIG ? window.CM_FIREBASE_CONFIG.projectId : "centro-de-comando-a57cf") + ".cloudfunctions.net/huelleroComando", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ key_sucursal: id, accion: "borrar", key_usuario: p.key_usuario }) });
+            return fetch("https://southamerica-east1-" + (window.CM_FIREBASE_CONFIG ? window.CM_FIREBASE_CONFIG.projectId : "centro-de-comando-a57cf") + ".cloudfunctions.net/huelleroIngesta", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ key_sucursal: id, accion: "borrar", key_usuario: p.key_usuario }) });
         }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (r) {
             if (!r.ok) { msg((r.j && r.j.error) || "No se pudo pedir el cambio.", "bad"); return; }
             msg("Listo: la computadora quita la huella de " + (p.nombre || "esa persona") + " en menos de un minuto. Si la computadora está apagada, se hace cuando vuelva a conectarse.");
