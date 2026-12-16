@@ -179,6 +179,20 @@ service cloud.firestore {
     match /py_pago_compromiso/{id} { allow read: if vePagos('paraguay'); allow write: if false; }
     match /pago_registro/{id} { allow read: if vePagos('bolivia'); allow write: if false; }
     match /py_pago_registro/{id} { allow read: if vePagos('paraguay'); allow write: if false; }
+    // Conciliación bancaria (Contabilidad, Administración y Dirección): cuentas, extractos del banco por día y notas de lo que no cuadra.
+    function concCuentaOk() { return soloCampos(['nombre', 'tipo', 'por', 'fecha']) && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 80
+      && request.resource.data.tipo in ['transferencia', 'qr', 'tarjeta', 'efectivo'] && texto('por', 120) && texto('fecha', 40); }
+    function concBancoOk() { return soloCampos(['cuenta', 'fecha', 'movs', 'archivo', 'por', 'fecha_carga']) && request.resource.data.movs is list && request.resource.data.movs.size() <= 1500
+      && request.resource.data.fecha is string && request.resource.data.fecha.size() == 10 && request.resource.data.cuenta is string && request.resource.data.cuenta.size() <= 120
+      && texto('archivo', 120) && texto('por', 120) && texto('fecha_carga', 40); }
+    function concNotaOk() { return soloCampos(['cuenta', 'item', 'nota', 'por', 'fecha']) && request.resource.data.nota is string && request.resource.data.nota.size() > 0 && request.resource.data.nota.size() <= 300
+      && request.resource.data.item is string && request.resource.data.item.size() <= 200 && texto('cuenta', 120) && texto('por', 120) && texto('fecha', 40); }
+    match /conc_cuenta/{id} { allow read: if vePagos('bolivia'); allow create, update: if vePagos('bolivia') && concCuentaOk(); allow delete: if vePagos('bolivia'); }
+    match /py_conc_cuenta/{id} { allow read: if vePagos('paraguay'); allow create, update: if vePagos('paraguay') && concCuentaOk(); allow delete: if vePagos('paraguay'); }
+    match /conc_banco/{id} { allow read: if vePagos('bolivia'); allow create, update: if vePagos('bolivia') && concBancoOk(); allow delete: if vePagos('bolivia'); }
+    match /py_conc_banco/{id} { allow read: if vePagos('paraguay'); allow create, update: if vePagos('paraguay') && concBancoOk(); allow delete: if vePagos('paraguay'); }
+    match /conc_nota/{id} { allow read: if vePagos('bolivia'); allow create, update: if vePagos('bolivia') && concNotaOk(); allow delete: if vePagos('bolivia'); }
+    match /py_conc_nota/{id} { allow read: if vePagos('paraguay'); allow create, update: if vePagos('paraguay') && concNotaOk(); allow delete: if vePagos('paraguay'); }
     match /cm_push_pagos/{id} {
       allow read, delete: if sesion() && resource.data.uid == yo();
       allow create, update: if sesion() && request.resource.data.uid == yo() && request.resource.data.pais in ['bolivia', 'paraguay'] && vePagos(request.resource.data.pais)
