@@ -209,7 +209,7 @@
     var P = {
         prefs: leerPrefs(), cargando: false, cargado: false, avance: "", errores: {},
         datos: { porVencer: [], porVencer60: [], vencidos: [], vencidosViejos: [], vencidosMuyViejos: [], sinAsistir: [], cumple: [] }, paquetes: [], fecha: null,
-        editando: null, viendo: null, cont: null
+        editando: null, viendo: null, cont: null, fotos: {}
     };
     if (!Array.isArray(P.prefs.sel)) P.prefs.sel = POR_DEFECTO.slice();
     P.prefs.sel = P.prefs.sel.filter(function (id) { return !!SEG[id]; });
@@ -529,11 +529,23 @@
 
     /* Foto del mensaje del grupo. wa.me no puede llevar imagen: el ATC la baja con el botón «Foto» y la adjunta en WhatsApp.
        Se guarda en este navegador (junto con los mensajes). */
-    function fotoDe(id) { return P.prefs.fotos && P.prefs.fotos[id] ? P.prefs.fotos[id] : null; }
-    function guardarFotos() {
-        try { localStorage.setItem(CLAVE, JSON.stringify(P.prefs)); }
-        catch (e) { alert("No hay espacio en este navegador para esa foto. Usá una más chica o quitá otra."); }
+    var FOTOS_COL = (window.CM_PAIS === "paraguay" ? "py_" : "") + "co_foto_grupo";
+    function fotoDe(id) { return P.fotos && P.fotos[id] ? P.fotos[id] : null; }
+    function fotosListas() {
+        if (!window.CMFB || !window.firebase) return;
+        CMFB.listo.then(function () {
+            firebase.firestore().collection(FOTOS_COL).onSnapshot(function (snap) {
+                P.fotos = {};
+                snap.docs.forEach(function (d) { P.fotos[d.id] = d.data().datos || null; });
+                pintar();
+            }, function () {});
+        });
     }
+    function guardarFoto(id, datos) {
+        var yo = firebase.auth().currentUser ? firebase.auth().currentUser.email : "";
+        return firebase.firestore().collection(FOTOS_COL).doc(id).set({ datos: datos, fecha: new Date().toISOString(), por: yo });
+    }
+    function quitarFoto(id) { return firebase.firestore().collection(FOTOS_COL).doc(id).delete(); }
     function comprimir(archivo) {
         return new Promise(function (ok, mal) {
             var r = new FileReader();
@@ -559,14 +571,13 @@
         var f = fotoDe(s.id), inp = el("input", { type: "file", accept: "image/*", "aria-label": "Foto para " + s.titulo });
         inp.addEventListener("change", function () {
             var a = inp.files && inp.files[0]; if (!a) return;
-            comprimir(a).then(function (d) {
-                P.prefs.fotos = P.prefs.fotos || {}; P.prefs.fotos[s.id] = d; guardarFotos(); pintar();
-            }).catch(function (e) { alert(e.message); });
+            comprimir(a).then(function (d) { return guardarFoto(s.id, d); })
+                .catch(function (e) { alert("No se pudo guardar la foto: " + ((e && e.message) || e)); });
         });
         return el("div", { class: "pl-foto" }, [
             el("span", { class: "pl-promo-k", text: "Foto del mensaje (opcional)" }),
             f ? el("img", { src: f, alt: "Foto de " + s.titulo, style: "max-width:120px;max-height:120px;display:block;margin:6px 0" }) : null,
-            el("div", {}, [inp, f ? el("button", { type: "button", class: "co-btn", text: "Quitar foto", onclick: function () { delete P.prefs.fotos[s.id]; guardarFotos(); pintar(); } }) : null])
+            el("div", {}, [inp, f ? el("button", { type: "button", class: "co-btn", text: "Quitar foto", onclick: function () { quitarFoto(s.id).catch(function (e) { alert("No se pudo quitar: " + ((e && e.message) || e)); }); } }) : null])
         ]);
     }
 
@@ -869,6 +880,7 @@
         /* ctx (opcional, solo con el rol de Jefe de ATC): { equipo, asignaciones, ultimas, llamar(tool, args), recargar(), irA(pestaña) } */
         montar: function (cont, ctx) {
             P.cont = cont; P.ctx = ctx || null;
+            if (!P.fotosOn) { P.fotosOn = true; fotosListas(); }
             if (!P.cargado && !P.cargando) cargar(); else pintar();
         },
         /* para pruebas */

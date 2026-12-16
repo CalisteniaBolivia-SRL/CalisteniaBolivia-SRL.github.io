@@ -703,6 +703,18 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/com_ejecutiva/$(yo())).data.estado > 0;
     }
 
+    /* Foto del mensaje de cada grupo de Recuperación (ATC). Lo ve y lo cambia el equipo comercial del país. */
+    match /co_foto_grupo/{id} {
+      allow read, delete: if veComercial();
+      allow create, update: if veComercial() && request.resource.data.keys().hasOnly(['datos', 'fecha', 'por'])
+        && request.resource.data.datos is string && request.resource.data.datos.size() <= 500000;
+    }
+    match /py_co_foto_grupo/{id} {
+      allow read, delete: if veComercialPY();
+      allow create, update: if veComercialPY() && request.resource.data.keys().hasOnly(['datos', 'fecha', 'por'])
+        && request.resource.data.datos is string && request.resource.data.datos.size() <= 500000;
+    }
+
     match /com_ejecutiva/{uid} {
       allow read: if veComercial();
       // Un ATC se registra solo la primera vez que entra (sin sucursales ni meta); lo demás lo decide ATC Central.
