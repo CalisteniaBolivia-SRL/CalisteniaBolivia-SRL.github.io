@@ -52,7 +52,7 @@ exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances
     const c = req.body && typeof req.body === "object" ? req.body : {}, ahora = Date.now();
     try {
         if (c.accion === "latido") {
-            await ref.set({ visto: admin.firestore.FieldValue.serverTimestamp(), version: String(c.version || "").slice(0, 20), registradas: Math.max(0, Number(c.registradas) || 0), lector: c.lector === true }, { merge: true });
+            await ref.set({ visto: admin.firestore.FieldValue.serverTimestamp(), version: String(c.version || "").slice(0, 20), registradas: Math.max(0, Number(c.registradas) || 0), lector: c.lector === true, personas: L.personasValidas(c.personas) }, { merge: true });
             /* Trae de antemano los datos del ERP de quienes tienen huella en esta computadora (las más viejas, hasta 12 por latido). */
             const keys = L.keysValidas(c.keys); let refrescadas = 0;
             if (keys.length) {
@@ -64,7 +64,18 @@ exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances
                     if (fr) { await FICHAS().doc(k).set(Object.assign(L.combinar(fr, fichas[k]), { t: Date.now(), dia: L.diaLocal(Date.now()) })); refrescadas++; }
                 })), 45000, null);
             }
-            res.json({ ok: true, refrescadas }); return;
+            /* Órdenes pendientes para esta computadora (p. ej. quitar una huella). La computadora avisa cuando las hizo. */
+            const pend = await db().collection("hu_comando").where("key_sucursal", "==", suc).where("estado", "==", "pendiente").limit(10).get();
+            const comandos = pend.docs.map((d) => ({ id: d.id, accion: d.data().accion, key_usuario: d.data().key_usuario }));
+            res.json({ ok: true, refrescadas, comandos }); return;
+        }
+        if (c.accion === "comando_hecho") {
+            const id = String(c.id || "");
+            if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) { res.status(400).json({ ok: false, error: "Orden no válida." }); return; }
+            const cr = db().collection("hu_comando").doc(id), cs = await cr.get();
+            if (!cs.exists || cs.data().key_sucursal !== suc) { res.status(404).json({ ok: false, error: "Orden no encontrada." }); return; }
+            await cr.update({ estado: c.ok === true ? "hecho" : "error", resultado: L.limpiarTexto(c.resultado, 200), hecha: admin.firestore.FieldValue.serverTimestamp() });
+            res.json({ ok: true }); return;
         }
         if (c.accion === "buscar") {
             const q = {}; const ci = String(c.ci || "").trim(), tel = String(c.telefono || "").trim(), mail = String(c.correo || "").trim();
@@ -110,6 +121,25 @@ exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances
         console.warn("huellero:", e.message);
         res.status(502).json({ ok: false, error: "No se pudo consultar el ERP: " + String(e.message).slice(0, 120) });
     }
+});
+
+/* Dirección o Administración: pide a la computadora de una sucursal que quite la huella de una persona. Queda pendiente hasta el próximo latido. */
+exports.huelleroComando = onRequest({ region: "southamerica-east1", cors: ORIGENES, maxInstances: 2, timeoutSeconds: 30, memory: "256MiB" }, async (req, res) => {
+    if (req.method !== "POST") { res.status(405).json({ error: "Solo POST." }); return; }
+    const m = /^Bearer (.+)$/.exec(String(req.headers.authorization || ""));
+    if (!m) { res.status(401).json({ error: "Falta la sesión." }); return; }
+    try {
+        const t = await admin.auth().verifyIdToken(m[1]);
+        if (!(Number(t.vence) > Date.now())) { res.status(401).json({ error: "La sesión venció." }); return; }
+        const permisos = (Array.isArray(t.tableros) ? t.tableros : []).concat(Array.isArray(t.tableros_py) ? t.tableros_py : []);
+        if (permisos.indexOf("direccion") < 0 && permisos.indexOf("administracion") < 0) { res.status(403).json({ error: "Solo Dirección o Administración pueden quitar huellas." }); return; }
+        const v = L.validarComando(req.body);
+        if (v.errores.length) { res.status(400).json({ error: "Datos inválidos: " + v.errores.join(", ") }); return; }
+        const eq = await db().collection("hu_equipo").doc(v.key_sucursal).get();
+        if (!eq.exists) { res.status(404).json({ error: "Esa sucursal no tiene huellero activado." }); return; }
+        const ref = await db().collection("hu_comando").add({ key_sucursal: v.key_sucursal, accion: v.accion, key_usuario: v.key_usuario, estado: "pendiente", creado: admin.firestore.FieldValue.serverTimestamp(), por: String(t.email || "").slice(0, 120) });
+        res.json({ ok: true, id: ref.id });
+    } catch (e) { res.status(401).json({ error: "Sesión no válida." }); }
 });
 
 /* Dirección: genera la clave de una sucursal. La clave se ve una sola vez; en la base queda solo su huella digital. */

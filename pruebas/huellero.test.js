@@ -75,3 +75,14 @@ test("combinar: si cargo o foto no llegaron a tiempo, queda lo anterior", () => 
     assert.ok(L.cambioVisible({ dias: 3, nombre: "Ana" }, { dias: 2, nombre: "Ana" }));
     assert.ok(!L.cambioVisible({ dias: 3, nombre: "Ana", apellido: "P", cargo: "", personal: false }, { dias: 3, nombre: "Ana", apellido: "P", cargo: "", personal: false }));
 });
+test("personas de la computadora: solo key y nombre limpio, sin repetidas", () => {
+    const p = L.personasValidas([{ key_usuario: "u1", nombre: "Ana\u0000  López" }, { key_usuario: "u1", nombre: "repetida" }, { key_usuario: "a/../b", nombre: "mala" }, null]);
+    assert.deepStrictEqual(p, [{ key_usuario: "u1", nombre: "Ana López" }]);
+    assert.deepStrictEqual(L.personasValidas("no es lista"), []);
+});
+test("orden para la computadora: solo «borrar», con sucursal y persona válidas", () => {
+    assert.strictEqual(L.validarComando({ key_sucursal: "equipetrol", accion: "borrar", key_usuario: "u1" }).errores.length, 0);
+    assert.deepStrictEqual(L.validarComando({ key_sucursal: "equipetrol", accion: "formatear", key_usuario: "u1" }).errores, ["accion"]);
+    assert.deepStrictEqual(L.validarComando({ key_sucursal: "../x", accion: "borrar", key_usuario: "u1" }).errores, ["key_sucursal"]);
+    assert.deepStrictEqual(L.validarComando({ key_sucursal: "equipetrol", accion: "borrar" }).errores, ["key_usuario"]);
+});

@@ -12,7 +12,7 @@
 # =====================================================================================================
 param([switch]$Probar, [switch]$Registrar, [switch]$Estado)
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.2'
+$VERSION = '1.3'
 $Dir = 'C:\huellero'
 $Url = 'https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/huelleroIngesta'
 $ArchHuellas = Join-Path $Dir 'huellas.json'; $ArchCola = Join-Path $Dir 'cola.json'; $ArchConfig = Join-Path $Dir 'config.json'; $Pausa = Join-Path $Dir 'pausa.flag'; $Log = Join-Path $Dir 'huellero.log'
@@ -177,10 +177,33 @@ function A-La-Cola($key, $fecha) {
     $cola = @(); if (Test-Path $ArchCola) { $cola = @(Get-Content $ArchCola -Raw -Encoding UTF8 | ConvertFrom-Json) }
     $cola += [pscustomobject]@{ key_usuario = $key; fecha = $fecha }; (ConvertTo-Json -InputObject @($cola) -Compress) | Set-Content $ArchCola -Encoding UTF8
 }
+# Orden del centro de mando (llega en la respuesta del latido). Hoy: «borrar» = quitar la huella de una persona de este archivo.
+# Después avisa el resultado al servidor (comando_hecho); si no llega, la orden queda pendiente y se reintenta en el próximo latido.
+function Ejecutar-Comando($cmd) {
+    $ok = $false; $txt = ''
+    try {
+        if ($cmd.accion -eq 'borrar') {
+            $lista = Leer-Huellas; $nueva = @($lista | Where-Object { $_.key_usuario -ne $cmd.key_usuario })
+            if ($nueva.Count -eq $lista.Count) { $txt = 'esa persona no tenía huella en esta computadora' } else { Guardar-Huellas $nueva; $txt = 'huella quitada' }
+            $ok = $true
+        } else { $txt = 'acción desconocida: ' + [string]$cmd.accion }
+    } catch { $txt = 'error: ' + $_.Exception.Message }
+    Registrar-Log ("orden " + [string]$cmd.accion + ": " + $txt)
+    if ($ok) { try { $tarea = Enviar-Sin-Esperar $c @{ accion = 'comando_hecho'; id = [string]$cmd.id; ok = $true; resultado = $txt }; [void]$enCamino.Add(@{ T = $tarea; Tipo = 'otro' }) } catch { Registrar-Log ('comando_hecho: ' + $_.Exception.Message) } }
+}
 function Revisar-Envios {
     foreach ($e in @($enCamino)) {
         if (-not $e.T.IsCompleted) { continue }
         [void]$enCamino.Remove($e)
+        if ($e.Tipo -eq 'latido') {
+            if ($e.T.IsFaulted -or $e.T.IsCanceled) { continue }
+            try {
+                $resp = $e.T.Result.Content.ReadAsStringAsync().Result | ConvertFrom-Json
+                if ($e.T.Result.IsSuccessStatusCode) { foreach ($cmd in @($resp.comandos)) { if ($cmd -and $cmd.id) { Ejecutar-Comando $cmd } } }
+            } catch { Registrar-Log ('latido: respuesta no leída: ' + $_.Exception.Message) } finally { $e.T.Result.Dispose() }
+            continue
+        }
+        if ($e.Tipo -eq 'otro') { if (-not $e.T.IsFaulted -and -not $e.T.IsCanceled) { $e.T.Result.Dispose() }; continue }
         if ($e.T.IsFaulted -or $e.T.IsCanceled) { Registrar-Log 'entrada sin enviar (sin conexión): queda en la cola'; A-La-Cola $e.Key $e.Fecha; continue }
         $cod = [int]$e.T.Result.StatusCode
         if ($cod -ge 200 -and $cod -lt 300) { Registrar-Log ("entrada ok en {0} ms" -f [int]((Get-Date) - $e.Desde).TotalMilliseconds) }
@@ -197,12 +220,13 @@ while ($true) {
         if ($mod -ne $ultimoCambio) {   # huellas nuevas: se vuelven a cargar
             [void][ZK]::ZKFPM_DBFree($L.Db); $L.Db = [ZK]::ZKFPM_DBInit(); $lista = Leer-Huellas; Cargar-En-Memoria $L $lista
             $mapa = @{}; $nombres = @{}; foreach ($h in $lista) { $mapa[[int]$h.fid] = $h.key_usuario; $nombres[[int]$h.fid] = [string]$h.nombre }; $nHuellas = $lista.Count; $ultimoCambio = $mod
+            $personas = @($lista | ForEach-Object { [pscustomobject]@{ key_usuario = [string]$_.key_usuario; nombre = [string]$_.nombre } })
             $ultimoLatido = [datetime]::MinValue   # huellas nuevas: latido ya, para que el servidor traiga sus datos del ERP antes de que entren
         }
         Revisar-Envios
         # latido sin esperar (cada minuto): manda quiénes tienen huella acá (solo sus keys, nunca la huella) para que el servidor tenga listos
         # sus datos del ERP; además mantiene despierto el servidor y abierta la conexión, para que la entrada llegue al toque
-        if (((Get-Date) - $ultimoLatido).TotalSeconds -gt 60) { $ultimoLatido = Get-Date; try { [void](Enviar-Sin-Esperar $c @{ accion = 'latido'; version = $VERSION; registradas = $nHuellas; lector = $true; keys = @($mapa.Values) }) } catch { Registrar-Log ('latido: ' + $_.Exception.Message) } }
+        if (((Get-Date) - $ultimoLatido).TotalSeconds -gt 60) { $ultimoLatido = Get-Date; try { $tarea = Enviar-Sin-Esperar $c @{ accion = 'latido'; version = $VERSION; registradas = $nHuellas; lector = $true; keys = @($mapa.Values); personas = $personas }; [void]$enCamino.Add(@{ T = $tarea; Tipo = 'latido' }) } catch { Registrar-Log ('latido: ' + $_.Exception.Message) } }
         # entradas que quedaron sin enviar (sin internet)
         if ((Test-Path $ArchCola) -and ((Get-Date).Second % 15 -eq 0)) {
             $cola = @(Get-Content $ArchCola -Raw -Encoding UTF8 | ConvertFrom-Json); $quedan = @()
@@ -218,7 +242,7 @@ while ($true) {
         $ultFid = [int]$fid; $ultHora = Get-Date
         $key = $mapa[[int]$fid]; $fecha = (Get-Date).ToUniversalTime().ToString('o')
         # EN VIVO: avisa al servidor sin esperar la respuesta (con el nombre guardado, para que la tele lo muestre al instante) y suena enseguida.
-        try { $tarea = Enviar-Sin-Esperar $c @{ accion = 'entrada'; key_usuario = $key; fecha = $fecha; nombre = $nombres[[int]$fid] }; [void]$enCamino.Add(@{ T = $tarea; Key = $key; Fecha = $fecha; Desde = Get-Date }) }
+        try { $tarea = Enviar-Sin-Esperar $c @{ accion = 'entrada'; key_usuario = $key; fecha = $fecha; nombre = $nombres[[int]$fid] }; [void]$enCamino.Add(@{ T = $tarea; Tipo = 'entrada'; Key = $key; Fecha = $fecha; Desde = Get-Date }) }
         catch { Registrar-Log ('entrada sin enviar: ' + $_.Exception.Message); A-La-Cola $key $fecha }
         Sonar $c 'ok'
         Start-Sleep -Milliseconds 400
