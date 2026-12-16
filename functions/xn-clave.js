@@ -6,7 +6,7 @@ const admin = require("firebase-admin");
 if (!admin.apps.length) admin.initializeApp();
 
 const DUENO = "8f44fa04-0d56-453d-98a9-7af3fc13862d";
-const ORIGENES = [/^https:\/\/calisteniabolivia-srl\.github\.io$/, "http://localhost:5000"];
+const ORIGENES = [/^https:\/\/capitalcorp-holdings\.github\.io$/, /^https:\/\/calisteniabolivia-srl\.github\.io$/, "http://localhost:5000"];
 
 exports.xnClave = onRequest({ region: "southamerica-east1", cors: ORIGENES, maxInstances: 2, timeoutSeconds: 30, memory: "256MiB" }, async (req, res) => {
     if (req.method !== "POST") { res.status(405).json({ error: "Solo POST." }); return; }

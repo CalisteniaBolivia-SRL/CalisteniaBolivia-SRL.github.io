@@ -5,6 +5,9 @@ El acceso es SIEMPRE con el usuario y la contraseña del ERP (S-ERP de Servisoft
 `/centro_mando` de cada ERP. No inventar otros mecanismos de acceso.
 
 ## Excepción: Extreme Nutrition (`extreme/`) tiene cuentas propias
+**Mudanza (16/12/2026):** la app ahora vive en el repositorio `Capitalcorp-Holdings/extreme-nutrition` (publicada en https://capitalcorp-holdings.github.io/extreme-nutrition/).
+Los cambios se hacen allá; la carpeta `extreme/` de acá queda solo hasta comprobar el ingreso en la dirección nueva. Las reglas
+`xn_*` y la función `xnClave` se siguen publicando desde este repositorio.
 Decisión del director (15/12/2026): Extreme Nutrition es una empresa independiente, sin ERP. Su app aparte usa cuentas propias
 (correo y contraseña de Firebase que crea su Administración; roles en `xn_usuario/<correo>`) y colecciones `xn_*`. Es la única
 excepción a la regla de acceso con el usuario del ERP; el resto del centro de mando sigue igual. Ver `dashboard/PENDIENTES.md`.
