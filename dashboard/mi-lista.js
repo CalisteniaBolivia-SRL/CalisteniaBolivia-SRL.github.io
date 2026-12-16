@@ -286,9 +286,15 @@
                 var k = c.sucursal + "|" + c.lista_n;
                 if (vistas[k]) return; vistas[k] = 1;
                 var f = ATC_fotos.fotoDe(c.sucursal, c.lista_n);
-                if (f) listasFoto.push(el("a", { class: "ml-btn", href: f, download: "calistenia-" + String(c.sucursal || "").replace(/\s+/g, "-") + "-lista" + (c.lista_n || 1) + ".jpg", text: "Bajar la foto de la lista " + (c.lista_n || 1) + " (" + (c.sucursal || "") + ") para el WhatsApp" }));
+                if (!f) return;
+                var nombre = "calistenia-" + String(c.sucursal || "").replace(/\s+/g, "-") + "-lista" + (c.lista_n || 1) + ".jpg";
+                listasFoto.push(el("div", { class: "ml-foto-lista" }, [
+                    el("b", { text: "Lista " + (c.lista_n || 1) + " · " + (c.sucursal || "") }),
+                    el("img", { src: f, alt: "Foto de la lista " + (c.lista_n || 1) + " de " + (c.sucursal || ""), style: "display:block;max-width:100%;max-height:260px;margin:6px 0;object-fit:contain" }),
+                    el("a", { class: "ml-btn", href: f, download: nombre, text: "Bajar la foto para adjuntar en el WhatsApp" })
+                ]));
             });
-            if (listasFoto.length) cont.appendChild(el("div", { class: "ml-nota" }, [el("div", {}, [el("b", { text: "Foto para adjuntar en el WhatsApp" })].concat(listasFoto))]));
+            if (listasFoto.length) cont.appendChild(el("div", { class: "ml-nota" }, listasFoto));
         }
 
         var nota = todos.map(function (c) { return c.nota_jefa; }).filter(Boolean)[0];
