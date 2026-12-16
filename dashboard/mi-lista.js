@@ -167,9 +167,35 @@
     }
     function mensajeDe(c) { return rellenar(c.mensaje || "", c); }
 
+    /* El arte del grupo se pega en el WhatsApp: el enlace de WhatsApp solo lleva texto, así que la imagen va al portapapeles. */
+    function nombreArte(c) {
+        return "calistenia-" + String(c.grupo_titulo || c.grupo || "arte").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() + ".jpg";
+    }
+    function copiarArte(f, avisar) {
+        if (!navigator.clipboard || !window.ClipboardItem) { avisar("Este navegador no copia imágenes: tocá «Bajar el arte» y adjuntalo."); return; }
+        var png = new Promise(function (ok, mal) {
+            var im = new Image();
+            im.onload = function () {
+                var cv = document.createElement("canvas");
+                cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+                cv.getContext("2d").drawImage(im, 0, 0);
+                cv.toBlob(function (b) { if (b) ok(b); else mal(new Error("sin imagen")); }, "image/png");
+            };
+            im.onerror = function () { mal(new Error("sin imagen")); };
+            im.src = f;
+        });
+        navigator.clipboard.write([new ClipboardItem({ "image/png": png })]).then(function () {
+            avisar("Arte copiado. En WhatsApp tocá el clip o pegá con Ctrl+V (Cmd+V) y mandalo con el mensaje.");
+        }, function () {
+            avisar("No se pudo copiar el arte. Tocá «Bajar el arte» y adjuntalo.");
+        });
+    }
     function tarjeta(c) {
         var tel = digitos(c.telefono), wa = tel ? "https://wa.me/" + tel : "", g = c.ultima, guardando = M.guardando[c.key_cliente];
         var marcar = function (canal) { return function () { M.canal[c.key_cliente] = canal; }; };
+        var arte = window.ATC_fotos && c.grupo ? ATC_fotos.fotoGrupo(c.grupo) : null;
+        var avisoArte = el("span", { class: "ml-dato" });
+        var avisar = function (t) { avisoArte.textContent = t; };
         var guion = guionPara(c), propio = guionJefe(c), msj = mensajeDe(c);
         var hecho = c.estado === "hecho" || c.estado === "espera";
         var cuerpo = [
@@ -194,9 +220,17 @@
             el("p", { class: "ml-paso", text: "Llamá primero. Si no atiende, mandá el mensaje por WhatsApp o por correo." }),
             el("div", { class: "ml-acc" }, [
                 tel ? el("a", { class: "ml-btn ml-llamar", href: "tel:+" + tel, onclick: marcar("llamada") }, [ico("telefono"), "Llamar"]) : el("span", { class: "ml-dato", text: "Sin teléfono válido" }),
-                wa ? el("a", { class: "ml-btn ml-wa", href: wa + "?text=" + encodeURIComponent(msj), target: "_blank", rel: "noopener", onclick: marcar("whatsapp") }, [ico("whatsapp", "cmi-wa"), "WhatsApp"]) : null,
+                wa ? el("a", { class: "ml-btn ml-wa", href: wa + "?text=" + encodeURIComponent(msj), target: "_blank", rel: "noopener", onclick: function () { marcar("whatsapp")(); if (arte) copiarArte(arte, avisar); } }, [ico("whatsapp", "cmi-wa"), "WhatsApp"]) : null,
                 correoDe(c) ? el("a", { class: "ml-btn ml-correo", href: mailto(c, msj), onclick: marcar("correo") }, [ico("correo"), "Correo"]) : null
             ]),
+            arte ? el("div", { class: "ml-arte-cli", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0" }, [
+                el("img", { src: arte, alt: "Arte de " + (c.grupo_titulo || c.grupo), style: "width:96px;height:96px;object-fit:contain" }),
+                el("div", { style: "display:flex;gap:6px;flex-wrap:wrap" }, [
+                    el("button", { type: "button", class: "ml-btn", text: "Copiar arte para WhatsApp", onclick: function () { copiarArte(arte, avisar); } }),
+                    el("a", { class: "ml-btn", href: arte, download: nombreArte(c), text: "Bajar el arte" })
+                ]),
+                avisoArte
+            ]) : null,
             filaCorreo(c),
             guion ? el("details", { class: "ml-det" }, [el("summary", {}, [ico("guion"), "Guion de la llamada", ico("flecha", "ml-chev")]), el("p", { text: guion })]) : null,
             propio ? el("details", { class: "ml-det" }, [el("summary", {}, [ico("nota"), "Guion del Jefe de ATC", ico("flecha", "ml-chev")]), el("p", { text: propio })]) : null,
@@ -278,23 +312,6 @@
             el("div", { class: "ml-cuenta" }, [el("span", {}, [el("b", { text: String(contactosHoy) }), " de " + meta + " contactos hechos hoy"]), el("span", { text: ventasHoy + (ventasHoy === 1 ? " venta hoy" : " ventas hoy") })]),
             incentivo(ctx, per, reportadas, confirmadas.length, confHoy)
         ]));
-
-        /* Arte gráfico de cada grupo (lo carga el Jefe de ATC en la promoción): para adjuntarlo al WhatsApp de esos clientes. */
-        if (window.ATC_fotos) {
-            var artes = [], vistos = {};
-            todos.forEach(function (c) {
-                var g = c.grupo; if (!g || vistos[g]) return; vistos[g] = 1;
-                var f = ATC_fotos.fotoGrupo(g);
-                if (!f) return;
-                var nombre = "calistenia-" + String(c.grupo_titulo || g).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() + ".jpg";
-                artes.push(el("div", { class: "ml-foto-lista" }, [
-                    el("b", { text: "Arte: " + (c.grupo_titulo || g) }),
-                    el("img", { src: f, alt: "Arte de " + (c.grupo_titulo || g), style: "display:block;max-width:100%;max-height:260px;margin:6px 0;object-fit:contain" }),
-                    el("a", { class: "ml-btn", href: f, download: nombre, text: "Bajar el arte para adjuntar en el WhatsApp" })
-                ]));
-            });
-            if (artes.length) cont.appendChild(el("div", { class: "ml-nota" }, artes));
-        }
 
         var nota = todos.map(function (c) { return c.nota_jefa; }).filter(Boolean)[0];
         if (nota) cont.appendChild(el("div", { class: "ml-nota" }, [ico("nota"), el("div", {}, [el("b", { text: "Del Jefe de ATC" }), el("span", { text: nota })])]));
