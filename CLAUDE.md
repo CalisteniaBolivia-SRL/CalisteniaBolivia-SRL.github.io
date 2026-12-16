@@ -4,6 +4,11 @@ Sitio estático (GitHub Pages) en `dashboard/`, con Firebase (proyecto `centro-d
 El acceso es SIEMPRE con el usuario y la contraseña del ERP (S-ERP de Servisofts) y los permisos de la página
 `/centro_mando` de cada ERP. No inventar otros mecanismos de acceso.
 
+## Excepción: Extreme Nutrition (`extreme/`) tiene cuentas propias
+Decisión del director (15/12/2026): Extreme Nutrition es una empresa independiente, sin ERP. Su app aparte usa cuentas propias
+(correo y contraseña de Firebase que crea su Administración; roles en `xn_usuario/<correo>`) y colecciones `xn_*`. Es la única
+excepción a la regla de acceso con el usuario del ERP; el resto del centro de mando sigue igual. Ver `dashboard/PENDIENTES.md`.
+
 ## Qué ve cada persona: roles del ERP (roles.html)
 Pedido del director: los roles del ERP se traen solos al centro de mando y Dirección elige ahí qué módulos ve cada rol.
 - El puente `erpLogin` lee en cada ingreso los roles de las dos empresas (`roles_permisos/rol getAll`) y los del usuario

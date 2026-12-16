@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#09090A">
+<title>Extreme Nutrition</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icono.svg">
+<script>try { if (localStorage.getItem("cm_tema_v2") === "blanco") document.documentElement.setAttribute("data-theme", "light"); } catch (e) {}</script>
+<link rel="stylesheet" href="xn.css?v=1">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="../dashboard/firebase-config.js?v=2"></script>
+<script src="xn-voz.js?v=1"></script>
+<script src="xn-logica.js?v=1"></script>
+</head>
+<body>
+<header class="xn-cab">
+    <div class="xn-marca"><span class="xn-logo">EXTREME</span><span class="xn-logo2">NUTRITION</span></div>
+    <div class="xn-quien" id="quien"></div>
+    <button type="button" class="xn-tema" id="tema" title="Cambiar a blanco o negro" aria-label="Cambiar tema">☀</button>
+</header>
+
+<main id="ingreso" class="xn-ingreso" hidden>
+    <form id="f-ingreso" class="xn-caja" autocomplete="on">
+        <h1>Entrar</h1>
+        <p class="xn-nota">Con el correo y la contraseña que te dio Administración.</p>
+        <label>Correo<input type="email" id="in-email" autocomplete="username" required></label>
+        <label>Contraseña<input type="password" id="in-clave" autocomplete="current-password" required></label>
+        <button type="submit" class="xn-btn xn-btn--rojo" id="in-btn">Entrar</button>
+        <p class="xn-error" id="in-error" role="alert"></p>
+        <button type="button" class="xn-link" id="in-olvide">Olvidé mi contraseña</button>
+    </form>
+</main>
+
+<main id="sin-acceso" class="xn-ingreso" hidden>
+    <div class="xn-caja">
+        <h1>Sin acceso todavía</h1>
+        <p class="xn-nota" id="sin-texto">Tu cuenta existe, pero Administración todavía no te asignó un rol en Extreme Nutrition.</p>
+        <button type="button" class="xn-btn" id="sin-salir">Salir</button>
+    </div>
+</main>
+
+<nav class="xn-nav" id="nav" hidden></nav>
+<main id="app" class="xn-app" hidden></main>
+<div class="xn-modal" id="modal" hidden><div class="xn-modal__caja" id="modal-caja" role="dialog" aria-modal="true"></div></div>
+<div class="xn-toast" id="toast" role="status" hidden></div>
+
+<script src="xn-app.js?v=1"></script>
+</body>
+</html>
