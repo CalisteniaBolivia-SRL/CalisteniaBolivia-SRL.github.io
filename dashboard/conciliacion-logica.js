@@ -11,9 +11,9 @@
    ===================================================================================================== */
 (function (raiz) {
     "use strict";
-    var TIPOS = { transferencia: "Transferencias", qr: "QR", tarjeta: "Tarjeta", efectivo: "Efectivo (depósitos)" };
+    var TIPOS = { transferencia: "Transferencias", qr: "QR", tarjeta: "Tarjeta", efectivo: "Efectivo (depósitos)", cupos: "Cupos (QR + tarjeta) y efectivo" };
     /* Días que el banco puede tardar en mostrar el ingreso, según el medio. */
-    var DIAS = { transferencia: 2, qr: 2, tarjeta: 4, efectivo: 4 };
+    var DIAS = { transferencia: 2, qr: 2, tarjeta: 4, efectivo: 4, cupos: 2 };
     /* Tarjeta: el banco abona el lote del día menos la comisión. Se acepta hasta este % menos. */
     var COMISION_TARJETA = 0.06;
 
@@ -215,8 +215,233 @@
     /* Un ítem «faltante» todavía puede llegar si es muy reciente: no se marca como alerta hasta pasada la ventana. */
     function vencido(e, hoy, tipo) { return dias(e.f, hoy) > (DIAS[tipo] || 2); }
 
+    /* =================================================================================================
+       Cupos (pasarela de QR y tarjeta) + efectivo, DÍA POR DÍA. Reglas del director (15/12/2026):
+       - Cupos cobra 0,8 % sobre QR y 1,8 % sobre tarjeta y deposita lo del día D el día hábil siguiente (D+1; si cae en fin de
+         semana o feriado, el primer hábil). Depósito esperado = QR × 0,992 + tarjeta × 0,982.
+       - El efectivo NO llega por Cupos: queda PENDIENTE hasta que aparezca un depósito en efectivo; se asigna al día de venta
+         (por la fecha que diga la glosa, si la dice; si no, a los días pendientes más antiguos primero).
+       - Tolerancia ± Bs 1 por día. Nunca se da un día por conciliado sin ver el movimiento en el extracto ni se supone un monto.
+       ================================================================================================= */
+    var CUPOS = { qr: 0.008, tarjeta: 0.018, tolerancia: 1, atraso: 2, efectivo_dias: 3, busca_habiles: 6 };
+    var ESTADOS = { conciliado: "CONCILIADO", diferencia: "DIFERENCIA", no_recibido: "NO RECIBIDO", falta_extracto: "FALTA EXTRACTO", pendiente: "PENDIENTE", sin_movimiento: "—" };
+
+    /* Número para leer en los textos: 1234.5 → «1.234,5». */
+    function fx(n) { var r = Math.round(Math.abs(n) * 100) / 100, p = r.toFixed(2).replace(/\.?0+$/, "").split("."); return (n < 0 ? "-" : "") + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".") + (p[1] ? "," + p[1] : ""); }
+    function sumarF(f, n) { var d = new Date(f + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+    /* Domingo de Pascua (algoritmo de Meeus/Butcher). */
+    function pascua(a) {
+        var b = a % 19, c = Math.floor(a / 100), d = a % 100, e = Math.floor(c / 4), f = c % 4, g = Math.floor((c + 8) / 25), h = Math.floor((c - g + 1) / 3);
+        var i = (19 * b + c - e - h + 15) % 30, k = Math.floor(d / 4), l = d % 4, m = (32 + 2 * f + 2 * k - i - l) % 7, n = Math.floor((b + 11 * i + 22 * m) / 451);
+        var mes = Math.floor((i + m - 7 * n + 114) / 31), dia = ((i + m - 7 * n + 114) % 31) + 1;
+        return a + "-" + ("0" + mes).slice(-2) + "-" + ("0" + dia).slice(-2);
+    }
+    var cacheFer = {};
+    /* Feriados nacionales (Bolivia: los fijos que caen domingo pasan al lunes). Se suman los que se carguen a mano en la cuenta. */
+    function feriados(anio, pais) {
+        var k = anio + "|" + pais; if (cacheFer[k]) return cacheFer[k];
+        var P = pascua(anio), out = {};
+        function fijo(md, mover) { var f = anio + "-" + md; out[f] = 1; if (mover && new Date(f + "T12:00:00Z").getUTCDay() === 0) out[sumarF(f, 1)] = 1; }
+        if (pais === "paraguay") {
+            ["01-01", "03-01", "05-01", "05-14", "05-15", "06-12", "08-15", "09-29", "12-08", "12-25"].forEach(function (md) { fijo(md, false); });
+            out[sumarF(P, -3)] = 1; out[sumarF(P, -2)] = 1;
+        } else {
+            ["01-01", "01-22", "05-01", "06-21", "08-06", "11-02", "12-25"].forEach(function (md) { fijo(md, true); });
+            out[sumarF(P, -48)] = 1; out[sumarF(P, -47)] = 1; out[sumarF(P, -2)] = 1; out[sumarF(P, 60)] = 1;   /* carnaval, viernes santo, corpus */
+        }
+        return cacheFer[k] = out;
+    }
+    /* «25/12, 2027-01-02» → lista de fechas ISO (feriados o días sin atención bancaria cargados a mano). */
+    function listaFechas(txt, anio) {
+        return String(txt || "").split(/[\s,;]+/).map(function (s) {
+            if (/^\d{1,2}[\/-]\d{1,2}$/.test(s)) s = s + "/" + (anio || new Date().getFullYear());
+            return fechaISO(s);
+        }).filter(Boolean);
+    }
+    function esHabil(f, o) {
+        o = o || {}; var w = new Date(f + "T12:00:00Z").getUTCDay();
+        if (w === 0 || w === 6) return false;
+        if (feriados(Number(f.slice(0, 4)), o.pais)[f]) return false;
+        return !(o.extra || []).some(function (x) { return x === f; });
+    }
+    function habilSiguiente(f, o) { var d = sumarF(f, 1); for (var i = 0; i < 20 && !esHabil(d, o); i++) d = sumarF(d, 1); return d; }
+    function sumarHabiles(f, n, o) { var d = f; for (var i = 0; i < n; i++) d = habilSiguiente(d, o); return d; }
+    /* Días hábiles después de «a» hasta «b» inclusive (0 si b <= a). */
+    function habilesEntre(a, b, o) { var n = 0, d = a; for (var i = 0; i < 400 && d < b; i++) { d = sumarF(d, 1); if (esHabil(d, o)) n++; } return n; }
+
+    /* Ventas del ERP → un resumen por día: total y desglose QR / tarjeta / efectivo / otros. Las ventas sin desglose se cuentan aparte. */
+    function diasVenta(ventas) {
+        var D = {};
+        (ventas || []).forEach(function (v) {
+            var f = String(v.fecha || "").slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return;
+            var d = D[f] = D[f] || { f: f, total: 0, qr: 0, tarjeta: 0, efectivo: 0, otros: 0, n: 0, sinDesglose: 0, montoSinDesglose: 0 };
+            d.n++;
+            var p = v.pagos;
+            if (!p || typeof p !== "object" || !Object.keys(p).length) {
+                d.sinDesglose++; var t = Number(v.total != null ? v.total : v.monto) || 0; d.montoSinDesglose = r2(d.montoSinDesglose + t); d.total = r2(d.total + t); return;
+            }
+            Object.keys(p).forEach(function (k) {
+                var m = Number(p[k]) || 0; if (!m) return;
+                var t = tipoDeNombre(k) || k;
+                if (t === "qr") d.qr = r2(d.qr + m); else if (t === "tarjeta") d.tarjeta = r2(d.tarjeta + m); else if (t === "efectivo") d.efectivo = r2(d.efectivo + m); else d.otros = r2(d.otros + m);
+                d.total = r2(d.total + m);
+            });
+        });
+        return Object.keys(D).sort().map(function (k) { return D[k]; });
+    }
+
+    /* Ingreso del banco: ¿es de Cupos, un depósito en efectivo u otra cosa? Según la descripción y la referencia. */
+    function clase(b, patron) {
+        var s = sinTildes((b.d || "") + " " + (b.r || "")), pc = sinTildes(patron || "cupos");
+        if (pc && s.indexOf(pc) >= 0) return "cupos";
+        if (/efectivo|ventanilla|\bdep(osito)?\b|\bdep\.|cajero|boleta/.test(s)) return "efectivo";
+        return "otro";
+    }
+    /* Fecha de venta que cita la glosa de un depósito («VENTAS 12/12», «DEP 12-12-2026»). Sin año, el del depósito. */
+    function fechaEnGlosa(b) {
+        var s = String((b.d || "") + " " + (b.r || "")), m = s.match(/\b(\d{1,2})[\/-](\d{1,2})(?:[\/-](\d{2,4}))?\b/);
+        if (!m) return "";
+        var a = m[3] ? (m[3].length === 2 ? "20" + m[3] : m[3]) : b.f.slice(0, 4);
+        var f = fechaISO(m[1] + "/" + m[2] + "/" + a);
+        if (f && f > b.f && !m[3]) f = fechaISO(m[1] + "/" + m[2] + "/" + (Number(a) - 1));   /* «28/12» depositado el 02/01 */
+        return f && f <= b.f ? f : "";
+    }
+
+    /* El cruce día por día.
+       dias: diasVenta(...). banco: movimientos (solo se usan los ingresos). opt: { qr, tarjeta (comisiones en tanto por uno), tolerancia, atraso,
+       efectivo_dias, pais, extra (feriados a mano), hoy, ultimo (último día con extracto cargado), primero, patron, conEfectivo (false si el
+       efectivo se deposita en otra cuenta) }. */
+    function conciliarCupos(diasV, banco, opt) {
+        opt = opt || {};
+        var cq = opt.qr != null ? opt.qr : CUPOS.qr, ct = opt.tarjeta != null ? opt.tarjeta : CUPOS.tarjeta, tol = opt.tolerancia != null ? opt.tolerancia : CUPOS.tolerancia;
+        var atraso = opt.atraso != null ? opt.atraso : CUPOS.atraso, efDias = opt.efectivo_dias != null ? opt.efectivo_dias : CUPOS.efectivo_dias;
+        var oh = { pais: opt.pais, extra: opt.extra || [] }, hoy = opt.hoy || "9999-12-31", ultimo = opt.ultimo || "", conEf = opt.conEfectivo !== false;
+        var vistos = {}, B = (banco || []).filter(function (b) { return b.m > 0; }).map(function (b) { return Object.assign({ id: idBanco(b, vistos) }, b, { usado: 0, clase: clase(b, opt.patron) }); });
+        B.sort(function (a, b) { return (a.f + (a.h || "")).localeCompare(b.f + (b.h || "")); });
+        var marcados = B.some(function (b) { return b.clase === "cupos"; });
+        /* Si ningún ingreso dice «Cupos», cualquier ingreso que no sea un depósito en efectivo puede ser de Cupos (se avisa). */
+        var esCupos = function (b) { return b.clase === "cupos" || (!marcados && b.clase === "otro"); };
+        var libre = function (b) { return r2(b.m - b.usado); };
+
+        var R = (diasV || []).map(function (d) {
+            var comQR = r2(d.qr * cq), comT = r2(d.tarjeta * ct), esp = r2(d.qr - comQR + d.tarjeta - comT), fe = habilSiguiente(d.f, oh);
+            return Object.assign({}, d, { comQR: comQR, comTarjeta: comT, esperado: esp, fechaEsperada: fe, limite: sumarHabiles(fe, CUPOS.busca_habiles, oh),
+                recibido: 0, depositos: [], fechaDeposito: "", diferencia: 0, estado: esp > 0 ? "" : "sin_cupos", explicacion: "",
+                efDepositado: 0, efPendiente: conEf ? d.efectivo : 0, efAsignado: [], alertas: [] });
+        });
+        function apto(d, b) { return esCupos(b) && b.usado === 0 && b.f > d.f && b.f <= d.limite; }
+        function cerrar(d, deps, rec, estado, expl) {
+            d.depositos = deps.map(function (x) { return x.b; }); d.recibido = r2(rec); d.diferencia = r2(rec - d.esperado);
+            d.fechaDeposito = deps.map(function (x) { return x.b.f; }).filter(function (f, i, a) { return a.indexOf(f) === i; }).join(" · ");
+            d.estado = estado; d.explicacion = expl || "";
+            deps.forEach(function (x) { x.b.usado = r2(x.b.usado + x.m); x.b.dias = (x.b.dias || []).concat(d.f); });
+        }
+        var pend = function () { return R.filter(function (d) { return d.estado === ""; }); };
+        var cercania = function (d, b) { return Math.abs(habilesEntre(d.fechaEsperada, b.f, oh) - (b.f < d.fechaEsperada ? 1 : 0)) + (b.f < d.fechaEsperada ? 0.5 : 0); };
+
+        /* 1) Un depósito = un día (dentro de la tolerancia), el más cercano al hábil esperado. */
+        pend().forEach(function (d) {
+            var c = B.filter(function (b) { return apto(d, b) && Math.abs(b.m - d.esperado) <= tol; }).sort(function (x, y) { return cercania(d, x) - cercania(d, y); })[0];
+            if (c) cerrar(d, [{ b: c, m: c.m }], c.m, "conciliado");
+        });
+        /* 2) Cupos juntó varios días seguidos en un solo depósito. */
+        B.forEach(function (b) {
+            if (!esCupos(b) || b.usado) return;
+            var P = pend();
+            for (var i = 0; i < P.length; i++) {
+                var t = 0, run = [];
+                for (var j = i; j < P.length && run.length < 7; j++) {
+                    if (!(b.f > P[j].f && b.f <= P[j].limite && b.f >= P[j].fechaEsperada)) break;
+                    if (run.length && dias(run[run.length - 1].f, P[j].f) > 3) break;   /* días seguidos (se permite saltar un fin de semana largo) */
+                    run.push(P[j]); t = r2(t + P[j].esperado);
+                    if (run.length > 1 && Math.abs(b.m - t) <= tol * run.length) {
+                        var nombres = run.map(function (x) { return x.f.slice(8, 10) + "/" + x.f.slice(5, 7); }).join(", ");
+                        run.forEach(function (x) { cerrar(x, [{ b: b, m: x.esperado }], x.esperado, "conciliado", "Cupos juntó " + run.length + " días (" + nombres + ") en un depósito de " + fx(b.m) + "."); });
+                        var dif = r2(b.m - t); run[run.length - 1].diferencia = dif; run[run.length - 1].recibido = r2(run[run.length - 1].recibido + dif); b.usado = b.m;
+                        return;
+                    }
+                }
+            }
+        });
+        /* 3) Cupos partió un día en 2 o 3 depósitos. */
+        pend().forEach(function (d) {
+            var c = B.filter(function (b) { return apto(d, b) && b.m < d.esperado + tol; }), n = c.length, hallado = null;
+            for (var i = 0; i < n && !hallado; i++) for (var j = i + 1; j < n && !hallado; j++) {
+                if (Math.abs(c[i].m + c[j].m - d.esperado) <= tol) hallado = [c[i], c[j]];
+                for (var k = j + 1; k < n && !hallado; k++) if (Math.abs(c[i].m + c[j].m + c[k].m - d.esperado) <= tol) hallado = [c[i], c[j], c[k]];
+            }
+            if (hallado) cerrar(d, hallado.map(function (b) { return { b: b, m: b.m }; }), hallado.reduce(function (s, b) { return s + b.m; }, 0), "conciliado", "Cupos lo depositó en " + hallado.length + " partes.");
+        });
+        /* 4) Llegó un depósito de Cupos para ese día pero no cuadra: DIFERENCIA con la explicación probable. */
+        pend().forEach(function (d) {
+            var c = B.filter(function (b) { return apto(d, b) && Math.abs(b.m - d.esperado) <= d.esperado * 0.3; })
+                .sort(function (x, y) { return cercania(d, x) - cercania(d, y) || Math.abs(x.m - d.esperado) - Math.abs(y.m - d.esperado); })[0];
+            if (!c) return;
+            var dif = r2(c.m - d.esperado), netoQR = r2(d.qr - d.comQR), netoT = r2(d.tarjeta - d.comTarjeta), bruto = r2(d.qr + d.tarjeta), expl;
+            if (d.qr && Math.abs(dif + netoQR) <= tol) expl = "Llegó solo la tarjeta: falta el QR del día (" + fx(netoQR) + " neto).";
+            else if (d.tarjeta && Math.abs(dif + netoT) <= tol) expl = "Llegó solo el QR: falta la tarjeta del día (" + fx(netoT) + " neto).";
+            else if (dif < 0 && bruto && (bruto - c.m) / bruto <= 0.06) expl = "La comisión descontada fue " + fx(Math.round((bruto - c.m) / bruto * 1000) / 10) + " % (se esperaba " + fx(Math.round((d.comQR + d.comTarjeta) / bruto * 1000) / 10) + " %): revisar la tarifa de Cupos.";
+            else if (dif < 0) expl = "Faltan " + fx(Math.abs(dif)) + ": puede ser una venta anulada o devuelta, una venta cargada como QR o tarjeta que se cobró de otra forma, o un depósito partido que todavía no llegó.";
+            else expl = "Sobran " + fx(dif) + ": puede ser una venta del día anterior o siguiente que Cupos incluyó acá, o una venta cobrada por QR o tarjeta y cargada con otro medio en el sistema.";
+            cerrar(d, [{ b: c, m: c.m }], c.m, "diferencia", expl);
+        });
+        /* 5) Sin depósito: NO RECIBIDO si el extracto ya cubre el día esperado; si no, falta subir ese extracto. */
+        pend().forEach(function (d) {
+            if (!ultimo || ultimo < d.fechaEsperada) { d.estado = "falta_extracto"; d.explicacion = "Falta el extracto del " + d.fechaEsperada.slice(8, 10) + "/" + d.fechaEsperada.slice(5, 7) + " (día en que Cupos tendría que depositar)."; }
+            else { d.estado = "no_recibido"; d.diferencia = r2(-d.esperado); d.explicacion = "El extracto llega hasta el " + ultimo.slice(8, 10) + "/" + ultimo.slice(5, 7) + " y no aparece el depósito de Cupos: se vuelve a buscar en el próximo extracto."; }
+        });
+        R.forEach(function (d) {
+            if (d.estado === "sin_cupos") return;
+            var hasta = d.depositos.length ? d.depositos.map(function (b) { return b.f; }).sort().pop() : (ultimo && ultimo < hoy ? ultimo : hoy);
+            var n = habilesEntre(d.fechaEsperada, hasta, oh);
+            if (n > atraso && (d.depositos.length || d.estado === "no_recibido")) d.alertas.push(d.depositos.length ? "El depósito de Cupos llegó con " + n + " días hábiles de atraso." : "El depósito de Cupos lleva " + n + " días hábiles de atraso.");
+            if (d.estado === "diferencia" && Math.abs(d.diferencia) > tol) d.alertas.push("Diferencia de " + fx(d.diferencia) + " (tolerancia ± " + fx(tol) + ").");
+        });
+
+        /* Efectivo: cada depósito en efectivo se asigna al día que cita la glosa; si no cita ninguno, a los pendientes más antiguos. */
+        if (conEf) {
+            var E = R.filter(function (d) { return d.efectivo > 0; });
+            B.filter(function (b) { return b.clase === "efectivo" && libre(b) > 0; }).forEach(function (b) {
+                function dar(d) { var m = Math.min(libre(b), r2(d.efectivo - d.efDepositado)); if (m <= 0) return; d.efDepositado = r2(d.efDepositado + m); d.efAsignado.push({ b: b, m: r2(m) }); b.usado = r2(b.usado + m); b.dias = (b.dias || []).concat(d.f); }
+                var fg = fechaEnGlosa(b), ref = fg && E.filter(function (d) { return d.f === fg; })[0];
+                if (ref) dar(ref);
+                E.forEach(function (d) { if (libre(b) > 0 && d.f <= b.f) dar(d); });
+            });
+            R.forEach(function (d) {
+                d.efPendiente = r2(d.efectivo - d.efDepositado);
+                if (d.efPendiente > tol && dias(d.f, hoy) > efDias) d.alertas.push("Efectivo pendiente de depósito hace " + dias(d.f, hoy) + " días (" + fx(d.efPendiente) + ").");
+            });
+        }
+        R.forEach(function (d) {
+            var efOk = !conEf || d.efPendiente <= tol;
+            d.estadoGeneral = d.estado === "sin_cupos" ? (conEf && d.efectivo > 0 ? (efOk ? "conciliado" : "pendiente") : "sin_movimiento")
+                : d.estado === "conciliado" && !efOk ? "pendiente" : d.estado;
+            if (d.sinDesglose) d.alertas.push("Faltan los medios de pago de " + d.sinDesglose + " venta(s) por " + fx(d.montoSinDesglose) + ": no se suponen montos; corregir en el sistema.");
+        });
+
+        var noId = B.filter(function (b) { return libre(b) > 0.005; }).map(function (b) { return Object.assign({}, b, { sobrante: libre(b), parcial: b.usado > 0 }); });
+        var tot = { vendido: 0, qr: 0, tarjeta: 0, efectivo: 0, otros: 0, comisiones: 0, esperado: 0, recibidoCupos: 0, efDepositado: 0, efPendiente: 0, noRecibido: 0, diferencias: 0, noIdentificado: 0 };
+        R.forEach(function (d) {
+            tot.vendido += d.total; tot.qr += d.qr; tot.tarjeta += d.tarjeta; tot.efectivo += d.efectivo; tot.otros += d.otros; tot.comisiones += d.comQR + d.comTarjeta;
+            tot.esperado += d.esperado; tot.recibidoCupos += d.recibido; tot.efDepositado += d.efDepositado; tot.efPendiente += d.efPendiente;
+            if (d.estado === "no_recibido" || d.estado === "falta_extracto") tot.noRecibido += d.esperado;
+            if (d.estado === "diferencia") tot.diferencias += d.diferencia;
+        });
+        noId.forEach(function (b) { tot.noIdentificado += b.sobrante; });
+        Object.keys(tot).forEach(function (k) { tot[k] = r2(tot[k]); });
+        tot.recibidoBanco = r2(tot.recibidoCupos + tot.efDepositado);
+        tot.pendiente = r2(tot.efPendiente + tot.noRecibido);
+        var faltaInfo = [];
+        if (!ultimo) faltaInfo.push("No hay extracto cargado.");
+        R.forEach(function (d) { if (d.sinDesglose) faltaInfo.push("Día " + d.f + ": " + d.sinDesglose + " venta(s) sin medio de pago."); });
+        return { dias: R, noIdentificados: noId, total: tot, sinMarcaCupos: !marcados && B.length > 0, faltaInfo: faltaInfo,
+            abiertos: R.filter(function (d) { return ["diferencia", "no_recibido", "falta_extracto"].indexOf(d.estado) >= 0 || d.efPendiente > tol; }) };
+    }
+
     var API = { TIPOS: TIPOS, DIAS: DIAS, COMISION_TARJETA: COMISION_TARJETA, tipoDeNombre: tipoDeNombre, numero: numero, fechaISO: fechaISO,
-        columnas: columnas, leerExtracto: leerExtracto, leerCSV: leerCSV, esperados: esperados, conciliar: conciliar, vencido: vencido, dias: dias };
+        columnas: columnas, leerExtracto: leerExtracto, leerCSV: leerCSV, esperados: esperados, conciliar: conciliar, vencido: vencido, dias: dias,
+        CUPOS: CUPOS, ESTADOS: ESTADOS, pascua: pascua, feriados: feriados, listaFechas: listaFechas, esHabil: esHabil, habilSiguiente: habilSiguiente,
+        habilesEntre: habilesEntre, diasVenta: diasVenta, clase: clase, fechaEnGlosa: fechaEnGlosa, conciliarCupos: conciliarCupos };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     raiz.CONC_LOGICA = API;
 })(typeof window !== "undefined" ? window : this);

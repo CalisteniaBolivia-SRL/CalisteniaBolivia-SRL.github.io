@@ -180,8 +180,13 @@ service cloud.firestore {
     match /pago_registro/{id} { allow read: if vePagos('bolivia'); allow write: if false; }
     match /py_pago_registro/{id} { allow read: if vePagos('paraguay'); allow write: if false; }
     // Conciliación bancaria (Contabilidad, Administración y Dirección): cuentas, extractos del banco por día y notas de lo que no cuadra.
-    function concCuentaOk() { return soloCampos(['nombre', 'tipo', 'por', 'fecha']) && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 80
-      && request.resource.data.tipo in ['transferencia', 'qr', 'tarjeta', 'efectivo'] && texto('por', 120) && texto('fecha', 40); }
+    function concCuentaOk() { return soloCampos(['nombre', 'tipo', 'por', 'fecha', 'com_qr', 'com_tarjeta', 'tolerancia', 'efectivo_dias', 'feriados', 'patron', 'con_efectivo']) && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 80
+      && request.resource.data.tipo in ['transferencia', 'qr', 'tarjeta', 'efectivo', 'cupos'] && texto('por', 120) && texto('fecha', 40)
+      && concTasa('com_qr') && concTasa('com_tarjeta') && texto('feriados', 500) && texto('patron', 40)
+      && (!('tolerancia' in request.resource.data) || (request.resource.data.tolerancia is number && request.resource.data.tolerancia >= 0 && request.resource.data.tolerancia <= 100000))
+      && (!('efectivo_dias' in request.resource.data) || (request.resource.data.efectivo_dias is int && request.resource.data.efectivo_dias >= 0 && request.resource.data.efectivo_dias <= 90))
+      && (!('con_efectivo' in request.resource.data) || request.resource.data.con_efectivo is bool); }
+    function concTasa(c) { return !(c in request.resource.data) || (request.resource.data[c] is number && request.resource.data[c] >= 0 && request.resource.data[c] <= 0.2); }
     function concBancoOk() { return soloCampos(['cuenta', 'fecha', 'movs', 'archivo', 'por', 'fecha_carga']) && request.resource.data.movs is list && request.resource.data.movs.size() <= 1500
       && request.resource.data.fecha is string && request.resource.data.fecha.size() == 10 && request.resource.data.cuenta is string && request.resource.data.cuenta.size() <= 120
       && texto('archivo', 120) && texto('por', 120) && texto('fecha_carga', 40); }

@@ -104,3 +104,97 @@ test("CSV del banco con «;», comillas y acentos", () => {
   assert.strictEqual(r.movs[0].m, 1250);
   assert.deepStrictEqual(C.leerCSV("Fecha,Monto\n2026-12-14,300")[1], ["2026-12-14", "300"]);
 });
+
+/* ---------- Cupos (QR 0,8 % + tarjeta 1,8 %, depósito D+1 hábil) y efectivo, día por día ---------- */
+const dia = (f, qr, tarjeta, efectivo, otros) => ({ f, total: qr + tarjeta + efectivo + (otros || 0), qr, tarjeta, efectivo, otros: otros || 0, n: 1, sinDesglose: 0, montoSinDesglose: 0 });
+const ing = (f, m, d, r) => ({ f, h: "10:00", d: d || "ABONO CUPOS SRL", r: r || "", m });
+
+test("días hábiles: fin de semana y feriados de Bolivia y Paraguay", () => {
+  assert.strictEqual(C.pascua(2026), "2026-04-05");
+  assert.strictEqual(C.pascua(2027), "2027-03-28");
+  assert.strictEqual(C.habilSiguiente("2026-12-14", { pais: "bolivia" }), "2026-12-15");
+  assert.strictEqual(C.habilSiguiente("2026-12-18", { pais: "bolivia" }), "2026-12-21");      /* viernes → lunes */
+  assert.strictEqual(C.habilSiguiente("2026-12-24", { pais: "bolivia" }), "2026-12-28");      /* 25 feriado, 26-27 fin de semana */
+  assert.strictEqual(C.habilSiguiente("2027-02-05", { pais: "bolivia" }), "2027-02-10");      /* carnaval lunes 8 y martes 9 */
+  assert.strictEqual(C.habilSiguiente("2026-12-07", { pais: "paraguay" }), "2026-12-09");     /* 8 de diciembre en Paraguay */
+  assert.strictEqual(C.habilSiguiente("2026-12-07", { pais: "bolivia" }), "2026-12-08");
+  assert.strictEqual(C.habilSiguiente("2026-12-14", { pais: "bolivia", extra: C.listaFechas("15/12", 2026) }), "2026-12-16");
+  assert.strictEqual(C.habilesEntre("2026-12-15", "2026-12-21", { pais: "bolivia" }), 4);
+});
+
+test("el ejemplo del director: Bs 100.000 → Cupos 88.980 en D+1 y el efectivo queda pendiente hasta su depósito", () => {
+  const d = [dia("2026-12-14", 60000, 30000, 10000)];
+  let r = C.conciliarCupos(d, [ing("2026-12-15", 88980)], { hoy: "2026-12-16", ultimo: "2026-12-15" });
+  const x = r.dias[0];
+  assert.deepStrictEqual([x.comQR, x.comTarjeta, x.esperado, x.recibido, x.fechaDeposito, x.diferencia], [480, 540, 88980, 88980, "2026-12-15", 0]);
+  assert.strictEqual(x.estado, "conciliado");
+  assert.strictEqual(x.efPendiente, 10000);
+  assert.strictEqual(x.estadoGeneral, "pendiente");
+  assert.strictEqual(r.total.pendiente, 10000);
+  /* el depósito en efectivo aparece el 18 en otro extracto: se asigna al día 14, no al 18 */
+  r = C.conciliarCupos(d, [ing("2026-12-15", 88980), ing("2026-12-18", 10000, "DEPOSITO EN EFECTIVO")], { hoy: "2026-12-19", ultimo: "2026-12-18" });
+  assert.deepStrictEqual([r.dias[0].efDepositado, r.dias[0].efPendiente, r.dias[0].estadoGeneral], [10000, 0, "conciliado"]);
+  assert.strictEqual(r.noIdentificados.length, 0);
+  assert.deepStrictEqual(r.total, Object.assign({}, r.total, { vendido: 100000, comisiones: 1020, recibidoBanco: 98980, pendiente: 0 }));
+});
+
+test("tolerancia de ± Bs 1, días agrupados en un depósito y un día partido en dos", () => {
+  /* viernes, sábado y domingo: Cupos los deposita juntos el lunes */
+  const d = [dia("2026-12-18", 1000, 0, 0), dia("2026-12-19", 2000, 0, 0), dia("2026-12-20", 500, 0, 0)];
+  let r = C.conciliarCupos(d, [ing("2026-12-21", 3472)], { ultimo: "2026-12-21" });   /* 992 + 1984 + 496 = 3472 */
+  assert.deepStrictEqual(r.dias.map((x) => x.estado), ["conciliado", "conciliado", "conciliado"]);
+  assert.match(r.dias[0].explicacion, /juntó 3 días/);
+  assert.strictEqual(r.noIdentificados.length, 0);
+  /* redondeo dentro de la tolerancia */
+  r = C.conciliarCupos([dia("2026-12-14", 1000, 1000, 0)], [ing("2026-12-15", 1973.4)], { ultimo: "2026-12-15" });   /* esperado 1974 */
+  assert.strictEqual(r.dias[0].estado, "conciliado");
+  assert.strictEqual(r.dias[0].diferencia, -0.6);
+  /* un día partido en dos depósitos */
+  r = C.conciliarCupos([dia("2026-12-14", 1000, 1000, 0)], [ing("2026-12-15", 992), ing("2026-12-15", 982)], { ultimo: "2026-12-15" });
+  assert.strictEqual(r.dias[0].estado, "conciliado");
+  assert.match(r.dias[0].explicacion, /2 partes/);
+});
+
+test("DIFERENCIA con explicación, NO RECIBIDO, falta de extracto y atraso", () => {
+  /* llegó solo la tarjeta */
+  let r = C.conciliarCupos([dia("2026-12-14", 1000, 10000, 0)], [ing("2026-12-15", 9820)], { ultimo: "2026-12-15" });
+  assert.strictEqual(r.dias[0].estado, "diferencia");
+  assert.strictEqual(r.dias[0].diferencia, -992);
+  assert.match(r.dias[0].explicacion, /solo la tarjeta/);
+  assert.ok(r.dias[0].alertas.some((a) => /Diferencia/.test(a)));
+  /* el extracto cubre el día esperado y no hay depósito → NO RECIBIDO; con atraso de más de 2 hábiles, alerta */
+  r = C.conciliarCupos([dia("2026-12-14", 1000, 0, 0)], [ing("2026-12-15", 5000, "TRANSFERENCIA PEREZ")], { ultimo: "2026-12-18", hoy: "2026-12-19" });
+  assert.strictEqual(r.dias[0].estado, "no_recibido");
+  assert.ok(r.dias[0].alertas.some((a) => /atraso/.test(a)));
+  assert.strictEqual(r.noIdentificados.length, 1);              /* la transferencia no es de ninguna venta de este cruce */
+  /* el extracto todavía no llega al día esperado: no se marca como no recibido, se dice qué falta */
+  r = C.conciliarCupos([dia("2026-12-18", 1000, 0, 0)], [], { ultimo: "2026-12-18" });
+  assert.strictEqual(r.dias[0].estado, "falta_extracto");
+  assert.match(r.dias[0].explicacion, /21\/12/);
+  /* depósito con 3 hábiles de atraso: concilia, pero avisa */
+  r = C.conciliarCupos([dia("2026-12-14", 1000, 0, 0)], [ing("2026-12-18", 992)], { ultimo: "2026-12-18" });
+  assert.strictEqual(r.dias[0].estado, "conciliado");
+  assert.ok(r.dias[0].alertas.some((a) => /3 días hábiles de atraso/.test(a)));
+});
+
+test("efectivo: primero el día que cita la glosa, después los más antiguos; lo que sobra queda no identificado", () => {
+  const d = [dia("2026-12-10", 0, 0, 300), dia("2026-12-11", 0, 0, 500), dia("2026-12-12", 0, 0, 200)];
+  const r = C.conciliarCupos(d, [ing("2026-12-13", 500, "DEPOSITO VENTAS 11/12"), ing("2026-12-14", 600, "DEP. EFECTIVO")], { hoy: "2026-12-20", ultimo: "2026-12-14" });
+  assert.deepStrictEqual(r.dias.map((x) => [x.efDepositado, x.efPendiente]), [[300, 0], [500, 0], [200, 0]]);
+  assert.strictEqual(r.noIdentificados.length, 1);
+  assert.strictEqual(r.noIdentificados[0].sobrante, 100);
+  /* efectivo viejo sin depositar → alerta */
+  const r2 = C.conciliarCupos([dia("2026-12-10", 0, 0, 300)], [], { hoy: "2026-12-20", ultimo: "2026-12-19", efectivo_dias: 3 });
+  assert.ok(r2.dias[0].alertas.some((a) => /Efectivo pendiente/.test(a)));
+  assert.strictEqual(r2.abiertos.length, 1);
+  assert.strictEqual(C.fechaEnGlosa({ f: "2027-01-02", d: "DEP VENTAS 28/12" }), "2026-12-28");
+});
+
+test("resumen por día de las ventas del ERP; las ventas sin medio de pago no se suponen", () => {
+  const v = [venta("1", "2026-12-14 10:00", "A", { qr: 100, efectivo: 50 }), venta("2", "2026-12-14 11:00", "B", { tarjeta: 200, transferencia: 30 }),
+    Object.assign(venta("3", "2026-12-14 12:00", "A", null), { total: 80 })];
+  const d = C.diasVenta(v);
+  assert.deepStrictEqual([d[0].qr, d[0].tarjeta, d[0].efectivo, d[0].otros, d[0].total, d[0].sinDesglose], [100, 200, 50, 30, 460, 1]);
+  const r = C.conciliarCupos(d, [], { ultimo: "2026-12-15" });
+  assert.ok(r.faltaInfo.some((t) => /sin medio de pago/.test(t)));
+});
