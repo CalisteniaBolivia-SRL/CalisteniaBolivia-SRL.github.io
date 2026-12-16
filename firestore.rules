@@ -2010,5 +2010,89 @@ service cloud.firestore {
         && request.resource.data.estado in ['pedido', 'entregado', 'rechazado'];
       allow delete: if false;
     }
+
+    // ---------- Extreme Nutrition (extreme/): empresa independiente, SIN ERP. Cuentas propias (correo y contraseña de Firebase que crea
+    // Administración) y colecciones propias con prefijo xn_ (nunca se mezclan con Calistenia ni con Hybrid). Rol de cada persona en
+    // xn_usuario/<correo>: admin (ve todo), supervisor (inventario, traspasos, conteos, control diario y ventas) o vendedor (vende en su
+    // tienda, sus clientes y su seguimiento). Dirección General entra también con su sesión del centro de mando (dueno()).
+    function xnCorreo() { return request.auth != null && ('email' in request.auth.token) && request.auth.token.email is string; }
+    function xnMail() { return request.auth.token.email.lower(); }
+    function xnFicha() { return get(/databases/$(database)/documents/xn_usuario/$(request.auth.token.email.lower())).data; }
+    function xnActivo() {
+      return xnCorreo() && exists(/databases/$(database)/documents/xn_usuario/$(request.auth.token.email.lower()))
+        && xnFicha().get('activo', true) != false && xnFicha().get('rol', '') in ['admin', 'supervisor', 'vendedor'];
+    }
+    function xnAdmin() { return dueno() || (xnActivo() && xnFicha().rol == 'admin'); }
+    function xnSup() { return xnAdmin() || (xnActivo() && xnFicha().rol == 'supervisor'); }
+    function xnAlguien() { return dueno() || xnActivo(); }
+    function xnSoyYo(v) { return (dueno() && v == request.auth.uid) || (xnCorreo() && v == xnMail()); }
+    function xnEnMiTienda(s) { return xnSup() || xnFicha().get('sucursal', '') == '' || xnFicha().get('sucursal', '') == s; }
+    function xnNum(c) { return request.resource.data[c] is number && request.resource.data[c] >= 0; }
+
+    match /xn_config/{d} {
+      allow read: if xnAlguien();
+      allow write: if xnAdmin() && d == 'general' && request.resource.data.size() <= 30;
+    }
+    match /xn_usuario/{em} {
+      allow get: if xnSup() || (xnCorreo() && xnMail() == em);
+      allow list: if xnSup();
+      allow create, update: if xnAdmin() && em == em.lower() && em.size() <= 120 && request.resource.data.size() <= 12
+        && request.resource.data.rol in ['admin', 'supervisor', 'vendedor']
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 80 && texto('sucursal', 40);
+      allow delete: if xnAdmin();
+    }
+    match /xn_producto/{id} {
+      allow read: if xnAlguien();
+      allow create, update: if xnSup() && request.resource.data.size() <= 20 && texto('nombre', 120) && texto('marca', 80) && texto('sabor', 80) && texto('presentacion', 40);
+      allow delete: if xnAdmin();
+    }
+    /* Lotes (producto + sucursal + vencimiento + costo). El vendedor solo puede DESCONTAR de los lotes de su tienda (al vender);
+       nunca queda una cantidad negativa. Ingresos, traspasos, conteos y anulaciones: supervisor o Administración. */
+    match /xn_lote/{id} {
+      allow read: if xnAlguien();
+      allow create: if xnSup() && xnNum('cantidad') && request.resource.data.producto is string && request.resource.data.sucursal is string;
+      allow update: if (xnSup() && xnNum('cantidad'))
+        || (xnActivo() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cantidad', 'actualizado'])
+          && xnNum('cantidad') && request.resource.data.cantidad < resource.data.cantidad && xnEnMiTienda(resource.data.sucursal));
+      allow delete: if xnAdmin();
+    }
+    match /xn_venta/{id} {
+      allow get, list: if xnSup() || (xnActivo() && resource.data.vendedor == xnMail());
+      allow create: if xnAlguien() && xnSoyYo(request.resource.data.vendedor) && xnEnMiTienda(request.resource.data.sucursal)
+        && xnNum('total') && xnNum('subtotal') && request.resource.data.pago in ['efectivo', 'tarjeta', 'qr'] && request.resource.data.anulada == false
+        && request.resource.data.items is list && request.resource.data.items.size() > 0 && request.resource.data.items.size() <= 60 && request.resource.data.size() <= 25;
+      allow update: if xnSup() && request.resource.data.anulada == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['anulada', 'anulada_por', 'anulada_fecha', 'anulada_motivo']);
+      allow delete: if false;
+    }
+    match /xn_cliente/{id} {
+      allow read: if xnAlguien();
+      allow create: if xnAlguien() && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 120
+        && texto('telefono', 20) && request.resource.data.size() <= 30;
+      allow update: if (xnSup() && request.resource.data.size() <= 30)
+        || (xnActivo() && request.resource.data.get('vendedor', '') == resource.data.get('vendedor', '') && request.resource.data.size() <= 30
+          && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 120 && texto('telefono', 20));
+      allow delete: if xnAdmin();
+    }
+    match /xn_contacto/{id} {
+      allow get, list: if xnSup() || (xnActivo() && resource.data.vendedor == xnMail());
+      allow create: if (xnSup() || (xnActivo() && request.resource.data.vendedor == xnMail()))
+        && request.resource.data.resultado in ['enviado', 'respondio', 'visto', 'sin_whatsapp', 'no_molestar']
+        && request.resource.data.clave is string && request.resource.data.clave.size() <= 200 && request.resource.data.size() <= 14;
+      allow update, delete: if false;
+    }
+    match /xn_campana/{id} {
+      allow read: if xnAlguien();
+      allow create, update: if xnAdmin() && request.resource.data.texto is string && request.resource.data.texto.size() <= 600;
+      allow delete: if xnAdmin();
+    }
+    match /xn_mov/{id} { allow read, create: if xnSup(); allow update, delete: if false; }
+    match /xn_conteo/{id} { allow read, create: if xnSup(); allow update, delete: if false; }
+    match /xn_cierre/{id} { allow read: if xnSup(); allow create, update: if xnSup() && xnNum('efectivo'); allow delete: if xnAdmin(); }
+    match /xn_gasto/{id} {
+      allow read: if xnSup();
+      allow create: if xnSup() && xnNum('monto') && request.resource.data.concepto is string && request.resource.data.concepto.size() <= 120;
+      allow update, delete: if xnAdmin();
+    }
   }
 }
