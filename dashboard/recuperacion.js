@@ -730,9 +730,9 @@
         } }, [el("option", { value: "", text: "— Sin asignar —" })]
             .concat(eq.de.length ? [el("optgroup", { label: "De " + x.sucursal }, eq.de.map(function (e) { return el("option", { value: e.key, text: e.nombre, selected: e.key === val }); }))] : [])
             .concat(eq.otras.length ? [el("optgroup", { label: "Otras sucursales" }, eq.otras.map(function (e) { return el("option", { value: e.key, text: e.nombre, selected: e.key === val }); }))] : []));
-        return el("div", { class: "pl-atc-celda" }, [sel, el("span", { class: "co-muted pl-atc-n", text: x.listas[n - 1].length + " clientes" }), bloqueFotoLista(x, n)]);
+        return el("div", { class: "pl-atc-celda" }, [sel, el("span", { class: "co-muted pl-atc-n", text: x.listas[n - 1].length + " clientes" })]);
     }
-    /* Foto de la lista: la sube el Jefe de ATC y cada ATC la baja desde «Mi lista» para el WhatsApp. */
+    /* Arte gráfico de la lista: lo sube el Jefe de ATC (debajo de la lista) y cada ATC lo baja desde «Mi lista» para el WhatsApp. */
     function bloqueFotoLista(x, n) {
         if (!window.ATC_fotos) return el("p", { class: "co-muted", text: "Foto: recargá la página para cargarla." });
         var f = ATC_fotos.fotoDe(x.sucursal, n);
@@ -843,7 +843,9 @@
                         var url = linkWa(c);
                         return el("li", {}, [el("span", { class: "pl-prev-n", text: c.cliente }), el("span", { class: "pl-prev-g", text: SEG[c.seg].n + " · " + c.dato }),
                             url ? el("a", { class: "co-btn co-wa", href: url, target: "_blank", rel: "noopener", text: "WhatsApp" }) : null]);
-                    })), l.length > 60 ? el("p", { class: "co-muted", text: "… y " + (l.length - 60) + " más." }) : null]);
+                    })), l.length > 60 ? el("p", { class: "co-muted", text: "… y " + (l.length - 60) + " más." }) : null,
+                        /* Arte gráfico de la lista: va debajo de la lista, con el texto que se reenvía por WhatsApp. */
+                        asignar ? bloqueFotoLista(x, n) : null]);
                 };
                 tb.appendChild(el("tr", { class: "co-subfila" }, [el("td", { colspan: cols.length }, [el("div", { class: "pl-prev-grid" }, [col(1), col(2)])])]));
             }
