@@ -598,8 +598,8 @@
             el("div", { class: "pl-promo" }, [el("span", { class: "pl-promo-k", text: promo ? "Promoción propuesta" : "Qué hacer" }), el("span", { text: promo || "Sin promoción: llamar y ayudarlo a volver a entrenar." }),
                 P.prefs.textos[s.id] ? el("span", { class: "co-chip co-ok", text: "editada" }) : null,
                 exclusivo(s) ? el("span", { class: "co-chip co-warn", title: "Solo los clientes de esta lista lo pueden comprar", text: "Paquete exclusivo: " + exclusivo(s).nombre }) : null]),
-            el("button", { type: "button", class: "co-btn pl-editar", text: "Cambiar promoción y mensaje", onclick: function () { P.editando = P.editando === s.id ? null : s.id; pintar(); var f = P.cont.querySelector(".pl-form textarea"); if (f) f.focus(); } },
-            bloqueFoto(s))
+            el("button", { type: "button", class: "co-btn pl-editar", text: "Cambiar promoción y mensaje", onclick: function () { P.editando = P.editando === s.id ? null : s.id; pintar(); var f = P.cont.querySelector(".pl-form textarea"); if (f) f.focus(); } }),
+            bloqueFoto(s)
         ]);
         if (err) t.appendChild(el("p", { class: "co-msg is-bad", text: err }));
         return t;
