@@ -279,6 +279,18 @@
             incentivo(ctx, per, reportadas, confirmadas.length, confHoy)
         ]));
 
+        /* Foto de la lista (la sube el Jefe de ATC): para adjuntarla al WhatsApp de cada cliente de esa lista. */
+        if (window.ATC_fotos) {
+            var listasFoto = [], vistas = {};
+            todos.forEach(function (c) {
+                var k = c.sucursal + "|" + c.lista_n;
+                if (vistas[k]) return; vistas[k] = 1;
+                var f = ATC_fotos.fotoDe(c.sucursal, c.lista_n);
+                if (f) listasFoto.push(el("a", { class: "ml-btn", href: f, download: "calistenia-" + String(c.sucursal || "").replace(/\s+/g, "-") + "-lista" + (c.lista_n || 1) + ".jpg", text: "Bajar la foto de la lista " + (c.lista_n || 1) + " (" + (c.sucursal || "") + ") para el WhatsApp" }));
+            });
+            if (listasFoto.length) cont.appendChild(el("div", { class: "ml-nota" }, [el("div", {}, [el("b", { text: "Foto para adjuntar en el WhatsApp" })].concat(listasFoto))]));
+        }
+
         var nota = todos.map(function (c) { return c.nota_jefa; }).filter(Boolean)[0];
         if (nota) cont.appendChild(el("div", { class: "ml-nota" }, [ico("nota"), el("div", {}, [el("b", { text: "Del Jefe de ATC" }), el("span", { text: nota })])]));
         var tareas = (ctx.tareas || []).filter(function (t) { return !t.hecha; });
@@ -378,7 +390,12 @@
     }
 
     window.ATC_milista = {
-        montar: function (cont, ctx) { if (!M.ctx || !ctx || (M.ctx.yo || {}).key !== (ctx.yo || {}).key) M.ver = DE_A; M.cont = cont; M.ctx = ctx; pintar(); },
+        montar: function (cont, ctx) {
+            if (!M.ctx || !ctx || (M.ctx.yo || {}).key !== (ctx.yo || {}).key) M.ver = DE_A;
+            M.cont = cont; M.ctx = ctx;
+            if (window.ATC_fotos && !M.fotosOn) { M.fotosOn = true; ATC_fotos.iniciar(); ATC_fotos.alCambiar(function () { if (M.cont) pintar(); }); }
+            pintar();
+        },
         RES: RES,
         periodoPago: periodoPago,
         _interno: { M: M, misClientes: misClientes, registrar: registrar }

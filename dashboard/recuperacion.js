@@ -209,7 +209,7 @@
     var P = {
         prefs: leerPrefs(), cargando: false, cargado: false, avance: "", errores: {},
         datos: { porVencer: [], porVencer60: [], vencidos: [], vencidosViejos: [], vencidosMuyViejos: [], sinAsistir: [], cumple: [] }, paquetes: [], fecha: null,
-        editando: null, viendo: null, cont: null, fotos: {}
+        editando: null, viendo: null, cont: null
     };
     if (!Array.isArray(P.prefs.sel)) P.prefs.sel = POR_DEFECTO.slice();
     P.prefs.sel = P.prefs.sel.filter(function (id) { return !!SEG[id]; });
@@ -527,60 +527,6 @@
         return f;
     }
 
-    /* Foto del mensaje del grupo. wa.me no puede llevar imagen: el ATC la baja con el botón «Foto» y la adjunta en WhatsApp.
-       Se guarda en este navegador (junto con los mensajes). */
-    var FOTOS_COL = (window.CM_PAIS === "paraguay" ? "py_" : "") + "co_foto_grupo";
-    function fotoDe(id) { return P.fotos && P.fotos[id] ? P.fotos[id] : null; }
-    function fotosListas() {
-        if (!window.CMFB || !window.firebase) return;
-        CMFB.listo.then(function () {
-            firebase.firestore().collection(FOTOS_COL).onSnapshot(function (snap) {
-                P.fotos = {};
-                snap.docs.forEach(function (d) { P.fotos[d.id] = d.data().datos || null; });
-                pintar();
-            }, function () {});
-        });
-    }
-    function guardarFoto(id, datos) {
-        var yo = firebase.auth().currentUser ? firebase.auth().currentUser.email : "";
-        return firebase.firestore().collection(FOTOS_COL).doc(id).set({ datos: datos, fecha: new Date().toISOString(), por: yo });
-    }
-    function quitarFoto(id) { return firebase.firestore().collection(FOTOS_COL).doc(id).delete(); }
-    function comprimir(archivo) {
-        return new Promise(function (ok, mal) {
-            var r = new FileReader();
-            r.onerror = function () { mal(new Error("No se pudo leer la foto.")); };
-            r.onload = function () {
-                var img = new Image();
-                img.onerror = function () { mal(new Error("Ese archivo no es una imagen.")); };
-                img.onload = function () {
-                    var k = Math.min(1, 1000 / Math.max(img.width, img.height)), c = document.createElement("canvas");
-                    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-                    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-                    var d = c.toDataURL("image/jpeg", 0.8);
-                    if (d.length > 380000) d = c.toDataURL("image/jpeg", 0.6);
-                    if (d.length > 380000) return mal(new Error("La foto es muy pesada: usá una más chica."));
-                    ok(d);
-                };
-                img.src = r.result;
-            };
-            r.readAsDataURL(archivo);
-        });
-    }
-    function bloqueFoto(s) {
-        var f = fotoDe(s.id), inp = el("input", { type: "file", accept: "image/*", "aria-label": "Foto para " + s.titulo });
-        inp.addEventListener("change", function () {
-            var a = inp.files && inp.files[0]; if (!a) return;
-            comprimir(a).then(function (d) { return guardarFoto(s.id, d); })
-                .catch(function (e) { alert("No se pudo guardar la foto: " + ((e && e.message) || e)); });
-        });
-        return el("div", { class: "pl-foto" }, [
-            el("span", { class: "pl-promo-k", text: "Foto del mensaje (opcional)" }),
-            f ? el("img", { src: f, alt: "Foto de " + s.titulo, style: "max-width:120px;max-height:120px;display:block;margin:6px 0" }) : null,
-            el("div", {}, [inp, f ? el("button", { type: "button", class: "co-btn", text: "Quitar foto", onclick: function () { quitarFoto(s.id).catch(function (e) { alert("No se pudo quitar: " + ((e && e.message) || e)); }); } }) : null])
-        ]);
-    }
-
     function tarjeta(s) {
         var l = GRUPOS[s.id] || [], on = elegido(s.id), err = P.errores[s.fuente];
         var sucs = {}; l.forEach(function (c) { sucs[c.sucursal] = 1; });
@@ -598,8 +544,7 @@
             el("div", { class: "pl-promo" }, [el("span", { class: "pl-promo-k", text: promo ? "Promoción propuesta" : "Qué hacer" }), el("span", { text: promo || "Sin promoción: llamar y ayudarlo a volver a entrenar." }),
                 P.prefs.textos[s.id] ? el("span", { class: "co-chip co-ok", text: "editada" }) : null,
                 exclusivo(s) ? el("span", { class: "co-chip co-warn", title: "Solo los clientes de esta lista lo pueden comprar", text: "Paquete exclusivo: " + exclusivo(s).nombre }) : null]),
-            el("button", { type: "button", class: "co-btn pl-editar", text: "Cambiar promoción y mensaje", onclick: function () { P.editando = P.editando === s.id ? null : s.id; pintar(); var f = P.cont.querySelector(".pl-form textarea"); if (f) f.focus(); } }),
-            bloqueFoto(s)
+            el("button", { type: "button", class: "co-btn pl-editar", text: "Cambiar promoción y mensaje", onclick: function () { P.editando = P.editando === s.id ? null : s.id; pintar(); var f = P.cont.querySelector(".pl-form textarea"); if (f) f.focus(); } })
         ]);
         if (err) t.appendChild(el("p", { class: "co-msg is-bad", text: err }));
         return t;
@@ -738,7 +683,21 @@
         } }, [el("option", { value: "", text: "— Sin asignar —" })]
             .concat(eq.de.length ? [el("optgroup", { label: "De " + x.sucursal }, eq.de.map(function (e) { return el("option", { value: e.key, text: e.nombre, selected: e.key === val }); }))] : [])
             .concat(eq.otras.length ? [el("optgroup", { label: "Otras sucursales" }, eq.otras.map(function (e) { return el("option", { value: e.key, text: e.nombre, selected: e.key === val }); }))] : []));
-        return el("div", { class: "pl-atc-celda" }, [sel, el("span", { class: "co-muted pl-atc-n", text: x.listas[n - 1].length + " clientes" })]);
+        return el("div", { class: "pl-atc-celda" }, [sel, el("span", { class: "co-muted pl-atc-n", text: x.listas[n - 1].length + " clientes" }), bloqueFotoLista(x, n)]);
+    }
+    /* Foto de la lista: la sube el Jefe de ATC y cada ATC la baja desde «Mi lista» para el WhatsApp. */
+    function bloqueFotoLista(x, n) {
+        if (!window.ATC_fotos) return null;
+        var f = ATC_fotos.fotoDe(x.sucursal, n), inp = el("input", { type: "file", accept: "image/*", class: "pl-foto-in", "aria-label": "Foto para la lista " + n + " de " + x.sucursal });
+        inp.addEventListener("change", function () {
+            var a = inp.files && inp.files[0]; if (!a) return;
+            ATC_fotos.subir(x.sucursal, n, a).catch(function (e) { alert("No se pudo guardar la foto: " + ((e && e.message) || e)); });
+        });
+        return el("div", { class: "pl-foto-lista" }, [
+            f ? el("img", { src: f, alt: "Foto de la lista " + n + " de " + x.sucursal, style: "max-width:90px;max-height:90px;display:block;margin:4px 0" }) : null,
+            el("label", { class: "co-btn" }, [f ? "Cambiar foto" : "Subir foto", inp]),
+            f ? el("button", { type: "button", class: "co-btn", text: "Quitar foto", onclick: function () { ATC_fotos.quitar(x.sucursal, n).catch(function (e) { alert("No se pudo quitar: " + ((e && e.message) || e)); }); } }) : null
+        ]);
     }
     function celdaAvance(x) {
         var ya = asignadoEn(x.sucursal), keys = Object.keys(ya);
@@ -830,8 +789,7 @@
                     return el("div", { class: "pl-prev-col" }, [el("h4", { text: "Lista " + n + (quien ? " · " + nombreAtc(quien) : "") + " · " + l.length + " clientes" }), el("ol", { class: "pl-prev" }, l.slice(0, 60).map(function (c) {
                         var url = linkWa(c);
                         return el("li", {}, [el("span", { class: "pl-prev-n", text: c.cliente }), el("span", { class: "pl-prev-g", text: SEG[c.seg].n + " · " + c.dato }),
-                            url ? el("a", { class: "co-btn co-wa", href: url, target: "_blank", rel: "noopener", text: "WhatsApp" }) : null,
-                            fotoDe(c.seg) ? el("a", { class: "co-btn", href: fotoDe(c.seg), download: "calistenia-" + c.seg + ".jpg", text: "Foto" }) : null]);
+                            url ? el("a", { class: "co-btn co-wa", href: url, target: "_blank", rel: "noopener", text: "WhatsApp" }) : null]);
                     })), l.length > 60 ? el("p", { class: "co-muted", text: "… y " + (l.length - 60) + " más." }) : null]);
                 };
                 tb.appendChild(el("tr", { class: "co-subfila" }, [el("td", { colspan: cols.length }, [el("div", { class: "pl-prev-grid" }, [col(1), col(2)])])]));
@@ -880,7 +838,7 @@
         /* ctx (opcional, solo con el rol de Jefe de ATC): { equipo, asignaciones, ultimas, llamar(tool, args), recargar(), irA(pestaña) } */
         montar: function (cont, ctx) {
             P.cont = cont; P.ctx = ctx || null;
-            if (!P.fotosOn) { P.fotosOn = true; fotosListas(); }
+            if (!P.fotosOn) { P.fotosOn = true; if (window.ATC_fotos) { ATC_fotos.iniciar(); ATC_fotos.alCambiar(function () { pintar(); }); } }
             if (!P.cargado && !P.cargando) cargar(); else pintar();
         },
         /* para pruebas */

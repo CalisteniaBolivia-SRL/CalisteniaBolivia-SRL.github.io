@@ -703,13 +703,13 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/com_ejecutiva/$(yo())).data.estado > 0;
     }
 
-    /* Foto del mensaje de cada grupo de Recuperación (ATC). Lo ve y lo cambia el equipo comercial del país. */
-    match /co_foto_grupo/{id} {
+    /* Foto de cada lista de Atención al Cliente (sucursal + lista). La sube el Jefe de ATC y la baja cada ATC. Lo ve y lo cambia el equipo comercial del país. */
+    match /co_foto_lista/{id} {
       allow read, delete: if veComercial();
       allow create, update: if veComercial() && request.resource.data.keys().hasOnly(['datos', 'fecha', 'por'])
         && request.resource.data.datos is string && request.resource.data.datos.size() <= 500000;
     }
-    match /py_co_foto_grupo/{id} {
+    match /py_co_foto_lista/{id} {
       allow read, delete: if veComercialPY();
       allow create, update: if veComercialPY() && request.resource.data.keys().hasOnly(['datos', 'fecha', 'por'])
         && request.resource.data.datos is string && request.resource.data.datos.size() <= 500000;
