@@ -68,13 +68,25 @@ async function una(m, key, p, hoy) {
     try { vencer = await vencerSuc(m, key); } catch (e) { console.warn("vencer", key, e.message); }
     await db().collection("tv_constancia").doc(key).set({ mes, anterior, anio, cumples, cumplesDia: hoy, vencer, mesTxt: p.mesTxt, anteriorTxt: p.anteriorTxt, anioTxt: p.anioTxt, actualizado: new Date().toISOString() });
 }
+/* Gimnasios activos (no tiendas ni oficinas): tengan o no molinete, todos tienen su lista de packs por vencer. */
+function gimnasiosActivos(r) {
+    const arr = Array.isArray(r) ? r : (r && (r.result || r.sucursales)) || [];
+    return arr.filter((s) => s && s.key && s.tipo_tienda === false && s.estado_app === 1 && /^[A-Za-z0-9_-]{1,64}$/.test(s.key)).map((s) => s.key);
+}
+/* Sucursal sin molinete (o sin pantalla con molinete): solo la lista de packs por vencer, sin tocar lo demás del documento. */
+async function soloVencer(m, key) {
+    const vencer = await vencerSuc(m, key);
+    await db().collection("tv_constancia").doc(key).set({ vencer, actualizado_vencer: new Date().toISOString() }, { merge: true });
+}
 async function correr() {
     const { _internos } = require("./auto");
     const snap = await db().collection("tv_pantalla").get();
-    const keys = Array.from(new Set(snap.docs.map((d) => d.data().acceso_sucursal).filter((k) => typeof k === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(k))));
-    if (!keys.length) return;
+    const conMolinete = Array.from(new Set(snap.docs.map((d) => d.data().acceso_sucursal).filter((k) => typeof k === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(k))));
     const m = _internos.clienteMcp(), hoy = hoyBO(), p = periodos(hoy);
-    for (const k of keys) { try { await una(m, k, p, hoy); } catch (e) { console.warn("constancia", k, e.message); if (e.sinConexion) break; } }
+    for (const k of conMolinete) { try { await una(m, k, p, hoy); } catch (e) { console.warn("constancia", k, e.message); if (e.sinConexion) return; } }
+    let gimnasios = [];
+    try { gimnasios = gimnasiosActivos(await m.llamar("listar_sucursales", {})); } catch (e) { console.warn("listar_sucursales", e.message); return; }
+    for (const k of gimnasios.filter((k) => !conMolinete.includes(k))) { try { await soloVencer(m, k); } catch (e) { console.warn("vencer", k, e.message); if (e.sinConexion) break; } }
 }
-exports.constanciaTv = onSchedule({ schedule: "every 30 minutes", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 120, memory: "256MiB", retryCount: 0, maxInstances: 1 }, async () => { await correr(); });
+exports.constanciaTv = onSchedule({ schedule: "every 30 minutes", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 300, memory: "256MiB", retryCount: 0, maxInstances: 1 }, async () => { await correr(); });
 exports._internos = { cumplesDeHoy, periodos, topDe, nombre, finMes, mesAnt, vencerDeSucursal };
