@@ -2,6 +2,14 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Conciliación bancaria contra el extracto del banco (15/12/2026)
+- Pedido del director: cargar el extracto del banco y que se concilie solo todos los días contra lo cobrado. Módulo nuevo `conciliacion.html` (Contabilidad, Administración, Dirección; Bolivia y Paraguay). Enlace también desde Contabilidad → Conciliación caja contra banco.
+- Las cuentas del ERP (`movimientos_banco`) solo copian lo que registran los cajeros: no sirven como control. Se cruza el extracto real contra `listar_ventas` por medio de pago (transferencia y QR uno a uno; efectivo por sucursal y día; tarjeta por venta o por lote con hasta 6 % de comisión).
+- Lee Excel (SheetJS) y CSV/TXT propio (separador «;», «,», tabulación; acentos UTF-8 o Windows-1252); detecta solas las columnas. Guarda por día en `(py_)conc_banco/<cuenta>_<fecha>`; cuentas en `(py_)conc_cuenta`; justificaciones en `(py_)conc_nota`. Reglas: `vePagos`.
+- Probado con datos de ejemplo (ERP y base simulados) en el navegador y 9 pruebas (`pruebas/conciliacion.test.js`). FALTA: probar con un extracto real de cada banco (Banco Ganadero, Fassil) y ajustar si las columnas tienen otros nombres; no se compilaron las reglas desde esta PC (credenciales de Firebase vencidas): las compila el flujo al publicar.
+- Paraguay: el adaptador del ERP de Paraguay no trae el medio de pago de cada venta: se guarda el extracto pero no se cruza venta por venta.
+- Próximo paso para que sea 100 % automático: que el banco mande el extracto diario por correo y una función lo lea sola (hoy el contador lo sube a mano; arriba dice qué cuenta no tiene el extracto de ayer).
+
 ## Aviso «La app se actualizó» (13/12/2026)
 - Pedido del director: enterarse cada vez que se cambia la app. Franja en el portal para Dirección (`app-prueba-aviso.js`, compara `app-prueba/version.json` con lo último visto en ese navegador), marca «Nuevo» en la vista previa y aviso al teléfono (`appPreviaAviso`, cada 10 min, a quien activó los avisos en Automatizaciones). Regla anotada en CLAUDE.md.
 - La app de Paraguay todavía no existe en el repositorio: el aviso es el mismo para los dos países.

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Conciliación bancaria · Calistenia Company</title>
+<link rel="icon" href="../images/132458707.png">
+<link rel="stylesheet" href="tablero-base.css?v=1">
+<link rel="stylesheet" href="operaciones.css?v=7">
+<script src="pais.js?v=43"></script>
+<script src="cm-mcp.js?v=4"></script>
+<script src="py-datos.js?v=7"></script>
+<script src="hy-datos.js?v=1"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=2"></script>
+<script src="cm-firebase.js?v=20"></script>
+<script src="conciliacion-logica.js?v=1"></script>
+<script>
+/* Contabilidad, Administración y Dirección (Bolivia o Paraguay). Siempre con el usuario del ERP. */
+(function () {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+    if (!s || !(s.vence > Date.now()) || !Array.isArray(s.tableros)) { location.replace("./"); return; }
+    var py = /[?&]pais=paraguay\b/.test(location.search);
+    var t = s.tableros.concat(py ? (s.tableros_py || []) : []);
+    if (!["contabilidad", "administracion", "direccion"].some(function (x) { return t.indexOf(x) >= 0; })) { location.replace("./?sin=contabilidad"); return; }
+    window.CM_USUARIO = s;
+    if (!py && window.CM && !window.CM.conSesion()) window.CM.iniciarSesion(location.pathname.split("/").pop() + location.search);
+})();
+</script>
+<style>
+  .cc-sec { margin: 22px 0 8px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--kt-A4A8AF); }
+  .cc-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+  .cc-kpi .cc-v { margin: 2px 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .cc-kpi.is-bad { border-top: 2px solid #E30613; } .cc-kpi.is-warn { border-top: 2px solid #D9A441; } .cc-kpi.is-ok { border-top: 2px solid #6FBF95; }
+  .cc-tablewrap { overflow-x: auto; }
+  td.cc-is-bad { color: var(--kt-E5736B); font-weight: 600; } td.cc-is-warn { color: #D9A441; } td.cc-is-ok { color: var(--kt-6FBF95); } td.cc-is-gris { color: var(--kt-8D9299); }
+  .cc-agregar { margin-top: 10px; } .cc-agregar summary { cursor: pointer; font-weight: 600; }
+  .cc-agregar input[type=text], #cc-cuentas select { font: inherit; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 8px 10px; }
+  #cc-subir input[type=file] { font: inherit; margin: 6px 0 10px; }
+  .cc-vista { margin-top: 10px; }
+  @media (max-width: 900px) { .cc-kpis { grid-template-columns: 1fr 1fr; } }
+</style>
+<link rel="stylesheet" href="sobrio.css?v=9">
+<link rel="stylesheet" href="sala.css?v=3">
+<link rel="stylesheet" href="tema.css?v=6">
+<script src="tema.js?v=7"></script>
+</head>
+<body>
+<div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#conciliacion">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>
+<main class="op" lang="es">
+  <header class="op-top">
+    <div>
+      <span class="op-eyebrow" id="cc-eyebrow">Calistenia Company · Contabilidad</span>
+      <h1 class="op-titulo">Conciliación bancaria</h1>
+      <p class="op-muted">Todos los días: subí el extracto del banco de ayer y el sistema lo cruza solo con lo cobrado en caja. Te muestra lo que se cobró y <b>no llegó al banco</b> y lo que llegó al banco <b>sin una venta</b>. Lo que tenga explicación se justifica con una nota.</p>
+    </div>
+  </header>
+  <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
+  <div id="cc-hoy"></div>
+  <section class="op-card"><h2>Cuenta</h2><div id="cc-cuentas"></div></section>
+  <section class="op-card"><h2>Subir extracto</h2><div id="cc-subir"></div></section>
+  <div id="cc-resultado"></div>
+</main>
+<script src="conciliacion.js?v=1"></script>
+</body>
+</html>
