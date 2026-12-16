@@ -21,6 +21,7 @@ h1 { font-size: 22px; } h2 { font-size: 18px; } h3 { font-size: 15px; text-trans
 .xn-logo-img { display: block; height: 44px; width: auto; background: #fff; padding: 4px 8px; border-radius: 0; }
 .xn-logo { font-weight: 900; letter-spacing: .12em; font-size: 18px; }
 .xn-logo2 { font-weight: 700; letter-spacing: .32em; font-size: 9px; color: var(--rojo); }
+.xn-atras { text-decoration: none; white-space: nowrap; }
 .xn-quien { flex: 1; text-align: right; font-size: 13px; color: var(--suave); }
 .xn-quien b { color: var(--texto); }
 .xn-quien button { margin-left: 8px; }
