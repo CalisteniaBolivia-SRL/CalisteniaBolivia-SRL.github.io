@@ -34,7 +34,7 @@
     function parse(r) { if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } } r = r || {}; if (r.error) throw new Error(typeof r.error === "string" ? r.error : r.error.message || "Error del sistema"); return r; }
     function quien() { return (window.CM_USUARIO && CM_USUARIO.nombre) || (window.CMFB && CMFB.nombre()) || ""; }
 
-    var M = { cuentas: [], cuenta: "", rango: 7, notas: {}, ventasCache: {}, sugeridas: [] };
+    var M = { cuentas: [], cuenta: "", desde: "", hasta: "", notas: {}, ventasCache: {}, sugeridas: [] };
 
     /* ---------- cuentas ---------- */
     function cargarCuentas() {
@@ -65,10 +65,27 @@
         var sel = el("select", { id: "cc-sel", "aria-label": "Cuenta" });
         M.cuentas.forEach(function (c) { var o = el("option", { value: c.id, text: c.nombre + " · " + L.TIPOS[c.tipo] }); if (c.id === M.cuenta) o.selected = true; sel.appendChild(o); });
         sel.onchange = function () { M.cuenta = sel.value; conciliar(); };
-        var rango = el("select", { "aria-label": "Período" });
-        [[7, "Últimos 7 días"], [14, "Últimos 14 días"], [31, "Últimos 31 días"]].forEach(function (x) { var o = el("option", { value: x[0], text: x[1] }); if (x[0] === M.rango) o.selected = true; rango.appendChild(o); });
-        rango.onchange = function () { M.rango = Number(rango.value); conciliar(); };
-        if (M.cuentas.length) box.appendChild(el("div", { class: "op-acc" }, [el("label", { class: "op-campo" }, ["Cuenta", sel]), el("label", { class: "op-campo" }, ["Período", rango])]));
+        /* Período: un día o un rango de fechas (por defecto, ayer). «Hasta» no puede ser después de hoy ni el rango pasar de 62 días. */
+        var h = hoy(), fd = el("input", { type: "date", value: M.desde, max: h, "aria-label": "Desde" }), fh = el("input", { type: "date", value: M.hasta, max: h, "aria-label": "Hasta" });
+        function poner(d, a) { M.desde = d; M.hasta = a; fd.value = d; fh.value = a; msg(""); conciliar(); }
+        function cambio() {
+            var d = fd.value, a = fh.value || d;
+            if (!d) return;
+            if (a < d) a = d;
+            if (L.dias(d, a) > 62) { msg("Elegí un rango de hasta 62 días.", "bad"); return; }
+            poner(d, a);
+        }
+        fd.onchange = cambio; fh.onchange = cambio;
+        var ayer = sumar(h, -1);
+        if (M.cuentas.length) {
+            box.appendChild(el("div", { class: "op-acc" }, [el("label", { class: "op-campo" }, ["Cuenta", sel]), el("label", { class: "op-campo" }, ["Desde", fd]), el("label", { class: "op-campo" }, ["Hasta", fh])]));
+            box.appendChild(el("div", { class: "op-acc" }, [
+                el("button", { type: "button", class: "op-btn", text: "Ayer", onclick: function () { poner(ayer, ayer); } }),
+                el("button", { type: "button", class: "op-btn", text: "Hoy", onclick: function () { poner(h, h); } }),
+                el("button", { type: "button", class: "op-btn", text: "Solo el día de «Desde»", onclick: function () { if (fd.value) poner(fd.value, fd.value); } }),
+                el("button", { type: "button", class: "op-btn", text: "Este mes", onclick: function () { poner(h.slice(0, 8) + "01", h); } })
+            ]));
+        }
         /* agregar cuenta */
         var faltan = M.sugeridas.filter(function (s) { return !M.cuentas.some(function (c) { return c.nombre === s.nombre; }); });
         var nom = el("input", { type: "text", placeholder: "Ej.: Banco Ganadero · Transferencias", maxlength: "80" });
@@ -195,19 +212,29 @@
     function conciliar() {
         var cta = M.cuentas.filter(function (c) { return c.id === M.cuenta; })[0], box = $("cc-resultado");
         if (!cta) { box.textContent = ""; return Promise.resolve(); }
-        var mio = ++turno, h = hoy(), desde = sumar(h, -M.rango), hastaV = sumar(h, -1), maxD = L.DIAS[cta.tipo] || 2;
+        var mio = ++turno, h = hoy(), desde = M.desde, hasta = M.hasta, maxD = L.DIAS[cta.tipo] || 2;
+        /* el banco se mira desde un día antes hasta los días que puede tardar en llegar lo del último día del período */
+        var bHasta = sumar(hasta, maxD) > h ? h : sumar(hasta, maxD);
         box.textContent = ""; box.appendChild(el("p", { class: "op-muted", text: "Conciliando " + cta.nombre + "…" }));
-        return Promise.all([ventas(sumar(desde, -1), hastaV), extractos(cta.id, sumar(desde, -1), h), notas(cta.id)]).then(function (a) {
+        return Promise.all([ventas(desde, hasta), extractos(cta.id, sumar(desde, -1), bHasta), notas(cta.id)]).then(function (a) {
             if (mio !== turno) return;
             var v = a[0], ext = a[1], nts = a[2];
             var banco = []; ext.forEach(function (d) { banco = banco.concat(d.movs || []); });
             var dCarg = ext.map(function (d) { return d.fecha; }).sort();
             var ultimo = dCarg[dCarg.length - 1] || "";
             /* lo esperado solo de días con extracto cargado (y la ventana de llegada), para no marcar como faltante lo que no se subió */
-            var esp = L.esperados(v, cta.tipo).filter(function (e) { return e.f >= desde && ultimo && e.f <= ultimo; });
+            var esp = L.esperados(v, cta.tipo).filter(function (e) { return e.f >= desde && e.f <= hasta && ultimo && e.f <= ultimo; });
             var sinMedio = PY && v.length && !v.some(function (x) { return x.pagos; });
-            var r = L.conciliar(esp, banco.filter(function (b) { return b.f >= sumar(desde, -1); }), cta.tipo);
-            pintarResultado(cta, r, { desde: desde, ultimo: ultimo, cargados: dCarg, notas: nts, hoy: h, sinMedio: sinMedio, maxD: maxD });
+            var r = L.conciliar(esp, banco, cta.tipo);
+            /* Se muestra solo el período: los ingresos del banco de días posteriores sirven para cruzar, pero no se listan como «sin venta». */
+            var dentro = function (f) { return f >= desde && f <= hasta; };
+            r.sobran = r.sobran.filter(function (b) { return dentro(b.f); });
+            r.porDia = r.porDia.filter(function (d) { return dentro(d.dia); });
+            var t = { esperado: 0, banco: 0, conciliado: 0, faltan: 0, sobran: 0, comision: 0 };
+            r.porDia.forEach(function (d) { Object.keys(t).forEach(function (k) { t[k] = Math.round((t[k] + d[k]) * 100) / 100; }); });
+            t.pct = t.esperado ? Math.round(t.conciliado / t.esperado * 1000) / 10 : null; r.total = t;
+            dCarg = dCarg.filter(dentro);
+            pintarResultado(cta, r, { desde: desde, hasta: hasta, ultimo: ultimo, cargados: dCarg, notas: nts, hoy: h, sinMedio: sinMedio, maxD: maxD });
         }).catch(function (e) {
             if (mio !== turno) return;
             box.textContent = "";
@@ -216,7 +243,7 @@
     }
     function pintarResultado(cta, r, o) {
         var box = $("cc-resultado"); box.textContent = "";
-        if (!o.cargados.length) { box.appendChild(el("p", { class: "op-msg is-warn", text: "Todavía no hay extracto cargado de " + cta.nombre + " en este período. Subilo arriba y se concilia solo." })); return; }
+        if (!o.cargados.length) { box.appendChild(el("p", { class: "op-msg is-warn", text: "No hay extracto cargado de " + cta.nombre + (o.desde === o.hasta ? " del " + corta(o.desde) : " entre el " + corta(o.desde) + " y el " + corta(o.hasta)) + ". Subilo arriba y se concilia solo." })); return; }
         if (o.sinMedio) box.appendChild(el("p", { class: "op-msg is-warn", text: "El ERP de Paraguay todavía no informa el medio de pago de cada venta: se muestra el extracto, pero no se puede cruzar venta por venta." }));
         var faltanAlerta = r.faltan.filter(function (e) { return L.vencido(e, o.hoy, cta.tipo) && !o.notas[e.id]; });
         var sobranAlerta = r.sobran.filter(function (b) { return !o.notas[b.id]; });
@@ -233,7 +260,7 @@
             " Lo de los últimos " + o.maxD + " días todavía puede llegar: se marca en gris, no en rojo." }));
         /* por día */
         box.appendChild(el("h2", { class: "cc-sec", text: "Día por día" }));
-        box.appendChild(tabla(["Día", "Cobrado", "En el banco", "Conciliado", "Sin llegar", "Sin venta", "Extracto"], r.porDia.filter(function (d) { return d.dia >= o.desde; }).map(function (d) {
+        box.appendChild(tabla(["Día", "Cobrado", "En el banco", "Conciliado", "Sin llegar", "Sin venta", "Extracto"], r.porDia.map(function (d) {
             var carg = o.cargados.indexOf(d.dia) >= 0;
             return [corta(d.dia), plata(d.esperado), plata(d.banco), plata(d.conciliado), { t: plata(d.faltan), c: d.faltan > 0 ? "is-bad" : "" }, { t: plata(d.sobran), c: d.sobran > 0 ? "is-warn" : "" }, carg ? "Cargado" : { t: "Falta", c: "is-bad" }];
         }), [1, 2, 3, 4, 5]));
@@ -292,7 +319,7 @@
         }).catch(function () {});
     }
 
-    function pintarTodo() { pintarCuentas(); pintarSubir(); pintarHoy(); return conciliar(); }
+    function pintarTodo() { if (!M.desde) M.desde = M.hasta = sumar(hoy(), -1); pintarCuentas(); pintarSubir(); pintarHoy(); return conciliar(); }
     function arrancar() {
         $("cc-eyebrow").textContent = "Calistenia Company · " + (PY ? "Paraguay" : "Bolivia") + " · Contabilidad";
         msg("Cargando…");
