@@ -4,7 +4,7 @@
 (function (raiz) {
     "use strict";
 
-    var TIPOS = { imagen: "Imagen", video: "Video", texto: "Aviso con texto", web: "Página web", records: "Muro Calistenia (cumpleaños, constancia y récords)", cumples: "Cumpleaños de hoy", muro: "Pantalla del muro (Resumen, Ventas… o todas girando)" };
+    var TIPOS = { imagen: "Imagen", video: "Video", texto: "Aviso con texto", web: "Página web", records: "Muro Calistenia (cumpleaños, constancia y récords)", cumples: "Cumpleaños de hoy", vencer: "Packs por vencer (próximos 7 días)", muro: "Pantalla del muro (Resumen, Ventas… o todas girando)" };
     /* Pantallas del muro que una tele puede mostrar: cada una sola, o «gira» = todas, pasando solas. */
     var MUROS = { p1: "Resumen", p2: "Ventas", p3: "Sucursales", p4: "Paquetes y cajeros", p5: "Asistencia hoy", p6: "Asistencia 30 días", p7: "Ventas ATC", p8: "Retención", p9: "Caja y molinetes", p10: "Cámaras", gira: "Todas, girando solas" };
     var SEG_DEFECTO = 12, SEG_MIN = 4, SEG_MAX = 600;

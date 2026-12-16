@@ -40,12 +40,33 @@ async function cumplesSuc(m, key, hoy) {
     }
     return cumplesDeHoy(out, hoy);
 }
+/* Packs por vencer en la sucursal (próximos 7 días, todavía sin renovar). La tele muestra solo nombre, paquete y días:
+   el teléfono NO sale de acá. */
+const DIAS_VENCER = 7, MAX_VENCER = 30;
+function vencerDeSucursal(filas) {
+    return (filas || []).filter((x) => x && x.key_usuario && Number.isFinite(Number(x.dias_restantes)))
+        .map((x) => ({ key: x.key_usuario, nombre: nombre(String(x.cliente || "").trim().replace(/\s+/g, " ")), paquete: String(x.paquete || "").trim(), dias: Number(x.dias_restantes) }))
+        .filter((x) => x.nombre)
+        .sort((a, b) => a.dias - b.dias || a.nombre.localeCompare(b.nombre))
+        .slice(0, MAX_VENCER);
+}
+async function vencerSuc(m, key) {
+    const out = [];
+    for (let off = 0, i = 0; i < 10; i++) {
+        const r = await m.llamar("clientes_por_vencer", { dias: DIAS_VENCER, key_sucursal: key, limite: 200, offset: off });
+        out.push(...((r && r.filas) || []));
+        if (!r || !r.siguiente_offset || !(r.filas || []).length || out.length >= MAX_VENCER * 4) break;
+        off = r.siguiente_offset;
+    }
+    return vencerDeSucursal(out);
+}
 async function una(m, key, p, hoy) {
     const pedir = (rango) => m.llamar("frecuencia_asistencia", { desde: rango[0], hasta: rango[1], key_sucursal: key, top: 10 }).then(topDe);
     const [mes, anterior, anio] = await Promise.all([pedir(p.mes), pedir(p.anterior), pedir(p.anio)]);
-    let cumples = [];
+    let cumples = [], vencer = [];
     try { cumples = await cumplesSuc(m, key, hoy); } catch (e) { console.warn("cumples", key, e.message); }
-    await db().collection("tv_constancia").doc(key).set({ mes, anterior, anio, cumples, cumplesDia: hoy, mesTxt: p.mesTxt, anteriorTxt: p.anteriorTxt, anioTxt: p.anioTxt, actualizado: new Date().toISOString() });
+    try { vencer = await vencerSuc(m, key); } catch (e) { console.warn("vencer", key, e.message); }
+    await db().collection("tv_constancia").doc(key).set({ mes, anterior, anio, cumples, cumplesDia: hoy, vencer, mesTxt: p.mesTxt, anteriorTxt: p.anteriorTxt, anioTxt: p.anioTxt, actualizado: new Date().toISOString() });
 }
 async function correr() {
     const { _internos } = require("./auto");
@@ -56,4 +77,4 @@ async function correr() {
     for (const k of keys) { try { await una(m, k, p, hoy); } catch (e) { console.warn("constancia", k, e.message); if (e.sinConexion) break; } }
 }
 exports.constanciaTv = onSchedule({ schedule: "every 30 minutes", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 120, memory: "256MiB", retryCount: 0, maxInstances: 1 }, async () => { await correr(); });
-exports._internos = { cumplesDeHoy, periodos, topDe, nombre, finMes, mesAnt };
+exports._internos = { cumplesDeHoy, periodos, topDe, nombre, finMes, mesAnt, vencerDeSucursal };
