@@ -128,6 +128,8 @@
             muroRecords(seg, poner, avanzar, fallo, luego);
         } else if (it.tipo === "cumples") {
             cumplesTv(seg, poner, avanzar, luego);
+        } else if (it.tipo === "vencer") {
+            vencerTv(seg, poner, avanzar, luego);
         } else fallo();
     }
     /* Pantalla del muro de gestión (Resumen, Ventas… o todas girando). Corre adentro de un marco: comparte la sesión del navegador
@@ -204,6 +206,30 @@
             if (t) { poner(cajaRecords(sede, t)); E.reloj = setTimeout(E.items.length === 1 ? function () { mostrar(); } : avanzar, seg * 1000); return; }
             if (E.items.length > 1) { E.reloj = setTimeout(avanzar, 800); return; }
             poner(espera(sede, pais !== "bolivia" ? "Cumpleaños: todavía no disponible en " + (pais === "hybrid" ? "Hybrid" : "Paraguay") : !(E.pantalla && E.pantalla.acceso_sucursal) ? "Elegí el molinete de esta pantalla para ver los cumpleaños" : "Hoy no cumple años nadie en la sucursal. ¡Buen entrenamiento!"));
+            E.reloj = setTimeout(mostrar, 60000);
+        }, function () { E.reloj = setTimeout(E.items.length > 1 ? avanzar : mostrar, 30000); });
+    }
+    /* ---------- Packs por vencer: los que vencen en 7 días en la sucursal de esta pantalla (lista para hablar con la clienta) ---------- */
+    function cajaVencer(sede, filas) {
+        var caja = el("div", "rc-muro"), cab = el("div", "rc-cab"), izq = el("div", "");
+        izq.appendChild(el("small", "", "Calistenia Company")); var h1 = el("h1", "", "Packs "); h1.appendChild(el("span", "", "por vencer")); izq.appendChild(h1);
+        cab.appendChild(izq); cab.appendChild(el("div", "rc-sede", sede)); caja.appendChild(cab);
+        var cu = el("div", "rc-cuerpo"), ul = el("ol", "rc-lista");
+        filas.slice(0, 12).forEach(function (f) {
+            var li = el("li", "");
+            li.appendChild(el("b", "", f.nombre)); li.appendChild(el("span", "", f.paquete + " · " + (f.dias === 0 ? "vence hoy" : f.dias === 1 ? "queda 1 día" : "quedan " + f.dias + " días")));
+            ul.appendChild(li);
+        });
+        cu.appendChild(ul); caja.appendChild(cu);
+        return caja;
+    }
+    function vencerTv(seg, poner, avanzar, luego) {
+        var sede = (E.pantalla && E.pantalla.sucursal) || "Calistenia Company", ini = E.i;
+        leerConstancia().then(function (c) {
+            if (E.i !== ini) return;
+            if (c && c.vencer && c.vencer.length) { poner(cajaVencer(sede, c.vencer)); E.reloj = setTimeout(E.items.length === 1 ? function () { mostrar(); } : avanzar, seg * 1000); return; }
+            if (E.items.length > 1) { E.reloj = setTimeout(avanzar, 800); return; }
+            poner(espera(sede, pais !== "bolivia" ? "Packs por vencer: todavía no disponible en " + (pais === "hybrid" ? "Hybrid" : "Paraguay") : !(E.pantalla && E.pantalla.acceso_sucursal) ? "Elegí el molinete de esta pantalla para ver los packs por vencer" : "Ningún pack vence en los próximos 7 días."));
             E.reloj = setTimeout(mostrar, 60000);
         }, function () { E.reloj = setTimeout(E.items.length > 1 ? avanzar : mostrar, 30000); });
     }
