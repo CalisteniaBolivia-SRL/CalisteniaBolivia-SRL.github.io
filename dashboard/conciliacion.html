@@ -17,7 +17,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=20"></script>
-<script src="conciliacion-logica.js?v=1"></script>
+<script src="conciliacion-logica.js?v=2"></script>
 <script>
 /* Contabilidad, Administración y Dirección (Bolivia o Paraguay). Siempre con el usuario del ERP. */
 (function () {
@@ -39,9 +39,12 @@
   .cc-tablewrap { overflow-x: auto; }
   td.cc-is-bad { color: var(--kt-E5736B); font-weight: 600; } td.cc-is-warn { color: #D9A441; } td.cc-is-ok { color: var(--kt-6FBF95); } td.cc-is-gris { color: var(--kt-8D9299); }
   .cc-agregar { margin-top: 10px; } .cc-agregar summary { cursor: pointer; font-weight: 600; }
-  .cc-agregar input[type=text], #cc-cuentas select { font: inherit; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 8px 10px; }
+  .cc-agregar input[type=text], .cc-agregar input[type=number], #cc-cuentas select { font: inherit; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 8px 10px; }
   #cc-subir input[type=file] { font: inherit; margin: 6px 0 10px; }
   .cc-vista { margin-top: 10px; }
+  .cc-cupos { margin: 10px 0; } .cc-check { display: flex; gap: 8px; align-items: center; margin: 6px 0 10px; }
+  .cc-dia table { min-width: 1600px; } .cc-dia td, .cc-dia th { white-space: nowrap; } .cc-dia td.cc-gris { white-space: normal; min-width: 280px; color: var(--kt-8D9299); }
+  .cc-alertas { margin: 0; padding-left: 18px; } .cc-alertas li { margin: 4px 0; }
   @media (max-width: 900px) { .cc-kpis { grid-template-columns: 1fr 1fr; } }
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
@@ -56,7 +59,7 @@
     <div>
       <span class="op-eyebrow" id="cc-eyebrow">Calistenia Company · Contabilidad</span>
       <h1 class="op-titulo">Conciliación bancaria</h1>
-      <p class="op-muted">Todos los días: subí el extracto del banco de ayer y el sistema lo cruza solo con lo cobrado en caja. Te muestra lo que se cobró y <b>no llegó al banco</b> y lo que llegó al banco <b>sin una venta</b>. Lo que tenga explicación se justifica con una nota.</p>
+      <p class="op-muted">Todos los días: subí el extracto del banco de ayer y el sistema lo cruza solo con lo cobrado en caja. Te muestra lo que se cobró y <b>no llegó al banco</b> y lo que llegó al banco <b>sin una venta</b>. Lo que tenga explicación se justifica con una nota. Las cuentas de <b>Cupos</b> (QR y tarjeta) se concilian día por día: comisión, depósito del día hábil siguiente y efectivo pendiente.</p>
     </div>
   </header>
   <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
@@ -65,6 +68,6 @@
   <section class="op-card"><h2>Subir extracto</h2><div id="cc-subir"></div></section>
   <div id="cc-resultado"></div>
 </main>
-<script src="conciliacion.js?v=2"></script>
+<script src="conciliacion.js?v=3"></script>
 </body>
 </html>

@@ -52,11 +52,13 @@
                 .map(function (c) { return { nombre: (c.banco || "").trim() + " · " + (c.descripcion || "").trim(), tipo: L.tipoDeNombre(c.descripcion) }; });
         }).catch(function () { M.sugeridas = []; });
     }
-    function guardarCuenta(nombre, tipo) {
+    function guardarCuenta(nombre, tipo, extra) {
         nombre = String(nombre || "").trim().slice(0, 80);
         if (!nombre || !L.TIPOS[tipo]) { msg("Poné el nombre de la cuenta y qué cobros entran ahí.", "bad"); return Promise.resolve(); }
+        if (extra && extra.error) { msg(extra.error, "bad"); return Promise.resolve(); }
         var id = slug(nombre.toLowerCase());
-        return col("conc_cuenta").doc(id).set({ nombre: nombre, tipo: tipo, por: quien(), fecha: new Date().toISOString() }).then(function () {
+        var doc = Object.assign({ nombre: nombre, tipo: tipo, por: quien(), fecha: new Date().toISOString() }, tipo === "cupos" && extra ? extra : {});
+        return col("conc_cuenta").doc(id).set(doc).then(function () {
             M.cuenta = id; return cargarCuentas();
         }).then(pintarTodo).catch(function (e) { msg(errTxt(e), "bad"); });
     }
@@ -90,15 +92,55 @@
         var faltan = M.sugeridas.filter(function (s) { return !M.cuentas.some(function (c) { return c.nombre === s.nombre; }); });
         var nom = el("input", { type: "text", placeholder: "Ej.: Banco Ganadero · Transferencias", maxlength: "80" });
         var tipo = el("select", {}, Object.keys(L.TIPOS).map(function (k) { return el("option", { value: k, text: L.TIPOS[k] }); }));
+        var nuevosCupos = camposCupos({});
+        nuevosCupos.caja.hidden = true;
+        tipo.onchange = function () { nuevosCupos.caja.hidden = tipo.value !== "cupos"; };
         var det = el("details", { class: "cc-agregar" }, [
             el("summary", { text: M.cuentas.length ? "Agregar otra cuenta" : "Primero, agregá las cuentas del banco que querés controlar" }),
             faltan.length ? el("p", { class: "op-muted", text: "Cuentas del ERP con movimiento reciente (un toque para agregarla):" }) : null,
             faltan.length ? el("div", { class: "op-acc" }, faltan.map(function (s) { return el("button", { type: "button", class: "op-btn", text: s.nombre + " · " + L.TIPOS[s.tipo], onclick: function () { guardarCuenta(s.nombre, s.tipo); } }); })) : null,
             el("div", { class: "op-acc" }, [el("label", { class: "op-campo" }, ["Nombre", nom]), el("label", { class: "op-campo" }, ["Qué cobros entran", tipo]),
-                el("button", { type: "button", class: "op-btn is-fuerte", text: "Agregar", onclick: function () { guardarCuenta(nom.value, tipo.value); } })])
+                el("button", { type: "button", class: "op-btn is-fuerte", text: "Agregar", onclick: function () { guardarCuenta(nom.value, tipo.value, tipo.value === "cupos" ? nuevosCupos.valores() : null); } })]),
+            nuevosCupos.caja
         ]);
         if (!M.cuentas.length) det.open = true;
+        var actual = M.cuentas.filter(function (c) { return c.id === M.cuenta; })[0];
+        if (actual && actual.tipo === "cupos") {
+            var aj = camposCupos(actual);
+            box.appendChild(el("details", { class: "cc-agregar" }, [el("summary", { text: "Ajustes de Cupos de esta cuenta" }), aj.caja,
+                el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar ajustes", onclick: function () { guardarCuenta(actual.nombre, "cupos", aj.valores()); } })]));
+        }
         box.appendChild(det);
+    }
+    /* Ajustes de una cuenta «Cupos (QR + tarjeta) y efectivo». Las comisiones se escriben en % y se guardan en tanto por uno. */
+    function camposCupos(c) {
+        function pc(v, def) { return String(Math.round((v != null ? v : def) * 100000) / 1000); }
+        var f = {
+            qr: el("input", { type: "number", step: "0.01", min: "0", max: "20", value: pc(c.com_qr, L.CUPOS.qr) }),
+            tar: el("input", { type: "number", step: "0.01", min: "0", max: "20", value: pc(c.com_tarjeta, L.CUPOS.tarjeta) }),
+            tol: el("input", { type: "number", step: PY ? "100" : "0.5", min: "0", value: String(c.tolerancia != null ? c.tolerancia : (PY ? 1000 : L.CUPOS.tolerancia)) }),
+            efd: el("input", { type: "number", step: "1", min: "0", max: "90", value: String(c.efectivo_dias != null ? c.efectivo_dias : L.CUPOS.efectivo_dias) }),
+            pat: el("input", { type: "text", maxlength: "40", value: c.patron || "CUPOS" }),
+            fer: el("input", { type: "text", maxlength: "500", value: c.feriados || "", placeholder: "Ej.: 24/12, 31/12/2026" }),
+            ef: el("input", { type: "checkbox" })
+        };
+        f.ef.checked = c.con_efectivo !== false;
+        f.caja = el("div", { class: "cc-cupos" }, [
+            el("p", { class: "op-muted", text: "Cupos deposita lo cobrado por QR y tarjeta el día hábil siguiente, descontando su comisión. Se saltan sábados, domingos y feriados nacionales; agregá abajo otros días sin depósito." }),
+            el("div", { class: "op-acc" }, [el("label", { class: "op-campo" }, ["Comisión QR (%)", f.qr]), el("label", { class: "op-campo" }, ["Comisión tarjeta (%)", f.tar]),
+                el("label", { class: "op-campo" }, ["Tolerancia por día (" + MON + ")", f.tol]), el("label", { class: "op-campo" }, ["Alertar efectivo sin depositar después de (días)", f.efd])]),
+            el("div", { class: "op-acc" }, [el("label", { class: "op-campo" }, ["Cómo aparece Cupos en el extracto", f.pat]), el("label", { class: "op-campo" }, ["Otros días sin depósito", f.fer])]),
+            el("label", { class: "cc-check" }, [f.ef, " El efectivo de las sucursales también se deposita en esta cuenta"])
+        ]);
+        f.valores = function () {
+            var q = Number(f.qr.value), t = Number(f.tar.value), tol = Number(f.tol.value), d = Number(f.efd.value);
+            if (!(q >= 0 && q <= 20) || !(t >= 0 && t <= 20)) return { error: "Las comisiones van entre 0 y 20 %." };
+            if (!(tol >= 0 && tol <= 100000)) return { error: "La tolerancia tiene que ser 0 o más." };
+            if (!(d >= 0 && d <= 90) || Math.round(d) !== d) return { error: "Los días para alertar el efectivo van de 0 a 90, sin decimales." };
+            return { com_qr: Math.round(q * 1000) / 100000, com_tarjeta: Math.round(t * 1000) / 100000, tolerancia: tol, efectivo_dias: d,
+                patron: f.pat.value.trim().slice(0, 40) || "CUPOS", feriados: f.fer.value.trim().slice(0, 500), con_efectivo: !!f.ef.checked };
+        };
+        return f;
     }
 
     /* ---------- subir extracto ---------- */
@@ -212,6 +254,7 @@
     function conciliar() {
         var cta = M.cuentas.filter(function (c) { return c.id === M.cuenta; })[0], box = $("cc-resultado");
         if (!cta) { box.textContent = ""; return Promise.resolve(); }
+        if (cta.tipo === "cupos") return conciliarCupos(cta);
         var mio = ++turno, h = hoy(), desde = M.desde, hasta = M.hasta, maxD = L.DIAS[cta.tipo] || 2;
         /* el banco se mira desde un día antes hasta los días que puede tardar en llegar lo del último día del período */
         var bHasta = sumar(hasta, maxD) > h ? h : sumar(hasta, maxD);
@@ -286,6 +329,98 @@
         det.appendChild(tabla(["Día venta", "Sucursal", "Monto", "Día banco", "Descripción del banco"], r.pares.map(function (p) { return [corta(p.e.f), p.e.suc, plata(p.e.m), corta(p.b.f), p.b.d]; })
             .concat(r.grupos.map(function (g) { return [corta(g.es[0].f), g.es.length + " juntas", plata(g.total) + (g.comision ? " (−" + plata(g.comision) + ")" : ""), corta(g.b.f), g.b.d]; })), [2]));
         box.appendChild(det);
+    }
+    /* ---------- Cupos (QR + tarjeta) y efectivo: día por día ---------- */
+    var ATRAS = 31;   /* días hacia atrás para encontrar partidas que siguen abiertas (efectivo sin depositar, depósitos de Cupos que no llegaron) */
+    function conciliarCupos(cta) {
+        var box = $("cc-resultado"), mio = ++turno, h = hoy(), desde = M.desde, hasta = M.hasta, vDesde = sumar(desde, -ATRAS);
+        var bHasta = sumar(hasta, 12) > h ? h : sumar(hasta, 12);
+        box.textContent = ""; box.appendChild(el("p", { class: "op-muted", text: "Conciliando " + cta.nombre + "…" }));
+        return Promise.all([ventas(vDesde, hasta), extractos(cta.id, vDesde, bHasta), notas(cta.id)]).then(function (a) {
+            if (mio !== turno) return;
+            var ext = a[1], banco = [];
+            ext.forEach(function (d) { banco = banco.concat(d.movs || []); });
+            var carg = ext.map(function (d) { return d.fecha; }).sort(), primero = carg[0] || "", ultimo = carg[carg.length - 1] || "";
+            /* días del período, y de antes solo desde que hay extractos (para no dar por abierto lo que nunca se pudo cruzar) */
+            var dv = L.diasVenta(a[0]).filter(function (d) { return d.f <= hasta && (d.f >= desde || (primero && d.f >= sumar(primero, -3))); });
+            var anio = Number(h.slice(0, 4)), extra = L.listaFechas(cta.feriados, anio).concat(L.listaFechas(cta.feriados, anio - 1));
+            var r = L.conciliarCupos(dv, banco, { qr: cta.com_qr, tarjeta: cta.com_tarjeta, tolerancia: cta.tolerancia, efectivo_dias: cta.efectivo_dias,
+                pais: PY ? "paraguay" : "bolivia", extra: extra, hoy: h, ultimo: ultimo, patron: cta.patron || "CUPOS", conEfectivo: cta.con_efectivo !== false });
+            pintarCupos(cta, r, { desde: desde, hasta: hasta, ultimo: ultimo, cargados: carg, notas: a[2], hoy: h });
+        }).catch(function (e) {
+            if (mio !== turno) return;
+            box.textContent = "";
+            box.appendChild(el("p", { class: "op-msg is-bad", text: e && e.sinSesion ? "Tu sesión de datos del ERP venció: volvé a ingresar." : "No se pudo conciliar: " + errTxt(e) }));
+        });
+    }
+    var COLOR = { conciliado: "is-ok", diferencia: "is-bad", no_recibido: "is-bad", falta_extracto: "is-warn", pendiente: "is-warn", sin_movimiento: "is-gris" };
+    function cortas(t) { return String(t || "").split(" · ").filter(Boolean).map(corta).join(" · "); }
+    function pintarCupos(cta, r, o) {
+        var box = $("cc-resultado"); box.textContent = "";
+        var dentro = function (f) { return f >= o.desde && f <= o.hasta; }, conEf = cta.con_efectivo !== false;
+        if (!o.cargados.length) { box.appendChild(el("p", { class: "op-msg is-warn", text: "No hay extracto cargado de " + cta.nombre + " para este período. Subilo arriba y se concilia solo." })); return; }
+        if (r.sinMarcaCupos) box.appendChild(el("p", { class: "op-msg is-warn", text: "Ningún ingreso del extracto dice «" + (cta.patron || "CUPOS") + "»: tomé como posibles depósitos de Cupos los ingresos que no son depósitos en efectivo. Si Cupos aparece con otro nombre, cambialo en «Ajustes de Cupos»." }));
+        var D = r.dias.filter(function (d) { return dentro(d.f); });
+        var t = { total: 0, qr: 0, tarjeta: 0, efectivo: 0, comQR: 0, comTarjeta: 0, esperado: 0, recibido: 0, diferencia: 0, efDepositado: 0, efPendiente: 0, noRecibido: 0 };
+        D.forEach(function (d) {
+            Object.keys(t).forEach(function (k) { if (d[k] != null) t[k] = Math.round((t[k] + d[k]) * 100) / 100; });
+        });
+        t.noRecibido = D.reduce(function (s, d) { return s + (d.estado === "no_recibido" || d.estado === "falta_extracto" ? d.esperado : 0); }, 0);
+        var noId = r.noIdentificados.filter(function (b) { return dentro(b.f); }), mNoId = noId.reduce(function (s, b) { return s + (o.notas[b.id] ? 0 : b.sobrante); }, 0);
+        var com = t.comQR + t.comTarjeta, recibido = t.recibido + t.efDepositado, pendiente = t.efPendiente + t.noRecibido;
+        box.appendChild(el("div", { class: "cc-kpis" }, [
+            kpi("Total vendido", plata(t.total), "QR " + plata(t.qr) + " · tarjeta " + plata(t.tarjeta) + " · efectivo " + plata(t.efectivo)),
+            kpi("Comisiones Cupos", plata(com), "QR " + plata(t.comQR) + " · tarjeta " + plata(t.comTarjeta)),
+            kpi("Recibido en el banco", plata(recibido), "Cupos " + plata(t.recibido) + (conEf ? " · efectivo " + plata(t.efDepositado) : "")),
+            kpi("Pendiente", plata(pendiente), (conEf ? "Efectivo " + plata(t.efPendiente) + " · " : "") + "Cupos sin llegar " + plata(t.noRecibido), pendiente > 0 ? "is-warn" : "is-ok"),
+            kpi("No identificados", plata(mNoId), noId.length + " ingresos del banco sin venta", mNoId > 0 ? "is-warn" : "is-ok")
+        ]));
+        var tol = cta.tolerancia != null ? cta.tolerancia : (PY ? 1000 : L.CUPOS.tolerancia);
+        box.appendChild(el("p", { class: "op-muted", text: "Extracto cargado hasta el " + corta(o.ultimo) + ". Depósito esperado de Cupos = QR × " + (1 - (cta.com_qr != null ? cta.com_qr : L.CUPOS.qr)).toFixed(3).replace(".", ",") +
+            " + tarjeta × " + (1 - (cta.com_tarjeta != null ? cta.com_tarjeta : L.CUPOS.tarjeta)).toFixed(3).replace(".", ",") + ", el día hábil siguiente. Tolerancia: ± " + plata(tol) + " por día." +
+            (conEf ? " El efectivo queda pendiente hasta que aparece su depósito y se asigna al día de venta (el que diga la glosa o, si no dice, el más antiguo)." : " El efectivo se deposita en otra cuenta: acá no se controla.") +
+            " Las transferencias y otros medios no pasan por Cupos: se controlan en su propia cuenta." }));
+        if (r.faltaInfo.length) box.appendChild(el("div", { class: "op-msg is-warn" }, [el("b", { text: "Falta información (no se suponen montos): " }), r.faltaInfo.join(" ")]));
+
+        box.appendChild(el("h2", { class: "cc-sec", text: "Día por día" }));
+        var filas = D.slice().reverse().map(function (d) {
+            var n = o.notas["d:" + d.f], est = d.estadoGeneral;
+            return [corta(d.f), plata(d.total), plata(d.qr), plata(d.tarjeta), plata(d.efectivo), plata(d.comQR), plata(d.comTarjeta), plata(d.esperado),
+                d.depositos.length ? plata(d.recibido) : "—", cortas(d.fechaDeposito) || (d.esperado ? "esperado " + corta(d.fechaEsperada) : "—"),
+                { t: d.esperado ? plata(d.diferencia) : "—", c: Math.abs(d.diferencia) > tol ? "is-bad" : "" },
+                conEf ? plata(d.efDepositado) : "—", conEf ? { t: plata(d.efPendiente), c: d.efPendiente > tol ? "is-warn" : "" } : "—",
+                { t: L.ESTADOS[est] || est, c: COLOR[est] || "" },
+                { t: [d.explicacion].concat(n ? ["Nota: " + n.nota + " (" + n.por + ")"] : []).filter(Boolean).join(" "), c: "gris" },
+                est === "conciliado" || est === "sin_movimiento" ? "" : { b: n ? "Cambiar nota" : "Justificar", fn: function () { justificar(cta.id, "d:" + d.f, n && n.nota); } }];
+        });
+        filas.push([{ t: "Total", c: "" }, plata(t.total), plata(t.qr), plata(t.tarjeta), plata(t.efectivo), plata(t.comQR), plata(t.comTarjeta), plata(t.esperado), plata(t.recibido), "",
+            plata(t.diferencia), conEf ? plata(t.efDepositado) : "—", conEf ? plata(t.efPendiente) : "—", "", "", ""]);
+        var tDia = box.appendChild(tabla(["Fecha venta", "Total vendido", "QR", "Tarjeta", "Efectivo", "Comisión QR", "Comisión tarjeta", "Depósito esperado Cupos", "Depósito recibido", "Fecha depósito",
+            "Diferencia", "Efectivo depositado", "Efectivo pendiente", "Estado", "Detalle", ""], filas, [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12]));
+        tDia.classList.add("cc-dia");
+
+        /* alertas: del período y de las partidas viejas que siguen abiertas, salvo las justificadas */
+        var conAlerta = r.dias.filter(function (d) { return d.alertas.length && !o.notas["d:" + d.f] && (dentro(d.f) || r.abiertos.indexOf(d) >= 0); });
+        box.appendChild(el("h2", { class: "cc-sec", text: "Alertas (" + conAlerta.length + ")" }));
+        if (!conAlerta.length) box.appendChild(el("p", { class: "op-muted", text: "Ninguna." }));
+        else box.appendChild(el("ul", { class: "cc-alertas" }, conAlerta.slice().reverse().map(function (d) { return el("li", {}, [el("b", { text: corta(d.f) + ": " }), d.alertas.join(" ")]); })));
+
+        box.appendChild(el("h2", { class: "cc-sec", text: "Partidas que siguen abiertas para la próxima conciliación (" + r.abiertos.length + ")" }));
+        if (!r.abiertos.length) box.appendChild(el("p", { class: "op-muted", text: "Ninguna: todo lo vendido apareció en el banco." }));
+        else box.appendChild(tabla(["Fecha venta", "Qué falta", "Monto", "Hace", "Nota", ""], r.abiertos.slice().reverse().map(function (d) {
+            var n = o.notas["d:" + d.f], que = [], m = 0;
+            if (["diferencia", "no_recibido", "falta_extracto"].indexOf(d.estado) >= 0) { que.push("Cupos: " + L.ESTADOS[d.estado]); m += d.estado === "diferencia" ? Math.abs(d.diferencia) : d.esperado; }
+            if (d.efPendiente > tol) { que.push("Efectivo sin depositar"); m += d.efPendiente; }
+            return [corta(d.f), que.join(" · "), plata(m), L.dias(d.f, o.hoy) + " días", n ? n.nota + " (" + n.por + ")" : "", { b: n ? "Cambiar nota" : "Justificar", fn: function () { justificar(cta.id, "d:" + d.f, n && n.nota); } }];
+        }), [2]));
+
+        box.appendChild(el("h2", { class: "cc-sec", text: "Movimientos del banco NO IDENTIFICADOS (" + noId.length + ")" }));
+        if (!noId.length) box.appendChild(el("p", { class: "op-muted", text: "Nada: cada ingreso del banco corresponde a una venta." }));
+        else box.appendChild(tabla(["Día", "Hora", "Descripción", "Referencia", "Monto", "Sin asignar", "Estado", ""], noId.map(function (b) {
+            var n = o.notas[b.id];
+            return [corta(b.f), b.h || "", b.d, b.r, plata(b.m), plata(b.sobrante), n ? { t: "Justificado: " + n.nota + " (" + n.por + ")", c: "is-ok" } : { t: b.parcial ? "Sobra de un depósito" : "No identificado", c: "is-warn" },
+                { b: n ? "Cambiar nota" : "Justificar", fn: function () { justificar(cta.id, b.id, n && n.nota); } }];
+        }), [4, 5]));
     }
     function kpi(t, v, s, c) { return el("article", { class: "op-card cc-kpi " + (c || "") }, [el("h2", { text: t }), el("p", { class: "cc-v", text: v }), el("p", { class: "op-muted", text: s })]); }
     function tabla(cabs, filas, num) {
