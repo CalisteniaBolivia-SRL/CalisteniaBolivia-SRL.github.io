@@ -591,7 +591,8 @@
             el("div", { class: "pl-promo" }, [el("span", { class: "pl-promo-k", text: promo ? "Promoción propuesta" : "Qué hacer" }), el("span", { text: promo || "Sin promoción: llamar y ayudarlo a volver a entrenar." }),
                 P.prefs.textos[s.id] ? el("span", { class: "co-chip co-ok", text: "editada" }) : null,
                 exclusivo(s) ? el("span", { class: "co-chip co-warn", title: "Solo los clientes de esta lista lo pueden comprar", text: "Paquete exclusivo: " + exclusivo(s).nombre }) : null]),
-            el("button", { type: "button", class: "co-btn pl-editar", text: "Cambiar promoción y mensaje", onclick: function () { P.editando = P.editando === s.id ? null : s.id; pintar(); var f = P.cont.querySelector(".pl-form textarea"); if (f) f.focus(); } })
+            el("button", { type: "button", class: "co-btn pl-editar", text: "Cambiar promoción y mensaje", onclick: function () { P.editando = P.editando === s.id ? null : s.id; pintar(); var f = P.cont.querySelector(".pl-form textarea"); if (f) f.focus(); } }),
+            bloqueArte(s)
         ]);
         if (err) t.appendChild(el("p", { class: "co-msg is-bad", text: err }));
         return t;
@@ -732,24 +733,24 @@
             .concat(eq.otras.length ? [el("optgroup", { label: "Otras sucursales" }, eq.otras.map(function (e) { return el("option", { value: e.key, text: e.nombre, selected: e.key === val }); }))] : []));
         return el("div", { class: "pl-atc-celda" }, [sel, el("span", { class: "co-muted pl-atc-n", text: x.listas[n - 1].length + " clientes" })]);
     }
-    /* Arte gráfico de la lista: lo sube el Jefe de ATC (debajo de la lista) y cada ATC lo baja desde «Mi lista» para el WhatsApp. */
-    function bloqueFotoLista(x, n) {
-        if (!window.ATC_fotos) return el("p", { class: "co-muted", text: "Foto: recargá la página para cargarla." });
-        var f = ATC_fotos.fotoDe(x.sucursal, n);
+    /* Arte gráfico del grupo (su promoción y mensaje): se sube aquí y cada ATC lo baja desde «Mi lista» para el WhatsApp. */
+    function bloqueArte(s) {
+        if (!window.ATC_fotos) return el("p", { class: "co-muted", text: "Arte: recargá la página para cargarlo." });
+        var f = ATC_fotos.fotoGrupo(s.id);
         var inp = el("input", { type: "file", accept: "image/*", style: "display:none", "aria-hidden": "true" });
         var aviso = el("span", { class: "co-muted", text: "" });
-        var btn = el("button", { type: "button", class: "co-btn", text: f ? "Cambiar foto" : "Subir foto", onclick: function () { inp.click(); } });
+        var btn = el("button", { type: "button", class: "co-btn", text: f ? "Cambiar arte" : "Cargar arte / imagen", onclick: function () { inp.click(); } });
         inp.addEventListener("change", function () {
             var a = inp.files && inp.files[0]; if (!a) return;
             btn.disabled = true; aviso.textContent = "Subiendo…";
-            ATC_fotos.subir(x.sucursal, n, a).then(function () { aviso.textContent = "Foto guardada."; })
-                .catch(function (e) { aviso.textContent = ""; alert("No se pudo guardar la foto: " + ((e && e.message) || e)); })
+            ATC_fotos.subirGrupo(s.id, a).then(function () { aviso.textContent = "Arte guardado."; })
+                .catch(function (e) { aviso.textContent = ""; alert("No se pudo guardar el arte: " + ((e && e.message) || e)); })
                 .then(function () { btn.disabled = false; inp.value = ""; });
         });
-        return el("div", { class: "pl-foto-lista" }, [
-            f ? el("img", { src: f, alt: "Foto de la lista " + n + " de " + x.sucursal, style: "max-width:90px;max-height:90px;display:block;margin:4px 0" }) : null,
-            btn, inp, aviso,
-            f ? el("button", { type: "button", class: "co-btn", text: "Quitar foto", onclick: function () { ATC_fotos.quitar(x.sucursal, n).catch(function (e) { alert("No se pudo quitar: " + ((e && e.message) || e)); }); } }) : null
+        return el("div", { class: "pl-foto" }, [
+            el("span", { class: "pl-promo-k", text: "Arte gráfico para enviar con el texto" }),
+            f ? el("img", { src: f, alt: "Arte de " + s.titulo, style: "display:block;max-width:100%;max-height:160px;margin:6px 0;object-fit:contain" }) : null,
+            el("div", {}, [btn, inp, aviso, f ? el("button", { type: "button", class: "co-btn", text: "Quitar arte", onclick: function () { ATC_fotos.quitarGrupo(s.id).catch(function (e) { alert("No se pudo quitar: " + ((e && e.message) || e)); }); } }) : null])
         ]);
     }
     function celdaAvance(x) {
@@ -843,9 +844,7 @@
                         var url = linkWa(c);
                         return el("li", {}, [el("span", { class: "pl-prev-n", text: c.cliente }), el("span", { class: "pl-prev-g", text: SEG[c.seg].n + " · " + c.dato }),
                             url ? el("a", { class: "co-btn co-wa", href: url, target: "_blank", rel: "noopener", text: "WhatsApp" }) : null]);
-                    })), l.length > 60 ? el("p", { class: "co-muted", text: "… y " + (l.length - 60) + " más." }) : null,
-                        /* Arte gráfico de la lista: va debajo de la lista, con el texto que se reenvía por WhatsApp. */
-                        asignar ? bloqueFotoLista(x, n) : null]);
+                    })), l.length > 60 ? el("p", { class: "co-muted", text: "… y " + (l.length - 60) + " más." }) : null]);
                 };
                 tb.appendChild(el("tr", { class: "co-subfila" }, [el("td", { colspan: cols.length }, [el("div", { class: "pl-prev-grid" }, [col(1), col(2)])])]));
             }

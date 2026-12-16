@@ -39,7 +39,17 @@
             r.readAsDataURL(archivo);
         });
     }
+    function claveG(id) { return "G_" + String(id || "").replace(/[^A-Za-z0-9_-]/g, "-"); }
+    function subirClave(k, archivo) {
+        return comprimir(archivo).then(function (d) {
+            var yo = firebase.auth().currentUser ? firebase.auth().currentUser.email : "";
+            return firebase.firestore().collection(COL).doc(k).set({ datos: d, fecha: new Date().toISOString(), por: yo });
+        });
+    }
     window.ATC_fotos = {
+        fotoGrupo: function (id) { return cache[claveG(id)] || null; },
+        subirGrupo: function (id, archivo) { return subirClave(claveG(id), archivo); },
+        quitarGrupo: function (id) { return firebase.firestore().collection(COL).doc(claveG(id)).delete(); },
         iniciar: iniciar,
         fotoDe: function (suc, n) { return cache[clave(suc, n)] || null; },
         subir: function (suc, n, archivo) {

@@ -279,22 +279,21 @@
             incentivo(ctx, per, reportadas, confirmadas.length, confHoy)
         ]));
 
-        /* Foto de la lista (la sube el Jefe de ATC): para adjuntarla al WhatsApp de cada cliente de esa lista. */
+        /* Arte gráfico de cada grupo (lo carga el Jefe de ATC en la promoción): para adjuntarlo al WhatsApp de esos clientes. */
         if (window.ATC_fotos) {
-            var listasFoto = [], vistas = {};
+            var artes = [], vistos = {};
             todos.forEach(function (c) {
-                var k = c.sucursal + "|" + c.lista_n;
-                if (vistas[k]) return; vistas[k] = 1;
-                var f = ATC_fotos.fotoDe(c.sucursal, c.lista_n);
+                var g = c.grupo; if (!g || vistos[g]) return; vistos[g] = 1;
+                var f = ATC_fotos.fotoGrupo(g);
                 if (!f) return;
-                var nombre = "calistenia-" + String(c.sucursal || "").replace(/\s+/g, "-") + "-lista" + (c.lista_n || 1) + ".jpg";
-                listasFoto.push(el("div", { class: "ml-foto-lista" }, [
-                    el("b", { text: "Lista " + (c.lista_n || 1) + " · " + (c.sucursal || "") }),
-                    el("img", { src: f, alt: "Foto de la lista " + (c.lista_n || 1) + " de " + (c.sucursal || ""), style: "display:block;max-width:100%;max-height:260px;margin:6px 0;object-fit:contain" }),
-                    el("a", { class: "ml-btn", href: f, download: nombre, text: "Bajar la foto para adjuntar en el WhatsApp" })
+                var nombre = "calistenia-" + String(c.grupo_titulo || g).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() + ".jpg";
+                artes.push(el("div", { class: "ml-foto-lista" }, [
+                    el("b", { text: "Arte: " + (c.grupo_titulo || g) }),
+                    el("img", { src: f, alt: "Arte de " + (c.grupo_titulo || g), style: "display:block;max-width:100%;max-height:260px;margin:6px 0;object-fit:contain" }),
+                    el("a", { class: "ml-btn", href: f, download: nombre, text: "Bajar el arte para adjuntar en el WhatsApp" })
                 ]));
             });
-            if (listasFoto.length) cont.appendChild(el("div", { class: "ml-nota" }, listasFoto));
+            if (artes.length) cont.appendChild(el("div", { class: "ml-nota" }, artes));
         }
 
         var nota = todos.map(function (c) { return c.nota_jefa; }).filter(Boolean)[0];
