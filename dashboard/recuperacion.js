@@ -264,17 +264,64 @@
                 .then(function (l) { var ult = {}; l.forEach(function (c) { var k = c.key_usuario || c.cliente; if (!ult[k] || c.fecha_fin > ult[k].fecha_fin) ult[k] = c; }); return Object.keys(ult).map(function (k) { return ult[k]; }); });
         }
     };
-    /* Al tildar un grupo cuya fuente todavía no se leyó, se lee en ese momento. */
+    /* Copia guardada en el navegador (IndexedDB): al abrir se muestra al toque y se actualiza sola cada 3 horas
+       o al tocar «Actualizar datos». Así no se vuelve a leer todo el sistema cada vez que se abre la pantalla. */
+    var COPIA_HORAS = 3, BD_NOMBRE = "atc_recuperacion", BD_TIENDA = "datos";
+    function claveCopia(f) { return (window.CM_PAIS || "bolivia") + "|" + f + "|v1"; }
+    function bd() {
+        return new Promise(function (ok, mal) {
+            var r = indexedDB.open(BD_NOMBRE, 1);
+            r.onupgradeneeded = function () { r.result.createObjectStore(BD_TIENDA); };
+            r.onsuccess = function () { ok(r.result); };
+            r.onerror = function () { mal(r.error); };
+        });
+    }
+    function leerCopia(clave) {
+        return bd().then(function (db) { return new Promise(function (ok, mal) {
+            var q = db.transaction(BD_TIENDA).objectStore(BD_TIENDA).get(clave);
+            q.onsuccess = function () { ok(q.result || null); }; q.onerror = function () { mal(q.error); };
+        }); }).catch(function () { return null; });
+    }
+    function guardarCopia(clave, valor) {
+        return bd().then(function (db) { return new Promise(function (ok, mal) {
+            var t = db.transaction(BD_TIENDA, "readwrite"); t.objectStore(BD_TIENDA).put(valor, clave);
+            t.oncomplete = function () { ok(); }; t.onerror = function () { mal(t.error); };
+        }); }).catch(function () {});
+    }
+    function copiaVigente(c, h) { return !!c && c.fecha === h && (Date.now() - c.cuando) < COPIA_HORAS * 3600000; }
+    /* Trae una fuente: si hay copia vigente la usa; si no, muestra la copia vieja (si hay) y la actualiza. */
+    function traerFuente(f, fn, forzar) {
+        var h = P.fecha || hoy();
+        P.copia = P.copia || {};
+        return leerCopia(claveCopia(f)).then(function (c) {
+            if (c && !forzar) {
+                P.datos[f] = c.filas || []; P.copia[f] = c.cuando; P.cargado = true; calcular(); pintar();
+                if (copiaVigente(c, h)) return;
+            }
+            return fn().then(function (l) {
+                P.datos[f] = l; P.copia[f] = Date.now(); P.cargado = true;
+                guardarCopia(claveCopia(f), { filas: l, cuando: Date.now(), fecha: h });
+                calcular(); pintar();
+            });
+        });
+    }
+    function textoCopia() {
+        var v = Object.keys(P.copia || {}).map(function (k) { return P.copia[k]; });
+        if (!v.length) return "";
+        var t = new Date(Math.min.apply(null, v)), hh = pad(t.getHours()) + ":" + pad(t.getMinutes());
+        return "Datos guardados a las " + hh + " · se actualizan solos cada " + COPIA_HORAS + " horas.";
+    }
+    /* Al tildar un grupo cuya fuente todavía no se leyó, se lee en ese momento (o se usa la copia). */
     function cargarFuente(f) {
         if (!FUENTES_EXTRA[f] || (P.leidas && P.leidas[f]) || P.cargando) return;
         P.leidas = P.leidas || {}; P.leidas[f] = true; P.cargando = true; pintar();
-        FUENTES_EXTRA[f](P.fecha || hoy()).then(function (l) { P.datos[f] = l; }, function (e) { P.errores[f] = (e && e.message) || String(e); P.datos[f] = []; })
+        traerFuente(f, function () { return FUENTES_EXTRA[f](P.fecha || hoy()); }, false)
+            .catch(function (e) { P.errores[f] = (e && e.message) || String(e); P.datos[f] = []; })
             .then(function () { P.cargando = false; P.avance = ""; calcular(); pintar(); });
     }
-    function cargar() {
+    function cargar(forzar) {
         if (P.cargando) return;
         P.cargando = true; P.errores = {}; P.fecha = hoy();
-        pintar();
         var h = P.fecha;
         var tareas = [
             ["porVencer", function () { return todas("clientes_por_vencer", { dias: 7 }, "clientes por vencer"); }],
@@ -287,19 +334,19 @@
         Object.keys(FUENTES_EXTRA).forEach(function (f) { if (SEGS.some(function (s) { return s.fuente === f && elegido(s.id); })) tareas.push([f, function () { P.leidas[f] = true; return FUENTES_EXTRA[f](h); }]); });
         var pPaq = llamar("listar_paquetes", {}).then(function (r) {
             P.paquetes = filas(r).filter(function (p) { return p.usa_molinete && Number(p.precio) > 0 && Number(p.dias) > 0 && !/prueba|borrar|no tocar/i.test(p.descripcion || ""); })
-                .map(function (p) { return { key: p.key || p.key_paquete || null, nombre: String(p.descripcion || "").trim(), precio: Number(p.precio), dias: Number(p.dias), caja: p.vendible_en_caja === true, sucursales: (p.sucursales || []).map(function (s) { return String(s).trim(); }) }; })
+                .map(function (p) { return { key: p.key || p.key_paquete || null, nombre: String(p.descripcion || "").trim(), precio: Number(p.precio), dias: Number(p.dias), caja: p.vendible_en_caja === true, sucursales: (p.sucursales || []).map(function (x) { return String(x.nombre || x.descripcion || x.key || "").trim(); }).filter(Boolean) }; })
                 .sort(function (a, b) { return a.precio - b.precio; });
         }).catch(function () { P.paquetes = []; });
-        /* Una fuente a la vez: el servidor responde mejor y el avance se entiende. */
         var cadena = Promise.resolve();
         tareas.forEach(function (t) {
             cadena = cadena.then(function () {
-                return t[1]().then(function (l) { P.datos[t[0]] = l; }).catch(function (e) {
+                return traerFuente(t[0], t[1], !!forzar).catch(function (e) {
                     if (e && e.sinSesion) { var av = document.getElementById("cm-sesion"); if (av) av.hidden = false; }
                     P.errores[t[0]] = (e && e.message) || String(e); P.datos[t[0]] = [];
                 });
             });
         });
+        pintar();
         Promise.all([cadena, pPaq]).then(function () { P.cargando = false; P.cargado = true; P.avance = ""; calcular(); pintar(); });
     }
 
@@ -824,9 +871,10 @@
                 el("li", {}, asignar ? [el("b", { text: "Asigna las 2 listas de cada sucursal" }), " a sus ATC. Ellas las ven en «Mi lista» y tú ves su avance aquí."]
                     : [el("b", { text: "Descarga 2 listas por sucursal" }), " y mándalas a sus 2 ATC."])
             ]),
-            el("button", { type: "button", class: "co-btn", text: P.cargando ? "Actualizando…" : "Actualizar datos", disabled: P.cargando, onclick: cargar })
+            el("button", { type: "button", class: "co-btn", text: P.cargando ? "Actualizando…" : "Actualizar datos", disabled: P.cargando, onclick: function () { cargar(true); } }),
+            el("span", { class: "co-muted", text: textoCopia() })
         ]));
-        if (P.cargando || !P.cargado) { c.appendChild(el("div", { class: "co-card pl-cargando" }, [el("span", { class: "pl-spin", "aria-hidden": "true" }), el("p", { class: "pl-avance", role: "status", text: P.avance || "Cargando…" })])); return; }
+        if (!P.cargado) { c.appendChild(el("div", { class: "co-card pl-cargando" }, [el("span", { class: "pl-spin", "aria-hidden": "true" }), el("p", { class: "pl-avance", role: "status", text: P.avance || "Cargando…" })])); return; }
         var faltan = Object.keys(P.errores);
         if (faltan.length) c.appendChild(el("div", { class: "co-aviso is-warn", role: "status" }, [el("strong", { text: "Algunos datos no se pudieron leer" }), el("p", { text: "Los grupos afectados dicen «no se pudo leer». Prueba «Actualizar datos» en un momento." })]));
         c.appendChild(emergencias());
