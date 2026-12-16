@@ -243,6 +243,9 @@ exports.erpLogin = onRequest({ region: "southamerica-east1", cors: ORIGENES, max
 
 /* Renueva la sesión sin pedir la contraseña: con el token vigente del usuario, vuelve a calcular sus permisos con lo
    último que Dirección eligió para sus roles. El portal la llama cada vez que se abre. */
+/* Extreme Nutrition: cambiar la contraseña de otra persona desde Configuración → Usuarios (xn-clave.js). */
+exports.xnClave = require("./xn-clave").xnClave;
+
 exports.cmRenovar = onRequest({ region: "southamerica-east1", cors: ORIGENES, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" }, async (req, res) => {
     if (req.method !== "POST") return res.status(405).json({ error: "Solo POST." });
     const m = /^Bearer (.+)$/.exec(String(req.headers.authorization || ""));
