@@ -96,7 +96,7 @@
         modal("<h2>Cambiar mi contraseña</h2><p class='xn-nota'>Escribí tu contraseña actual y después la nueva (mínimo 6 caracteres).</p>" +
             "<div class='xn-fila'><label>Contraseña actual<input id='cc-act' type='password' autocomplete='current-password'></label></div>" +
             "<div class='xn-fila'><label>Contraseña nueva<input id='cc-nue' type='password' autocomplete='new-password'></label><label>Repetir la nueva<input id='cc-rep' type='password' autocomplete='new-password'></label></div>" +
-            "<p id='cc-err' class='xn-nota' style='color:#E30613'></p>" +
+            "<p id='cc-err' class='xn-nota' style='color:#F97316'></p>" +
             "<div class='xn-botones'><button type='button' class='xn-btn xn-btn--rojo' id='cc-guardar'>Cambiar</button><button type='button' class='xn-btn' data-cerrar>Cancelar</button></div>");
         $("cc-guardar").onclick = function () {
             var act = $("cc-act").value, nue = $("cc-nue").value, rep = $("cc-rep").value, u = auth.currentUser;
