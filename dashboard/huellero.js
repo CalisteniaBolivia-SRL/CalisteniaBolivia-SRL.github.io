@@ -75,11 +75,21 @@
                 card.appendChild(hu);
             }
             if (lista.length) {
-                var t = el("table", { class: "hu-tabla" }, [el("thead", {}, [el("tr", {}, ["Hora", "Persona", "Estado", "Días"].map(function (x) { return el("th", { text: x }); }))])]);
+                /* Una fila por persona (no una por pasada): última hora, veces de hoy, estado y días. */
+                var por = {};
+                lista.forEach(function (a) {
+                    var k = a.key_usuario || a.nombre || "";
+                    if (!por[k]) por[k] = { nombre: a.nombre, veces: 0, ultima: a };
+                    por[k].veces++;
+                    if (String(a.fecha) > String(por[k].ultima.fecha)) por[k].ultima = a;
+                });
+                var filas = Object.keys(por).map(function (k) { return por[k]; }).sort(function (x, y) { return String(y.ultima.fecha).localeCompare(String(x.ultima.fecha)); });
+                var t = el("table", { class: "hu-tabla" }, [el("thead", {}, [el("tr", {}, ["Última entrada", "Persona", "Veces hoy", "Estado", "Días"].map(function (x) { return el("th", { text: x }); }))])]);
                 var tb = el("tbody");
-                lista.slice(0, 30).forEach(function (a) {
+                filas.slice(0, 60).forEach(function (f) {
+                    var a = f.ultima;
                     tb.appendChild(el("tr", {}, [el("td", { text: String(a.fecha).length > 15 ? new Date(a.fecha).toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit", timeZone: "America/La_Paz" }) : "" }),
-                        el("td", { text: a.nombre || "" }), el("td", { class: "hu-est-" + a.estado, text: ESTADO[a.estado] || a.estado || "" }), el("td", { text: a.dias == null ? "" : String(a.dias) })]));
+                        el("td", { text: a.nombre || "" }), el("td", { text: String(f.veces) }), el("td", { class: "hu-est-" + a.estado, text: ESTADO[a.estado] || a.estado || "" }), el("td", { text: a.dias == null ? "" : String(a.dias) })]));
                 });
                 t.appendChild(tb); card.appendChild(t);
             }
