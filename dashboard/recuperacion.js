@@ -687,15 +687,21 @@
     }
     /* Foto de la lista: la sube el Jefe de ATC y cada ATC la baja desde «Mi lista» para el WhatsApp. */
     function bloqueFotoLista(x, n) {
-        if (!window.ATC_fotos) return null;
-        var f = ATC_fotos.fotoDe(x.sucursal, n), inp = el("input", { type: "file", accept: "image/*", class: "pl-foto-in", "aria-label": "Foto para la lista " + n + " de " + x.sucursal });
+        if (!window.ATC_fotos) return el("p", { class: "co-muted", text: "Foto: recargá la página para cargarla." });
+        var f = ATC_fotos.fotoDe(x.sucursal, n);
+        var inp = el("input", { type: "file", accept: "image/*", style: "display:none", "aria-hidden": "true" });
+        var aviso = el("span", { class: "co-muted", text: "" });
+        var btn = el("button", { type: "button", class: "co-btn", text: f ? "Cambiar foto" : "Subir foto", onclick: function () { inp.click(); } });
         inp.addEventListener("change", function () {
             var a = inp.files && inp.files[0]; if (!a) return;
-            ATC_fotos.subir(x.sucursal, n, a).catch(function (e) { alert("No se pudo guardar la foto: " + ((e && e.message) || e)); });
+            btn.disabled = true; aviso.textContent = "Subiendo…";
+            ATC_fotos.subir(x.sucursal, n, a).then(function () { aviso.textContent = "Foto guardada."; })
+                .catch(function (e) { aviso.textContent = ""; alert("No se pudo guardar la foto: " + ((e && e.message) || e)); })
+                .then(function () { btn.disabled = false; inp.value = ""; });
         });
         return el("div", { class: "pl-foto-lista" }, [
             f ? el("img", { src: f, alt: "Foto de la lista " + n + " de " + x.sucursal, style: "max-width:90px;max-height:90px;display:block;margin:4px 0" }) : null,
-            el("label", { class: "co-btn" }, [f ? "Cambiar foto" : "Subir foto", inp]),
+            btn, inp, aviso,
             f ? el("button", { type: "button", class: "co-btn", text: "Quitar foto", onclick: function () { ATC_fotos.quitar(x.sucursal, n).catch(function (e) { alert("No se pudo quitar: " + ((e && e.message) || e)); }); } }) : null
         ]);
     }
