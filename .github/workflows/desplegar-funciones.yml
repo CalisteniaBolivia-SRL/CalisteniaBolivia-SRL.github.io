@@ -19,7 +19,7 @@ concurrency:
 jobs:
   funciones:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -46,7 +46,27 @@ jobs:
       - name: Publicar
         env:
           ONLY: ${{ steps.prep.outputs.only }}
-        run: npx --yes firebase-tools@16.0.0 deploy --only "$ONLY" --project centro-de-comando-a57cf --non-interactive
+        # De a 6 funciones: todas juntas superan el límite de CPU por región de Google al arrancar las versiones nuevas
+        # («Quota exceeded for total allowable CPU»). Si un lote falla, espera y reintenta (hasta 3 intentos). Mientras
+        # tanto la función sigue atendiendo con su versión anterior.
+        run: |
+          set -uo pipefail
+          npm i -g --no-fund --no-audit firebase-tools@16.0.0 > /dev/null
+          IFS=',' read -ra F <<< "$ONLY"
+          total=${#F[@]}; fallidos=""
+          for ((i = 0; i < total; i += 6)); do
+            lote=$(IFS=,; echo "${F[*]:i:6}")
+            echo "::group::Lote $((i / 6 + 1)): $lote"
+            ok=0
+            for intento in 1 2 3; do
+              if firebase deploy --only "$lote" --project centro-de-comando-a57cf --non-interactive; then ok=1; break; fi
+              [ "$intento" -lt 3 ] && { echo "Falló el intento $intento; se reintenta en 90 segundos."; sleep 90; }
+            done
+            echo "::endgroup::"
+            [ "$ok" = 1 ] || fallidos="$fallidos $lote"
+          done
+          if [ -n "$fallidos" ]; then echo "::error::No se pudieron publicar:$fallidos (siguen con su versión anterior)"; exit 1; fi
+          echo "Publicadas las $total funciones."
       - name: Borrar el archivo de parámetros
         if: always()
         run: rm -f functions/.env.centro-de-comando-a57cf
