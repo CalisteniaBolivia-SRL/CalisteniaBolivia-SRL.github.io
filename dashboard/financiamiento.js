@@ -15,7 +15,7 @@
     }
     function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); }
     /* Moneda para trabajar: USD o moneda local (Bs / Gs). Se recuerda en este navegador. Tipo de cambio de referencia (sin campo para cambiarlo). */
-    var LOC = PY ? "Gs" : "Bs", KEYM = "fi_moneda_v1", moneda = "USD";
+    var LOC = PY ? "Gs" : "Bs", KEYM = "fi_moneda_v1", moneda = "USD", COLM = null;
     try { moneda = localStorage.getItem(KEYM) === "LOCAL" ? "LOCAL" : "USD"; } catch (e) {}
     function esLoc() { return moneda === "LOCAL"; }
     function codMon() { return esLoc() ? LOC : "USD"; }
@@ -138,8 +138,8 @@
         bar.textContent = "";
         var sel = el("select", { "aria-label": "Moneda para trabajar" }, [el("option", { value: "USD", text: "Dólares (USD)" }), el("option", { value: "LOCAL", text: LOC === "Gs" ? "Guaraníes (Gs)" : "Bolivianos (Bs)" })]);
         sel.value = moneda;
-        sel.onchange = function () { moneda = sel.value; try { localStorage.setItem(KEYM, moneda); } catch (e) {} pintar(); };
-        bar.appendChild(el("label", { class: "op-campo" }, ["Trabajar en", sel]));
+        sel.onchange = function () { moneda = sel.value; try { localStorage.setItem(KEYM, moneda); } catch (e) {} if (M.modelo) M.modelo.moneda = moneda; if (COLM) COLM.doc("_modelo").set({ moneda: moneda }, { merge: true }).catch(function () {}); pintar(); };
+        bar.appendChild(el("label", { class: "op-campo" }, ["Moneda para trabajar", sel]));
         var mt = $("fi-moneda-txt"); if (mt) mt.textContent = "Todo en " + (esLoc() ? (LOC === "Gs" ? "guaraníes (Gs)" : "bolivianos (Bs)") : "dólares (USD)") + ".";
         VISTAS.forEach(function (v) { var b = el("button", { type: "button", role: "tab", class: M.vista === v[0] ? "is-on" : "", "aria-selected": M.vista === v[0] ? "true" : "false", text: v[1] }); b.onclick = function () { M.vista = v[0]; pintar(); }; t.appendChild(b); });
         var c = $("fi-vista"); c.textContent = ""; VISTAS.forEach(function (v) { if (v[0] === M.vista) c.appendChild(v[2]()); });
@@ -152,9 +152,9 @@
         if (!CMFB.sesionVigente()) { msg("Entrá con tu usuario del ERP.", "warn"); $("fi-vista").appendChild(el("p", {}, [el("a", { class: "op-btn is-fuerte", href: "./" + (PY ? "?pais=paraguay" : ""), text: "Entrar" })])); return; }
         if (!(CMFB.tieneRolPais("direccion") || CMFB.tieneRolPais("administracion"))) { msg("Este módulo es para Dirección y Administración.", "warn"); return; }
         msg("Cargando…");
-        var col = firebase.firestore().collection((PY ? "py_" : "") + "fr_franquicia");
+        var col = firebase.firestore().collection((PY ? "py_" : "") + "fr_franquicia"); COLM = col;
         col.doc("_modelo").get().then(function (d) {
-            if (d.exists) { var m = F.modelo(d.data()); M.modelo = m; M.sim.entrada = m.cuota; M.sim.ingresos = m.ingresos; M.sim.regalia = m.regalia; M.sim.marketing = m.marketing; M.cmp[0].monto = m.cuota; }
+            if (d.exists) { var m = F.modelo(d.data()); M.modelo = m; moneda = m.moneda === "LOCAL" ? "LOCAL" : "USD"; try { localStorage.setItem(KEYM, moneda); } catch (e) {}; M.sim.entrada = m.cuota; M.sim.ingresos = m.ingresos; M.sim.regalia = m.regalia; M.sim.marketing = m.marketing; M.cmp[0].monto = m.cuota; }
         }, function () {}).then(function () { msg(""); pintar(); });
     });
 })();
