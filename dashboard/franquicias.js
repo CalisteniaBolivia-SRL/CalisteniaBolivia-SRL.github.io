@@ -72,7 +72,7 @@
             var enUSD = pre === "USD";
             var i = el("input", { type: "number", min: "0", step: enUSD && esLoc() ? String(Math.max(1, Math.round(Number(step) * tcv()))) : step, inputmode: "decimal", value: enUSD ? enCampo(m[k]) : String(m[k]), "aria-label": label });
             var ver = enUSD ? el("small", { class: "fr-ver", text: usd(m[k]) }) : null;
-            i.addEventListener("input", function () { if (i.value === "") return; var v = Number(i.value); if (!isFinite(v) || v < 0) return; m[k] = enUSD ? desconv(v) : v; if (ver) ver.textContent = usd(m[k]); calc(); guardarModelo(); });
+            i.addEventListener("input", function () { if (i.value === "") return; var v = Number(String(i.value).replace(",", ".")); if (!isFinite(v) || v < 0) return; m[k] = enUSD ? desconv(v) : v; if (ver) ver.textContent = usd(m[k]); calc(); guardarModelo(); });
             i.addEventListener("blur", function () { if (i.value === "") { i.value = enUSD ? enCampo(m[k]) : String(m[k]); } });
             return el("label", { class: "op-campo fr-campo" }, [el("span", { class: "fr-lbl", text: label }), el("span", { class: "fr-in" }, [pre ? el("span", { text: enUSD ? codMon() : pre }) : null, i, post ? el("span", { text: post }) : null]), ver, ayuda ? el("small", { class: "op-muted", text: ayuda }) : null]);
         }
@@ -98,8 +98,11 @@
                 campo("ingresos", "Ingresos promedio por mes de una sede", "USD", "", "500"),
                 campo("inversion", "Inversión del franquiciado", "USD", "", "1000", "Local, equipamiento, obra y capital de trabajo (además de la cuota de entrada)."),
                 campo("costos", "Costos operativos por mes", "USD", "", "100", "Alquiler, sueldos, servicios, mantenimiento."),
-                campo("admin_propia", "Administración propia por mes", "USD", "", "100", "Solo cuenta si NO toma el paquete administrativo."),
-                campo("software", "Costo de software por mes", "USD", "", "50", "Monto fijo por mes, se suma a sus costos.")
+                /* Administración propia y costo de software, uno al lado del otro. */
+                el("div", { style: "grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px" }, [
+                    campo("admin_propia", "Administración propia por mes", "USD", "", "100", "Solo cuenta si NO toma el paquete administrativo."),
+                    campo("software", "Costo de software por mes", "USD", "", "50", "Monto fijo por mes, se suma a sus costos.")
+                ])
             ])]));
         function calcF() {
             var f = F.franquiciado(m); resF.textContent = "";
