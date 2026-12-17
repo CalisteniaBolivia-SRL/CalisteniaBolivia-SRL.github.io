@@ -9,7 +9,7 @@
     var MODELO = { cuota: 25000, regalia: 10, backoffice: 5.5, backoffice_on: true, marketing: 2, ingresos: 10000, inversion: 60000, costos: 5000, admin_propia: 1000, software: 0,
         /* Inmueble (modelo McDonald's): Calistenia Company compra el local y se lo alquila al franquiciado. */
         inm_precio: 150000, inm_obra: 20000, inm_financiado: 70, inm_tasa: 9, inm_plazo: 15, inm_gastos: 1.5,
-        inm_renta_base: 10, inm_renta_pct: 12, inm_alquiler: 1500, inm_plusvalia: 3, inm_contrato: 20,
+        inm_compra: false, inm_renta_base: 10, inm_renta_pct: 12, inm_alquiler: 1500, inm_plusvalia: 3, inm_contrato: 20,
         /* Proyección a 5 años de la red: aperturas por año, cuántas con local nuestro, crecimiento y nuestro costo por sede. */
         proy_hoy: 0, proy_a1: 1, proy_a2: 2, proy_a3: 3, proy_a4: 4, proy_a5: 5, proy_inm: 50, proy_crec: 5, proy_costo: 500 };
     function r2(n) { return Math.round(n * 100) / 100; }
@@ -17,7 +17,7 @@
     /* Junta lo guardado con los valores por defecto (lo que falte o no sea número, va por defecto). */
     function modelo(m) {
         m = m || {}; var o = {};
-        Object.keys(MODELO).forEach(function (k) { o[k] = k === "backoffice_on" ? (m[k] == null ? MODELO[k] : !!m[k]) : num(m[k], MODELO[k]); });
+        Object.keys(MODELO).forEach(function (k) { o[k] = (k === "backoffice_on" || k === "inm_compra") ? (m[k] == null ? MODELO[k] : !!m[k]) : num(m[k], MODELO[k]); });
         /* Moneda de la regla: "USD" (por defecto) o "LOCAL" (Bs en Bolivia, Gs en Paraguay). Los montos se guardan siempre en USD. */
         o.moneda = m.moneda === "LOCAL" ? "LOCAL" : "USD";
         return o;
@@ -39,14 +39,23 @@
             primerAnio: r2(m.cuota + l.total * 12), cuota: m.cuota, pct: l.pct };
     }
     /* Lo que gana el franquiciado: utilidad, margen, payback, retorno y los años 1 a 5. */
+    /* Renta que nos pagaría el franquiciado si compramos el local (parte 3 del módulo). */
+    function rentaLocal(m) {
+        var inv = r2(m.inm_precio + m.inm_obra), base = r2(inv * m.inm_renta_base / 100 / 12);
+        return renta(m.ingresos, base, m.inm_renta_pct);
+    }
+    /* Si compramos el local (inm_compra), la renta reemplaza el alquiler que paga hoy (dentro de sus costos). */
     function franquiciado(m) {
         m = modelo(m); var c = calcular(m);
-        var adm = m.backoffice_on ? 0 : m.admin_propia, gastos = r2(m.costos + adm + m.software);
+        var adm = m.backoffice_on ? 0 : m.admin_propia;
+        var rl = m.inm_compra ? rentaLocal(m).renta : 0, alq = m.inm_compra ? Math.min(m.inm_alquiler, m.costos) : 0;
+        var gastos = r2(m.costos - alq + rl + adm + m.software);
         var util = r2(m.ingresos - c.totalMes - gastos), inv = r2(m.cuota + m.inversion);
         var queda = 1 - c.pct / 100;
         var anios = [], acum = -inv;
         for (var a = 1; a <= 5; a++) { acum = r2(acum + util * 12); anios.push({ anio: a, utilidad: r2(util * 12), acumulado: acum }); }
         return { ingresos: m.ingresos, pagaCalistenia: c.totalMes, costos: m.costos, adminPropia: adm, gastos: gastos, utilidadMes: util, utilidadAnio: r2(util * 12),
+            conLocal: !!m.inm_compra, alquilerReemplazado: alq, rentaLocal: rl,
             margen: m.ingresos ? r2(util / m.ingresos * 100) : null, inversionTotal: inv,
             paybackMeses: util > 0 ? Math.ceil(inv / util) : null, roiAnual: inv && util > 0 ? r2(util * 12 / inv * 100) : (inv ? r2(util * 12 / inv * 100) : null),
             equilibrio: queda > 0 ? Math.ceil(gastos / queda) : null,
@@ -80,9 +89,10 @@
         var valorFinal = r2(inv * Math.pow(1 + m.inm_plusvalia / 100, m.inm_contrato)), saldo = saldoPrestamo(prestamo, m.inm_tasa, m.inm_plazo, mesesC);
         var rentaTotal = r2(rt.renta * mesesC), pagadoBanco = r2(cuota * mesesP), gastosTotal = r2(gastos * mesesC);
         /* el franquiciado: deja de pagar su alquiler de hoy (va dentro de sus costos) y paga la renta */
-        var adm = m.backoffice_on ? 0 : m.admin_propia, alq = Math.min(m.inm_alquiler, m.costos);
-        var gastosF = r2(m.costos - alq + rt.renta + adm + m.software), util = r2(m.ingresos - c.totalMes - gastosF), invF = r2(m.cuota + m.inversion);
-        var antes = franquiciado(m);
+        /* Esta parte siempre muestra el caso con el local nuestro; «antes» es sin local. */
+        var alq = Math.min(m.inm_alquiler, m.costos);
+        var conLocal = franquiciado(Object.assign({}, m, { inm_compra: true })), util = conLocal.utilidadMes, invF = r2(m.cuota + m.inversion);
+        var antes = franquiciado(Object.assign({}, m, { inm_compra: false }));
         return { inversion: inv, prestamo: prestamo, propio: propio, rentaBase: base, rentaPorcentual: rt.porcentual, renta: rt.renta, aplica: rt.aplica,
             ingresosQuiebre: m.inm_renta_pct > 0 ? r2(base / (m.inm_renta_pct / 100)) : null,
             cuotaBanco: cuota, gastos: gastos, flujoMes: flujo, flujoAnio: r2(flujo * 12),

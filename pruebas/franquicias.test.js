@@ -116,3 +116,12 @@ test("proyección: crecimiento, costo por sede, sedes de hoy y reparto de locale
   assert.equal(q.sedes, 15); assert.equal(q.conLocal, 8); assert.deepEqual(q.anios.map(x => x.compras), [1, 1, 1, 2, 3]);
   assert.equal(Math.round(q.total.ingresos - q.total.banco - q.total.gastos - q.total.costo), Math.round(q.total.resultado));
 });
+
+test("franquiciado: con el local nuestro la renta reemplaza el alquiler que paga hoy; sin local, no cambia", () => {
+  const base = { ingresos: 10000, costos: 5000, inm_alquiler: 800, inm_precio: 100000, inm_obra: 20000, inm_renta_base: 10, inm_renta_pct: 12, backoffice_on: true, software: 0 };
+  const sin = F.franquiciado({ ...base, inm_compra: false });
+  assert.equal(sin.gastos, 5000); assert.equal(sin.conLocal, false); assert.equal(sin.rentaLocal, 0);
+  const con = F.franquiciado({ ...base, inm_compra: true });
+  assert.equal(con.rentaLocal, 1200); assert.equal(con.alquilerReemplazado, 800);
+  assert.equal(con.gastos, 5400); assert.equal(con.utilidadMes, sin.utilidadMes - 400);
+});

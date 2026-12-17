@@ -77,7 +77,7 @@
     }
     function vistaModelo() {
         var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" }), m = M.modelo, resF = el("div"), resC = el("div"), resI = el("div"), resP = el("div");
-        function calc() { calcF(); calcC(); calcI(); calcP(); }
+        function calc() { if (m.inm_compra) alqVal.textContent = usd(F.franquiciado(m).rentaLocal); calcF(); calcC(); calcI(); calcP(); }
         function campo(k, label, pre, post, step, ayuda) {
             /* Los campos en USD se escriben y se muestran en la moneda de la regla; se guardan en USD. */
             var enUSD = pre === "USD";
@@ -103,6 +103,19 @@
 
         /* ===== 1. El negocio del franquiciado: payback y KPI ===== */
         w.appendChild(el("div", { class: "fr-parte" }, [el("span", { text: "1" }), el("div", {}, [el("h2", { text: "El negocio del franquiciado" }), el("p", { class: "op-muted", text: "Lo que le mostramos al que quiere comprar: cuánto pone, cuánto le queda por mes y en cuánto recupera su plata." })])]));
+        /* Local: si lo compramos nosotros, la renta replica la de la parte 3; si no, se escribe a mano el alquiler que paga hoy. */
+        var inmChk = el("input", { type: "checkbox" }); inmChk.checked = !!m.inm_compra;
+        var alqVal = el("b", {}), alqBox = el("div", { class: "fr-campo" });
+        function pintarAlq() {
+            alqBox.textContent = "";
+            if (m.inm_compra) alqBox.appendChild(el("label", { class: "op-campo fr-campo" }, [el("span", { class: "fr-lbl", text: "Renta que le cobramos por el local (viene de la parte 3)" }), alqVal, el("small", { class: "op-muted", text: "Reemplaza el alquiler que paga hoy." })]));
+            else alqBox.appendChild(campo("inm_alquiler", "Alquiler que paga hoy por el local", "USD", "", "100", "Escribilo a mano: ya está dentro de sus costos operativos."));
+        }
+        inmChk.addEventListener("change", function () { m.inm_compra = inmChk.checked; pintarAlq(); calc(); guardarModelo(); });
+        var inmBloque = el("div", { class: "fr-form" }, [
+            el("label", { class: "op-campo fr-campo", style: "grid-column:1/-1;flex-direction:row;align-items:center;gap:8px" }, [inmChk, el("span", { class: "fr-lbl", text: "¿Compramos nosotros el local y se lo alquilamos?" })]),
+            alqBox]);
+        pintarAlq();
         w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Sus números" }),
             el("p", { class: "op-muted", text: "Todo en dólares. Escribí los valores: se guardan solos y todo se recalcula al instante." }),
             el("div", { class: "fr-form" }, [
@@ -114,7 +127,7 @@
                     campo("admin_propia", "Administración propia por mes", "USD", "", "100", "Solo cuenta si NO toma el paquete administrativo."),
                     campo("software", "Costo de software por mes", "USD", "", "50", "Monto fijo por mes, se suma a sus costos.")
                 ])
-            ])]));
+            ]), inmBloque]));
         function calcF() {
             var f = F.franquiciado(m); resF.textContent = "";
             var pb = f.paybackMeses;
@@ -181,7 +194,6 @@
             el("div", { class: "fr-form" }, [
                 campo("inm_renta_base", "Renta base: rendimiento anual exigido", "", "% anual sobre la inversión", "0.5", "Tiene que ser mayor que la tasa del banco."),
                 campo("inm_renta_pct", "Renta porcentual", "", "% de los ingresos brutos", "0.5"),
-                campo("inm_alquiler", "Alquiler que hoy paga el franquiciado", "USD", "", "100", "Ya está dentro de sus costos operativos: se reemplaza por la renta."),
                 campo("inm_plusvalia", "Plusvalía del inmueble", "", "% anual", "0.5"),
                 campo("inm_contrato", "Duración del contrato de franquicia", "", "años", "1")
             ])]));
