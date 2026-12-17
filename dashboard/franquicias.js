@@ -28,6 +28,7 @@
     function codMon() { return esLoc() ? LOC : "USD"; }
     function conv(n) { return esLoc() ? n * tcv() : n; }          /* USD → moneda elegida */
     function desconv(v) { return esLoc() ? v / tcv() : v; }       /* moneda elegida → USD (para guardar) */
+    function r2(n) { return Math.round(n * 100) / 100; }          /* redondeo a centavos (la lógica lo tiene privado) */
     function enCampo(n) { return String(Math.round(conv(n) * 100) / 100); }
     function usd(n) { return n == null || !isFinite(n) ? "—" : F.usd(conv(n)).replace("USD ", codMon() + " "); }
     function plata(n) { return usd(n); }
