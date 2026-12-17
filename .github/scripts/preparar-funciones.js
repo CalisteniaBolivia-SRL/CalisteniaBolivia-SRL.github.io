@@ -40,6 +40,10 @@ const dotenv = (v) => '"' + String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"'
 
 (async () => {
   const publicadas = await listarPublicadas();
+  // firebase-admin 12 no entiende el archivo de credenciales de la identificación sin claves y falla al cargar el código.
+  // Para leer qué funciones exporta no hace falta: se carga sin esa variable (igual que hace firebase-tools al publicar).
+  delete process.env.GOOGLE_APPLICATION_CREDENTIALS;
+  delete process.env.GOOGLE_GHA_CREDS_PATH;
   const enCodigo = Object.entries(require(path.join(DIR, "index.js")))
     .filter(([, v]) => typeof v === "function" || (v && typeof v === "object" && v.__endpoint))
     .map(([k]) => k);
