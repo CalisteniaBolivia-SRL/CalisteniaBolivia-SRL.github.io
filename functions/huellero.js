@@ -41,6 +41,30 @@ async function fichaERP(v, mcp, key, tope) {
     return { nombre: n.nombre, apellido: n.apellido, dias: d.dias, paquete: d.paquete, cargo, foto };
 }
 const FICHAS = () => db().collection("hu_ficha");
+
+/* Registra la entrada como asistencia en el ERP (igual que el molinete): preparar_registro_asistencia + confirmar_operacion.
+   El ERP exige paquete vigente y no repite a la misma persona en la misma hora, así que reintentar no duplica.
+   Es la regla del negocio (pedido de Dirección 16/12/2026): toda huella reconocida en una sucursal sin molinete cuenta como asistencia. */
+async function asistenciaErp(mcp, suc, key) {
+    try {
+        const p = L.leerPreparar(await L.conTope(mcp.llamar("preparar_registro_asistencia", { key_usuario: key, key_sucursal: suc }), 15000, { error: "timeout preparar" }));
+        if (!p.ok) return { erp_estado: L.erpTransitorio(p.motivo) ? "error" : "rechazado", erp_detalle: p.motivo };
+        const c = L.leerConfirmar(await L.conTope(mcp.llamar("confirmar_operacion", { confirmacion: p.confirmacion }), 15000, { error: "timeout confirmar" }));
+        if (!c.ok) return { erp_estado: L.erpTransitorio(c.motivo) ? "error" : "rechazado", erp_detalle: c.motivo };
+        return { erp_estado: "ok", erp_detalle: c.detalle };
+    } catch (e) {
+        return { erp_estado: L.erpTransitorio(e.message) ? "error" : "rechazado", erp_detalle: L.limpiarTexto(String(e.message), 200) };
+    }
+}
+/* Intenta y deja el resultado en hu_asistencia/<id> (erp_estado, erp_detalle, erp_intentos). */
+async function intentarErp(mcp, suc, key, id) {
+    const ref = db().collection("hu_asistencia").doc(id);
+    await ref.update({ erp_estado: "pendiente", erp_t: Date.now(), erp_intentos: admin.firestore.FieldValue.increment(1) });
+    const r = await asistenciaErp(mcp, suc, key);
+    await ref.update(Object.assign(r, { erp_t: Date.now() }));
+    if (r.erp_estado !== "ok") console.warn("huellero erp:", suc, r.erp_estado, r.erp_detalle);
+    return r.erp_estado;
+}
 const paraTv = (f) => ({ nombre: f.nombre || "", apellido: f.apellido || "", dias: f.dias == null ? null : f.dias, paquete: f.paquete || "", personal: !!f.personal, cargo: f.cargo || "", foto: f.foto || "" });
 
 exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances: 3, timeoutSeconds: 60, memory: "256MiB", cors: ORIGENES }, async (req, res) => {
@@ -69,7 +93,17 @@ exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances
             /* Órdenes pendientes para esta computadora (p. ej. quitar una huella). La computadora avisa cuando las hizo. */
             const pend = await db().collection("hu_comando").where("key_sucursal", "==", suc).where("estado", "==", "pendiente").limit(10).get();
             const comandos = pend.docs.map((d) => ({ id: d.id, accion: d.data().accion, key_usuario: d.data().key_usuario }));
-            res.json({ ok: true, refrescadas, comandos }); return;
+            /* Asistencias que no llegaron al ERP por un error de red: se reintentan (pocas, recientes y en la misma hora). */
+            let erpReintentos = 0;
+            if (s.data().asistencia_erp !== false) {
+                const fallidas = await db().collection("hu_asistencia").where("key_sucursal", "==", suc).where("erp_estado", "in", ["error", "pendiente"]).limit(10).get();
+                const listas = fallidas.docs.filter((d) => L.puedeReintentar(d.data(), d.id, Date.now())).slice(0, 2);
+                if (listas.length) {
+                    const { mcp } = internos();
+                    for (const d of listas) { await intentarErp(mcp, suc, d.data().key_usuario, d.id).catch(() => null); erpReintentos++; }
+                }
+            }
+            res.json({ ok: true, refrescadas, comandos, erpReintentos }); return;
         }
         if (c.accion === "comando_hecho") {
             const id = String(c.id || "");
@@ -112,11 +146,22 @@ exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances
                Si lo mostrado al instante difiere de lo que dice el ERP ahora (ej.: renovó hace un rato), se vuelve a mostrar corregido. */
             if (enVivo && !mostrado) await tv.set(Object.assign({}, base, paraTv(datos), { pendiente: false, recibido }));
             else if (enVivo && fr && L.cambioVisible(mostrado, datos)) await tv.set(Object.assign({}, base, paraTv(datos), { marca: marca + "|erp", pendiente: false, recibido }));
-            if (!ya.exists) await db().collection("hu_asistencia").doc(id).set({
-                key_sucursal: suc, key_usuario: o.key_usuario, nombre: (datos.nombre + " " + datos.apellido).trim(), dia: L.diaLocal(o.t), fecha: new Date(o.t).toISOString(),
-                dias: datos.dias, paquete: datos.paquete, personal: datos.personal, estado: datos.personal ? "personal" : L.estado(datos.dias), creado: admin.firestore.FieldValue.serverTimestamp()
-            });
-            res.json({ ok: true, estado: datos.personal ? "personal" : L.estado(datos.dias), dias: datos.dias, nombre: datos.nombre, repetida: ya.exists, alInstante: !!mostrado }); return;
+            /* Asistencia: una por persona, sucursal y hora. create() falla si otra pasada la creó recién: así solo una va al ERP. */
+            let nueva = false, erp = null;
+            const decision = L.decisionErp(datos.dias, s.data().asistencia_erp === false, !fr && !previo);
+            if (!ya.exists) {
+                try {
+                    await db().collection("hu_asistencia").doc(id).create({
+                        key_sucursal: suc, key_usuario: o.key_usuario, nombre: (datos.nombre + " " + datos.apellido).trim(), dia: L.diaLocal(o.t), fecha: new Date(o.t).toISOString(),
+                        dias: datos.dias, paquete: datos.paquete, personal: datos.personal, estado: datos.personal ? "personal" : L.estado(datos.dias), creado: admin.firestore.FieldValue.serverTimestamp(),
+                        erp_estado: decision === "si" ? "pendiente" : decision, erp_intentos: 0, erp_t: Date.now()
+                    });
+                    nueva = true;
+                } catch (e) { if (e.code !== 6) throw e; }   // 6 = ALREADY_EXISTS
+            }
+            /* 3) Se registra en el ERP (después de la tele: la tele no espera esto). */
+            if (nueva && decision === "si") erp = await intentarErp(mcp, suc, o.key_usuario, id).catch(() => "error");
+            res.json({ ok: true, estado: datos.personal ? "personal" : L.estado(datos.dias), dias: datos.dias, nombre: datos.nombre, repetida: !nueva, alInstante: !!mostrado, erp: erp || (nueva ? decision : null) }); return;
         }
         res.status(400).json({ ok: false, error: "Acción desconocida." });
     } catch (e) {

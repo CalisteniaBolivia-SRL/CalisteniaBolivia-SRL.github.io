@@ -86,3 +86,49 @@ test("orden para la computadora: solo «borrar», con sucursal y persona válida
     assert.deepStrictEqual(L.validarComando({ key_sucursal: "../x", accion: "borrar", key_usuario: "u1" }).errores, ["key_sucursal"]);
     assert.deepStrictEqual(L.validarComando({ key_sucursal: "equipetrol", accion: "borrar" }).errores, ["key_usuario"]);
 });
+
+/* ---------- Asistencia en el ERP ---------- */
+test("ERP: solo se manda con paquete vigente y con el interruptor encendido", () => {
+    assert.strictEqual(L.decisionErp(5, false), "si");
+    assert.strictEqual(L.decisionErp(0, false), "si");            // vence hoy: todavía vigente
+    assert.strictEqual(L.decisionErp(-1, false), "no_aplica");    // vencido
+    assert.strictEqual(L.decisionErp(null, false), "no_aplica");  // sin paquete (o personal sin paquete)
+    assert.strictEqual(L.decisionErp(5, true), "apagado");
+    assert.strictEqual(L.decisionErp(null, false, true), "si");   // el ERP no respondió: decide el ERP
+    assert.strictEqual(L.decisionErp(null, true, true), "apagado");
+});
+test("ERP: errores de red se reintentan, reglas del ERP no", () => {
+    assert.ok(L.erpTransitorio("Calistenia respondió 502 en confirmar_operacion."));
+    assert.ok(L.erpTransitorio("Respuesta vacía de preparar_registro_asistencia."));
+    assert.ok(L.erpTransitorio("fetch failed"));
+    assert.ok(L.erpTransitorio("timeout preparar"));
+    assert.ok(!L.erpTransitorio("El cliente no tiene un paquete vigente."));
+    assert.ok(!L.erpTransitorio("Ya tiene asistencia registrada en esta hora."));
+});
+test("ERP: lee la respuesta de preparar", () => {
+    assert.deepStrictEqual(L.leerPreparar({ resumen: {}, confirmacion: "CIBHT3Tk0XXlptKJLWobLghePAIJscoN", vence_en_segundos: 300 }), { ok: true, confirmacion: "CIBHT3Tk0XXlptKJLWobLghePAIJscoN" });
+    assert.strictEqual(L.leerPreparar({ error: "Sin paquete vigente" }).ok, false);
+    assert.strictEqual(L.leerPreparar({ error: "Sin paquete vigente" }).motivo, "Sin paquete vigente");
+    assert.strictEqual(L.leerPreparar(null).ok, false);
+    assert.strictEqual(L.leerPreparar({ confirmacion: "corto" }).ok, false);
+});
+test("ERP: lee la respuesta de confirmar", () => {
+    assert.strictEqual(L.leerConfirmar({ estado: "exito" }).ok, true);
+    assert.strictEqual(L.leerConfirmar("Asistencia registrada").ok, true);
+    assert.strictEqual(L.leerConfirmar({ error: "El código venció" }).ok, false);
+    assert.strictEqual(L.leerConfirmar({ estado: "error" }).ok, false);
+    assert.strictEqual(L.leerConfirmar({ ok: false }).ok, false);
+});
+test("ERP: reintento solo de errores recientes, en la misma hora y con pocos intentos", () => {
+    const t = Date.parse("2026-12-16T14:10:00Z"), suc = "equipetrol", u = "u1", id = L.idAsistencia(suc, u, t);
+    const a = { key_sucursal: suc, key_usuario: u, fecha: new Date(t).toISOString(), erp_estado: "error", erp_intentos: 1 };
+    assert.ok(L.puedeReintentar(a, id, t + 5 * 60000));
+    assert.ok(!L.puedeReintentar(a, id, t + 25 * 60000));                                   // pasaron más de 20 min
+    assert.ok(!L.puedeReintentar(a, id, Date.parse("2026-12-16T15:01:00Z")));                // ya es otra hora: contaría dos veces
+    assert.ok(!L.puedeReintentar(Object.assign({}, a, { erp_intentos: 3 }), id, t + 60000)); // tope de intentos
+    assert.ok(!L.puedeReintentar(Object.assign({}, a, { erp_estado: "rechazado" }), id, t + 60000));
+    assert.ok(!L.puedeReintentar(Object.assign({}, a, { erp_estado: "ok" }), id, t + 60000));
+    const p = Object.assign({}, a, { erp_estado: "pendiente", erp_t: t });
+    assert.ok(!L.puedeReintentar(p, id, t + 30000));   // recién se está mandando
+    assert.ok(L.puedeReintentar(p, id, t + 120000));   // quedó trabado
+});

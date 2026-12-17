@@ -89,4 +89,44 @@ function validarComando(b) {
     return { errores: e, key_sucursal: String(c.key_sucursal || ""), accion: String(c.accion || ""), key_usuario: String(c.key_usuario || "") };
 }
 
-module.exports = { KEY, sha, iguales, claveNueva, validarEntrada, enVivo, conTope, idAsistencia, diaLocal, estado, REFRESCO_MS, keysValidas, fichaVigente, aRefrescar, combinar, cambioVisible, personasValidas, validarComando, ACCIONES_COMANDO, limpiarTexto };
+/* ---------- Asistencia en el ERP (hu_asistencia.erp_estado) ----------
+   La entrada por huellero se registra también en el ERP, como la del molinete, con preparar_registro_asistencia + confirmar_operacion (MCP).
+   El ERP exige paquete vigente y no repite a la misma persona en la misma hora; marca la hora «ahora» (la de la confirmación).
+   Estados: ok · rechazado (regla del ERP: sin paquete, ya registrada…) · error (red o ERP caído: se reintenta) · no_aplica · apagado · pendiente. */
+const ERP_REINTENTO_MS = 20 * 60000, ERP_MAX_INTENTOS = 3;
+/* ¿Se manda al ERP? apagado = interruptor de la sucursal (hu_equipo.asistencia_erp === false). Sin paquete o vencido: el ERP lo rechazaría.
+   sinDatos = el ERP no respondió y no había ficha guardada: se manda igual y decide el ERP con su propia regla. */
+function decisionErp(dias, apagado, sinDatos) {
+    if (apagado) return "apagado";
+    if (sinDatos) return "si";
+    if (dias == null || !(Number(dias) >= 0)) return "no_aplica";
+    return "si";
+}
+/* Errores de red o del ERP caído (vale la pena reintentar). Lo demás es una regla del ERP: no se reintenta. Mensajes de auto.js clienteMcp. */
+const erpTransitorio = (msg) => /respondi[oó] \d{3}|respuesta vac[ií]a|reintentar|fetch failed|timeout|tiempo|ECONN|ETIMEDOUT|EAI_AGAIN|socket|network|abort/i.test(String(msg || ""));
+/* Respuesta de preparar_registro_asistencia: { confirmacion } si se puede; si no, el motivo. */
+function leerPreparar(p) {
+    const cod = p && typeof p === "object" && typeof p.confirmacion === "string" ? p.confirmacion : "";
+    if (cod.length >= 10) return { ok: true, confirmacion: cod };
+    const motivo = p && typeof p === "object" ? (p.error || p.mensaje || p.motivo || JSON.stringify(p)) : String(p || "sin respuesta");
+    return { ok: false, motivo: limpiarTexto(String(motivo), 200) };
+}
+/* Respuesta de confirmar_operacion: error si lo dice explícitamente; si no, se toma como hecha. */
+function leerConfirmar(r) {
+    const o = r && typeof r === "object" ? r : null;
+    if (o && (o.error || o.ok === false || o.estado === "error")) return { ok: false, motivo: limpiarTexto(String(o.error || o.mensaje || "El ERP no confirmó."), 200) };
+    return { ok: true, detalle: limpiarTexto(typeof r === "string" ? r : JSON.stringify(r || {}), 200) };
+}
+/* Reintento desde el latido: solo «error» (o «pendiente» trabado más de 90 s), menos de 3 intentos, dentro de los 20 minutos
+   y en la misma hora de la entrada (el ERP evita duplicados por hora: en otra hora contaría dos veces). docId = id de hu_asistencia. */
+function puedeReintentar(a, docId, ahora) {
+    if (!a || typeof a !== "object") return false;
+    const t = Date.parse(String(a.fecha || "")), intentos = Number(a.erp_intentos) || 0;
+    if (!(t > 0) || ahora - t > ERP_REINTENTO_MS || intentos >= ERP_MAX_INTENTOS) return false;
+    if (idAsistencia(String(a.key_sucursal || ""), String(a.key_usuario || ""), ahora) !== docId) return false;
+    if (a.erp_estado === "error") return true;
+    return a.erp_estado === "pendiente" && ahora - (Number(a.erp_t) || 0) > 90000;
+}
+
+module.exports = { KEY, sha, iguales, claveNueva, validarEntrada, enVivo, conTope, idAsistencia, diaLocal, estado, REFRESCO_MS, keysValidas, fichaVigente, aRefrescar, combinar, cambioVisible, personasValidas, validarComando, ACCIONES_COMANDO, limpiarTexto,
+    ERP_REINTENTO_MS, ERP_MAX_INTENTOS, decisionErp, erpTransitorio, leerPreparar, leerConfirmar, puedeReintentar };
