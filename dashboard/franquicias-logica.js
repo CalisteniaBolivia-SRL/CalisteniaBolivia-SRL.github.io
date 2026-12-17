@@ -77,14 +77,14 @@
         var base = r2(inv * m.inm_renta_base / 100 / 12), rt = renta(m.ingresos, base, m.inm_renta_pct);
         var cuota = cuotaPrestamo(prestamo, m.inm_tasa, m.inm_plazo), gastos = r2(inv * m.inm_gastos / 100 / 12), flujo = r2(rt.renta - cuota - gastos);
         var mesesC = Math.round(m.inm_contrato * 12), mesesP = Math.min(Math.round(m.inm_plazo * 12), mesesC);
-        var valorFinal = r2(m.inm_precio * Math.pow(1 + m.inm_plusvalia / 100, m.inm_contrato)), saldo = saldoPrestamo(prestamo, m.inm_tasa, m.inm_plazo, mesesC);
+        var valorFinal = r2(inv * Math.pow(1 + m.inm_plusvalia / 100, m.inm_contrato)), saldo = saldoPrestamo(prestamo, m.inm_tasa, m.inm_plazo, mesesC);
         var rentaTotal = r2(rt.renta * mesesC), pagadoBanco = r2(cuota * mesesP), gastosTotal = r2(gastos * mesesC);
         /* el franquiciado: deja de pagar su alquiler de hoy (va dentro de sus costos) y paga la renta */
         var adm = m.backoffice_on ? 0 : m.admin_propia, alq = Math.min(m.inm_alquiler, m.costos);
         var gastosF = r2(m.costos - alq + rt.renta + adm + m.software), util = r2(m.ingresos - c.totalMes - gastosF), invF = r2(m.cuota + m.inversion);
         var antes = franquiciado(m);
         return { inversion: inv, prestamo: prestamo, propio: propio, rentaBase: base, rentaPorcentual: rt.porcentual, renta: rt.renta, aplica: rt.aplica,
-            ingresosQuiebre: m.inm_renta_pct > 0 ? Math.ceil(base / (m.inm_renta_pct / 100)) : null,
+            ingresosQuiebre: m.inm_renta_pct > 0 ? r2(base / (m.inm_renta_pct / 100)) : null,
             cuotaBanco: cuota, gastos: gastos, flujoMes: flujo, flujoAnio: r2(flujo * 12),
             cobertura: cuota > 0 ? r2(rt.renta / cuota) : null,
             rendimiento: inv > 0 ? r2((rt.renta - gastos) * 12 / inv * 100) : null,

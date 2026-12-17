@@ -50,10 +50,21 @@
         var l = M.admin ? col("fr_liquidacion").get() : col("fr_liquidacion").where("uids", "array-contains", M.yo).get();
         /* La regla (incluida la moneda) la lee todo el mundo; si las reglas de Firestore no dejan leerla, queda el valor por defecto. */
         var c = col("fr_franquicia").doc("_modelo").get().then(function (d) { var dd = d.exists ? d.data() : {}; M.modelo = F.modelo(dd); }, function () {});
-        return Promise.all([f, l, c]).then(function (a) {
+        return Promise.all([f, l, c, leerTC()]).then(function (a) {
             M.franq = a[0].docs.filter(function (d) { return d.id.charAt(0) !== "_"; }).map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (x, y) { return String(x.nombre).localeCompare(String(y.nombre)); });
             M.liq = a[1].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (x, y) { return String(y.mes).localeCompare(String(x.mes)); });
         });
+    }
+    /* Tipo de cambio de la planilla de préstamos: se lee al entrar, así todas las pestañas usan el mismo. */
+    function leerTC() {
+        var P = window.PUNTOS;
+        return col("pe_config").doc("archivos").get().then(function (d) {
+            var l = P ? P.enlaces((d.exists && d.data().crowdfunding) || "") : [];
+            if (!l.length) return;
+            return Promise.all(l.map(function (u) { return fetch(P.urlCsv(u) + "&_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) { return /^\s*<(!doctype|html)/i.test(t) ? { tc: null } : F.prestamos(P.csv(t)); }, function () { return { tc: null }; }); })).then(function (rs) {
+                rs.forEach(function (r) { if (r.tc && !E.tcPlanilla) E.tcPlanilla = r.tc; });
+            });
+        }, function () {});
     }
     /* ---------- modelo: campos editables (se guardan) y el resultado al instante ---------- */
     var guardarT = null;
@@ -145,7 +156,7 @@
                 tarjeta("Total que paga el franquiciado por mes", usd(c.totalMes), usd(c.totalAnio) + " por año (12 meses)", "Regalías + fee de marketing" + (m.backoffice_on ? " + paquete administrativo" : "") + " · " + pct(c.pct) + " de los ingresos", "fuerte"),
                 tarjeta("Regalías · " + pct(m.regalia), usd(c.regalia), "por mes · " + usd(c.regaliaAnio) + " por año"),
                 tarjeta("Fee de marketing · " + pct(m.marketing), usd(c.marketing), "por mes · " + usd(c.marketingAnio) + " por año"),
-                tarjeta("Paquete administrativo · " + (m.backoffice_on ? pct(m.backoffice) : "no activado"), m.backoffice_on ? usd(c.backoffice) : "USD 0", m.backoffice_on ? "por mes · " + usd(c.backofficeAnio) + " por año" : "Activalo arriba si el franquiciado lo toma"),
+                tarjeta("Paquete administrativo · " + (m.backoffice_on ? pct(m.backoffice) : "no activado"), m.backoffice_on ? usd(c.backoffice) : usd(0), m.backoffice_on ? "por mes · " + usd(c.backofficeAnio) + " por año" : "Activalo arriba si el franquiciado lo toma"),
                 tarjeta("Primer año", usd(c.primerAnio), "Cuota de entrada " + usd(c.cuota) + " + 12 meses de " + usd(c.totalMes))
             ]));
             resC.appendChild(el("p", { class: "op-muted", text: "Calculado sobre ingresos de " + usd(c.ingresos) + " por mes de una sede." }));
