@@ -14,7 +14,15 @@
         return e;
     }
     function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); }
-    function usd(n) { return n == null ? "—" : "USD " + Number(n).toLocaleString("es-BO", { maximumFractionDigits: 0 }); }
+    /* Moneda para trabajar: USD o moneda local (Bs / Gs). Se recuerda en este navegador. Tipo de cambio de referencia (sin campo para cambiarlo). */
+    var LOC = PY ? "Gs" : "Bs", KEYM = "fi_moneda_v1", moneda = "USD";
+    try { moneda = localStorage.getItem(KEYM) === "LOCAL" ? "LOCAL" : "USD"; } catch (e) {}
+    function esLoc() { return moneda === "LOCAL"; }
+    function codMon() { return esLoc() ? LOC : "USD"; }
+    function tcv() { return PY ? 7500 : 6.96; }
+    function conv(n) { return esLoc() ? n * tcv() : n; }          /* USD → moneda elegida */
+    function desconv(v) { return esLoc() ? v / tcv() : v; }       /* moneda elegida → USD */
+    function usd(n) { return n == null ? "—" : codMon() + " " + Number(conv(n)).toLocaleString("es-BO", { maximumFractionDigits: 0 }); }
     function x(n) { return n == null ? "—" : String(n).replace(".", ",") + " veces"; }
     function meses(n) { return n == null ? "no se recupera" : (Math.round(n * 10) / 10 + "").replace(".", ",") + " meses"; }
     function kpi(t, v, s, tono) { return el("div", { class: "op-kpi" + (tono ? " is-" + tono : "") }, [el("span", { text: t }), el("b", { text: v }), s ? el("small", { text: s }) : null]); }
@@ -51,9 +59,11 @@
 
     /* ---------- campos ---------- */
     function campo(o, clave, etiqueta, ayuda, vuelve) {
-        var i = el("input", { type: "text", inputmode: "decimal", value: String(o[clave]) });
-        i.oninput = function () { o[clave] = L.num(i.value, 0); vuelve(); };
-        return el("label", {}, [el("span", { text: etiqueta }), i, ayuda ? el("small", { text: ayuda }) : null]);
+        /* Los campos en (USD) se muestran y se escriben en la moneda elegida; se guardan en USD. */
+        var dinero = etiqueta.indexOf("(USD)") >= 0;
+        var i = el("input", { type: "text", inputmode: "decimal", value: String(dinero ? Math.round(conv(o[clave]) * 100) / 100 : o[clave]) });
+        i.oninput = function () { var v = L.num(i.value, 0); o[clave] = dinero ? desconv(v) : v; vuelve(); };
+        return el("label", {}, [el("span", { text: dinero ? etiqueta.replace("(USD)", "(" + codMon() + ")") : etiqueta }), i, ayuda ? el("small", { text: ayuda }) : null]);
     }
     function vistaOpciones() {
         var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
@@ -122,6 +132,15 @@
     var VISTAS = [["opciones", "Las seis salidas", vistaOpciones], ["sim", "Simulador", vistaSim], ["cmp", "Comparar caminos", vistaComparar], ["carpeta", "Carpeta para el banco", vistaCarpeta]];
     function pintar() {
         var t = $("fi-tabs"); t.textContent = "";
+        /* Barra de moneda: arriba de las pestañas. */
+        var bar = $("fi-moneda-bar");
+        if (!bar) { bar = el("div", { id: "fi-moneda-bar", style: "margin:0 0 8px" }); t.parentNode.insertBefore(bar, t); }
+        bar.textContent = "";
+        var sel = el("select", { "aria-label": "Moneda para trabajar" }, [el("option", { value: "USD", text: "Dólares (USD)" }), el("option", { value: "LOCAL", text: LOC === "Gs" ? "Guaraníes (Gs)" : "Bolivianos (Bs)" })]);
+        sel.value = moneda;
+        sel.onchange = function () { moneda = sel.value; try { localStorage.setItem(KEYM, moneda); } catch (e) {} pintar(); };
+        bar.appendChild(el("label", { class: "op-campo" }, ["Trabajar en", sel]));
+        var mt = $("fi-moneda-txt"); if (mt) mt.textContent = "Todo en " + (esLoc() ? (LOC === "Gs" ? "guaraníes (Gs)" : "bolivianos (Bs)") : "dólares (USD)") + ".";
         VISTAS.forEach(function (v) { var b = el("button", { type: "button", role: "tab", class: M.vista === v[0] ? "is-on" : "", "aria-selected": M.vista === v[0] ? "true" : "false", text: v[1] }); b.onclick = function () { M.vista = v[0]; pintar(); }; t.appendChild(b); });
         var c = $("fi-vista"); c.textContent = ""; VISTAS.forEach(function (v) { if (v[0] === M.vista) c.appendChild(v[2]()); });
     }
