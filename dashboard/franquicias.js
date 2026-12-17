@@ -30,7 +30,6 @@
     function desconv(v) { return esLoc() ? v / tcv() : v; }       /* moneda elegida → USD (para guardar) */
     function enCampo(n) { return String(Math.round(conv(n) * 100) / 100); }
     function usd(n) { return n == null || !isFinite(n) ? "—" : F.usd(conv(n)).replace("USD ", codMon() + " "); }
-    function usdFijo(n) { return F.usd(n); }                      /* siempre en USD (Vender una sede, embajadores) */
     function plata(n) { return usd(n); }
     function pct(n) { return String(n).replace(".", ",") + " %"; }
     function db() { return firebase.firestore(); }
@@ -93,13 +92,6 @@
         var bo = el("input", { type: "checkbox" }); bo.checked = !!m.backoffice_on;
         bo.addEventListener("change", function () { m.backoffice_on = bo.checked; calc(); guardarModelo(); });
 
-        /* ===== 0. Moneda de la regla (Dirección elige en qué moneda se ve y se escribe todo el módulo) ===== */
-        var mon = el("select", { "aria-label": "Moneda de la regla" }, [el("option", { value: "USD", text: "Dólares (USD)" }), el("option", { value: "LOCAL", text: LOC === "Gs" ? "Guaraníes (Gs)" : "Bolivianos (Bs)" })]);
-        mon.value = esLoc() ? "LOCAL" : "USD";
-        mon.addEventListener("change", function () { m.moneda = mon.value; guardarModelo(); pintar(); });
-        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "¿En qué moneda hacemos los cálculos?" }),
-            el("p", { class: "op-muted", text: "Elegí si todo el módulo (el franquiciado, las liquidaciones y el tablero) se calcula y se muestra en dólares o en " + (LOC === "Gs" ? "guaraníes" : "bolivianos") + ". Los montos se guardan siempre en dólares." }),
-            el("div", { class: "op-grid" }, [el("label", { class: "op-campo" }, ["Moneda", mon])])]));
 
         /* ===== 1. El negocio del franquiciado: payback y KPI ===== */
         w.appendChild(el("div", { class: "fr-parte" }, [el("span", { text: "1" }), el("div", {}, [el("h2", { text: "El negocio del franquiciado" }), el("p", { class: "op-muted", text: "Lo que le mostramos al que quiere comprar: cuánto pone, cuánto le queda por mes y en cuánto recupera su plata." })])]));
@@ -117,7 +109,7 @@
             alqBox]);
         pintarAlq();
         w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Sus números" }),
-            el("p", { class: "op-muted", text: "Todo en dólares. Escribí los valores: se guardan solos y todo se recalcula al instante." }),
+            el("p", { class: "op-muted", text: "Escribí los valores en la moneda de arriba: se guardan solos y todo se recalcula al instante." }),
             el("div", { class: "fr-form" }, [
                 campo("ingresos", "Ingresos promedio por mes de una sede", "USD", "", "500"),
                 campo("inversion", "Inversión del franquiciado", "USD", "", "1000", "Local, equipamiento, obra y capital de trabajo (además de la cuota de entrada)."),
@@ -253,7 +245,7 @@
             var sinTotal = { sedes: 1, conLocal: 1, ingresosSede: 1, acumulado: 1, valor: 1, deuda: 1, patrimonio: 1 };
             function celda(k, tipo, o) { var v = o[k]; if (tipo === 0) return el("td", { text: String(v) }); var n = tipo === -1 ? -v : v; return el("td", { class: n < 0 ? "fr-mal" : "", text: u0(n) }); }
             resP.appendChild(el("div", { style: "overflow-x:auto;margin-top:14px" }, [el("table", { class: "fr-tabla fr-esc" }, [
-                el("thead", {}, [el("tr", {}, [el("th", { text: "En USD" })].concat(p.anios.map(function (x) { return el("th", { text: String(a0 + x.anio) }); })).concat([el("th", { text: "5 años" })]))]),
+                el("thead", {}, [el("tr", {}, [el("th", { text: "En " + codMon() })].concat(p.anios.map(function (x) { return el("th", { text: String(a0 + x.anio) }); })).concat([el("th", { text: "5 años" })]))]),
                 el("tbody", {}, filas.map(function (r) {
                     var tot = r[1] === "aperturas" ? el("td", { text: String(p.anios.reduce(function (s, x) { return s + x.aperturas; }, 0)) }) : sinTotal[r[1]] ? el("td", { text: "" }) : celda(r[1], r[2], p.total);
                     return el("tr", { class: r[2] === 2 ? "fr-tot" : "" }, [el("td", { text: r[0] })].concat(p.anios.map(function (x) { return celda(r[1], r[2], x); })).concat([tot]));
@@ -362,7 +354,18 @@
        «Crowdfunding» de Puntos de equilibrio: se marca cuáles se pagan con la venta y el proyectado cambia solo.
        Lo que se elige queda guardado en (py_)fr_franquicia/_escenario. Montos en la moneda del país. */
     var MON = PY ? "Gs" : "Bs", E = { estado: "", sedes: [], pl: null, prest: [], tcPlanilla: null, avisos: [], cfg: {} }, escT = null;
-    function local(n) { if (n == null || !isFinite(n)) return "—"; var v = Math.round(n); return (v < 0 ? "−" : "") + MON + " " + String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+    function local(n) { return usd(n); }
+    /* Todo el escenario se calcula en USD (lo que guardamos); acá se muestra en la moneda elegida. */
+    function aUSD(l, v) { return l.moneda === "USD" ? v : v / tcv(); }
+    function prestUSD() { return E.prest.map(function (l) { var f = function (v) { return aUSD(l, v); }, cu = {}; Object.keys(l.cuotas || {}).forEach(function (k) { cu[k] = f(l.cuotas[k]); }); return Object.assign({}, l, { moneda: "USD", saldo: f(l.saldo), atrasos: f(l.atrasos), cuotas: cu }); }); }
+    /* Datos guardados antes (en moneda local): se pasan a USD una sola vez. */
+    function migrarEscenario() {
+        if (E.cfg.v === 2) return;
+        var t = tcv(), K = ["ingSede", "cosSede", "otrosSede", "ingFranq", "cosFranq", "ingEmp", "cosEmp"];
+        K.forEach(function (k) { if (E.cfg[k] != null && E.cfg[k] !== "" && isFinite(Number(E.cfg[k]))) E.cfg[k] = Number(E.cfg[k]) / t; });
+        if (E.cfg.porSede) Object.keys(E.cfg.porSede).forEach(function (sd) { var o = E.cfg.porSede[sd] || {}; K.forEach(function (k) { if (o[k] != null && isFinite(Number(o[k]))) o[k] = Number(o[k]) / t; }); });
+        E.cfg.v = 2; guardarEscenario();
+    }
     function resp(r) { if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } } r = r || {}; return r.result && !r.filas ? r.result : r; }
     function cargarEscenario() {
         E.estado = "cargando"; E.avisos = [];
@@ -382,7 +385,7 @@
             });
         }, function () { E.avisos.push("No se pudo leer el enlace de la planilla «Crowdfunding»."); });
         var cfg = col("fr_franquicia").doc("_escenario").get().then(function (d) { E.cfg = d.exists ? d.data() : {}; }, function () { E.cfg = {}; });
-        return Promise.all([ventas, costos, prest, cfg]).then(function () { E.estado = "listo"; });
+        return Promise.all([ventas, costos, prest, cfg]).then(function () { migrarEscenario(); E.estado = "listo"; });
     }
     function guardarEscenario() {
         clearTimeout(escT);
@@ -399,26 +402,27 @@
         if (!c.sede || !E.sedes.some(function (x) { return x.clave === c.sede; })) c.sede = E.sedes.length ? E.sedes[0].clave : (c.sede || "");
         var sd = E.sedes.filter(function (x) { return x.clave === c.sede; })[0] || { clave: c.sede, nombre: "la sede", ingresos: 0 };
         /* lo automático (ERP y planilla) y lo que Dirección escribió encima */
-        var auto = { ingSede: sd.ingresos, cosSede: (plS[sd.clave] && plS[sd.clave].directo) || 0, otrosSede: 0, ingEmp: E.sedes.reduce(function (a, x) { return a + x.ingresos; }, 0), cosEmp: (E.pl && E.pl.total) || 0,
-            precio: 0, cuota: m.cuota, regalia: m.regalia, fee: m.backoffice, tc: E.tcPlanilla || (PY ? 7500 : 6.96) };
+        var TCs = tcv(), auto = { ingSede: sd.ingresos / TCs, cosSede: ((plS[sd.clave] && plS[sd.clave].directo) || 0) / TCs, otrosSede: 0, ingEmp: E.sedes.reduce(function (a, x) { return a + x.ingresos; }, 0) / TCs, cosEmp: ((E.pl && E.pl.total) || 0) / TCs,
+            precio: 0, cuota: m.cuota, regalia: m.regalia, fee: m.backoffice };
         auto.ingFranq = null; auto.cosFranq = null; auto.descuento = 12; auto.anios = 5;
         var porSede = (c.porSede && c.porSede[sd.clave]) || {};
         var deriv = function (k) { return k === "ingFranq" ? val("ingSede") : k === "cosFranq" ? val("cosSede") + val("otrosSede") : auto[k]; };
         var val = function (k) { var o = k === "ingSede" || k === "cosSede" || k === "otrosSede" || k === "ingFranq" || k === "cosFranq" ? porSede[k] : c[k]; return o != null && o !== "" && isFinite(Number(o)) ? Number(o) : deriv(k); };
-        var conFee = c.conFee == null ? !!m.backoffice_on : !!c.conFee, tc = val("tc"), pagar = c.pagar || {};
+        var conFee = c.conFee == null ? !!m.backoffice_on : !!c.conFee, tc = 1, pagar = c.pagar || {};
         var R = F.escenario({ inicio: (function () { var h = hoy().slice(0, 7), y = +h.slice(0, 4), mm = +h.slice(5, 7) + 1; if (mm > 12) { mm = 1; y++; } return y + "-" + String(mm).padStart(2, "0"); })(), n: 12, tc: tc,
             empresa: { ingresos: val("ingEmp"), costos: val("cosEmp") }, sede: { ingresos: val("ingSede"), costos: val("cosSede") + val("otrosSede") },
-            franquicia: { ingresos: val("ingFranq"), regalia: val("regalia"), fee: val("fee"), conFee: conFee }, entra: (val("precio") + val("cuota")) * tc, prestamos: E.prest, pagar: pagar });
+            franquicia: { ingresos: val("ingFranq"), regalia: val("regalia"), fee: val("fee"), conFee: conFee }, entra: (val("precio") + val("cuota")) * tc, prestamos: prestUSD(), pagar: pagar });
         var cambiar = function () { guardarEscenario(); pintar(); };
         var campo = function (k, rotulo, unidad, ayuda, deSede) {
-            var guardado = deSede ? porSede[k] : c[k], a = deriv(k);
-            var i = el("input", { type: "number", min: "0", step: "any", inputmode: "decimal", value: guardado != null && guardado !== "" ? String(guardado) : "", placeholder: a ? String(a) : "0", "aria-label": rotulo });
+            var dinero = unidad === MON || unidad === "USD", guardado = deSede ? porSede[k] : c[k], a = deriv(k);
+            var vis = function (x) { return dinero && x != null && x !== "" && isFinite(Number(x)) ? String(Math.round(conv(Number(x)) * 100) / 100) : (x == null ? "" : String(x)); };
+            var i = el("input", { type: "number", min: "0", step: "any", inputmode: "decimal", value: vis(guardado), placeholder: a ? vis(a) : "0", "aria-label": rotulo });
             i.onchange = function () {
-                var v = i.value.trim() === "" ? null : Math.max(0, Number(i.value) || 0);
+                var v = i.value.trim() === "" ? null : Math.max(0, Number(i.value) || 0); if (v != null && dinero) v = desconv(v);
                 if (deSede) { c.porSede = c.porSede || {}; c.porSede[sd.clave] = c.porSede[sd.clave] || {}; if (v == null) delete c.porSede[sd.clave][k]; else c.porSede[sd.clave][k] = v; } else if (v == null) delete c[k]; else c[k] = v;
                 cambiar();
             };
-            return el("label", { class: "op-campo fr-campo" }, [el("span", { class: "fr-lbl", text: rotulo }), el("div", { class: "fr-in" }, [i, el("span", { text: unidad })]), el("small", { class: "op-muted", text: ayuda + (guardado != null && guardado !== "" ? " Escrito a mano; borralo para volver al automático." : "") })]);
+            return el("label", { class: "op-campo fr-campo" }, [el("span", { class: "fr-lbl", text: rotulo }), el("div", { class: "fr-in" }, [i, el("span", { text: dinero ? codMon() : unidad })]), el("small", { class: "op-muted", text: ayuda + (guardado != null && guardado !== "" ? " Escrito a mano; borralo para volver al automático." : "") })]);
         };
         /* 1. qué se vende y en qué condiciones */
         var sel = el("select", { "aria-label": "Sede que se vende" }, E.sedes.map(function (x) { return el("option", { value: x.clave, text: x.nombre, selected: x.clave === c.sede }); }));
@@ -437,7 +441,6 @@
             campo("fee", "Fee de administración", "% de los ingresos", "Se cobra solo si la franquicia lo toma (casilla de abajo). Por defecto, el del modelo: " + pct(m.backoffice) + "."),
             campo("precio", "Precio de venta de la sede", "USD", "Lo que paga el comprador por la sede armada."),
             campo("cuota", "Cuota de entrada de la franquicia", "USD", "Se suma al precio. Por defecto, la del modelo."),
-            campo("tc", "Tipo de cambio", MON + " por USD", E.tcPlanilla ? "El que usa la planilla de préstamos: " + String(E.tcPlanilla).replace(".", ",") + "." : "Para pasar los dólares a " + MON + "."),
             campo("ingEmp", "Ingresos de toda la empresa por mes", MON, "Suma de todas las sedes."),
             campo("cosEmp", "Costos de toda la empresa por mes", MON, "Total de la planilla de punto de equilibrio, sin préstamos."),
             el("label", { class: "fr-sw is-todo" }, [chk, " La franquicia toma el fee de administración (la administramos nosotros)"])]));
@@ -448,7 +451,7 @@
             el("div", { class: "fr-tar is-fuerte is-" + (tono(R.diferencia12) || "warn") }, [el("span", { text: "Diferencia en 12 meses por vender " + sd.nombre }), el("b", { text: local(R.diferencia12) }), el("p", { text: "Resultado hoy: " + local(R.total.hoy.resultado) + " · Con la venta: " + local(R.total.venta.resultado) + ". No incluye lo que entra por la venta." })]),
             el("div", { class: "fr-tar" }, [el("span", { text: "La sede dejaba por mes" }), el("b", { text: local(R.sedeDejaba) }), el("small", { text: "Ingresos menos sus costos" })]),
             el("div", { class: "fr-tar" }, [el("span", { text: "Como franquicia deja por mes" }), el("b", { text: local(R.franquiciaDeja) }), el("small", { text: "Regalía " + pct(val("regalia")) + ": " + local(R.regaliaMes) + (conFee ? " + fee " + pct(val("fee")) + ": " + local(R.feeMes) : " · sin fee de administración") })]),
-            el("div", { class: "fr-tar" }, [el("span", { text: "Entra por la venta" }), el("b", { text: local(R.entra) }), el("small", { text: usdFijo(val("precio") + val("cuota")) + " al cambio de " + String(tc).replace(".", ",") })]),
+            el("div", { class: "fr-tar" }, [el("span", { text: "Entra por la venta" }), el("b", { text: local(R.entra) }), el("small", { text: "Precio de la sede más cuota de entrada" })]),
             el("div", { class: "fr-tar is-" + tono(R.sobra) }, [el("span", { text: R.sobra < 0 ? "Falta para pagar lo marcado" : "Sobra después de pagar préstamos" }), el("b", { text: local(Math.abs(R.sobra)) }), el("small", { text: "Préstamos marcados: " + local(R.pagoPrestamos) })]),
             el("div", { class: "fr-tar" }, [el("span", { text: "Deuda hoy" }), el("b", { text: local(R.deudaAntes) }), el("small", { text: "Capital más atrasos" })]),
             el("div", { class: "fr-tar is-ok" }, [el("span", { text: "Deuda después" }), el("b", { text: local(R.deudaDespues) }), el("small", { text: "Cuotas que dejan de salir en 12 meses: " + local(R.cuotasQueSeVan) })]),
@@ -457,9 +460,9 @@
         w.appendChild(s2);
         /* 3. consolidado mes a mes */
         var MC = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"], cabM = R.meses.map(function (x) { return MC[+x.slice(5) - 1] + " " + x.slice(2, 4); });
-        var fila = function (rot, f, tot, cls) { return el("tr", { class: cls || "" }, [el("td", { text: rot })].concat(R.filas.map(function (x) { var v = f(x); return el("td", { class: cls && v < 0 ? "fr-mal" : "", text: local(v).replace(MON + " ", "") }); })).concat([el("td", { text: tot == null ? "" : local(tot).replace(MON + " ", "") })])); };
+        var fila = function (rot, f, tot, cls) { return el("tr", { class: cls || "" }, [el("td", { text: rot })].concat(R.filas.map(function (x) { var v = f(x); return el("td", { class: cls && v < 0 ? "fr-mal" : "", text: local(v).replace(codMon() + " ", "") }); })).concat([el("td", { text: tot == null ? "" : local(tot).replace(codMon() + " ", "") })])); };
         var sep = function (t) { return el("tr", {}, [el("th", { colspan: String(R.meses.length + 2), style: "text-align:left;color:var(--kt-FFFFFF);padding-top:14px", text: t })]); };
-        var s3 = el("section", { class: "op-card" }, [el("h2", { text: "3. Consolidado mes a mes (" + MON + ")" }), el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla fr-esc" }, [
+        var s3 = el("section", { class: "op-card" }, [el("h2", { text: "3. Consolidado mes a mes (" + codMon() + ")" }), el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla fr-esc" }, [
             el("thead", {}, [el("tr", {}, [el("th", { text: "" })].concat(cabM.map(function (t) { return el("th", { text: t }); })).concat([el("th", { text: "12 meses" })]))]),
             el("tbody", {}, [sep("Hoy, sin vender"),
                 fila("Ingresos", function (x) { return x.hoy.ingresos; }, R.total.hoy.ingresos), fila("Costos", function (x) { return -x.hoy.costos; }, -R.total.hoy.costos), fila("Préstamos (cuotas)", function (x) { return -x.hoy.prestamos; }, -R.total.hoy.prestamos),
@@ -486,14 +489,14 @@
                 G.l.forEach(function (l) {
                     var ck = el("input", { type: "checkbox", checked: l.paga, "aria-label": "Pagar " + l.acreedor });
                     ck.onchange = function () { c.pagar = c.pagar || {}; if (ck.checked) c.pagar[l.id] = true; else delete c.pagar[l.id]; cambiar(); };
-                    var mo = l.moneda === "USD" ? "USD" : MON, f = function (v) { return v ? mo + " " + String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ".") : "—"; };
+                    var f = function (v) { return v ? usd(v) : "—"; };
                     cuerpo.push(el("tr", { class: l.paga ? "fr-pagado" : "" }, [el("td", {}, [el("label", { class: "fr-sw" }, [ck, " " + l.acreedor])]), el("td", { text: f(l.saldo) }), el("td", { class: l.atrasos ? "fr-mal" : "", text: f(l.atrasos) }), el("td", { text: l.tasa != null ? pct(l.tasa) : "—" }), el("td", { text: l.frecuencia || "—" }), el("td", { text: f(l.cuotas12) }), el("td", { text: local(l.deuda) }), el("td", { text: l.paga ? "Se paga" : "Queda" })]));
                 });
             });
             cuerpo.push(el("tr", { class: "fr-tot" }, [el("td", { text: "Deuda hoy" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: local(R.deudaAntes) }), el("td", { text: "" })]));
             cuerpo.push(el("tr", { class: "fr-tot" }, [el("td", { text: "Se paga con la venta" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: local(R.pagoPrestamos) }), el("td", { text: "" })]));
             cuerpo.push(el("tr", { class: "fr-tot" }, [el("td", { text: "Deuda después" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: "" }), el("td", { text: local(R.deudaDespues) }), el("td", { text: "" })]));
-            s4.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla fr-esc" }, [el("thead", {}, [el("tr", {}, ["Acreedor", "Saldo capital", "Atrasos", "Tasa anual", "Paga", "Cuotas en 12 meses", "Deuda en " + MON, ""].map(function (t) { return el("th", { text: t }); }))]), el("tbody", {}, cuerpo)])]));
+            s4.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla fr-esc" }, [el("thead", {}, [el("tr", {}, ["Acreedor", "Saldo capital", "Atrasos", "Tasa anual", "Paga", "Cuotas en 12 meses", "Deuda en " + codMon(), ""].map(function (t) { return el("th", { text: t }); }))]), el("tbody", {}, cuerpo)])]));
         } else s4.appendChild(el("p", { class: "op-muted", text: "No hay préstamos leídos todavía." }));
         s4.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Volver a leer ventas, costos y préstamos", onclick: function () { E.estado = ""; pintar(); } })]));
         w.appendChild(s4);
@@ -510,7 +513,7 @@
                 campo("anios", "Años que se miran", "años", "Plazo para calcular la TIR y el VAN. Por defecto 5.")]),
             el("div", { class: "fr-tars", style: "margin-top:12px" }, [
                 el("div", { class: "fr-tar is-fuerte is-" + (Q.inversion > 0 ? (dentro ? "ok" : "bad") : "warn") }, [el("span", { text: "Recupera lo que puso en (payback)" }), el("b", { text: Q.inversion > 0 ? tiempo(Q.paybackMeses) : "Falta el precio de venta" }),
-                    el("p", { text: Q.inversion > 0 ? "Pone " + local(Q.inversion) + " (" + usdFijo(val("precio") + val("cuota")) + ") y le quedan " + local(Q.utilidadMes) + " por mes." + (Q.paybackMeses != null && !dentro ? " No llega a recuperar en los " + Q.anios + " años que se miran." : "") : "Escribí arriba el precio de venta de la sede para ver los indicadores." })]),
+                    el("p", { text: Q.inversion > 0 ? "Pone " + local(Q.inversion) + " y le quedan " + local(Q.utilidadMes) + " por mes." + (Q.paybackMeses != null && !dentro ? " No llega a recuperar en los " + Q.anios + " años que se miran." : "") : "Escribí arriba el precio de venta de la sede para ver los indicadores." })]),
                 el("div", { class: "fr-tar" }, [el("span", { text: "Inversión" }), el("b", { text: local(Q.inversion) }), el("small", { text: "Precio de la sede más cuota de entrada" })]),
                 el("div", { class: "fr-tar is-" + tono(Q.utilidadMes) }, [el("span", { text: "Le queda por mes" }), el("b", { text: local(Q.utilidadMes) }), el("small", { text: local(Q.utilidadAnio) + " por año" })]),
                 el("div", { class: "fr-tar is-" + tono(Q.margen) }, [el("span", { text: "Margen" }), el("b", { text: pc(Q.margen) }), el("small", { text: "De cada 100 que vende, lo que le queda" })]),
@@ -519,8 +522,8 @@
                 el("div", { class: "fr-tar is-" + tono(Q.tir) }, [el("span", { text: "TIR a " + Q.anios + " años" }), el("b", { text: Q.tir == null ? "—" : pc(Q.tir) }), el("small", { text: Q.tir == null ? "No hay ganancia para calcularla" : "Rendimiento anual de la plata puesta" })]),
                 el("div", { class: "fr-tar is-" + tono(Q.van) }, [el("span", { text: "VAN a " + Q.anios + " años" }), el("b", { text: local(Q.van) }), el("small", { text: "Con descuento del " + pct(Q.descuento) + " por año. " + (Q.van > 0 ? "Positivo: le conviene." : "Negativo: no le conviene a esa tasa.") })]),
                 el("div", { class: "fr-tar is-" + tono(Q.porAnio[Q.porAnio.length - 1].acumulado) }, [el("span", { text: "Ganancia neta a " + Q.anios + " años" }), el("b", { text: local(Q.porAnio[Q.porAnio.length - 1].acumulado) }), el("small", { text: "Lo que juntó menos lo que puso" })])])]);
-        var filaQ = function (rot, f, tot, cls) { return el("tr", { class: cls || "" }, [el("td", { text: rot })].concat(Q.meses.map(function (x) { var v = f(x); return el("td", { class: cls && v < 0 ? "fr-mal" : "", text: local(v).replace(MON + " ", "") }); })).concat([el("td", { text: tot == null ? "" : local(tot).replace(MON + " ", "") })])); };
-        s5.appendChild(el("h3", { style: "margin:16px 0 6px", text: "Estado proyectado, primeros 12 meses (" + MON + ")" }));
+        var filaQ = function (rot, f, tot, cls) { return el("tr", { class: cls || "" }, [el("td", { text: rot })].concat(Q.meses.map(function (x) { var v = f(x); return el("td", { class: cls && v < 0 ? "fr-mal" : "", text: local(v).replace(codMon() + " ", "") }); })).concat([el("td", { text: tot == null ? "" : local(tot).replace(codMon() + " ", "") })])); };
+        s5.appendChild(el("h3", { style: "margin:16px 0 6px", text: "Estado proyectado, primeros 12 meses (" + codMon() + ")" }));
         s5.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla fr-esc" }, [
             el("thead", {}, [el("tr", {}, [el("th", { text: "" })].concat(cabM.map(function (t) { return el("th", { text: t }); })).concat([el("th", { text: "12 meses" })]))]),
             el("tbody", {}, [filaQ("Ingresos", function (x) { return x.ingresos; }, Q.ingresos * 12), filaQ("Regalía " + pct(val("regalia")), function (x) { return -x.regalia; }, -Q.regalia * 12),
@@ -548,16 +551,16 @@
         Promise.all([col("emb_config").doc("programa").get().then(function (d) { return d.exists ? d.data() : null; }), col("emb_prospecto").get().then(function (s) { return s.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }); })]).then(function (a) {
             var c = E.config(a[0], PY ? "paraguay" : "bolivia"), kit = el("textarea", { rows: "10", maxlength: "6000", style: "width:100%;background:var(--kb-0B0C0D);color:var(--kt-FFFFFF);border:1px solid var(--kl-3A3E44);padding:10px;font:inherit;font-size:14px" }); kit.value = c.kit;
             var link = el("input", { type: "url", maxlength: "300", placeholder: "https://…" }); link.value = c.kit_link;
-            var cuota = el("input", { type: "number", min: "0", step: "500" }); cuota.value = c.cuota_franquicia;
+            var cuota = el("input", { type: "number", min: "0", step: "500" }); cuota.value = String(Math.round(conv(Number(c.cuota_franquicia) || 0) * 100) / 100);
             var pc = el("input", { type: "number", min: "0", max: "100", step: "0.5" }); pc.value = c.pct_franquicia;
-            var res = el("p", { class: "op-muted" }), calc = function () { res.textContent = "Comisión del embajador por cada franquicia firmada y pagada: " + usdFijo((Number(cuota.value) || 0) * (Number(pc.value) || 0) / 100) + "."; };
+            var res = el("p", { class: "op-muted" }), calc = function () { res.textContent = "Comisión del embajador por cada franquicia firmada y pagada: " + usd(desconv(Number(cuota.value) || 0) * (Number(pc.value) || 0) / 100) + "."; };
             cuota.oninput = pc.oninput = calc; calc();
-            caja.appendChild(el("div", { class: "op-grid" }, [el("label", { class: "op-campo" }, ["Cuota de entrada (USD)", cuota]), el("label", { class: "op-campo" }, ["Comisión del embajador (% de la cuota)", pc]), el("label", { class: "op-campo is-ancho" }, ["Link al material de venta (presentación, números)", link])]));
+            caja.appendChild(el("div", { class: "op-grid" }, [el("label", { class: "op-campo" }, ["Cuota de entrada (" + codMon() + ")", cuota]), el("label", { class: "op-campo" }, ["Comisión del embajador (% de la cuota)", pc]), el("label", { class: "op-campo is-ancho" }, ["Link al material de venta (presentación, números)", link])]));
             caja.appendChild(res);
             caja.appendChild(el("label", { class: "op-campo" }, ["Cómo se vende (guion y pasos para el embajador)", kit]));
             caja.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar", onclick: function () {
                 msg("Guardando…");
-                col("emb_config").doc("programa").set({ kit: kit.value.trim(), kit_link: link.value.trim(), cuota_franquicia: Number(cuota.value) || 0, pct_franquicia: Number(pc.value) || 0, fecha_mod: new Date().toISOString(), por: M.nombre }, { merge: true })
+                col("emb_config").doc("programa").set({ kit: kit.value.trim(), kit_link: link.value.trim(), cuota_franquicia: Math.round(desconv(Number(cuota.value) || 0) * 100) / 100, pct_franquicia: Number(pc.value) || 0, fecha_mod: new Date().toISOString(), por: M.nombre }, { merge: true })
                     .then(function () { msg("Guardado. Los embajadores ya lo ven.", "ok"); }, function (e) { msg(errTxt(e), "bad"); });
             } }), el("a", { class: "op-btn", href: "embajadores.html" + (PY ? "?pais=paraguay" : ""), text: "Abrir Embajadores de marca" })]));
             var EST = { nuevo: "Nuevo", contactado: "Contactado", reunion: "En reunión", firmado: "Firmó", descartado: "Descartado" }, pros = a[1].sort(function (x, y) { return x.fecha_on < y.fecha_on ? 1 : -1; });
@@ -583,7 +586,17 @@
             b.onclick = function () { M.vista = x[0]; pintar(); }; t.appendChild(b);
         });
     }
-    function pintar() { tabs(); var mt = $("fr-moneda"); if (mt) mt.textContent = "Todo en " + (esLoc() ? (LOC === "Gs" ? "guaraníes (Gs)" : "bolivianos (Bs)") : "dólares (USD)") + "."; var v = $("fr-vista"); v.textContent = ""; v.appendChild(M.vista === "modelo" ? vistaModelo() : M.vista === "esc" ? vistaEscenario() : M.vista === "paquete" ? vistaPaquete() : M.vista === "lista" ? vistaFranquiciados() : M.vista === "liq" ? vistaLiquidaciones() : vistaMia()); }
+    /* Moneda del módulo: una sola elección para todas las pestañas (se guarda en la regla). */
+    function barraMoneda() {
+        var t = $("fr-tabs"), bar = $("fr-moneda-bar");
+        if (!bar) { bar = el("div", { id: "fr-moneda-bar", style: "margin:0 0 8px" }); t.parentNode.insertBefore(bar, t); }
+        bar.textContent = "";
+        var sel = el("select", { "aria-label": "Moneda para trabajar" }, [el("option", { value: "USD", text: "Dólares (USD)" }), el("option", { value: "LOCAL", text: LOC === "Gs" ? "Guaraníes (Gs)" : "Bolivianos (Bs)" })]);
+        sel.value = esLoc() ? "LOCAL" : "USD";
+        sel.onchange = function () { if (M.modelo) M.modelo.moneda = sel.value; guardarModelo(); pintar(); };
+        bar.appendChild(el("label", { class: "op-campo" }, ["Trabajar en", sel]));
+    }
+    function pintar() { barraMoneda(); tabs(); var mt = $("fr-moneda"); if (mt) mt.textContent = "Todo en " + (esLoc() ? (LOC === "Gs" ? "guaraníes (Gs)" : "bolivianos (Bs)") : "dólares (USD)") + "."; var v = $("fr-vista"); v.textContent = ""; v.appendChild(M.vista === "modelo" ? vistaModelo() : M.vista === "esc" ? vistaEscenario() : M.vista === "paquete" ? vistaPaquete() : M.vista === "lista" ? vistaFranquiciados() : M.vista === "liq" ? vistaLiquidaciones() : vistaMia()); }
 
     if (PY) $("fr-eyebrow").textContent = "Calistenia Company · Paraguay · Franquicias";
     var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
