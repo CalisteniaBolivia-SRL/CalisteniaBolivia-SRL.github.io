@@ -642,6 +642,6 @@ async function publicarPendientes(ahora, deps) {
     }
     return n;
 }
-const creativoPublicar = onSchedule({ schedule: "*/5 * * * *", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 540, memory: "256MiB", retryCount: 0 }, async () => { await publicarPendientes(Date.now()); });
+const creativoPublicar = onSchedule({ schedule: "*/5 * * * *", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 540, memory: "256MiB", retryCount: 0, maxInstances: 2 }, async () => { await publicarPendientes(Date.now()); });
 
 module.exports = { creativoFabrica, creativoPublicar, accion, ACCIONES, _internos: { ESQUEMA, sistema, contenido, ordenar, planear, repartir, subtitulo, montar, vista, publicarPendientes, publicarUna, publicarMeta, pedidoAyrshare, redesAyrshare, PASOS } };

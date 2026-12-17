@@ -23,5 +23,5 @@ async function revisar(deps) {
     for (const pais of ["bolivia", "paraguay"]) enviados += (await avisar(pais, "app", "La app se actualizó · " + (v.version || ""), cuerpo, "app-prueba.html")) || 0;
     return { cambio: true, commit: v.commit, enviados };
 }
-exports.appPreviaAviso = onSchedule({ schedule: "*/10 * * * *", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 60, memory: "256MiB", retryCount: 0 }, async () => { await revisar(); });
+exports.appPreviaAviso = onSchedule({ schedule: "*/10 * * * *", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 60, memory: "256MiB", retryCount: 0, maxInstances: 2 }, async () => { await revisar(); });
 exports._internos = { revisar };

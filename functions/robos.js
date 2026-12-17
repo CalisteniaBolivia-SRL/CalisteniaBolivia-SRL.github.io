@@ -37,7 +37,7 @@ async function escanear(pais, desde, hasta, deps) {
 }
 
 /* Dirección pide revisar un período desde la pantalla: entra por la función «auto» (acción robos_revisar), que ya confirma que es Dirección. */
-exports.robosDiario = onSchedule({ schedule: "0 6 * * *", timeZone: "America/La_Paz", region: REGION, timeoutSeconds: 540, memory: "512MiB", retryCount: 1 }, async () => {
+exports.robosDiario = onSchedule({ schedule: "0 6 * * *", timeZone: "America/La_Paz", region: REGION, timeoutSeconds: 540, memory: "512MiB", retryCount: 1, maxInstances: 2 }, async () => {
     const ayer = hoyBolivia(Date.now() - 864e5), antes = hoyBolivia(Date.now() - 2 * 864e5);
     await escanear("bolivia", antes, ayer);
 });
