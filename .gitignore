@@ -9,3 +9,6 @@ android/pw.txt
 
 # agente de Hybrid: token privado
 agente-hybrid/hx-config.json
+
+# parámetros de funciones (los arma el workflow; nunca se suben)
+functions/.env*
