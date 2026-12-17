@@ -27,7 +27,7 @@
         var v = $("hx-vista"); v.textContent = "";
         var t = $("hx-titulo"); t.textContent = S.emp ? "Ventas de " + X.EMPRESAS[S.emp] : "Ventas de Hybrid y Extreme";
         // pestañas
-        var tabs = el("div", { class: "hx-tabs" }, [["", "Todas"], ["hybrid", "Hybrid"], ["xtreme", "Extreme"]].map(function (p) {
+        var tabs = el("div", { class: "hx-tabs" }, [["", "Todas"], ["hybrid", "Hybrid"], ["xtreme", "Extreme Fitness"]].map(function (p) {
             return el("button", { type: "button", class: "op-btn" + (S.emp === p[0] ? " is-on" : ""), text: p[1], onclick: function () { S.emp = p[0]; pintar(); } });
         }));
         v.appendChild(tabs);

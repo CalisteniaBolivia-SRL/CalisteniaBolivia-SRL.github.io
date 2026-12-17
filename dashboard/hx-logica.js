@@ -2,7 +2,7 @@
    empresa, sucursal, mes, año comercial (dic a nov) y día. La pantalla está en hybrid-xtreme.js. */
 (function (raiz) {
     "use strict";
-    var EMPRESAS = { hybrid: "Hybrid", xtreme: "Extreme" };
+    var EMPRESAS = { hybrid: "Hybrid", xtreme: "Extreme Fitness" };
     var MES0 = "2023-12";          // el «Año 1» empieza en diciembre de 2023
     var llano = function (s) { return String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); };
     function slug(s) { return llano(s).replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, ""); }
