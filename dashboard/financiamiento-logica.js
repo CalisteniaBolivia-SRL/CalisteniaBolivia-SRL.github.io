@@ -25,7 +25,7 @@
     /* Semáforo de cobertura: lo que le queda antes de la cuota ÷ la cuota. */
     function semaforo(cob) { return cob === null ? "ok" : cob >= 1.3 ? "ok" : cob >= 1 ? "warn" : "bad"; }
     /* Simulador. p: inversión (cuota de entrada + obra/equipos + capital de trabajo), aporte %, tasa, plazo, gracia,
-       ingresos mensuales de la sede, % de costos operativos, % regalías, % fee de marketing. */
+       ingresos mensuales de la sede, costos operativos de la sede por mes (monto), % regalías, % fee de marketing. */
     function simular(p) {
         p = p || {};
         var inv = Math.max(0, num(p.entrada, 0)) + Math.max(0, num(p.obra, 0)) + Math.max(0, num(p.capital, 0));
@@ -33,13 +33,13 @@
         var propio = r2(inv * aporte / 100), financiar = r2(inv - propio);
         var cr = credito(financiar, p.tasa, p.plazo, p.gracia);
         var ing = Math.max(0, num(p.ingresos, 0));
-        var costos = r2(ing * Math.max(0, num(p.costos, 0)) / 100);
+        var costos = r2(Math.max(0, num(p.costos, 0)));           /* monto por mes: el punto de equilibrio de la sede */
         var central = r2(ing * (Math.max(0, num(p.regalia, 0)) + Math.max(0, num(p.marketing, 0))) / 100);
         var antes = r2(ing - costos - central);
         var cobertura = cr.cuota > 0 ? r2(antes / cr.cuota) : null;
         var queda = r2(antes - cr.cuota);
-        var margenVar = Math.max(0, 100 - Math.max(0, num(p.costos, 0)) - Math.max(0, num(p.regalia, 0)) - Math.max(0, num(p.marketing, 0)));
-        var eq = margenVar > 0 ? r2(cr.cuota / (margenVar / 100)) : null; /* ingresos mínimos para pagar la cuota */
+        var margenVar = Math.max(0, 100 - Math.max(0, num(p.regalia, 0)) - Math.max(0, num(p.marketing, 0)));
+        var eq = margenVar > 0 ? r2((cr.cuota + costos) / (margenVar / 100)) : null; /* ingresos mínimos para pagar costos, central y cuota */
         return {
             inversion: r2(inv), propio: propio, financiar: financiar, credito: cr,
             ingresos: r2(ing), costos: costos, central: central, antesCuota: antes, cobertura: cobertura,
@@ -52,7 +52,7 @@
     function comparar(escenarios, base) {
         base = base || {};
         var ing = Math.max(0, num(base.ingresos, 0));
-        var antes = r2(ing - ing * (Math.max(0, num(base.costos, 0)) + Math.max(0, num(base.regalia, 0)) + Math.max(0, num(base.marketing, 0))) / 100);
+        var antes = r2(ing - Math.max(0, num(base.costos, 0)) - ing * (Math.max(0, num(base.regalia, 0)) + Math.max(0, num(base.marketing, 0))) / 100);
         var cuotaTotal = 0, costoTotal = 0, montoTotal = 0;
         var filas = (escenarios || []).map(function (e) {
             var c = credito(e.monto, e.tasa, e.plazo, e.gracia);

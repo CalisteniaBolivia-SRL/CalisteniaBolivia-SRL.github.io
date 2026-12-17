@@ -21,7 +21,7 @@
 
     var m0 = F.modelo();
     var M = { vista: "opciones", modelo: m0,
-        sim: { entrada: m0.cuota, obra: 30000, capital: 5000, aporte: 40, tasa: 12, plazo: 48, gracia: 3, ingresos: m0.ingresos, costos: 50, regalia: m0.regalia, marketing: m0.marketing },
+        sim: { entrada: m0.cuota, obra: 30000, capital: 5000, aporte: 40, tasa: 12, plazo: 48, gracia: 3, ingresos: m0.ingresos, costos: 5000, regalia: m0.regalia, marketing: m0.marketing },
         cmp: [
             { nombre: "A · Calistenia financia la cuota de entrada", monto: Math.round(m0.cuota * 0.7), tasa: 0, plazo: 12, gracia: 0 },
             { nombre: "B · Banco o cooperativa aliada (obra y capital)", monto: 24000, tasa: 14, plazo: 48, gracia: 3 },
@@ -83,7 +83,7 @@
         var f = el("div", { class: "op-card", style: "padding:14px" }, [el("h3", { style: "margin:0 0 10px;font-size:16px", text: "Datos del franquiciado" }), el("div", { class: "fi-campos" }, [
             campo(M.sim, "entrada", "Cuota de entrada (USD)", "viene del Modelo de Franquicias", pintar), campo(M.sim, "obra", "Obra y equipos (USD)", "", pintar), campo(M.sim, "capital", "Capital de trabajo (USD)", "primeros meses", pintar),
             campo(M.sim, "aporte", "Aporte propio (%)", "lo que pone él", pintar), campo(M.sim, "tasa", "Tasa anual (%)", "", pintar), campo(M.sim, "plazo", "Plazo (meses)", "", pintar),
-            campo(M.sim, "gracia", "Gracia (meses)", "solo paga interés", pintar), campo(M.sim, "ingresos", "Ingresos por mes de la sede (USD)", "promedio esperado", pintar), campo(M.sim, "costos", "Costos de la sede (%)", "sueldos, alquiler, servicios…", pintar),
+            campo(M.sim, "gracia", "Gracia (meses)", "solo paga interés", pintar), campo(M.sim, "ingresos", "Ingresos por mes de la sede (USD)", "promedio esperado", pintar), campo(M.sim, "costos", "Costos de la sede por mes (USD)", "Lo que gasta la sede por mes en su punto de equilibrio: sueldos, alquiler, servicios…", pintar),
             campo(M.sim, "regalia", "Regalías (%)", "", pintar), campo(M.sim, "marketing", "Fee de marketing (%)", "", pintar)]),
             el("p", { class: "fi-nota", text: "Los números de arranque son de ejemplo; cambialos con los del caso real." })]);
         w.appendChild(f); w.appendChild(res); pintar(); return w;

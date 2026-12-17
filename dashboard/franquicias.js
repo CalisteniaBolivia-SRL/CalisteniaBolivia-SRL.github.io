@@ -23,7 +23,8 @@
     /* Moneda de la regla (Dirección la elige en Modelo): los montos se guardan en USD; acá solo cambia cómo se muestran y se escriben. */
     var LOC = PY ? "Gs" : "Bs";
     function esLoc() { return !!(M.modelo && M.modelo.moneda === "LOCAL"); }
-    function tcv() { return M.modelo && M.modelo.tc > 0 ? M.modelo.tc : 1; }
+    /* Tipo de cambio para pasar USD ↔ moneda local: el mismo que usa la planilla de préstamos (o el de referencia si no se cargó). No se edita acá. */
+    function tcv() { return E.tcPlanilla > 0 ? E.tcPlanilla : (PY ? 7500 : 6.96); }
     function codMon() { return esLoc() ? LOC : "USD"; }
     function conv(n) { return esLoc() ? n * tcv() : n; }          /* USD → moneda elegida */
     function desconv(v) { return esLoc() ? v / tcv() : v; }       /* moneda elegida → USD (para guardar) */
@@ -41,14 +42,14 @@
     function norm(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim(); }
     function kpi(t, v, s, tono) { return el("div", { class: "op-kpi" + (tono ? " is-" + tono : "") }, [el("span", { text: t }), el("b", { text: v }), s ? el("small", { text: s }) : null]); }
 
-    var M = { yo: "", nombre: "", admin: false, vista: "mi", franq: [], liq: [], mes: mesAnt(hoy().slice(0, 7)), modelo: F.modelo({ tc: PY ? 7500 : 6.96 }) };
+    var M = { yo: "", nombre: "", admin: false, vista: "mi", franq: [], liq: [], mes: mesAnt(hoy().slice(0, 7)), modelo: F.modelo() };
 
     /* ---------- datos ---------- */
     function cargar() {
         var f = M.admin ? col("fr_franquicia").get() : col("fr_franquicia").where("uids", "array-contains", M.yo).get();
         var l = M.admin ? col("fr_liquidacion").get() : col("fr_liquidacion").where("uids", "array-contains", M.yo).get();
         /* La regla (incluida la moneda) la lee todo el mundo; si las reglas de Firestore no dejan leerla, queda el valor por defecto. */
-        var c = col("fr_franquicia").doc("_modelo").get().then(function (d) { var dd = d.exists ? d.data() : {}; M.modelo = F.modelo(dd); if (dd.tc == null && PY) M.modelo.tc = 7500; }, function () {});
+        var c = col("fr_franquicia").doc("_modelo").get().then(function (d) { var dd = d.exists ? d.data() : {}; M.modelo = F.modelo(dd); }, function () {});
         return Promise.all([f, l, c]).then(function (a) {
             M.franq = a[0].docs.filter(function (d) { return d.id.charAt(0) !== "_"; }).map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (x, y) { return String(x.nombre).localeCompare(String(y.nombre)); });
             M.liq = a[1].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (x, y) { return String(y.mes).localeCompare(String(x.mes)); });
@@ -84,14 +85,10 @@
         /* ===== 0. Moneda de la regla (Dirección elige en qué moneda se ve y se escribe todo el módulo) ===== */
         var mon = el("select", { "aria-label": "Moneda de la regla" }, [el("option", { value: "USD", text: "Dólares (USD)" }), el("option", { value: "LOCAL", text: LOC === "Gs" ? "Guaraníes (Gs)" : "Bolivianos (Bs)" })]);
         mon.value = esLoc() ? "LOCAL" : "USD";
-        var tcIn = el("input", { type: "number", min: "0", step: "0.01", inputmode: "decimal", value: String(m.tc), "aria-label": "Tipo de cambio" });
-        var tcBox = el("label", { class: "op-campo" }, ["Tipo de cambio (" + LOC + " por USD)", tcIn]);
-        tcBox.style.display = esLoc() ? "" : "none";
         mon.addEventListener("change", function () { m.moneda = mon.value; guardarModelo(); pintar(); });
-        tcIn.addEventListener("change", function () { var v = Number(tcIn.value); if (!(v > 0)) { tcIn.value = String(m.tc); return; } m.tc = v; guardarModelo(); pintar(); });
-        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Moneda de la regla" }),
-            el("p", { class: "op-muted", text: "Elegí en qué moneda se muestra y se escribe todo el módulo: el franquiciado, las liquidaciones y el tablero. Los montos se guardan siempre en dólares; el tipo de cambio pasa la plata a " + LOC + "." }),
-            el("div", { class: "op-grid" }, [el("label", { class: "op-campo" }, ["Moneda", mon]), tcBox])]));
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "¿En qué moneda hacemos los cálculos?" }),
+            el("p", { class: "op-muted", text: "Elegí si todo el módulo (el franquiciado, las liquidaciones y el tablero) se calcula y se muestra en dólares o en " + (LOC === "Gs" ? "guaraníes" : "bolivianos") + ". Los montos se guardan siempre en dólares." }),
+            el("div", { class: "op-grid" }, [el("label", { class: "op-campo" }, ["Moneda", mon])])]));
 
         /* ===== 1. El negocio del franquiciado: payback y KPI ===== */
         w.appendChild(el("div", { class: "fr-parte" }, [el("span", { text: "1" }), el("div", {}, [el("h2", { text: "El negocio del franquiciado" }), el("p", { class: "op-muted", text: "Lo que le mostramos al que quiere comprar: cuánto pone, cuánto le queda por mes y en cuánto recupera su plata." })])]));
