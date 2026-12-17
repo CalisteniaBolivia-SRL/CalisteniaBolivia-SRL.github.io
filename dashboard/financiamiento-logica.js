@@ -26,6 +26,21 @@
     function semaforo(cob) { return cob === null ? "ok" : cob >= 1.3 ? "ok" : cob >= 1 ? "warn" : "bad"; }
     /* Simulador. p: inversión (cuota de entrada + obra/equipos + capital de trabajo), aporte %, tasa, plazo, gracia,
        ingresos mensuales de la sede, costos operativos de la sede por mes (monto), % regalías, % fee de marketing. */
+    /* Ingresos del año n = ingresos de hoy × (1 + tasa)^(n − 1). Sin crecimiento: aporte ÷ lo que queda por mes. */
+    function paybackCon(propio, ing, costos, central, cuota, crec) {
+        var g = Math.max(0, num(crec, 0)) / 100;
+        var queda = ing - costos - central - cuota;
+        if (propio <= 0) return 0;
+        if (g === 0) return queda > 0 ? r2(propio / queda) : null;
+        var acum = 0;
+        for (var t = 1; t <= 600; t++) {
+            var ingT = ing * Math.pow(1 + g, Math.floor((t - 1) / 12));
+            var q = ingT - costos - ingT * (central / ing || 0) - cuota;
+            if (acum + q >= propio) return r2(t - 1 + (propio - acum) / q);
+            acum += q;
+        }
+        return null;
+    }
     function simular(p) {
         p = p || {};
         var inv = Math.max(0, num(p.entrada, 0)) + Math.max(0, num(p.obra, 0)) + Math.max(0, num(p.capital, 0));
@@ -45,7 +60,7 @@
             ingresos: r2(ing), costos: costos, central: central, antesCuota: antes, cobertura: cobertura,
             quedaMes: queda, ingresoMinimo: eq, semaforo: semaforo(cobertura),
             paybackSin: antes > 0 ? r2(inv / antes) : null,           /* meses para recuperar si pagara todo de su bolsillo */
-            paybackCon: queda > 0 ? r2(propio / queda) : null          /* meses para recuperar su aporte, pagando la cuota */
+            paybackCon: paybackCon(propio, ing, costos, central, cr.cuota, num(p.crec, 0))   /* meses para recuperar su aporte, pagando la cuota (con la tasa de crecimiento) */
         };
     }
     /* Tres caminos a la vez. Cada escenario: { nombre, monto, tasa, plazo, gracia } → cuota y costo. */
