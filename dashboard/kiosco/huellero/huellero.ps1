@@ -1,9 +1,15 @@
-# =====================================================================================================
+﻿# =====================================================================================================
 # Huellero sin molinete · programa de la computadora de atención al cliente (Windows). Lector USB ZKTeco ZK9500.
 # El cliente pone el dedo → el programa lo reconoce → avisa al centro de mando → la tele muestra su nombre y los días que le quedan.
-# Corre escondido, sin ventanas. Las huellas (plantillas) quedan SOLO en esta computadora (C:\huellero\huellas.dat): no se suben.
-# Desde la v1.4 ese archivo está cifrado con DPAPI de Windows (alcance de la máquina): copiado a otra computadora no se puede leer.
-# El huellas.json viejo (sin cifrar) se convierte solo la primera vez y se borra.
+# Las huellas (plantillas) quedan SOLO en esta computadora (C:\huellero\datos\huellas.dat, cifrado con DPAPI de la máquina): no se suben.
+#
+# Desde la v1.6 corre como SERVICIO DEL SISTEMA (tarea programada con la cuenta SYSTEM, se instala con instalar-servicio.bat):
+#   - El servicio es el único que abre el lector y la carpeta C:\huellero\datos (cerrada para los usuarios de Windows).
+#   - El «ayudante de caja» (-Caja) corre en la sesión de la cajera: solo hace el pitido. No ve ningún archivo.
+#   - registrar-huella.bat, sincronizar-huellas.bat, guardar-llave.bat y -Estado le piden las cosas al servicio por un canal
+#     interno de la computadora (no se puede usar desde la red). No hace falta la clave de administrador.
+#   - El canal nunca entrega plantillas: solo nombres, cantidades y resultados.
+# Sin el servicio instalado funciona como antes (todo en un solo programa, con el usuario de Windows).
 #
 # Modos (PowerShell):
 #   (sin nada)    funciona de fondo: reconoce y avisa.           powershell -WindowStyle Hidden -ExecutionPolicy Bypass -File C:\huellero\huellero.ps1
@@ -12,24 +18,32 @@
 #   -Estado       cuántas huellas hay y si responde el servidor.   ...huellero.ps1 -Estado
 #   -GuardarLlave guarda (cifrada) la llave de servicio de Servisofts para traer las huellas del sistema. Se escribe una sola vez.
 #   -Sincronizar  trae ahora las huellas del sistema (Servisofts) y muestra cuántas llegaron. De fondo se hace solo cada 10 minutos.
-# Necesita: el programa del lector (ZKFinger SDK / driver ZK9500: instala libzkfp.dll) y C:\huellero\config.json (ver config.ejemplo.json).
+#   -Caja         ayudante de caja: hace el pitido cuando el servicio reconoce (o no) un dedo. Lo arranca Windows al entrar.
+#   -Instalar     (como administrador) instala el servicio, el ayudante y cierra la carpeta de datos.
+#   -Desinstalar  (como administrador) vuelve atrás: quita las tareas y abre la carpeta.
+# Necesita: el programa del lector (ZKFinger SDK / driver ZK9500: instala libzkfp.dll) y config.json (ver config.ejemplo.json).
 # =====================================================================================================
-param([switch]$Probar, [switch]$Registrar, [switch]$Estado, [switch]$GuardarLlave, [switch]$Sincronizar)
+param([switch]$Probar, [switch]$Registrar, [switch]$Estado, [switch]$GuardarLlave, [switch]$Sincronizar, [switch]$Caja, [switch]$Instalar, [switch]$Desinstalar)
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.5'
-$Dir = 'C:\huellero'
+$VERSION = '1.6'
+$Dir = 'C:\huellero'; $Datos = Join-Path $Dir 'datos'
 $Url = 'https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/huelleroIngesta'
 $UrlHuellasErp = 'https://calistenia.servisofts.com/mcp/huellas/sucursal/'
-$ArchLlave = Join-Path $Dir 'llave.dat'; $ArchSync = Join-Path $Dir 'sync.json'
-$ArchHuellas = Join-Path $Dir 'huellas.dat'; $ArchHuellasViejo = Join-Path $Dir 'huellas.json'; $ArchCola = Join-Path $Dir 'cola.json'; $ArchConfig = Join-Path $Dir 'config.json'; $Pausa = Join-Path $Dir 'pausa.flag'; $Log = Join-Path $Dir 'huellero.log'
-if (-not (Test-Path $Dir)) { New-Item -ItemType Directory -Path $Dir | Out-Null }
+$ArchLlave = Join-Path $Datos 'llave.dat'; $ArchSync = Join-Path $Datos 'sync.json'
+$ArchHuellas = Join-Path $Datos 'huellas.dat'; $ArchHuellasViejo = Join-Path $Datos 'huellas.json'; $ArchCola = Join-Path $Datos 'cola.json'; $ArchConfig = Join-Path $Datos 'config.json'; $Pausa = Join-Path $Datos 'pausa.flag'; $Log = Join-Path $Datos 'huellero.log'
+# Canal interno con la caja y avisos de sonido. Global\ = visibles desde la sesión de la cajera (el servicio corre en otra sesión).
+$NombreCanal = 'calistenia-huellero'; $PrefijoEvento = 'Global\'
+$TareaServicio = 'Huellero Calistenia'; $TareaCaja = 'Huellero Calistenia - caja'
+$EsSistema = [Security.Principal.WindowsIdentity]::GetCurrent().IsSystem
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 function Registrar-Log($t) { try { Add-Content -Path $Log -Value ((Get-Date -Format 's') + ' ' + $t) -Encoding UTF8; if ((Get-Item $Log).Length -gt 1MB) { Move-Item $Log "$Log.viejo" -Force } } catch { } }
+function Sid($s) { New-Object System.Security.Principal.SecurityIdentifier($s) }
+$SidSistema = 'S-1-5-18'; $SidAdmins = 'S-1-5-32-544'; $SidUsuarios = 'S-1-5-32-545'; $SidAutenticados = 'S-1-5-11'; $SidRed = 'S-1-5-2'
 
 # ---------- librería del lector (libzkfp.dll, del programa oficial de ZKTeco) ----------
-if (-not (Get-Command 'ZK' -ErrorAction SilentlyContinue) -and -not ('ZK' -as [type])) {
-    $buscar = @("$env:SystemRoot\System32\libzkfp.dll")
-    if (-not (Test-Path $buscar[0])) {
+function Cargar-ZK {
+    if ('ZK' -as [type]) { return }
+    if (-not (Test-Path "$env:SystemRoot\System32\libzkfp.dll")) {
         $otro = Get-ChildItem -Path 'C:\Program Files','C:\Program Files (x86)' -Filter 'libzkfp.dll' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($otro) { $env:PATH = $otro.DirectoryName + ';' + $env:PATH } else { Write-Host 'No encuentro libzkfp.dll: instalá el programa del lector ZK9500 (ZKFinger SDK) y probá de nuevo.' -ForegroundColor Red; Registrar-Log 'falta libzkfp.dll'; exit 2 }
     }
@@ -54,6 +68,7 @@ public static class ZK {
 }
 
 function Abrir-Lector {
+    Cargar-ZK
     if ([ZK]::ZKFPM_Init() -ne 0) { throw 'No se pudo iniciar el lector (ZKFPM_Init). ¿Está enchufado y con el driver instalado?' }
     if ([ZK]::ZKFPM_GetDeviceCount() -lt 1) { [void][ZK]::ZKFPM_Terminate(); throw 'Windows no ve ningún lector. Enchufalo al USB y revisá el driver.' }
     $dev = [ZK]::ZKFPM_OpenDevice(0)
@@ -78,7 +93,7 @@ function Leer-Dedo($L, [int]$seg) {
 
 # ---------- configuración y huellas ----------
 function Leer-Config {
-    if (-not (Test-Path $ArchConfig)) { throw "Falta $ArchConfig. Generá la clave en el centro de mando (Huellero sin molinete) y pegá el texto en ese archivo." }
+    if (-not (Test-Path $ArchConfig)) { throw "Falta $ArchConfig. Generá la clave en el centro de mando (Huellero sin molinete) y pegá el texto en C:\huellero\config.json." }
     $c = Get-Content $ArchConfig -Raw -Encoding UTF8 | ConvertFrom-Json
     if (-not $c.sucursal -or -not $c.clave) { throw "$ArchConfig no tiene sucursal y clave." }
     if (-not $c.umbral) { $c | Add-Member -NotePropertyName umbral -NotePropertyValue 50 -Force }
@@ -87,8 +102,8 @@ function Leer-Config {
 }
 # ---------- huellas cifradas (DPAPI, alcance de la máquina) ----------
 # Son datos biométricos: en disco solo van cifrados. DPAPI LocalMachine: solo esta computadora los descifra (no depende de la contraseña
-# del usuario de Windows, que puede cambiar). Protege si se copia el archivo o un respaldo a otra máquina; no protege de quien ya
-# entró a esta computadora con un usuario.
+# del usuario de Windows, que puede cambiar). Protege si se copia el archivo o un respaldo a otra máquina. Con el servicio instalado,
+# además, la carpeta datos queda cerrada: un usuario de Windows común no puede abrir ni copiar el archivo.
 Add-Type -AssemblyName System.Security
 $Entropia = [Text.Encoding]::UTF8.GetBytes('calistenia-huellero-v1')
 function Cifrar([string]$texto) { [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($texto), $Entropia, [Security.Cryptography.DataProtectionScope]::LocalMachine)) }
@@ -107,7 +122,13 @@ function Migrar-Huellas {
     }
     Remove-Item $ArchHuellasViejo -Force
 }
-try { Migrar-Huellas } catch { Registrar-Log ('no se pudieron cifrar las huellas: ' + $_.Exception.Message); Write-Host $_.Exception.Message -ForegroundColor Red; exit 3 }
+# Desde la v1.6 los datos viven en C:\huellero\datos (la carpeta que se cierra). Los archivos de versiones anteriores se mudan solos.
+$ArchivosDeDatos = @('config.json', 'huellas.dat', 'huellas.json', 'llave.dat', 'sync.json', 'cola.json', 'huellero.log', 'huellero.log.viejo')
+function Preparar-Datos {
+    if (-not (Test-Path $Datos)) { New-Item -ItemType Directory -Path $Datos | Out-Null }
+    foreach ($n in $ArchivosDeDatos) { $v = Join-Path $Dir $n; $nv = Join-Path $Datos $n; if ((Test-Path $v) -and -not (Test-Path $nv)) { Move-Item $v $nv } }
+    Migrar-Huellas
+}
 # Carga las plantillas en el lector. Si el lector rechaza alguna (p. ej. una del sistema en un formato que no entiende), lo anota:
 # es la señal de la prueba de compatibilidad con las huellas de los molinetes.
 function Cargar-En-Memoria($L, $lista) {
@@ -122,6 +143,7 @@ function Cargar-En-Memoria($L, $lista) {
 $EntropiaLlave = [Text.Encoding]::UTF8.GetBytes('calistenia-huellero-llave-v1')
 function Guardar-Llave([string]$llave) { [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($llave), $EntropiaLlave, [Security.Cryptography.DataProtectionScope]::LocalMachine)) | Set-Content -Path $ArchLlave -Encoding ASCII }
 function Leer-Llave { if (-not (Test-Path $ArchLlave)) { return $null }; [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String((Get-Content $ArchLlave -Raw -Encoding ASCII).Trim()), $EntropiaLlave, [Security.Cryptography.DataProtectionScope]::LocalMachine)) }
+function Limpiar-Llave([string]$llave) { return ($llave -replace '\s', '') }
 
 # ---------- huellas del sistema (Servisofts) ----------
 # GET <UrlHuellasErp><sucursal> con la llave. Respuesta: formato, generado (se usa como «desde» la próxima vez), habilitados,
@@ -166,7 +188,7 @@ function Reconciliar($lista, $resp) {
 # Una consulta a Servisofts. completa = sin «desde» (se hace al arrancar y cada 6 horas). Devuelve @{ ok; codigo; texto }.
 function Sincronizar-Erp($c, [bool]$completa) {
     $llave = Leer-Llave
-    if (-not $llave) { return @{ ok = $false; codigo = 0; texto = 'no hay llave guardada (usar -GuardarLlave)' } }
+    if (-not $llave) { return @{ ok = $false; codigo = 0; texto = 'no hay llave guardada (usar guardar-llave.bat)' } }
     $estado = $null; if (Test-Path $ArchSync) { try { $estado = Get-Content $ArchSync -Raw -Encoding UTF8 | ConvertFrom-Json } catch { } }
     if (-not $estado -or -not $estado.generado) { $completa = $true }
     $u = $UrlHuellasErp + [uri]::EscapeDataString([string]$c.sucursal)
@@ -202,7 +224,291 @@ function Enviar-Sin-Esperar($c, $cuerpo) {
     $m.Content = New-Object System.Net.Http.StringContent(($cuerpo | ConvertTo-Json -Compress), [Text.Encoding]::UTF8, 'application/json')
     return $script:Http.SendAsync($m)
 }
-function Sonar($c, $tipo) { if (-not $c.sonido) { return }; try { if ($tipo -eq 'ok') { [Console]::Beep(1200, 120) } else { [Console]::Beep(400, 250); [Console]::Beep(400, 250) } } catch { } }
+
+# ---------- sonido ----------
+# El servicio corre en otra sesión de Windows y no tiene parlante: avisa con dos eventos (ok / no) y el ayudante de caja hace el pitido.
+function Pitar($tipo) { try { if ($tipo -eq 'ok') { [Console]::Beep(1200, 120) } else { [Console]::Beep(400, 250); [Console]::Beep(400, 250) } } catch { } }
+function Crear-Evento($nombre) {
+    try {
+        $sec = New-Object System.Security.AccessControl.EventWaitHandleSecurity
+        $sec.AddAccessRule((New-Object System.Security.AccessControl.EventWaitHandleAccessRule((Sid $SidSistema), [System.Security.AccessControl.EventWaitHandleRights]::FullControl, 'Allow')))
+        $sec.AddAccessRule((New-Object System.Security.AccessControl.EventWaitHandleAccessRule((Sid $SidAutenticados), [System.Security.AccessControl.EventWaitHandleRights]::Synchronize, 'Allow')))
+        $creado = $false
+        return [System.Threading.EventWaitHandle]::new($false, [System.Threading.EventResetMode]::AutoReset, $nombre, [ref]$creado, $sec)
+    } catch { Registrar-Log ('aviso de sonido no disponible: ' + $_.Exception.Message); return $null }
+}
+$script:EvOk = $null; $script:EvNo = $null
+function Sonar($c, $tipo) {
+    if (-not $c.sonido) { return }
+    $ev = if ($tipo -eq 'ok') { $script:EvOk } else { $script:EvNo }
+    if ($ev) { try { [void]$ev.Set() } catch { } }
+    if (-not $EsSistema) { Pitar $tipo }   # sin servicio (programa con el usuario de Windows): suena directo, como antes
+}
+
+# ---------- registrar una huella (lo usa el servicio por el canal y el modo directo) ----------
+# Busca en el sistema por CI, teléfono o correo exacto. Devuelve @{ ok; texto; clientes = [key_usuario, nombre, ci, vigentes] }.
+function Buscar-Cliente($c, $q) {
+    $cuerpo = @{ accion = 'buscar' }
+    if ($q -like 't:*') { $cuerpo.telefono = $q.Substring(2).Trim() } elseif ($q -like 'c:*') { $cuerpo.correo = $q.Substring(2).Trim() } else { $cuerpo.ci = $q.Trim() }
+    try { $r = Llamar $c $cuerpo } catch { return @{ ok = $false; texto = 'No se pudo buscar: ' + $_.Exception.Message } }
+    $lista = @($r.clientes | Where-Object { $_ }); if (-not $lista.Count -and $r.cliente) { $lista = @($r.cliente) }
+    if (-not $lista.Count) { return @{ ok = $false; texto = 'No encontré a nadie con ese dato en el sistema (tiene que ser exacto).' } }
+    return @{ ok = $true; clientes = @($lista | ForEach-Object { [pscustomobject]@{ key_usuario = [string]$_.key_usuario; nombre = [string]$_.nombre; ci = [string]$_.ci; vigentes = $_.vigentes } }) }
+}
+# Tres tomas del mismo dedo, una plantilla, se guarda (cifrada). $avisar recibe los mensajes para la cajera.
+function Capturar-Huella($L, $cliente, [scriptblock]$avisar) {
+    $m = @()
+    for ($i = 1; $i -le 3; $i++) {
+        & $avisar "Toma $i de 3: poné el MISMO dedo en el lector..."
+        $t = Leer-Dedo $L 20
+        if (-not $t) { return @{ ok = $false; texto = 'No se leyó el dedo. Empezamos de nuevo.' } }
+        $m += , $t; & $avisar 'Bien. Retirá el dedo.'; Start-Sleep -Milliseconds 1500
+    }
+    $reg = New-Object byte[] 2048; [uint32]$cbReg = 2048
+    if ([ZK]::ZKFPM_DBMerge($L.Db, $m[0], $m[1], $m[2], $reg, [ref]$cbReg) -ne 0) { return @{ ok = $false; texto = 'Las 3 tomas no coinciden bien (¿cambió el dedo o la posición?). Repetí.' } }
+    $reg = $reg[0..($cbReg - 1)]
+    $lista = @(Leer-Huellas | Where-Object { $_.key_usuario -ne $cliente.key_usuario })
+    $fid = 1; if ($lista.Count) { $fid = (($lista | ForEach-Object { [int]$_.fid } | Measure-Object -Maximum).Maximum) + 1 }
+    $lista += [pscustomobject]@{ fid = $fid; key_usuario = [string]$cliente.key_usuario; nombre = [string]$cliente.nombre; tpl = [Convert]::ToBase64String([byte[]]$reg); fecha = (Get-Date -Format 's'); origen = 'local' }
+    Guardar-Huellas $lista; Registrar-Log "registrada huella fid=$fid"
+    return @{ ok = $true; texto = 'LISTO: huella de ' + $cliente.nombre + ' guardada. Ya puede entrar con el dedo.' }
+}
+# Lo que ve la cajera al registrar (igual con o sin servicio). $buscar: { param($q) } da el resultado de Buscar-Cliente; $capturar: { param($cliente) } da @{ ok; texto }.
+function Flujo-Registrar([scriptblock]$buscar, [scriptblock]$capturar) {
+    while ($true) {
+        Write-Host ''
+        $q = Read-Host 'CI del cliente (o  t:TELÉFONO  /  c:CORREO). Enter vacío para terminar'
+        if (-not $q.Trim()) { break }
+        $r = & $buscar $q
+        if (-not $r) { Write-Host 'El huellero no responde. Reiniciá la computadora y probá de nuevo.' -ForegroundColor Red; break }
+        if (-not $r.ok) { Write-Host $r.texto -ForegroundColor Yellow; continue }
+        $lista = @($r.clientes | Where-Object { $_ })
+        if ($lista.Count -eq 1) {
+            Write-Host ('Cliente: ' + $lista[0].nombre + '  (CI ' + $lista[0].ci + ')') -ForegroundColor Cyan
+            if ((Read-Host '¿Es la persona? (s/n)') -notmatch '^[sSyY]') { continue }
+            $elegido = $lista[0]
+        } else {
+            # El sistema tiene varias fichas con ese dato: se elige la que usa la persona (la del paquete vigente).
+            Write-Host "El sistema tiene $($lista.Count) fichas con ese dato:" -ForegroundColor Cyan
+            for ($i = 0; $i -lt $lista.Count; $i++) { $v = if ($null -eq $lista[$i].vigentes) { '' } elseif ($lista[$i].vigentes -gt 0) { '  · con paquete vigente' } else { '  · sin paquete vigente' }; Write-Host ("  {0}) {1}  (CI {2}){3}" -f ($i + 1), $lista[$i].nombre, $lista[$i].ci, $v) }
+            $n = Read-Host 'Número de la ficha correcta (Enter vacío para cancelar)'
+            if (-not ($n -match '^\d+$') -or [int]$n -lt 1 -or [int]$n -gt $lista.Count) { continue }
+            $elegido = $lista[[int]$n - 1]
+        }
+        $res = & $capturar $elegido
+        if (-not $res) { Write-Host 'El huellero no responde. Reiniciá la computadora y probá de nuevo.' -ForegroundColor Red; break }
+        Write-Host $res.texto -ForegroundColor $(if ($res.ok) { 'Green' } else { 'Yellow' })
+    }
+}
+
+# ---------- canal interno con la caja (servicio y registrar/estado/sincronizar/llave) ----------
+# Pipe con nombre, solo local: se niega a la red; los usuarios de Windows de esta computadora solo pueden leer y escribir mensajes
+# (no crear otra instancia del canal). Un pedido por conexión: el cliente manda una línea JSON y el servicio responde con líneas
+# {tipo:'msg'} (avisos para la cajera) y una final {tipo:'fin', ok, ...}. Nunca se mandan plantillas por acá.
+$DerechosCliente = [System.IO.Pipes.PipeAccessRights]::ReadData -bor [System.IO.Pipes.PipeAccessRights]::WriteData -bor [System.IO.Pipes.PipeAccessRights]::ReadAttributes -bor [System.IO.Pipes.PipeAccessRights]::Synchronize
+$Utf8 = New-Object System.Text.UTF8Encoding($false)
+$script:Canal = $null; $script:Espera = $null; $script:AvisoCanal = $false
+$script:Buscados = @{}; $script:UltSyncPedida = [datetime]::MinValue
+function Abrir-Canal {
+    try {
+        $ps = New-Object System.IO.Pipes.PipeSecurity
+        $ps.AddAccessRule((New-Object System.IO.Pipes.PipeAccessRule((Sid $SidRed), [System.IO.Pipes.PipeAccessRights]::FullControl, 'Deny')))
+        $ps.AddAccessRule((New-Object System.IO.Pipes.PipeAccessRule((Sid $SidSistema), [System.IO.Pipes.PipeAccessRights]::FullControl, 'Allow')))
+        $ps.AddAccessRule((New-Object System.IO.Pipes.PipeAccessRule((Sid $SidAutenticados), $DerechosCliente, 'Allow')))
+        $op = [System.IO.Pipes.PipeOptions]::Asynchronous   # una sola instancia (máximo 1) y nunca se suelta entre pedidos: otro programa no puede tomar el nombre mientras el servicio corre
+        $script:Canal = [System.IO.Pipes.NamedPipeServerStream]::new($NombreCanal, [System.IO.Pipes.PipeDirection]::InOut, 1, [System.IO.Pipes.PipeTransmissionMode]::Byte, $op, 4096, 4096, $ps)
+        $script:Espera = $script:Canal.WaitForConnectionAsync()
+        if ($script:AvisoCanal) { Registrar-Log 'canal de la caja abierto' }; $script:AvisoCanal = $false
+    } catch {
+        if (-not $script:AvisoCanal) { Registrar-Log ('no se pudo abrir el canal de la caja: ' + $_.Exception.Message); $script:AvisoCanal = $true }
+        $script:Canal = $null
+    }
+}
+function Responder($w, $o) { $w.WriteLine((ConvertTo-Json -InputObject $o -Compress -Depth 5)) }
+# Atiende un pedido. Lo llama el bucle de fondo entre lectura y lectura del lector (el lector espera mientras tanto).
+function Atender-Pedido($c, $L, $p, $w) {
+    switch ([string]$p.op) {
+        'estado' {
+            $todas = @(Leer-Huellas); $nErp = @($todas | Where-Object { $_.origen -eq 'erp' }).Count
+            $ult = ''; if (Test-Path $ArchSync) { try { $ult = [string](Get-Content $ArchSync -Raw -Encoding UTF8 | ConvertFrom-Json).ultima } catch { } }
+            $srv = try { [void](Llamar $c @{ accion = 'latido'; version = $VERSION; registradas = $todas.Count; lector = [bool]$L }); 'responde y la clave es válida' } catch { 'no responde: ' + $_.Exception.Message }
+            return @{ ok = $true; version = $VERSION; sucursal = [string]$c.sucursal; total = $todas.Count; sistema = $nErp; locales = $todas.Count - $nErp; lector = [bool]$L; llave = (Test-Path $ArchLlave); ultima = $ult; servidor = $srv }
+        }
+        'buscar' {
+            $r = Buscar-Cliente $c ([string]$p.q)
+            if ($r.ok) { foreach ($x in $r.clientes) { $script:Buscados[$x.key_usuario] = @{ cliente = $x; hora = Get-Date } } }
+            return $r
+        }
+        'capturar' {
+            # Solo se registra a alguien que se buscó recién en el sistema desde la caja (no a cualquier key que llegue por el canal).
+            $b = $script:Buscados[[string]$p.key_usuario]
+            if (-not $b -or ((Get-Date) - $b.hora).TotalMinutes -gt 10) { return @{ ok = $false; texto = 'Buscá al cliente de nuevo y repetí.' } }
+            if (-not $L) { return @{ ok = $false; texto = 'El lector no está disponible en este momento (¿desenchufado?). Probá en un minuto.' } }
+            $avisar = { param($x) Responder $w @{ tipo = 'msg'; texto = $x } }   # $w se ve desde Capturar-Huella (la llama esta función)
+            $r = Capturar-Huella $L $b.cliente $avisar
+            if ($r.ok) { $script:Buscados.Remove([string]$p.key_usuario) }
+            return $r
+        }
+        'probar' {
+            if (-not $L) { return @{ ok = $false; texto = 'El servicio no pudo abrir el lector: revisá que esté enchufado y mirá huellero.log.' } }
+            Responder $w @{ tipo = 'msg'; texto = 'Lector abierto por el servicio. Poné un dedo (tenés 20 segundos)...' }
+            $t = Leer-Dedo $L 20
+            if ($t) { return @{ ok = $true; texto = "LISTO: el lector lee huellas (plantilla de $($t.Length) bytes)." } } else { return @{ ok = $false; texto = 'No se leyó ningún dedo. Revisá que el vidrio esté limpio y probá de nuevo.' } }
+        }
+        'sincronizar' {
+            $falta = 120 - ((Get-Date) - $script:UltSyncPedida).TotalSeconds
+            if ($falta -gt 0) { return @{ ok = $false; texto = ('Recién se consultó. Esperá {0} segundos (Servisofts permite 12 consultas por hora).' -f [int]$falta) } }
+            $script:UltSyncPedida = Get-Date
+            $r = Sincronizar-Erp $c $true
+            if ($r.ok) { $script:ultimaCompleta = Get-Date; $script:proximaSync = (Get-Date).AddMinutes(10) }
+            return @{ ok = $r.ok; texto = $(if ($r.ok) { 'LISTO: ' + $r.texto } else { 'No se pudo: ' + $r.texto }) }
+        }
+        'guardar_llave' {
+            $llave = Limpiar-Llave ([string]$p.llave)
+            if ($llave.Length -lt 20) { return @{ ok = $false; texto = 'La llave es demasiado corta: no se guardó. Revisala con Servisofts.' } }
+            Guardar-Llave $llave; $llave = $null; Registrar-Log 'llave de servicio guardada'
+            $script:proximaSync = Get-Date
+            return @{ ok = $true; texto = 'LISTO: llave guardada cifrada. Ahora probá con sincronizar-huellas.bat.' }
+        }
+        default { return @{ ok = $false; texto = 'pedido desconocido' } }
+    }
+}
+function Atender-Canal($c, $L) {
+    $sr = New-Object System.IO.StreamReader($script:Canal, $Utf8, $false, 4096, $true)
+    $w = New-Object System.IO.StreamWriter($script:Canal, $Utf8, 4096, $true); $w.AutoFlush = $true
+    try {
+        $tr = $sr.ReadLineAsync()
+        if (-not $tr.Wait(10000) -or -not $tr.Result) { return }
+        $p = $tr.Result | ConvertFrom-Json
+        try { $r = Atender-Pedido $c $L $p $w } catch { $r = @{ ok = $false; texto = 'error: ' + $_.Exception.Message }; Registrar-Log ('canal: ' + $_.Exception.Message) }
+        $r.tipo = 'fin'; Responder $w $r
+        if ($p.op -ne 'estado') { Registrar-Log ('caja pidió ' + [string]$p.op + ': ' + $(if ($r.ok) { 'ok' } else { [string]$r.texto })) }
+    } finally { try { $w.Dispose() } catch { }; try { $sr.Dispose() } catch { } }
+}
+function Revisar-Canal($c, $L) {
+    if (-not $script:Canal) { Abrir-Canal; if (-not $script:Canal) { return } }
+    if (-not $script:Espera.IsCompleted) { return }
+    try { if (-not $script:Espera.IsFaulted) { Atender-Canal $c $L } } catch { Registrar-Log ('canal: ' + $_.Exception.Message) }
+    # Misma instancia del canal para el próximo pedido: no queda ningún momento sin canal en que otro programa pueda tomar el nombre.
+    try { try { $script:Canal.Disconnect() } catch { }; $script:Espera = $script:Canal.WaitForConnectionAsync() }
+    catch { try { $script:Canal.Dispose() } catch { }; $script:Canal = $null }
+}
+# Lado de la caja: ¿está el servicio? (existe el canal). Pedir: manda un pedido y muestra los avisos; devuelve la respuesta final o $null.
+function Hay-Servicio { try { return @([IO.Directory]::GetFiles('\\.\pipe\') | Where-Object { $_ -ieq "\\.\pipe\$NombreCanal" }).Count -gt 0 } catch { return $false } }
+function Pedir($pedido) {
+    $p = $null
+    try {
+        $p = New-Object System.IO.Pipes.NamedPipeClientStream('.', $NombreCanal, $DerechosCliente, [System.IO.Pipes.PipeOptions]::None, [System.Security.Principal.TokenImpersonationLevel]::Identification, [System.IO.HandleInheritability]::None)
+        $p.Connect(30000)
+    } catch { if ($p) { $p.Dispose() }; return $null }
+    try {
+        $w = New-Object System.IO.StreamWriter($p, $Utf8, 4096, $true); $w.AutoFlush = $true
+        $sr = New-Object System.IO.StreamReader($p, $Utf8, $false, 4096, $true)
+        $w.WriteLine((ConvertTo-Json -InputObject $pedido -Compress))
+        while ($true) {
+            $l = $sr.ReadLine()
+            if ($null -eq $l) { return [pscustomobject]@{ ok = $false; texto = 'El huellero cortó la comunicación. Probá de nuevo.' } }
+            $o = $l | ConvertFrom-Json
+            if ($o.tipo -eq 'msg') { Write-Host $o.texto } else { return $o }
+        }
+    } catch { return $null } finally { $p.Dispose() }
+}
+function Leer-Llave-Oculta {
+    $s = Read-Host 'Escribí la llave de servicio que te dictó Servisofts (no se ve mientras escribís)' -AsSecureString
+    $p = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
+    try { return Limpiar-Llave ([Runtime.InteropServices.Marshal]::PtrToStringBSTR($p)) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($p) }
+}
+
+# ---------- modo -Caja (ayudante en la sesión de la cajera: solo pitidos) ----------
+if ($Caja) {
+    $unico = New-Object System.Threading.Mutex($false, 'Local\CalisteniaHuelleroCaja')
+    if (-not $unico.WaitOne(0)) { exit 0 }   # ya hay uno en esta sesión
+    while ($true) {
+        $ok = $null; $no = $null
+        try {
+            $ok = [System.Threading.EventWaitHandle]::OpenExisting($PrefijoEvento + 'CalisteniaHuelleroOk', [System.Security.AccessControl.EventWaitHandleRights]::Synchronize)
+            $no = [System.Threading.EventWaitHandle]::OpenExisting($PrefijoEvento + 'CalisteniaHuelleroNo', [System.Security.AccessControl.EventWaitHandleRights]::Synchronize)
+            while ($true) { $i = [System.Threading.WaitHandle]::WaitAny([System.Threading.WaitHandle[]]@($ok, $no)); if ($i -eq 0) { Pitar 'ok' } elseif ($i -eq 1) { Pitar 'no' } }
+        } catch { Start-Sleep -Seconds 15 }   # el servicio todavía no arrancó: se reintenta
+        finally { if ($ok) { $ok.Dispose() }; if ($no) { $no.Dispose() } }
+    }
+}
+
+# ---------- modos -Instalar / -Desinstalar (como administrador) ----------
+function Es-Admin { return (New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) }
+function Parar-Programas { Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*huellero.ps1*' } | ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force } catch { } } }
+if ($Instalar) {
+    if (-not (Es-Admin)) { Write-Host 'Hace falta abrir instalar-servicio.bat con clic derecho y «Ejecutar como administrador».' -ForegroundColor Red; exit 1 }
+    Write-Host '1) Parando el programa de fondo anterior...'; Unregister-ScheduledTask -TaskName $TareaServicio -Confirm:$false -ErrorAction SilentlyContinue; Parar-Programas; Start-Sleep -Seconds 2
+    # el acceso directo de shell:startup (versiones anteriores) ya no hace falta: lo arranca Windows como servicio
+    $sh = New-Object -ComObject WScript.Shell
+    $lnk = @(Get-ChildItem -Path 'C:\Users\*\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\*.lnk', "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp\*.lnk" -ErrorAction SilentlyContinue)
+    foreach ($f in $lnk) { try { if ($sh.CreateShortcut($f.FullName).TargetPath -like '*huellero*') { Remove-Item $f.FullName -Force; Write-Host "   quitado el acceso directo viejo: $($f.Name)" } } catch { } }
+    Write-Host '2) Pasando los datos a C:\huellero\datos...'; Preparar-Datos
+    if (-not (Test-Path $ArchConfig)) { Write-Host "   OJO: falta config.json. Pegalo en C:\huellero\config.json y volvé a instalar." -ForegroundColor Yellow }
+    Write-Host '3) Cerrando la carpeta de datos (solo el servicio y los administradores)...'
+    # Programa: los usuarios solo lo pueden leer y ejecutar (así nadie cambia lo que corre como SYSTEM). Datos: solo SYSTEM y administradores.
+    & icacls $Dir /reset /T /C /Q | Out-Null
+    & icacls $Dir /inheritance:r /grant:r "*${SidSistema}:(OI)(CI)F" "*${SidAdmins}:(OI)(CI)F" "*${SidUsuarios}:(OI)(CI)RX" /C /Q | Out-Null
+    & icacls $Datos /inheritance:r /grant:r "*${SidSistema}:(OI)(CI)F" "*${SidAdmins}:(OI)(CI)F" /remove:g "*$SidUsuarios" "*$SidAutenticados" /C /Q | Out-Null
+    & icacls "$Datos\*" /reset /C /Q | Out-Null
+    Write-Host '4) Creando el servicio y el ayudante de caja...'
+    $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+    $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable -MultipleInstances IgnoreNew
+    $a1 = New-ScheduledTaskAction -Execute $ps -Argument ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + (Join-Path $Dir 'huellero.ps1') + '"')
+    Register-ScheduledTask -TaskName $TareaServicio -Action $a1 -Trigger (New-ScheduledTaskTrigger -AtStartup) -Settings $set -Principal (New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest) -Force | Out-Null
+    $grupo = (Sid $SidUsuarios).Translate([Security.Principal.NTAccount]).Value
+    $a2 = New-ScheduledTaskAction -Execute $ps -Argument ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + (Join-Path $Dir 'huellero.ps1') + '" -Caja')
+    Register-ScheduledTask -TaskName $TareaCaja -Action $a2 -Trigger (New-ScheduledTaskTrigger -AtLogOn) -Settings $set -Principal (New-ScheduledTaskPrincipal -GroupId $grupo -RunLevel Limited) -Force | Out-Null
+    Start-ScheduledTask -TaskName $TareaServicio
+    Start-Sleep -Seconds 8
+    if (Hay-Servicio) { Write-Host 'LISTO: el servicio del huellero está funcionando.' -ForegroundColor Green } else { Write-Host 'El servicio no respondió todavía: mirá C:\huellero\datos\huellero.log (como administrador).' -ForegroundColor Yellow }
+    Write-Host 'Reiniciá la computadora para que arranque también el pitido en la sesión de la cajera.'
+    Write-Host 'Importante: el usuario de Windows de la cajera NO tiene que ser administrador (los administradores sí pueden abrir la carpeta de datos).' -ForegroundColor Yellow
+    exit 0
+}
+if ($Desinstalar) {
+    if (-not (Es-Admin)) { Write-Host 'Hace falta abrir desinstalar-servicio.bat con clic derecho y «Ejecutar como administrador».' -ForegroundColor Red; exit 1 }
+    Unregister-ScheduledTask -TaskName $TareaServicio -Confirm:$false -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName $TareaCaja -Confirm:$false -ErrorAction SilentlyContinue
+    Parar-Programas
+    & icacls $Dir /reset /T /C /Q | Out-Null
+    Write-Host 'LISTO: servicio quitado y carpeta abierta de nuevo. Para que arranque como antes, pegá un acceso directo de iniciar-huellero.bat en shell:startup.' -ForegroundColor Green
+    exit 0
+}
+
+# ---------- con el servicio instalado: la caja le pide las cosas al servicio ----------
+if (($Registrar -or $Estado -or $Sincronizar -or $GuardarLlave -or $Probar) -and -not $EsSistema -and (Hay-Servicio)) {
+    $noResponde = 'El huellero no responde (puede estar ocupado registrando otra huella). Esperá un minuto y probá de nuevo.'
+    if ($Estado) {
+        $r = Pedir @{ op = 'estado' }
+        if (-not $r) { Write-Host $noResponde -ForegroundColor Red; exit 1 }
+        Write-Host "Huellero v$($r.version) (servicio del sistema) · sucursal: $($r.sucursal)"
+        Write-Host "Huellas en esta computadora: $($r.total) (registradas acá: $($r.locales), traídas del sistema: $($r.sistema))"
+        Write-Host ('Lector: ' + $(if ($r.lector) { 'abierto' } else { 'NO disponible' }))
+        Write-Host ('Llave de Servisofts: ' + $(if ($r.llave) { 'guardada (cifrada)' } else { 'no guardada' }))
+        if ($r.ultima) { Write-Host "Última consulta de huellas del sistema: $($r.ultima)" }
+        Write-Host ('Servidor: ' + $r.servidor)
+        exit 0
+    }
+    if ($Registrar) {
+        Flujo-Registrar { param($q) Pedir @{ op = 'buscar'; q = [string]$q } } { param($cli) Pedir @{ op = 'capturar'; key_usuario = [string]$cli.key_usuario } }
+        exit 0
+    }
+    if ($GuardarLlave) { $llave = Leer-Llave-Oculta; $r = Pedir @{ op = 'guardar_llave'; llave = $llave }; $llave = $null }
+    elseif ($Sincronizar) { $r = Pedir @{ op = 'sincronizar' } }
+    else { $r = Pedir @{ op = 'probar' } }
+    if (-not $r) { Write-Host $noResponde -ForegroundColor Red; exit 1 }
+    Write-Host $r.texto -ForegroundColor $(if ($r.ok) { 'Green' } else { 'Red' })
+    exit 0
+}
+
+# ---------- sin servicio (o el propio servicio): se trabaja directo con los archivos ----------
+if (-not $EsSistema -and (Hay-Servicio)) { exit 0 }   # iniciar-huellero.bat con el servicio ya instalado: no hace falta un segundo programa
+try { Preparar-Datos } catch {
+    $m = if ($_.Exception -is [UnauthorizedAccessException]) { 'Esta cuenta de Windows no puede abrir C:\huellero\datos y el servicio del huellero no está funcionando. Reiniciá la computadora; si sigue igual, avisá al encargado.' } else { 'no se pudieron preparar los datos: ' + $_.Exception.Message }
+    Registrar-Log $m; Write-Host $m -ForegroundColor Red; exit 3
+}
 
 # ---------- modo -Probar ----------
 if ($Probar) {
@@ -227,13 +533,11 @@ if ($Estado) {
 # ---------- modo -GuardarLlave ----------
 # La llave se escribe oculta (no se ve en pantalla) y se guarda cifrada. No se prueba acá: cada consulta cuenta para el límite por hora.
 if ($GuardarLlave) {
-    $s = Read-Host 'Escribí la llave de servicio que te dictó Servisofts (no se ve mientras escribís)' -AsSecureString
-    $p = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
-    try { $llave = ([Runtime.InteropServices.Marshal]::PtrToStringBSTR($p)) -replace '\s', '' } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($p) }
+    $llave = Leer-Llave-Oculta
     if ($llave.Length -lt 20) { Write-Host 'La llave es demasiado corta: no se guardó. Revisala con Servisofts.' -ForegroundColor Red; exit 1 }
     Guardar-Llave $llave; $llave = $null
     Registrar-Log 'llave de servicio guardada'
-    Write-Host 'LISTO: llave guardada cifrada en C:\huellero\llave.dat. Ahora probá con sincronizar-huellas.bat.' -ForegroundColor Green
+    Write-Host 'LISTO: llave guardada cifrada en C:\huellero\datos\llave.dat. Ahora probá con sincronizar-huellas.bat.' -ForegroundColor Green
     exit 0
 }
 
@@ -253,52 +557,15 @@ if ($Registrar) {
     $L = $null
     try {
         $L = Abrir-Lector
-        while ($true) {
-            Write-Host ''
-            $q = Read-Host 'CI del cliente (o  t:TELÉFONO  /  c:CORREO). Enter vacío para terminar'
-            if (-not $q.Trim()) { break }
-            $cuerpo = @{ accion = 'buscar' }
-            if ($q -like 't:*') { $cuerpo.telefono = $q.Substring(2).Trim() } elseif ($q -like 'c:*') { $cuerpo.correo = $q.Substring(2).Trim() } else { $cuerpo.ci = $q.Trim() }
-            try { $r = Llamar $c $cuerpo } catch { Write-Host ('No se pudo buscar: ' + $_.Exception.Message) -ForegroundColor Red; continue }
-            $lista = @($r.clientes | Where-Object { $_ }); if (-not $lista.Count -and $r.cliente) { $lista = @($r.cliente) }
-            if (-not $lista.Count) { Write-Host 'No encontré a nadie con ese dato en el sistema (tiene que ser exacto).' -ForegroundColor Yellow; continue }
-            if ($lista.Count -eq 1) {
-                Write-Host ('Cliente: ' + $lista[0].nombre + '  (CI ' + $lista[0].ci + ')') -ForegroundColor Cyan
-                if ((Read-Host '¿Es la persona? (s/n)') -notmatch '^[sSyY]') { continue }
-                $elegido = $lista[0]
-            } else {
-                # El sistema tiene varias fichas con ese dato: se elige la que usa la persona (la del paquete vigente).
-                Write-Host "El sistema tiene $($lista.Count) fichas con ese dato:" -ForegroundColor Cyan
-                for ($i = 0; $i -lt $lista.Count; $i++) { $v = if ($null -eq $lista[$i].vigentes) { '' } elseif ($lista[$i].vigentes -gt 0) { '  · con paquete vigente' } else { '  · sin paquete vigente' }; Write-Host ("  {0}) {1}  (CI {2}){3}" -f ($i + 1), $lista[$i].nombre, $lista[$i].ci, $v) }
-                $n = Read-Host 'Número de la ficha correcta (Enter vacío para cancelar)'
-                if (-not ($n -match '^\d+$') -or [int]$n -lt 1 -or [int]$n -gt $lista.Count) { continue }
-                $elegido = $lista[[int]$n - 1]
-            }
-            $r = @{ cliente = $elegido }
-            $m = @()
-            for ($i = 1; $i -le 3; $i++) {
-                Write-Host "Toma $i de 3: poné el MISMO dedo en el lector..."
-                $t = Leer-Dedo $L 20
-                if (-not $t) { Write-Host 'No se leyó el dedo. Empezamos de nuevo.' -ForegroundColor Yellow; $m = $null; break }
-                $m += , $t; Write-Host 'Bien. Retirá el dedo.'; Start-Sleep -Milliseconds 1500
-            }
-            if (-not $m) { continue }
-            $reg = New-Object byte[] 2048; [uint32]$cbReg = 2048
-            if ([ZK]::ZKFPM_DBMerge($L.Db, $m[0], $m[1], $m[2], $reg, [ref]$cbReg) -ne 0) { Write-Host 'Las 3 tomas no coinciden bien (¿cambió el dedo o la posición?). Repetí.' -ForegroundColor Yellow; continue }
-            $reg = $reg[0..($cbReg - 1)]
-            $lista = @(Leer-Huellas | Where-Object { $_.key_usuario -ne $r.cliente.key_usuario })
-            $fid = 1; if ($lista.Count) { $fid = (($lista | ForEach-Object { [int]$_.fid } | Measure-Object -Maximum).Maximum) + 1 }
-            $lista += [pscustomobject]@{ fid = $fid; key_usuario = $r.cliente.key_usuario; nombre = $r.cliente.nombre; tpl = [Convert]::ToBase64String([byte[]]$reg); fecha = (Get-Date -Format 's') }
-            Guardar-Huellas $lista; Registrar-Log "registrada huella fid=$fid"
-            Write-Host ('LISTO: huella de ' + $r.cliente.nombre + ' guardada. Ya puede entrar con el dedo.') -ForegroundColor Green
-        }
+        Flujo-Registrar { param($q) Buscar-Cliente $c $q } { param($cli) Capturar-Huella $L $cli { param($x) Write-Host $x } }
     } catch { Write-Host $_.Exception.Message -ForegroundColor Red } finally { Cerrar-Lector $L; Remove-Item $Pausa -ErrorAction SilentlyContinue }
     exit 0
 }
 
-# ---------- modo normal: funciona de fondo ----------
+# ---------- modo normal: funciona de fondo (como servicio del sistema o con el usuario de Windows) ----------
 $c = Leer-Config
-Registrar-Log "inicio v$VERSION sucursal=$($c.sucursal)"
+Registrar-Log ("inicio v$VERSION sucursal=$($c.sucursal) " + $(if ($EsSistema) { '(servicio del sistema)' } else { '(usuario de Windows)' }))
+if ($EsSistema) { $script:EvOk = Crear-Evento ($PrefijoEvento + 'CalisteniaHuelleroOk'); $script:EvNo = Crear-Evento ($PrefijoEvento + 'CalisteniaHuelleroNo') }
 $L = $null; $ultimoCambio = [datetime]::MinValue; $ultimoLatido = [datetime]::MinValue; $ultFid = -1; $ultHora = [datetime]::MinValue; $mapa = @{}; $nombres = @{}; $nHuellas = 0
 $enCamino = New-Object System.Collections.ArrayList   # entradas enviadas sin esperar: se revisan en cada vuelta
 # Huellas del sistema: al arrancar (completa) y cada 10 min (solo cambios); completa cada 6 h. Son 6-7 consultas por hora (límite: 12).
@@ -345,7 +612,8 @@ function Revisar-Envios {
 }
 while ($true) {
     try {
-        if (Test-Path $Pausa) { if ($L) { Cerrar-Lector $L; $L = $null }; Start-Sleep -Seconds 2; continue }   # se está registrando una huella
+        Revisar-Canal $c $L   # pedidos de la caja (registrar, estado, sincronizar, llave); el lector espera mientras tanto
+        if (Test-Path $Pausa) { if ($L) { Cerrar-Lector $L; $L = $null }; Start-Sleep -Seconds 2; continue }   # un administrador está registrando directo
         if (-not $L) { $L = Abrir-Lector; $ultimoCambio = [datetime]::MinValue; Registrar-Log 'lector abierto' }
         $mod = if (Test-Path $ArchHuellas) { (Get-Item $ArchHuellas).LastWriteTime } else { [datetime]::MinValue }
         if ($mod -ne $ultimoCambio) {   # huellas nuevas: se vuelven a cargar
@@ -371,7 +639,7 @@ while ($true) {
             foreach ($e in $cola) { try { [void](Llamar $c @{ accion = 'entrada'; key_usuario = $e.key_usuario; fecha = $e.fecha }) } catch { $quedan += $e } }
             if ($quedan.Count) { (ConvertTo-Json -InputObject @($quedan) -Compress) | Set-Content $ArchCola -Encoding UTF8 } else { Remove-Item $ArchCola -ErrorAction SilentlyContinue }
         }
-        $t = Leer-Dedo $L 2
+        $t = Leer-Dedo $L 1   # 1 segundo: así un pedido de la caja espera como mucho eso
         if (-not $t) { continue }
         [uint32]$fid = 0; [uint32]$score = 0
         $rc = [ZK]::ZKFPM_DBIdentify($L.Db, $t, [uint32]$t.Length, [ref]$fid, [ref]$score)
