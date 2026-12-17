@@ -87,5 +87,5 @@ async function actualizar(ahora, fetchFn, db) {
     return { meses: claves.length, dias, fallas };
 }
 
-exports.cambioDia = onSchedule({ schedule: "10 9,14,20 * * *", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 120, memory: "256MiB", retryCount: 1 }, async () => { await actualizar(new Date()); });
+exports.cambioDia = onSchedule({ schedule: "10 9,14,20 * * *", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 120, memory: "256MiB", retryCount: 1, maxInstances: 2 }, async () => { await actualizar(new Date()); });
 exports._internos = { leerOficialBo, leerReferencialBo, leerAnioPy, armar, actualizar };

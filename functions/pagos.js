@@ -207,7 +207,7 @@ exports.pagos = onRequest({ region: REGION, cors: ORIGENES, maxInstances: 2, tim
     catch (e) { console.error("pagos", e); res.status(500).json({ error: "Error interno: " + String(e.message || e).slice(0, 160) }); }
 });
 /* todos los días a las 8:00 (hora de Bolivia): lo de hoy; los lunes, la semana */
-exports.pagosAviso = onSchedule({ schedule: "0 8 * * *", timeZone: "America/La_Paz", region: REGION, timeoutSeconds: 300, memory: "512MiB", retryCount: 1 }, async () => {
+exports.pagosAviso = onSchedule({ schedule: "0 8 * * *", timeZone: "America/La_Paz", region: REGION, timeoutSeconds: 300, memory: "512MiB", retryCount: 1, maxInstances: 2 }, async () => {
     for (const p of Object.keys(PAISES)) { try { console.log("pagosAviso", p, JSON.stringify(await aviso(p))); } catch (e) { console.error("pagosAviso", p, e && e.message); } }
 });
 exports._internos = { leer, pagar, aviso, atender, csv };
