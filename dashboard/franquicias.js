@@ -522,15 +522,26 @@
                 el("div", { class: "fr-tar is-" + tono(Q.tir) }, [el("span", { text: "TIR a " + Q.anios + " años" }), el("b", { text: Q.tir == null ? "—" : pc(Q.tir) }), el("small", { text: Q.tir == null ? "No hay ganancia para calcularla" : "Rendimiento anual de la plata puesta" })]),
                 el("div", { class: "fr-tar is-" + tono(Q.van) }, [el("span", { text: "VAN a " + Q.anios + " años" }), el("b", { text: local(Q.van) }), el("small", { text: "Con descuento del " + pct(Q.descuento) + " por año. " + (Q.van > 0 ? "Positivo: le conviene." : "Negativo: no le conviene a esa tasa.") })]),
                 el("div", { class: "fr-tar is-" + tono(Q.porAnio[Q.porAnio.length - 1].acumulado) }, [el("span", { text: "Ganancia neta a " + Q.anios + " años" }), el("b", { text: local(Q.porAnio[Q.porAnio.length - 1].acumulado) }), el("small", { text: "Lo que juntó menos lo que puso" })])])]);
-        var filaQ = function (rot, f, tot, cls) { return el("tr", { class: cls || "" }, [el("td", { text: rot })].concat(Q.meses.map(function (x) { var v = f(x); return el("td", { class: cls && v < 0 ? "fr-mal" : "", text: local(v).replace(codMon() + " ", "") }); })).concat([el("td", { text: tot == null ? "" : local(tot).replace(codMon() + " ", "") })])); };
-        s5.appendChild(el("h3", { style: "margin:16px 0 6px", text: "Estado proyectado, primeros 12 meses (" + codMon() + ")" }));
-        s5.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla fr-esc" }, [
-            el("thead", {}, [el("tr", {}, [el("th", { text: "" })].concat(cabM.map(function (t) { return el("th", { text: t }); })).concat([el("th", { text: "12 meses" })]))]),
-            el("tbody", {}, [filaQ("Ingresos", function (x) { return x.ingresos; }, Q.ingresos * 12), filaQ("Regalía " + pct(val("regalia")), function (x) { return -x.regalia; }, -Q.regalia * 12),
-                conFee ? filaQ("Fee de administración " + pct(val("fee")), function (x) { return -x.fee; }, -Q.fee * 12) : null,
-                filaQ("Fee de marketing " + pct(m.marketing), function (x) { return -x.marketing; }, -Q.marketing * 12), filaQ("Costos", function (x) { return -x.costos; }, -Q.costos * 12),
-                filaQ("Le queda", function (x) { return x.utilidad; }, Q.utilidadAnio, "fr-tot"),
-                filaQ("Acumulado (arranca debiendo la inversión)", function (x) { return x.acumulado; }, null, "fr-tot")])])]));
+        /* Mes a mes, cada año plegable: el resumen del año se ve y al abrirlo salen sus 12 meses. */
+        var MCL = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+        var etiMes = function (ym) { return MCL[+ym.slice(5) - 1] + " " + ym.slice(2, 4); };
+        var sumaAnio = function (ms, k) { return r2(ms.reduce(function (a, x) { return a + x[k]; }, 0)); };
+        var filaY = function (ms, rot, f, tot, cls) { return el("tr", { class: cls || "" }, [el("td", { text: rot })].concat(ms.map(function (x) { var v = f(x); return el("td", { class: cls && v < 0 ? "fr-mal" : "", text: local(v).replace(codMon() + " ", "") }); })).concat([el("td", { text: tot == null ? "" : local(tot).replace(codMon() + " ", "") })])); };
+        s5.appendChild(el("h3", { style: "margin:16px 0 6px", text: "Estado proyectado, mes a mes por año (" + codMon() + ")" }));
+        for (var yy = 1; yy <= Q.anios; yy++) {
+            (function (y) {
+                var ms = Q.mesesAnios.slice((y - 1) * 12, y * 12), primero = ms[0].mes, ultimo = ms[ms.length - 1];
+                var resumen = "Año " + y + " · " + etiMes(primero) + " – " + etiMes(ultimo.mes) + " · le queda " + local(sumaAnio(ms, "utilidad")) + " · acumulado " + local(ultimo.acumulado);
+                var tabla = el("table", { class: "fr-tabla fr-esc" }, [
+                    el("thead", {}, [el("tr", {}, [el("th", { text: "" })].concat(ms.map(function (x) { return el("th", { text: etiMes(x.mes) }); })).concat([el("th", { text: "Año " + y })]))]),
+                    el("tbody", {}, [filaY(ms, "Ingresos", function (x) { return x.ingresos; }, sumaAnio(ms, "ingresos")), filaY(ms, "Regalía " + pct(val("regalia")), function (x) { return -x.regalia; }, -sumaAnio(ms, "regalia")),
+                        conFee ? filaY(ms, "Fee de administración " + pct(val("fee")), function (x) { return -x.fee; }, -sumaAnio(ms, "fee")) : null,
+                        filaY(ms, "Fee de marketing " + pct(m.marketing), function (x) { return -x.marketing; }, -sumaAnio(ms, "marketing")), filaY(ms, "Costos", function (x) { return -x.costos; }, -sumaAnio(ms, "costos")),
+                        filaY(ms, "Le queda", function (x) { return x.utilidad; }, sumaAnio(ms, "utilidad"), "fr-tot"),
+                        filaY(ms, "Acumulado (arranca debiendo la inversión)", function (x) { return x.acumulado; }, null, "fr-tot")])]);
+                s5.appendChild(el("details", { class: "fr-anio", open: y === 1 }, [el("summary", { style: "cursor:pointer;padding:8px 0;font-weight:600", text: resumen }), el("div", { style: "overflow-x:auto" }, [tabla])]));
+            })(yy);
+        }
         s5.appendChild(el("h3", { style: "margin:16px 0 6px", text: "Año por año" }));
         s5.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla fr-esc" }, [
             el("thead", {}, [el("tr", {}, ["", "Le queda en el año", "Acumulado"].map(function (t) { return el("th", { text: t }); }))]),

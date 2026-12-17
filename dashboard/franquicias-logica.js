@@ -252,10 +252,11 @@
         if (inv > 0 && util > 0 && util * n > inv) { var lo = 0, hi = 1; while (van(hi) > 0 && hi < 64) hi *= 2; for (var i = 0; i < 80; i++) { var mid = (lo + hi) / 2; if (van(mid) > 0) lo = mid; else hi = mid; } tir = r2((Math.pow(1 + lo, 12) - 1) * 100); }
         else if (inv > 0 && util > 0) { var a = -0.99, b = 0; for (var j = 0; j < 80; j++) { var m2 = (a + b) / 2; if (van(m2) > 0) a = m2; else b = m2; } tir = r2((Math.pow(1 + a, 12) - 1) * 100); }
         var ac = -inv, meses = mesesDesde(p.inicio || "2027-01", 12).map(function (m) { ac = r2(ac + util); return { mes: m, ingresos: r2(ing), regalia: reg, fee: fee, marketing: mk, costos: cos, utilidad: util, acumulado: ac }; });
+        var ac3 = -inv, todos = mesesDesde(p.inicio || "2027-01", n).map(function (m) { ac3 = r2(ac3 + util); return { mes: m, ingresos: r2(ing), regalia: reg, fee: fee, marketing: mk, costos: cos, utilidad: util, acumulado: ac3 }; });
         var ac2 = -inv, porAnio = []; for (var y = 1; y <= anios; y++) { ac2 = r2(ac2 + util * 12); porAnio.push({ anio: y, utilidad: r2(util * 12), acumulado: ac2 }); }
         return { inversion: r2(inv), ingresos: r2(ing), regalia: reg, fee: fee, marketing: mk, costos: cos, pagaCalistenia: r2(reg + fee + mk), utilidadMes: util, utilidadAnio: r2(util * 12),
             margen: ing ? r2(util / ing * 100) : null, paybackMeses: inv > 0 && util > 0 ? Math.ceil(inv / util) : null, roiAnual: inv > 0 ? r2(util * 12 / inv * 100) : null,
-            tir: tir, van: r2(van(Math.pow(1 + d / 100, 1 / 12) - 1)), anios: anios, descuento: d, meses: meses, porAnio: porAnio };
+            tir: tir, van: r2(van(Math.pow(1 + d / 100, 1 / 12) - 1)), anios: anios, descuento: d, meses: meses, mesesAnios: todos, porAnio: porAnio };
     }
 
     var API = { renta: renta, cuotaPrestamo: cuotaPrestamo, saldoPrestamo: saldoPrestamo, inmueble: inmueble, proyeccion: proyeccion, MODELO: MODELO, modelo: modelo, liquidacion: liquidacion, calcular: calcular, franquiciado: franquiciado, usd: usd, prestamos: prestamos, escenario: escenario, franquiciadoSede: franquiciadoSede, mesDe: mesDe, mesesDesde: mesesDesde, nLibre: nLibre };
