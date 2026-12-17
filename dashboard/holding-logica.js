@@ -19,7 +19,7 @@
         /* Pavelcorp todavía no está en el ERP: la fila aparece con el aviso hasta que se conecte su fuente. */
         /* Hybrid y Xtreme: todavía sin ERP, sus totales de Xperto llegan a Firestore (hx_mensual y hx_diario, agente de Hybrid o carga manual). */
         { id: "hybrid", nombre: "Hybrid", corto: "Hybrid", rubro: "Gimnasios · Bolivia · sin ERP", moneda: "BOB", tz: "America/La_Paz", fuente: "hx", href: "hybrid-xtreme.html?empresa=hybrid", color: "#d4a017" },
-        { id: "xtreme", nombre: "Xtreme", corto: "Xtreme", rubro: "Gimnasio · Bolivia · sin ERP", moneda: "BOB", tz: "America/La_Paz", fuente: "hx", href: "hybrid-xtreme.html?empresa=xtreme", color: "#c2185b" },
+        { id: "xtreme", nombre: "Extreme", corto: "Extreme", rubro: "Gimnasio · Bolivia · sin ERP", moneda: "BOB", tz: "America/La_Paz", fuente: "hx", href: "hybrid-xtreme.html?empresa=xtreme", color: "#c2185b" },
         { id: "pavelcorp", nombre: "Pavelcorp", corto: "Pavelcorp", rubro: "Empresa del grupo · sin conectar", moneda: "USD", tz: "America/La_Paz", fuente: "sin_fuente", color: "#9085e9" }
     ];
     var MONEDAS = { BOB: { corto: "Bs" }, PYG: { corto: "Gs" }, USD: { corto: "USD" } };

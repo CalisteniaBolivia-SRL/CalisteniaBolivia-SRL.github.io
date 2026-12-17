@@ -12,6 +12,11 @@
     }
     function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); m.hidden = !t; }
     function errTxt(e) { return e && e.code === "permission-denied" ? "Todavía no está habilitado (falta publicar las reglas del sistema)." : (e && e.message) || String(e); }
+    /* Una sucursal en un mes: su venta y, debajo, cuánto cambió contra el mismo mes del año anterior (solo esa sucursal). */
+    function celdaSuc(m, anio, s) {
+        var cur = m.suc[s], pm = anio && anio.meses.filter(function (x) { return x.mes.slice(4) === m.mes.slice(4); })[0], pv = pm && pm.suc[s], c = cur && pv ? X.variacion(cur, pv) : null;
+        return el("td", {}, [cur ? X.bs(cur) : "—", c == null ? null : el("small", { class: c >= 0 ? "hx-sube" : "hx-baja", text: "  " + (c >= 0 ? "▲ +" : "▼ ") + String(Math.abs(c)).replace(".", ",") + " %" })]);
+    }
     function kpi(t, v, s) { return el("div", { class: "op-kpi" }, [el("span", { text: t }), el("b", { text: v }), s ? el("small", { text: s }) : null]); }
     var emp = (new URLSearchParams(location.search).get("empresa") || "").toLowerCase();
     if (emp !== "hybrid" && emp !== "xtreme") emp = "";
@@ -20,9 +25,9 @@
 
     function pintar() {
         var v = $("hx-vista"); v.textContent = "";
-        var t = $("hx-titulo"); t.textContent = S.emp ? "Ventas de " + X.EMPRESAS[S.emp] : "Ventas de Hybrid y Xtreme";
+        var t = $("hx-titulo"); t.textContent = S.emp ? "Ventas de " + X.EMPRESAS[S.emp] : "Ventas de Hybrid y Extreme";
         // pestañas
-        var tabs = el("div", { class: "hx-tabs" }, [["", "Todas"], ["hybrid", "Hybrid"], ["xtreme", "Xtreme"]].map(function (p) {
+        var tabs = el("div", { class: "hx-tabs" }, [["", "Todas"], ["hybrid", "Hybrid"], ["xtreme", "Extreme"]].map(function (p) {
             return el("button", { type: "button", class: "op-btn" + (S.emp === p[0] ? " is-on" : ""), text: p[1], onclick: function () { S.emp = p[0]; pintar(); } });
         }));
         v.appendChild(tabs);
@@ -53,7 +58,7 @@
                 var tM = el("table", { class: "hx-tabla" }, [el("tr", {}, [el("th", { text: "Mes" }), el("th", { text: "Ventas" }), el("th", { text: "vs " + (a.anio - 1) }), el("th", { text: "" })].concat(sucs.map(function (s) { return el("th", { text: s }); })))]);
                 a.meses.forEach(function (m) {
                     tM.appendChild(el("tr", {}, [el("td", { text: m.nombre + (m.mes === curMes ? " (en curso)" : "") }), el("td", { text: X.bs(m.ingresos) }), el("td", { class: m.cambio == null ? "" : m.cambio >= 0 ? "hx-sube" : "hx-baja", text: m.cambio == null ? "—" : (m.cambio >= 0 ? "▲ " : "▼ ") + String(Math.abs(m.cambio)).replace(".", ",") + " %" }),
-                        el("td", {}, [el("span", { class: "hx-barra", style: "width:" + Math.max(1, Math.round(m.ingresos / max * 120)) + "px" })])].concat(sucs.map(function (s) { return el("td", { text: m.suc[s] ? X.bs(m.suc[s]) : "—" }); }))));
+                        el("td", {}, [el("span", { class: "hx-barra", style: "width:" + Math.max(1, Math.round(m.ingresos / max * 120)) + "px" })])].concat(sucs.map(function (s) { return celdaSuc(m, cal[i + 1], s); }))));
                 });
                 var d = el("details", { class: "hx-anio" }, [el("summary", {}, [el("b", { text: String(a.anio) }), el("span", { text: " · " + X.bs(a.ingresos) })]), el("div", { class: "op-scroll" }, [tM])]);
                 if (i === 0) d.open = true; v.appendChild(el("section", { class: "op-card" }, [d]));
