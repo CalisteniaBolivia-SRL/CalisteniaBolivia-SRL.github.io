@@ -223,7 +223,6 @@
             el("div", { class: "fr-form" }, [
                 campo("proy_hoy", "Franquicias que ya operan hoy", "", "sedes", "1", "Pagan regalías todo el año; sin local nuestro."),
                 campo("proy_inm", "Sedes nuevas con local nuestro", "", "% de las aperturas", "5", "Las demás alquilan a un tercero: solo regalías."),
-                campo("proy_crec", "Crecimiento de los ingresos por sede", "", "% por año", "0.5"),
                 campo("proy_costo", "Nuestro costo por sede por mes", "USD", "", "50", "Soporte, sistema y administración de la red."),
                 campo("proy_a1", "Aperturas " + (a0 + 1), "", "sedes", "1"), campo("proy_a2", "Aperturas " + (a0 + 2), "", "sedes", "1"), campo("proy_a3", "Aperturas " + (a0 + 3), "", "sedes", "1"),
                 campo("proy_a4", "Aperturas " + (a0 + 4), "", "sedes", "1"), campo("proy_a5", "Aperturas " + (a0 + 5), "", "sedes", "1")
@@ -606,6 +605,10 @@
         sel.value = esLoc() ? "LOCAL" : "USD";
         sel.onchange = function () { if (M.modelo) M.modelo.moneda = sel.value; guardarModelo(); pintar(); };
         bar.appendChild(el("label", { class: "op-campo" }, ["Trabajar en", sel]));
+        var crec = el("input", { type: "number", min: "0", step: "0.5", inputmode: "decimal", "aria-label": "Crecimiento anual de los ingresos (%)", value: String(M.modelo.proy_crec) });
+        crec.onchange = function () { var v = Math.max(0, Number(String(crec.value).replace(",", ".")) || 0); M.modelo.proy_crec = v; guardarModelo(); pintar(); };
+        bar.appendChild(el("label", { class: "op-campo" }, ["Crecimiento anual de los ingresos (%)", crec]));
+        bar.appendChild(el("small", { class: "op-muted", text: "Fórmula: ingresos del año n = ingresos de hoy × (1 + tasa)^(n − 1). Es la misma tasa que en Financiar franquicia." }));
     }
     function pintar() { barraMoneda(); tabs(); var mt = $("fr-moneda"); if (mt) mt.textContent = "Todo en " + (esLoc() ? (LOC === "Gs" ? "guaraníes (Gs)" : "bolivianos (Bs)") : "dólares (USD)") + "."; var v = $("fr-vista"); v.textContent = ""; v.appendChild(M.vista === "modelo" ? vistaModelo() : M.vista === "esc" ? vistaEscenario() : M.vista === "paquete" ? vistaPaquete() : M.vista === "lista" ? vistaFranquiciados() : M.vista === "liq" ? vistaLiquidaciones() : vistaMia()); }
 

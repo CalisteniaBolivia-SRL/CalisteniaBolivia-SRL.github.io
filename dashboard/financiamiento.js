@@ -78,7 +78,7 @@
     function vistaSim() {
         var w = el("div", { class: "fi-dos" }), res = el("div", { style: "display:flex;flex-direction:column;gap:10px" });
         function pintar() {
-            var r = L.simular(M.sim); res.textContent = "";
+            var r = L.simular(Object.assign({}, M.sim, { crec: M.modelo && M.modelo.proy_crec != null ? M.modelo.proy_crec : 5 })); res.textContent = "";
             var tono = r.semaforo, t = tono === "ok" ? "La cuota le cierra" : tono === "warn" ? "Le cierra justo" : "No le cierra";
             var d = r.cobertura == null ? "No hay crédito: no hay cuota que pagar." : "Antes de la cuota le quedan " + usd(r.antesCuota) + " por mes y la cuota es " + usd(r.credito.cuota) + ": cubre " + x(r.cobertura) + ". Conviene 1,3 veces o más.";
             res.appendChild(el("div", { class: "fi-sem is-" + tono }, [el("b", { text: t }), el("span", { text: d })]));
@@ -140,6 +140,10 @@
         sel.value = moneda;
         sel.onchange = function () { moneda = sel.value; try { localStorage.setItem(KEYM, moneda); } catch (e) {} if (M.modelo) M.modelo.moneda = moneda; if (COLM) COLM.doc("_modelo").set({ moneda: moneda }, { merge: true }).catch(function () {}); pintar(); };
         bar.appendChild(el("label", { class: "op-campo" }, ["Moneda para trabajar", sel]));
+        var crec = el("input", { type: "number", min: "0", step: "0.5", inputmode: "decimal", "aria-label": "Crecimiento anual de los ingresos (%)", value: String(M.modelo && M.modelo.proy_crec != null ? M.modelo.proy_crec : 5) });
+        crec.onchange = function () { var v = Math.max(0, Number(String(crec.value).replace(",", ".")) || 0); if (M.modelo) M.modelo.proy_crec = v; if (COLM) COLM.doc("_modelo").set({ proy_crec: v }, { merge: true }).catch(function () {}); pintar(); };
+        bar.appendChild(el("label", { class: "op-campo" }, ["Crecimiento anual de los ingresos (%)", crec]));
+        bar.appendChild(el("small", { class: "op-muted", text: "Fórmula: ingresos del año n = ingresos de hoy × (1 + tasa)^(n − 1). Es la misma tasa que en Franquicias." }));
         var mt = $("fi-moneda-txt"); if (mt) mt.textContent = "Todo en " + (esLoc() ? (LOC === "Gs" ? "guaraníes (Gs)" : "bolivianos (Bs)") : "dólares (USD)") + ".";
         VISTAS.forEach(function (v) { var b = el("button", { type: "button", role: "tab", class: M.vista === v[0] ? "is-on" : "", "aria-selected": M.vista === v[0] ? "true" : "false", text: v[1] }); b.onclick = function () { M.vista = v[0]; pintar(); }; t.appendChild(b); });
         var c = $("fi-vista"); c.textContent = ""; VISTAS.forEach(function (v) { if (v[0] === M.vista) c.appendChild(v[2]()); });
