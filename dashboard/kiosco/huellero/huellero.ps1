@@ -10,13 +10,17 @@
 #   -Probar       prueba el lector (lo detecta y lee un dedo).    ...huellero.ps1 -Probar
 #   -Registrar    registra la huella de un cliente (CI/teléfono). ...huellero.ps1 -Registrar
 #   -Estado       cuántas huellas hay y si responde el servidor.   ...huellero.ps1 -Estado
+#   -GuardarLlave guarda (cifrada) la llave de servicio de Servisofts para traer las huellas del sistema. Se escribe una sola vez.
+#   -Sincronizar  trae ahora las huellas del sistema (Servisofts) y muestra cuántas llegaron. De fondo se hace solo cada 10 minutos.
 # Necesita: el programa del lector (ZKFinger SDK / driver ZK9500: instala libzkfp.dll) y C:\huellero\config.json (ver config.ejemplo.json).
 # =====================================================================================================
-param([switch]$Probar, [switch]$Registrar, [switch]$Estado)
+param([switch]$Probar, [switch]$Registrar, [switch]$Estado, [switch]$GuardarLlave, [switch]$Sincronizar)
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.4'
+$VERSION = '1.5'
 $Dir = 'C:\huellero'
 $Url = 'https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/huelleroIngesta'
+$UrlHuellasErp = 'https://calistenia.servisofts.com/mcp/huellas/sucursal/'
+$ArchLlave = Join-Path $Dir 'llave.dat'; $ArchSync = Join-Path $Dir 'sync.json'
 $ArchHuellas = Join-Path $Dir 'huellas.dat'; $ArchHuellasViejo = Join-Path $Dir 'huellas.json'; $ArchCola = Join-Path $Dir 'cola.json'; $ArchConfig = Join-Path $Dir 'config.json'; $Pausa = Join-Path $Dir 'pausa.flag'; $Log = Join-Path $Dir 'huellero.log'
 if (-not (Test-Path $Dir)) { New-Item -ItemType Directory -Path $Dir | Out-Null }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -104,7 +108,84 @@ function Migrar-Huellas {
     Remove-Item $ArchHuellasViejo -Force
 }
 try { Migrar-Huellas } catch { Registrar-Log ('no se pudieron cifrar las huellas: ' + $_.Exception.Message); Write-Host $_.Exception.Message -ForegroundColor Red; exit 3 }
-function Cargar-En-Memoria($L, $lista) { foreach ($h in $lista) { [void][ZK]::ZKFPM_DBAdd($L.Db, [uint32]$h.fid, [Convert]::FromBase64String($h.tpl), [uint32][Convert]::FromBase64String($h.tpl).Length) } }
+# Carga las plantillas en el lector. Si el lector rechaza alguna (p. ej. una del sistema en un formato que no entiende), lo anota:
+# es la señal de la prueba de compatibilidad con las huellas de los molinetes.
+function Cargar-En-Memoria($L, $lista) {
+    $mal = @{ local = 0; erp = 0 }
+    foreach ($h in $lista) { $b = [Convert]::FromBase64String($h.tpl); if ([ZK]::ZKFPM_DBAdd($L.Db, [uint32]$h.fid, $b, [uint32]$b.Length) -ne 0) { if ($h.origen -eq 'erp') { $mal.erp++ } else { $mal.local++ } } }
+    if ($mal.local -or $mal.erp) { Registrar-Log ("el lector rechazó plantillas: propias={0} del sistema={1}" -f $mal.local, $mal.erp) }
+}
+
+# ---------- llave de servicio de Servisofts (cifrada, nunca en texto) ----------
+# La llave la entrega Servisofts en persona o por llamada; se escribe con -GuardarLlave y queda en llave.dat con DPAPI de la máquina.
+# Nunca se escribe en el registro, en pantalla ni en config.json.
+$EntropiaLlave = [Text.Encoding]::UTF8.GetBytes('calistenia-huellero-llave-v1')
+function Guardar-Llave([string]$llave) { [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($llave), $EntropiaLlave, [Security.Cryptography.DataProtectionScope]::LocalMachine)) | Set-Content -Path $ArchLlave -Encoding ASCII }
+function Leer-Llave { if (-not (Test-Path $ArchLlave)) { return $null }; [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String((Get-Content $ArchLlave -Raw -Encoding ASCII).Trim()), $EntropiaLlave, [Security.Cryptography.DataProtectionScope]::LocalMachine)) }
+
+# ---------- huellas del sistema (Servisofts) ----------
+# GET <UrlHuellasErp><sucursal> con la llave. Respuesta: formato, generado (se usa como «desde» la próxima vez), habilitados,
+# huellas_vigentes y personas (cada una con sus huellas: key_huella, dedo, plantilla base64, tamano, formato_v10, actualizada).
+# Las del sistema se guardan con origen 'erp' junto a las registradas acá (origen local), en el mismo archivo cifrado.
+# Regla de Servisofts: se borra toda persona que no venga en «habilitados» y toda plantilla que no venga en «huellas_vigentes».
+# Solo se aplica a las del sistema: las registradas en esta computadora no las toca (con la llave de prueba, «habilitados» trae una sola persona).
+function Lista-De($x) { if ($null -eq $x) { return @() }; if ($x -is [array]) { return @($x) }; if ($x -is [string]) { return @($x) }; if ($x.PSObject.Properties.Name -contains 'key_usuario' -or $x.PSObject.Properties.Name -contains 'key_huella') { return @($x) }; return @($x.PSObject.Properties | ForEach-Object { $_.Value }) }
+function Clave-De($x, $campo) { if ($x -is [string]) { return $x }; return [string]$x.$campo }
+function Tiene($o, $campo) { return ($null -ne $o) -and ($o.PSObject.Properties.Name -contains $campo) }
+function Reconciliar($lista, $resp) {
+    $r = @{ agregadas = 0; actualizadas = 0; borradas = 0; descartadas = 0; cambio = $false }
+    $locales = @($lista | Where-Object { $_.origen -ne 'erp' })
+    $erp = [ordered]@{}; foreach ($h in @($lista | Where-Object { $_.origen -eq 'erp' -and $_.key_huella })) { $erp[[string]$h.key_huella] = $h }
+    $max = 0; foreach ($h in $lista) { if ([int]$h.fid -gt $max) { $max = [int]$h.fid } }
+    foreach ($p in (Lista-De $resp.personas)) {
+        $ku = [string]$p.key_usuario; if (-not $ku) { continue }
+        $nom = [string]$p.nombre; if (-not $nom) { $nom = ([string]$p.Nombres + ' ' + [string]$p.Apellidos).Trim() }
+        foreach ($hu in (Lista-De $p.huellas)) {
+            $kh = [string]$hu.key_huella; $tpl = [string]$hu.plantilla
+            if (-not $kh -or -not $tpl -or $hu.formato_v10 -eq $false) { $r.descartadas++; continue }
+            try { $n = [Convert]::FromBase64String($tpl).Length } catch { $n = 0 }
+            if ($n -lt 200 -or $n -gt 4096) { $r.descartadas++; continue }
+            if ($erp.Contains($kh)) {
+                $v = $erp[$kh]
+                if ($v.tpl -ne $tpl -or $v.key_usuario -ne $ku) { $erp[$kh] = [pscustomobject]@{ fid = [int]$v.fid; key_usuario = $ku; nombre = $nom; tpl = $tpl; fecha = [string]$hu.actualizada; origen = 'erp'; key_huella = $kh }; $r.actualizadas++ }
+            } else { $max++; $erp[$kh] = [pscustomobject]@{ fid = $max; key_usuario = $ku; nombre = $nom; tpl = $tpl; fecha = [string]$hu.actualizada; origen = 'erp'; key_huella = $kh }; $r.agregadas++ }
+        }
+    }
+    $fuera = @{}
+    foreach ($b in (Lista-De $resp.huellas_borradas)) { $k = Clave-De $b 'key_huella'; if ($k) { $fuera[$k] = 1 } }
+    $hab = $null; if (Tiene $resp 'habilitados') { $hab = @{}; foreach ($x in (Lista-De $resp.habilitados)) { $hab[(Clave-De $x 'key_usuario')] = 1 } }
+    $vig = $null; if (Tiene $resp 'huellas_vigentes') { $vig = @{}; foreach ($x in (Lista-De $resp.huellas_vigentes)) { $vig[(Clave-De $x 'key_huella')] = 1 } }
+    foreach ($kh in @($erp.Keys)) {
+        $v = $erp[$kh]
+        if ($fuera.ContainsKey($kh) -or ($hab -and -not $hab.ContainsKey([string]$v.key_usuario)) -or ($vig -and -not $vig.ContainsKey($kh))) { $erp.Remove($kh); $r.borradas++ }
+    }
+    $r.cambio = ($r.agregadas + $r.actualizadas + $r.borradas) -gt 0
+    $r.lista = @($locales) + @($erp.Values)
+    return $r
+}
+# Una consulta a Servisofts. completa = sin «desde» (se hace al arrancar y cada 6 horas). Devuelve @{ ok; codigo; texto }.
+function Sincronizar-Erp($c, [bool]$completa) {
+    $llave = Leer-Llave
+    if (-not $llave) { return @{ ok = $false; codigo = 0; texto = 'no hay llave guardada (usar -GuardarLlave)' } }
+    $estado = $null; if (Test-Path $ArchSync) { try { $estado = Get-Content $ArchSync -Raw -Encoding UTF8 | ConvertFrom-Json } catch { } }
+    if (-not $estado -or -not $estado.generado) { $completa = $true }
+    $u = $UrlHuellasErp + [uri]::EscapeDataString([string]$c.sucursal)
+    if (-not $completa) { $u += '?desde=' + [uri]::EscapeDataString([string]$estado.generado) }
+    try { $resp = Invoke-RestMethod -Uri $u -Method Get -Headers @{ Authorization = 'Bearer ' + $llave } -TimeoutSec 30 }
+    catch {
+        $cod = 0; try { $cod = [int]$_.Exception.Response.StatusCode } catch { }
+        $txt = switch ($cod) { 401 { 'llave inválida o anulada' } 403 { 'sucursal no permitida para esta llave' } 429 { 'límite de consultas por hora (o IP bloqueada 15 min)' } default { 'sin respuesta: ' + $_.Exception.Message } }
+        Registrar-Log "huellas del sistema: error $cod ($txt)"; return @{ ok = $false; codigo = $cod; texto = $txt }
+    }
+    if ($resp.formato -and [string]$resp.formato -ne 'ZKFinger 10.0') { Registrar-Log ('huellas del sistema: formato desconocido ' + [string]$resp.formato); return @{ ok = $false; codigo = 0; texto = 'formato desconocido' } }
+    $r = Reconciliar (Leer-Huellas) $resp
+    if ($r.cambio) { Guardar-Huellas $r.lista }
+    $ahora = (Get-Date).ToString('s'); $ultCompleta = if ($completa) { $ahora } elseif ($estado) { [string]$estado.completa } else { '' }
+    (ConvertTo-Json -InputObject ([pscustomobject]@{ generado = [string]$resp.generado; completa = $ultCompleta; ultima = $ahora }) -Compress) | Set-Content $ArchSync -Encoding UTF8
+    $txt = "{0}: +{1} nuevas, {2} actualizadas, {3} borradas, {4} descartadas, {5} del sistema en total" -f ($(if ($completa) { 'completa' } else { 'cambios' })), $r.agregadas, $r.actualizadas, $r.borradas, $r.descartadas, @($r.lista | Where-Object { $_.origen -eq 'erp' }).Count
+    Registrar-Log ('huellas del sistema ' + $txt)
+    return @{ ok = $true; codigo = 200; texto = $txt }
+}
 
 function Llamar($c, $cuerpo) {
     $h = @{ 'x-huellero-sucursal' = [string]$c.sucursal; 'x-huellero-clave' = [string]$c.clave }
@@ -135,9 +216,33 @@ if ($Probar) {
 
 # ---------- modo -Estado ----------
 if ($Estado) {
-    $c = Leer-Config; $n = (Leer-Huellas).Count
-    Write-Host "Sucursal: $($c.sucursal)"; Write-Host "Huellas registradas en esta computadora: $n"
+    $c = Leer-Config; $todas = @(Leer-Huellas); $n = $todas.Count; $nErp = @($todas | Where-Object { $_.origen -eq 'erp' }).Count
+    Write-Host "Sucursal: $($c.sucursal)"; Write-Host "Huellas en esta computadora: $n (registradas acá: $($n - $nErp), traídas del sistema: $nErp)"
+    Write-Host ('Llave de Servisofts: ' + $(if (Test-Path $ArchLlave) { 'guardada (cifrada)' } else { 'no guardada' }))
+    if (Test-Path $ArchSync) { $s = Get-Content $ArchSync -Raw -Encoding UTF8 | ConvertFrom-Json; Write-Host "Última consulta de huellas del sistema: $($s.ultima)" }
     try { $r = Llamar $c @{ accion = 'latido'; version = $VERSION; registradas = $n; lector = $false }; Write-Host 'Servidor: responde y la clave es válida.' -ForegroundColor Green } catch { Write-Host ('Servidor: ' + $_.Exception.Message) -ForegroundColor Red }
+    exit 0
+}
+
+# ---------- modo -GuardarLlave ----------
+# La llave se escribe oculta (no se ve en pantalla) y se guarda cifrada. No se prueba acá: cada consulta cuenta para el límite por hora.
+if ($GuardarLlave) {
+    $s = Read-Host 'Escribí la llave de servicio que te dictó Servisofts (no se ve mientras escribís)' -AsSecureString
+    $p = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
+    try { $llave = ([Runtime.InteropServices.Marshal]::PtrToStringBSTR($p)) -replace '\s', '' } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($p) }
+    if ($llave.Length -lt 20) { Write-Host 'La llave es demasiado corta: no se guardó. Revisala con Servisofts.' -ForegroundColor Red; exit 1 }
+    Guardar-Llave $llave; $llave = $null
+    Registrar-Log 'llave de servicio guardada'
+    Write-Host 'LISTO: llave guardada cifrada en C:\huellero\llave.dat. Ahora probá con sincronizar-huellas.bat.' -ForegroundColor Green
+    exit 0
+}
+
+# ---------- modo -Sincronizar ----------
+if ($Sincronizar) {
+    $c = Leer-Config
+    Set-Content -Path $Pausa -Value (Get-Date -Format 's')   # el programa de fondo espera mientras se escribe el archivo de huellas
+    try { $r = Sincronizar-Erp $c $true } finally { Remove-Item $Pausa -ErrorAction SilentlyContinue }
+    if ($r.ok) { Write-Host ('LISTO: ' + $r.texto) -ForegroundColor Green } else { Write-Host ('No se pudo: ' + $r.texto) -ForegroundColor Red }
     exit 0
 }
 
@@ -196,6 +301,9 @@ $c = Leer-Config
 Registrar-Log "inicio v$VERSION sucursal=$($c.sucursal)"
 $L = $null; $ultimoCambio = [datetime]::MinValue; $ultimoLatido = [datetime]::MinValue; $ultFid = -1; $ultHora = [datetime]::MinValue; $mapa = @{}; $nombres = @{}; $nHuellas = 0
 $enCamino = New-Object System.Collections.ArrayList   # entradas enviadas sin esperar: se revisan en cada vuelta
+# Huellas del sistema: al arrancar (completa) y cada 10 min (solo cambios); completa cada 6 h. Son 6-7 consultas por hora (límite: 12).
+# Llave anulada o sucursal no permitida: se espera 1 h. Límite superado: 20 min.
+$proximaSync = Get-Date; $ultimaCompleta = [datetime]::MinValue
 function A-La-Cola($key, $fecha) {
     $cola = @(); if (Test-Path $ArchCola) { $cola = @(Get-Content $ArchCola -Raw -Encoding UTF8 | ConvertFrom-Json) }
     $cola += [pscustomobject]@{ key_usuario = $key; fecha = $fecha }; (ConvertTo-Json -InputObject @($cola) -Compress) | Set-Content $ArchCola -Encoding UTF8
@@ -247,6 +355,13 @@ while ($true) {
             $ultimoLatido = [datetime]::MinValue   # huellas nuevas: latido ya, para que el servidor traiga sus datos del ERP antes de que entren
         }
         Revisar-Envios
+        if ((Get-Date) -ge $proximaSync) {
+            $completa = ((Get-Date) - $ultimaCompleta).TotalHours -ge 6
+            $rs = Sincronizar-Erp $c $completa
+            if ($rs.ok -and $completa) { $ultimaCompleta = Get-Date }
+            $proximaSync = if ($rs.ok -or $rs.codigo -eq 0) { (Get-Date).AddMinutes(10) } elseif ($rs.codigo -eq 429) { (Get-Date).AddMinutes(20) } elseif ($rs.codigo -in 401, 403) { (Get-Date).AddHours(1) } else { (Get-Date).AddMinutes(10) }
+            if (-not $rs.ok -and $rs.codigo -eq 0 -and -not (Test-Path $ArchLlave)) { $proximaSync = (Get-Date).AddMinutes(5) }   # todavía no hay llave: se revisa cada 5 min, sin consultar
+        }
         # latido sin esperar (cada minuto): manda quiénes tienen huella acá (solo sus keys, nunca la huella) para que el servidor tenga listos
         # sus datos del ERP; además mantiene despierto el servidor y abierta la conexión, para que la entrada llegue al toque
         if (((Get-Date) - $ultimoLatido).TotalSeconds -gt 60) { $ultimoLatido = Get-Date; try { $tarea = Enviar-Sin-Esperar $c @{ accion = 'latido'; version = $VERSION; registradas = $nHuellas; lector = $true; keys = @($mapa.Values); personas = $personas }; [void]$enCamino.Add(@{ T = $tarea; Tipo = 'latido' }) } catch { Registrar-Log ('latido: ' + $_.Exception.Message) } }
