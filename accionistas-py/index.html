@@ -10,8 +10,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<script>
+/* Sigue el tema del centro de mando (cm_tema_v2): oscuro por defecto; blanco si la persona lo eligió. */
+(function () {
+  var R = document.documentElement;
+  function poner() { var t = null; try { t = localStorage.getItem("cm_tema_v2"); } catch (e) {} R.setAttribute("data-theme", t === "blanco" ? "light" : "dark"); }
+  poner();
+  window.addEventListener("storage", function (e) { if (e.key === "cm_tema_v2") poner(); });
+})();
+</script>
 <style>
-:root {
+:root, :root[data-theme="dark"] {
   color-scheme: dark;
   --page: #000000;
   --surface: #141414;
@@ -31,8 +40,7 @@
   --down: #e66767;
   --error: #e66767;
 }
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
+:root[data-theme="light"] {
     color-scheme: light;
     --page: #f4f4f2;
     --surface: #fcfcfb;
@@ -52,7 +60,6 @@
     --down: #c03636;
     --error: #c03636;
   }
-}
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--page); color: var(--ink); font-family: "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.45; }
