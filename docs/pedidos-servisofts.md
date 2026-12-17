@@ -1,6 +1,6 @@
 # Pedidos a Servisofts · Centro de mando de Capital Corp / Calistenia
 
-Documento para el equipo de Servisofts. Son dos cambios en el S-ERP y en el MCP de Calistenia. No hace falta ningún dato privado nuestro para hacerlos.
+Documento para el equipo de Servisofts. Son pedidos de cambios en el S-ERP, en el MCP de Calistenia y en la publicación de las apps. No hace falta ningún dato privado nuestro para hacerlos.
 
 ## 1. Botón «Pagar con QR» en la venta de caja (S-ERP, Bolivia y Paraguay)
 
@@ -42,6 +42,25 @@ En los dos casos, los permisos tienen que ser los mismos del usuario (sus sucurs
 1. Actualizar el secreto `SECRET_KEY` del repositorio con la clave SSH vigente y su `config` (host, puerto y usuario).
 2. Confirmar que el servidor acepta SSH desde GitHub Actions (o indicarnos el host y el puerto correctos).
 3. Mientras tanto, publicar a mano la versión actual de `main` (`npm ci && npm run build` y copiar `build/` a la ruta de siempre). Trae el botón «QR» en la venta de paquetes.
+
+## 4. Que el MCP de Calistenia entregue las huellas (plantillas) de los clientes habilitados
+
+**Para qué:** en las sucursales sin molinete usamos un lector USB ZKTeco **ZK9500** en la computadora de atención al cliente (ya funciona en Equipetrol). Hoy cada cliente tiene que registrar su huella de nuevo en ese lector, aunque ya la tenga en los molinetes. Queremos usar las huellas que ya están en el sistema.
+
+**Lo que hay hoy:** la herramienta `huellas_cliente` del MCP muestra las huellas registradas, pero **sin la plantilla**. Las plantillas están en la base del servidor ZKTeco (`get_all_huellas` / `usuario_huella`), y el servicio de Windows las carga en cada molinete en la tabla `templatev10` (ZKFinger 10).
+
+**Lo que pedimos:**
+
+1. **Una herramienta nueva del MCP, de solo lectura**, por ejemplo `huellas_sucursal`:
+   - Entrada: `key_sucursal` y, opcionalmente, `desde` (fecha y hora) para traer solo lo que cambió.
+   - Salida: las personas **habilitadas** en esa sucursal (la misma lista que se manda a los molinetes: clientes con paquete vigente y personal con permiso de molinete). Para cada una, `key_usuario` y sus huellas: número de dedo, `template` tal como se carga en `templatev10` (texto base64), `size` y fecha de la última actualización.
+   - Si se usa `desde`, también las huellas **borradas** desde esa fecha (`key_usuario` y número de dedo), para quitarlas del lector.
+2. **Un permiso aparte** para esa herramienta, que no tenga el resto de los usuarios del MCP. Solo lo usa la cuenta del centro de mando que atiende a los huelleros. Son datos biométricos: que cada consulta quede registrada (quién, cuándo, qué sucursal).
+3. **Confirmar el formato:** que es ZKFinger 10.0 y si `template` es la plantilla del dispositivo sin cambios. El ZK9500 trabaja con ZKFinger 10 (`libzkfp.dll`), así que debería servir.
+
+**Primero una prueba con una sola persona:** si les resulta más rápido, antes de la herramienta completa nos pueden pasar la plantilla de **una persona de nuestro equipo**, que nosotros indicamos. Con eso comprobamos que el ZK9500 la reconoce. Si no la reconoce, no hace falta seguir.
+
+**Qué hacemos nosotros con las huellas:** las pide nuestro servidor y van directo a la computadora de la sucursal, que las guarda en su disco para comparar el dedo. No las guardamos en ninguna base nuestra. Cada computadora recibe solo las de su sucursal.
 
 ---
 Contacto: Dirección de Capital Corp. Cualquier duda técnica, por este mismo repositorio.
