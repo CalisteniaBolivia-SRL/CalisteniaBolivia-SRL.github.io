@@ -98,7 +98,8 @@
                 campo("ingresos", "Ingresos promedio por mes de una sede", "USD", "", "500"),
                 campo("inversion", "Inversión del franquiciado", "USD", "", "1000", "Local, equipamiento, obra y capital de trabajo (además de la cuota de entrada)."),
                 campo("costos", "Costos operativos por mes", "USD", "", "100", "Alquiler, sueldos, servicios, mantenimiento."),
-                campo("admin_propia", "Administración propia por mes", "USD", "", "100", "Solo cuenta si NO toma el paquete administrativo.")
+                campo("admin_propia", "Administración propia por mes", "USD", "", "100", "Solo cuenta si NO toma el paquete administrativo."),
+                campo("software", "Costo de software por mes", "USD", "", "50", "Monto fijo por mes, se suma a sus costos.")
             ])]));
         function calcF() {
             var f = F.franquiciado(m); resF.textContent = "";

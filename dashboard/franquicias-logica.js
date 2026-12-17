@@ -6,7 +6,7 @@
    ===================================================================================================== */
 (function (raiz) {
     "use strict";
-    var MODELO = { cuota: 25000, regalia: 10, backoffice: 5.5, backoffice_on: true, marketing: 2, ingresos: 10000, inversion: 60000, costos: 5000, admin_propia: 1000,
+    var MODELO = { cuota: 25000, regalia: 10, backoffice: 5.5, backoffice_on: true, marketing: 2, ingresos: 10000, inversion: 60000, costos: 5000, admin_propia: 1000, software: 0,
         /* Inmueble (modelo McDonald's): Calistenia Company compra el local y se lo alquila al franquiciado. */
         inm_precio: 150000, inm_obra: 20000, inm_financiado: 70, inm_tasa: 9, inm_plazo: 15, inm_gastos: 1.5,
         inm_renta_base: 10, inm_renta_pct: 12, inm_alquiler: 1500, inm_plusvalia: 3, inm_contrato: 20,
@@ -41,7 +41,7 @@
     /* Lo que gana el franquiciado: utilidad, margen, payback, retorno y los años 1 a 5. */
     function franquiciado(m) {
         m = modelo(m); var c = calcular(m);
-        var adm = m.backoffice_on ? 0 : m.admin_propia, gastos = r2(m.costos + adm);
+        var adm = m.backoffice_on ? 0 : m.admin_propia, gastos = r2(m.costos + adm + m.software);
         var util = r2(m.ingresos - c.totalMes - gastos), inv = r2(m.cuota + m.inversion);
         var queda = 1 - c.pct / 100;
         var anios = [], acum = -inv;
@@ -81,7 +81,7 @@
         var rentaTotal = r2(rt.renta * mesesC), pagadoBanco = r2(cuota * mesesP), gastosTotal = r2(gastos * mesesC);
         /* el franquiciado: deja de pagar su alquiler de hoy (va dentro de sus costos) y paga la renta */
         var adm = m.backoffice_on ? 0 : m.admin_propia, alq = Math.min(m.inm_alquiler, m.costos);
-        var gastosF = r2(m.costos - alq + rt.renta + adm), util = r2(m.ingresos - c.totalMes - gastosF), invF = r2(m.cuota + m.inversion);
+        var gastosF = r2(m.costos - alq + rt.renta + adm + m.software), util = r2(m.ingresos - c.totalMes - gastosF), invF = r2(m.cuota + m.inversion);
         var antes = franquiciado(m);
         return { inversion: inv, prestamo: prestamo, propio: propio, rentaBase: base, rentaPorcentual: rt.porcentual, renta: rt.renta, aplica: rt.aplica,
             ingresosQuiebre: m.inm_renta_pct > 0 ? Math.ceil(base / (m.inm_renta_pct / 100)) : null,
