@@ -11,13 +11,17 @@
         inm_precio: 150000, inm_obra: 20000, inm_financiado: 70, inm_tasa: 9, inm_plazo: 15, inm_gastos: 1.5,
         inm_renta_base: 10, inm_renta_pct: 12, inm_alquiler: 1500, inm_plusvalia: 3, inm_contrato: 20,
         /* Proyección a 5 años de la red: aperturas por año, cuántas con local nuestro, crecimiento y nuestro costo por sede. */
-        proy_hoy: 0, proy_a1: 1, proy_a2: 2, proy_a3: 3, proy_a4: 4, proy_a5: 5, proy_inm: 50, proy_crec: 5, proy_costo: 500 };
+        proy_hoy: 0, proy_a1: 1, proy_a2: 2, proy_a3: 3, proy_a4: 4, proy_a5: 5, proy_inm: 50, proy_crec: 5, proy_costo: 500,
+        /* Tipo de cambio (moneda local por USD), para mostrar la regla en Bs o Gs. */
+        tc: 6.96 };
     function r2(n) { return Math.round(n * 100) / 100; }
     function num(v, d) { var t = String(v == null ? "" : v).trim().replace(",", "."); if (t === "" || typeof v === "boolean") return d; var n = Number(t); return isFinite(n) && n >= 0 ? n : d; }
     /* Junta lo guardado con los valores por defecto (lo que falte o no sea número, va por defecto). */
     function modelo(m) {
         m = m || {}; var o = {};
         Object.keys(MODELO).forEach(function (k) { o[k] = k === "backoffice_on" ? (m[k] == null ? MODELO[k] : !!m[k]) : num(m[k], MODELO[k]); });
+        /* Moneda de la regla: "USD" (por defecto) o "LOCAL" (Bs en Bolivia, Gs en Paraguay). Los montos se guardan siempre en USD. */
+        o.moneda = m.moneda === "LOCAL" ? "LOCAL" : "USD";
         return o;
     }
     /* Lo que paga una franquicia por un mes, sobre sus ingresos brutos. */

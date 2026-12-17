@@ -20,8 +20,17 @@
     }
     function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); }
     function errTxt(e) { return e && e.code === "permission-denied" ? "Tu usuario no tiene permiso para esto." : (e && e.message) || String(e); }
-    function plata(n) { return F.usd(n); }
-    function usd(n) { return F.usd(n); }
+    /* Moneda de la regla (Dirección la elige en Modelo): los montos se guardan en USD; acá solo cambia cómo se muestran y se escriben. */
+    var LOC = PY ? "Gs" : "Bs";
+    function esLoc() { return !!(M.modelo && M.modelo.moneda === "LOCAL"); }
+    function tcv() { return M.modelo && M.modelo.tc > 0 ? M.modelo.tc : 1; }
+    function codMon() { return esLoc() ? LOC : "USD"; }
+    function conv(n) { return esLoc() ? n * tcv() : n; }          /* USD → moneda elegida */
+    function desconv(v) { return esLoc() ? v / tcv() : v; }       /* moneda elegida → USD (para guardar) */
+    function enCampo(n) { return String(Math.round(conv(n) * 100) / 100); }
+    function usd(n) { return n == null || !isFinite(n) ? "—" : F.usd(conv(n)).replace("USD ", codMon() + " "); }
+    function usdFijo(n) { return F.usd(n); }                      /* siempre en USD (Vender una sede, embajadores) */
+    function plata(n) { return usd(n); }
     function pct(n) { return String(n).replace(".", ",") + " %"; }
     function db() { return firebase.firestore(); }
     function col(n) { return db().collection((PY ? "py_" : "") + n); }
@@ -32,13 +41,14 @@
     function norm(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim(); }
     function kpi(t, v, s, tono) { return el("div", { class: "op-kpi" + (tono ? " is-" + tono : "") }, [el("span", { text: t }), el("b", { text: v }), s ? el("small", { text: s }) : null]); }
 
-    var M = { yo: "", nombre: "", admin: false, vista: "mi", franq: [], liq: [], mes: mesAnt(hoy().slice(0, 7)), modelo: F.modelo() };
+    var M = { yo: "", nombre: "", admin: false, vista: "mi", franq: [], liq: [], mes: mesAnt(hoy().slice(0, 7)), modelo: F.modelo({ tc: PY ? 7500 : 6.96 }) };
 
     /* ---------- datos ---------- */
     function cargar() {
         var f = M.admin ? col("fr_franquicia").get() : col("fr_franquicia").where("uids", "array-contains", M.yo).get();
         var l = M.admin ? col("fr_liquidacion").get() : col("fr_liquidacion").where("uids", "array-contains", M.yo).get();
-        var c = M.admin ? col("fr_franquicia").doc("_modelo").get().then(function (d) { M.modelo = F.modelo(d.exists ? d.data() : null); }, function () {}) : null;
+        /* La regla (incluida la moneda) la lee todo el mundo; si las reglas de Firestore no dejan leerla, queda el valor por defecto. */
+        var c = col("fr_franquicia").doc("_modelo").get().then(function (d) { var dd = d.exists ? d.data() : {}; M.modelo = F.modelo(dd); if (dd.tc == null && PY) M.modelo.tc = 7500; }, function () {});
         return Promise.all([f, l, c]).then(function (a) {
             M.franq = a[0].docs.filter(function (d) { return d.id.charAt(0) !== "_"; }).map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (x, y) { return String(x.nombre).localeCompare(String(y.nombre)); });
             M.liq = a[1].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (x, y) { return String(y.mes).localeCompare(String(x.mes)); });
@@ -57,17 +67,31 @@
         var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" }), m = M.modelo, resF = el("div"), resC = el("div"), resI = el("div"), resP = el("div");
         function calc() { calcF(); calcC(); calcI(); calcP(); }
         function campo(k, label, pre, post, step, ayuda) {
-            var i = el("input", { type: "number", min: "0", step: step, inputmode: "decimal", value: String(m[k]), "aria-label": label });
-            var ver = pre === "USD" ? el("small", { class: "fr-ver", text: usd(m[k]) }) : null;
-            i.addEventListener("input", function () { if (i.value === "") return; var v = Number(i.value); if (!isFinite(v) || v < 0) return; m[k] = v; if (ver) ver.textContent = usd(v); calc(); guardarModelo(); });
-            i.addEventListener("blur", function () { if (i.value === "") { i.value = String(m[k]); } });
-            return el("label", { class: "op-campo fr-campo" }, [el("span", { class: "fr-lbl", text: label }), el("span", { class: "fr-in" }, [pre ? el("span", { text: pre }) : null, i, post ? el("span", { text: post }) : null]), ver, ayuda ? el("small", { class: "op-muted", text: ayuda }) : null]);
+            /* Los campos en USD se escriben y se muestran en la moneda de la regla; se guardan en USD. */
+            var enUSD = pre === "USD";
+            var i = el("input", { type: "number", min: "0", step: enUSD && esLoc() ? String(Math.max(1, Math.round(Number(step) * tcv()))) : step, inputmode: "decimal", value: enUSD ? enCampo(m[k]) : String(m[k]), "aria-label": label });
+            var ver = enUSD ? el("small", { class: "fr-ver", text: usd(m[k]) }) : null;
+            i.addEventListener("input", function () { if (i.value === "") return; var v = Number(i.value); if (!isFinite(v) || v < 0) return; m[k] = enUSD ? desconv(v) : v; if (ver) ver.textContent = usd(m[k]); calc(); guardarModelo(); });
+            i.addEventListener("blur", function () { if (i.value === "") { i.value = enUSD ? enCampo(m[k]) : String(m[k]); } });
+            return el("label", { class: "op-campo fr-campo" }, [el("span", { class: "fr-lbl", text: label }), el("span", { class: "fr-in" }, [pre ? el("span", { text: enUSD ? codMon() : pre }) : null, i, post ? el("span", { text: post }) : null]), ver, ayuda ? el("small", { class: "op-muted", text: ayuda }) : null]);
         }
         function tarjeta(t, v, p1, nota, tono) {
             return el("div", { class: "fr-tar" + (tono ? " is-" + tono : "") }, [el("span", { text: t }), el("b", { text: v }), p1 ? el("p", { text: p1 }) : null, nota ? el("small", { text: nota }) : null]);
         }
         var bo = el("input", { type: "checkbox" }); bo.checked = !!m.backoffice_on;
         bo.addEventListener("change", function () { m.backoffice_on = bo.checked; calc(); guardarModelo(); });
+
+        /* ===== 0. Moneda de la regla (Dirección elige en qué moneda se ve y se escribe todo el módulo) ===== */
+        var mon = el("select", { "aria-label": "Moneda de la regla" }, [el("option", { value: "USD", text: "Dólares (USD)" }), el("option", { value: "LOCAL", text: LOC === "Gs" ? "Guaraníes (Gs)" : "Bolivianos (Bs)" })]);
+        mon.value = esLoc() ? "LOCAL" : "USD";
+        var tcIn = el("input", { type: "number", min: "0", step: "0.01", inputmode: "decimal", value: String(m.tc), "aria-label": "Tipo de cambio" });
+        var tcBox = el("label", { class: "op-campo" }, ["Tipo de cambio (" + LOC + " por USD)", tcIn]);
+        tcBox.style.display = esLoc() ? "" : "none";
+        mon.addEventListener("change", function () { m.moneda = mon.value; guardarModelo(); pintar(); });
+        tcIn.addEventListener("change", function () { var v = Number(tcIn.value); if (!(v > 0)) { tcIn.value = String(m.tc); return; } m.tc = v; guardarModelo(); pintar(); });
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Moneda de la regla" }),
+            el("p", { class: "op-muted", text: "Elegí en qué moneda se muestra y se escribe todo el módulo: el franquiciado, las liquidaciones y el tablero. Los montos se guardan siempre en dólares; el tipo de cambio pasa la plata a " + LOC + "." }),
+            el("div", { class: "op-grid" }, [el("label", { class: "op-campo" }, ["Moneda", mon]), tcBox])]));
 
         /* ===== 1. El negocio del franquiciado: payback y KPI ===== */
         w.appendChild(el("div", { class: "fr-parte" }, [el("span", { text: "1" }), el("div", {}, [el("h2", { text: "El negocio del franquiciado" }), el("p", { class: "op-muted", text: "Lo que le mostramos al que quiere comprar: cuánto pone, cuánto le queda por mes y en cuánto recupera su plata." })])]));
@@ -232,19 +256,19 @@
         w.appendChild(lista);
         /* alta / edición */
         var f = M.editar || {}, i = {};
-        function c(k, label, attrs) { var x = el("input", Object.assign({ type: "text", maxlength: "120" }, attrs || {})); x.value = f[k] != null ? (Array.isArray(f[k]) ? f[k].join(", ") : String(f[k])) : ""; i[k] = x; return el("label", { class: "op-campo" }, [label, x]); }
+        function c(k, label, attrs) { var x = el("input", Object.assign({ type: "text", maxlength: "120" }, attrs || {})); x.value = f[k] != null ? (Array.isArray(f[k]) ? f[k].join(", ") : String(f[k])) : ""; if (k === "cuota_pagada" && f[k] != null) x.value = enCampo(f[k]); i[k] = x; return el("label", { class: "op-campo" }, [label, x]); }
         var bo = el("input", { type: "checkbox" }); bo.checked = !!f.backoffice;
         var est = el("select", {}, ["Firmada", "En obra", "Abierta", "Cerrada"].map(function (t) { return el("option", { value: t, text: t }); })); est.value = f.estado || "Firmada";
         var g = el("button", { type: "button", class: "op-btn is-fuerte", text: f.id ? "Guardar cambios" : "Agregar franquicia", onclick: function () {
             var nom = i.nombre.value.trim(); if (nom.length < 3) { msg("Escribí el nombre de la franquicia.", "warn"); return; }
-            var doc = { nombre: nom, contacto: i.contacto.value.trim(), ciudad: i.ciudad.value.trim(), firma: i.firma.value || "", cuota_pagada: Number(i.cuota_pagada.value) || 0, backoffice: bo.checked, estado: est.value,
+            var doc = { nombre: nom, contacto: i.contacto.value.trim(), ciudad: i.ciudad.value.trim(), firma: i.firma.value || "", cuota_pagada: Math.round(desconv(Number(i.cuota_pagada.value) || 0) * 100) / 100, backoffice: bo.checked, estado: est.value,
                 uids: i.uids.value.split(/[,;\s]+/).map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 10), fecha_mod: new Date().toISOString(), por: M.nombre };
             g.disabled = true;
             (f.id ? col("fr_franquicia").doc(f.id).set(doc) : col("fr_franquicia").add(doc)).then(function () { M.editar = null; msg("Guardado.", "ok"); return cargar(); }).then(pintar, function (e) { msg(errTxt(e), "bad"); g.disabled = false; });
         } });
         w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: f.id ? "Editar " + f.nombre : "Nueva franquicia" }), el("div", { class: "fr-form" }, [
             c("nombre", "Nombre de la franquicia"), c("contacto", "Contacto (teléfono o correo)"), c("ciudad", "Ciudad"),
-            c("firma", "Fecha de firma", { type: "date" }), c("cuota_pagada", "Cuota pagada (USD)", { type: "number", min: "0", step: "100" }),
+            c("firma", "Fecha de firma", { type: "date" }), c("cuota_pagada", "Cuota pagada (" + codMon() + ")", { type: "number", min: "0", step: esLoc() ? String(Math.round(100 * tcv())) : "100" }),
             el("label", { class: "op-campo" }, ["Estado", est]), el("label", { class: "op-campo" }, ["Paquete administrativo", el("span", {}, [bo, " Sí, lo administramos nosotros (" + pct(M.modelo.backoffice) + ")"])]),
             el("div", { class: "is-todo" }, [c("uids", "Usuarios del ERP de los inversionistas (keys, separadas por coma): ven «Mi franquicia»")]),
             el("div", { class: "op-acc is-todo" }, [g, f.id ? el("button", { type: "button", class: "op-btn", text: "Cancelar", onclick: function () { M.editar = null; pintar(); } }) : null])])]));
@@ -258,22 +282,22 @@
         var sel = el("input", { type: "month", value: M.mes, max: hoy().slice(0, 7) }); sel.addEventListener("change", function () { M.mes = sel.value || M.mes; pintar(); });
         var mo = M.modelo;
         var sec = el("section", { class: "op-card" }, [el("h2", { text: "Liquidación de " + nombreMes(M.mes) }), el("div", { class: "op-acc" }, [el("label", { class: "op-campo" }, ["Mes", sel])]),
-            el("p", { class: "op-muted", text: "Escribí los ingresos brutos del mes de cada franquicia, en USD. Se cobra el " + pct(mo.regalia) + " de regalías, el " + pct(mo.marketing) + " de fee de marketing y el " + pct(mo.backoffice) + " a las que tienen el paquete administrativo (los porcentajes salen de la pestaña Modelo)." })]);
+            el("p", { class: "op-muted", text: "Escribí los ingresos brutos del mes de cada franquicia, en " + (esLoc() ? LOC === "Gs" ? "guaraníes" : "bolivianos" : "USD") + ". Se cobra el " + pct(mo.regalia) + " de regalías, el " + pct(mo.marketing) + " de fee de marketing y el " + pct(mo.backoffice) + " a las que tienen el paquete administrativo (los porcentajes salen de la pestaña Modelo)." })]);
         if (!M.franq.length) { sec.appendChild(el("p", { class: "op-vacio", text: "Primero cargá las franquicias." })); w.appendChild(sec); return w; }
         var filas = [], tot = { ing: 0, reg: 0, bo: 0, total: 0 };
         var cuerpo = el("tbody");
         function fila(f) {
             var guardada = M.liq.filter(function (l) { return l.franquicia === f.id && l.mes === M.mes; })[0];
-            var inp = el("input", { type: "number", min: "0", step: "100", value: String(guardada ? guardada.ingresos : "") });
+            var inp = el("input", { type: "number", min: "0", step: esLoc() ? String(Math.round(100 * tcv())) : "100", value: guardada ? enCampo(guardada.ingresos) : "" });
             var tdReg = el("td"), tdMk = el("td"), tdBo = el("td"), tdTot = el("td");
-            function calc() { var l = F.liquidacion(inp.value, f.backoffice, mo); tdReg.textContent = plata(l.regalia); tdMk.textContent = plata(l.marketing); tdBo.textContent = f.backoffice ? plata(l.backoffice) : "—"; tdTot.textContent = plata(l.total); return l; }
+            function calc() { var l = F.liquidacion(desconv(Number(inp.value) || 0), f.backoffice, mo); tdReg.textContent = plata(l.regalia); tdMk.textContent = plata(l.marketing); tdBo.textContent = f.backoffice ? plata(l.backoffice) : "—"; tdTot.textContent = plata(l.total); return l; }
             inp.addEventListener("input", calc); calc();
             var pag = el("input", { type: "checkbox" }); pag.checked = !!(guardada && guardada.pagado);
             filas.push({ f: f, inp: inp, pag: pag, calc: calc });
             return el("tr", {}, [el("td", {}, [el("b", { text: f.nombre }), el("br"), el("small", { class: "op-muted", text: guardada ? "guardada" : "" })]), el("td", {}, [inp]), tdReg, tdMk, tdBo, tdTot, el("td", {}, [pag])]);
         }
         M.franq.filter(function (f) { return f.estado !== "Cerrada"; }).forEach(function (f) { cuerpo.appendChild(fila(f)); });
-        sec.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla" }, [el("thead", {}, [el("tr", {}, ["Franquicia", "Ingresos brutos (USD)", "Regalías " + pct(mo.regalia), "Marketing " + pct(mo.marketing), "Paquete adm. " + pct(mo.backoffice), "A cobrar", "Pagado"].map(function (t) { return el("th", { text: t }); }))]), cuerpo])]));
+        sec.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla" }, [el("thead", {}, [el("tr", {}, ["Franquicia", "Ingresos brutos (" + codMon() + ")", "Regalías " + pct(mo.regalia), "Marketing " + pct(mo.marketing), "Paquete adm. " + pct(mo.backoffice), "A cobrar", "Pagado"].map(function (t) { return el("th", { text: t }); }))]), cuerpo])]));
         var g = el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar liquidación", onclick: function () {
             g.disabled = true;
             Promise.all(filas.map(function (x) {
@@ -400,7 +424,7 @@
             el("div", { class: "fr-tar is-fuerte is-" + (tono(R.diferencia12) || "warn") }, [el("span", { text: "Diferencia en 12 meses por vender " + sd.nombre }), el("b", { text: local(R.diferencia12) }), el("p", { text: "Resultado hoy: " + local(R.total.hoy.resultado) + " · Con la venta: " + local(R.total.venta.resultado) + ". No incluye lo que entra por la venta." })]),
             el("div", { class: "fr-tar" }, [el("span", { text: "La sede dejaba por mes" }), el("b", { text: local(R.sedeDejaba) }), el("small", { text: "Ingresos menos sus costos" })]),
             el("div", { class: "fr-tar" }, [el("span", { text: "Como franquicia deja por mes" }), el("b", { text: local(R.franquiciaDeja) }), el("small", { text: "Regalía " + pct(val("regalia")) + ": " + local(R.regaliaMes) + (conFee ? " + fee " + pct(val("fee")) + ": " + local(R.feeMes) : " · sin fee de administración") })]),
-            el("div", { class: "fr-tar" }, [el("span", { text: "Entra por la venta" }), el("b", { text: local(R.entra) }), el("small", { text: usd(val("precio") + val("cuota")) + " al cambio de " + String(tc).replace(".", ",") })]),
+            el("div", { class: "fr-tar" }, [el("span", { text: "Entra por la venta" }), el("b", { text: local(R.entra) }), el("small", { text: usdFijo(val("precio") + val("cuota")) + " al cambio de " + String(tc).replace(".", ",") })]),
             el("div", { class: "fr-tar is-" + tono(R.sobra) }, [el("span", { text: R.sobra < 0 ? "Falta para pagar lo marcado" : "Sobra después de pagar préstamos" }), el("b", { text: local(Math.abs(R.sobra)) }), el("small", { text: "Préstamos marcados: " + local(R.pagoPrestamos) })]),
             el("div", { class: "fr-tar" }, [el("span", { text: "Deuda hoy" }), el("b", { text: local(R.deudaAntes) }), el("small", { text: "Capital más atrasos" })]),
             el("div", { class: "fr-tar is-ok" }, [el("span", { text: "Deuda después" }), el("b", { text: local(R.deudaDespues) }), el("small", { text: "Cuotas que dejan de salir en 12 meses: " + local(R.cuotasQueSeVan) })]),
@@ -462,7 +486,7 @@
                 campo("anios", "Años que se miran", "años", "Plazo para calcular la TIR y el VAN. Por defecto 5.")]),
             el("div", { class: "fr-tars", style: "margin-top:12px" }, [
                 el("div", { class: "fr-tar is-fuerte is-" + (Q.inversion > 0 ? (dentro ? "ok" : "bad") : "warn") }, [el("span", { text: "Recupera lo que puso en (payback)" }), el("b", { text: Q.inversion > 0 ? tiempo(Q.paybackMeses) : "Falta el precio de venta" }),
-                    el("p", { text: Q.inversion > 0 ? "Pone " + local(Q.inversion) + " (" + usd(val("precio") + val("cuota")) + ") y le quedan " + local(Q.utilidadMes) + " por mes." + (Q.paybackMeses != null && !dentro ? " No llega a recuperar en los " + Q.anios + " años que se miran." : "") : "Escribí arriba el precio de venta de la sede para ver los indicadores." })]),
+                    el("p", { text: Q.inversion > 0 ? "Pone " + local(Q.inversion) + " (" + usdFijo(val("precio") + val("cuota")) + ") y le quedan " + local(Q.utilidadMes) + " por mes." + (Q.paybackMeses != null && !dentro ? " No llega a recuperar en los " + Q.anios + " años que se miran." : "") : "Escribí arriba el precio de venta de la sede para ver los indicadores." })]),
                 el("div", { class: "fr-tar" }, [el("span", { text: "Inversión" }), el("b", { text: local(Q.inversion) }), el("small", { text: "Precio de la sede más cuota de entrada" })]),
                 el("div", { class: "fr-tar is-" + tono(Q.utilidadMes) }, [el("span", { text: "Le queda por mes" }), el("b", { text: local(Q.utilidadMes) }), el("small", { text: local(Q.utilidadAnio) + " por año" })]),
                 el("div", { class: "fr-tar is-" + tono(Q.margen) }, [el("span", { text: "Margen" }), el("b", { text: pc(Q.margen) }), el("small", { text: "De cada 100 que vende, lo que le queda" })]),
@@ -502,7 +526,7 @@
             var link = el("input", { type: "url", maxlength: "300", placeholder: "https://…" }); link.value = c.kit_link;
             var cuota = el("input", { type: "number", min: "0", step: "500" }); cuota.value = c.cuota_franquicia;
             var pc = el("input", { type: "number", min: "0", max: "100", step: "0.5" }); pc.value = c.pct_franquicia;
-            var res = el("p", { class: "op-muted" }), calc = function () { res.textContent = "Comisión del embajador por cada franquicia firmada y pagada: " + usd((Number(cuota.value) || 0) * (Number(pc.value) || 0) / 100) + "."; };
+            var res = el("p", { class: "op-muted" }), calc = function () { res.textContent = "Comisión del embajador por cada franquicia firmada y pagada: " + usdFijo((Number(cuota.value) || 0) * (Number(pc.value) || 0) / 100) + "."; };
             cuota.oninput = pc.oninput = calc; calc();
             caja.appendChild(el("div", { class: "op-grid" }, [el("label", { class: "op-campo" }, ["Cuota de entrada (USD)", cuota]), el("label", { class: "op-campo" }, ["Comisión del embajador (% de la cuota)", pc]), el("label", { class: "op-campo is-ancho" }, ["Link al material de venta (presentación, números)", link])]));
             caja.appendChild(res);
@@ -535,7 +559,7 @@
             b.onclick = function () { M.vista = x[0]; pintar(); }; t.appendChild(b);
         });
     }
-    function pintar() { tabs(); var v = $("fr-vista"); v.textContent = ""; v.appendChild(M.vista === "modelo" ? vistaModelo() : M.vista === "esc" ? vistaEscenario() : M.vista === "paquete" ? vistaPaquete() : M.vista === "lista" ? vistaFranquiciados() : M.vista === "liq" ? vistaLiquidaciones() : vistaMia()); }
+    function pintar() { tabs(); var mt = $("fr-moneda"); if (mt) mt.textContent = "Todo en " + (esLoc() ? (LOC === "Gs" ? "guaraníes (Gs)" : "bolivianos (Bs)") : "dólares (USD)") + "."; var v = $("fr-vista"); v.textContent = ""; v.appendChild(M.vista === "modelo" ? vistaModelo() : M.vista === "esc" ? vistaEscenario() : M.vista === "paquete" ? vistaPaquete() : M.vista === "lista" ? vistaFranquiciados() : M.vista === "liq" ? vistaLiquidaciones() : vistaMia()); }
 
     if (PY) $("fr-eyebrow").textContent = "Calistenia Company · Paraguay · Franquicias";
     var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
