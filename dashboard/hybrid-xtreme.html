@@ -20,6 +20,7 @@
 })();
 </script>
 <script src="hx-logica.js?v=2"></script>
+<script src="hybrid-logica.js?v=2"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -31,6 +32,17 @@
   .hx-tabla th:first-child,.hx-tabla td:first-child{text-align:left}.hx-tabla th{color:var(--kt-A4A8AF);font-weight:600}
   .hx-barra{display:inline-block;height:8px;background:#E30613;vertical-align:middle;min-width:1px}
   .hx-anio>summary{cursor:pointer;font-size:16px;padding:4px 0;list-style:revert}.hx-anio>summary span{color:var(--kt-A4A8AF)}.hx-sube{color:var(--kt-6FBF95)}.hx-baja{color:var(--kt-E5736B)}
+  .hx-bloques{display:grid;gap:16px}@media (min-width:960px){.hx-bloques{grid-template-columns:1fr 1fr}}
+  .hx-bloque h3{margin:18px 0 8px;font-size:15px}.hx-bloque h2{margin:0}
+  .hx-cab{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .hx-chip{font-size:12px;padding:3px 8px;border:1px solid var(--kl-25272B);color:var(--kt-A4A8AF)}
+  .hx-cols{display:flex;align-items:flex-end;gap:6px;min-height:210px;padding-top:6px;min-width:520px}
+  .hx-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px}
+  .hx-col i{display:block;width:100%;background:#E30613}
+  .hx-col small,.hx-col span{font-size:10px;color:var(--kt-A4A8AF);white-space:nowrap}
+  .hx-suc{margin:8px 0}.hx-suc-cab{display:flex;justify-content:space-between;gap:8px;font-size:14px;flex-wrap:wrap}.hx-suc-cab span{color:var(--kt-A4A8AF)}
+  .hx-suc-track{height:8px;background:var(--kl-25272B);margin-top:4px}.hx-suc-track i{display:block;height:100%;background:#E30613}
+  .hx-fran{margin-top:14px;padding-top:6px;border-top:1px solid var(--kl-25272B)}
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
 <link rel="stylesheet" href="sala.css?v=3">
@@ -50,6 +62,6 @@
   <p class="op-msg" id="op-estado" role="status" aria-live="polite" hidden></p>
   <div id="hx-vista"></div>
 </main>
-<script src="hybrid-xtreme.js?v=4"></script>
+<script src="hybrid-xtreme.js?v=5"></script>
 </body>
 </html>
