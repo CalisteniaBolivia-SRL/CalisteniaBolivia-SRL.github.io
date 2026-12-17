@@ -483,7 +483,7 @@
             el("p", { class: "op-muted", text: "El negocio visto desde quien compra " + sd.nombre + ": pone el precio de la sede más la cuota de entrada y cada mes le queda lo que vende menos lo que nos paga (regalía" + (conFee ? ", fee de administración" : "") + " y fee de marketing " + pct(m.marketing) + ") y menos sus costos. Usa los mismos números de arriba." }),
             el("div", { class: "fr-form", style: "margin-top:10px" }, [
                 campo("cosFranq", "Costos del franquiciado por mes", MON, "Todo lo que paga para operar: alquiler, servicios, sueldos. Si no escribís nada, los costos propios de la sede más los otros que se van con ella.", true),
-                campo("descuento", "Tasa de descuento", "% por año", "Lo que el inversionista podría ganar en otro lado. Se usa para el VAN. Por defecto 12 %."),
+                campo("descuento", "Tasa de descuento", "% por año", "Lo que el inversionista podría ganar en otro lado. Se usa para el VAN."),
                 campo("anios", "Años que se miran", "años", "Plazo para calcular la TIR y el VAN. Por defecto 5.")]),
             el("div", { class: "fr-tars", style: "margin-top:12px" }, [
                 el("div", { class: "fr-tar is-fuerte is-" + (Q.inversion > 0 ? (dentro ? "ok" : "bad") : "warn") }, [el("span", { text: "Recupera lo que puso en (payback)" }), el("b", { text: Q.inversion > 0 ? tiempo(Q.paybackMeses) : "Falta el precio de venta" }),

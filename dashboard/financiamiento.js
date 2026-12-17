@@ -31,7 +31,7 @@
     var M = { vista: "opciones", modelo: m0,
         sim: { entrada: m0.cuota, obra: 30000, capital: 5000, aporte: 40, tasa: 12, plazo: 48, gracia: 3, ingresos: m0.ingresos, costos: 5000, regalia: m0.regalia, marketing: m0.marketing },
         cmp: [
-            { nombre: "A · Calistenia financia la cuota de entrada", monto: Math.round(m0.cuota * 0.7), tasa: 0, plazo: 12, gracia: 0 },
+            { nombre: "A · Calistenia financia la cuota de entrada", monto: m0.cuota, tasa: 0, plazo: 12, gracia: 0 },
             { nombre: "B · Banco o cooperativa aliada (obra y capital)", monto: 24000, tasa: 14, plazo: 48, gracia: 3 },
             { nombre: "C · Equipos a plazos o leasing", monto: 12000, tasa: 10, plazo: 24, gracia: 0 }
         ] };
@@ -154,7 +154,7 @@
         msg("Cargando…");
         var col = firebase.firestore().collection((PY ? "py_" : "") + "fr_franquicia");
         col.doc("_modelo").get().then(function (d) {
-            if (d.exists) { var m = F.modelo(d.data()); M.modelo = m; M.sim.entrada = m.cuota; M.sim.ingresos = m.ingresos; M.sim.regalia = m.regalia; M.sim.marketing = m.marketing; M.cmp[0].monto = Math.round(m.cuota * 0.7); }
+            if (d.exists) { var m = F.modelo(d.data()); M.modelo = m; M.sim.entrada = m.cuota; M.sim.ingresos = m.ingresos; M.sim.regalia = m.regalia; M.sim.marketing = m.marketing; M.cmp[0].monto = m.cuota; }
         }, function () {}).then(function () { msg(""); pintar(); });
     });
 })();
