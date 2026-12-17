@@ -500,7 +500,7 @@
         s4.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Volver a leer ventas, costos y préstamos", onclick: function () { E.estado = ""; pintar(); } })]));
         w.appendChild(s4);
         /* 5. cómo le queda al franquiciado que compra la sede */
-        var Q = F.franquiciadoSede({ inicio: R.meses[0], inversion: (val("precio") + val("cuota")) * tc, ingresos: val("ingFranq"), regalia: val("regalia"), fee: val("fee"), conFee: conFee, marketing: m.marketing, costos: val("cosFranq"), descuento: val("descuento"), anios: val("anios") });
+        var Q = F.franquiciadoSede({ crec: m.proy_crec, inicio: R.meses[0], inversion: (val("precio") + val("cuota")) * tc, ingresos: val("ingFranq"), regalia: val("regalia"), fee: val("fee"), conFee: conFee, marketing: m.marketing, costos: val("cosFranq"), descuento: val("descuento"), anios: val("anios") });
         var tiempo = function (n) { if (n == null) return "No recupera"; var a = Math.floor(n / 12), r = n % 12; return n + (n === 1 ? " mes" : " meses") + (a ? " (" + a + (a === 1 ? " año" : " años") + (r ? " y " + r + (r === 1 ? " mes" : " meses") : "") + ")" : ""); };
         var pc = function (n) { return n == null ? "—" : (n < 0 ? "−" : "") + pct(Math.abs(n)); };
         var dentro = Q.paybackMeses != null && Q.paybackMeses <= Q.anios * 12;

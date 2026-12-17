@@ -243,22 +243,36 @@
        p: { inversion (precio + cuota de entrada), ingresos, regalia %, fee %, conFee, marketing %, costos (por mes),
             descuento (% anual, para el VAN), anios (horizonte de TIR y VAN), inicio "AAAA-MM" }
        Sin valor de reventa al final: TIR y VAN salen solo de lo que deja la operación. */
+    /* Franquiciado de una sede (vender una sede). La tasa de crecimiento sube los INGRESOS cada año
+       (ingresos del año n = ingresos de hoy × (1 + tasa)^(n − 1)); los costos se quedan como hoy. */
     function franquiciadoSede(p) {
-        p = p || {}; var ing = Number(p.ingresos) || 0, inv = Number(p.inversion) || 0, anios = Math.max(1, Math.round(Number(p.anios) || 5)), d = Number(p.descuento) || 0;
-        var reg = r2(ing * (Number(p.regalia) || 0) / 100), fee = p.conFee ? r2(ing * (Number(p.fee) || 0) / 100) : 0, mk = r2(ing * (Number(p.marketing) || 0) / 100), cos = r2(Number(p.costos) || 0);
-        var util = r2(ing - reg - fee - mk - cos), n = anios * 12;
-        var van = function (tasaMes) { var v = -inv; for (var t = 1; t <= n; t++) v += util / Math.pow(1 + tasaMes, t); return v; };
+        p = p || {};
+        var ing = Number(p.ingresos) || 0, inv = Number(p.inversion) || 0, anios = Math.max(1, Math.round(Number(p.anios) || 5)), d = Number(p.descuento) || 0;
+        var g = Math.max(0, Number(p.crec) || 0) / 100, rg = Number(p.regalia) || 0, fe = Number(p.fee) || 0, mkp = Number(p.marketing) || 0;
+        var cos = r2(Number(p.costos) || 0), n = anios * 12;
+        var fila = function (mes, y) {
+            var i = r2(ing * Math.pow(1 + g, y - 1)), reg = r2(i * rg / 100), fee = p.conFee ? r2(i * fe / 100) : 0, mk = r2(i * mkp / 100);
+            return { mes: mes, ingresos: i, regalia: reg, fee: fee, marketing: mk, costos: cos, utilidad: r2(i - reg - fee - mk - cos) };
+        };
+        var todos = mesesDesde(p.inicio || "2027-01", n).map(function (m, t) { return fila(m, Math.floor(t / 12) + 1); });
+        var ac = -inv; todos.forEach(function (x) { ac = r2(ac + x.utilidad); x.acumulado = ac; });
+        var flujos = todos.map(function (x) { return x.utilidad; }), total = r2(flujos.reduce(function (a, v) { return a + v; }, 0));
+        var util = todos[0].utilidad;
+        var van = function (tasaMes) { var v = -inv; for (var t = 1; t <= n; t++) v += flujos[t - 1] / Math.pow(1 + tasaMes, t); return v; };
         var tir = null;
-        if (inv > 0 && util > 0 && util * n > inv) { var lo = 0, hi = 1; while (van(hi) > 0 && hi < 64) hi *= 2; for (var i = 0; i < 80; i++) { var mid = (lo + hi) / 2; if (van(mid) > 0) lo = mid; else hi = mid; } tir = r2((Math.pow(1 + lo, 12) - 1) * 100); }
-        else if (inv > 0 && util > 0) { var a = -0.99, b = 0; for (var j = 0; j < 80; j++) { var m2 = (a + b) / 2; if (van(m2) > 0) a = m2; else b = m2; } tir = r2((Math.pow(1 + a, 12) - 1) * 100); }
-        var ac = -inv, meses = mesesDesde(p.inicio || "2027-01", 12).map(function (m) { ac = r2(ac + util); return { mes: m, ingresos: r2(ing), regalia: reg, fee: fee, marketing: mk, costos: cos, utilidad: util, acumulado: ac }; });
-        var ac3 = -inv, todos = mesesDesde(p.inicio || "2027-01", n).map(function (m) { ac3 = r2(ac3 + util); return { mes: m, ingresos: r2(ing), regalia: reg, fee: fee, marketing: mk, costos: cos, utilidad: util, acumulado: ac3 }; });
-        var ac2 = -inv, porAnio = []; for (var y = 1; y <= anios; y++) { ac2 = r2(ac2 + util * 12); porAnio.push({ anio: y, utilidad: r2(util * 12), acumulado: ac2 }); }
-        return { inversion: r2(inv), ingresos: r2(ing), regalia: reg, fee: fee, marketing: mk, costos: cos, pagaCalistenia: r2(reg + fee + mk), utilidadMes: util, utilidadAnio: r2(util * 12),
-            margen: ing ? r2(util / ing * 100) : null, paybackMeses: inv > 0 && util > 0 ? Math.ceil(inv / util) : null, roiAnual: inv > 0 ? r2(util * 12 / inv * 100) : null,
-            tir: tir, van: r2(van(Math.pow(1 + d / 100, 1 / 12) - 1)), anios: anios, descuento: d, meses: meses, mesesAnios: todos, porAnio: porAnio };
+        if (inv > 0 && total > inv) { var lo = 0, hi = 1; while (van(hi) > 0 && hi < 64) hi *= 2; for (var i = 0; i < 80; i++) { var mid = (lo + hi) / 2; if (van(mid) > 0) lo = mid; else hi = mid; } tir = r2((Math.pow(1 + lo, 12) - 1) * 100); }
+        else if (inv > 0 && total > 0) { var a = -0.99, b = 0; for (var j = 0; j < 80; j++) { var m2 = (a + b) / 2; if (van(m2) > 0) a = m2; else b = m2; } tir = r2((Math.pow(1 + a, 12) - 1) * 100); }
+        /* payback: primer mes en que lo acumulado cubre la inversión */
+        var pb = null, cum = 0; if (inv <= 0) pb = 0; else for (var k = 0; k < n; k++) { cum += flujos[k]; if (cum >= inv) { pb = k + 1; break; } }
+        var porAnio = [], ac2 = -inv;
+        for (var y = 1; y <= anios; y++) { var u = r2(todos.slice((y - 1) * 12, y * 12).reduce(function (a, x) { return a + x.utilidad; }, 0)); ac2 = r2(ac2 + u); porAnio.push({ anio: y, utilidad: u, acumulado: ac2 }); }
+        var utilAnio = porAnio[0].utilidad, ingAnio = r2(todos.slice(0, 12).reduce(function (a, x) { return a + x.ingresos; }, 0));
+        return { inversion: r2(inv), ingresos: r2(ing), regalia: r2(ing * rg / 100), fee: p.conFee ? r2(ing * fe / 100) : 0, marketing: r2(ing * mkp / 100), costos: cos, pagaCalistenia: r2(ing * (rg + mkp + (p.conFee ? fe : 0)) / 100),
+            utilidadMes: util, utilidadAnio: utilAnio,
+            margen: ing ? r2(util / ing * 100) : null, paybackMeses: pb, roiAnual: inv > 0 ? r2(utilAnio / inv * 100) : null,
+            tir: tir, van: r2(van(Math.pow(1 + d / 100, 1 / 12) - 1)), anios: anios, descuento: d, crec: g * 100,
+            meses: todos.slice(0, 12), mesesAnios: todos, porAnio: porAnio };
     }
-
     var API = { renta: renta, cuotaPrestamo: cuotaPrestamo, saldoPrestamo: saldoPrestamo, inmueble: inmueble, proyeccion: proyeccion, MODELO: MODELO, modelo: modelo, liquidacion: liquidacion, calcular: calcular, franquiciado: franquiciado, usd: usd, prestamos: prestamos, escenario: escenario, franquiciadoSede: franquiciadoSede, mesDe: mesDe, mesesDesde: mesesDesde, nLibre: nLibre };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.FRANQ = API;
 })(this);
