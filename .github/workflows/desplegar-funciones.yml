@@ -1,0 +1,52 @@
+name: Publicar funciones de Firebase
+# Cada vez que cambia algo de functions/ en main, se publican solas (sin pedirle nada a nadie).
+# Acceso SIN claves, igual que reglas-firestore.yml: GitHub se identifica ante Google (Workload Identity Federation,
+# pool «github», proveedor «centro-de-comando», que solo acepta este repositorio y la rama main) y actúa como la
+# cuenta github-funciones, que solo tiene los roles para publicar funciones.
+# Publica solo las funciones que ya están en Google (ver .github/scripts/preparar-funciones.js): una función nueva
+# se publica la primera vez a mano. Nunca borra funciones.
+on:
+  push:
+    branches: [main]
+    paths: ["functions/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: publicar-funciones
+  cancel-in-progress: false
+jobs:
+  funciones:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - name: Dependencias de las funciones
+        working-directory: functions
+        run: npm ci --no-fund --no-audit
+      - name: Identificarse ante Google (sin claves)
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/144672542100/locations/global/workloadIdentityPools/github/providers/centro-de-comando
+          service_account: github-funciones@centro-de-comando-a57cf.iam.gserviceaccount.com
+          token_format: access_token
+      - name: Qué publicar y parámetros
+        id: prep
+        env:
+          PROYECTO: centro-de-comando-a57cf
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: node .github/scripts/preparar-funciones.js
+      - name: Publicar
+        env:
+          ONLY: ${{ steps.prep.outputs.only }}
+        run: npx --yes firebase-tools@16.0.0 deploy --only "$ONLY" --project centro-de-comando-a57cf --non-interactive
+      - name: Borrar el archivo de parámetros
+        if: always()
+        run: rm -f functions/.env.centro-de-comando-a57cf
