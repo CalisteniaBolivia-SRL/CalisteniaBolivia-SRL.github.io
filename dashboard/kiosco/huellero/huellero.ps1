@@ -1,7 +1,9 @@
 # =====================================================================================================
 # Huellero sin molinete · programa de la computadora de atención al cliente (Windows). Lector USB ZKTeco ZK9500.
 # El cliente pone el dedo → el programa lo reconoce → avisa al centro de mando → la tele muestra su nombre y los días que le quedan.
-# Corre escondido, sin ventanas. Las huellas (plantillas) quedan SOLO en esta computadora (C:\huellero\huellas.json): no se suben.
+# Corre escondido, sin ventanas. Las huellas (plantillas) quedan SOLO en esta computadora (C:\huellero\huellas.dat): no se suben.
+# Desde la v1.4 ese archivo está cifrado con DPAPI de Windows (alcance de la máquina): copiado a otra computadora no se puede leer.
+# El huellas.json viejo (sin cifrar) se convierte solo la primera vez y se borra.
 #
 # Modos (PowerShell):
 #   (sin nada)    funciona de fondo: reconoce y avisa.           powershell -WindowStyle Hidden -ExecutionPolicy Bypass -File C:\huellero\huellero.ps1
@@ -12,10 +14,10 @@
 # =====================================================================================================
 param([switch]$Probar, [switch]$Registrar, [switch]$Estado)
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.3'
+$VERSION = '1.4'
 $Dir = 'C:\huellero'
 $Url = 'https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/huelleroIngesta'
-$ArchHuellas = Join-Path $Dir 'huellas.json'; $ArchCola = Join-Path $Dir 'cola.json'; $ArchConfig = Join-Path $Dir 'config.json'; $Pausa = Join-Path $Dir 'pausa.flag'; $Log = Join-Path $Dir 'huellero.log'
+$ArchHuellas = Join-Path $Dir 'huellas.dat'; $ArchHuellasViejo = Join-Path $Dir 'huellas.json'; $ArchCola = Join-Path $Dir 'cola.json'; $ArchConfig = Join-Path $Dir 'config.json'; $Pausa = Join-Path $Dir 'pausa.flag'; $Log = Join-Path $Dir 'huellero.log'
 if (-not (Test-Path $Dir)) { New-Item -ItemType Directory -Path $Dir | Out-Null }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 function Registrar-Log($t) { try { Add-Content -Path $Log -Value ((Get-Date -Format 's') + ' ' + $t) -Encoding UTF8; if ((Get-Item $Log).Length -gt 1MB) { Move-Item $Log "$Log.viejo" -Force } } catch { } }
@@ -79,8 +81,29 @@ function Leer-Config {
     if ($null -eq $c.sonido) { $c | Add-Member -NotePropertyName sonido -NotePropertyValue $true -Force }
     return $c
 }
-function Leer-Huellas { if (Test-Path $ArchHuellas) { $j = Get-Content $ArchHuellas -Raw -Encoding UTF8 | ConvertFrom-Json; if ($j) { return @($j) } } return @() }
-function Guardar-Huellas($lista) { $tmp = "$ArchHuellas.tmp"; (ConvertTo-Json -InputObject @($lista) -Depth 4 -Compress) | Set-Content -Path $tmp -Encoding UTF8; Move-Item $tmp $ArchHuellas -Force }
+# ---------- huellas cifradas (DPAPI, alcance de la máquina) ----------
+# Son datos biométricos: en disco solo van cifrados. DPAPI LocalMachine: solo esta computadora los descifra (no depende de la contraseña
+# del usuario de Windows, que puede cambiar). Protege si se copia el archivo o un respaldo a otra máquina; no protege de quien ya
+# entró a esta computadora con un usuario.
+Add-Type -AssemblyName System.Security
+$Entropia = [Text.Encoding]::UTF8.GetBytes('calistenia-huellero-v1')
+function Cifrar([string]$texto) { [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($texto), $Entropia, [Security.Cryptography.DataProtectionScope]::LocalMachine)) }
+function Descifrar([string]$b64) { [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String($b64.Trim()), $Entropia, [Security.Cryptography.DataProtectionScope]::LocalMachine)) }
+function Leer-Huellas { if (Test-Path $ArchHuellas) { $j = Descifrar (Get-Content $ArchHuellas -Raw -Encoding ASCII) | ConvertFrom-Json; if ($j) { return @($j) } } return @() }
+function Guardar-Huellas($lista) { $tmp = "$ArchHuellas.tmp"; Cifrar (ConvertTo-Json -InputObject @($lista) -Depth 4 -Compress) | Set-Content -Path $tmp -Encoding ASCII; Move-Item $tmp $ArchHuellas -Force }
+# Una sola vez: el huellas.json de las versiones anteriores (sin cifrar) pasa a huellas.dat y se borra. Si ya hay .dat, se respeta el .dat.
+function Migrar-Huellas {
+    if (-not (Test-Path $ArchHuellasViejo)) { return }
+    if (-not (Test-Path $ArchHuellas)) {
+        $j = Get-Content $ArchHuellasViejo -Raw -Encoding UTF8 | ConvertFrom-Json
+        $lista = if ($j) { @($j) } else { @() }
+        Guardar-Huellas $lista
+        if ((Leer-Huellas).Count -ne $lista.Count) { throw 'No se pudo comprobar el archivo cifrado de huellas: no se borra el viejo.' }
+        Registrar-Log ("huellas cifradas: {0} pasadas a huellas.dat" -f $lista.Count)
+    }
+    Remove-Item $ArchHuellasViejo -Force
+}
+try { Migrar-Huellas } catch { Registrar-Log ('no se pudieron cifrar las huellas: ' + $_.Exception.Message); Write-Host $_.Exception.Message -ForegroundColor Red; exit 3 }
 function Cargar-En-Memoria($L, $lista) { foreach ($h in $lista) { [void][ZK]::ZKFPM_DBAdd($L.Db, [uint32]$h.fid, [Convert]::FromBase64String($h.tpl), [uint32][Convert]::FromBase64String($h.tpl).Length) } }
 
 function Llamar($c, $cuerpo) {
