@@ -45,6 +45,18 @@
 .hu-personas { margin-top: .7rem; }
 .hu-persona { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .3rem 0; border-bottom: 1px solid var(--s-linea, rgba(128,128,128,.25)); font-size: .92rem; }
 .hu-alta select { padding: .5rem; min-width: 14rem; background: transparent; color: inherit; border: 1px solid var(--s-linea, rgba(128,128,128,.5)); border-radius: 0; }
+.hu-tabs { display: flex; gap: 0; margin-top: 1rem; border-bottom: 1px solid var(--s-linea, rgba(128,128,128,.35)); }
+.hu-tab { background: transparent; color: inherit; border: 1px solid transparent; border-bottom: none; padding: .55rem 1.1rem; cursor: pointer; font: inherit; opacity: .7; border-radius: 0; }
+.hu-tab[aria-selected="true"] { opacity: 1; border-color: var(--s-linea, rgba(128,128,128,.35)); border-top: 2px solid #E30613; margin-bottom: -1px; background: var(--s-fondo2, transparent); }
+.hu-personas summary { cursor: pointer; font-weight: 700; padding: .35rem 0; }
+.hu-buscar { width: 100%; max-width: 22rem; padding: .45rem .6rem; margin: .4rem 0; background: transparent; color: inherit; border: 1px solid var(--s-linea, rgba(128,128,128,.5)); border-radius: 0; font: inherit; }
+.hu-hist { margin-top: 1rem; }
+.hu-hist ol { list-style: none; padding: 0; margin: .6rem 0 0; }
+.hu-hist li { display: grid; grid-template-columns: 6.5rem 1fr; gap: .2rem 1rem; padding: .6rem 0; border-bottom: 1px solid var(--s-linea, rgba(128,128,128,.25)); }
+.hu-hist .hu-fecha { opacity: .7; font-size: .88rem; }
+.hu-hist .hu-pr { grid-column: 2; font-size: .85rem; opacity: .75; }
+.hu-hist .hu-pr.pend { color: var(--kt-E30613, #E30613); opacity: 1; }
+.hu-hist h3 { margin: 1.2rem 0 .3rem; font-size: 1rem; }
 </style>
 </head>
 <body>
@@ -58,9 +70,16 @@
     </div>
       </header>
   <p class="op-msg" id="op-estado" role="status" aria-live="polite">Cargando…</p>
-  <div id="hu-alta"></div>
-  <div id="hu-vista" class="hu-grid"></div>
+  <div class="hu-tabs" role="tablist">
+    <button type="button" class="hu-tab" role="tab" id="tab-suc" aria-selected="true" aria-controls="pan-suc">Sucursales</button>
+    <button type="button" class="hu-tab" role="tab" id="tab-hist" aria-selected="false" aria-controls="pan-hist">Historial</button>
+  </div>
+  <section id="pan-suc" role="tabpanel" aria-labelledby="tab-suc">
+    <div id="hu-alta"></div>
+    <div id="hu-vista" class="hu-grid"></div>
+  </section>
+  <section id="pan-hist" role="tabpanel" aria-labelledby="tab-hist" class="hu-hist" hidden></section>
 </main>
-<script src="huellero.js?v=2"></script>
+<script src="huellero.js?v=3"></script>
 </body>
 </html>
