@@ -12,7 +12,7 @@
     }
     function msg(t, tipo) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tipo ? " is-" + tipo : ""); m.hidden = !t; }
     var db = function () { return firebase.firestore(); };
-    var M = { equipos: {}, asist: {}, todas: [], claves: {}, esDir: false, bajas: [] };
+    var M = { equipos: {}, asist: {}, todas: [], claves: {}, esDir: false, bajas: [], abiertas: {}, busca: {} };
     var T = (window.CM_USUARIO && window.CM_USUARIO.tableros || []).concat(window.CM_USUARIO && window.CM_USUARIO.tableros_py || []);
     M.esDir = T.indexOf("direccion") >= 0;
     function hoy() { return new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10); }
@@ -65,14 +65,29 @@
                 if (M.claves[id]) card.appendChild(el("div", { class: "hu-clave" }, [el("b", { text: "Texto para C:\\huellero\\config.json de la computadora de esa sucursal (se muestra una sola vez; copialo ahora): " }), el("div", { text: M.claves[id] })]));
                 else if (e.clave_fecha) card.appendChild(el("p", { class: "op-muted", text: "Clave creada el " + String(e.clave_fecha).slice(0, 10) + ". Si se perdió, generá una nueva (la anterior deja de servir)." }));
             }
-            var gente = Array.isArray(e.personas) ? e.personas : [];
+            var gente = (Array.isArray(e.personas) ? e.personas : []).slice().sort(function (a, b) { return String(a.nombre || a.key_usuario).localeCompare(String(b.nombre || b.key_usuario), "es"); });
             if (visto) {
-                var hu = el("div", { class: "hu-personas" }, [el("b", { text: "Huellas guardadas en esta computadora (" + gente.length + ")" })]);
+                /* Lista plegada: se abre con un toque. Se acuerda si estaba abierta (pintar() corre en cada latido). */
+                var hu = el("details", { class: "hu-personas" }, [el("summary", { text: "Huellas registradas en esta computadora (" + gente.length + ")" })]);
+                if (M.abiertas[id]) hu.open = true;
+                hu.addEventListener("toggle", function () { M.abiertas[id] = hu.open; });
                 if (!gente.length) hu.appendChild(el("p", { class: "op-muted", text: "Todavía no hay huellas registradas en esta computadora." }));
-                gente.slice(0, 200).forEach(function (p) {
-                    hu.appendChild(el("div", { class: "hu-persona" }, [el("span", { text: p.nombre || p.key_usuario }),
-                        M.puedeBorrar ? el("button", { type: "button", class: "op-btn", onclick: function () { quitarHuella(id, p); } }, ["Quitar huella"]) : null]));
-                });
+                else {
+                    var cuerpo = el("div");
+                    var busca = el("input", { type: "search", class: "hu-buscar", placeholder: "Buscar por nombre…", "aria-label": "Buscar persona" });
+                    busca.value = M.busca[id] || "";
+                    var filtrar = function () {
+                        var q = busca.value.trim().toLowerCase(); M.busca[id] = busca.value;
+                        cuerpo.textContent = "";
+                        gente.filter(function (p) { return !q || String(p.nombre || p.key_usuario).toLowerCase().indexOf(q) >= 0; }).forEach(function (p) {
+                            cuerpo.appendChild(el("div", { class: "hu-persona" }, [el("span", { text: p.nombre || p.key_usuario }),
+                                M.puedeBorrar ? el("button", { type: "button", class: "op-btn", onclick: function () { quitarHuella(id, p); } }, ["Quitar huella"]) : null]));
+                        });
+                        if (!cuerpo.firstChild) cuerpo.appendChild(el("p", { class: "op-muted", text: "Nadie con ese nombre." }));
+                    };
+                    busca.addEventListener("input", filtrar);
+                    hu.appendChild(busca); hu.appendChild(cuerpo); filtrar();
+                }
                 if (M.puedeBorrar) hu.appendChild(el("p", { class: "op-muted", text: "Para actualizar una huella: que la persona vuelva a registrarse en la computadora con el programa (reemplaza la anterior)." }));
                 card.appendChild(hu);
             }
@@ -129,6 +144,42 @@
     function apagar(id, activar) {
         db().collection("hu_equipo").doc(id).update({ activo: !!activar }).then(function () { msg(activar ? "Huellero activado." : "Huellero desactivado: la computadora ya no puede avisar entradas."); }, function (e) { msg("No se pudo cambiar: " + (e && e.message), "bad"); });
     }
+
+    /* ---------- Pestaña Historial: qué se hizo con el huellero (el detalle de cada paso está en la bitácora de desarrollo) ---------- */
+    var HISTORIAL = [
+        ["2026-12-16", "Cada entrada reconocida por el huellero queda como asistencia en el ERP.", "PR #489 · publicado"],
+        ["2026-12-16", "Pedido a Servisofts: que el sistema entregue las huellas de los clientes.", "PR #491 · publicado"],
+        ["2026-12-16", "Versión 1.4: las huellas se guardan cifradas en la computadora.", "PR #495 · publicado"],
+        ["2026-12-17", "Versión 1.5: trae solas las huellas ya registradas en el sistema (Servisofts).", "PR #497 · publicado"],
+        ["2026-12-17", "Versión 1.6: corre como servicio de Windows, arranca solo con la computadora.", "PR #498 · publicado"],
+        ["2026-12-18", "Equipetrol: huellero instalado en la computadora de la caja, con el driver del lector. Funciona y marca entradas.", "En la sucursal"],
+        ["2026-12-18", "Tarjeta «Huellero sin molinete» visible en el Centro de mando.", "PR #518 y #519 · publicado"],
+        ["2026-12-18", "Tablero: pestaña Historial y lista de huellas que se abre y se cierra, con buscador.", "Este cambio"],
+        ["2026-12-18", "Versión 1.7: registrar huellas desde calisteniabolivia.com con el mismo lector.", "PR #521 · esperando a Servisofts", true]
+    ];
+    var PENDIENTES = [
+        "Servisofts: que pase la key del punto de venta de Equipetrol y confirme que el servidor responde al registro de huella.",
+        "Con eso: publicar la versión 1.7, cargarla en la caja de Equipetrol y probar el registro desde la web con un cliente.",
+        "Apagar el huellero de la computadora con usuario ADMIN, que usa la misma clave.",
+        "Cambiar más adelante la llave de Servisofts y la clave de la computadora."
+    ];
+    function pintarHistorial() {
+        var p = $("pan-hist"); p.textContent = "";
+        p.appendChild(el("p", { class: "op-muted", text: "Lo que se fue haciendo con el huellero, de lo más viejo a lo más nuevo." }));
+        p.appendChild(el("ol", {}, HISTORIAL.map(function (h) {
+            return el("li", {}, [el("span", { class: "hu-fecha", text: h[0].split("-").reverse().join("/") }), el("span", { text: h[1] }), el("span", { class: "hu-pr" + (h[3] ? " pend" : ""), text: h[2] })]);
+        })));
+        p.appendChild(el("h3", { text: "Pendientes" }));
+        p.appendChild(el("ul", {}, PENDIENTES.map(function (t) { return el("li", { text: t }); })));
+    }
+    function pestana(cual) {
+        ["suc", "hist"].forEach(function (k) { $("tab-" + k).setAttribute("aria-selected", String(k === cual)); $("pan-" + k).hidden = k !== cual; });
+        if (cual === "hist") pintarHistorial();
+        try { history.replaceState(null, "", cual === "hist" ? "#historial" : location.pathname + location.search); } catch (e) {}
+    }
+    $("tab-suc").onclick = function () { pestana("suc"); };
+    $("tab-hist").onclick = function () { pestana("hist"); };
+    if (location.hash === "#historial") pestana("hist");
 
     $("cm-salir").onclick = function () { if (window.CM) CM.cerrarSesion(); if (window.CMFB) CMFB.salir(); try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
     var q = $("cm-quien"); if (q && window.CM_USUARIO) q.textContent = window.CM_USUARIO.nombre || "";
