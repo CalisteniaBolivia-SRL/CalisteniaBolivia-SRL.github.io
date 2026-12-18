@@ -93,7 +93,11 @@ function validarComando(b) {
    La entrada por huellero se registra también en el ERP, como la del molinete, con preparar_registro_asistencia + confirmar_operacion (MCP).
    El ERP exige paquete vigente y no repite a la misma persona en la misma hora; marca la hora «ahora» (la de la confirmación).
    Estados: ok · rechazado (regla del ERP: sin paquete, ya registrada…) · error (red o ERP caído: se reintenta) · no_aplica · apagado · pendiente. */
-const ERP_REINTENTO_MS = 20 * 60000, ERP_MAX_INTENTOS = 3;
+const ERP_REINTENTO_MS = 20 * 60000, ERP_MAX_INTENTOS = 6;
+/* Espera antes de reintentar una que dio error: 1, 2, 4… minutos (máximo 5). Así una lentitud pasajera del ERP no gasta todos los intentos seguidos. */
+const esperaErp = (intentos) => Math.min(5 * 60000, 60000 * Math.pow(2, Math.max(0, (Number(intentos) || 1) - 1)));
+/* El ERP ya tenía la asistencia de esa hora (la cargó recepción o una pasada anterior): para el huellero cuenta como registrada. */
+const erpYaEstaba = (msg) => /ya tiene (una )?asistencia/i.test(String(msg || ""));
 /* ¿Se manda al ERP? apagado = interruptor de la sucursal (hu_equipo.asistencia_erp === false). Sin paquete o vencido: el ERP lo rechazaría.
    sinDatos = el ERP no respondió y no había ficha guardada: se manda igual y decide el ERP con su propia regla. */
 function decisionErp(dias, apagado, sinDatos) {
@@ -117,16 +121,16 @@ function leerConfirmar(r) {
     if (o && (o.error || o.ok === false || o.estado === "error")) return { ok: false, motivo: limpiarTexto(String(o.error || o.mensaje || "El ERP no confirmó."), 200) };
     return { ok: true, detalle: limpiarTexto(typeof r === "string" ? r : JSON.stringify(r || {}), 200) };
 }
-/* Reintento desde el latido: solo «error» (o «pendiente» trabado más de 90 s), menos de 3 intentos, dentro de los 20 minutos
+/* Reintento desde el latido: solo «error» (esperando esperaErp desde el último intento) o «pendiente» trabado más de 90 s, menos de ERP_MAX_INTENTOS, dentro de los 20 minutos
    y en la misma hora de la entrada (el ERP evita duplicados por hora: en otra hora contaría dos veces). docId = id de hu_asistencia. */
 function puedeReintentar(a, docId, ahora) {
     if (!a || typeof a !== "object") return false;
     const t = Date.parse(String(a.fecha || "")), intentos = Number(a.erp_intentos) || 0;
     if (!(t > 0) || ahora - t > ERP_REINTENTO_MS || intentos >= ERP_MAX_INTENTOS) return false;
     if (idAsistencia(String(a.key_sucursal || ""), String(a.key_usuario || ""), ahora) !== docId) return false;
-    if (a.erp_estado === "error") return true;
+    if (a.erp_estado === "error") return ahora - (Number(a.erp_t) || 0) >= esperaErp(intentos);
     return a.erp_estado === "pendiente" && ahora - (Number(a.erp_t) || 0) > 90000;
 }
 
 module.exports = { KEY, sha, iguales, claveNueva, validarEntrada, enVivo, conTope, idAsistencia, diaLocal, estado, REFRESCO_MS, keysValidas, fichaVigente, aRefrescar, combinar, cambioVisible, personasValidas, validarComando, ACCIONES_COMANDO, limpiarTexto,
-    ERP_REINTENTO_MS, ERP_MAX_INTENTOS, decisionErp, erpTransitorio, leerPreparar, leerConfirmar, puedeReintentar };
+    ERP_REINTENTO_MS, ERP_MAX_INTENTOS, esperaErp, erpYaEstaba, decisionErp, erpTransitorio, leerPreparar, leerConfirmar, puedeReintentar };

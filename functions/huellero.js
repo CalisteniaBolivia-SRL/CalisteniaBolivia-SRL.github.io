@@ -45,15 +45,18 @@ const FICHAS = () => db().collection("hu_ficha");
 /* Registra la entrada como asistencia en el ERP (igual que el molinete): preparar_registro_asistencia + confirmar_operacion.
    El ERP exige paquete vigente y no repite a la misma persona en la misma hora, así que reintentar no duplica.
    Es la regla del negocio (pedido de Dirección 16/12/2026): toda huella reconocida en una sucursal sin molinete cuenta como asistencia. */
+const ERP_TOPE_MS = 25000;   // el ERP a veces tarda: con 15 s se perdían entradas (18/12/2026)
+const fallaErp = (motivo) => L.erpYaEstaba(motivo) ? { erp_estado: "ok", erp_detalle: L.limpiarTexto("Ya estaba en el ERP: " + motivo, 200) }
+    : { erp_estado: L.erpTransitorio(motivo) ? "error" : "rechazado", erp_detalle: L.limpiarTexto(String(motivo), 200) };
 async function asistenciaErp(mcp, suc, key) {
     try {
-        const p = L.leerPreparar(await L.conTope(mcp.llamar("preparar_registro_asistencia", { key_usuario: key, key_sucursal: suc }), 15000, { error: "timeout preparar" }));
-        if (!p.ok) return { erp_estado: L.erpTransitorio(p.motivo) ? "error" : "rechazado", erp_detalle: p.motivo };
-        const c = L.leerConfirmar(await L.conTope(mcp.llamar("confirmar_operacion", { confirmacion: p.confirmacion }), 15000, { error: "timeout confirmar" }));
-        if (!c.ok) return { erp_estado: L.erpTransitorio(c.motivo) ? "error" : "rechazado", erp_detalle: c.motivo };
+        const p = L.leerPreparar(await L.conTope(mcp.llamar("preparar_registro_asistencia", { key_usuario: key, key_sucursal: suc }), ERP_TOPE_MS, { error: "timeout preparar" }));
+        if (!p.ok) return fallaErp(p.motivo);
+        const c = L.leerConfirmar(await L.conTope(mcp.llamar("confirmar_operacion", { confirmacion: p.confirmacion }), ERP_TOPE_MS, { error: "timeout confirmar" }));
+        if (!c.ok) return fallaErp(c.motivo);
         return { erp_estado: "ok", erp_detalle: c.detalle };
     } catch (e) {
-        return { erp_estado: L.erpTransitorio(e.message) ? "error" : "rechazado", erp_detalle: L.limpiarTexto(String(e.message), 200) };
+        return fallaErp(e.message);
     }
 }
 /* Intenta y deja el resultado en hu_asistencia/<id> (erp_estado, erp_detalle, erp_intentos). */
@@ -67,7 +70,7 @@ async function intentarErp(mcp, suc, key, id) {
 }
 const paraTv = (f) => ({ nombre: f.nombre || "", apellido: f.apellido || "", dias: f.dias == null ? null : f.dias, paquete: f.paquete || "", personal: !!f.personal, cargo: f.cargo || "", foto: f.foto || "" });
 
-exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances: 3, timeoutSeconds: 60, memory: "256MiB", cors: ORIGENES }, async (req, res) => {
+exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances: 3, timeoutSeconds: 120, memory: "256MiB", cors: ORIGENES }, async (req, res) => {
     /* Con sesión del centro de mando (tablero) = pedido de Dirección/Administración: quitar huella. La PC no manda sesión. */
     if (req.get("authorization")) { await comandoHandler(req, res); return; }
     if (req.method !== "POST") { res.status(405).json({ ok: false }); return; }
@@ -97,7 +100,7 @@ exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances
             let erpReintentos = 0;
             if (s.data().asistencia_erp !== false) {
                 const fallidas = await db().collection("hu_asistencia").where("key_sucursal", "==", suc).where("erp_estado", "in", ["error", "pendiente"]).limit(10).get();
-                const listas = fallidas.docs.filter((d) => L.puedeReintentar(d.data(), d.id, Date.now())).slice(0, 2);
+                const listas = fallidas.docs.filter((d) => L.puedeReintentar(d.data(), d.id, Date.now())).slice(0, 1);   // una por latido: cada una puede tardar ~50 s
                 if (listas.length) {
                     const { mcp } = internos();
                     for (const d of listas) { await intentarErp(mcp, suc, d.data().key_usuario, d.id).catch(() => null); erpReintentos++; }
