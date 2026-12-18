@@ -77,7 +77,8 @@
                 .map(function (s) { return { key: s.key, nombre: String(s.descripcion || s.nombre || "").trim() }; }).filter(function (s) { return s.nombre; });
             if (out.length) return out.sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
             /* el sistema no devolvió sedes para este usuario: se usa la lista del centro de mando (sin key; la constancia necesita la key, las marcas no) */
-            return (window.CMFB && CMFB.util && CMFB.util.sucursales ? CMFB.util.sucursales() : Promise.resolve([])).then(function (n) { return (n || []).map(function (t) { return { key: null, nombre: String(t) }; }); });
+            /* Lista oficial de sedes (records-logica.js), no los nombres de las ventas: esos traían rótulos que no son sucursales (ej. «SERP - MULTI…»). */
+            return Promise.resolve((R.SEDES[PY ? "paraguay" : "bolivia"] || []).slice().sort(function (a, b) { return a.localeCompare(b); }).map(function (t) { return { key: null, nombre: String(t) }; }));
         });
     }
     function elegir() {
