@@ -105,6 +105,15 @@ test("ERP: errores de red se reintentan, reglas del ERP no", () => {
     assert.ok(!L.erpTransitorio("El cliente no tiene un paquete vigente."));
     assert.ok(!L.erpTransitorio("Ya tiene asistencia registrada en esta hora."));
 });
+test("ERP: espera creciente entre reintentos y «ya estaba» cuenta como registrada", () => {
+    assert.strictEqual(L.esperaErp(1), 60000);
+    assert.strictEqual(L.esperaErp(2), 120000);
+    assert.strictEqual(L.esperaErp(3), 240000);
+    assert.strictEqual(L.esperaErp(5), 300000);
+    assert.ok(L.erpYaEstaba("Ya tiene una asistencia en esta hora en Equipetrol (17:13); no se duplica"));
+    assert.ok(L.erpYaEstaba("Ya tiene asistencia registrada en esta hora."));
+    assert.ok(!L.erpYaEstaba("El cliente no tiene un paquete vigente."));
+});
 test("ERP: lee la respuesta de preparar", () => {
     assert.deepStrictEqual(L.leerPreparar({ resumen: {}, confirmacion: "CIBHT3Tk0XXlptKJLWobLghePAIJscoN", vence_en_segundos: 300 }), { ok: true, confirmacion: "CIBHT3Tk0XXlptKJLWobLghePAIJscoN" });
     assert.strictEqual(L.leerPreparar({ error: "Sin paquete vigente" }).ok, false);
@@ -125,7 +134,10 @@ test("ERP: reintento solo de errores recientes, en la misma hora y con pocos int
     assert.ok(L.puedeReintentar(a, id, t + 5 * 60000));
     assert.ok(!L.puedeReintentar(a, id, t + 25 * 60000));                                   // pasaron más de 20 min
     assert.ok(!L.puedeReintentar(a, id, Date.parse("2026-12-16T15:01:00Z")));                // ya es otra hora: contaría dos veces
-    assert.ok(!L.puedeReintentar(Object.assign({}, a, { erp_intentos: 3 }), id, t + 60000)); // tope de intentos
+    assert.ok(!L.puedeReintentar(Object.assign({}, a, { erp_intentos: 6 }), id, t + 60000)); // tope de intentos
+    assert.ok(L.puedeReintentar(Object.assign({}, a, { erp_intentos: 3, erp_t: t }), id, t + 4 * 60000));  // 3 intentos: sigue, si pasaron 4 min
+    assert.ok(!L.puedeReintentar(Object.assign({}, a, { erp_intentos: 3, erp_t: t }), id, t + 3 * 60000)); // todavía no: espera 4 min
+    assert.ok(!L.puedeReintentar(Object.assign({}, a, { erp_t: t + 60000 }), id, t + 90000));             // recién falló: espera 1 min
     assert.ok(!L.puedeReintentar(Object.assign({}, a, { erp_estado: "rechazado" }), id, t + 60000));
     assert.ok(!L.puedeReintentar(Object.assign({}, a, { erp_estado: "ok" }), id, t + 60000));
     const p = Object.assign({}, a, { erp_estado: "pendiente", erp_t: t });
