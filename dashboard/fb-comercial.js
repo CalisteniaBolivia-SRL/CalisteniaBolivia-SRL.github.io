@@ -307,7 +307,12 @@
                 campana_id: rec(c, "campana_id", 80), paquete_key: rec(c, "paquete_key", 120), paquete_nombre: rec(c, "paquete_nombre", 200), correo: correoValido(rec(c, "correo", 120)) } });
         });
         var nuevos = {}; docs.forEach(function (x) { nuevos[x.id] = 1; });
-        return col("com_ejecutiva").doc(ej).get().then(function (x) {
+        /* Si a esta ATC se le quitó la lista de la sucursal, no se le asigna de nuevo. */
+        return col("com_config").doc("plan_quitadas").get().then(function (q) {
+            var qu = (q.exists && q.data().quitadas) || {};
+            if (qu[ej + "|" + suc]) throw U.err("A esta ATC se le quitó la lista de " + suc + ". No se le asigna de nuevo.");
+            return col("com_ejecutiva").doc(ej).get();
+        }).then(function (x) {
             if (!x.exists || Number(x.data().estado) <= 0) throw U.err("Esa ATC no está en el equipo o está dada de baja.");
             if (a.reemplazar === false) return [];
             return col("com_asignacion").where("key_ejecutiva", "==", ej).get().then(function (s) {
@@ -461,7 +466,9 @@
         return col("com_asignacion").where("key_ejecutiva", "==", ej).get().then(function (s) {
             var ids = s.docs.filter(function (d) { var v = d.data(); return v.lote && Number(v.estado) > 0 && v.sucursal === suc; }).map(function (d) { return d.id; });
             var b = U.db().batch(); ids.slice(0, 450).forEach(function (id) { b.set(col("com_asignacion").doc(id), { estado: 0, fecha_edicion: ahora }, { merge: true }); });
-            return (ids.length ? b.commit() : Promise.resolve()).then(function () { return { estado: "exito", data: { quitados: Math.min(ids.length, 450) } }; });
+            /* La baja queda guardada: al armar un plan nuevo no se le vuelve a dar esa sucursal a la ATC. */
+            return (ids.length ? b.commit() : Promise.resolve()).then(function () { return col("com_config").doc("plan_quitadas").set({ quitadas: (function () { var o = {}; o[ej + "|" + suc] = { key_ejecutiva: ej, sucursal: suc, fecha: ahora, por: CMFB.usuarioKey() }; return o; })() }, { merge: true }); })
+                .then(function () { return { estado: "exito", data: { quitados: Math.min(ids.length, 450) } }; });
         });
     });
     /* Campañas con paquete exclusivo y control de caja: ventas del paquete a clientes de la lista (bien)
