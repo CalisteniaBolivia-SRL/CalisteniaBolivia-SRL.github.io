@@ -25,7 +25,7 @@
 # =====================================================================================================
 param([switch]$Probar, [switch]$Registrar, [switch]$Estado, [switch]$GuardarLlave, [switch]$Sincronizar, [switch]$Caja, [switch]$Instalar, [switch]$Desinstalar)
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.6'
+$VERSION = '1.6.1'
 $Dir = 'C:\huellero'; $Datos = Join-Path $Dir 'datos'
 $Url = 'https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/huelleroIngesta'
 $UrlHuellasErp = 'https://calistenia.servisofts.com/mcp/huellas/sucursal/'
@@ -143,7 +143,14 @@ function Cargar-En-Memoria($L, $lista) {
 $EntropiaLlave = [Text.Encoding]::UTF8.GetBytes('calistenia-huellero-llave-v1')
 function Guardar-Llave([string]$llave) { [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($llave), $EntropiaLlave, [Security.Cryptography.DataProtectionScope]::LocalMachine)) | Set-Content -Path $ArchLlave -Encoding ASCII }
 function Leer-Llave { if (-not (Test-Path $ArchLlave)) { return $null }; [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String((Get-Content $ArchLlave -Raw -Encoding ASCII).Trim()), $EntropiaLlave, [Security.Cryptography.DataProtectionScope]::LocalMachine)) }
-function Limpiar-Llave([string]$llave) { return ($llave -replace '\s', '') }
+# Se sacan espacios, saltos de línea y caracteres invisibles (lo que mete un pegado que salió mal por escritorio remoto).
+function Limpiar-Llave([string]$llave) { return ($llave -replace '[\s\p{C}]', '') }
+# $null si la llave sirve; si no, el motivo para mostrar. Una llave de Servisofts son solo letras, números y algunos signos (ASCII visible).
+function Revisar-Llave([string]$llave) {
+    if ($llave.Length -lt 20) { return 'La llave es demasiado corta: no se guardó. Copiala de nuevo completa (o revisala con Servisofts).' }
+    if ($llave -match '[^\x21-\x7E]') { return 'Lo pegado tiene letras o signos que no van en una llave (¿se copió otra cosa?): no se guardó.' }
+    return $null
+}
 
 # ---------- huellas del sistema (Servisofts) ----------
 # GET <UrlHuellasErp><sucursal> con la llave. Respuesta: formato, generado (se usa como «desde» la próxima vez), habilitados,
@@ -364,8 +371,8 @@ function Atender-Pedido($c, $L, $p, $w) {
             return @{ ok = $r.ok; texto = $(if ($r.ok) { 'LISTO: ' + $r.texto } else { 'No se pudo: ' + $r.texto }) }
         }
         'guardar_llave' {
-            $llave = Limpiar-Llave ([string]$p.llave)
-            if ($llave.Length -lt 20) { return @{ ok = $false; texto = 'La llave es demasiado corta: no se guardó. Revisala con Servisofts.' } }
+            $llave = Limpiar-Llave ([string]$p.llave); $mal = Revisar-Llave $llave
+            if ($mal) { return @{ ok = $false; texto = $mal } }
             Guardar-Llave $llave; $llave = $null; Registrar-Log 'llave de servicio guardada'
             $script:proximaSync = Get-Date
             return @{ ok = $true; texto = 'LISTO: llave guardada cifrada. Ahora probá con sincronizar-huellas.bat.' }
@@ -413,10 +420,30 @@ function Pedir($pedido) {
         }
     } catch { return $null } finally { $p.Dispose() }
 }
+# Ventana con un cuadro de contraseña: acepta pegar (Ctrl+V o clic derecho > Pegar), también por escritorio remoto.
+# La consola (Read-Host oculto) NO acepta pegar: cada Ctrl+V entraba como un carácter invisible. Queda solo si no hay ventanas.
 function Leer-Llave-Oculta {
-    $s = Read-Host 'Escribí la llave de servicio que te dictó Servisofts (no se ve mientras escribís)' -AsSecureString
-    $p = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
-    try { return Limpiar-Llave ([Runtime.InteropServices.Marshal]::PtrToStringBSTR($p)) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($p) }
+    try {
+        Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+        $f = New-Object Windows.Forms.Form -Property @{ Text = 'Huellero · llave de Servisofts'; Width = 480; Height = 220; StartPosition = 'CenterScreen'; TopMost = $true; FormBorderStyle = 'FixedDialog'; MaximizeBox = $false; MinimizeBox = $false }
+        $lb = New-Object Windows.Forms.Label -Property @{ Text = 'Pegá acá la llave de Servisofts (Ctrl+V o clic derecho > Pegar). No se ve mientras está oculta.'; Left = 12; Top = 12; Width = 440; Height = 36 }
+        $tb = New-Object Windows.Forms.TextBox -Property @{ Left = 12; Top = 52; Width = 440; UseSystemPasswordChar = $true }
+        $cu = New-Object Windows.Forms.Label -Property @{ Text = '0 caracteres'; Left = 12; Top = 80; Width = 300 }
+        $ve = New-Object Windows.Forms.CheckBox -Property @{ Text = 'Mostrar'; Left = 370; Top = 78; Width = 80 }
+        $ok = New-Object Windows.Forms.Button -Property @{ Text = 'Guardar'; Left = 270; Top = 130; Width = 85; DialogResult = 'OK' }
+        $no = New-Object Windows.Forms.Button -Property @{ Text = 'Cancelar'; Left = 367; Top = 130; Width = 85; DialogResult = 'Cancel' }
+        $tb.Add_TextChanged({ $n = (Limpiar-Llave $tb.Text).Length; $cu.Text = "$n caracteres" + $(if ($n -gt 0 -and (Revisar-Llave (Limpiar-Llave $tb.Text))) { '  (no parece una llave)' } else { '' }) })
+        $ve.Add_CheckedChanged({ $tb.UseSystemPasswordChar = -not $ve.Checked })
+        $f.Controls.AddRange(@($lb, $tb, $cu, $ve, $ok, $no)); $f.AcceptButton = $ok; $f.CancelButton = $no
+        $f.Add_Shown({ $f.Activate(); $tb.Focus() })
+        $res = $f.ShowDialog(); $txt = $tb.Text; $tb.Text = ''; $f.Dispose()
+        if ($res -ne 'OK') { return '' }
+        return Limpiar-Llave $txt
+    } catch {
+        $s = Read-Host 'Escribí la llave de servicio que te dictó Servisofts (no se ve mientras escribís)' -AsSecureString
+        $p = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
+        try { return Limpiar-Llave ([Runtime.InteropServices.Marshal]::PtrToStringBSTR($p)) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($p) }
+    }
 }
 
 # ---------- modo -Caja (ayudante en la sesión de la cajera: solo pitidos) ----------
@@ -531,10 +558,10 @@ if ($Estado) {
 }
 
 # ---------- modo -GuardarLlave ----------
-# La llave se escribe oculta (no se ve en pantalla) y se guarda cifrada. No se prueba acá: cada consulta cuenta para el límite por hora.
+# La llave se pega (o escribe) oculta en una ventana y se guarda cifrada. No se prueba acá: cada consulta cuenta para el límite por hora.
 if ($GuardarLlave) {
-    $llave = Leer-Llave-Oculta
-    if ($llave.Length -lt 20) { Write-Host 'La llave es demasiado corta: no se guardó. Revisala con Servisofts.' -ForegroundColor Red; exit 1 }
+    $llave = Leer-Llave-Oculta; $mal = Revisar-Llave $llave
+    if ($mal) { Write-Host $mal -ForegroundColor Red; exit 1 }
     Guardar-Llave $llave; $llave = $null
     Registrar-Log 'llave de servicio guardada'
     Write-Host 'LISTO: llave guardada cifrada en C:\huellero\datos\llave.dat. Ahora probá con sincronizar-huellas.bat.' -ForegroundColor Green
