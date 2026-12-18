@@ -21,14 +21,21 @@
 #   -Caja         ayudante de caja: hace el pitido cuando el servicio reconoce (o no) un dedo. Lo arranca Windows al entrar.
 #   -Instalar     (como administrador) instala el servicio, el ayudante y cierra la carpeta de datos.
 #   -Desinstalar  (como administrador) vuelve atrás: quita las tareas y abre la carpeta.
+# Registro desde la web (v1.7): si config.json trae "punto_venta" (el punto de venta de la sucursal en el servidor ZKTeco de Servisofts),
+#   el mismo lector sirve para «Registrar huella» en calisteniabolivia.com: la cajera abre el registro en la web y el cliente apoya
+#   el MISMO dedo 3 veces seguidas. El programa une las 3 tomas y se las manda a Servisofts (igual que el programa de las cajas con
+#   molinete). Si la web estaba esperando, la huella queda en la ficha del cliente y suenan dos pitidos; si no, Servisofts la descarta.
+#   Las entradas se siguen marcando igual.
 # Necesita: el programa del lector (ZKFinger SDK / driver ZK9500: instala libzkfp.dll) y config.json (ver config.ejemplo.json).
 # =====================================================================================================
 param([switch]$Probar, [switch]$Registrar, [switch]$Estado, [switch]$GuardarLlave, [switch]$Sincronizar, [switch]$Caja, [switch]$Instalar, [switch]$Desinstalar)
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.6'
+$VERSION = '1.7'
 $Dir = 'C:\huellero'; $Datos = Join-Path $Dir 'datos'
 $Url = 'https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/huelleroIngesta'
 $UrlHuellasErp = 'https://calistenia.servisofts.com/mcp/huellas/sucursal/'
+# Servidor ZKTeco de Servisofts (el mismo que usan las cajas con molinete) y tipo de dispositivo «lector de huella USB».
+$ServidorZk = 'servisofts.com'; $PuertoZk = 40032; $TipoLectorZk = '096acabc-3aca-41f3-86e3-d47b0e1add17'
 $ArchLlave = Join-Path $Datos 'llave.dat'; $ArchSync = Join-Path $Datos 'sync.json'
 $ArchHuellas = Join-Path $Datos 'huellas.dat'; $ArchHuellasViejo = Join-Path $Datos 'huellas.json'; $ArchCola = Join-Path $Datos 'cola.json'; $ArchConfig = Join-Path $Datos 'config.json'; $Pausa = Join-Path $Datos 'pausa.flag'; $Log = Join-Path $Datos 'huellero.log'
 # Canal interno con la caja y avisos de sonido. Global\ = visibles desde la sesión de la cajera (el servicio corre en otra sesión).
@@ -63,6 +70,7 @@ public static class ZK {
     [DllImport(D)] public static extern int ZKFPM_DBMerge(IntPtr db, byte[] t1, byte[] t2, byte[] t3, byte[] reg, ref uint cbReg);
     [DllImport(D)] public static extern int ZKFPM_DBAdd(IntPtr db, uint fid, byte[] tmpl, uint cb);
     [DllImport(D)] public static extern int ZKFPM_DBIdentify(IntPtr db, byte[] tmpl, uint cb, ref uint fid, ref uint score);
+    [DllImport(D)] public static extern int ZKFPM_DBMatch(IntPtr db, byte[] t1, uint cb1, byte[] t2, uint cb2);
 }
 '@
 }
@@ -273,6 +281,53 @@ function Capturar-Huella($L, $cliente, [scriptblock]$avisar) {
     Guardar-Huellas $lista; Registrar-Log "registrada huella fid=$fid"
     return @{ ok = $true; texto = 'LISTO: huella de ' + $cliente.nombre + ' guardada. Ya puede entrar con el dedo.' }
 }
+# ---------- registro desde la web (calisteniabolivia.com) ----------
+# Manda la plantilla a Servisofts como el punto de venta de la sucursal. Devuelve $true si la web estaba esperando y la guardó.
+function Enviar-Huella-Web($c, [byte[]]$plantilla) {
+    $msg = ConvertTo-Json -Compress -InputObject @{ component = 'dispositivo'; type = 'registro_huella'; key_punto_venta = [string]$c.punto_venta; key_tipo_dispositivo = $TipoLectorZk; data = [Convert]::ToBase64String($plantilla) }
+    $cli = New-Object Net.Sockets.TcpClient
+    try {
+        $ar = $cli.BeginConnect($ServidorZk, $PuertoZk, $null, $null)
+        if (-not $ar.AsyncWaitHandle.WaitOne(5000)) { throw 'sin conexión con el servidor ZKTeco de Servisofts' }
+        $cli.EndConnect($ar); $cli.ReceiveTimeout = 6000
+        $st = $cli.GetStream()
+        $w = New-Object IO.StreamWriter($st, (New-Object Text.UTF8Encoding($false))); $w.NewLine = "`n"; $w.AutoFlush = $true
+        $rd = New-Object IO.StreamReader($st, [Text.Encoding]::UTF8)
+        $w.WriteLine($msg)
+        $fin = (Get-Date).AddSeconds(6)
+        while ((Get-Date) -lt $fin) {
+            $l = $rd.ReadLine(); if ($null -eq $l) { break }
+            try { $o = $l | ConvertFrom-Json } catch { continue }
+            if ($o.type -eq 'registro_huella') { return ($o.estado -eq 'exito') }
+        }
+        return $false
+    } finally { $cli.Close() }
+}
+# Junta tomas seguidas del mismo dedo (hasta 15 s entre una y otra). A la tercera las une y las manda. $true = quedó registrada en la web.
+$TomasWeb = New-Object System.Collections.ArrayList
+function Revisar-Registro-Web($c, $L, [byte[]]$t) {
+    $ahora = Get-Date
+    if ($TomasWeb.Count) {
+        $ult = $TomasWeb[$TomasWeb.Count - 1]
+        $sc = [ZK]::ZKFPM_DBMatch($L.Db, $ult.T, [uint32]$ult.T.Length, $t, [uint32]$t.Length)
+        if (($ahora - $ult.H).TotalSeconds -gt 15 -or $sc -lt [int]$c.umbral) { $TomasWeb.Clear() }
+    }
+    [void]$TomasWeb.Add(@{ T = $t; H = $ahora })
+    if ($TomasWeb.Count -lt 3) { return $false }
+    $m = @($TomasWeb | ForEach-Object { , $_.T }); $TomasWeb.Clear()
+    $reg = New-Object byte[] 2048; [uint32]$cbReg = 2048
+    if ([ZK]::ZKFPM_DBMerge($L.Db, [byte[]]$m[0], [byte[]]$m[1], [byte[]]$m[2], $reg, [ref]$cbReg) -ne 0) { return $false }
+    $plantilla = New-Object byte[] $cbReg; [Array]::Copy($reg, $plantilla, $cbReg)
+    try {
+        if (Enviar-Huella-Web $c $plantilla) {
+            Registrar-Log 'registro desde la web: huella guardada en la ficha del cliente'
+            if ($script:proximaSync -gt (Get-Date).AddMinutes(1)) { $script:proximaSync = (Get-Date).AddMinutes(1) }   # trae la huella nueva enseguida
+            return $true
+        }
+        Registrar-Log 'registro desde la web: 3 tomas iguales sin confirmación de Servisofts (la web no estaba esperando una huella, o no respondió)'
+    } catch { Registrar-Log ('registro desde la web: ' + $_.Exception.Message) }
+    return $false
+}
 # Lo que ve la cajera al registrar (igual con o sin servicio). $buscar: { param($q) } da el resultado de Buscar-Cliente; $capturar: { param($cliente) } da @{ ok; texto }.
 function Flujo-Registrar([scriptblock]$buscar, [scriptblock]$capturar) {
     while ($true) {
@@ -332,7 +387,7 @@ function Atender-Pedido($c, $L, $p, $w) {
             $todas = @(Leer-Huellas); $nErp = @($todas | Where-Object { $_.origen -eq 'erp' }).Count
             $ult = ''; if (Test-Path $ArchSync) { try { $ult = [string](Get-Content $ArchSync -Raw -Encoding UTF8 | ConvertFrom-Json).ultima } catch { } }
             $srv = try { [void](Llamar $c @{ accion = 'latido'; version = $VERSION; registradas = $todas.Count; lector = [bool]$L }); 'responde y la clave es válida' } catch { 'no responde: ' + $_.Exception.Message }
-            return @{ ok = $true; version = $VERSION; sucursal = [string]$c.sucursal; total = $todas.Count; sistema = $nErp; locales = $todas.Count - $nErp; lector = [bool]$L; llave = (Test-Path $ArchLlave); ultima = $ult; servidor = $srv }
+            return @{ ok = $true; version = $VERSION; sucursal = [string]$c.sucursal; total = $todas.Count; sistema = $nErp; locales = $todas.Count - $nErp; lector = [bool]$L; llave = (Test-Path $ArchLlave); ultima = $ult; servidor = $srv; web = [bool]$c.punto_venta }
         }
         'buscar' {
             $r = Buscar-Cliente $c ([string]$p.q)
@@ -489,6 +544,7 @@ if (($Registrar -or $Estado -or $Sincronizar -or $GuardarLlave -or $Probar) -and
         Write-Host ('Llave de Servisofts: ' + $(if ($r.llave) { 'guardada (cifrada)' } else { 'no guardada' }))
         if ($r.ultima) { Write-Host "Última consulta de huellas del sistema: $($r.ultima)" }
         Write-Host ('Servidor: ' + $r.servidor)
+        Write-Host ('Registro desde la web (calisteniabolivia.com): ' + $(if ($r.web) { 'activo' } else { 'apagado (falta "punto_venta" en config.json)' }))
         exit 0
     }
     if ($Registrar) {
@@ -525,6 +581,7 @@ if ($Estado) {
     $c = Leer-Config; $todas = @(Leer-Huellas); $n = $todas.Count; $nErp = @($todas | Where-Object { $_.origen -eq 'erp' }).Count
     Write-Host "Sucursal: $($c.sucursal)"; Write-Host "Huellas en esta computadora: $n (registradas acá: $($n - $nErp), traídas del sistema: $nErp)"
     Write-Host ('Llave de Servisofts: ' + $(if (Test-Path $ArchLlave) { 'guardada (cifrada)' } else { 'no guardada' }))
+    Write-Host ('Registro desde la web (calisteniabolivia.com): ' + $(if ($c.punto_venta) { 'activo' } else { 'apagado (falta "punto_venta" en config.json)' }))
     if (Test-Path $ArchSync) { $s = Get-Content $ArchSync -Raw -Encoding UTF8 | ConvertFrom-Json; Write-Host "Última consulta de huellas del sistema: $($s.ultima)" }
     try { $r = Llamar $c @{ accion = 'latido'; version = $VERSION; registradas = $n; lector = $false }; Write-Host 'Servidor: responde y la clave es válida.' -ForegroundColor Green } catch { Write-Host ('Servidor: ' + $_.Exception.Message) -ForegroundColor Red }
     exit 0
@@ -641,6 +698,7 @@ while ($true) {
         }
         $t = Leer-Dedo $L 1   # 1 segundo: así un pedido de la caja espera como mucho eso
         if (-not $t) { continue }
+        if ($c.punto_venta -and (Revisar-Registro-Web $c $L $t)) { Sonar $c 'ok'; Start-Sleep -Milliseconds 300; Sonar $c 'ok'; Start-Sleep -Milliseconds 800; continue }   # registro desde la web
         [uint32]$fid = 0; [uint32]$score = 0
         $rc = [ZK]::ZKFPM_DBIdentify($L.Db, $t, [uint32]$t.Length, [ref]$fid, [ref]$score)
         if ($rc -ne 0 -or $score -lt [int]$c.umbral -or -not $mapa.ContainsKey([int]$fid)) { Sonar $c 'no'; Registrar-Log "no reconocida (rc=$rc score=$score)"; Start-Sleep -Milliseconds 800; continue }

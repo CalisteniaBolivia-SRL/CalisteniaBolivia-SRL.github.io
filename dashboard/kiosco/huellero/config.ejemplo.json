@@ -2,5 +2,6 @@
   "sucursal": "PEGAR-ACÁ-LO-QUE-DA-EL-CENTRO-DE-MANDO",
   "clave": "PEGAR-ACÁ-LO-QUE-DA-EL-CENTRO-DE-MANDO",
   "umbral": 50,
-  "sonido": true
+  "sonido": true,
+  "punto_venta": ""
 }
