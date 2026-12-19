@@ -134,3 +134,13 @@ test("proyección por calendario, MRR aproximado y alerta de precios", () => {
   assert.deepStrictEqual(H.alertaPrecios({ var30: 12.5, varPeriodo: 3 }), { pct: 12.5, contra: "en 30 días" });
   assert.equal(H.alertaPrecios({ var30: 4, varPeriodo: null }), null);
 });
+
+test("franja del portal: junta los días guardados con los recién pedidos", () => {
+    const H = require("../dashboard/holding-logica.js");
+    const guardadas = [{ grupo: "2026-10-31", total: 1 }, { grupo: "2026-11-01", total: 100 }, { grupo: "2026-12-16", total: 50 }, { grupo: "2026-12-17", total: 60 }];
+    const nuevas = { filas: [{ grupo: "2026-12-17", total: 65 }, { grupo: "2026-12-19", total: 10 }] };
+    const r = H.juntarDias(guardadas, nuevas, "2026-12-17", "2026-11-01");
+    assert.deepEqual(r.filas.map((f) => f.grupo + ":" + f.total), ["2026-11-01:100", "2026-12-16:50", "2026-12-17:65", "2026-12-19:10"]);
+    // sin nada guardado: queda solo lo pedido
+    assert.equal(H.juntarDias(null, nuevas, "2026-11-01", "2026-11-01").filas.length, 2);
+});

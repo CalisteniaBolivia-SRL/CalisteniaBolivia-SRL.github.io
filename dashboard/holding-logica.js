@@ -377,7 +377,16 @@
         return null;
     }
 
-    var API = { calendario: calendario, recurrenteUsd: recurrenteUsd, alertaPrecios: alertaPrecios, ESCALA_SCORE: ESCALA_SCORE, estadoScore: estadoScore, retencion: retencion, clientesPy: clientesPy, DUENOS: DUENOS, EMPRESAS: EMPRESAS, MONEDAS: MONEDAS, CAMBIO: CAMBIO, TIPOS_PY: TIPOS_PY, MEZCLA: MEZCLA, esDueno: esDueno, hoyEn: hoyEn, periodos: periodos,
+    /* Franja del portal: las filas por día ya guardadas en el navegador más las recién pedidas (desde «desde» hasta hoy).
+       Lo pedido reemplaza lo guardado de esos días; lo anterior a «antIni» se descarta. Devuelve { filas } ordenado. */
+    function juntarDias(guardadas, nuevas, desde, antIni) {
+        var porDia = {};
+        var fecha = function (f) { return String((f && (f.grupo || f.dia || f.fecha)) || "").slice(0, 10); };
+        (guardadas || []).forEach(function (f) { var d = fecha(f); if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d >= antIni && d < desde) porDia[d] = f; });
+        filasDe(nuevas).forEach(function (f) { var d = fecha(f); if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d >= antIni) porDia[d] = f; });
+        return { filas: Object.keys(porDia).sort().map(function (d) { return porDia[d]; }) };
+    }
+    var API = { juntarDias: juntarDias, calendario: calendario, recurrenteUsd: recurrenteUsd, alertaPrecios: alertaPrecios, ESCALA_SCORE: ESCALA_SCORE, estadoScore: estadoScore, retencion: retencion, clientesPy: clientesPy, DUENOS: DUENOS, EMPRESAS: EMPRESAS, MONEDAS: MONEDAS, CAMBIO: CAMBIO, TIPOS_PY: TIPOS_PY, MEZCLA: MEZCLA, esDueno: esDueno, hoyEn: hoyEn, periodos: periodos,
         mismoDiaMesAnterior: mismoDiaMesAnterior, mesAnterior: mesAnterior, mesesHasta: mesesHasta, nombreMes: nombreMes, resumen: resumen, mezcla: mezcla, lineas: lineas,
         datosPy: datosPy, datosBo: datosBo, datosErp: datosErp, datosHx: datosHx, soloTotales: soloTotales, aUsd: aUsd, tasaDia: tasaDia, tasaMes: tasaMes, resumenUsd: resumenUsd, efectoCambio: efectoCambio, mesUsd: mesUsd, movimiento: movimiento, brecha: brecha, unirTc: unirTc, consolidar: consolidar, serieDias: serieDias, acumulados: acumulados,
         serieMeses: serieMeses, escala: escala, plata: plata, corto: corto };

@@ -106,14 +106,36 @@
         return Promise.all([conTiempo(CM.llamar("listar_clientes_activos", { limite: 1 }), 45000).then(total), conTiempo(CM.llamar("clientes_vencidos", { dias: 30, limite: 1 }), 45000).then(total)])
             .then(function (a) { return { activos: a[0], bajas: a[1] }; });
     }
-    function leer(pais, hoy) {
+    /* Ventas por día de Bolivia guardadas en el navegador: así no se pide el mes y medio entero cada vez que se abre el portal.
+       Se piden solo los últimos 3 días (lo de hoy y lo que pudo cambiar); una vez por día se repasa todo, en segundo plano. */
+    var KD = "cm_sala_dias_bo";
+    function diasGuardados() { try { var x = JSON.parse(localStorage.getItem(KD) || "null"); return x && Array.isArray(x.filas) ? x : null; } catch (e) { return null; } }
+    function menosDias(f, n) { return new Date(Date.parse(f + "T12:00:00Z") - n * 864e5).toISOString().slice(0, 10); }
+    function faltaRepaso(hoy) { var g = diasGuardados(); return !g || g.completo !== hoy; }
+    function leer(pais, hoy, completo) {
         var p = H.periodos(hoy), meses = [H.mesAnterior(hoy.slice(0, 7)), hoy.slice(0, 7)];
         if (pais === "paraguay") return docs("snk_py", meses).then(function (ds) { return H.datosPy(ds.filter(Boolean), {}); });
         if (!window.CM || !CM.conSesion || !CM.conSesion()) return Promise.reject(new Error("sin Calistenia"));
+        var g = diasGuardados(), parcial = !completo && g && g.filas.length && g.antIni === p.antIni;
+        var desde = parcial ? menosDias(hoy, 2) : p.antIni; if (desde < p.antIni) desde = p.antIni;
         return Promise.all([
-            conTiempo(CM.llamar("reporte_ventas", { desde: p.antIni, hasta: hoy, agrupar_por: "dia" }), 45000).then(function (r) { if (typeof r === "string") r = JSON.parse(r); return r && r.result && !r.filas ? r.result : r; }),
+            conTiempo(CM.llamar("reporte_ventas", { desde: desde, hasta: hoy, agrupar_por: "dia" }), 45000).then(function (r) { if (typeof r === "string") r = JSON.parse(r); return r && r.result && !r.filas ? r.result : r; }),
             docs("snk_bo", meses).then(null, function () { return []; })
-        ]).then(function (a) { return H.datosBo({ porDia: a[0], snk: a[1] }); });
+        ]).then(function (a) {
+            /* Se junta con lo guardado al momento de llegar (otra lectura pudo guardar mientras tanto). */
+            var ahora = diasGuardados(), base = ahora && ahora.antIni === p.antIni ? ahora.filas : [];
+            var juntas = H.juntarDias(base, a[0], desde, p.antIni);
+            try { localStorage.setItem(KD, JSON.stringify({ antIni: p.antIni, filas: juntas.filas, completo: desde === p.antIni ? hoy : (ahora && ahora.completo) || "" })); } catch (e) {}
+            return H.datosBo({ porDia: juntas, snk: a[1] });
+        });
+    }
+    /* Con lo que quedó guardado de la sesión anterior: si Dirección puede ver los números, se muestran antes de que termine el ingreso. */
+    function puedeVerGuardado(pais) {
+        try {
+            var s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); if (!s || !(s.vence > Date.now())) return false;
+            var bo = s.tableros || [], lista = pais === "paraguay" ? (s.tableros_py || []).concat(bo.indexOf("direccion") >= 0 || bo.indexOf("todo") >= 0 ? ["direccion"] : []) : bo;
+            return VEN.some(function (r) { return lista.indexOf(r) >= 0; });
+        } catch (e) { return false; }
     }
     function variacion(a, b) { return b > 0 ? Math.round((a - b) / b * 100) : null; }
     function frase(cont, pct, cola) {
@@ -127,18 +149,31 @@
         if (!H || !window.firebase || !window.CMFB) return;
         var py = pais === "paraguay", sufijo = py ? "py" : "bo", moneda = py ? "PYG" : "BOB", tz = py ? "America/Asuncion" : "America/La_Paz";
         if (document.getElementById("sala-kpis-" + sufijo)) return;
-        var intentos = 0;
+        var intentos = 0, hoy = H.hoyEn(tz);
+        var caja = null, hoySec = document.getElementById("hoy-" + pais), hero = main.querySelector(".cm-hero");
+        var CK = "cm_sala_" + sufijo, viejo = null, cc = null, pidioCl = false, llenarActual = null, frescos = false;
+        try { viejo = JSON.parse(localStorage.getItem(CK) || "null"); } catch (e) {}
+        if (viejo && !viejo.d) viejo = null;
+        function crearCaja() {
+            if (caja) return;
+            caja = el("section", "cm-block sala-kpis"); caja.id = "sala-kpis-" + sufijo; caja.hidden = true;
+            main.insertBefore(caja, hoySec || (hero ? hero.nextSibling : main.firstChild));
+        }
+        function guardar(d) { try { localStorage.setItem(CK, JSON.stringify({ hoy: hoy, d: d, c: cc || (viejo && viejo.c) || null })); } catch (e) {} }
+        /* Al abrir, lo último guardado aparece al instante (aunque sea de otro día, marcado «actualizando»). */
+        if (viejo && puedeVerGuardado(pais)) { crearCaja(); dibujar(viejo.d); }
         (function esperar() {
             if (!CMFB.sesionVigente || !CMFB.sesionVigente()) { if (++intentos < 40) setTimeout(esperar, 400); return; }
-            if (!puedeVer(pais)) return;
-            var caja = el("section", "cm-block sala-kpis"); caja.id = "sala-kpis-" + sufijo; caja.hidden = true;
-            var hoySec = document.getElementById("hoy-" + pais), hero = main.querySelector(".cm-hero");
-            main.insertBefore(caja, hoySec || (hero ? hero.nextSibling : main.firstChild));
-            var hoy = H.hoyEn(tz);
-            var CK = "cm_sala_" + sufijo, viejo = null, cc = null, pidioCl = false, llenarActual = null;
-            try { viejo = JSON.parse(localStorage.getItem(CK) || "null"); } catch (e) {}
-            if (viejo && (viejo.hoy !== hoy || !viejo.d)) viejo = null;
-            function guardar(d) { try { localStorage.setItem(CK, JSON.stringify({ hoy: hoy, d: d, c: cc || (viejo && viejo.c) || null })); } catch (e) {} }
+            if (!puedeVer(pais)) { if (caja) caja.remove(); return; }
+            crearCaja();
+            if (caja.hidden) { caja.textContent = ""; caja.appendChild(el("p", "sala-kpis__nota", "Cargando el resumen…")); caja.hidden = false; }
+            var ok = function (d) { frescos = true; guardar(d); dibujar(d); viejo = viejo || { d: d }; };
+            leer(pais, hoy, false).then(ok).catch(function () { if (!viejo) caja.remove(); })
+                /* Una vez por día se repasa el mes y medio entero (ventas anuladas de días anteriores), sin que nadie espere. */
+                .then(function () { if (pais !== "paraguay" && faltaRepaso(hoy)) return leer(pais, hoy, true).then(ok); }).catch(function () {});
+            /* Los snacks se sincronizan aparte (hasta 8 s): cuando terminan, se actualiza sin que nadie espere. */
+            sync(pais).then(function () { return leer(pais, hoy, false); }).then(ok).catch(function () {});
+        })();
             function dibujar(d) {
                 caja.textContent = "";
                 var r = H.resumen(d.dias, hoy);
@@ -149,7 +184,7 @@
                 var dsem = DIAS[new Date(Date.parse(hoy + "T12:00:00Z")).getUTCDay()];
 
                 var cab = el("div", "sala-kpis__cab"); cab.appendChild(el("h2", "", "Resumen"));
-                cab.appendChild(el("span", "", (py ? "Calistenia Paraguay" : "Calistenia Bolivia") + " · " + dsem + " " + (+hoy.slice(8, 10)) + " · " + hora));
+                cab.appendChild(el("span", "", (py ? "Calistenia Paraguay" : "Calistenia Bolivia") + " · " + dsem + " " + (+hoy.slice(8, 10)) + " · " + (frescos ? hora : "actualizando…")));
                 var g = el("div", "sala-grilla");
                 function kpi(t, v, armar, href, cls) { var k = el(href ? "a" : "div", "sala-kpi" + (cls ? " " + cls : "")); if (href) k.href = href; k.appendChild(el("span", "", t)); k.appendChild(el("b", "", v)); var s = el("small"); armar(s); k.appendChild(s); g.appendChild(k); return k; }
                 var ventas7 = d.dias[semana] ? d.dias[semana].n : 0;
@@ -199,12 +234,6 @@
                 caja.appendChild(el("p", "sala-kpis__nota", py ? "Ventas del ERP de Paraguay, en guaraníes. Detalle en Ingresos en vivo." : "Paquetes de Calistenia más snacks y alquileres del ERP, en bolivianos. Detalle en Ingresos en vivo."));
                 caja.hidden = false;
             }
-            /* Al abrir, se muestra al instante lo último guardado de hoy; los datos frescos reemplazan en cuanto llegan. */
-            if (viejo) dibujar(viejo.d);
-            leer(pais, hoy).then(function (d) { guardar(d); dibujar(d); if (!viejo) { viejo = { d: d }; } }).catch(function () { if (!viejo) caja.remove(); });
-            /* Los snacks se sincronizan aparte (hasta 8 s): cuando terminan, se actualiza sin que nadie espere. */
-            sync(pais).then(function () { return leer(pais, hoy); }).then(function (d) { guardar(d); dibujar(d); }).catch(function () {});
-        })();
     }
 
     /* ---------- Vista del grupo (holding.html) ---------- */
