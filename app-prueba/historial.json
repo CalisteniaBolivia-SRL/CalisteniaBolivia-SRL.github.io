@@ -1,5 +1,12 @@
 [
   {
+    "fecha": "2026-12-19T15:04:31.777Z",
+    "version": "2.0.72",
+    "rama": "prueba-apk",
+    "commit": "2aed1ef",
+    "mensaje": "Vista previa: cupones de aliados simulados (marcas de ejemplo, un uso por mes)"
+  },
+  {
     "fecha": "2026-12-19T14:58:45.121Z",
     "version": "2.0.72",
     "rama": "prueba-apk",

@@ -1,11 +1,19 @@
 {
-  "fecha": "2026-12-19T14:58:45.121Z",
+  "fecha": "2026-12-19T15:04:31.777Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "36596cd",
+  "commit": "2aed1ef",
   "demo": true,
-  "mensaje": "Cupones de aliados desde el servidor y videos en el orden del sistema interno",
+  "mensaje": "Vista previa: cupones de aliados simulados (marcas de ejemplo, un uso por mes)",
   "cambios": [
+    {
+      "fecha": "2026-12-19T11:01:34-04:00",
+      "texto": "Vista previa: cupones de aliados simulados (marcas de ejemplo, un uso por mes)"
+    },
+    {
+      "fecha": "2026-12-19T11:01:11-04:00",
+      "texto": "Cupones: el servidor viejo cuenta como «sin cupones» y se usa la lista fija"
+    },
     {
       "fecha": "2026-12-19T10:55:25-04:00",
       "texto": "Cupones de aliados desde el servidor y videos en el orden del sistema interno"
@@ -57,15 +65,7 @@
     {
       "fecha": "2026-12-06T05:20:32Z",
       "texto": "Vista previa: nueva prueba de publicación automática"
-    },
-    {
-      "fecha": "2026-12-06T05:13:57Z",
-      "texto": "Vista previa: probar la publicación automática con la llave de la organización"
-    },
-    {
-      "fecha": "2026-12-06T04:54:11Z",
-      "texto": "Vista previa: secreto VISTA_PREVIA_TOKEN cargado, publicación automática"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · 36596cd"
+  "resumen": "2.0.72 · prueba-apk · 2aed1ef"
 }
