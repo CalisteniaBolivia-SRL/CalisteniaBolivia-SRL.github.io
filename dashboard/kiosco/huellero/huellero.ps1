@@ -13,6 +13,8 @@
 # Desde la v1.8, si config.json trae "punto_venta" (el punto de venta de la sucursal en el servidor ZKTeco, creado desde
 #   calisteniabolivia.com con un dispositivo «Lector de huellas» de tipo Molinete), el servicio queda conectado a Servisofts como ese
 #   punto de venta y recibe las huellas cuando se aprieta Sincronizar, igual que un molinete. No hace falta la llave de Servisofts.
+#   v1.8.1: guarda los códigos de todos los usuarios cargados (con o sin huella) para que la sincronización mande solo la
+#   diferencia, y no da el reporte por key (el lector no lo tiene), así la web no marca «faltan N» cuando la PC sincronizó bien.
 #
 # Modos (PowerShell):
 #   (sin nada)    funciona de fondo: reconoce y avisa.           powershell -WindowStyle Hidden -ExecutionPolicy Bypass -File C:\huellero\huellero.ps1
@@ -28,7 +30,7 @@
 # =====================================================================================================
 param([switch]$Probar, [switch]$Registrar, [switch]$Estado, [switch]$GuardarLlave, [switch]$Sincronizar, [switch]$Caja, [switch]$Instalar, [switch]$Desinstalar)
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.8'
+$VERSION = '1.8.1'
 $Dir = 'C:\huellero'; $Datos = Join-Path $Dir 'datos'
 $Url = 'https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/huelleroIngesta'
 $UrlHuellasErp = 'https://calistenia.servisofts.com/mcp/huellas/sucursal/'
@@ -233,7 +235,9 @@ $EnlaceZk = {
     $Log = Join-Path $Datos 'huellero.log'; $ArchZk = Join-Path $Datos 'zk-huellas.dat'; $ArchEst = Join-Path $Datos 'zk-estado.json'
     $J = New-Object Web.Script.Serialization.JavaScriptSerializer; $J.MaxJsonLength = [int]::MaxValue; $J.RecursionLimit = 200
     function Log($t) { try { Add-Content -Path $Log -Value ((Get-Date -Format 's') + ' punto de venta: ' + $t) -Encoding UTF8 } catch { } }
-    $est = [ordered]@{ conectado = $false; identificado = $false; desde = ''; ultima_sync = ''; personas = 0; huellas = 0; ultimo = '' }
+    $est = [ordered]@{ conectado = $false; identificado = $false; desde = ''; ultima_sync = ''; personas = 0; huellas = 0; ultimo = ''; codigos = @() }
+    # Códigos de TODOS los usuarios habilitados que el servidor cargó en este lector (con o sin huella), como un molinete.
+    try { if (Test-Path $ArchEst) { $prev = $J.DeserializeObject((Get-Content $ArchEst -Raw -Encoding UTF8)); if ($prev -and $prev['codigos']) { $est.codigos = @($prev['codigos'] | ForEach-Object { [string]$_ }) } } } catch { }
     function Guardar-Estado { try { $J.Serialize($est) | Set-Content $ArchEst -Encoding UTF8 } catch { } }
     function Es-Mapa($o) { return $o -is [Collections.IDictionary] }
     function Es-Lista($o) { return ($o -is [Collections.IList]) -and -not ($o -is [string]) }
@@ -294,9 +298,15 @@ $EnlaceZk = {
         $vistas = @{}; $sinDuenio = 0
         foreach ($h in $res) { if (-not $h.key_usuario) { $sinDuenio++; continue }; if ($vistas.ContainsKey($h.tpl)) { continue }; $vistas[$h.tpl] = 1; [void]$lista.Add(@{ key_usuario = $h.key_usuario; codigo = $h.codigo; key = $h.key; tpl = $h.tpl }) }
         $script:actual = @($lista)
-        if ($res.Count -gt 0 -or $todo) { Guardar-Zk $script:actual }
+        if ($res.Count -gt 0 -or $todo -or $quitar.Count -gt 0) { Guardar-Zk $script:actual }
+        # Lista de códigos: lo que había, menos dataRemove, más los nuevos de data y los que trajeron huella.
+        $cods = [ordered]@{}
+        if (-not $todo) { foreach ($x in @($est.codigos)) { if (-not $quitar.ContainsKey([string]$x)) { $cods[[string]$x] = 1 } } }
+        foreach ($x in @($m['data'])) { if ($null -ne $x -and -not ($x -is [Collections.IDictionary]) -and [string]$x -match '^\d+$') { $cods[[string]$x] = 1 } }
+        foreach ($h in $script:actual) { if ($h.codigo -and [string]$h.codigo -match '^\d+$') { $cods[[string]$h.codigo] = 1 } }
+        $est.codigos = @($cods.Keys)
         $est.ultima_sync = (Get-Date).ToString('s'); $est.huellas = $script:actual.Count; $est.personas = @($script:actual | ForEach-Object { $_.key_usuario } | Select-Object -Unique).Count; Guardar-Estado
-        Log ("sincronización: llegaron {0} plantillas ({1} sin cliente, descartadas); el lector queda con {2} huellas de {3} personas{4}" -f $res.Count, $sinDuenio, $est.huellas, $est.personas, $(if ($todo) { ' (reemplazo completo)' } else { '' }))
+        Log ("sincronización: llegaron {0} plantillas ({1} sin cliente, descartadas); el lector queda con {2} huellas de {3} personas y {5} usuarios cargados{4}" -f $res.Count, $sinDuenio, $est.huellas, $est.personas, $(if ($todo) { ' (reemplazo completo)' } else { '' }), $est.codigos.Count)
     }
     $formas = @{}
     while ($true) {
@@ -336,11 +346,14 @@ $EnlaceZk = {
                         $responder = $true
                     }
                     elseif ($tipo -in 'getUsers', 'getUsuarios') {
-                        $cods = @($script:actual | ForEach-Object { $_.codigo } | Where-Object { $_ } | Select-Object -Unique | ForEach-Object { if ([string]$_ -match '^\d+$') { [int][string]$_ } else { [string]$_ } })
+                        # Todos los usuarios cargados (con o sin huella); el servidor compara con su lista y manda solo la diferencia.
+                        $cods = @(@($est.codigos) + @($script:actual | ForEach-Object { $_.codigo }) | Where-Object { $_ -and [string]$_ -match '^\d+$' } | ForEach-Object { [string]$_ } | Select-Object -Unique | ForEach-Object { [int]$_ })
                         $m['data'] = $cods; $m['estado'] = 'exito'; $responder = $true
                     }
                     elseif ($tipo -eq 'reportedatosmolinete') {
-                        $m['data'] = @($script:actual | ForEach-Object { $_.key_usuario } | Where-Object { $_ } | Select-Object -Unique | ForEach-Object { @{ key_usuario = [string]$_ } }); $m['estado'] = 'exito'; $responder = $true
+                        # El lector recibe códigos, no las keys de todos los habilitados: no puede dar el reporte completo.
+                        # Responder «no disponible» hace que el servidor no marque diferencias falsas («faltan N») y dé la sincronización por buena.
+                        $m['estado'] = 'error'; $m['error'] = 'el huellero sin molinete no da el reporte de usuarios por key'; $responder = $true
                     }
                     else { $m['estado'] = 'error'; $m['error'] = 'el huellero sin molinete no hace ' + $tipo; $responder = $true }
                     if ($responder) { $m['noSend'] = $false; & $enviar $m }
@@ -373,7 +386,7 @@ function Importar-Zk {
     Guardar-Huellas (@($otros) + $nuevas)
     Registrar-Log ("punto de venta: {0} huellas pasadas al lector ({1} personas)" -f $nuevas.Count, @($nuevas | ForEach-Object { $_.key_usuario } | Select-Object -Unique).Count)
 }
-function Estado-Zk { if (Test-Path $ArchZkEstado) { try { return (Get-Content $ArchZkEstado -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { } }; return $null }
+function Estado-Zk { if (Test-Path $ArchZkEstado) { try { $e = Get-Content $ArchZkEstado -Raw -Encoding UTF8 | ConvertFrom-Json; $n = @($e.codigos).Count; $e.PSObject.Properties.Remove('codigos'); $e | Add-Member usuarios $n -Force; return $e } catch { } }; return $null }
 
 function Llamar($c, $cuerpo) {
     $h = @{ 'x-huellero-sucursal' = [string]$c.sucursal; 'x-huellero-clave' = [string]$c.clave }
