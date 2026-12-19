@@ -1,11 +1,15 @@
 {
-  "fecha": "2026-12-13T18:36:00.161Z",
+  "fecha": "2026-12-19T14:58:45.121Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "6727641",
+  "commit": "36596cd",
   "demo": true,
-  "mensaje": "Recuperar contraseña y registro: ahora avisan qué pasó",
+  "mensaje": "Cupones de aliados desde el servidor y videos en el orden del sistema interno",
   "cambios": [
+    {
+      "fecha": "2026-12-19T10:55:25-04:00",
+      "texto": "Cupones de aliados desde el servidor y videos en el orden del sistema interno"
+    },
     {
       "fecha": "2026-12-13T18:34:00Z",
       "texto": "Recuperar contraseña y registro: ahora avisan qué pasó"
@@ -61,11 +65,7 @@
     {
       "fecha": "2026-12-06T04:54:11Z",
       "texto": "Vista previa: secreto VISTA_PREVIA_TOKEN cargado, publicación automática"
-    },
-    {
-      "fecha": "2026-12-06T04:31:59Z",
-      "texto": "Vista previa: el resumen usa el último cambio real (no el merge)"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · 6727641"
+  "resumen": "2.0.72 · prueba-apk · 36596cd"
 }

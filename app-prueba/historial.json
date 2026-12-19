@@ -1,5 +1,12 @@
 [
   {
+    "fecha": "2026-12-19T14:58:45.121Z",
+    "version": "2.0.72",
+    "rama": "prueba-apk",
+    "commit": "36596cd",
+    "mensaje": "Cupones de aliados desde el servidor y videos en el orden del sistema interno"
+  },
+  {
     "fecha": "2026-12-13T18:36:00.161Z",
     "version": "2.0.72",
     "rama": "prueba-apk",
