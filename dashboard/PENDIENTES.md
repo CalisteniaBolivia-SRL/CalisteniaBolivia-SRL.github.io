@@ -2,6 +2,13 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Débito automático (19/12/2026) · `dashboard/debito.html` + `debito.js` + `debito-logica.js`
+Hecho en los dos países: lee en vivo la caja de la tienda web del ERP (contratos de 12 cuotas, cobros con tarjeta, anulaciones) y las cuotas de cada venta. Solo lectura, sin funciones nuevas.
+Falta:
+1. El ERP anota el contrato entero como venta el día de la compra; se pidió al equipo del ERP que cada cuota se anote al aprobarse el débito. Cuando lo cambien, revisar el recuadro «Por qué no coincide».
+2. Primer débito real: 01/01/2027. Ese día revisar que el cobro aparezca en la misma caja de la tienda web (si el ERP lo anota en otra caja, el estado de la cuota igual sale bien, pero falta en «Cobros con tarjeta»).
+3. Paraguay no tiene tienda web en cuotas: cuando abra su caja, agregar su clave en `CONF.paraguay` de `debito.js`.
+
 ## Extreme Nutrition: sistema propio de la tienda de suplementos (15/12/2026) · `extreme/` + `pruebas/xn*.test.js`
 - Pedido del director: empresa nueva, independiente, SIN ERP y con su propia contabilidad. Decidió (15/12): **cuentas propias** (correo y contraseña de Firebase que crea Administración; excepción a «siempre con el usuario del ERP», solo para esta empresa), **Bolivia / Bs** y **app aparte** (`calisteniabolivia-srl.github.io/extreme`, instalable en el celular; no es tarjeta del portal). Dirección General entra también con su sesión del centro de mando (conexión de Firebase separada: entrar o salir de Extreme no cierra la del centro de mando).
 - Hecho: productos por voz o texto (`xn-voz.js`, varios con «siguiente»), inventario por **lotes** (producto + sucursal + vencimiento + costo) en almacén central y tiendas, ingreso de mercadería con gastos prorrateados, traspasos (sale primero lo que vence antes), conteo con ajuste, movimientos, alertas de vencimiento configurables (6/3/1 meses), venta con efectivo/tarjeta/QR y descuento % o Bs, clientes con club de puntos (Bs 1 = 1 punto, meta y premio configurables, canje), seguimiento automático del vendedor con mensajes listos y enlace de WhatsApp (reintento si deja en visto, máx. 2), promociones, control diario del supervisor (efectivo contra depósito, ventas sin stock), ventas y utilidad con gastos, anulación con devolución de stock, usuarios y roles (admin, supervisor, vendedor).
