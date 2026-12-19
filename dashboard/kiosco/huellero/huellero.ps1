@@ -15,6 +15,8 @@
 #   punto de venta y recibe las huellas cuando se aprieta Sincronizar, igual que un molinete. No hace falta la llave de Servisofts.
 #   v1.8.1: guarda los códigos de todos los usuarios cargados (con o sin huella) para que la sincronización mande solo la
 #   diferencia, y no da el reporte por key (el lector no lo tiene), así la web no marca «faltan N» cuando la PC sincronizó bien.
+#   v1.8.2: se actualiza solo. El servicio revisa la página oficial cada 6 h; si hay una versión mayor y sin errores, guarda la
+#   actual como huellero.anterior.ps1, se reemplaza y se reinicia. Para apagarlo: "actualizar": false en config.json.
 #
 # Modos (PowerShell):
 #   (sin nada)    funciona de fondo: reconoce y avisa.           powershell -WindowStyle Hidden -ExecutionPolicy Bypass -File C:\huellero\huellero.ps1
@@ -30,9 +32,10 @@
 # =====================================================================================================
 param([switch]$Probar, [switch]$Registrar, [switch]$Estado, [switch]$GuardarLlave, [switch]$Sincronizar, [switch]$Caja, [switch]$Instalar, [switch]$Desinstalar)
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.8.1'
+$VERSION = '1.8.2'
 $Dir = 'C:\huellero'; $Datos = Join-Path $Dir 'datos'
 $Url = 'https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/huelleroIngesta'
+$UrlPrograma = 'https://calisteniabolivia-srl.github.io/dashboard/kiosco/huellero/huellero.ps1'
 $UrlHuellasErp = 'https://calistenia.servisofts.com/mcp/huellas/sucursal/'
 $ArchLlave = Join-Path $Datos 'llave.dat'; $ArchSync = Join-Path $Datos 'sync.json'
 $ArchHuellas = Join-Path $Datos 'huellas.dat'; $ArchHuellasViejo = Join-Path $Datos 'huellas.json'; $ArchCola = Join-Path $Datos 'cola.json'; $ArchConfig = Join-Path $Datos 'config.json'; $Pausa = Join-Path $Datos 'pausa.flag'; $Log = Join-Path $Datos 'huellero.log'
@@ -772,9 +775,31 @@ $enCamino = New-Object System.Collections.ArrayList   # entradas enviadas sin es
 # Llave anulada o sucursal no permitida: se espera 1 h. Límite superado: 20 min.
 $proximaSync = Get-Date; $ultimaCompleta = [datetime]::MinValue
 $ultZk = [datetime]::MinValue; $enlaceZk = $null
+$proximaAct = (Get-Date).AddMinutes(3)   # v1.8.2: primera revisión de versión a los 3 min de arrancar
 if ($c.punto_venta) {   # v1.8: enlace con el servidor ZKTeco como punto de venta, en un hilo aparte
     $psZk = [powershell]::Create(); [void]$psZk.AddScript($EnlaceZk.ToString()).AddArgument($Datos).AddArgument([string]$c.punto_venta).AddArgument($ServidorZk).AddArgument($PuertoZk).AddArgument($Entropia).AddArgument($VERSION)
     $enlaceZk = $psZk.BeginInvoke(); Registrar-Log 'punto de venta: enlace iniciado'
+}
+# v1.8.2: actualización automática desde la página oficial (la misma de donde se instala a mano).
+# Devuelve $true si dejó la versión nueva en su lugar (el que llama se reinicia).
+function Buscar-Actualizacion {
+    try {
+        $req = [Net.HttpWebRequest]::Create($UrlPrograma + '?v=' + [DateTime]::UtcNow.Ticks); $req.Timeout = 30000; $req.ReadWriteTimeout = 30000
+        $resp = $req.GetResponse(); $ms = New-Object IO.MemoryStream
+        try { $resp.GetResponseStream().CopyTo($ms) } finally { $resp.Close() }
+        $bytes = $ms.ToArray(); $txt = [Text.Encoding]::UTF8.GetString($bytes)
+        if ($bytes.Length -lt 20000 -or $txt -notmatch '(?m)^\$VERSION = ''([0-9.]+)''' ) { Registrar-Log 'actualización: el archivo bajado no parece el programa'; return $false }
+        $nueva = $Matches[1]
+        if ([version]$nueva -le [version]$VERSION) { return $false }
+        $err = $null; $tok = $null; [void][Management.Automation.Language.Parser]::ParseInput($txt, [ref]$tok, [ref]$err)
+        if ($err.Count) { Registrar-Log "actualización: la v$nueva tiene errores de sintaxis; no se instala"; return $false }
+        $prog = Join-Path $Dir 'huellero.ps1'; $tmp = Join-Path $Dir 'huellero.nuevo.ps1'
+        [IO.File]::WriteAllBytes($tmp, $bytes)   # dentro de C:\huellero: hereda los permisos de la carpeta
+        Copy-Item $prog (Join-Path $Dir 'huellero.anterior.ps1') -Force
+        Move-Item $tmp $prog -Force
+        Registrar-Log "actualización: v$VERSION -> v$nueva instalada (la anterior quedó en huellero.anterior.ps1); se reinicia"
+        return $true
+    } catch { Registrar-Log ('actualización: no se pudo revisar: ' + $_.Exception.Message); return $false }
 }
 function A-La-Cola($key, $fecha) {
     $cola = @(); if (Test-Path $ArchCola) { $cola = @(Get-Content $ArchCola -Raw -Encoding UTF8 | ConvertFrom-Json) }
@@ -828,6 +853,17 @@ while ($true) {
             $ultimoLatido = [datetime]::MinValue   # huellas nuevas: latido ya, para que el servidor traiga sus datos del ERP antes de que entren
         }
         Revisar-Envios
+        if ($EsSistema -and $c.actualizar -ne $false -and (Get-Date) -ge $proximaAct) {
+            $proximaAct = (Get-Date).AddHours(6)
+            if (Buscar-Actualizacion) {
+                # Se reinicia la tarea desde un proceso aparte (esta termina primero; la tarea no admite dos a la vez).
+                $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+                Start-Process -FilePath $ps -ArgumentList ('-NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 8; schtasks /Run /TN ''' + $TareaServicio + '''"') -WindowStyle Hidden
+                if ($enlaceZk) { try { $psZk.Stop() } catch { } }
+                if ($L) { Cerrar-Lector $L; $L = $null }
+                exit 0
+            }
+        }
         if ((Test-Path $ArchZk) -and (Get-Item $ArchZk).LastWriteTime -ne $ultZk) { $ultZk = (Get-Item $ArchZk).LastWriteTime; try { Importar-Zk } catch { Registrar-Log ('punto de venta: no se pudieron pasar las huellas: ' + $_.Exception.Message) } }
         if ($enlaceZk -and $enlaceZk.IsCompleted) { $err = ''; try { $psZk.EndInvoke($enlaceZk) } catch { $err = $_.Exception.Message }; Registrar-Log ('punto de venta: el enlace se detuvo ' + $err + ' (se reinicia)'); $psZk.Dispose(); $psZk = [powershell]::Create(); [void]$psZk.AddScript($EnlaceZk.ToString()).AddArgument($Datos).AddArgument([string]$c.punto_venta).AddArgument($ServidorZk).AddArgument($PuertoZk).AddArgument($Entropia).AddArgument($VERSION); $enlaceZk = $psZk.BeginInvoke() }
         if ((Get-Date) -ge $proximaSync) {
