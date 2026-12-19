@@ -20,6 +20,10 @@
 #   v1.9: «Registrar huella» de calisteniabolivia.com usa este lector. Tres tomas seguidas de un dedo que el lector NO conoce se
 #   unen en una plantilla y salen por la misma conexión del punto de venta (dispositivo/registro_huella, igual que JavaFP).
 #   Si la web estaba esperando, Servisofts la guarda en la ficha del cliente: suenan dos pitidos y la huella queda en el lector.
+#   v1.10: marca como un molinete. Las huellas que manda el servidor ZKTeco traen el código (Pin), no el cliente: se cargan igual
+#   y, cuando el lector reconoce una, el enlace avisa al servidor (dispositivo/onEvent con el Pin), le entrega la marca cuando la
+#   pide (sincronizarLog) y la borra cuando lo dice (limpiarLog). El servidor busca el cliente por el Pin y la pasa a asistencia,
+#   igual que con los molinetes. Las marcas no entregadas quedan en datos\zk-marcas.json (no se pierden sin internet).
 #
 # Modos (PowerShell):
 #   (sin nada)    funciona de fondo: reconoce y avisa.           powershell -WindowStyle Hidden -ExecutionPolicy Bypass -File C:\huellero\huellero.ps1
@@ -35,7 +39,7 @@
 # =====================================================================================================
 param([switch]$Probar, [switch]$Registrar, [switch]$Estado, [switch]$GuardarLlave, [switch]$Sincronizar, [switch]$Caja, [switch]$Instalar, [switch]$Desinstalar)
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.9.1'
+$VERSION = '1.10'
 $Dir = 'C:\huellero'; $Datos = Join-Path $Dir 'datos'
 $Url = 'https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/huelleroIngesta'
 $UrlPrograma = 'https://calisteniabolivia-srl.github.io/dashboard/kiosco/huellero/huellero.ps1'
@@ -45,6 +49,8 @@ $ArchHuellas = Join-Path $Datos 'huellas.dat'; $ArchHuellasViejo = Join-Path $Da
 $ServidorZk = 'servisofts.com'; $PuertoZk = 40032; $ArchZk = Join-Path $Datos 'zk-huellas.dat'; $ArchZkEstado = Join-Path $Datos 'zk-estado.json'
 # v1.9: el servicio le pasa al enlace las huellas para registrar (cola) y el enlace le devuelve lo que contestó Servisofts.
 $ColaZk = New-Object 'System.Collections.Concurrent.ConcurrentQueue[string]'; $RespZk = [hashtable]::Synchronized(@{})
+# v1.10: el servicio le pasa al enlace las marcas de huellas del servidor ZKTeco (Pin + hora) para entregarlas como un molinete.
+$MarcasZk = New-Object 'System.Collections.Concurrent.ConcurrentQueue[string]'
 # Canal interno con la caja y avisos de sonido. Global\ = visibles desde la sesión de la cajera (el servicio corre en otra sesión).
 $NombreCanal = 'calistenia-huellero'; $PrefijoEvento = 'Global\'
 $TareaServicio = 'Huellero Calistenia'; $TareaCaja = 'Huellero Calistenia - caja'
@@ -238,16 +244,24 @@ function Sincronizar-Erp($c, [bool]$completa) {
 # Del servidor se anota solo la FORMA de cada mensaje (campos y cantidades), nunca las plantillas.
 # v1.9.1: se llamaba $EnlaceZk y chocaba con $enlaceZk (PowerShell no distingue mayúsculas): el servicio se caía al arrancar con punto_venta.
 $GuionZk = {
-    param($Datos, $PuntoVenta, $Servidor, [int]$Puerto, [byte[]]$Entropia, $Version, $Cola, $Resp)
+    param($Datos, $PuntoVenta, $Servidor, [int]$Puerto, [byte[]]$Entropia, $Version, $Cola, $Resp, $Eventos)
     $ErrorActionPreference = 'Stop'
     Add-Type -AssemblyName System.Security, System.Web.Extensions
-    $Log = Join-Path $Datos 'huellero.log'; $ArchZk = Join-Path $Datos 'zk-huellas.dat'; $ArchEst = Join-Path $Datos 'zk-estado.json'
+    $Log = Join-Path $Datos 'huellero.log'; $ArchZk = Join-Path $Datos 'zk-huellas.dat'; $ArchEst = Join-Path $Datos 'zk-estado.json'; $ArchMarcas = Join-Path $Datos 'zk-marcas.json'
     $J = New-Object Web.Script.Serialization.JavaScriptSerializer; $J.MaxJsonLength = [int]::MaxValue; $J.RecursionLimit = 200
     function Log($t) { try { Add-Content -Path $Log -Value ((Get-Date -Format 's') + ' punto de venta: ' + $t) -Encoding UTF8 } catch { } }
-    $est = [ordered]@{ conectado = $false; identificado = $false; desde = ''; ultima_sync = ''; personas = 0; huellas = 0; ultimo = ''; codigos = @() }
+    $est = [ordered]@{ conectado = $false; identificado = $false; desde = ''; ultima_sync = ''; personas = 0; huellas = 0; ultimo = ''; codigos = @(); key_dispositivo = ''; marcas_pendientes = 0; ultima_marca = '' }
     # Códigos de TODOS los usuarios habilitados que el servidor cargó en este lector (con o sin huella), como un molinete.
-    try { if (Test-Path $ArchEst) { $prev = $J.DeserializeObject((Get-Content $ArchEst -Raw -Encoding UTF8)); if ($prev -and $prev['codigos']) { $est.codigos = @($prev['codigos'] | ForEach-Object { [string]$_ }) } } } catch { }
+    try { if (Test-Path $ArchEst) { $prev = $J.DeserializeObject((Get-Content $ArchEst -Raw -Encoding UTF8)); if ($prev -and $prev['codigos']) { $est.codigos = @($prev['codigos'] | ForEach-Object { [string]$_ }) }; if ($prev -and $prev['key_dispositivo']) { $est.key_dispositivo = [string]$prev['key_dispositivo'] } } } catch { }
     function Guardar-Estado { try { $J.Serialize($est) | Set-Content $ArchEst -Encoding UTF8 } catch { } }
+    # v1.10 · marcas como un molinete: lista de @{ id; Pin; Fecha; Time_second; ... } que el servidor todavía no se llevó.
+    $marcas = New-Object Collections.ArrayList; $entregadas = @(); $ultAviso = [datetime]::MinValue
+    try { if (Test-Path $ArchMarcas) { foreach ($x in @($J.DeserializeObject((Get-Content $ArchMarcas -Raw -Encoding UTF8)))) { if ($x -is [Collections.IDictionary] -and $x['Pin']) { [void]$marcas.Add($x) } } } } catch { Log ('no se pudo leer zk-marcas.json: ' + $_.Exception.Message) }
+    function Guardar-Marcas {
+        $tmp = "$ArchMarcas.tmp"; $J.Serialize($marcas.ToArray()) | Set-Content $tmp -Encoding UTF8; Move-Item $tmp $ArchMarcas -Force
+        $est.marcas_pendientes = $marcas.Count; Guardar-Estado
+    }
+    $est.marcas_pendientes = $marcas.Count
     function Es-Mapa($o) { return $o -is [Collections.IDictionary] }
     function Es-Lista($o) { return ($o -is [Collections.IList]) -and -not ($o -is [string]) }
     function Es-Plantilla($v) { return ($v -is [string]) -and $v.Length -ge 300 -and $v.Length -le 8000 -and $v -match '^[A-Za-z0-9+/=]+$' }
@@ -299,23 +313,29 @@ $GuionZk = {
         foreach ($k in @($m.Keys)) { if ($k -notin 'component', 'type', 'estado', 'key_usuario', 'key_punto_venta', 'key_dispositivo', 'key_sucursal', 'dispositivo', 'noSend') { Recorrer $m[$k] @{} $res $mapaCod 1 } }
         foreach ($h in $res) { if (-not $h.key_usuario -and $h.codigo -and $mapaCod.ContainsKey([string]$h.codigo)) { $h.key_usuario = $mapaCod[[string]$h.codigo] }; if (-not $h.key_usuario -and $h.mapa_key) { $h.key_usuario = $h.mapa_key } }
         $todo = ($m['delete_all'] -eq $true)
+        # v1.10: el dispositivo «Lector de huellas» de este punto de venta (para avisar las marcas como un molinete).
+        if ((Es-Mapa $m['dispositivo']) -and $m['dispositivo']['key']) { $est.key_dispositivo = [string]$m['dispositivo']['key'] } elseif ($m['key_dispositivo']) { $est.key_dispositivo = [string]$m['key_dispositivo'] }
         $base = if ($todo) { @() } else { @($script:actual) }
         $quitar = @{}; foreach ($x in @($m['dataRemove'])) { if ($null -ne $x) { $quitar[[string]$x] = 1 } }
-        $nuevas = @{}; foreach ($h in $res) { if ($h.key_usuario) { $nuevas[[string]$h.key_usuario] = 1 } }
+        # v1.10: huellas_eliminadas (código/pin de quien se le borró la huella): se quitan sus huellas, el usuario sigue cargado.
+        $quitarHuellas = @{}; foreach ($x in @($m['huellas_eliminadas'])) { if (Es-Mapa $x) { $cx = if ($null -ne $x['codigo']) { $x['codigo'] } else { $x['pin'] }; if ($null -ne $cx) { $quitarHuellas[[string]$cx] = 1 } } }
+        # Quién es cada huella: el cliente si vino, si no el código (Pin) como en un molinete.
+        $quien = { param($h) if ($h.key_usuario) { 'u:' + [string]$h.key_usuario } elseif ([string]$h.codigo -match '^\d+$') { 'c:' + [string]$h.codigo } else { '' } }
+        $nuevas = @{}; foreach ($h in $res) { $q = & $quien $h; if ($q) { $nuevas[$q] = 1 } }
         $lista = New-Object Collections.ArrayList
-        foreach ($h in $base) { if (-not $quitar.ContainsKey([string]$h.codigo) -and -not $quitar.ContainsKey([string]$h.key_usuario) -and -not $nuevas.ContainsKey([string]$h.key_usuario)) { [void]$lista.Add($h) } }
+        foreach ($h in $base) { if (-not $quitar.ContainsKey([string]$h.codigo) -and -not $quitarHuellas.ContainsKey([string]$h.codigo) -and -not $quitar.ContainsKey([string]$h.key_usuario) -and -not $nuevas.ContainsKey((& $quien $h))) { [void]$lista.Add($h) } }
         $vistas = @{}; $sinDuenio = 0
-        foreach ($h in $res) { if (-not $h.key_usuario) { $sinDuenio++; continue }; if ($vistas.ContainsKey($h.tpl)) { continue }; $vistas[$h.tpl] = 1; [void]$lista.Add(@{ key_usuario = $h.key_usuario; codigo = $h.codigo; key = $h.key; tpl = $h.tpl }) }
+        foreach ($h in $res) { if (-not (& $quien $h)) { $sinDuenio++; continue }; if ($vistas.ContainsKey($h.tpl)) { continue }; $vistas[$h.tpl] = 1; [void]$lista.Add(@{ key_usuario = [string]$h.key_usuario; codigo = [string]$h.codigo; key = $h.key; tpl = $h.tpl }) }
         $script:actual = @($lista)
-        if ($res.Count -gt 0 -or $todo -or $quitar.Count -gt 0) { Guardar-Zk $script:actual }
+        if ($res.Count -gt 0 -or $todo -or $quitar.Count -gt 0 -or $quitarHuellas.Count -gt 0) { Guardar-Zk $script:actual }
         # Lista de códigos: lo que había, menos dataRemove, más los nuevos de data y los que trajeron huella.
         $cods = [ordered]@{}
         if (-not $todo) { foreach ($x in @($est.codigos)) { if (-not $quitar.ContainsKey([string]$x)) { $cods[[string]$x] = 1 } } }
         foreach ($x in @($m['data'])) { if ($null -ne $x -and -not ($x -is [Collections.IDictionary]) -and [string]$x -match '^\d+$') { $cods[[string]$x] = 1 } }
         foreach ($h in $script:actual) { if ($h.codigo -and [string]$h.codigo -match '^\d+$') { $cods[[string]$h.codigo] = 1 } }
         $est.codigos = @($cods.Keys)
-        $est.ultima_sync = (Get-Date).ToString('s'); $est.huellas = $script:actual.Count; $est.personas = @($script:actual | ForEach-Object { $_.key_usuario } | Select-Object -Unique).Count; Guardar-Estado
-        Log ("sincronización: llegaron {0} plantillas ({1} sin cliente, descartadas); el lector queda con {2} huellas de {3} personas y {5} usuarios cargados{4}" -f $res.Count, $sinDuenio, $est.huellas, $est.personas, $(if ($todo) { ' (reemplazo completo)' } else { '' }), $est.codigos.Count)
+        $est.ultima_sync = (Get-Date).ToString('s'); $est.huellas = $script:actual.Count; $est.personas = @($script:actual | ForEach-Object { & $quien $_ } | Where-Object { $_ } | Select-Object -Unique).Count; Guardar-Estado
+        Log ("sincronización: llegaron {0} plantillas ({1} sin cliente ni código, descartadas; {6} huellas borradas); el lector queda con {2} huellas de {3} personas y {5} usuarios cargados{4}" -f $res.Count, $sinDuenio, $est.huellas, $est.personas, $(if ($todo) { ' (reemplazo completo)' } else { '' }), $est.codigos.Count, $quitarHuellas.Count)
     }
     # v1.9: huella registrada desde la web y confirmada por Servisofts → queda ya en este lector (sin esperar la próxima sincronización).
     function Agregar-Registrada($d, [string]$tpl) {
@@ -347,6 +367,17 @@ $GuionZk = {
                     & $enviar @{ component = 'dispositivo'; type = 'registro_huella'; key_punto_venta = $PuntoVenta; key_tipo_dispositivo = '096acabc-3aca-41f3-86e3-d47b0e1add17'; data = $tpl }
                     $pendiente = @{ tpl = $tpl; desde = Get-Date }; Log 'registro desde la web: huella mandada a Servisofts'
                 }
+                # v1.10: marcas nuevas del servicio → se guardan y se avisa al servidor con el Pin (dispositivo/onEvent, como el molinete).
+                # Si quedan marcas sin llevarse, se vuelve a avisar cada 2 min (el servidor las pide con sincronizarLog).
+                $mx = $null; $hayNueva = $false
+                while ($Eventos -and $Eventos.TryDequeue([ref]$mx)) { try { $o = $J.DeserializeObject($mx); if (Es-Mapa $o) { [void]$marcas.Add($o); $hayNueva = $true } } catch { } }
+                if ($hayNueva) { Guardar-Marcas }
+                if ($marcas.Count -gt 0 -and $est.identificado -and $est.key_dispositivo -and ($hayNueva -or ((Get-Date) - $ultAviso).TotalSeconds -gt 120)) {
+                    $ult = $marcas[$marcas.Count - 1]; $ultAviso = Get-Date
+                    $ev = @{ Fecha = $ult['Fecha']; Pin = $ult['Pin']; Cardno = '0'; DoorID = '1'; EventType = '0'; InOutState = '0' }
+                    & $enviar @{ component = 'dispositivo'; type = 'onEvent'; estado = 'cargando'; key_punto_venta = $PuntoVenta; key_dispositivo = $est.key_dispositivo; data = $ev }
+                    Log ('marca: aviso al servidor (' + $marcas.Count + ' por entregar)')
+                }
                 if ($pendiente -and ((Get-Date) - $pendiente.desde).TotalSeconds -gt 10) { $Resp['registro'] = @{ estado = 'sin_respuesta'; hora = Get-Date }; Log 'registro desde la web: Servisofts no contestó en 10 s'; $pendiente = $null }
                 if (-not $cli.Client.Poll(200000, [Net.Sockets.SelectMode]::SelectRead)) { continue }   # 0,2 s sin nada: vuelve a mirar la cola
                 $n = $st.Read($bytes, 0, $bytes.Length); if ($n -le 0) { throw 'el servidor cerró la conexión' }
@@ -374,9 +405,23 @@ $GuionZk = {
                     }
                     if ($estado -ne 'cargando') { continue }   # respuestas a lo nuestro, avisos
                     if ($tipo -eq 'ping' -or $tipo -eq 'testConnection') { $m['estado'] = 'exito'; $responder = $true }
+                    elseif ($tipo -eq 'sincronizarLog') {
+                        # v1.10: el servidor se lleva las marcas (como el registro de un molinete). Se borran recién con limpiarLog.
+                        $entregadas = @($marcas | ForEach-Object { [string]$_['id'] })
+                        $m['data'] = $marcas.ToArray(); $m['estado'] = 'exito'; $responder = $true
+                        Log ('marcas: el servidor se lleva ' + $marcas.Count)
+                    }
+                    elseif ($tipo -eq 'limpiarLog') {
+                        $n0 = $marcas.Count
+                        foreach ($x in @($marcas)) { if ($entregadas -contains [string]$x['id']) { $marcas.Remove($x) } }
+                        $entregadas = @(); if ($marcas.Count -ne $n0) { Guardar-Marcas }
+                        $est.ultima_marca = (Get-Date).ToString('s'); Guardar-Estado
+                        $m['estado'] = 'exito'; $responder = $true
+                        Log ('marcas: ' + ($n0 - $marcas.Count) + ' entregadas y borradas, quedan ' + $marcas.Count)
+                    }
                     elseif ($tipo -match 'sincroniz') {
                         try { Sincronizar $m; $m['estado'] = 'exito' } catch { $m['estado'] = 'error'; $m['error'] = 'huellero: ' + $_.Exception.Message; Log ('sincronización con error: ' + $_.Exception.Message) }
-                        foreach ($k in @('data', 'huellas', 'huellas_nuevos', 'huellas_encontrados', 'dataRemove')) { if ($m.ContainsKey($k)) { $m[$k] = $false } }
+                        foreach ($k in @('data', 'huellas', 'huellas_nuevos', 'huellas_encontrados', 'huellas_eliminadas', 'dataRemove')) { if ($m.ContainsKey($k)) { $m[$k] = $false } }
                         $responder = $true
                     }
                     elseif ($tipo -in 'getUsers', 'getUsuarios') {
@@ -409,16 +454,18 @@ function Importar-Zk {
     $lista = @(Leer-Huellas); $otros = @($lista | Where-Object { $_.origen -ne 'zk' })
     $prev = @{}; foreach ($h in @($lista | Where-Object { $_.origen -eq 'zk' })) { $prev[[string]$h.tpl] = [int]$h.fid }
     $max = 0; foreach ($h in $lista) { if ([int]$h.fid -gt $max) { $max = [int]$h.fid } }
+    # v1.10: también las que traen solo el código (Pin): al reconocerlas se marca como un molinete, por el servidor ZKTeco.
     $nuevas = foreach ($h in $zk) {
-        if (-not $h.key_usuario -or -not $h.tpl) { continue }
+        $cod = [string]$h.codigo; if ($cod -notmatch '^\d+$') { $cod = '' }
+        if ((-not $h.key_usuario -and -not $cod) -or -not $h.tpl) { continue }
         try { $n = [Convert]::FromBase64String([string]$h.tpl).Length } catch { $n = 0 }
         if ($n -lt 200 -or $n -gt 4096) { continue }
         $fid = if ($prev.ContainsKey([string]$h.tpl)) { $prev[[string]$h.tpl] } else { $max++; $max }
-        [pscustomobject]@{ fid = $fid; key_usuario = [string]$h.key_usuario; nombre = ''; tpl = [string]$h.tpl; fecha = (Get-Date).ToString('s'); origen = 'zk'; key_huella = [string]$h.key }
+        [pscustomobject]@{ fid = $fid; key_usuario = [string]$h.key_usuario; codigo = $cod; nombre = ''; tpl = [string]$h.tpl; fecha = (Get-Date).ToString('s'); origen = 'zk'; key_huella = [string]$h.key }
     }
     $nuevas = @($nuevas)
     Guardar-Huellas (@($otros) + $nuevas)
-    Registrar-Log ("punto de venta: {0} huellas pasadas al lector ({1} personas)" -f $nuevas.Count, @($nuevas | ForEach-Object { $_.key_usuario } | Select-Object -Unique).Count)
+    Registrar-Log ("punto de venta: {0} huellas pasadas al lector ({1} personas)" -f $nuevas.Count, @($nuevas | ForEach-Object { if ($_.key_usuario) { 'u:' + $_.key_usuario } else { 'c:' + $_.codigo } } | Select-Object -Unique).Count)
 }
 function Estado-Zk { if (Test-Path $ArchZkEstado) { try { $e = Get-Content $ArchZkEstado -Raw -Encoding UTF8 | ConvertFrom-Json; $n = @($e.codigos).Count; $e.PSObject.Properties.Remove('codigos'); $e | Add-Member usuarios $n -Force; return $e } catch { } }; return $null }
 
@@ -801,7 +848,7 @@ if ($Registrar) {
 $c = Leer-Config
 Registrar-Log ("inicio v$VERSION sucursal=$($c.sucursal) " + $(if ($EsSistema) { '(servicio del sistema)' } else { '(usuario de Windows)' }))
 if ($EsSistema) { $script:EvOk = Crear-Evento ($PrefijoEvento + 'CalisteniaHuelleroOk'); $script:EvNo = Crear-Evento ($PrefijoEvento + 'CalisteniaHuelleroNo') }
-$L = $null; $ultimoCambio = [datetime]::MinValue; $ultimoLatido = [datetime]::MinValue; $ultFid = -1; $ultHora = [datetime]::MinValue; $mapa = @{}; $nombres = @{}; $nHuellas = 0
+$L = $null; $ultimoCambio = [datetime]::MinValue; $ultimoLatido = [datetime]::MinValue; $ultFid = -1; $ultHora = [datetime]::MinValue; $mapa = @{}; $nombres = @{}; $codigosZk = @{}; $nHuellas = 0
 $enCamino = New-Object System.Collections.ArrayList   # entradas enviadas sin esperar: se revisan en cada vuelta
 # Huellas del sistema: al arrancar (completa) y cada 10 min (solo cambios); completa cada 6 h. Son 6-7 consultas por hora (límite: 12).
 # Llave anulada o sucursal no permitida: se espera 1 h. Límite superado: 20 min.
@@ -809,7 +856,7 @@ $proximaSync = Get-Date; $ultimaCompleta = [datetime]::MinValue
 $ultZk = [datetime]::MinValue; $enlaceZk = $null
 $proximaAct = (Get-Date).AddMinutes(3)   # v1.8.2: primera revisión de versión a los 3 min de arrancar
 if ($c.punto_venta) {   # v1.8: enlace con el servidor ZKTeco como punto de venta, en un hilo aparte
-    $psZk = [powershell]::Create(); [void]$psZk.AddScript($GuionZk.ToString()).AddArgument($Datos).AddArgument([string]$c.punto_venta).AddArgument($ServidorZk).AddArgument($PuertoZk).AddArgument($Entropia).AddArgument($VERSION).AddArgument($ColaZk).AddArgument($RespZk)
+    $psZk = [powershell]::Create(); [void]$psZk.AddScript($GuionZk.ToString()).AddArgument($Datos).AddArgument([string]$c.punto_venta).AddArgument($ServidorZk).AddArgument($PuertoZk).AddArgument($Entropia).AddArgument($VERSION).AddArgument($ColaZk).AddArgument($RespZk).AddArgument($MarcasZk)
     $enlaceZk = $psZk.BeginInvoke(); Registrar-Log 'punto de venta: enlace iniciado'
 }
 # v1.9 · registro desde la web: tres tomas seguidas del mismo dedo desconocido (hasta 15 s entre una y otra) se unen en una
@@ -908,8 +955,10 @@ while ($true) {
         $mod = if (Test-Path $ArchHuellas) { (Get-Item $ArchHuellas).LastWriteTime } else { [datetime]::MinValue }
         if ($mod -ne $ultimoCambio) {   # huellas nuevas: se vuelven a cargar
             [void][ZK]::ZKFPM_DBFree($L.Db); $L.Db = [ZK]::ZKFPM_DBInit(); $lista = Leer-Huellas; Cargar-En-Memoria $L $lista
-            $mapa = @{}; $nombres = @{}; foreach ($h in $lista) { $mapa[[int]$h.fid] = $h.key_usuario; $nombres[[int]$h.fid] = [string]$h.nombre }; $nHuellas = $lista.Count; $ultimoCambio = $mod
-            $personas = @($lista | ForEach-Object { [pscustomobject]@{ key_usuario = [string]$_.key_usuario; nombre = [string]$_.nombre } })
+            $mapa = @{}; $nombres = @{}; $codigosZk = @{}
+            foreach ($h in $lista) { $mapa[[int]$h.fid] = [string]$h.key_usuario; $nombres[[int]$h.fid] = [string]$h.nombre; if (-not $h.key_usuario -and [string]$h.codigo -match '^\d+$') { $codigosZk[[int]$h.fid] = [string]$h.codigo } }
+            $nHuellas = $lista.Count; $ultimoCambio = $mod
+            $personas = @($lista | Where-Object { $_.key_usuario } | ForEach-Object { [pscustomobject]@{ key_usuario = [string]$_.key_usuario; nombre = [string]$_.nombre } })
             $ultimoLatido = [datetime]::MinValue   # huellas nuevas: latido ya, para que el servidor traiga sus datos del ERP antes de que entren
         }
         Revisar-Envios; Revisar-Registro-Web
@@ -925,7 +974,7 @@ while ($true) {
             }
         }
         if ((Test-Path $ArchZk) -and (Get-Item $ArchZk).LastWriteTime -ne $ultZk) { $ultZk = (Get-Item $ArchZk).LastWriteTime; try { Importar-Zk } catch { Registrar-Log ('punto de venta: no se pudieron pasar las huellas: ' + $_.Exception.Message) } }
-        if ($enlaceZk -and $enlaceZk.IsCompleted) { $err = ''; try { $psZk.EndInvoke($enlaceZk) } catch { $err = $_.Exception.Message }; Registrar-Log ('punto de venta: el enlace se detuvo ' + $err + ' (se reinicia)'); $psZk.Dispose(); $psZk = [powershell]::Create(); [void]$psZk.AddScript($EnlaceZk.ToString()).AddArgument($Datos).AddArgument([string]$c.punto_venta).AddArgument($ServidorZk).AddArgument($PuertoZk).AddArgument($Entropia).AddArgument($VERSION).AddArgument($ColaZk).AddArgument($RespZk); $enlaceZk = $psZk.BeginInvoke() }
+        if ($enlaceZk -and $enlaceZk.IsCompleted) { $err = ''; try { $psZk.EndInvoke($enlaceZk) } catch { $err = $_.Exception.Message }; Registrar-Log ('punto de venta: el enlace se detuvo ' + $err + ' (se reinicia)'); $psZk.Dispose(); $psZk = [powershell]::Create(); [void]$psZk.AddScript($GuionZk.ToString()).AddArgument($Datos).AddArgument([string]$c.punto_venta).AddArgument($ServidorZk).AddArgument($PuertoZk).AddArgument($Entropia).AddArgument($VERSION).AddArgument($ColaZk).AddArgument($RespZk).AddArgument($MarcasZk); $enlaceZk = $psZk.BeginInvoke() }
         if ((Get-Date) -ge $proximaSync) {
             $completa = ((Get-Date) - $ultimaCompleta).TotalHours -ge 6
             $rs = Sincronizar-Erp $c $completa
@@ -935,7 +984,7 @@ while ($true) {
         }
         # latido sin esperar (cada minuto): manda quiénes tienen huella acá (solo sus keys, nunca la huella) para que el servidor tenga listos
         # sus datos del ERP; además mantiene despierto el servidor y abierta la conexión, para que la entrada llegue al toque
-        if (((Get-Date) - $ultimoLatido).TotalSeconds -gt 60) { $ultimoLatido = Get-Date; try { $tarea = Enviar-Sin-Esperar $c @{ accion = 'latido'; version = $VERSION; registradas = $nHuellas; lector = $true; keys = @($mapa.Values); personas = $personas }; [void]$enCamino.Add(@{ T = $tarea; Tipo = 'latido' }) } catch { Registrar-Log ('latido: ' + $_.Exception.Message) } }
+        if (((Get-Date) - $ultimoLatido).TotalSeconds -gt 60) { $ultimoLatido = Get-Date; try { $tarea = Enviar-Sin-Esperar $c @{ accion = 'latido'; version = $VERSION; registradas = $nHuellas; lector = $true; keys = @($mapa.Values | Where-Object { $_ }); personas = $personas }; [void]$enCamino.Add(@{ T = $tarea; Tipo = 'latido' }) } catch { Registrar-Log ('latido: ' + $_.Exception.Message) } }
         # entradas que quedaron sin enviar (sin internet)
         if ((Test-Path $ArchCola) -and ((Get-Date).Second % 15 -eq 0)) {
             $cola = @(Get-Content $ArchCola -Raw -Encoding UTF8 | ConvertFrom-Json); $quedan = @()
@@ -954,6 +1003,17 @@ while ($true) {
         if ([int]$fid -eq $ultFid -and ((Get-Date) - $ultHora).TotalSeconds -lt 20) { continue }   # el mismo dedo apoyado de más
         $ultFid = [int]$fid; $ultHora = Get-Date
         $key = $mapa[[int]$fid]; $fecha = (Get-Date).ToUniversalTime().ToString('o')
+        if (-not $key -and $codigosZk.ContainsKey([int]$fid)) {
+            # v1.10: huella del servidor ZKTeco (sin cliente, con Pin): marca como un molinete. El enlace avisa y entrega la marca.
+            # Time_second es el formato de los equipos ZK (hora local); el server lo pasa a la fecha de la asistencia.
+            $ah = Get-Date
+            $ts = ((($ah.Year - 2000) * 12 + ($ah.Month - 1)) * 31 + ($ah.Day - 1)) * 86400 + $ah.Hour * 3600 + $ah.Minute * 60 + $ah.Second
+            $marca = @{ id = [guid]::NewGuid().ToString(); Pin = $codigosZk[[int]$fid]; Fecha = $ah.ToString('yyyy-MM-dd HH:mm:ss'); Time_second = $ts; Cardno = '0'; DoorID = '1'; EventType = '0'; InOutState = '0'; Verified = '1' }
+            $MarcasZk.Enqueue(($marca | ConvertTo-Json -Compress))
+            Registrar-Log 'entrada por el servidor ZKTeco (como molinete)'
+            Sonar $c 'ok'; Start-Sleep -Milliseconds 400; continue
+        }
+        if (-not $key) { Sonar $c 'no'; Registrar-Log 'huella sin cliente ni código: no se marca'; Start-Sleep -Milliseconds 800; continue }
         # EN VIVO: avisa al servidor sin esperar la respuesta (con el nombre guardado, para que la tele lo muestre al instante) y suena enseguida.
         try { $tarea = Enviar-Sin-Esperar $c @{ accion = 'entrada'; key_usuario = $key; fecha = $fecha; nombre = $nombres[[int]$fid] }; [void]$enCamino.Add(@{ T = $tarea; Tipo = 'entrada'; Key = $key; Fecha = $fecha; Desde = Get-Date }) }
         catch { Registrar-Log ('entrada sin enviar: ' + $_.Exception.Message); A-La-Cola $key $fecha }
