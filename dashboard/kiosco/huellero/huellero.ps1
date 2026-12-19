@@ -17,6 +17,9 @@
 #   diferencia, y no da el reporte por key (el lector no lo tiene), así la web no marca «faltan N» cuando la PC sincronizó bien.
 #   v1.8.2: se actualiza solo. El servicio revisa la página oficial cada 6 h; si hay una versión mayor y sin errores, guarda la
 #   actual como huellero.anterior.ps1, se reemplaza y se reinicia. Para apagarlo: "actualizar": false en config.json.
+#   v1.9: «Registrar huella» de calisteniabolivia.com usa este lector. Tres tomas seguidas de un dedo que el lector NO conoce se
+#   unen en una plantilla y salen por la misma conexión del punto de venta (dispositivo/registro_huella, igual que JavaFP).
+#   Si la web estaba esperando, Servisofts la guarda en la ficha del cliente: suenan dos pitidos y la huella queda en el lector.
 #
 # Modos (PowerShell):
 #   (sin nada)    funciona de fondo: reconoce y avisa.           powershell -WindowStyle Hidden -ExecutionPolicy Bypass -File C:\huellero\huellero.ps1
@@ -32,7 +35,7 @@
 # =====================================================================================================
 param([switch]$Probar, [switch]$Registrar, [switch]$Estado, [switch]$GuardarLlave, [switch]$Sincronizar, [switch]$Caja, [switch]$Instalar, [switch]$Desinstalar)
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.8.2'
+$VERSION = '1.9'
 $Dir = 'C:\huellero'; $Datos = Join-Path $Dir 'datos'
 $Url = 'https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/huelleroIngesta'
 $UrlPrograma = 'https://calisteniabolivia-srl.github.io/dashboard/kiosco/huellero/huellero.ps1'
@@ -40,6 +43,8 @@ $UrlHuellasErp = 'https://calistenia.servisofts.com/mcp/huellas/sucursal/'
 $ArchLlave = Join-Path $Datos 'llave.dat'; $ArchSync = Join-Path $Datos 'sync.json'
 $ArchHuellas = Join-Path $Datos 'huellas.dat'; $ArchHuellasViejo = Join-Path $Datos 'huellas.json'; $ArchCola = Join-Path $Datos 'cola.json'; $ArchConfig = Join-Path $Datos 'config.json'; $Pausa = Join-Path $Datos 'pausa.flag'; $Log = Join-Path $Datos 'huellero.log'
 $ServidorZk = 'servisofts.com'; $PuertoZk = 40032; $ArchZk = Join-Path $Datos 'zk-huellas.dat'; $ArchZkEstado = Join-Path $Datos 'zk-estado.json'
+# v1.9: el servicio le pasa al enlace las huellas para registrar (cola) y el enlace le devuelve lo que contestó Servisofts.
+$ColaZk = New-Object 'System.Collections.Concurrent.ConcurrentQueue[string]'; $RespZk = [hashtable]::Synchronized(@{})
 # Canal interno con la caja y avisos de sonido. Global\ = visibles desde la sesión de la cajera (el servicio corre en otra sesión).
 $NombreCanal = 'calistenia-huellero'; $PrefijoEvento = 'Global\'
 $TareaServicio = 'Huellero Calistenia'; $TareaCaja = 'Huellero Calistenia - caja'
@@ -232,7 +237,7 @@ function Sincronizar-Erp($c, [bool]$completa) {
 # No hace falta la llave de Servisofts. Corre en un hilo aparte (runspace) y le pasa las huellas al servicio por zk-huellas.dat (cifrado).
 # Del servidor se anota solo la FORMA de cada mensaje (campos y cantidades), nunca las plantillas.
 $EnlaceZk = {
-    param($Datos, $PuntoVenta, $Servidor, [int]$Puerto, [byte[]]$Entropia, $Version)
+    param($Datos, $PuntoVenta, $Servidor, [int]$Puerto, [byte[]]$Entropia, $Version, $Cola, $Resp)
     $ErrorActionPreference = 'Stop'
     Add-Type -AssemblyName System.Security, System.Web.Extensions
     $Log = Join-Path $Datos 'huellero.log'; $ArchZk = Join-Path $Datos 'zk-huellas.dat'; $ArchEst = Join-Path $Datos 'zk-estado.json'
@@ -311,6 +316,16 @@ $EnlaceZk = {
         $est.ultima_sync = (Get-Date).ToString('s'); $est.huellas = $script:actual.Count; $est.personas = @($script:actual | ForEach-Object { $_.key_usuario } | Select-Object -Unique).Count; Guardar-Estado
         Log ("sincronización: llegaron {0} plantillas ({1} sin cliente, descartadas); el lector queda con {2} huellas de {3} personas y {5} usuarios cargados{4}" -f $res.Count, $sinDuenio, $est.huellas, $est.personas, $(if ($todo) { ' (reemplazo completo)' } else { '' }), $est.codigos.Count)
     }
+    # v1.9: huella registrada desde la web y confirmada por Servisofts → queda ya en este lector (sin esperar la próxima sincronización).
+    function Agregar-Registrada($d, [string]$tpl) {
+        if (-not (Es-Mapa $d) -or -not $d['key_usuario']) { return }
+        $ku = [string]$d['key_usuario']; $cod = [string]$d['codigo']
+        $script:actual = @(@($script:actual | Where-Object { [string]$_.key_usuario -ne $ku -or $_.tpl -ne $tpl }) + @(@{ key_usuario = $ku; codigo = $cod; key = [string]$d['key']; tpl = $tpl }))
+        Guardar-Zk $script:actual
+        if ($cod -match '^\d+$' -and @($est.codigos) -notcontains $cod) { $est.codigos = @(@($est.codigos) + $cod) }
+        $est.huellas = $script:actual.Count; $est.personas = @($script:actual | ForEach-Object { $_.key_usuario } | Select-Object -Unique).Count; Guardar-Estado
+    }
+    $pendiente = $null   # plantilla mandada a registrar, esperando la respuesta de Servisofts
     $formas = @{}
     while ($true) {
         $cli = $null
@@ -325,6 +340,14 @@ $EnlaceZk = {
             $est.conectado = $true; $est.identificado = $false; $est.desde = (Get-Date).ToString('s'); Guardar-Estado; Log "conectado a $Servidor`:$Puerto (v$Version)"
             $buf = New-Object Text.StringBuilder; $bytes = New-Object byte[] 65536; $chars = New-Object char[] 65536
             while ($true) {
+                # v1.9: entre mensaje y mensaje manda las huellas para registrar que dejó el servicio (como JavaFP: dispositivo/registro_huella).
+                $tpl = $null
+                while ($Cola -and $Cola.TryDequeue([ref]$tpl)) {
+                    & $enviar @{ component = 'dispositivo'; type = 'registro_huella'; key_punto_venta = $PuntoVenta; key_tipo_dispositivo = '096acabc-3aca-41f3-86e3-d47b0e1add17'; data = $tpl }
+                    $pendiente = @{ tpl = $tpl; desde = Get-Date }; Log 'registro desde la web: huella mandada a Servisofts'
+                }
+                if ($pendiente -and ((Get-Date) - $pendiente.desde).TotalSeconds -gt 10) { $Resp['registro'] = @{ estado = 'sin_respuesta'; hora = Get-Date }; Log 'registro desde la web: Servisofts no contestó en 10 s'; $pendiente = $null }
+                if (-not $cli.Client.Poll(200000, [Net.Sockets.SelectMode]::SelectRead)) { continue }   # 0,2 s sin nada: vuelve a mirar la cola
                 $n = $st.Read($bytes, 0, $bytes.Length); if ($n -le 0) { throw 'el servidor cerró la conexión' }
                 $nc = $dec.GetChars($bytes, 0, $n, $chars, 0); [void]$buf.Append($chars, 0, $nc)
                 while ($true) {
@@ -341,6 +364,13 @@ $EnlaceZk = {
                     $responder = $false
                     if ($comp -eq 'servicio' -and $tipo -eq 'init') { & $presentarse; continue }
                     if ($comp -eq 'punto_venta' -and $tipo -eq 'identificarse') { $est.identificado = ($estado -eq 'exito'); Guardar-Estado; Log ('identificado: ' + $estado + $(if ($m['error']) { ' ' + [string]$m['error'] } else { '' })); continue }
+                    if ($comp -eq 'dispositivo' -and $tipo -eq 'registro_huella' -and $estado -ne 'cargando') {
+                        # Respuesta a la huella mandada: exito = la web estaba esperando y quedó en la ficha del cliente.
+                        if ($estado -eq 'exito' -and $pendiente) { try { Agregar-Registrada $m['data'] $pendiente.tpl } catch { Log ('registro desde la web: no se pudo pasar al lector: ' + $_.Exception.Message) } }
+                        $Resp['registro'] = @{ estado = $estado; hora = Get-Date }; $pendiente = $null
+                        Log ('registro desde la web: ' + $(if ($estado -eq 'exito') { 'huella guardada en la ficha del cliente' } else { 'Servisofts no la tomó (la web no estaba esperando una huella)' }))
+                        continue
+                    }
                     if ($estado -ne 'cargando') { continue }   # respuestas a lo nuestro, avisos
                     if ($tipo -eq 'ping' -or $tipo -eq 'testConnection') { $m['estado'] = 'exito'; $responder = $true }
                     elseif ($tipo -match 'sincroniz') {
@@ -692,6 +722,7 @@ if (($Registrar -or $Estado -or $Sincronizar -or $GuardarLlave -or $Probar) -and
         if ($r.ultima) { Write-Host "Última consulta de huellas del sistema: $($r.ultima)" }
         Write-Host ('Servidor: ' + $r.servidor)
         if ($r.punto_venta) { $z = $r.zk; Write-Host ('Punto de venta (ZKTeco): ' + $(if (-not $z) { 'todavía sin datos' } elseif ($z.identificado) { "conectado desde $($z.desde)" } elseif ($z.conectado) { 'conectado, sin identificar' } else { 'desconectado' }) + $(if ($z -and $z.ultima_sync) { " · última sincronización $($z.ultima_sync): $($z.huellas) huellas de $($z.personas) personas" } else { '' })) }
+        Write-Host ('Registrar huella desde calisteniabolivia.com: ' + $(if ($r.punto_venta) { 'activo (3 veces el mismo dedo en este lector)' } else { 'apagado (falta "punto_venta" en config.json)' }))
         exit 0
     }
     if ($Registrar) {
@@ -777,8 +808,36 @@ $proximaSync = Get-Date; $ultimaCompleta = [datetime]::MinValue
 $ultZk = [datetime]::MinValue; $enlaceZk = $null
 $proximaAct = (Get-Date).AddMinutes(3)   # v1.8.2: primera revisión de versión a los 3 min de arrancar
 if ($c.punto_venta) {   # v1.8: enlace con el servidor ZKTeco como punto de venta, en un hilo aparte
-    $psZk = [powershell]::Create(); [void]$psZk.AddScript($EnlaceZk.ToString()).AddArgument($Datos).AddArgument([string]$c.punto_venta).AddArgument($ServidorZk).AddArgument($PuertoZk).AddArgument($Entropia).AddArgument($VERSION)
+    $psZk = [powershell]::Create(); [void]$psZk.AddScript($EnlaceZk.ToString()).AddArgument($Datos).AddArgument([string]$c.punto_venta).AddArgument($ServidorZk).AddArgument($PuertoZk).AddArgument($Entropia).AddArgument($VERSION).AddArgument($ColaZk).AddArgument($RespZk)
     $enlaceZk = $psZk.BeginInvoke(); Registrar-Log 'punto de venta: enlace iniciado'
+}
+# v1.9 · registro desde la web: tres tomas seguidas del mismo dedo desconocido (hasta 15 s entre una y otra) se unen en una
+# plantilla, como en JavaFP de las cajas con molinete, y el enlace la manda a Servisofts. Solo dedos que el lector no conoce:
+# un cliente que ya tiene huella sigue marcando su entrada.
+$TomasWeb = New-Object System.Collections.ArrayList; $script:RegistroDesde = $null
+function Juntar-Toma-Web($L, [byte[]]$t) {
+    $ahora = Get-Date
+    if ($TomasWeb.Count) {
+        $ult = $TomasWeb[$TomasWeb.Count - 1]
+        $sc = [ZK]::ZKFPM_DBMatch($L.Db, $ult.T, [uint32]$ult.T.Length, $t, [uint32]$t.Length)
+        if (($ahora - $ult.H).TotalSeconds -gt 15 -or $sc -lt [int]$c.umbral) { $TomasWeb.Clear() }
+    }
+    [void]$TomasWeb.Add(@{ T = $t; H = $ahora })
+    if ($TomasWeb.Count -lt 3) { return }
+    $m = @($TomasWeb | ForEach-Object { , $_.T }); $TomasWeb.Clear()
+    $reg = New-Object byte[] 2048; [uint32]$cbReg = 2048
+    if ([ZK]::ZKFPM_DBMerge($L.Db, [byte[]]$m[0], [byte[]]$m[1], [byte[]]$m[2], $reg, [ref]$cbReg) -ne 0) { Registrar-Log 'registro desde la web: las 3 tomas no se pudieron unir'; return }
+    $plantilla = New-Object byte[] $cbReg; [Array]::Copy($reg, $plantilla, $cbReg)
+    $RespZk.Remove('registro'); $ColaZk.Enqueue([Convert]::ToBase64String($plantilla)); $script:RegistroDesde = $ahora
+    Registrar-Log 'registro desde la web: 3 tomas del mismo dedo, se manda a Servisofts'
+}
+# Lo que contestó Servisofts: exito = dos pitidos (el enlace ya dejó la huella para el lector).
+function Revisar-Registro-Web {
+    if (-not $script:RegistroDesde) { return }
+    $r = $RespZk['registro']
+    if (-not $r) { if (((Get-Date) - $script:RegistroDesde).TotalSeconds -gt 30) { $script:RegistroDesde = $null }; return }
+    $RespZk.Remove('registro'); $script:RegistroDesde = $null
+    if ($r.estado -eq 'exito') { Sonar $c 'ok'; Start-Sleep -Milliseconds 300; Sonar $c 'ok' }
 }
 # v1.8.2: actualización automática desde la página oficial (la misma de donde se instala a mano).
 # Devuelve $true si dejó la versión nueva en su lugar (el que llama se reinicia).
@@ -852,7 +911,7 @@ while ($true) {
             $personas = @($lista | ForEach-Object { [pscustomobject]@{ key_usuario = [string]$_.key_usuario; nombre = [string]$_.nombre } })
             $ultimoLatido = [datetime]::MinValue   # huellas nuevas: latido ya, para que el servidor traiga sus datos del ERP antes de que entren
         }
-        Revisar-Envios
+        Revisar-Envios; Revisar-Registro-Web
         if ($EsSistema -and $c.actualizar -ne $false -and (Get-Date) -ge $proximaAct) {
             $proximaAct = (Get-Date).AddHours(6)
             if (Buscar-Actualizacion) {
@@ -865,7 +924,7 @@ while ($true) {
             }
         }
         if ((Test-Path $ArchZk) -and (Get-Item $ArchZk).LastWriteTime -ne $ultZk) { $ultZk = (Get-Item $ArchZk).LastWriteTime; try { Importar-Zk } catch { Registrar-Log ('punto de venta: no se pudieron pasar las huellas: ' + $_.Exception.Message) } }
-        if ($enlaceZk -and $enlaceZk.IsCompleted) { $err = ''; try { $psZk.EndInvoke($enlaceZk) } catch { $err = $_.Exception.Message }; Registrar-Log ('punto de venta: el enlace se detuvo ' + $err + ' (se reinicia)'); $psZk.Dispose(); $psZk = [powershell]::Create(); [void]$psZk.AddScript($EnlaceZk.ToString()).AddArgument($Datos).AddArgument([string]$c.punto_venta).AddArgument($ServidorZk).AddArgument($PuertoZk).AddArgument($Entropia).AddArgument($VERSION); $enlaceZk = $psZk.BeginInvoke() }
+        if ($enlaceZk -and $enlaceZk.IsCompleted) { $err = ''; try { $psZk.EndInvoke($enlaceZk) } catch { $err = $_.Exception.Message }; Registrar-Log ('punto de venta: el enlace se detuvo ' + $err + ' (se reinicia)'); $psZk.Dispose(); $psZk = [powershell]::Create(); [void]$psZk.AddScript($EnlaceZk.ToString()).AddArgument($Datos).AddArgument([string]$c.punto_venta).AddArgument($ServidorZk).AddArgument($PuertoZk).AddArgument($Entropia).AddArgument($VERSION).AddArgument($ColaZk).AddArgument($RespZk); $enlaceZk = $psZk.BeginInvoke() }
         if ((Get-Date) -ge $proximaSync) {
             $completa = ((Get-Date) - $ultimaCompleta).TotalHours -ge 6
             $rs = Sincronizar-Erp $c $completa
@@ -886,7 +945,11 @@ while ($true) {
         if (-not $t) { continue }
         [uint32]$fid = 0; [uint32]$score = 0
         $rc = [ZK]::ZKFPM_DBIdentify($L.Db, $t, [uint32]$t.Length, [ref]$fid, [ref]$score)
-        if ($rc -ne 0 -or $score -lt [int]$c.umbral -or -not $mapa.ContainsKey([int]$fid)) { Sonar $c 'no'; Registrar-Log "no reconocida (rc=$rc score=$score)"; Start-Sleep -Milliseconds 800; continue }
+        if ($rc -ne 0 -or $score -lt [int]$c.umbral -or -not $mapa.ContainsKey([int]$fid)) {
+            Sonar $c 'no'; Registrar-Log "no reconocida (rc=$rc score=$score)"
+            if ($enlaceZk) { Juntar-Toma-Web $L $t }   # v1.9: puede ser la huella que espera «Registrar huella» de la web
+            Start-Sleep -Milliseconds 800; continue
+        }
         if ([int]$fid -eq $ultFid -and ((Get-Date) - $ultHora).TotalSeconds -lt 20) { continue }   # el mismo dedo apoyado de más
         $ultFid = [int]$fid; $ultHora = Get-Date
         $key = $mapa[[int]$fid]; $fecha = (Get-Date).ToUniversalTime().ToString('o')
