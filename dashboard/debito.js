@@ -1,8 +1,9 @@
 /* =====================================================================================================
    Débito automático · pantalla (Dirección, Administración y Contabilidad). Bolivia y Paraguay (?pais=paraguay).
    Lee en vivo, desde el navegador, la caja de la tienda web del ERP (como el ingreso del centro de mando, por la
-   conexión segura del ERP y sin guardar nada): los movimientos de la caja y, por cada contrato, su venta con las
-   12 cuotas. El cálculo está en debito-logica.js (DEB_LOGICA.analizar). Solo lee el ERP; nunca escribe en él.
+   conexión segura del ERP y sin guardar nada): los movimientos de la caja, la venta de cada contrato y el precio
+   mensual de cada plan (inventario/modelo). Desde el 19/12/2026 el ERP anota solo lo cobrado; el calendario de las
+   12 cuotas lo arma debito-logica.js. El cálculo está en debito-logica.js (DEB_LOGICA.analizar). Solo lee el ERP; nunca escribe en él.
    Paraguay: todavía no vende planes con débito automático; cuando su tienda web abra una caja, se agrega acá abajo.
    ===================================================================================================== */
 (function () {
@@ -86,9 +87,9 @@
     }
     function valores(d) { if (!d) return []; return Array.isArray(d) ? d : Object.keys(d).map(function (k) { return d[k]; }); }
 
-    /* Movimientos de las cajas de la tienda web y la venta (con cuotas) de cada contrato. */
+    /* Movimientos de las cajas de la tienda web, la venta (con cuotas) de cada contrato y el precio de cada plan. */
     function leer() {
-        var erp;
+        var erp, precios = {};
         return conectarConReintento(1).then(function (e) {
             erp = e;
             msg("Leyendo la caja de la tienda web…");
@@ -105,7 +106,8 @@
         }).then(function (listas) {
             var movs = [].concat.apply([], listas);
             var keys = [];
-            movs.forEach(function (m) { if (m && m.tipo === "venta" && m.key_tipo_pago === "credito" && keys.indexOf(m.key_compra_venta) < 0) keys.push(m.key_compra_venta); });
+            /* Todas las ventas de la caja: los contratos (a crédito) y los débitos que el ERP anote como venta aparte. */
+            movs.forEach(function (m) { if (m && m.tipo === "venta" && m.estado !== 0 && m.key_compra_venta && keys.indexOf(m.key_compra_venta) < 0) keys.push(m.key_compra_venta); });
             msg("Leyendo " + keys.length + " contratos…");
             var ventas = {}, i = 0;
             function hilo() {
@@ -115,7 +117,11 @@
                     .then(function (r) { var v = r.data; if (Array.isArray(v)) v = v[0]; if (v && v.key) ventas[k] = v; }, function () { /* queda «sin detalle» */ })
                     .then(hilo);
             }
-            return Promise.all([hilo(), hilo(), hilo(), hilo()]).then(function () { return { movs: movs, ventas: ventas }; });
+            /* Precio mensual de cada plan (lo que vale cada débito), por key_modelo. */
+            var prec = erp.pedir({ service: "inventario", component: "modelo", type: "getAll", key_empresa: CONF.emp }, 60000).then(function (r) {
+                valores(r.data).forEach(function (x) { if (x && x.key) precios[x.key] = Number(x.precio_venta) || 0; });
+            }, function () { /* sin precio: el tablero lo avisa */ });
+            return Promise.all([hilo(), hilo(), hilo(), hilo(), prec]).then(function () { return { movs: movs, ventas: ventas, precios: precios }; });
         }).then(function (d) { erp.cerrar(); return d; }, function (e) { if (erp) erp.cerrar(); throw e; });
     }
 
@@ -204,20 +210,24 @@
                 return [fecha(x.fecha) + " " + x.hora, x.cliente, x.plan, x.cuota ? x.cuota + " de " + x.de : "—", plata(x.monto), tarjeta(x.tarjeta), x.aut || "—", x.comprobante || "—"];
             }), [4])]));
 
-        /* Por qué no coincide con los ingresos del ERP. */
-        c.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Por qué no coincide con los ingresos del ERP" }),
+        /* ERP contra lo cobrado. Desde el 19/12/2026 el ERP anota solo lo cobrado, así que tiene que coincidir. */
+        var coincide = Math.abs(t.sinCobrar) < 1;
+        c.appendChild(el("section", { class: "op-card" }, [el("h2", { text: coincide ? "El ERP coincide con lo cobrado" : "Por qué no coincide con los ingresos del ERP" }),
             el("div", { class: "db-erp" }, [
-                el("div", {}, [el("p", { class: "op-muted", text: "El ERP anotó como venta" }), el("p", { class: "db-v", text: plata(t.erpVenta) }), el("p", { class: "op-muted", text: "el contrato entero, el día de la compra" })]),
+                el("div", {}, [el("p", { class: "op-muted", text: "El ERP anotó como venta" }), el("p", { class: "db-v", text: plata(t.erpVenta) }), el("p", { class: "op-muted", text: "en la caja de la tienda web" })]),
                 el("div", {}, [el("p", { class: "op-muted", text: "Entró de verdad" }), el("p", { class: "db-v", text: plata(t.cobrado) }), el("p", { class: "op-muted", text: plata(t.entradas) + " de entradas y " + plata(t.debitosCobrados) + " de débitos" })]),
-                el("div", {}, [el("p", { class: "op-muted", text: "Diferencia (todavía sin cobrar)" }), el("p", { class: "db-v", text: plata(t.sinCobrar) }), el("p", { class: "op-muted", text: "se va cobrando mes a mes" })])
+                el("div", {}, [el("p", { class: "op-muted", text: "Diferencia" }), el("p", { class: "db-v", text: plata(t.sinCobrar) }), el("p", { class: "op-muted", text: coincide ? "no hay diferencia" : "revisar con el equipo del ERP" })])
             ]),
-            el("p", { class: "op-muted", text: "El ERP registra hoy cada plan web como venta por su valor completo apenas se compra. Lo correcto es que cada cuota se anote como venta el día que el débito se aprueba. Ya se pidió el cambio al equipo del ERP; mientras tanto, la cifra real de lo cobrado es la de este tablero." })
+            el("p", { class: "op-muted", text: coincide
+                ? "Desde el 19/12/2026 el ERP anota solo lo que se cobra: la entrada al comprar y cada débito el día que se aprueba. Lo que falta cobrar de los contratos (" + plata(t.porCobrar) + ") no aparece en el ERP hasta que entra; está arriba, en «Falta cobrar»."
+                : "El ERP anotó más (o menos) de lo que entró por la tienda web. Revisar los movimientos de la caja de la tienda web con el equipo del ERP." })
         ]));
 
         var an = R.contratos.filter(function (k) { return k.anulado; });
         c.appendChild(el("details", { class: "op-card" }, [el("summary", { text: "Cómo se calcula" }), el("ul", {}, [
             el("li", { text: "Se lee la caja de la tienda web del ERP: cada contrato de 12 cuotas, cada cobro con tarjeta y cada anulación." }),
-            el("li", { text: "Si una cuota está pagada lo dice la venta del ERP (lo amortizado), no la caja." }),
+            el("li", { text: "El ERP anota solo lo cobrado. El calendario de cada contrato se arma acá: la cuota 2 vence un mes después del alta, la 3 dos meses después, y así hasta la 12. Cada débito vale el precio mensual del plan en el ERP." }),
+            el("li", { text: "Una cuota está pagada si el ERP ya la tiene cobrada o si hay un cobro con tarjeta de esa cuota." }),
             el("li", { text: "Débito = cuota 2 en adelante. La cuota 1 es la entrada que se paga al comprar." }),
             el("li", { text: "Atrasado = una cuota que venció y no se cobró. «Débitos que pasaron» = débitos vencidos cobrados sobre el total de débitos vencidos." }),
             el("li", { text: "Los contratos anulados no cuentan (" + t.anulados + " anulados y " + t.pruebas + " pruebas de la tienda en esta lista: " + an.length + " en total). Se ven eligiendo «Anulados» en Contratos." })
@@ -228,9 +238,9 @@
         $("db-actualizar").disabled = true;
         msg("Conectando con el ERP…");
         leer().then(function (d) {
-            R = L.analizar(d.movs, d.ventas, hoy());
+            R = L.analizar(d.movs, d.ventas, hoy(), d.precios);
             var sinDet = R.contratos.filter(function (k) { return k.estado === "sin_detalle"; }).length;
-            msg(sinDet ? sinDet + " contratos no se pudieron leer del ERP; tocá Actualizar." : "", sinDet ? "warn" : "");
+            msg(sinDet ? sinDet + " contratos no se pudieron leer del ERP; tocá Actualizar." : R.totales.sinPrecio ? "No se pudo leer el precio de " + R.totales.sinPrecio + " planes; tocá Actualizar." : "", sinDet || R.totales.sinPrecio ? "warn" : "");
             $("db-hora").textContent = "Actualizado " + new Date().toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit" });
             pintar();
         }).catch(function (e) {
