@@ -2,6 +2,9 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Rendimiento por equipo (19/12/2026) · PARA DESPUÉS, no empezado
+Pedido del director: después del módulo de rendimiento por persona (medidor 1 a 100 con aguja, meta fija, todo el personal con usuario), crear otro módulo que mida el rendimiento **por equipo**. Mismo estilo de medidor, pero el número sale del conjunto de cada equipo, no de cada persona. Pendiente: definir qué es un equipo (por sucursal, por rol o por supervisor) y sus metas, con el director.
+
 ## Rendimiento de promociones (19/12/2026) · `dashboard/promociones.html` + `promociones.js` + `promociones-logica.js`
 Hecho en los dos países (Bolivia: MCP de Calistenia; Paraguay: su ERP por `py-datos.js`). Lee 12 meses de ventas; los meses cerrados quedan en el navegador (IndexedDB `cm_promociones`, solo claves de cliente).
 Falta:
