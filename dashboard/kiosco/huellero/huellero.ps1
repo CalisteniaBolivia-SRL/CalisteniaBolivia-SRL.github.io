@@ -35,7 +35,7 @@
 # =====================================================================================================
 param([switch]$Probar, [switch]$Registrar, [switch]$Estado, [switch]$GuardarLlave, [switch]$Sincronizar, [switch]$Caja, [switch]$Instalar, [switch]$Desinstalar)
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.9'
+$VERSION = '1.9.1'
 $Dir = 'C:\huellero'; $Datos = Join-Path $Dir 'datos'
 $Url = 'https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/huelleroIngesta'
 $UrlPrograma = 'https://calisteniabolivia-srl.github.io/dashboard/kiosco/huellero/huellero.ps1'
@@ -236,7 +236,8 @@ function Sincronizar-Erp($c, [bool]$completa) {
 # («Lector de huellas»): al apretar Sincronizar, el sistema le manda los habilitados y sus huellas, y acá se cargan al lector.
 # No hace falta la llave de Servisofts. Corre en un hilo aparte (runspace) y le pasa las huellas al servicio por zk-huellas.dat (cifrado).
 # Del servidor se anota solo la FORMA de cada mensaje (campos y cantidades), nunca las plantillas.
-$EnlaceZk = {
+# v1.9.1: se llamaba $EnlaceZk y chocaba con $enlaceZk (PowerShell no distingue mayúsculas): el servicio se caía al arrancar con punto_venta.
+$GuionZk = {
     param($Datos, $PuntoVenta, $Servidor, [int]$Puerto, [byte[]]$Entropia, $Version, $Cola, $Resp)
     $ErrorActionPreference = 'Stop'
     Add-Type -AssemblyName System.Security, System.Web.Extensions
@@ -808,7 +809,7 @@ $proximaSync = Get-Date; $ultimaCompleta = [datetime]::MinValue
 $ultZk = [datetime]::MinValue; $enlaceZk = $null
 $proximaAct = (Get-Date).AddMinutes(3)   # v1.8.2: primera revisión de versión a los 3 min de arrancar
 if ($c.punto_venta) {   # v1.8: enlace con el servidor ZKTeco como punto de venta, en un hilo aparte
-    $psZk = [powershell]::Create(); [void]$psZk.AddScript($EnlaceZk.ToString()).AddArgument($Datos).AddArgument([string]$c.punto_venta).AddArgument($ServidorZk).AddArgument($PuertoZk).AddArgument($Entropia).AddArgument($VERSION).AddArgument($ColaZk).AddArgument($RespZk)
+    $psZk = [powershell]::Create(); [void]$psZk.AddScript($GuionZk.ToString()).AddArgument($Datos).AddArgument([string]$c.punto_venta).AddArgument($ServidorZk).AddArgument($PuertoZk).AddArgument($Entropia).AddArgument($VERSION).AddArgument($ColaZk).AddArgument($RespZk)
     $enlaceZk = $psZk.BeginInvoke(); Registrar-Log 'punto de venta: enlace iniciado'
 }
 # v1.9 · registro desde la web: tres tomas seguidas del mismo dedo desconocido (hasta 15 s entre una y otra) se unen en una
