@@ -2,6 +2,13 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Rendimiento de promociones (19/12/2026) · `dashboard/promociones.html` + `promociones.js` + `promociones-logica.js`
+Hecho en los dos países (Bolivia: MCP de Calistenia; Paraguay: su ERP por `py-datos.js`). Lee 12 meses de ventas; los meses cerrados quedan en el navegador (IndexedDB `cm_promociones`, solo claves de cliente).
+Falta:
+1. Revisar con Marketing las reglas del semáforo (`REGLAS` en `promociones-logica.js`) después del primer mes de uso.
+2. El Plan Trimestral y otros planes largos cuentan como promo porque salen menos por mes que el Plan Mensual. Si Marketing prefiere verlos aparte, agregar una lista de «planes largos de precio normal».
+3. Hybrid: no está en `LISTOS_HY` (muestra el aviso) hasta conectar su ERP.
+
 ## Débito automático (19/12/2026) · `dashboard/debito.html` + `debito.js` + `debito-logica.js`
 Hecho en los dos países: lee en vivo la caja de la tienda web del ERP (contratos de 12 cuotas, cobros con tarjeta, anulaciones) y las cuotas de cada venta. Solo lectura, sin funciones nuevas.
 Falta:
