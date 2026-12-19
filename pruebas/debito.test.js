@@ -99,3 +99,57 @@ test("contrato pagado entero queda terminado y sin venta del ERP no se inventa e
     assert.equal(r.contratos.find((c) => c.key === "z").estado, "sin_detalle");
     assert.equal(r.totales.activos, 1);
 });
+
+/* Formato del ERP desde el 19/12/2026: la venta trae solo la cuota 1 (la entrada) y cada débito se anota al cobrarse. */
+function ventaNueva(key, alta, entrada, modelo, extraCuotas) {
+    const cuotas = [{ codigo: "1", descripcion: "Cuota 1/12 · Plan Fidelidad", estado: 1, fecha: alta + "T00:00:00", monto: entrada, monto_base: entrada, total_amortizado: entrada, total_amortizado_base: entrada, fecha_pago: alta + "T10:00:00" }].concat(extraCuotas || []);
+    return { key, estado: 1, state: "vendido", cliente: { razon_social: "Cliente Nuevo", nit: "200" }, observacion: "Tienda web · Plan Fidelidad · 12 cuotas · orden ab12", detalle: [{ estado: 1, descripcion: "Plan Fidelidad Web · cuota 1/12", key_modelo: modelo }], cuotas };
+}
+
+test("formato nuevo del ERP: arma las 12 cuotas con el precio del plan y no lo da por terminado", () => {
+    const movs = [contrato("n", "2026-12-31", 10), cobro("n", "2026-12-31", 10, 1, "p1")];
+    const r = L.analizar(movs, { n: ventaNueva("n", "2026-12-31", 10, "mod-fid") }, "2027-01-05", { "mod-fid": 199 });
+    const c = r.contratos[0];
+    assert.equal(c.plan, "Plan Fidelidad Web");
+    assert.equal(c.total, 12);
+    assert.equal(c.pagadas, 1);
+    assert.equal(c.estado, "al_dia");
+    assert.equal(c.proxima.vence, "2027-01-31");
+    assert.equal(c.cuotas[1].vence, "2027-01-31");
+    assert.equal(c.cuotas[2].vence, "2027-02-28");   // febrero no tiene 31: último día del mes
+    assert.equal(r.totales.mensual, 199);
+    assert.equal(r.totales.contratado, 10 + 11 * 199);
+    assert.equal(r.totales.porCobrar, 11 * 199);
+    assert.equal(r.totales.erpVenta, 10);
+    assert.equal(r.totales.sinCobrar, 0);             // el ERP ya coincide con lo cobrado
+    assert.equal(r.totales.sinPrecio, 0);
+});
+
+test("formato nuevo: el débito cobrado con tarjeta cuenta aunque el ERP no tenga la cuota; el que no pasó queda atrasado", () => {
+    const movs = [contrato("n", "2026-12-01", 10), cobro("n", "2026-12-01", 10, 1, "p1"), cobro("n", "2027-01-01", 199, 2, "p2")];
+    const r = L.analizar(movs, { n: ventaNueva("n", "2026-12-01", 10, "m") }, "2027-02-05", { m: 199 });
+    const c = r.contratos[0];
+    assert.equal(c.pagadas, 2);
+    assert.equal(c.estado, "atrasado");               // la cuota 3 (01/02) no se cobró
+    assert.equal(r.totales.debitosVencidos, 2);
+    assert.equal(r.totales.debitosOk, 1);
+    assert.equal(r.atrasos[0].n, 3);
+    assert.equal(r.totales.debitosCobrados, 199);
+});
+
+test("formato nuevo: un débito que llega como otra venta de la misma orden se suma al contrato", () => {
+    const otra = { key: "d2", estado: 1, state: "vendido", observacion: "Tienda web · Plan Fidelidad · orden ab12", detalle: [{ estado: 1, descripcion: "Plan Fidelidad Web · cuota 2/12", key_modelo: "m" }], cuotas: null };
+    const movs = [contrato("n", "2026-12-01", 10), { tipo: "venta", key_tipo_pago: "banco", estado: 1, key_compra_venta: "d2", fecha: "2027-01-01T08:00:00", monto: 199 }];
+    const r = L.analizar(movs, { n: ventaNueva("n", "2026-12-01", 10, "m"), d2: otra }, "2027-01-10", { m: 199 });
+    assert.equal(r.contratos.length, 1);
+    assert.equal(r.contratos[0].pagadas, 2);
+    assert.equal(r.totales.erpVenta, 209);
+    assert.equal(r.totales.cobrado, 209);
+    assert.equal(r.totales.sinCobrar, 0);
+});
+
+test("formato nuevo sin precio del plan: lo avisa en vez de inventar", () => {
+    const r = L.analizar([contrato("n", "2026-12-01", 10)], { n: ventaNueva("n", "2026-12-01", 10, "m") }, "2026-12-10", {});
+    assert.equal(r.totales.sinPrecio, 1);
+    assert.equal(r.contratos[0].estado, "sin_detalle");    // no lo da por terminado
+});
