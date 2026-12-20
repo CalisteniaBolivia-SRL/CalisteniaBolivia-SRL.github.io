@@ -1,5 +1,12 @@
 [
   {
+    "fecha": "2026-12-20T19:50:21.047Z",
+    "version": "2.0.72",
+    "rama": "prueba-apk",
+    "commit": "f1dc6cb",
+    "mensaje": "Avisos y comunidad: el aviso de «completá tu CI» ya no le sale a quien ya lo cargó, y quitar un like se confirma bien"
+  },
+  {
     "fecha": "2026-12-19T15:04:31.777Z",
     "version": "2.0.72",
     "rama": "prueba-apk",

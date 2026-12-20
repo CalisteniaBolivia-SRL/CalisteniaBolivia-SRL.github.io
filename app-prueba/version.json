@@ -1,11 +1,15 @@
 {
-  "fecha": "2026-12-19T15:04:31.777Z",
+  "fecha": "2026-12-20T19:50:21.047Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "2aed1ef",
+  "commit": "f1dc6cb",
   "demo": true,
-  "mensaje": "Vista previa: cupones de aliados simulados (marcas de ejemplo, un uso por mes)",
+  "mensaje": "Avisos y comunidad: el aviso de «completá tu CI» ya no le sale a quien ya lo cargó, y quitar un like se confirma bien",
   "cambios": [
+    {
+      "fecha": "2026-12-20T19:48:04Z",
+      "texto": "Avisos y comunidad: el aviso de «completá tu CI» ya no le sale a quien ya lo cargó, y quitar un like se confirma bien"
+    },
     {
       "fecha": "2026-12-19T11:01:34-04:00",
       "texto": "Vista previa: cupones de aliados simulados (marcas de ejemplo, un uso por mes)"
@@ -61,11 +65,7 @@
     {
       "fecha": "2026-12-06T05:34:30Z",
       "texto": "Vista previa: servidor simulado para ruleta y entrenamiento personalizado"
-    },
-    {
-      "fecha": "2026-12-06T05:20:32Z",
-      "texto": "Vista previa: nueva prueba de publicación automática"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · 2aed1ef"
+  "resumen": "2.0.72 · prueba-apk · f1dc6cb"
 }
