@@ -7,11 +7,16 @@
 (function (raiz) {
     "use strict";
     var MODELO = { cuota: 25000, regalia: 10, backoffice: 5.5, backoffice_on: true, marketing: 2, ingresos: 10000, inversion: 60000, costos: 5000, admin_propia: 1000, software: 0,
-        /* Inmueble (modelo McDonald's): Calistenia Company compra el local y se lo alquila al franquiciado. */
+        /* Inmueble: el inmueble lo compramos nosotros y le cobramos al franquiciado un alquiler que fijamos (inm_cobro, por mes). */
         inm_precio: 150000, inm_obra: 20000, inm_financiado: 70, inm_tasa: 9, inm_plazo: 15, inm_gastos: 1.5,
-        inm_compra: false, inm_renta_base: 10, inm_renta_pct: 12, inm_alquiler: 1500, inm_plusvalia: 3, inm_contrato: 20,
-        /* Proyección a 5 años de la red: aperturas por año, cuántas con local nuestro, crecimiento y nuestro costo por sede. */
-        proy_hoy: 0, proy_a1: 1, proy_a2: 2, proy_a3: 3, proy_a4: 4, proy_a5: 5, proy_inm: 50, proy_crec: 5, proy_costo: 500 };
+        inm_compra: false, inm_renta_base: 10, inm_renta_pct: 12, inm_alquiler: 1500, inm_cobro: 1500, inm_plusvalia: 3, inm_contrato: 20,
+        /* Tasa de crecimiento anual de cada módulo (todas arrancan en 5 % y se cambian en su módulo):
+           crec_fq negocio del franquiciado (sus ingresos), crec_cc lo que nos paga (sus ingresos), crec_inm aumento del alquiler,
+           proy_crec la red (ingresos por sede; también la usa Financiar franquicia). */
+        crec_fq: 5, crec_cc: 5, crec_inm: 5,
+        /* Proyección a 10 años de la red: aperturas por año, cuántas con local nuestro, crecimiento y nuestro costo por sede. */
+        proy_hoy: 0, proy_a1: 1, proy_a2: 2, proy_a3: 3, proy_a4: 4, proy_a5: 5, proy_a6: 5, proy_a7: 5, proy_a8: 5, proy_a9: 5, proy_a10: 5, proy_inm: 50, proy_crec: 5, proy_costo: 500 };
+    var ANIOS = 10;   /* todas las proyecciones del módulo miran 10 años */
     function r2(n) { return Math.round(n * 100) / 100; }
     function num(v, d) { var t = String(v == null ? "" : v).trim().replace(",", "."); if (t === "" || typeof v === "boolean") return d; var n = Number(t); return isFinite(n) && n >= 0 ? n : d; }
     /* Junta lo guardado con los valores por defecto (lo que falte o no sea número, va por defecto). */
@@ -34,35 +39,43 @@
     function calcular(m) {
         m = modelo(m);
         var l = liquidacion(m.ingresos, m.backoffice_on, m);
+        /* Lo que nos paga una sede año por año: sus ingresos crecen crec_cc % por año y los % se cobran sobre eso. */
+        var g = m.crec_cc / 100, anios = [], acum = 0;
+        for (var y = 1; y <= ANIOS; y++) {
+            var f = Math.pow(1 + g, y - 1), a = { anio: y, ingresos: r2(l.ingresos * 12 * f), cuota: y === 1 ? m.cuota : 0, regalia: r2(l.regalia * 12 * f), backoffice: r2(l.backoffice * 12 * f), marketing: r2(l.marketing * 12 * f) };
+            a.total = r2(a.cuota + a.regalia + a.backoffice + a.marketing); acum = r2(acum + a.total); a.acumulado = acum; anios.push(a);
+        }
         return { ingresos: l.ingresos, regalia: l.regalia, backoffice: l.backoffice, marketing: l.marketing, totalMes: l.total,
             regaliaAnio: r2(l.regalia * 12), backofficeAnio: r2(l.backoffice * 12), marketingAnio: r2(l.marketing * 12), totalAnio: r2(l.total * 12),
-            primerAnio: r2(m.cuota + l.total * 12), cuota: m.cuota, pct: l.pct };
+            primerAnio: r2(m.cuota + l.total * 12), cuota: m.cuota, pct: l.pct, crec: m.crec_cc, anios: anios, total10: acum };
     }
-    /* Lo que gana el franquiciado: utilidad, margen, payback, retorno y los años 1 a 5. */
-    /* Renta que nos pagaría el franquiciado si compramos el local (parte 3 del módulo). */
-    function rentaLocal(m) {
-        var inv = r2(m.inm_precio + m.inm_obra), base = r2(inv * m.inm_renta_base / 100 / 12);
-        return renta(m.ingresos, base, m.inm_renta_pct);
-    }
-    /* Si compramos el local (inm_compra), la renta reemplaza el alquiler que paga hoy (dentro de sus costos). */
+    /* Si el inmueble lo compramos nosotros (inm_compra), el alquiler que le cobramos (inm_cobro) reemplaza el que paga hoy (dentro de sus costos).
+       Sus ingresos crecen crec_fq % por año (lo que nos paga va en % de eso); sus costos quedan como hoy. */
     function franquiciado(m) {
         m = modelo(m); var c = calcular(m);
         var adm = m.backoffice_on ? 0 : m.admin_propia;
-        var rl = m.inm_compra ? rentaLocal(m).renta : 0, alq = m.inm_compra ? Math.min(m.inm_alquiler, m.costos) : 0;
+        var rl = m.inm_compra ? m.inm_cobro : 0, alq = m.inm_compra ? Math.min(m.inm_alquiler, m.costos) : 0;
         var gastos = r2(m.costos - alq + rl + adm + m.software);
         var util = r2(m.ingresos - c.totalMes - gastos), inv = r2(m.cuota + m.inversion);
-        var queda = 1 - c.pct / 100;
-        var anios = [], acum = -inv;
-        for (var a = 1; a <= 5; a++) { acum = r2(acum + util * 12); anios.push({ anio: a, utilidad: r2(util * 12), acumulado: acum }); }
+        var queda = 1 - c.pct / 100, g = m.crec_fq / 100;
+        var anios = [], acum = -inv, pb = null, cum = 0;
+        for (var a = 1; a <= ANIOS; a++) {
+            var ingA = r2(m.ingresos * Math.pow(1 + g, a - 1)), utilM = r2(ingA * queda - gastos);
+            for (var k = 1; k <= 12 && pb == null; k++) { cum += utilM; if (cum >= inv) pb = (a - 1) * 12 + k; }
+            acum = r2(acum + utilM * 12);
+            anios.push({ anio: a, ingresos: r2(ingA * 12), paga: r2(ingA * 12 * c.pct / 100), gastos: r2(gastos * 12), utilidad: r2(utilM * 12), acumulado: acum });
+        }
+        if (pb == null && util > 0) pb = Math.ceil(Math.max(0, inv - cum) / util) + ANIOS * 12;   /* más allá de 10 años */
+        if (inv <= 0) pb = 0;
         return { ingresos: m.ingresos, pagaCalistenia: c.totalMes, costos: m.costos, adminPropia: adm, gastos: gastos, utilidadMes: util, utilidadAnio: r2(util * 12),
-            conLocal: !!m.inm_compra, alquilerReemplazado: alq, rentaLocal: rl,
+            conLocal: !!m.inm_compra, alquilerReemplazado: alq, rentaLocal: rl, crec: m.crec_fq,
             margen: m.ingresos ? r2(util / m.ingresos * 100) : null, inversionTotal: inv,
-            paybackMeses: util > 0 ? Math.ceil(inv / util) : null, roiAnual: inv && util > 0 ? r2(util * 12 / inv * 100) : (inv ? r2(util * 12 / inv * 100) : null),
+            paybackMeses: util > 0 || pb != null ? pb : null, roiAnual: inv && util > 0 ? r2(util * 12 / inv * 100) : (inv ? r2(util * 12 / inv * 100) : null),
             equilibrio: queda > 0 ? Math.ceil(gastos / queda) : null,
             ingresosPara: function (meses) { return queda > 0 ? Math.ceil((inv / meses + gastos) / queda) : null; },
             anios: anios };
     }
-    /* ---------- Inmueble: compra y renta al franquiciado (formato McDonald's) ----------
+    /* ---------- Inmueble: compra y renta al franquiciado (el inmueble lo compramos nosotros) ----------
        La casa matriz compra el local (con banco) y el franquiciado paga, además de regalías, una RENTA:
            renta del mes = el MAYOR entre la renta base y el % de renta sobre sus ingresos brutos
        La renta base sale del costo del inmueble: inversión × rendimiento anual exigido ÷ 12. */
@@ -83,17 +96,28 @@
     function inmueble(m) {
         m = modelo(m); var c = calcular(m);
         var inv = r2(m.inm_precio + m.inm_obra), prestamo = r2(inv * Math.min(m.inm_financiado, 100) / 100), propio = r2(inv - prestamo);
-        var base = r2(inv * m.inm_renta_base / 100 / 12), rt = renta(m.ingresos, base, m.inm_renta_pct);
+        /* El alquiler lo fijamos nosotros (inm_cobro) y sube crec_inm % por año. La fórmula de antes queda solo como referencia. */
+        var base = r2(inv * m.inm_renta_base / 100 / 12), sug = renta(m.ingresos, base, m.inm_renta_pct), rt = { renta: m.inm_cobro, porcentual: sug.porcentual };
+        var gI = m.crec_inm / 100, nP = Math.round(m.inm_plazo * 12);
         var cuota = cuotaPrestamo(prestamo, m.inm_tasa, m.inm_plazo), gastos = r2(inv * m.inm_gastos / 100 / 12), flujo = r2(rt.renta - cuota - gastos);
-        var mesesC = Math.round(m.inm_contrato * 12), mesesP = Math.min(Math.round(m.inm_plazo * 12), mesesC);
+        var mesesC = Math.round(m.inm_contrato * 12), mesesP = Math.min(nP, mesesC);
         var valorFinal = r2(inv * Math.pow(1 + m.inm_plusvalia / 100, m.inm_contrato)), saldo = saldoPrestamo(prestamo, m.inm_tasa, m.inm_plazo, mesesC);
-        var rentaTotal = r2(rt.renta * mesesC), pagadoBanco = r2(cuota * mesesP), gastosTotal = r2(gastos * mesesC);
+        var rentaTotal = 0; for (var mc = 0; mc < mesesC; mc++) rentaTotal += rt.renta * Math.pow(1 + gI, Math.floor(mc / 12)); rentaTotal = r2(rentaTotal);
+        var pagadoBanco = r2(cuota * mesesP), gastosTotal = r2(gastos * mesesC);
+        /* Año por año, 10 años: arranca con nuestro capital puesto. */
+        var anios = [], acI = -propio;
+        for (var y = 1; y <= ANIOS; y++) {
+            var rA = r2(rt.renta * 12 * Math.pow(1 + gI, y - 1)), bA = r2(cuota * (Math.min(y * 12, nP) - Math.min((y - 1) * 12, nP))), gA = r2(gastos * 12);
+            var fA = r2(rA - bA - gA); acI = r2(acI + fA);
+            var vA = r2(inv * Math.pow(1 + m.inm_plusvalia / 100, y)), dA = saldoPrestamo(prestamo, m.inm_tasa, m.inm_plazo, y * 12);
+            anios.push({ anio: y, renta: rA, banco: bA, gastos: gA, flujo: fA, acumulado: acI, valor: vA, deuda: dA, patrimonio: r2(vA - dA) });
+        }
         /* el franquiciado: deja de pagar su alquiler de hoy (va dentro de sus costos) y paga la renta */
         /* Esta parte siempre muestra el caso con el local nuestro; «antes» es sin local. */
         var alq = Math.min(m.inm_alquiler, m.costos);
         var conLocal = franquiciado(Object.assign({}, m, { inm_compra: true })), util = conLocal.utilidadMes, invF = r2(m.cuota + m.inversion);
         var antes = franquiciado(Object.assign({}, m, { inm_compra: false }));
-        return { inversion: inv, prestamo: prestamo, propio: propio, rentaBase: base, rentaPorcentual: rt.porcentual, renta: rt.renta, aplica: rt.aplica,
+        return { inversion: inv, prestamo: prestamo, propio: propio, rentaBase: base, rentaPorcentual: rt.porcentual, renta: rt.renta, rentaSugerida: sug.renta, crec: m.crec_inm, anios: anios,
             ingresosQuiebre: m.inm_renta_pct > 0 ? r2(base / (m.inm_renta_pct / 100)) : null,
             cuotaBanco: cuota, gastos: gastos, flujoMes: flujo, flujoAnio: r2(flujo * 12),
             cobertura: cuota > 0 ? r2(rt.renta / cuota) : null,
@@ -109,12 +133,12 @@
     /* ---------- Proyección financiera de Calistenia Company como franquiciante, año por año ----------
        Supuestos (se dicen en la pantalla):
        - Las sedes que abren en un año trabajan medio año ese año (abren, en promedio, a mitad de año).
-       - Los ingresos por sede crecen proy_crec % por año desde los ingresos del modelo.
+       - Los ingresos por sede crecen proy_crec % por año desde los ingresos del modelo; el alquiler de los locales sube crec_inm %.
        - proy_inm % de las sedes nuevas van con local nuestro: se compra al abrir, con el préstamo del modelo.
        - Las franquicias que ya operan hoy (proy_hoy) pagan regalías todo el año y no tienen local nuestro.
        - proy_costo: lo que nos cuesta atender cada sede por mes (soporte, sistema, administración). */
     function proyeccion(m, anios) {
-        m = modelo(m); var N = anios || 5, g = m.proy_crec / 100;
+        m = modelo(m); var N = anios || ANIOS, g = m.proy_crec / 100, gI = m.crec_inm / 100;
         var inv = r2(m.inm_precio + m.inm_obra), prestamo = r2(inv * Math.min(m.inm_financiado, 100) / 100), propio = r2(inv - prestamo);
         var base = r2(inv * m.inm_renta_base / 100 / 12), cuota = cuotaPrestamo(prestamo, m.inm_tasa, m.inm_plazo), gastoMes = r2(inv * m.inm_gastos / 100 / 12), nP = Math.round(m.inm_plazo * 12);
         var ap = [], inm = [], apAc = 0, inmAc = 0, y, a;
@@ -131,7 +155,7 @@
                 valor += inm[a - 1] * m.inm_precio * Math.pow(1 + m.inm_plusvalia / 100, y - a + 0.5);
             }
             sedes += ap[y - 1]; conLocal += inm[y - 1];
-            var ventas = r2(ing * sedeMeses), rtMes = renta(ing, base, m.inm_renta_pct).renta;
+            var ventas = r2(ing * sedeMeses), rtMes = r2(m.inm_cobro * Math.pow(1 + gI, y - 1));
             var f = { anio: y, aperturas: ap[y - 1], compras: inm[y - 1], sedes: sedes, conLocal: conLocal, ingresosSede: ing, ventas: ventas,
                 cuotas: r2(ap[y - 1] * m.cuota), regalia: r2(ventas * m.regalia / 100), backoffice: m.backoffice_on ? r2(ventas * m.backoffice / 100) : 0, marketing: r2(ventas * m.marketing / 100),
                 renta: r2(rtMes * inmMeses), banco: r2(banco), gastos: r2(gastoMes * inmMeses), costo: r2(m.proy_costo * sedeMeses), capital: r2(inm[y - 1] * propio),
@@ -273,6 +297,6 @@
             tir: tir, van: r2(van(Math.pow(1 + d / 100, 1 / 12) - 1)), anios: anios, descuento: d, crec: g * 100,
             meses: todos.slice(0, 12), mesesAnios: todos, porAnio: porAnio };
     }
-    var API = { renta: renta, cuotaPrestamo: cuotaPrestamo, saldoPrestamo: saldoPrestamo, inmueble: inmueble, proyeccion: proyeccion, MODELO: MODELO, modelo: modelo, liquidacion: liquidacion, calcular: calcular, franquiciado: franquiciado, usd: usd, prestamos: prestamos, escenario: escenario, franquiciadoSede: franquiciadoSede, mesDe: mesDe, mesesDesde: mesesDesde, nLibre: nLibre };
+    var API = { ANIOS: ANIOS, renta: renta, cuotaPrestamo: cuotaPrestamo, saldoPrestamo: saldoPrestamo, inmueble: inmueble, proyeccion: proyeccion, MODELO: MODELO, modelo: modelo, liquidacion: liquidacion, calcular: calcular, franquiciado: franquiciado, usd: usd, prestamos: prestamos, escenario: escenario, franquiciadoSede: franquiciadoSede, mesDe: mesDe, mesesDesde: mesesDesde, nLibre: nLibre };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.FRANQ = API;
 })(this);

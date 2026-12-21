@@ -75,185 +75,222 @@
             col("fr_franquicia").doc("_modelo").set(d).then(function () { msg("Guardado.", "ok"); }, function (e) { msg(errTxt(e), "bad"); });
         }, 600);
     }
-    function vistaModelo() {
-        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" }), m = M.modelo, resF = el("div"), resC = el("div"), resI = el("div"), resP = el("div");
-        function calc() { if (m.inm_compra) alqVal.textContent = usd(F.franquiciado(m).rentaLocal); calcF(); calcC(); calcI(); calcP(); }
-        function campo(k, label, pre, post, step, ayuda) {
-            /* Los campos en USD se escriben y se muestran en la moneda de la regla; se guardan en USD. */
-            var enUSD = pre === "USD";
-            var i = el("input", { type: "number", min: "0", step: enUSD && esLoc() ? String(Math.max(1, Math.round(Number(step) * tcv()))) : step, inputmode: "decimal", value: enUSD ? enCampo(m[k]) : String(m[k]), "aria-label": label });
-            var ver = enUSD ? el("small", { class: "fr-ver", text: usd(m[k]) }) : null;
-            i.addEventListener("input", function () { if (i.value === "") return; var v = Number(String(i.value).replace(",", ".")); if (!isFinite(v) || v < 0) return; m[k] = enUSD ? desconv(v) : v; if (ver) ver.textContent = usd(m[k]); calc(); guardarModelo(); });
-            i.addEventListener("blur", function () { if (i.value === "") { i.value = enUSD ? enCampo(m[k]) : String(m[k]); } });
-            return el("label", { class: "op-campo fr-campo" }, [el("span", { class: "fr-lbl", text: label }), el("span", { class: "fr-in" }, [pre ? el("span", { text: enUSD ? codMon() : pre }) : null, i, post ? el("span", { text: post }) : null]), ver, ayuda ? el("small", { class: "op-muted", text: ayuda }) : null]);
-        }
-        function tarjeta(t, v, p1, nota, tono) {
-            return el("div", { class: "fr-tar" + (tono ? " is-" + tono : "") }, [el("span", { text: t }), el("b", { text: v }), p1 ? el("p", { text: p1 }) : null, nota ? el("small", { text: nota }) : null]);
-        }
-        var bo = el("input", { type: "checkbox" }); bo.checked = !!m.backoffice_on;
-        bo.addEventListener("change", function () { m.backoffice_on = bo.checked; calc(); guardarModelo(); });
+    /* ---------- Módulos del modelo: cada uno en su pestaña, con su resultado y su proyección a 10 años ----------
+       Los números se comparten (un solo modelo guardado), pero cada módulo tiene su propia tasa de crecimiento anual. */
+    function campoM(k, label, pre, post, step, ayuda, alCambiar) {
+        /* Los campos en USD se escriben y se muestran en la moneda de la regla; se guardan en USD. */
+        var m = M.modelo, enUSD = pre === "USD";
+        var i = el("input", { type: "number", min: "0", step: enUSD && esLoc() ? String(Math.max(1, Math.round(Number(step) * tcv()))) : step, inputmode: "decimal", value: enUSD ? enCampo(m[k]) : String(m[k]), "aria-label": label });
+        var ver = enUSD ? el("small", { class: "fr-ver", text: usd(m[k]) }) : null;
+        i.addEventListener("input", function () { if (i.value === "") return; var v = Number(String(i.value).replace(",", ".")); if (!isFinite(v) || v < 0) return; m[k] = enUSD ? desconv(v) : v; if (ver) ver.textContent = usd(m[k]); alCambiar(); guardarModelo(); });
+        i.addEventListener("blur", function () { if (i.value === "") { i.value = enUSD ? enCampo(m[k]) : String(m[k]); } });
+        return el("label", { class: "op-campo fr-campo" }, [el("span", { class: "fr-lbl", text: label }), el("span", { class: "fr-in" }, [pre ? el("span", { text: enUSD ? codMon() : pre }) : null, i, post ? el("span", { text: post }) : null]), ver, ayuda ? el("small", { class: "op-muted", text: ayuda }) : null]);
+    }
+    /* La tasa de crecimiento de cada módulo: 5 % por defecto, se cambia acá mismo. */
+    function crecM(k, label, ayuda, alCambiar) {
+        var c = campoM(k, label, "", "% por año", "0.5", (ayuda ? ayuda + " " : "") + "Por defecto 5 %. Año n = año 1 × (1 + tasa)^(n − 1).", alCambiar);
+        c.classList.add("fr-crec"); return c;
+    }
+    function tarjeta(t, v, p1, nota, tono) {
+        return el("div", { class: "fr-tar" + (tono ? " is-" + tono : "") }, [el("span", { text: t }), el("b", { text: v }), p1 ? el("p", { text: p1 }) : null, nota ? el("small", { text: nota }) : null]);
+    }
+    function parte(titulo, texto) { return el("div", { class: "fr-parte" }, [el("div", {}, [el("h2", { text: titulo }), el("p", { class: "op-muted fr-solo-dir", text: texto })])]); }
+    function u0(n) { return usd(Math.round(n)); }
+    function p1(n) { return n == null ? "—" : pct(Math.round(n * 10) / 10); }
+    /* Tabla de 10 años: filas [rótulo, clave, tipo] (tipo 0 número, 1 plata, -1 plata que sale, 2 total), con columna de total. */
+    function tabla10(filas, anios, sinTotal) {
+        var a0 = +hoy().slice(0, 4); sinTotal = sinTotal || {};
+        function celda(k, tipo, o) { var v = o[k]; if (v == null) return el("td", { text: "" }); if (tipo === 0) return el("td", { text: String(v) }); var n = tipo === -1 ? -v : v; return el("td", { class: n < 0 ? "fr-mal" : "", text: u0(n) }); }
+        var tot = {}; filas.forEach(function (r) { if (!sinTotal[r[1]]) tot[r[1]] = anios.reduce(function (s, x) { return s + (Number(x[r[1]]) || 0); }, 0); });
+        return el("div", { style: "overflow-x:auto;margin-top:14px" }, [el("table", { class: "fr-tabla fr-esc" }, [
+            el("thead", {}, [el("tr", {}, [el("th", { text: "En " + codMon() })].concat(anios.map(function (x) { return el("th", { text: "Año " + x.anio + " · " + (a0 + x.anio) }); })).concat([el("th", { text: anios.length + " años" })]))]),
+            el("tbody", {}, filas.map(function (r) {
+                return el("tr", { class: r[2] === 2 ? "fr-tot" : "" }, [el("td", { text: r[0] })].concat(anios.map(function (x) { return celda(r[1], r[2], x); })).concat([sinTotal[r[1]] ? el("td", { text: "" }) : celda(r[1], r[2], tot)]));
+            }))])]);
+    }
+    function caja() { return el("div", { style: "display:flex;flex-direction:column;gap:14px" }); }
+    /* Botón «Presentar al franquiciado»: deja solo los resultados, grandes y sin el menú. */
+    function botonPresentar() {
+        return el("div", { class: "op-acc fr-solo-dir" }, [el("button", { type: "button", class: "op-btn is-fuerte", text: "Presentar al franquiciado", onclick: function () { document.body.classList.add("fr-presenta"); window.scrollTo(0, 0); } })]);
+    }
 
-
-        /* ===== 1. El negocio del franquiciado: payback y KPI ===== */
-        w.appendChild(el("div", { class: "fr-parte" }, [el("span", { text: "1" }), el("div", {}, [el("h2", { text: "El negocio del franquiciado" }), el("p", { class: "op-muted", text: "Lo que le mostramos al que quiere comprar: cuánto pone, cuánto le queda por mes y en cuánto recupera su plata." })])]));
-        /* Local: si lo compramos nosotros, la renta replica la de la parte 3; si no, se escribe a mano el alquiler que paga hoy. */
+    /* ===== Negocio del franquiciado: lo que ve el que quiere comprar (nada interno nuestro) ===== */
+    function vistaNegocio() {
+        var w = caja(), m = M.modelo, res = el("div");
+        w.appendChild(parte("El negocio del franquiciado", "Lo que le mostramos al que quiere comprar: cuánto pone, cuánto le queda por mes, en cuánto recupera su plata y cómo le va en 10 años. No muestra nada interno nuestro (banco, nuestro margen del inmueble)."));
+        w.appendChild(botonPresentar());
         var inmChk = el("input", { type: "checkbox" }); inmChk.checked = !!m.inm_compra;
-        var alqVal = el("b", {}), alqBox = el("div", { class: "fr-campo" });
+        var alqBox = el("div", { class: "fr-form", style: "grid-column:1/-1" });
         function pintarAlq() {
             alqBox.textContent = "";
-            if (m.inm_compra) alqBox.appendChild(el("label", { class: "op-campo fr-campo" }, [el("span", { class: "fr-lbl", text: "Renta que le cobramos por el local (viene de la parte 3)" }), alqVal, el("small", { class: "op-muted", text: "Reemplaza el alquiler que paga hoy." })]));
-            else alqBox.appendChild(campo("inm_alquiler", "Alquiler que paga hoy por el local", "USD", "", "100", "Escribilo a mano: ya está dentro de sus costos operativos."));
+            alqBox.appendChild(m.inm_compra ? campoM("inm_cobro", "Alquiler que le cobramos por mes", "USD", "", "100", "Lo ponemos nosotros. Reemplaza el alquiler que pagaría a un tercero.", calc)
+                : campoM("inm_alquiler", "Alquiler que paga hoy por el local", "USD", "", "100", "Ya está dentro de sus costos operativos.", calc));
         }
         inmChk.addEventListener("change", function () { m.inm_compra = inmChk.checked; pintarAlq(); calc(); guardarModelo(); });
-        var inmBloque = el("div", { class: "fr-form" }, [
-            el("label", { class: "op-campo fr-campo", style: "grid-column:1/-1;flex-direction:row;align-items:center;gap:8px" }, [inmChk, el("span", { class: "fr-lbl", text: "¿Compramos nosotros el local y se lo alquilamos?" })]),
-            alqBox]);
         pintarAlq();
-        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Sus números" }),
+        w.appendChild(el("section", { class: "op-card fr-solo-dir" }, [el("h2", { text: "Sus números" }),
             el("p", { class: "op-muted", text: "Escribí los valores en la moneda de arriba: se guardan solos y todo se recalcula al instante." }),
             el("div", { class: "fr-form" }, [
-                campo("ingresos", "Ingresos promedio por mes de una sede", "USD", "", "500"),
-                campo("inversion", "Inversión del franquiciado", "USD", "", "1000", "Local, equipamiento, obra y capital de trabajo (además de la cuota de entrada)."),
-                campo("costos", "Costos operativos por mes", "USD", "", "100", "Alquiler, sueldos, servicios, mantenimiento."),
-                /* Administración propia y costo de software, uno al lado del otro. */
-                el("div", { style: "grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px" }, [
-                    campo("admin_propia", "Administración propia por mes", "USD", "", "100", "Solo cuenta si NO toma el paquete administrativo."),
-                    campo("software", "Costo de software por mes", "USD", "", "50", "Monto fijo por mes, se suma a sus costos.")
-                ])
-            ]), inmBloque]));
-        function calcF() {
-            var f = F.franquiciado(m); resF.textContent = "";
-            var pb = f.paybackMeses;
-            resF.appendChild(el("div", { class: "fr-tars" }, [
-                tarjeta("Payback: recupera su inversión en", pb ? pb + " meses" : "No recupera", pb ? "≈ " + String(Math.round(pb / 12 * 10) / 10).replace(".", ",") + " años · inversión total " + usd(f.inversionTotal) : "Con estos números pierde plata cada mes", "Cuota de entrada " + usd(m.cuota) + " + inversión " + usd(m.inversion), pb ? (pb <= 36 ? "fuerte" : "fuerte is-warn") : "fuerte is-bad"),
-                tarjeta("Le queda por mes", usd(f.utilidadMes), usd(f.utilidadAnio) + " por año", null, f.utilidadMes > 0 ? "ok" : "bad"),
-                tarjeta("Margen neto", f.margen == null ? "—" : pct(Math.round(f.margen * 10) / 10), "de lo que factura"),
-                tarjeta("Retorno anual (ROI)", f.roiAnual == null ? "—" : pct(Math.round(f.roiAnual * 10) / 10), "utilidad del año / inversión total"),
-                tarjeta("Punto de equilibrio", f.equilibrio == null ? "—" : usd(f.equilibrio), "ingresos por mes para no perder")
+                campoM("ingresos", "Ingresos promedio por mes de una sede", "USD", "", "500", null, calc),
+                campoM("inversion", "Inversión del franquiciado", "USD", "", "1000", "Local, equipamiento, obra y capital de trabajo (además de la cuota de entrada).", calc),
+                campoM("costos", "Costos operativos por mes", "USD", "", "100", "Alquiler, sueldos, servicios, mantenimiento.", calc),
+                campoM("admin_propia", "Administración propia por mes", "USD", "", "100", "Solo cuenta si NO toma el paquete administrativo.", calc),
+                campoM("software", "Costo de software por mes", "USD", "", "50", "Monto fijo por mes, se suma a sus costos.", calc),
+                crecM("crec_fq", "Crecimiento anual de sus ingresos", "Lo que nos paga sube con sus ingresos; sus costos quedan como hoy.", calc),
+                el("label", { class: "op-campo fr-campo", style: "grid-column:1/-1;flex-direction:row;align-items:center;gap:8px" }, [inmChk, el("span", { class: "fr-lbl", text: "El inmueble lo compramos nosotros" })]),
+                alqBox])]));
+        function calc() {
+            var f = F.franquiciado(m); res.textContent = "";
+            var pb = f.paybackMeses, u = f.anios[f.anios.length - 1];
+            res.appendChild(el("div", { class: "fr-tars" }, [
+                tarjeta("Payback: recupera su inversión en", pb ? pb + " meses" : "No recupera", pb ? "≈ " + String(Math.round(pb / 12 * 10) / 10).replace(".", ",") + " años · inversión total " + usd(f.inversionTotal) : "Con estos números pierde plata cada mes", "Cuota de entrada " + usd(m.cuota) + " + inversión " + usd(m.inversion) + " · con sus ingresos creciendo " + pct(m.crec_fq) + " por año", pb ? (pb <= 36 ? "fuerte" : "fuerte is-warn") : "fuerte is-bad"),
+                tarjeta("Le queda por mes (año 1)", usd(f.utilidadMes), usd(f.utilidadAnio) + " por año", null, f.utilidadMes > 0 ? "ok" : "bad"),
+                tarjeta("Margen neto", p1(f.margen), "de lo que factura"),
+                tarjeta("Retorno anual (ROI)", p1(f.roiAnual), "utilidad del año 1 / inversión total"),
+                tarjeta("Ganancia neta en 10 años", u0(u.acumulado), "Lo que juntó menos lo que puso", null, u.acumulado >= 0 ? "ok" : "bad")
             ]));
-            /* De dónde sale lo que le queda */
-            var filas = [["Ingresos brutos", f.ingresos], ["Paga a Calistenia Company (regalías, marketing" + (m.backoffice_on ? ", paquete administrativo" : "") + ")", -f.pagaCalistenia], ["Costos operativos", -f.costos]];
+            var filas = [["Ingresos brutos", f.ingresos], ["Paga a Calistenia Company (regalías, marketing" + (m.backoffice_on ? ", paquete administrativo" : "") + ")", -f.pagaCalistenia], ["Costos operativos" + (f.conLocal ? " (con el alquiler que le cobramos)" : ""), -(f.gastos - f.adminPropia)]];
             if (!m.backoffice_on) filas.push(["Administración propia", -f.adminPropia]);
             filas.push(["Le queda", f.utilidadMes]);
-            resF.appendChild(el("div", { class: "fr-dos" }, [
-                el("div", {}, [el("h3", { class: "fr-h3", text: "Un mes típico" }), el("table", { class: "fr-tabla" }, [el("tbody", {}, filas.map(function (x, n) { return el("tr", { class: n === filas.length - 1 ? "fr-tot" : "" }, [el("td", { text: x[0] }), el("td", { class: x[1] < 0 ? "fr-mal" : "", text: usd(x[1]) })]); }))])]),
-                el("div", {}, [el("h3", { class: "fr-h3", text: "Año por año (acumulado, descontada la inversión)" }), el("table", { class: "fr-tabla" }, [el("thead", {}, [el("tr", {}, ["Año", "Utilidad del año", "Acumulado"].map(function (t) { return el("th", { text: t }); }))]),
-                    el("tbody", {}, f.anios.map(function (a) { return el("tr", {}, [el("td", { text: "Año " + a.anio }), el("td", { text: usd(a.utilidad) }), el("td", { class: a.acumulado >= 0 ? "fr-ok" : "fr-mal", text: usd(a.acumulado) + (a.acumulado >= 0 ? " ✓" : "") })]); }))])])
+            res.appendChild(el("div", { class: "fr-dos" }, [
+                el("div", {}, [el("h3", { class: "fr-h3", text: "Un mes típico (año 1)" }), el("table", { class: "fr-tabla" }, [el("tbody", {}, filas.map(function (x, n) { return el("tr", { class: n === filas.length - 1 ? "fr-tot" : "" }, [el("td", { text: x[0] }), el("td", { class: x[1] < 0 ? "fr-mal" : "", text: usd(x[1]) })]); }))])]),
+                el("div", {}, [el("h3", { class: "fr-h3", text: "Punto de equilibrio" }), el("p", { style: "font-size:24px;font-weight:700;margin:4px 0", text: f.equilibrio == null ? "—" : usd(f.equilibrio) }), el("p", { class: "op-muted", text: "Ingresos por mes para no perder. Para recuperar todo en 2 años tiene que facturar " + usd(f.ingresosPara(24)) + " por mes; en 3 años, " + usd(f.ingresosPara(36)) + " (sin contar el crecimiento)." })])
             ]));
-            var n24 = f.ingresosPara(24), n36 = f.ingresosPara(36);
-            resF.appendChild(el("p", { class: "op-muted", text: "Para recuperar todo en 2 años tiene que facturar " + usd(n24) + " por mes; en 3 años, " + usd(n36) + "." }));
+            res.appendChild(el("h3", { class: "fr-h3", style: "margin-top:16px", text: "Proyección financiera a 10 años" }));
+            res.appendChild(tabla10([["Ingresos del año", "ingresos", 1], ["Paga a Calistenia Company", "paga", -1], ["Costos", "gastos", -1], ["LE QUEDA EN EL AÑO", "utilidad", 2], ["Acumulado (arranca debiendo la inversión)", "acumulado", 1]], f.anios, { acumulado: 1 }));
+            res.appendChild(el("p", { class: "op-muted", text: "Sus ingresos crecen " + pct(m.crec_fq) + " por año; sus costos quedan como hoy. No incluye impuestos sobre su ganancia ni lo que valdría la sede si la revende. Es una proyección, no una promesa de ventas." }));
         }
-        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Payback y KPI del franquiciado" }), resF]));
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Payback, KPI y proyección del franquiciado" }), res]));
+        calc();
+        return w;
+    }
 
-        /* ===== 2. Lo que paga a Calistenia Company ===== */
-        w.appendChild(el("div", { class: "fr-parte" }, [el("span", { text: "2" }), el("div", {}, [el("h2", { text: "Lo que paga a Calistenia Company" }), el("p", { class: "op-muted", text: "Cuota de entrada, regalías, fee de marketing y paquete administrativo: nuestro resultado." })])]));
-        var cBo = campo("backoffice", "Paquete administrativo (opcional)", "", "% de los ingresos brutos", "0.1");
+    /* ===== Financiar al franquiciado: el camino de financiamiento, armado como presentación para él ===== */
+    function vistaFinanciar() {
+        var w = caja();
+        w.appendChild(parte("Cómo financiar tu franquicia", "Las formas de juntar la inversión, el simulador para ver si la cuota cierra, la comparación de caminos y la carpeta que pide el banco. Es para mostrárselo al franquiciado: no tiene datos internos nuestros."));
+        w.appendChild(botonPresentar());
+        var cont = el("section", { class: "op-card" });
+        w.appendChild(cont);
+        if (!window.FINANC_UI) { cont.appendChild(el("p", { class: "op-muted", text: "No se pudo cargar el financiamiento. Recargá la página." })); return w; }
+        FINANC_UI.montar(cont, { presentacion: true, modelo: M.modelo, moneda: { esLoc: esLoc, codMon: codMon, conv: conv, desconv: desconv }, guardar: function (c) { Object.assign(M.modelo, c); guardarModelo(); } });
+        return w;
+    }
+
+    /* ===== Lo que nos paga: cuota de entrada, regalías, marketing y paquete administrativo ===== */
+    function vistaPaga() {
+        var w = caja(), m = M.modelo, res = el("div");
+        w.appendChild(parte("Lo que paga a Calistenia Company", "Cuota de entrada, regalías, fee de marketing y paquete administrativo de una sede: nuestro resultado por mes y a 10 años."));
+        var bo = el("input", { type: "checkbox" }); bo.checked = !!m.backoffice_on;
+        bo.addEventListener("change", function () { m.backoffice_on = bo.checked; calc(); guardarModelo(); });
+        var cBo = campoM("backoffice", "Paquete administrativo (opcional)", "", "% de los ingresos brutos", "0.1", null, calc);
         cBo.appendChild(el("span", { class: "fr-sw" }, [bo, " Activado"]));
         w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Modelo de franquicia" }),
             el("div", { class: "fr-form" }, [
-                campo("cuota", "Cuota de entrada", "USD", "", "500", "Una vez, al firmar."),
-                campo("regalia", "Regalías", "", "% de los ingresos brutos", "0.1"),
+                campoM("cuota", "Cuota de entrada", "USD", "", "500", "Una vez, al firmar.", calc),
+                campoM("regalia", "Regalías", "", "% de los ingresos brutos", "0.1", null, calc),
                 cBo,
-                campo("marketing", "Fee de marketing", "", "% de los ingresos brutos", "0.1")
+                campoM("marketing", "Fee de marketing", "", "% de los ingresos brutos", "0.1", null, calc),
+                crecM("crec_cc", "Crecimiento anual de los ingresos de la sede", "Lo que cobramos es un % de eso: sube igual.", calc)
             ])]));
-        function calcC() {
-            var c = F.calcular(m); resC.textContent = "";
-            resC.appendChild(el("div", { class: "fr-tars" }, [
+        function calc() {
+            var c = F.calcular(m); res.textContent = "";
+            res.appendChild(el("div", { class: "fr-tars" }, [
                 tarjeta("Total que paga el franquiciado por mes", usd(c.totalMes), usd(c.totalAnio) + " por año (12 meses)", "Regalías + fee de marketing" + (m.backoffice_on ? " + paquete administrativo" : "") + " · " + pct(c.pct) + " de los ingresos", "fuerte"),
                 tarjeta("Regalías · " + pct(m.regalia), usd(c.regalia), "por mes · " + usd(c.regaliaAnio) + " por año"),
                 tarjeta("Fee de marketing · " + pct(m.marketing), usd(c.marketing), "por mes · " + usd(c.marketingAnio) + " por año"),
                 tarjeta("Paquete administrativo · " + (m.backoffice_on ? pct(m.backoffice) : "no activado"), m.backoffice_on ? usd(c.backoffice) : usd(0), m.backoffice_on ? "por mes · " + usd(c.backofficeAnio) + " por año" : "Activalo arriba si el franquiciado lo toma"),
-                tarjeta("Primer año", usd(c.primerAnio), "Cuota de entrada " + usd(c.cuota) + " + 12 meses de " + usd(c.totalMes))
+                tarjeta("Una sede en 10 años", u0(c.total10), "Primer año " + usd(c.primerAnio) + " (cuota de entrada + 12 meses)", null, "ok")
             ]));
-            resC.appendChild(el("p", { class: "op-muted", text: "Calculado sobre ingresos de " + usd(c.ingresos) + " por mes de una sede." }));
+            res.appendChild(el("h3", { class: "fr-h3", style: "margin-top:16px", text: "Proyección financiera a 10 años (una sede)" }));
+            res.appendChild(tabla10([["Ingresos de la sede", "ingresos", 1], ["Cuota de entrada", "cuota", 1], ["Regalías", "regalia", 1], ["Paquete administrativo", "backoffice", 1], ["Fee de marketing", "marketing", 1], ["NOS PAGA EN EL AÑO", "total", 2], ["Acumulado", "acumulado", 1]], c.anios, { acumulado: 1 }));
+            res.appendChild(el("p", { class: "op-muted", text: "Calculado sobre ingresos de " + usd(c.ingresos) + " por mes de una sede (se cambian en «Negocio del franquiciado»), creciendo " + pct(m.crec_cc) + " por año. El fee de marketing es un fondo para publicidad de la red." }));
         }
-        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Resultado para Calistenia Company" }), resC]));
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Resultado para Calistenia Company" }), res]));
+        calc();
+        return w;
+    }
 
-        /* ===== 3. El inmueble: lo compramos y se lo alquilamos (formato McDonald's) ===== */
-        w.appendChild(el("div", { class: "fr-parte" }, [el("span", { text: "3" }), el("div", {}, [el("h2", { text: "El inmueble: lo compramos nosotros y se lo alquilamos" }), el("p", { class: "op-muted", text: "Formato McDonald's: la casa matriz es dueña del local. El franquiciado paga regalías y, aparte, una renta. El banco se paga con la renta y el inmueble queda para Calistenia Company." })])]));
-        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "La fórmula" }),
-            el("p", { class: "fr-formula", text: "Renta del mes = el MAYOR entre la renta base y el % de renta sobre los ingresos brutos" }),
-            el("p", { class: "op-muted", text: "Renta base = (compra + obra) × rendimiento anual exigido ÷ 12. Si la sede vende mucho, paga el porcentaje; si vende poco, igual paga la base. Así la cuota del banco siempre queda cubierta." }),
-            el("h3", { class: "fr-h3", text: "Compra del inmueble" }),
+    /* ===== Inmueble: lo compramos nosotros y le cobramos el alquiler que fijamos ===== */
+    function vistaInmueble() {
+        var w = caja(), m = M.modelo, res = el("div");
+        w.appendChild(parte("El inmueble lo compramos nosotros", "Calistenia Company compra el local y le cobra al franquiciado el alquiler que ponemos acá. El banco se paga con ese alquiler y el inmueble queda para nosotros."));
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Compra del inmueble" }),
             el("div", { class: "fr-form" }, [
-                campo("inm_precio", "Precio de compra (terreno + local)", "USD", "", "1000"),
-                campo("inm_obra", "Obra y adecuación a cargo nuestro", "USD", "", "1000"),
-                campo("inm_financiado", "Parte financiada con banco", "", "% de la inversión", "5"),
-                campo("inm_tasa", "Tasa del banco", "", "% anual", "0.25"),
-                campo("inm_plazo", "Plazo del préstamo", "", "años", "1"),
-                campo("inm_gastos", "Impuestos, seguro y mantenimiento del dueño", "", "% anual del inmueble", "0.1")
+                campoM("inm_precio", "Precio de compra (terreno + local)", "USD", "", "1000", null, calc),
+                campoM("inm_obra", "Obra y adecuación a cargo nuestro", "USD", "", "1000", null, calc),
+                campoM("inm_financiado", "Parte financiada con banco", "", "% de la inversión", "5", null, calc),
+                campoM("inm_tasa", "Tasa del banco", "", "% anual", "0.25", null, calc),
+                campoM("inm_plazo", "Plazo del préstamo", "", "años", "1", null, calc),
+                campoM("inm_gastos", "Impuestos, seguro y mantenimiento del dueño", "", "% anual del inmueble", "0.1", null, calc)
             ]),
-            el("h3", { class: "fr-h3", text: "Renta al franquiciado" }),
+            el("h3", { class: "fr-h3", style: "margin-top:14px", text: "Alquiler al franquiciado" }),
             el("div", { class: "fr-form" }, [
-                campo("inm_renta_base", "Renta base: rendimiento anual exigido", "", "% anual sobre la inversión", "0.5", "Tiene que ser mayor que la tasa del banco."),
-                campo("inm_renta_pct", "Renta porcentual", "", "% de los ingresos brutos", "0.5"),
-                campo("inm_plusvalia", "Plusvalía del inmueble", "", "% anual", "0.5"),
-                campo("inm_contrato", "Duración del contrato de franquicia", "", "años", "1")
+                campoM("inm_cobro", "Alquiler que le cobramos por mes", "USD", "", "100", "Lo ponemos nosotros. Es el mismo que ve el franquiciado.", calc),
+                crecM("crec_inm", "Aumento anual del alquiler", null, calc),
+                campoM("inm_plusvalia", "Plusvalía del inmueble", "", "% anual", "0.5", null, calc),
+                campoM("inm_contrato", "Duración del contrato de franquicia", "", "años", "1", null, calc)
             ])]));
-        function calcI() {
-            var i = F.inmueble(m), ct = i.contrato, fq = i.franquiciado; resI.textContent = "";
-            function p1(n) { return n == null ? "—" : pct(Math.round(n * 10) / 10); }
-            resI.appendChild(el("div", { class: "fr-tars" }, [
-                tarjeta("Renta que cobramos por mes", usd(i.renta), i.aplica === "porcentual" ? "Aplica el " + pct(m.inm_renta_pct) + " de los ingresos (" + usd(i.rentaPorcentual) + "), mayor que la base de " + usd(i.rentaBase) : "Aplica la renta base; el " + pct(m.inm_renta_pct) + " de los ingresos sería " + usd(i.rentaPorcentual), i.ingresosQuiebre ? "Desde " + usd(i.ingresosQuiebre) + " de ingresos por mes pasa a pagar el porcentaje" : null, "fuerte"),
-                tarjeta("Nos queda del inmueble por mes", usd(i.flujoMes), "Renta " + usd(i.renta) + " − banco " + usd(i.cuotaBanco) + " − gastos " + usd(i.gastos), usd(i.flujoAnio) + " por año", i.flujoMes > 0 ? "ok" : "bad"),
-                tarjeta("Cobertura del banco", i.cobertura == null ? "Sin deuda" : String(i.cobertura).replace(".", ",") + " veces", i.cobertura == null ? "Compra con capital propio" : "renta / cuota del banco", i.cobertura != null && i.cobertura < 1.25 ? "Ajustada: conviene 1,25 o más" : null, i.cobertura != null && i.cobertura < 1 ? "bad" : null),
+        function calc() {
+            var i = F.inmueble(m), ct = i.contrato, fq = i.franquiciado, u = i.anios[i.anios.length - 1]; res.textContent = "";
+            res.appendChild(el("div", { class: "fr-tars" }, [
+                tarjeta("Alquiler que cobramos por mes", usd(i.renta), "Sube " + pct(m.crec_inm) + " por año", "Es el " + p1(i.ocupacion) + " de lo que factura la sede", "fuerte"),
+                tarjeta("Nos queda del inmueble por mes (año 1)", usd(i.flujoMes), "Alquiler " + usd(i.renta) + " − banco " + usd(i.cuotaBanco) + " − gastos " + usd(i.gastos), usd(i.flujoAnio) + " por año", i.flujoMes > 0 ? "ok" : "bad"),
+                tarjeta("Cobertura del banco", i.cobertura == null ? "Sin deuda" : String(i.cobertura).replace(".", ",") + " veces", i.cobertura == null ? "Compra con capital propio" : "alquiler / cuota del banco", i.cobertura != null && i.cobertura < 1.25 ? "Ajustada: conviene 1,25 o más" : null, i.cobertura != null && i.cobertura < 1 ? "bad" : null),
                 tarjeta("Retorno sobre nuestro capital", p1(i.retornoPropio), "Ponemos " + usd(i.propio) + " · el banco " + usd(i.prestamo), "Rendimiento del inmueble " + p1(i.rendimiento) + " anual"),
-                tarjeta("Total por sede por mes", usd(i.porSedeMes), "Regalías y fees " + usd(i.regaliasMes) + " + inmueble " + usd(i.flujoMes))
+                tarjeta("Patrimonio en el año 10", u0(u.patrimonio), "Vale " + u0(u.valor) + " · se debe " + u0(u.deuda), "Caja acumulada (descontado nuestro capital): " + u0(u.acumulado), "ok")
             ]));
-            var fa = [["Inversión total (compra + obra)", i.inversion], ["Préstamo del banco", i.prestamo], ["Capital propio", i.propio], ["Renta cobrada en " + ct.anios + " años", ct.rentaTotal], ["Pagado al banco", -ct.pagadoBanco], ["Impuestos, seguro y mantenimiento", -ct.gastosTotal], ["Valor del inmueble al final", ct.valorInmueble], ["Deuda que queda", -ct.saldoDeuda], ["Ganancia total del inmueble", ct.ganancia]];
-            var ff = [["Alquiler que paga hoy", fq.alquilerHoy], ["Renta que nos paga", fq.renta], ["Diferencia por mes", fq.diferencia], ["Le quedaba por mes", fq.utilidadAntes], ["Le queda por mes", fq.utilidadMes]];
+            var fa = [["Inversión total (compra + obra)", i.inversion], ["Préstamo del banco", i.prestamo], ["Capital propio", i.propio], ["Alquiler cobrado en " + ct.anios + " años", ct.rentaTotal], ["Pagado al banco", -ct.pagadoBanco], ["Impuestos, seguro y mantenimiento", -ct.gastosTotal], ["Valor del inmueble al final", ct.valorInmueble], ["Deuda que queda", -ct.saldoDeuda], ["Ganancia total del inmueble", ct.ganancia]];
+            var ff = [["Alquiler que paga hoy a un tercero", fq.alquilerHoy], ["Alquiler que nos paga", fq.renta], ["Diferencia por mes", fq.diferencia], ["Le quedaba por mes", fq.utilidadAntes], ["Le queda por mes", fq.utilidadMes]];
             function tabla(filas) { return el("table", { class: "fr-tabla" }, [el("tbody", {}, filas.map(function (x, n) { return el("tr", { class: n === filas.length - 1 ? "fr-tot" : "" }, [el("td", { text: x[0] }), el("td", { class: x[1] < 0 ? "fr-mal" : "", text: usd(x[1]) })]); }))]); }
-            resI.appendChild(el("div", { class: "fr-dos" }, [
+            res.appendChild(el("div", { class: "fr-dos" }, [
                 el("div", {}, [el("h3", { class: "fr-h3", text: "Calistenia Company como dueña · contrato de " + ct.anios + " años" }), tabla(fa)]),
-                el("div", {}, [el("h3", { class: "fr-h3", text: "Cómo le queda al franquiciado" }), tabla(ff),
-                    el("p", { class: "op-muted", text: "Payback: " + (fq.paybackMeses ? fq.paybackMeses + " meses" : "no recupera") + (fq.paybackAntes ? " (alquilando a un tercero: " + fq.paybackAntes + " meses)" : "") + ". La renta es el " + p1(i.ocupacion) + " de lo que factura." })])
+                el("div", {}, [el("h3", { class: "fr-h3", text: "Cómo le cambia al franquiciado (interno)" }), tabla(ff),
+                    el("p", { class: "op-muted", text: "Payback: " + (fq.paybackMeses ? fq.paybackMeses + " meses" : "no recupera") + (fq.paybackAntes ? " (alquilando a un tercero: " + fq.paybackAntes + " meses)" : "") + "." })])
             ]));
+            res.appendChild(el("h3", { class: "fr-h3", style: "margin-top:16px", text: "Proyección financiera a 10 años (un inmueble)" }));
+            res.appendChild(tabla10([["Alquiler cobrado", "renta", 1], ["Cuotas al banco", "banco", -1], ["Impuestos, seguro y mantenimiento", "gastos", -1], ["NOS QUEDA EN EL AÑO", "flujo", 2], ["Caja acumulada (descontado nuestro capital)", "acumulado", 1], ["Valor del inmueble", "valor", 1], ["Deuda con el banco", "deuda", -1], ["Patrimonio en el inmueble", "patrimonio", 1]], i.anios, { acumulado: 1, valor: 1, deuda: 1, patrimonio: 1 }));
             var av = [];
-            if (m.inm_renta_base <= m.inm_tasa && i.prestamo > 0) av.push("El rendimiento exigido (" + pct(m.inm_renta_base) + ") no supera la tasa del banco (" + pct(m.inm_tasa) + "): la renta base no paga el préstamo.");
-            if (i.flujoMes < 0) av.push("Con estos números la renta no cubre banco y gastos: faltan " + usd(-i.flujoMes) + " por mes.");
-            if (i.ocupacion != null && i.ocupacion > 15) av.push("La renta pasa el 15 % de los ingresos del franquiciado: es pesada para un gimnasio.");
-            if (fq.utilidadMes <= 0) av.push("Con esta renta el franquiciado no gana: nadie firma así.");
-            av.forEach(function (t) { resI.appendChild(el("p", { class: "fr-aviso", text: "⚠ " + t })); });
+            if (i.flujoMes < 0) av.push("Con este alquiler no se cubren banco y gastos: faltan " + usd(-i.flujoMes) + " por mes.");
+            if (i.ocupacion != null && i.ocupacion > 15) av.push("El alquiler pasa el 15 % de los ingresos del franquiciado: es pesado para un gimnasio.");
+            if (fq.utilidadMes <= 0) av.push("Con este alquiler el franquiciado no gana: nadie firma así.");
+            av.forEach(function (t) { res.appendChild(el("p", { class: "fr-aviso", text: "⚠ " + t })); });
         }
-        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Resultado del inmueble" }), resI]));
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Resultado del inmueble" }), res]));
+        calc();
+        return w;
+    }
 
-        /* ===== 4. Proyección financiera: año por año, los próximos 5 ===== */
-        w.appendChild(el("div", { class: "fr-parte" }, [el("span", { text: "4" }), el("div", {}, [el("h2", { text: "Proyección financiera: los próximos 5 años" }), el("p", { class: "op-muted", text: "Lo que le entra y le queda a Calistenia Company por la red de franquicias, año por año, con los números de arriba. Cambiá las aperturas y se recalcula." })])]));
-        var a0 = +hoy().slice(0, 4);
+    /* ===== Proyección de la red: todas las franquicias juntas, 10 años ===== */
+    function vistaRed() {
+        var w = caja(), m = M.modelo, res = el("div"), a0 = +hoy().slice(0, 4), aps = [];
+        w.appendChild(parte("Proyección financiera de la red · 10 años", "Lo que le entra y le queda a Calistenia Company por toda la red de franquicias, año por año, con los números de los otros módulos. Cambiá las aperturas y se recalcula."));
+        for (var y = 1; y <= F.ANIOS; y++) aps.push(campoM("proy_a" + y, "Aperturas " + (a0 + y), "", "sedes", "1", null, calc));
         w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Plan de la red" }),
             el("div", { class: "fr-form" }, [
-                campo("proy_hoy", "Franquicias que ya operan hoy", "", "sedes", "1", "Pagan regalías todo el año; sin local nuestro."),
-                campo("proy_inm", "Sedes nuevas con local nuestro", "", "% de las aperturas", "5", "Las demás alquilan a un tercero: solo regalías."),
-                campo("proy_costo", "Nuestro costo por sede por mes", "USD", "", "50", "Soporte, sistema y administración de la red."),
-                campo("proy_a1", "Aperturas " + (a0 + 1), "", "sedes", "1"), campo("proy_a2", "Aperturas " + (a0 + 2), "", "sedes", "1"), campo("proy_a3", "Aperturas " + (a0 + 3), "", "sedes", "1"),
-                campo("proy_a4", "Aperturas " + (a0 + 4), "", "sedes", "1"), campo("proy_a5", "Aperturas " + (a0 + 5), "", "sedes", "1")
-            ])]));
-        function calcP() {
-            var p = F.proyeccion(m), u = p.anios[p.anios.length - 1]; resP.textContent = "";
-            function u0(n) { return usd(Math.round(n)); }
-            resP.appendChild(el("div", { class: "fr-tars" }, [
-                tarjeta("Caja acumulada en 5 años", u0(p.acumulado), "Lo que queda después de pagar banco, gastos, nuestro costo y el capital de las compras", "Resultado de los 5 años antes de comprar locales: " + u0(p.total.resultado), "fuerte" + (p.acumulado < 0 ? " is-bad" : "")),
-                tarjeta("Sedes en " + (a0 + 5), String(p.sedes), p.conLocal + " con local nuestro"),
-                tarjeta("Ingresos del año " + (a0 + 5), u0(u.ingresos), "Resultado del año " + u0(u.resultado)),
+                campoM("proy_hoy", "Franquicias que ya operan hoy", "", "sedes", "1", "Pagan regalías todo el año; sin local nuestro.", calc),
+                campoM("proy_inm", "Sedes nuevas con local nuestro", "", "% de las aperturas", "5", "Las demás alquilan a un tercero: solo regalías.", calc),
+                campoM("proy_costo", "Nuestro costo por sede por mes", "USD", "", "50", "Soporte, sistema y administración de la red.", calc),
+                crecM("proy_crec", "Crecimiento anual de los ingresos por sede", "Es la misma que usa «Vender una sede» si no se cambia allá.", calc)
+            ].concat(aps))]));
+        function calc() {
+            var p = F.proyeccion(m), u = p.anios[p.anios.length - 1], N = p.anios.length; res.textContent = "";
+            res.appendChild(el("div", { class: "fr-tars" }, [
+                tarjeta("Caja acumulada en " + N + " años", u0(p.acumulado), "Lo que queda después de pagar banco, gastos, nuestro costo y el capital de las compras", "Resultado de los " + N + " años antes de comprar locales: " + u0(p.total.resultado), "fuerte" + (p.acumulado < 0 ? " is-bad" : "")),
+                tarjeta("Sedes en " + (a0 + N), String(p.sedes), p.conLocal + " con local nuestro"),
+                tarjeta("Ingresos del año " + (a0 + N), u0(u.ingresos), "Resultado del año " + u0(u.resultado)),
                 tarjeta("Capital propio a poner", u0(p.total.capital), "Para comprar " + p.conLocal + " locales · " + u0(p.supuestos.propio) + " cada uno", p.cajaNecesaria > 0 ? "Caja que hay que tener en el peor momento: " + u0(p.cajaNecesaria) : "La red lo paga con su propia caja"),
-                tarjeta("Patrimonio en inmuebles en " + (a0 + 5), u0(p.patrimonio), "Valen " + u0(p.valor) + " · se debe " + u0(p.deuda), null, "ok")
+                tarjeta("Patrimonio en inmuebles en " + (a0 + N), u0(p.patrimonio), "Valen " + u0(p.valor) + " · se debe " + u0(p.deuda), null, "ok")
             ]));
             var filas = [["Aperturas del año", "aperturas", 0], ["Sedes operando al cierre", "sedes", 0], ["Con local nuestro", "conLocal", 0], ["Ingresos por sede por mes", "ingresosSede", 1], ["Ventas de toda la red", "ventas", 1],
-                ["Cuotas de entrada", "cuotas", 1], ["Regalías", "regalia", 1], ["Paquete administrativo", "backoffice", 1], ["Fee de marketing", "marketing", 1], ["Renta de los locales", "renta", 1], ["INGRESOS DEL AÑO", "ingresos", 2],
+                ["Cuotas de entrada", "cuotas", 1], ["Regalías", "regalia", 1], ["Paquete administrativo", "backoffice", 1], ["Fee de marketing", "marketing", 1], ["Alquiler de los locales", "renta", 1], ["INGRESOS DEL AÑO", "ingresos", 2],
                 ["Cuotas al banco", "banco", -1], ["Impuestos, seguro y mantenimiento", "gastos", -1], ["Nuestro costo de atender la red", "costo", -1], ["RESULTADO DEL AÑO", "resultado", 2],
                 ["Capital propio en compras de locales", "capital", -1], ["CAJA DEL AÑO", "flujo", 2], ["Caja acumulada", "acumulado", 1], ["Valor de los inmuebles", "valor", 1], ["Deuda con el banco", "deuda", -1], ["Patrimonio en inmuebles", "patrimonio", 1]];
-            var sinTotal = { sedes: 1, conLocal: 1, ingresosSede: 1, acumulado: 1, valor: 1, deuda: 1, patrimonio: 1 };
-            function celda(k, tipo, o) { var v = o[k]; if (tipo === 0) return el("td", { text: String(v) }); var n = tipo === -1 ? -v : v; return el("td", { class: n < 0 ? "fr-mal" : "", text: u0(n) }); }
-            resP.appendChild(el("div", { style: "overflow-x:auto;margin-top:14px" }, [el("table", { class: "fr-tabla fr-esc" }, [
-                el("thead", {}, [el("tr", {}, [el("th", { text: "En " + codMon() })].concat(p.anios.map(function (x) { return el("th", { text: String(a0 + x.anio) }); })).concat([el("th", { text: "5 años" })]))]),
-                el("tbody", {}, filas.map(function (r) {
-                    var tot = r[1] === "aperturas" ? el("td", { text: String(p.anios.reduce(function (s, x) { return s + x.aperturas; }, 0)) }) : sinTotal[r[1]] ? el("td", { text: "" }) : celda(r[1], r[2], p.total);
-                    return el("tr", { class: r[2] === 2 ? "fr-tot" : "" }, [el("td", { text: r[0] })].concat(p.anios.map(function (x) { return celda(r[1], r[2], x); })).concat([tot]));
-                }))])]));
-            resP.appendChild(el("p", { class: "op-muted", text: "Supuestos: las sedes que abren en un año trabajan medio año ese año; los locales se compran al abrir, con el préstamo y la renta de la parte 3; todas las sedes nuevas toman " + (m.backoffice_on ? "el paquete administrativo" : "solo regalías y marketing") + ". El fee de marketing figura como ingreso, pero es un fondo para publicidad de la red: si se gasta entero, restalo del resultado. No incluye impuestos sobre la ganancia. Es una proyección: no son datos reales de ventas." }));
-            if (u.resultado < 0) resP.appendChild(el("p", { class: "fr-aviso", text: "⚠ En " + (a0 + 5) + " el resultado del año sigue negativo: con estos números la red no se paga sola." }));
+            res.appendChild(tabla10(filas, p.anios, { sedes: 1, conLocal: 1, ingresosSede: 1, acumulado: 1, valor: 1, deuda: 1, patrimonio: 1 }));
+            res.appendChild(el("p", { class: "op-muted", text: "Supuestos: las sedes que abren en un año trabajan medio año ese año; los locales se compran al abrir, con el préstamo y el alquiler del módulo «Inmueble» (que sube " + pct(m.crec_inm) + " por año); los ingresos por sede crecen " + pct(m.proy_crec) + " por año; todas las sedes nuevas toman " + (m.backoffice_on ? "el paquete administrativo" : "solo regalías y marketing") + ". El fee de marketing figura como ingreso, pero es un fondo para publicidad de la red. No incluye impuestos sobre la ganancia. Es una proyección: no son datos reales de ventas." }));
+            if (u.resultado < 0) res.appendChild(el("p", { class: "fr-aviso", text: "⚠ En " + (a0 + N) + " el resultado del año sigue negativo: con estos números la red no se paga sola." }));
         }
-        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Proyección año por año" }), resP]));
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Proyección año por año" }), res]));
         calc();
         return w;
     }
@@ -404,7 +441,7 @@
         /* lo automático (ERP y planilla) y lo que Dirección escribió encima */
         var TCs = tcv(), auto = { ingSede: sd.ingresos / TCs, cosSede: ((plS[sd.clave] && plS[sd.clave].directo) || 0) / TCs, otrosSede: 0, ingEmp: E.sedes.reduce(function (a, x) { return a + x.ingresos; }, 0) / TCs, cosEmp: ((E.pl && E.pl.total) || 0) / TCs,
             precio: 0, cuota: m.cuota, regalia: m.regalia, fee: m.backoffice };
-        auto.ingFranq = null; auto.cosFranq = null; auto.descuento = 12; auto.anios = 5;
+        auto.ingFranq = null; auto.cosFranq = null; auto.descuento = 12; auto.anios = F.ANIOS; auto.crec = m.proy_crec;
         var porSede = (c.porSede && c.porSede[sd.clave]) || {};
         var deriv = function (k) { return k === "ingFranq" ? val("ingSede") : k === "cosFranq" ? val("cosSede") + val("otrosSede") : auto[k]; };
         var val = function (k) { var o = k === "ingSede" || k === "cosSede" || k === "otrosSede" || k === "ingFranq" || k === "cosFranq" ? porSede[k] : c[k]; return o != null && o !== "" && isFinite(Number(o)) ? Number(o) : deriv(k); };
@@ -501,7 +538,7 @@
         s4.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Volver a leer ventas, costos y préstamos", onclick: function () { E.estado = ""; pintar(); } })]));
         w.appendChild(s4);
         /* 5. cómo le queda al franquiciado que compra la sede */
-        var Q = F.franquiciadoSede({ crec: m.proy_crec, inicio: R.meses[0], inversion: (val("precio") + val("cuota")) * tc, ingresos: val("ingFranq"), regalia: val("regalia"), fee: val("fee"), conFee: conFee, marketing: m.marketing, costos: val("cosFranq"), descuento: val("descuento"), anios: val("anios") });
+        var Q = F.franquiciadoSede({ crec: val("crec"), inicio: R.meses[0], inversion: (val("precio") + val("cuota")) * tc, ingresos: val("ingFranq"), regalia: val("regalia"), fee: val("fee"), conFee: conFee, marketing: m.marketing, costos: val("cosFranq"), descuento: val("descuento"), anios: val("anios") });
         var tiempo = function (n) { if (n == null) return "No recupera"; var a = Math.floor(n / 12), r = n % 12; return n + (n === 1 ? " mes" : " meses") + (a ? " (" + a + (a === 1 ? " año" : " años") + (r ? " y " + r + (r === 1 ? " mes" : " meses") : "") + ")" : ""); };
         var pc = function (n) { return n == null ? "—" : (n < 0 ? "−" : "") + pct(Math.abs(n)); };
         var dentro = Q.paybackMeses != null && Q.paybackMeses <= Q.anios * 12;
@@ -510,7 +547,8 @@
             el("div", { class: "fr-form", style: "margin-top:10px" }, [
                 campo("cosFranq", "Costos del franquiciado por mes", MON, "Todo lo que paga para operar: alquiler, servicios, sueldos. Si no escribís nada, los costos propios de la sede más los otros que se van con ella.", true),
                 campo("descuento", "Tasa de descuento", "% por año", "Lo que el inversionista podría ganar en otro lado. Se usa para el VAN."),
-                campo("anios", "Años que se miran", "años", "Plazo para calcular la TIR y el VAN. Por defecto 5.")]),
+                campo("anios", "Años que se miran", "años", "Plazo para calcular la TIR y el VAN. Por defecto 10."),
+                campo("crec", "Crecimiento anual de los ingresos", "% por año", "Por defecto el de la red (" + pct(m.proy_crec) + "). Año n = año 1 × (1 + tasa)^(n − 1).")]),
             el("div", { class: "fr-tars", style: "margin-top:12px" }, [
                 el("div", { class: "fr-tar is-fuerte is-" + (Q.inversion > 0 ? (dentro ? "ok" : "bad") : "warn") }, [el("span", { text: "Recupera lo que puso en (payback)" }), el("b", { text: Q.inversion > 0 ? tiempo(Q.paybackMeses) : "Falta el precio de venta" }),
                     el("p", { text: Q.inversion > 0 ? "Pone " + local(Q.inversion) + " y le quedan " + local(Q.utilidadMes) + " por mes." + (Q.paybackMeses != null && !dentro ? " No llega a recuperar en los " + Q.anios + " años que se miran." : "") : "Escribí arriba el precio de venta de la sede para ver los indicadores." })]),
@@ -546,7 +584,7 @@
         s5.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla fr-esc" }, [
             el("thead", {}, [el("tr", {}, ["", "Le queda en el año", "Acumulado"].map(function (t) { return el("th", { text: t }); }))]),
             el("tbody", {}, [el("tr", {}, [el("td", { text: "Inversión inicial" }), el("td", { class: "fr-mal", text: local(-Q.inversion) }), el("td", { class: "fr-mal", text: local(-Q.inversion) })])].concat(Q.porAnio.map(function (y) { return el("tr", {}, [el("td", { text: "Año " + y.anio }), el("td", { text: local(y.utilidad) }), el("td", { class: y.acumulado < 0 ? "fr-mal" : "", text: local(y.acumulado) })]); })))])]));
-        s5.appendChild(el("p", { class: "op-muted", text: "Los ingresos y costos se repiten iguales cada mes. La TIR y el VAN no cuentan lo que valdría la sede si la revende al final, ni impuestos sobre su ganancia: son solo lo que deja la operación." }));
+        s5.appendChild(el("p", { class: "op-muted", text: "Los ingresos crecen " + pct(val("crec")) + " por año y los costos se repiten iguales cada mes. La TIR y el VAN no cuentan lo que valdría la sede si la revende al final, ni impuestos sobre su ganancia: son solo lo que deja la operación." }));
         w.appendChild(s5);
         return w;
     }
@@ -592,9 +630,9 @@
 
     function tabs() {
         var t = $("fr-tabs"); t.textContent = "";
-        (M.admin ? [["modelo", "Modelo"], ["esc", "Vender una sede"], ["paquete", "Paquete franquiciado"], ["lista", "Franquiciados"], ["liq", "Liquidaciones"], ["mi", "Tablero del inversionista"]] : [["mi", "Mi franquicia"]]).forEach(function (x) {
+        (M.admin ? [["neg", "Negocio del franquiciado"], ["fin", "Financiar al franquiciado"], ["paga", "Lo que nos paga"], ["inm", "Inmueble"], ["red", "Proyección de la red"], ["esc", "Vender una sede"], ["paquete", "Paquete franquiciado"], ["lista", "Franquiciados"], ["liq", "Liquidaciones"], ["mi", "Tablero del inversionista"]] : [["mi", "Mi franquicia"]]).forEach(function (x) {
             var b = el("button", { type: "button", role: "tab", class: M.vista === x[0] ? "is-on" : "", "aria-selected": M.vista === x[0] ? "true" : "false", text: x[1] });
-            b.onclick = function () { M.vista = x[0]; pintar(); }; t.appendChild(b);
+            b.onclick = function () { M.vista = x[0]; try { history.replaceState(null, "", "#" + x[0]); } catch (e) {} document.body.classList.remove("fr-presenta"); pintar(); window.scrollTo(0, 0); }; t.appendChild(b);
         });
     }
     /* Moneda del módulo: una sola elección para todas las pestañas (se guarda en la regla). */
@@ -606,12 +644,9 @@
         sel.value = esLoc() ? "LOCAL" : "USD";
         sel.onchange = function () { if (M.modelo) M.modelo.moneda = sel.value; guardarModelo(); pintar(); };
         bar.appendChild(el("label", { class: "op-campo" }, ["Trabajar en", sel]));
-        var crec = el("input", { type: "number", min: "0", step: "0.5", inputmode: "decimal", "aria-label": "Crecimiento anual de los ingresos (%)", value: String(M.modelo.proy_crec) });
-        crec.onchange = function () { var v = Math.max(0, Number(String(crec.value).replace(",", ".")) || 0); M.modelo.proy_crec = v; guardarModelo(); pintar(); };
-        bar.appendChild(el("label", { class: "op-campo" }, ["Crecimiento anual de los ingresos (%)", crec]));
-        bar.appendChild(el("small", { class: "op-muted", text: "Fórmula: ingresos del año n = ingresos de hoy × (1 + tasa)^(n − 1). Es la misma tasa que en Financiar franquicia." }));
     }
-    function pintar() { barraMoneda(); tabs(); var mt = $("fr-moneda"); if (mt) mt.textContent = "Todo en " + (esLoc() ? (LOC === "Gs" ? "guaraníes (Gs)" : "bolivianos (Bs)") : "dólares (USD)") + "."; var v = $("fr-vista"); v.textContent = ""; v.appendChild(M.vista === "modelo" ? vistaModelo() : M.vista === "esc" ? vistaEscenario() : M.vista === "paquete" ? vistaPaquete() : M.vista === "lista" ? vistaFranquiciados() : M.vista === "liq" ? vistaLiquidaciones() : vistaMia()); }
+    function pintar() { barraMoneda(); tabs(); var mt = $("fr-moneda"); if (mt) mt.textContent = "Todo en " + (esLoc() ? (LOC === "Gs" ? "guaraníes (Gs)" : "bolivianos (Bs)") : "dólares (USD)") + "."; var v = $("fr-vista"); v.textContent = ""; var VM = { neg: vistaNegocio, fin: vistaFinanciar, paga: vistaPaga, inm: vistaInmueble, red: vistaRed };
+        v.appendChild(VM[M.vista] ? VM[M.vista]() : M.vista === "esc" ? vistaEscenario() : M.vista === "paquete" ? vistaPaquete() : M.vista === "lista" ? vistaFranquiciados() : M.vista === "liq" ? vistaLiquidaciones() : vistaMia()); }
 
     if (PY) $("fr-eyebrow").textContent = "Calistenia Company · Paraguay · Franquicias";
     var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
@@ -625,7 +660,8 @@
         }
         M.yo = CMFB.usuarioKey(); M.nombre = (window.CM_USUARIO && CM_USUARIO.nombre) || CMFB.nombre() || "";
         M.admin = CMFB.sesionVigente() && (CMFB.tieneRolPais("direccion") || CMFB.tieneRolPais("administracion"));
-        M.vista = M.admin && !/#mi\b/.test(location.hash) ? "modelo" : "mi";
+        var hv = (location.hash || "").slice(1);
+        M.vista = M.admin ? (/^(neg|fin|paga|inm|red|esc|paquete|lista|liq|mi)$/.test(hv) ? hv : "neg") : "mi";
         msg("Cargando…");
         return cargar().then(function () { msg(""); pintar(); }, function (e) { msg(errTxt(e), "bad"); pintar(); });
     });
