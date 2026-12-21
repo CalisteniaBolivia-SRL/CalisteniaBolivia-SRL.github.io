@@ -1,11 +1,15 @@
 {
-  "fecha": "2026-12-20T19:50:21.047Z",
+  "fecha": "2026-12-21T12:23:39.605Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "f1dc6cb",
+  "commit": "6f4ba31",
   "demo": true,
-  "mensaje": "Avisos y comunidad: el aviso de «completá tu CI» ya no le sale a quien ya lo cargó, y quitar un like se confirma bien",
+  "mensaje": "Tienda: presentación de los planes desde el sistema interno",
   "cambios": [
+    {
+      "fecha": "2026-12-21T08:20:32-04:00",
+      "texto": "Tienda: presentación de los planes desde el sistema interno"
+    },
     {
       "fecha": "2026-12-20T19:48:04Z",
       "texto": "Avisos y comunidad: el aviso de «completá tu CI» ya no le sale a quien ya lo cargó, y quitar un like se confirma bien"
@@ -61,11 +65,7 @@
     {
       "fecha": "2026-12-06T05:56:01Z",
       "texto": "Entrenador personal en Explorar: beneficios, entrenadores por sucursal, horarios y pago"
-    },
-    {
-      "fecha": "2026-12-06T05:34:30Z",
-      "texto": "Vista previa: servidor simulado para ruleta y entrenamiento personalizado"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · f1dc6cb"
+  "resumen": "2.0.72 · prueba-apk · 6f4ba31"
 }
