@@ -132,5 +132,14 @@ function puedeReintentar(a, docId, ahora) {
     return a.erp_estado === "pendiente" && ahora - (Number(a.erp_t) || 0) > 90000;
 }
 
+/* Después de un corte por tiempo: ¿el ERP ya tiene la asistencia de esa persona en esa sucursal y en esa hora? (respuesta de asistencias_cliente).
+   El ERP da la fecha en hora de Bolivia sin zona; fechaEntrada es ISO (UTC). Misma hora = misma regla con la que el ERP evita duplicados. */
+function asistenciaEnHora(r, nombreSucursal, fechaEntrada) {
+    const t = Date.parse(String(fechaEntrada || "")), suc = String(nombreSucursal || "").trim().toLowerCase();
+    if (!(t > 0) || !suc || !r || typeof r !== "object" || !Array.isArray(r.detalle)) return false;
+    const hora = new Date(t - 4 * 3600000).toISOString().slice(0, 13);
+    return r.detalle.some((a) => a && String(a.sucursal || "").trim().toLowerCase() === suc && String(a.fecha || "").slice(0, 13) === hora);
+}
+
 module.exports = { KEY, sha, iguales, claveNueva, validarEntrada, enVivo, conTope, idAsistencia, diaLocal, estado, REFRESCO_MS, keysValidas, fichaVigente, aRefrescar, combinar, cambioVisible, personasValidas, validarComando, ACCIONES_COMANDO, limpiarTexto,
-    ERP_REINTENTO_MS, ERP_MAX_INTENTOS, esperaErp, erpYaEstaba, decisionErp, erpTransitorio, leerPreparar, leerConfirmar, puedeReintentar };
+    ERP_REINTENTO_MS, ERP_MAX_INTENTOS, esperaErp, erpYaEstaba, decisionErp, erpTransitorio, leerPreparar, leerConfirmar, puedeReintentar, asistenciaEnHora };
