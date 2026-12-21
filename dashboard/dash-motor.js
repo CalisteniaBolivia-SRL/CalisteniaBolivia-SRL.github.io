@@ -14,6 +14,32 @@
     var pendiente = false;
     var versionGlobal = 0;
 
+    /* Foto instantánea (opcional, CM_PAGINA.instantanea = {nombre, ids, horas}): lo último que se vio de esas fuentes
+       queda guardado en este navegador, por país y usuario. Al abrir se muestra al toque y se actualiza en vivo atrás.
+       Solo se usa si las fechas pedidas son las mismas (nunca muestra el día de ayer como si fuera hoy). */
+    var INST = CFG.instantanea && Array.isArray(CFG.instantanea.ids) ? CFG.instantanea : null;
+    var foto = {}, claveFoto = "", guardarFotoT = null;
+    if (INST) {
+        var quien = "";
+        try { var ses = JSON.parse(localStorage.getItem("cb_centro_mando") || "null") || {}; quien = String(ses.usuario || (ses.tv && ses.tv.codigo) || ses.nombre || ""); } catch (e) {}
+        claveFoto = "cm.foto:" + INST.nombre + ":" + (window.CM_PAIS || "bolivia") + ":" + quien.trim().toLowerCase();
+        try { foto = JSON.parse(localStorage.getItem(claveFoto) || "{}") || {}; } catch (e) { foto = {}; }
+    }
+    function deFoto(id, clave) {
+        if (!INST || INST.ids.indexOf(id) < 0) return null;
+        var f = foto[id];
+        if (!f || f.clave !== clave || !(Date.now() - f.t < (INST.horas || 12) * 3600000)) return null;
+        return f;
+    }
+    function aFoto(id, e) {
+        if (!INST || INST.ids.indexOf(id) < 0) return;
+        foto[id] = { clave: e.clave, t: Date.now(), data: e.data, columns: e.columns };
+        clearTimeout(guardarFotoT);
+        guardarFotoT = setTimeout(function () {
+            try { localStorage.setItem(claveFoto, JSON.stringify(foto)); } catch (err) { try { localStorage.removeItem(claveFoto); } catch (e2) {} }
+        }, 1500);
+    }
+
     function rellenar(valor) {
         if (typeof valor === "string") {
             var m = /^\{\{(\w+)\}\}$/.exec(valor);
@@ -76,7 +102,11 @@
         if (e && e.cargando && !forzar) return;
         var nuevo = !e || e.clave !== clave;
         estados[id] = e = Object.assign(e || {}, { clave: clave, cargando: true });
-        if (nuevo || e.status !== "ok") { e.status = "loading"; e.data = []; } else { e.refreshing = true; }
+        if (nuevo || e.status !== "ok") {
+            var f0 = deFoto(id, clave);
+            if (f0) { e.status = "ok"; e.data = f0.data; e.columns = f0.columns; e.refreshing = true; e.version = ++versionGlobal; e.message = ""; }
+            else { e.status = "loading"; e.data = []; }
+        } else { e.refreshing = true; }
         programar();
         var llamar = function (tool, a) { return llamarLargo(tool, a); };
         llamarLargo(def.tool, args).then(function (respuesta) {
@@ -86,6 +116,7 @@
             if (estados[id].clave !== clave) return;
             var f = aFilas(res);
             Object.assign(estados[id], { status: "ok", data: f.data, columns: f.columns, message: "", refreshing: false, cargando: false, version: ++versionGlobal });
+            aFoto(id, estados[id]);
             programar();
         }).catch(function (err) {
             if (err && err.sinSesion) { avisarSesion(); }
