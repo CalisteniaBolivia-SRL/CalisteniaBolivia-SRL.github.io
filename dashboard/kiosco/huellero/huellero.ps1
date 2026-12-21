@@ -29,6 +29,8 @@
 #   v1.10.2: las huellas del servidor ZKTeco van en una memoria aparte del lector. El dedo se busca PRIMERO en las del sistema y
 #   las registradas acá (entrada al centro de mando: sale en la tele, como antes de la 1.10) y solo si no está ahí, en las del
 #   servidor ZKTeco (marca como molinete). En la 1.10 el lector elegía la copia del servidor ZKTeco y la tele no mostraba a nadie.
+#   v1.11: una huella del servidor ZKTeco también sale en la tele: se le manda al centro de mando el código (Pin) y él busca en el ERP
+#   de quién es (usuarios_en_molinete). La asistencia la sigue contando el servidor ZKTeco: el centro de mando no la manda al ERP.
 #   Además: la huella registrada desde la web no se podía guardar en el lector («referencia circular al serializar»).
 #   v1.10.3: en Equipetrol 105 de las 111 huellas del servidor ZKTeco son idénticas (byte a byte) a las del sistema y el lector
 #   seguía eligiendo la copia ZKTeco (la tele no mostraba a nadie). Al cargar el lector, una huella ZKTeco idéntica a una del
@@ -49,7 +51,7 @@
 # =====================================================================================================
 param([switch]$Probar, [switch]$Registrar, [switch]$Estado, [switch]$GuardarLlave, [switch]$Sincronizar, [switch]$Caja, [switch]$Instalar, [switch]$Desinstalar)
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.10.3'
+$VERSION = '1.11'
 $Dir = 'C:\huellero'; $Datos = Join-Path $Dir 'datos'
 $Url = 'https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/huelleroIngesta'
 $UrlPrograma = 'https://calisteniabolivia-srl.github.io/dashboard/kiosco/huellero/huellero.ps1'
@@ -971,6 +973,12 @@ function Revisar-Envios {
             } catch { Registrar-Log ('latido: respuesta no leída: ' + $_.Exception.Message) } finally { $e.T.Result.Dispose() }
             continue
         }
+        if ($e.Tipo -eq 'tele') {
+            if ($e.T.IsFaulted -or $e.T.IsCanceled) { Registrar-Log 'tele: sin conexión (la asistencia igual queda por el servidor ZKTeco)'; continue }
+            $cod = [int]$e.T.Result.StatusCode; $e.T.Result.Dispose()
+            if ($cod -ge 200 -and $cod -lt 300) { Registrar-Log ("tele ok en {0} ms" -f [int]((Get-Date) - $e.Desde).TotalMilliseconds) } else { Registrar-Log "tele: el centro de mando no lo mostró ($cod)" }
+            continue
+        }
         if ($e.Tipo -eq 'otro') { if (-not $e.T.IsFaulted -and -not $e.T.IsCanceled) { $e.T.Result.Dispose() }; continue }
         if ($e.T.IsFaulted -or $e.T.IsCanceled) { Registrar-Log 'entrada sin enviar (sin conexión): queda en la cola'; A-La-Cola $e.Key $e.Fecha; continue }
         $cod = [int]$e.T.Result.StatusCode
@@ -1049,6 +1057,10 @@ while ($true) {
             $marca = @{ id = [guid]::NewGuid().ToString(); Pin = $codigosZk[[int]$fid]; Fecha = $ah.ToString('yyyy-MM-dd HH:mm:ss'); Time_second = $ts; Cardno = '0'; DoorID = '1'; EventType = '0'; InOutState = '0'; Verified = '1' }
             $MarcasZk.Enqueue(($marca | ConvertTo-Json -Compress))
             Registrar-Log 'entrada por el servidor ZKTeco (como molinete)'
+            # v1.11: además avisa al centro de mando con el código, para que la tele muestre quién entró. La asistencia la cuenta el
+            # servidor ZKTeco (arriba); si este aviso falla no se reintenta: la tele ya pasó.
+            try { $tarea = Enviar-Sin-Esperar $c @{ accion = 'entrada'; pin = [string]$marca.Pin; fecha = $fecha }; [void]$enCamino.Add(@{ T = $tarea; Tipo = 'tele'; Desde = Get-Date }) }
+            catch { Registrar-Log ('tele sin aviso: ' + $_.Exception.Message) }
             Sonar $c 'ok'; Start-Sleep -Milliseconds 400; continue
         }
         if (-not $key) { Sonar $c 'no'; Registrar-Log 'huella sin cliente ni código: no se marca'; Start-Sleep -Milliseconds 800; continue }

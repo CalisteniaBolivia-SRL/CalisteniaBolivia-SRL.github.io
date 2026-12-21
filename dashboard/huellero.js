@@ -23,7 +23,7 @@
     }
     var ESTADO = { habilitado: "Habilitado", vencido: "Paquete vencido", sin_paquete: "Sin paquete", personal: "Personal" };
     /* Si la entrada quedó como asistencia en el ERP (hu_asistencia.erp_estado). Las entradas anteriores al cambio no tienen el dato. */
-    var ERP = { ok: "Registrada", rechazado: "No la aceptó", error: "Error (se reintenta)", pendiente: "Enviando…", no_aplica: "No corresponde", apagado: "Apagado" };
+    var ERP = { ok: "Registrada", rechazado: "No la aceptó", error: "Error (se reintenta)", pendiente: "Enviando…", no_aplica: "No corresponde", apagado: "Apagado", molinete: "Por el lector (molinete)" };
     M.puedeBorrar = T.indexOf("direccion") >= 0 || T.indexOf("administracion") >= 0;
 
     /* Quitar la huella de una persona: el pedido queda pendiente y la computadora lo hace en su próximo latido (máximo ~1 minuto). */

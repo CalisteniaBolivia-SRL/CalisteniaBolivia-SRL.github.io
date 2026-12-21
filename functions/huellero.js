@@ -82,6 +82,22 @@ async function intentarErp(mcp, suc, key, id) {
     if (r.erp_estado !== "ok") console.warn("huellero erp:", suc, r.erp_estado, r.erp_detalle);
     return r.erp_estado;
 }
+/* v1.11: código (Pin) del lector → cliente. Se guarda en hu_pin/<sucursal> y se vuelve a traer del ERP cada 6 horas, o antes si llega un
+   código que no está (como mucho una vez por minuto, para no cargar al ERP si alguien insiste con un código sin cliente). */
+const PIN_VIGENCIA_MS = 6 * 3600000;
+async function clientePorPin(mcp, suc, pin) {
+    const ref = db().collection("hu_pin").doc(suc), d = await ref.get(), x = d.exists ? d.data() : {}, edad = Date.now() - (Number(x.t) || 0);
+    const guardado = (x.mapa || {})[pin] || null;
+    if (guardado && edad < PIN_VIGENCIA_MS) return guardado;
+    if (edad < 60000) return guardado;
+    const disp = L.dispositivoLector(await L.conTope(mcp.llamar("listar_molinetes", { key_sucursal: suc }), 15000, null));
+    if (!disp) return guardado;
+    const filas = await L.conTope(mcp.todas("usuarios_en_molinete", { key_dispositivo: disp }, 3000), 30000, null);
+    if (!filas) return guardado;
+    const mapa = L.mapaPines(filas);
+    await ref.set({ t: Date.now(), key_dispositivo: disp, mapa });
+    return mapa[pin] || null;
+}
 const paraTv = (f) => ({ nombre: f.nombre || "", apellido: f.apellido || "", dias: f.dias == null ? null : f.dias, paquete: f.paquete || "", personal: !!f.personal, cargo: f.cargo || "", foto: f.foto || "" });
 
 exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances: 3, timeoutSeconds: 120, memory: "256MiB", cors: ORIGENES }, async (req, res) => {
@@ -138,6 +154,13 @@ exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances
             const l = datosClientes(await mcp.llamar("buscar_cliente", q));
             res.json({ ok: true, cliente: l[0] || null, clientes: l }); return;
         }
+        /* v1.11: entrada con el código del servidor ZKTeco. La asistencia ya la registra el servidor ZKTeco (como un molinete): acá solo la tele. */
+        let porPin = false;
+        if (c.accion === "entrada" && !c.key_usuario && L.pinValido(c.pin)) {
+            const cli = await clientePorPin(internos().mcp, suc, String(c.pin).trim());
+            if (!cli) { res.status(404).json({ ok: false, error: "Ese código no tiene cliente en el lector." }); return; }
+            c.key_usuario = cli.k; if (!c.nombre) c.nombre = cli.n; porPin = true;
+        }
         if (c.accion === "entrada") {
             const o = L.validarEntrada(c, ahora);
             if (o.errores.length) { res.status(400).json({ ok: false, error: "Datos inválidos: " + o.errores.join(", ") }); return; }
@@ -166,7 +189,7 @@ exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances
             else if (enVivo && fr && L.cambioVisible(mostrado, datos)) await tv.set(Object.assign({}, base, paraTv(datos), { marca: marca + "|erp", pendiente: false, recibido }));
             /* Asistencia: una por persona, sucursal y hora. create() falla si otra pasada la creó recién: así solo una va al ERP. */
             let nueva = false, erp = null;
-            const decision = L.decisionErp(datos.dias, s.data().asistencia_erp === false, !fr && !previo);
+            const decision = porPin ? "molinete" : L.decisionErp(datos.dias, s.data().asistencia_erp === false, !fr && !previo);
             if (!ya.exists) {
                 try {
                     await db().collection("hu_asistencia").doc(id).create({
