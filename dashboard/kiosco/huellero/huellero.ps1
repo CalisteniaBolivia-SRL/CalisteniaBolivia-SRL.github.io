@@ -30,6 +30,10 @@
 #   las registradas acá (entrada al centro de mando: sale en la tele, como antes de la 1.10) y solo si no está ahí, en las del
 #   servidor ZKTeco (marca como molinete). En la 1.10 el lector elegía la copia del servidor ZKTeco y la tele no mostraba a nadie.
 #   Además: la huella registrada desde la web no se podía guardar en el lector («referencia circular al serializar»).
+#   v1.10.3: en Equipetrol 105 de las 111 huellas del servidor ZKTeco son idénticas (byte a byte) a las del sistema y el lector
+#   seguía eligiendo la copia ZKTeco (la tele no mostraba a nadie). Al cargar el lector, una huella ZKTeco idéntica a una del
+#   sistema o de acá no se carga: entra por el sistema (tele y asistencia al ERP por el centro de mando). Tampoco se cargan dos
+#   veces las ZKTeco repetidas (tenían el mismo número y el lector las rechazaba).
 #
 # Modos (PowerShell):
 #   (sin nada)    funciona de fondo: reconoce y avisa.           powershell -WindowStyle Hidden -ExecutionPolicy Bypass -File C:\huellero\huellero.ps1
@@ -45,7 +49,7 @@
 # =====================================================================================================
 param([switch]$Probar, [switch]$Registrar, [switch]$Estado, [switch]$GuardarLlave, [switch]$Sincronizar, [switch]$Caja, [switch]$Instalar, [switch]$Desinstalar)
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.10.2'
+$VERSION = '1.10.3'
 $Dir = 'C:\huellero'; $Datos = Join-Path $Dir 'datos'
 $Url = 'https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/huelleroIngesta'
 $UrlPrograma = 'https://calisteniabolivia-srl.github.io/dashboard/kiosco/huellero/huellero.ps1'
@@ -156,6 +160,22 @@ function Preparar-Datos {
     foreach ($n in $ArchivosDeDatos) { $v = Join-Path $Dir $n; $nv = Join-Path $Datos $n; if ((Test-Path $v) -and -not (Test-Path $nv)) { Move-Item $v $nv } }
     Migrar-Huellas
 }
+# v1.10.3: lo que se carga en el lector. Primero las del sistema y las de acá; después las del servidor ZKTeco que NO son
+# idénticas a una de esas (ni repetidas entre sí, ni con un número ya usado). Así un cliente con las dos copias entra por el sistema.
+function Quitar-Copias-Zk($lista) {
+    $sis = @{}; $fids = @{}; $out = New-Object Collections.ArrayList; $copias = 0
+    foreach ($h in @($lista)) { if ($h.origen -ne 'zk') { $sis[[string]$h.tpl] = 1; $fids[[int]$h.fid] = 1; [void]$out.Add($h) } }
+    $vistas = @{}
+    foreach ($h in @($lista)) {
+        if ($h.origen -ne 'zk') { continue }
+        $tp = [string]$h.tpl
+        if ($sis.ContainsKey($tp) -or $vistas.ContainsKey($tp) -or $fids.ContainsKey([int]$h.fid)) { $copias++; continue }
+        $vistas[$tp] = 1; $fids[[int]$h.fid] = 1; [void]$out.Add($h)
+    }
+    if ($copias -ne $script:CopiasZk) { $script:CopiasZk = $copias; if ($copias) { Registrar-Log ("huellas del servidor ZKTeco que ya están en el sistema o repetidas: {0} (no se cargan; entran por el sistema)" -f $copias) } }
+    return @($out)
+}
+$script:CopiasZk = -1
 # Carga las plantillas en el lector. Si el lector rechaza alguna (p. ej. una del sistema en un formato que no entiende), lo anota:
 # es la señal de la prueba de compatibilidad con las huellas de los molinetes.
 function Cargar-En-Memoria($L, $lista) {
@@ -466,9 +486,11 @@ function Importar-Zk {
     $prev = @{}; foreach ($h in @($lista | Where-Object { $_.origen -eq 'zk' })) { $prev[[string]$h.tpl] = [int]$h.fid }
     $max = 0; foreach ($h in $lista) { if ([int]$h.fid -gt $max) { $max = [int]$h.fid } }
     # v1.10: también las que traen solo el código (Pin): al reconocerlas se marca como un molinete, por el servidor ZKTeco.
+    $vistasTpl = @{}   # v1.10.3: la misma plantilla dos veces (registrada acá y después por sincronización) se guarda una sola vez
     $nuevas = foreach ($h in $zk) {
         $cod = [string]$h.codigo; if ($cod -notmatch '^\d+$') { $cod = '' }
         if ((-not $h.key_usuario -and -not $cod) -or -not $h.tpl) { continue }
+        if ($vistasTpl.ContainsKey([string]$h.tpl)) { continue }; $vistasTpl[[string]$h.tpl] = 1
         try { $n = [Convert]::FromBase64String([string]$h.tpl).Length } catch { $n = 0 }
         if ($n -lt 200 -or $n -gt 4096) { continue }
         $fid = if ($prev.ContainsKey([string]$h.tpl)) { $prev[[string]$h.tpl] } else { $max++; $max }
@@ -965,7 +987,7 @@ while ($true) {
         if (-not $L) { $L = Abrir-Lector; $ultimoCambio = [datetime]::MinValue; Registrar-Log 'lector abierto' }
         $mod = if (Test-Path $ArchHuellas) { (Get-Item $ArchHuellas).LastWriteTime } else { [datetime]::MinValue }
         if ($mod -ne $ultimoCambio) {   # huellas nuevas: se vuelven a cargar
-            [void][ZK]::ZKFPM_DBFree($L.Db); $L.Db = [ZK]::ZKFPM_DBInit(); [void][ZK]::ZKFPM_DBFree($L.DbZk); $L.DbZk = [ZK]::ZKFPM_DBInit(); $lista = Leer-Huellas; Cargar-En-Memoria $L $lista
+            [void][ZK]::ZKFPM_DBFree($L.Db); $L.Db = [ZK]::ZKFPM_DBInit(); [void][ZK]::ZKFPM_DBFree($L.DbZk); $L.DbZk = [ZK]::ZKFPM_DBInit(); $lista = Quitar-Copias-Zk (Leer-Huellas); Cargar-En-Memoria $L $lista
             $mapa = @{}; $nombres = @{}; $codigosZk = @{}
             foreach ($h in $lista) { $mapa[[int]$h.fid] = [string]$h.key_usuario; $nombres[[int]$h.fid] = [string]$h.nombre; if (-not $h.key_usuario -and [string]$h.codigo -match '^\d+$') { $codigosZk[[int]$h.fid] = [string]$h.codigo } }
             $nHuellas = $lista.Count; $ultimoCambio = $mod
