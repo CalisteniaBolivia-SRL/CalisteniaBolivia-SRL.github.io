@@ -230,6 +230,8 @@
     function borrarCache() {
         MEM = {}; enCurso = {};
         try { Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf(PREF) === 0) sessionStorage.removeItem(k); }); } catch (e) {}
+        /* Fotos instantáneas de los tableros (dash-motor.js): al salir no queda ninguna cifra en el navegador. */
+        try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf("cm.foto:") === 0) localStorage.removeItem(k); }); } catch (e) {}
     }
     var enCurso = {};
     function copia(d) { return d == null ? d : JSON.parse(JSON.stringify(d)); }
