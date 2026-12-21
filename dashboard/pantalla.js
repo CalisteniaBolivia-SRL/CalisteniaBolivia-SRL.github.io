@@ -345,12 +345,21 @@
     function latido() {
         if (q.get("vista")) return;   // «Ver cómo se ve» desde el panel: es una vista previa, no cuenta como tele encendida
         /* Una tele del video wall publica su huella (para que Dirección la autorice); las demás, el tamaño de pantalla. */
-        var info = E.pantalla && E.pantalla.videowall && E.huella ? E.huella : (screen.width || 0) + "x" + (screen.height || 0);
+        var info = E.pantalla && E.pantalla.videowall && E.huella ? E.huella : (screen.width || 0) + "x" + (screen.height || 0) + (A.visto ? " reloj " + Math.round(A.desfase / 1000) + "s" : "");   // reloj = cuánto está corrido el de la tele
         col("tv_pantalla").doc(codigo).update({ visto: firebase.firestore.FieldValue.serverTimestamp(), info: info }).catch(function () {});
     }
 
     /* ---------- molinete: quien acaba de pasar ---------- */
-    var A = { suc: null, baja: null, reloj: null, ultima: "" };
+    var A = { suc: null, baja: null, reloj: null, ultima: "", desfase: 0, visto: 0 };
+    /* El reloj de la tele puede estar corrido (aparatos sin hora de internet): se mide contra el servidor con el «visto» que la propia tele
+       escribe cada minuto (hora del servidor). desfase = hora del servidor − hora de la tele; así un paso no se descarta por un reloj mal puesto. */
+    function medirDesfase(d) {
+        if (!d || !d.exists || d.metadata.hasPendingWrites || d.metadata.fromCache) return;
+        var v = ms(d.data().visto); if (!v || v === A.visto) return;
+        var primeraVez = !A.visto; A.visto = v; if (primeraVez) return;   // el primero puede ser el de hace un minuto: se mide con el siguiente, recién escrito
+        A.desfase = v - Date.now();
+    }
+    function ahoraServidor() { return Date.now() + A.desfase; }
     function ms(t) { return t && t.toMillis ? t.toMillis() : 0; }
     function recuadro(d) {
         var capa = el("div", "tv-pasa"), card = el("div", "tv-pasa-card"), foto = el("div", "tv-pasa-foto"), datos = el("div", "tv-pasa-datos");
@@ -398,7 +407,8 @@
             var misma = x.marca === A.ultima && !!x.pendiente === A.pend; if (misma) return;
             var primera = !A.ultima; A.ultima = x.marca; A.pend = !!x.pendiente;
             if (d.metadata.hasPendingWrites || !x.recibido) return;   // la hora del servidor todavía no llegó
-            if (Date.now() - ms(x.recibido) > 20000 || (primera && Date.now() - ms(x.recibido) > 8000)) return;
+            var edad = ahoraServidor() - ms(x.recibido);
+            if (edad > 20000 || (primera && edad > 8000)) return;
             mostrarAcceso(x);
         }, function () {});
     }
@@ -410,6 +420,7 @@
     poner(espera("Calistenia Company", "Conectando la pantalla " + codigo + "…"));
     var primera = true;
     col("tv_pantalla").doc(codigo).onSnapshot({ includeMetadataChanges: true }, function (d) {
+        medirDesfase(d);
         /* Sin internet (apagón, cambio de wifi) Firestore avisa «no existe» desde su memoria vacía. Eso NO es un borrado:
            solo se la da por borrada si lo confirma el servidor. La pantalla queda enlazada hasta entonces. */
         if (!d.exists && d.metadata.fromCache) { if (primera) poner(espera("Sin conexión", "La pantalla " + codigo + " vuelve sola cuando haya internet")); return; }
