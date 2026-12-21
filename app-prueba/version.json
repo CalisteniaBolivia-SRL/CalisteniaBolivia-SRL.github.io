@@ -1,11 +1,15 @@
 {
-  "fecha": "2026-12-21T12:23:39.605Z",
+  "fecha": "2026-12-21T13:59:38.833Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "6f4ba31",
+  "commit": "e3ff1cb",
   "demo": true,
-  "mensaje": "Tienda: presentación de los planes desde el sistema interno",
+  "mensaje": "Ejercicios: nivel, categoría y progresión desde el sistema interno",
   "cambios": [
+    {
+      "fecha": "2026-12-21T09:56:49-04:00",
+      "texto": "Ejercicios: nivel, categoría y progresión desde el sistema interno"
+    },
     {
       "fecha": "2026-12-21T08:20:32-04:00",
       "texto": "Tienda: presentación de los planes desde el sistema interno"
@@ -61,11 +65,7 @@
     {
       "fecha": "2026-12-06T06:00:10Z",
       "texto": "Vista previa: entrenador personal desde Explorar con horarios y pago de ejemplo"
-    },
-    {
-      "fecha": "2026-12-06T05:56:01Z",
-      "texto": "Entrenador personal en Explorar: beneficios, entrenadores por sucursal, horarios y pago"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · 6f4ba31"
+  "resumen": "2.0.72 · prueba-apk · e3ff1cb"
 }
