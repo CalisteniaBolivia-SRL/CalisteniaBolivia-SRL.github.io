@@ -1,11 +1,15 @@
 {
-  "fecha": "2026-12-21T15:38:51.941Z",
+  "fecha": "2026-12-21T15:45:29.689Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "a78840b",
+  "commit": "ccf0431",
   "demo": true,
-  "mensaje": "Ruleta: textos según las reglas de la campaña (giro diario)",
+  "mensaje": "Tu sorpresa: sin sesión también muestra las reglas de la campaña",
   "cambios": [
+    {
+      "fecha": "2026-12-21T11:43:05-04:00",
+      "texto": "Tu sorpresa: sin sesión también muestra las reglas de la campaña"
+    },
     {
       "fecha": "2026-12-21T11:36:20-04:00",
       "texto": "Ruleta: textos según las reglas de la campaña (giro diario)"
@@ -61,11 +65,7 @@
     {
       "fecha": "2026-12-06T06:06:15Z",
       "texto": "Vista previa: el entrenador personal exige paquete vigente (el real de la cuenta)"
-    },
-    {
-      "fecha": "2026-12-06T06:04:31Z",
-      "texto": "Entrenador personal: solo para socios con paquete vigente"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · a78840b"
+  "resumen": "2.0.72 · prueba-apk · ccf0431"
 }
