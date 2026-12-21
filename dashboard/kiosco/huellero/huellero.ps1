@@ -26,6 +26,10 @@
 #   igual que con los molinetes. Las marcas no entregadas quedan en datos\zk-marcas.json (no se pierden sin internet).
 #   v1.10.1: faltaba declarar ZKFPM_DBMatch (lo usa el registro desde la web, desde la v1.9): un dedo desconocido apoyado dos
 #   veces seguidas daba error y el lector se reiniciaba. Si la comparación falla, ahora solo se empieza de nuevo la cuenta de tomas.
+#   v1.10.2: las huellas del servidor ZKTeco van en una memoria aparte del lector. El dedo se busca PRIMERO en las del sistema y
+#   las registradas acá (entrada al centro de mando: sale en la tele, como antes de la 1.10) y solo si no está ahí, en las del
+#   servidor ZKTeco (marca como molinete). En la 1.10 el lector elegía la copia del servidor ZKTeco y la tele no mostraba a nadie.
+#   Además: la huella registrada desde la web no se podía guardar en el lector («referencia circular al serializar»).
 #
 # Modos (PowerShell):
 #   (sin nada)    funciona de fondo: reconoce y avisa.           powershell -WindowStyle Hidden -ExecutionPolicy Bypass -File C:\huellero\huellero.ps1
@@ -41,7 +45,7 @@
 # =====================================================================================================
 param([switch]$Probar, [switch]$Registrar, [switch]$Estado, [switch]$GuardarLlave, [switch]$Sincronizar, [switch]$Caja, [switch]$Instalar, [switch]$Desinstalar)
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.10.1'
+$VERSION = '1.10.2'
 $Dir = 'C:\huellero'; $Datos = Join-Path $Dir 'datos'
 $Url = 'https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/huelleroIngesta'
 $UrlPrograma = 'https://calisteniabolivia-srl.github.io/dashboard/kiosco/huellero/huellero.ps1'
@@ -100,9 +104,9 @@ function Abrir-Lector {
     [void][ZK]::ZKFPM_GetParameters($dev, 1, $b, [ref]$n); $w = [BitConverter]::ToInt32($b, 0)
     $n = 4; [void][ZK]::ZKFPM_GetParameters($dev, 2, $b, [ref]$n); $h = [BitConverter]::ToInt32($b, 0)
     if ($w -le 0 -or $h -le 0 -or ($w * $h) -gt 4000000) { $w = 300; $h = 400 }
-    return @{ Dev = $dev; Img = (New-Object byte[] ($w * $h)); Ancho = $w; Alto = $h; Db = [ZK]::ZKFPM_DBInit() }
+    return @{ Dev = $dev; Img = (New-Object byte[] ($w * $h)); Ancho = $w; Alto = $h; Db = [ZK]::ZKFPM_DBInit(); DbZk = [ZK]::ZKFPM_DBInit() }
 }
-function Cerrar-Lector($L) { if ($L) { try { [void][ZK]::ZKFPM_DBFree($L.Db); [void][ZK]::ZKFPM_CloseDevice($L.Dev); [void][ZK]::ZKFPM_Terminate() } catch { } } }
+function Cerrar-Lector($L) { if ($L) { try { [void][ZK]::ZKFPM_DBFree($L.Db); [void][ZK]::ZKFPM_DBFree($L.DbZk); [void][ZK]::ZKFPM_CloseDevice($L.Dev); [void][ZK]::ZKFPM_Terminate() } catch { } } }
 # Lee un dedo (espera hasta $seg). Devuelve la plantilla (bytes) o $null.
 function Leer-Dedo($L, [int]$seg) {
     $fin = (Get-Date).AddSeconds($seg)
@@ -156,7 +160,8 @@ function Preparar-Datos {
 # es la señal de la prueba de compatibilidad con las huellas de los molinetes.
 function Cargar-En-Memoria($L, $lista) {
     $mal = @{ local = 0; erp = 0 }
-    foreach ($h in $lista) { $b = [Convert]::FromBase64String($h.tpl); if ([ZK]::ZKFPM_DBAdd($L.Db, [uint32]$h.fid, $b, [uint32]$b.Length) -ne 0) { if ($h.origen -eq 'erp') { $mal.erp++ } else { $mal.local++ } } }
+    # v1.10.2: las del servidor ZKTeco (origen zk) en su propia memoria; se buscan después de las del sistema y las locales.
+    foreach ($h in $lista) { $b = [Convert]::FromBase64String($h.tpl); $db = if ($h.origen -eq 'zk') { $L.DbZk } else { $L.Db }; if ([ZK]::ZKFPM_DBAdd($db, [uint32]$h.fid, $b, [uint32]$b.Length) -ne 0) { if ($h.origen -eq 'erp') { $mal.erp++ } else { $mal.local++ } } }
     if ($mal.local -or $mal.erp) { Registrar-Log ("el lector rechazó plantillas: propias={0} del sistema={1}" -f $mal.local, $mal.erp) }
 }
 
@@ -256,7 +261,7 @@ $GuionZk = {
     $est = [ordered]@{ conectado = $false; identificado = $false; desde = ''; ultima_sync = ''; personas = 0; huellas = 0; ultimo = ''; codigos = @(); key_dispositivo = ''; marcas_pendientes = 0; ultima_marca = '' }
     # Códigos de TODOS los usuarios habilitados que el servidor cargó en este lector (con o sin huella), como un molinete.
     try { if (Test-Path $ArchEst) { $prev = $J.DeserializeObject((Get-Content $ArchEst -Raw -Encoding UTF8)); if ($prev -and $prev['codigos']) { $est.codigos = @($prev['codigos'] | ForEach-Object { [string]$_ }) }; if ($prev -and $prev['key_dispositivo']) { $est.key_dispositivo = [string]$prev['key_dispositivo'] } } } catch { }
-    function Guardar-Estado { try { $J.Serialize($est) | Set-Content $ArchEst -Encoding UTF8 } catch { } }
+    function Guardar-Estado { try { $est.codigos = @(foreach ($x in @($est.codigos)) { [string]$x }); $J.Serialize($est) | Set-Content $ArchEst -Encoding UTF8 } catch { } }
     # v1.10 · marcas como un molinete: lista de @{ id; Pin; Fecha; Time_second; ... } que el servidor todavía no se llevó.
     $marcas = New-Object Collections.ArrayList; $entregadas = @(); $ultAviso = [datetime]::MinValue
     try { if (Test-Path $ArchMarcas) { foreach ($x in @($J.DeserializeObject((Get-Content $ArchMarcas -Raw -Encoding UTF8)))) { if ($x -is [Collections.IDictionary] -and $x['Pin']) { [void]$marcas.Add($x) } } } } catch { Log ('no se pudo leer zk-marcas.json: ' + $_.Exception.Message) }
@@ -308,7 +313,10 @@ $GuionZk = {
     $script:actual = @()   # lo que tiene «el equipo» (este lector): lista de @{ key_usuario; codigo; key; tpl }
     if (Test-Path $ArchZk) { try { $b = [Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String((Get-Content $ArchZk -Raw -Encoding ASCII).Trim()), $Entropia, 'LocalMachine'); $script:actual = @($J.DeserializeObject([Text.Encoding]::UTF8.GetString($b))) } catch { Log ('no se pudo leer zk-huellas.dat: ' + $_.Exception.Message) } }
     function Guardar-Zk($lista) {
-        $txt = $J.Serialize(@($lista)); $p = [Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($txt), $Entropia, 'LocalMachine')
+        # v1.10.2: copia limpia (solo textos). Lo que pasa por Where-Object puede venir envuelto (PSObject) y el serializador
+        # se colgaba con «referencia circular» (pasaba al guardar la huella registrada desde la web).
+        $limpia = @(foreach ($x in @($lista)) { if ($null -eq $x) { continue }; $o = if ($x -is [psobject]) { $x.PSObject.BaseObject } else { $x }; @{ key_usuario = [string]$o['key_usuario']; codigo = [string]$o['codigo']; key = [string]$o['key']; tpl = [string]$o['tpl'] } })
+        $txt = $J.Serialize($limpia); $p = [Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($txt), $Entropia, 'LocalMachine')
         $tmp = "$ArchZk.tmp"; [Convert]::ToBase64String($p) | Set-Content -Path $tmp -Encoding ASCII; Move-Item $tmp $ArchZk -Force
     }
     function Sincronizar($m) {
@@ -957,7 +965,7 @@ while ($true) {
         if (-not $L) { $L = Abrir-Lector; $ultimoCambio = [datetime]::MinValue; Registrar-Log 'lector abierto' }
         $mod = if (Test-Path $ArchHuellas) { (Get-Item $ArchHuellas).LastWriteTime } else { [datetime]::MinValue }
         if ($mod -ne $ultimoCambio) {   # huellas nuevas: se vuelven a cargar
-            [void][ZK]::ZKFPM_DBFree($L.Db); $L.Db = [ZK]::ZKFPM_DBInit(); $lista = Leer-Huellas; Cargar-En-Memoria $L $lista
+            [void][ZK]::ZKFPM_DBFree($L.Db); $L.Db = [ZK]::ZKFPM_DBInit(); [void][ZK]::ZKFPM_DBFree($L.DbZk); $L.DbZk = [ZK]::ZKFPM_DBInit(); $lista = Leer-Huellas; Cargar-En-Memoria $L $lista
             $mapa = @{}; $nombres = @{}; $codigosZk = @{}
             foreach ($h in $lista) { $mapa[[int]$h.fid] = [string]$h.key_usuario; $nombres[[int]$h.fid] = [string]$h.nombre; if (-not $h.key_usuario -and [string]$h.codigo -match '^\d+$') { $codigosZk[[int]$h.fid] = [string]$h.codigo } }
             $nHuellas = $lista.Count; $ultimoCambio = $mod
@@ -998,6 +1006,11 @@ while ($true) {
         if (-not $t) { continue }
         [uint32]$fid = 0; [uint32]$score = 0
         $rc = [ZK]::ZKFPM_DBIdentify($L.Db, $t, [uint32]$t.Length, [ref]$fid, [ref]$score)
+        if ($rc -ne 0 -or $score -lt [int]$c.umbral -or -not $mapa.ContainsKey([int]$fid)) {
+            # v1.10.2: no está entre las del sistema ni las locales → se busca en las del servidor ZKTeco.
+            [uint32]$fid = 0; [uint32]$score = 0
+            $rc = [ZK]::ZKFPM_DBIdentify($L.DbZk, $t, [uint32]$t.Length, [ref]$fid, [ref]$score)
+        }
         if ($rc -ne 0 -or $score -lt [int]$c.umbral -or -not $mapa.ContainsKey([int]$fid)) {
             Sonar $c 'no'; Registrar-Log "no reconocida (rc=$rc score=$score)"
             if ($enlaceZk) { Juntar-Toma-Web $L $t }   # v1.9: puede ser la huella que espera «Registrar huella» de la web
