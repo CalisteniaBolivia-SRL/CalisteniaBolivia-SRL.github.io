@@ -45,7 +45,7 @@ const FICHAS = () => db().collection("hu_ficha");
 /* Registra la entrada como asistencia en el ERP (igual que el molinete): preparar_registro_asistencia + confirmar_operacion.
    El ERP exige paquete vigente y no repite a la misma persona en la misma hora, así que reintentar no duplica.
    Es la regla del negocio (pedido de Dirección 16/12/2026): toda huella reconocida en una sucursal sin molinete cuenta como asistencia. */
-const ERP_TOPE_MS = 25000;   // el ERP a veces tarda: con 15 s se perdían entradas (18/12/2026)
+const ERP_TOPE_MS = 35000;   // el ERP a veces tarda: con 15 s se perdían entradas (18/12/2026); con 25 s seguían cortándose (21/12/2026)
 const fallaErp = (motivo) => L.erpYaEstaba(motivo) ? { erp_estado: "ok", erp_detalle: L.limpiarTexto("Ya estaba en el ERP: " + motivo, 200) }
     : { erp_estado: L.erpTransitorio(motivo) ? "error" : "rechazado", erp_detalle: L.limpiarTexto(String(motivo), 200) };
 async function asistenciaErp(mcp, suc, key) {
@@ -59,11 +59,25 @@ async function asistenciaErp(mcp, suc, key) {
         return fallaErp(e.message);
     }
 }
+/* Si se cortó por tiempo, se le pregunta al ERP si la asistencia ya quedó (pasa: el ERP la registra aunque responda tarde, o la cargó el molinete
+   o recepción en esa hora). Si está, cuenta como registrada; si no se puede saber, queda en error y se reintenta como antes. */
+async function verificarErp(mcp, suc, key, fecha) {
+    try {
+        const e = await db().collection("hu_equipo").doc(suc).get(), nombre = e.exists ? e.data().nombre : "";
+        const dia = L.diaLocal(Date.parse(fecha));
+        const r = await L.conTope(mcp.llamar("asistencias_cliente", { key_usuario: key, desde: dia, hasta: dia }), 15000, null);
+        return L.asistenciaEnHora(r, nombre, fecha);
+    } catch (err) { return false; }
+}
 /* Intenta y deja el resultado en hu_asistencia/<id> (erp_estado, erp_detalle, erp_intentos). */
 async function intentarErp(mcp, suc, key, id) {
     const ref = db().collection("hu_asistencia").doc(id);
     await ref.update({ erp_estado: "pendiente", erp_t: Date.now(), erp_intentos: admin.firestore.FieldValue.increment(1) });
-    const r = await asistenciaErp(mcp, suc, key);
+    let r = await asistenciaErp(mcp, suc, key);
+    if (r.erp_estado === "error" && /timeout/i.test(String(r.erp_detalle || ""))) {
+        const doc = await ref.get(), fecha = doc.exists ? doc.data().fecha : "";
+        if (await verificarErp(mcp, suc, key, fecha)) r = { erp_estado: "ok", erp_detalle: L.limpiarTexto("Ya estaba en el ERP (verificado después de " + r.erp_detalle + ")", 200) };
+    }
     await ref.update(Object.assign(r, { erp_t: Date.now() }));
     if (r.erp_estado !== "ok") console.warn("huellero erp:", suc, r.erp_estado, r.erp_detalle);
     return r.erp_estado;
@@ -98,9 +112,10 @@ exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances
             const comandos = pend.docs.map((d) => ({ id: d.id, accion: d.data().accion, key_usuario: d.data().key_usuario }));
             /* Asistencias que no llegaron al ERP por un error de red: se reintentan (pocas, recientes y en la misma hora). */
             let erpReintentos = 0;
-            if (s.data().asistencia_erp !== false) {
+            /* Un reintento puede tardar ~90 s (preparar + confirmar + verificar): solo si al latido le sobra tiempo (la función corta a los 120 s). */
+            if (s.data().asistencia_erp !== false && Date.now() - ahora < 25000) {
                 const fallidas = await db().collection("hu_asistencia").where("key_sucursal", "==", suc).where("erp_estado", "in", ["error", "pendiente"]).limit(10).get();
-                const listas = fallidas.docs.filter((d) => L.puedeReintentar(d.data(), d.id, Date.now())).slice(0, 1);   // una por latido: cada una puede tardar ~50 s
+                const listas = fallidas.docs.filter((d) => L.puedeReintentar(d.data(), d.id, Date.now())).slice(0, 1);   // una por latido: cada una puede tardar ~90 s
                 if (listas.length) {
                     const { mcp } = internos();
                     for (const d of listas) { await intentarErp(mcp, suc, d.data().key_usuario, d.id).catch(() => null); erpReintentos++; }
