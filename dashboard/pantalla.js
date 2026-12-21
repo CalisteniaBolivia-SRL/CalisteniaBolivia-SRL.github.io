@@ -370,6 +370,8 @@
         datos.appendChild(el("h1", "", d.nombre || d.cargo || "Equipo Calistenia")); if (d.apellido) datos.appendChild(el("h2", "", d.apellido));
         var n = d.dias, dias = el("div", "tv-pasa-dias" + (n != null && n >= 0 && n <= 3 ? " is-poco" : ""));
         if (d.pendiente) { dias.appendChild(el("span", "", "· · ·")); }
+        else if (n == null && !d.personal && d.sinDatos) { /* el ERP no respondió: solo el nombre */ }
+        else if (n == null && !d.personal) dias.appendChild(el("span", "", "Sin paquete vigente · acercate a recepción"));
         else if (d.personal || n == null) { dias.className = "tv-pasa-dias is-personal"; dias.appendChild(el("b", "", "Funcionario")); dias.appendChild(el("span", "", "de la empresa" + (d.cargo && d.nombre ? " · " + d.cargo : ""))); }
         else if (n < 0) dias.appendChild(el("span", "", "Paquete vencido · acercate a recepción"));
         else if (n === 0) { dias.className += " is-aviso"; dias.appendChild(el("span", "", "HOY VENCE TU MENSUALIDAD")); dias.appendChild(el("em", "", "RENOVALA HOY EN RECEPCIÓN")); }

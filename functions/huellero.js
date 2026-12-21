@@ -98,7 +98,7 @@ async function clientePorPin(mcp, suc, pin) {
     await ref.set({ t: Date.now(), key_dispositivo: disp, mapa });
     return mapa[pin] || null;
 }
-const paraTv = (f) => ({ nombre: f.nombre || "", apellido: f.apellido || "", dias: f.dias == null ? null : f.dias, paquete: f.paquete || "", personal: !!f.personal, cargo: f.cargo || "", foto: f.foto || "" });
+const paraTv = (f) => ({ nombre: f.nombre || "", apellido: f.apellido || "", dias: f.dias == null ? null : f.dias, paquete: f.paquete || "", personal: !!f.personal, cargo: f.cargo || "", foto: f.foto || "", sinDatos: !!f.sinDatos });
 
 exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances: 3, timeoutSeconds: 120, memory: "256MiB", cors: ORIGENES }, async (req, res) => {
     /* Con sesión del centro de mando (tablero) = pedido de Dirección/Administración: quitar huella. La PC no manda sesión. */
@@ -180,7 +180,7 @@ exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances
             /* 2) Se confirma con el ERP. Si ya se mostró todo, se puede esperar más a la foto/cargo (la tele no está esperando). */
             const fr = await fichaERP(v, mcp, o.key_usuario, mostrado ? 6000 : 2500).catch(() => null);
             const nRes = v.partirNombre(o.nombre || "");
-            const datos = fr ? L.combinar(fr, previo) : previo ? paraTv(previo) : { nombre: nRes.nombre, apellido: nRes.apellido, dias: null, paquete: "", personal: true, cargo: "", foto: "" };
+            const datos = fr ? L.combinar(fr, previo) : previo ? paraTv(previo) : { nombre: nRes.nombre, apellido: nRes.apellido, dias: null, paquete: "", personal: false, cargo: "", foto: "", sinDatos: true };
             if (fr) await FICHAS().doc(o.key_usuario).set(Object.assign({}, datos, { t: Date.now(), dia: L.diaLocal(Date.now()) }));
             /* Se muestra en la tele siempre (aunque sea la segunda vez de la hora); la asistencia se cuenta una sola vez por hora.
                Una entrada vieja (quedó en la cola sin internet) solo cuenta la asistencia: no aparece en la tele.

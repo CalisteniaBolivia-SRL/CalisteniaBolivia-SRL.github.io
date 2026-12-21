@@ -48,11 +48,15 @@ function aRefrescar(keys, fichas, ahora, max) {
         .sort((a, b) => (Number(a.f && a.f.t) || 0) - (Number(b.f && b.f.t) || 0))
         .slice(0, max).map((x) => x.k);
 }
-/* Junta lo recién traído del ERP con lo que ya había: si el cargo o la foto no llegaron a tiempo (null), queda lo anterior. */
+/* Junta lo recién traído del ERP con lo que ya había: si el cargo o la foto no llegaron a tiempo (null), queda lo anterior.
+   Personal = tiene un cargo en el ERP. Sin paquete vigente NO quiere decir personal: el ERP solo informa los vigentes, así que un cliente
+   vencido llega sin días. Solo si el cargo no llegó a tiempo y no había ficha guardada (no se sabe) se lo trata como personal,
+   para no mostrarle «sin paquete» a un empleado. */
 function combinar(fresco, previo) {
     const p = previo || {}, cargo = fresco.cargo != null ? String(fresco.cargo) : String(p.cargo || "");
-    return { nombre: fresco.nombre || p.nombre || "", apellido: fresco.apellido || p.apellido || "", dias: fresco.dias == null ? null : Number(fresco.dias),
-        paquete: fresco.paquete || "", personal: !!cargo || fresco.dias == null, cargo, foto: fresco.foto || p.foto || "" };
+    const dias = fresco.dias == null ? null : Number(fresco.dias), noSeSabe = fresco.cargo == null && !previo;
+    return { nombre: fresco.nombre || p.nombre || "", apellido: fresco.apellido || p.apellido || "", dias,
+        paquete: fresco.paquete || "", personal: !!cargo || (dias == null && noSeSabe), cargo, foto: fresco.foto || p.foto || "" };
 }
 /* ¿Cambió algo que se ve en la tele entre lo que se mostró y lo que dice el ERP ahora? */
 const cambioVisible = (a, b) => !a || !b || a.dias !== b.dias || !!a.personal !== !!b.personal || a.nombre !== b.nombre || a.apellido !== b.apellido || (a.cargo || "") !== (b.cargo || "");
