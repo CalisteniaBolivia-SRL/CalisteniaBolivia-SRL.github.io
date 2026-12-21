@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Estilos de tableros · Calistenia Company</title>
+<link rel="icon" href="../images/132458707.png">
+<link rel="stylesheet" href="tablero-base.css?v=1">
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="pais.js?v=43"></script>
+<script src="cm-mcp.js?v=4"></script>
+<script src="py-datos.js?v=7"></script>
+<script src="hy-datos.js?v=1"></script>
+<script>
+/* Prueba de estilos: solo Dirección. Mismos datos en vivo, cinco diseños para comparar. */
+(function () {
+    var TABLERO = "estilos";
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+    if (!s || !(s.vence > Date.now()) || !Array.isArray(s.tableros)) { location.replace("./"); return; }
+    if (s.tableros.indexOf(TABLERO) < 0) { location.replace("./?sin=" + TABLERO); return; }
+    window.CM_USUARIO = s;
+    if (!window.CM.conSesion()) { window.CM.iniciarSesion(location.pathname.split("/").pop() + location.hash); }
+})();
+</script>
+<script>window.CM_PAGINA = {"datasets": {
+  "activos": {"tool": "listar_clientes_activos", "args": {"limite": 1}},
+  "ventas_mes_suc": {"tool": "reporte_ventas", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "agrupar_por": "sucursal"}},
+  "ventas_mesant_suc": {"tool": "reporte_ventas", "args": {"desde": "{{ant_ini}}", "hasta": "{{ant_fin}}", "agrupar_por": "sucursal"}},
+  "ventas_hoy_suc": {"tool": "reporte_ventas", "args": {"desde": "{{hoy}}", "hasta": "{{hoy}}", "agrupar_por": "sucursal"}}
+}, "params": {"hoy": "2026-12-01", "ini_mes": "2026-12-01", "ant_ini": "2026-11-01", "ant_fin": "2026-11-01"}};</script>
+<script src="dash-motor.js?v=5"></script>
+<script src="periodo.js?v=2"></script>
+<link rel="stylesheet" href="sobrio.css?v=9">
+<link rel="stylesheet" href="sala.css?v=3">
+<link rel="stylesheet" href="tema.css?v=6">
+<script src="tema.js?v=7"></script>
+<style>
+/* Cinco estilos. El que se elige se guarda en el navegador de quien mira. */
+#estilos-root { font-family: "Segoe UI", Inter, system-ui, sans-serif; padding: 12px; border-radius: 0; }
+#estilos-root .est-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+#estilos-root .est-tabs button { border: 1px solid currentColor; background: transparent; color: inherit; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+#estilos-root .est-tabs button.on { background: currentColor; }
+#estilos-root .est-tabs button.on span { filter: invert(1); }
+#estilos-root .est-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+#estilos-root .est-card { padding: 14px; position: relative; min-width: 0; }
+#estilos-root .est-kpi-l { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; opacity: .75; }
+#estilos-root .est-kpi-v { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 6px; }
+#estilos-root .est-kpi-s { font-size: 12px; opacity: .8; margin-top: 4px; }
+#estilos-root .est-medidor { display: flex; justify-content: center; }
+#estilos-root .est-medidor svg { width: 100%; max-width: 260px; height: auto; }
+#estilos-root .est-bar { height: 10px; background: rgba(127,127,127,.25); margin-top: 6px; }
+#estilos-root .est-bar > i { display: block; height: 100%; }
+#estilos-root .est-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+#estilos-root .est-tabla th, #estilos-root .est-tabla td { padding: 6px 8px; text-align: left; border-bottom: 1px solid rgba(127,127,127,.25); }
+#estilos-root .est-tabla td.n, #estilos-root .est-tabla th.n { text-align: right; font-variant-numeric: tabular-nums; }
+#estilos-root .est-tabla tr:nth-child(even) td { background: rgba(127,127,127,.08); }
+#estilos-root .est-cabecera { font-size: 13px; opacity: .8; margin-bottom: 12px; }
+
+/* 1 · Plecto: fondo azul marino, medidores de aguja, acento celeste */
+#estilos-root.e-plecto { background: #0f1a2b; color: #e6edf7; }
+#estilos-root.e-plecto .est-card { background: #16233a; border: 1px solid #22324f; border-radius: 8px; }
+#estilos-root.e-plecto .est-kpi-v { color: #7fd1ff; }
+#estilos-root.e-plecto .est-bar > i { background: #3da5ff; }
+
+/* 2 · Power BI (azul): fondo azul oscuro, barras turquesas, tarjetas con borde fino */
+#estilos-root.e-powerbi { background: #00233f; color: #f2f7fb; }
+#estilos-root.e-powerbi .est-card { background: transparent; border: 1px solid #5f8db0; }
+#estilos-root.e-powerbi .est-kpi-v { color: #ffffff; }
+#estilos-root.e-powerbi .est-bar > i { background: #15b4b9; }
+
+/* 3 · mentorBI: negro, verde lima como acento, naranja para alertas */
+#estilos-root.e-mentor { background: #0d0d0d; color: #f1f1f1; }
+#estilos-root.e-mentor .est-card { background: #161616; border: 1px solid #262626; border-radius: 6px; }
+#estilos-root.e-mentor .est-kpi-l { color: #b5d334; opacity: 1; }
+#estilos-root.e-mentor .est-kpi-v { color: #f1f1f1; }
+#estilos-root.e-mentor .est-bar > i { background: #b5d334; }
+
+/* 4 · Visual Data: fondo azul noche, tablas con bandas, cian y rojo para variaciones */
+#estilos-root.e-visual { background: #111a2e; color: #e8eefb; }
+#estilos-root.e-visual .est-card { background: #1a2640; border-radius: 4px; }
+#estilos-root.e-visual .est-kpi-v { color: #4fd1ff; }
+#estilos-root.e-visual .est-bar > i { background: #ff5a5f; }
+
+/* 5 · Marca Calistenia: blanco y negro, rojo #E30613 como único acento */
+#estilos-root.e-marca { background: #f4f5f7; color: #1a1d21; }
+#estilos-root.e-marca .est-card { background: #ffffff; border: 1px solid #d9dce1; }
+#estilos-root.e-marca .est-kpi-v { color: #1a1d21; }
+#estilos-root.e-marca .est-bar > i { background: #E30613; }
+</style>
+</head>
+<body>
+<div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>
+<div class="cm-aviso-sesion" id="cm-sesion" hidden><span>Tu sesión de datos de Calistenia venció.</span><button type="button" id="cm-reingresar">Volver a ingresar</button></div>
+<div id="dash-root">
+<div id="estilos-root" class="e-plecto">
+  <div class="est-tabs" id="est-tabs"></div>
+  <p class="est-cabecera">Prueba de diseño con los datos en vivo. Solo cuenta paquetes vendidos (los snacks de Bolivia no se suman acá). Cambiá de estilo con los botones.</p>
+  <div class="est-grid" data-draw="kpi">
+    <div class="est-card"><div class="est-kpi-l">Ingresos del mes</div><div class="est-kpi-v" id="k-mes">—</div><div class="est-kpi-s" id="k-mes-s">—</div></div>
+    <div class="est-card"><div class="est-kpi-l">Ingresos de hoy</div><div class="est-kpi-v" id="k-hoy">—</div><div class="est-kpi-s" id="k-hoy-s">—</div></div>
+    <div class="est-card"><div class="est-kpi-l">Clientes activos</div><div class="est-kpi-v" id="k-act">—</div><div class="est-kpi-s">Todas las sucursales</div></div>
+    <div class="est-card"><div class="est-kpi-l">Avance vs. mes anterior</div><div class="est-medidor" id="k-medidor" data-draw="medidor"></div><div class="est-kpi-s" id="k-medidor-s">—</div></div>
+    <div class="est-card" style="grid-column: span 2;"><div class="est-kpi-l">Ingresos del mes por sucursal</div><div id="k-barras" data-draw="barras"></div></div>
+    <div class="est-card" style="grid-column: span 2;"><div class="est-kpi-l">Sucursales</div><div id="k-tabla" data-draw="tabla"></div></div>
+  </div>
+</div>
+</div>
+<script>
+(function () {
+  var ESTILOS = [["plecto", "Plecto"], ["powerbi", "Power BI"], ["mentor", "mentorBI"], ["visual", "Visual Data"], ["marca", "Marca Calistenia"]];
+  var root = document.getElementById("estilos-root");
+  var guardado = null; try { guardado = localStorage.getItem("cm_estilo_tablero"); } catch (e) {}
+  function poner(k) {
+    ESTILOS.forEach(function (e) { root.classList.remove("e-" + e[0]); });
+    root.classList.add("e-" + k);
+    document.querySelectorAll("#est-tabs button").forEach(function (b) { b.classList.toggle("on", b.dataset.k === k); });
+    try { localStorage.setItem("cm_estilo_tablero", k); } catch (e) {}
+  }
+  var tabs = document.getElementById("est-tabs");
+  ESTILOS.forEach(function (e) {
+    var b = document.createElement("button"); b.type = "button"; b.dataset.k = e[0]; b.textContent = e[1];
+    b.addEventListener("click", function () { poner(e[0]); dash.draw("medidor"); });
+    tabs.appendChild(b);
+  });
+  poner(ESTILOS.some(function (e) { return e[0] === guardado; }) ? guardado : "plecto");
+
+  /* Fechas: mismas reglas que el resto del centro de mando. */
+  var pad = function (n) { return String(n).padStart(2, "0"); };
+  var iso = function (d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
+  function fechas() {
+    var h = new Date(), y = h.getFullYear(), m = h.getMonth(), d = h.getDate(), dAnt = new Date(y, m, 0).getDate();
+    return { hoy: iso(h), ini_mes: iso(new Date(y, m, 1)), ant_ini: iso(new Date(y, m - 1, 1)), ant_fin: iso(new Date(y, m - 1, Math.min(d, dAnt))) };
+  }
+  var f = fechas(); if (Object.keys(f).some(function (k) { return dash.params()[k] !== f[k]; })) dash.setParams(f);
+  window.CB_autoRefresh = function () {
+    var nf = fechas(); if (Object.keys(nf).some(function (k) { return dash.params()[k] !== nf[k]; })) { dash.setParams(nf); return; }
+    ["ventas_mes_suc", "ventas_mesant_suc", "ventas_hoy_suc", "activos"].forEach(function (id) { dash.refresh(id); });
+  };
+  setInterval(function () { window.CB_autoRefresh(); }, 60000);
+
+  var BS = function (n) { return "Bs " + Math.round(Number(n) || 0).toLocaleString("es-BO"); };
+  var fila = function (ans) { if (ans && ans.error) throw new Error(typeof ans.error === "string" ? ans.error : ans.error.message); return (ans && ans.filas) || []; };
+  dash.loader("ventas_mes_suc", { fn: function (x) { return fila(x.answer).map(function (r) { return { sucursal: String(r.grupo || r.sucursal || "").trim(), total: Number(r.total) || 0 }; }); } });
+  dash.loader("ventas_mesant_suc", { fn: function (x) { return fila(x.answer).map(function (r) { return { sucursal: String(r.grupo || r.sucursal || "").trim(), total: Number(r.total) || 0 }; }); } });
+  dash.loader("ventas_hoy_suc", { fn: function (x) { return fila(x.answer).map(function (r) { return { sucursal: String(r.grupo || r.sucursal || "").trim(), total: Number(r.total) || 0 }; }); } });
+  dash.loader("activos", { fn: function (x) { var a = x.answer || {}; if (a.error) throw new Error(typeof a.error === "string" ? a.error : a.error.message); return [{ total: Number(a.total) || 0 }]; } });
+
+  dash.calc("kpi", {
+    inputs: ["ventas_mes_suc", "ventas_mesant_suc", "ventas_hoy_suc", "activos"],
+    title: "Totales", description: "Suma de paquetes del mes, del mes anterior (mismos días) y de hoy.",
+    fn: function (mes, ant, hoy, act) {
+      var s = function (r) { return r.reduce(function (a, x) { return a + (Number(x.total) || 0); }, 0); };
+      var m = s(mes), a = s(ant), h = s(hoy);
+      return [{ mes: m, ant: a, hoy: h, pct: a ? Math.round((m - a) / a * 100) : null, activos: (act[0] || {}).total || 0, avance: a ? Math.min(100, Math.max(0, Math.round(m / a * 50))) : 0 }];
+    }
+  });
+
+  /* Medidor de aguja: 0 a 100, 50 = igual que el mes anterior. Dibujado a mano en SVG. */
+  function medidor(el, valor, colorAguja, colorArco) {
+    var W = 260, H = 150, cx = 130, cy = 130, r = 105, ang = Math.PI * (1 - valor / 100);
+    var px = cx + r * 0.9 * Math.cos(ang), py = cy - r * 0.9 * Math.sin(ang);
+    var arco = function (a1, a2, c) {
+      var x1 = cx + r * Math.cos(a1), y1 = cy - r * Math.sin(a1), x2 = cx + r * Math.cos(a2), y2 = cy - r * Math.sin(a2);
+      return '<path d="M' + x1 + " " + y1 + " A" + r + " " + r + " 0 0 1 " + x2 + " " + y2 + '" fill="none" stroke="' + c + '" stroke-width="14"/>';
+    };
+    el.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Avance ' + Math.round(valor) + ' de 100">' +
+      arco(Math.PI, Math.PI * 0.66, "#e5534b") + arco(Math.PI * 0.66, Math.PI * 0.33, "#e6b93a") + arco(Math.PI * 0.33, 0, "#3cb878") +
+      '<line x1="' + cx + '" y1="' + cy + '" x2="' + px + '" y2="' + py + '" stroke="' + colorAguja + '" stroke-width="4" stroke-linecap="round"/>' +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="7" fill="' + colorAguja + '"/>' +
+      '<text x="' + cx + '" y="' + (cy - 26) + '" text-anchor="middle" font-size="26" font-weight="700" fill="currentColor">' + Math.round(valor) + "</text>" +
+      '<text x="' + cx + '" y="' + (cy + 18) + '" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">de 100</text></svg>';
+  }
+
+  dash.draw("medidor", function () {
+    var k = dash.data("kpi"); var el = document.getElementById("k-medidor");
+    if (k.status !== "ok" || !k.data || !k.data[0]) { el.textContent = "Cargando…"; return; }
+    var v = k.data[0]; var c = getComputedStyle(root);
+    var aguja = c.getPropertyValue("color") || "#000";
+    medidor(el, v.avance, root.classList.contains("e-marca") ? "#1a1d21" : "#ffffff", "");
+  });
+
+  dash.draw("kpi", function () {
+    var k = dash.data("kpi"); if (k.status !== "ok" || !k.data || !k.data[0]) return;
+    var v = k.data[0];
+    document.getElementById("k-mes").textContent = BS(v.mes);
+    document.getElementById("k-mes-s").textContent = "Mes anterior (mismos días): " + BS(v.ant) + (v.pct == null ? "" : " · " + (v.pct >= 0 ? "+" : "") + v.pct + " %");
+    document.getElementById("k-hoy").textContent = BS(v.hoy);
+    document.getElementById("k-hoy-s").textContent = "Hoy hasta ahora";
+    document.getElementById("k-act").textContent = Number(v.activos).toLocaleString("es-BO");
+    document.getElementById("k-medidor-s").textContent = v.pct == null ? "" : "50 = igual que el mes anterior";
+  });
+
+  function filasSuc() {
+    var m = dash.data("ventas_mes_suc"), h = dash.data("ventas_hoy_suc");
+    if (m.status !== "ok") return null;
+    var hoyPor = {}; (h.data || []).forEach(function (r) { hoyPor[r.sucursal] = r.total; });
+    return { filas: (m.data || []).slice().sort(function (a, b) { return b.total - a.total; }), hoyPor: hoyPor };
+  }
+  dash.draw("barras", function (el) {
+    var d = filasSuc(); if (!d) return;
+    var filas = d.filas, max = filas.length ? filas[0].total : 1;
+    el.innerHTML = filas.map(function (r) {
+      return '<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:12px"><span>' + r.sucursal + "</span><span>" + BS(r.total) + '</span></div><div class="est-bar"><i style="width:' + Math.round(r.total / max * 100) + '%"></i></div></div>';
+    }).join("");
+  });
+  dash.draw("tabla", function (el) {
+    var d = filasSuc(); if (!d) return;
+    el.innerHTML = '<table class="est-tabla"><thead><tr><th>Sucursal</th><th class="n">Mes</th><th class="n">Hoy</th></tr></thead><tbody>' +
+      d.filas.map(function (r) { return "<tr><td>" + r.sucursal + '</td><td class="n">' + BS(r.total) + '</td><td class="n">' + BS(d.hoyPor[r.sucursal] || 0) + "</td></tr>"; }).join("") + "</tbody></table>";
+  });
+  dash.onData(function () { dash.draw("kpi"); dash.draw("medidor"); });
+})();
+</script>
+</body>
+</html>
