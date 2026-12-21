@@ -18,8 +18,10 @@
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=20"></script>
 <script src="puntos-logica.js?v=13"></script>
-<script src="franquicias-logica.js?v=15"></script>
+<script src="franquicias-logica.js?v=16"></script>
 <script src="embajadores-logica.js?v=1"></script>
+<script src="financiamiento-logica.js?v=3"></script>
+<script src="financiamiento.js?v=7"></script>
 <script>
 /* Dirección y Administración ven todo; cada franquiciado (inversionista) ve solo lo suyo en «Mi franquicia». */
 (function () {
@@ -28,6 +30,27 @@
     if (s && s.vence > Date.now() && Array.isArray(s.tableros)) window.CM_USUARIO = s;
 })();
 </script>
+<style>
+  .fi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .fi-card { border: 1px solid var(--s-linea); background: var(--s-panel); padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+  .fi-card h3 { margin: 0; font-size: 16px; } .fi-card p { margin: 0; font-size: 13px; color: var(--s-plata); }
+  .fi-card .fi-n { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--s-plata-2); }
+  .fi-card dl { margin: 4px 0 0; display: grid; gap: 4px; font-size: 13px; } .fi-card dt { font-weight: 600; color: var(--s-blanco); } .fi-card dd { margin: 0 0 4px; color: var(--s-plata); }
+  .fi-dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; } @media (max-width: 900px) { .fi-dos { grid-template-columns: 1fr; } }
+  .fi-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; } @media (max-width: 520px) { .fi-campos { grid-template-columns: 1fr; } }
+  .fi-campos label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; } .fi-campos label small { font-weight: 400; color: var(--s-plata-2); }
+  .fi-campos input { width: 100%; min-width: 0; font-size: 16px; padding: 8px; background: var(--s-panel); color: var(--s-blanco); border: 1px solid var(--s-linea-2); border-radius: 0; text-align: right; }
+  .fi-res { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .fi-res .op-kpi { min-width: 0; }
+  .fi-sem { border: 1px solid var(--s-linea-2); border-left-width: 5px; padding: 12px 14px; font-size: 14px; }
+  .fi-sem.is-ok { border-left-color: var(--s-ok); } .fi-sem.is-warn { border-left-color: var(--s-aviso); } .fi-sem.is-bad { border-left-color: var(--s-rojo); }
+  .fi-sem b { display: block; font-size: 16px; margin-bottom: 2px; }
+  .fi-tabla { border-collapse: collapse; width: 100%; font-size: 13px; } .fi-tabla th, .fi-tabla td { padding: 8px 10px; border-bottom: 1px solid var(--s-linea); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .fi-tabla th:first-child, .fi-tabla td:first-child { text-align: left; } .fi-tabla th { color: var(--s-plata-2); font-weight: 600; } .fi-tabla tr.fi-tot td { font-weight: 700; border-top: 2px solid var(--s-linea-2); }
+  .fi-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } .fi-lista label { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; padding: 8px 10px; border: 1px solid var(--s-linea); background: var(--s-panel); cursor: pointer; }
+  .fi-lista input { margin-top: 3px; } .fi-lista .fi-hecho span { text-decoration: line-through; color: var(--s-plata-2); }
+  .fi-nota { font-size: 13px; color: var(--s-plata-2); margin: 0; }
+  .fi-scroll { overflow-x: auto; }
+</style>
 <style>
   .fr-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; }
   .fr-form .is-todo { grid-column: 1 / -1; }
@@ -61,6 +84,11 @@
 .fr-esc td:first-child,.fr-esc th:first-child{position:sticky;left:0;background:var(--kb-16181B);white-space:normal;min-width:170px}
 .fr-esc .fr-pagado td{color:var(--kt-7E838B)}.fr-esc .fr-pagado td:first-child{text-decoration:line-through}
 .fr-form>*{min-width:0}
+.fr-crec{border-left:3px solid #E30613;padding-left:10px}
+.fr-salir-pres{display:none}
+body.fr-presenta .cm-barra,body.fr-presenta .op-top,body.fr-presenta #fr-tabs,body.fr-presenta #fr-moneda-bar,body.fr-presenta .fr-solo-dir,body.fr-presenta #op-estado{display:none!important}
+body.fr-presenta .fr-salir-pres{display:block;position:fixed;right:16px;top:12px;z-index:50}
+body.fr-presenta .fr-tar b{font-size:30px}body.fr-presenta .fr-tar.is-fuerte b{font-size:44px}
 .fr-form select{width:100%;min-width:0;font-size:16px;padding:9px 8px;background:var(--kb-0B0C0D);color:var(--kt-FFFFFF);border:1px solid var(--kl-3A3E44);border-radius:0}
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
@@ -75,13 +103,14 @@
     <div>
       <span class="op-eyebrow" id="fr-eyebrow">Calistenia Company · Bolivia · Franquicias</span>
       <h1 class="op-titulo">Franquicias</h1>
-      <p class="op-muted"><span id="fr-moneda">Todo en dólares (USD).</span> Primero, el negocio del franquiciado: cuánto invierte, cuánto le queda y en cuánto recupera (payback). Después, lo que nos paga: el franquiciado paga una cuota de entrada, regalías y un fee de marketing sobre sus ingresos brutos y, si lo toma, el paquete administrativo. Calistenia Company da el sistema, el software y la marca, y con el paquete administrativo, todo el soporte administrativo y un tablero de inversionista.</p>
+      <p class="op-muted"><span id="fr-moneda">Todo en dólares (USD).</span> Cada parte va en su pestaña, con su resultado, su propia tasa de crecimiento anual (5 % por defecto, editable) y su proyección a 10 años: el negocio del franquiciado, cómo financiarlo, lo que nos paga, el inmueble y la red. Lo que nos paga: el franquiciado paga una cuota de entrada, regalías y un fee de marketing sobre sus ingresos brutos y, si lo toma, el paquete administrativo. Calistenia Company da el sistema, el software y la marca, y con el paquete administrativo, todo el soporte administrativo y un tablero de inversionista.</p>
     </div>
   </header>
   <nav class="op-tabs" id="fr-tabs" role="tablist" aria-label="Secciones"></nav>
   <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
   <div id="fr-vista" style="display:flex;flex-direction:column;gap:14px"></div>
 </main>
-<script src="franquicias.js?v=23"></script>
+<button type="button" class="op-btn fr-salir-pres" onclick="document.body.classList.remove('fr-presenta')">Salir de la presentación</button>
+<script src="franquicias.js?v=24"></script>
 </body>
 </html>

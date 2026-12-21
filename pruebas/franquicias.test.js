@@ -20,23 +20,33 @@ test("formato USD 10.000", () => {
   assert.equal(F.usd(550), "USD 550"); assert.equal(F.usd(1234567.5), "USD 1.234.567,50"); assert.equal(F.usd(null), "—");
 });
 test("franquiciado: utilidad, payback, retorno y punto de equilibrio", () => {
-  const f = F.franquiciado();   // 10.000 de ingresos, paga 1.750, costos 5.000 → le quedan 3.250
+  const f = F.franquiciado({ crec_fq: 0 });   // 10.000 de ingresos, paga 1.750, costos 5.000 → le quedan 3.250 (sin crecimiento)
   assert.equal(f.utilidadMes, 3250); assert.equal(f.margen, 32.5); assert.equal(f.inversionTotal, 85000);
   assert.equal(f.paybackMeses, Math.ceil(85000 / 3250)); assert.equal(f.roiAnual, Math.round(39000 / 85000 * 10000) / 100);
-  assert.equal(f.equilibrio, Math.ceil(5000 / 0.825)); assert.equal(f.anios[0].acumulado, -85000 + 39000); assert.equal(f.anios.length, 5);
-  const sin = F.franquiciado({ backoffice_on: false });   // sin paquete: paga 1.200 pero su administración propia 1.000
+  assert.equal(f.equilibrio, Math.ceil(5000 / 0.825)); assert.equal(f.anios[0].acumulado, -85000 + 39000); assert.equal(f.anios.length, 10);
+  const sin = F.franquiciado({ backoffice_on: false, crec_fq: 0 });   // sin paquete: paga 1.200 pero su administración propia 1.000
   assert.equal(sin.utilidadMes, 10000 - 1200 - 5000 - 1000);
   assert.equal(F.franquiciado({ costos: 20000 }).paybackMeses, null);
-  const n = f.ingresosPara(24); assert.ok(F.franquiciado({ ingresos: n }).paybackMeses <= 24);
+  const n = f.ingresosPara(24); assert.ok(F.franquiciado({ ingresos: n, crec_fq: 0 }).paybackMeses <= 24);
+  /* con crecimiento de sus ingresos (5 % por defecto) recupera antes y el año 2 deja más que el 1 */
+  const g = F.franquiciado(); assert.equal(g.crec, 5); assert.ok(g.paybackMeses <= f.paybackMeses); assert.ok(g.anios[1].utilidad > g.anios[0].utilidad);
+  assert.equal(g.anios[1].ingresos, 126000);
+});
+test("lo que nos paga una sede, 10 años con su tasa de crecimiento", () => {
+  const c = F.calcular({ crec_cc: 10 });
+  assert.equal(c.anios.length, 10); assert.equal(c.anios[0].total, 25000 + 21000); assert.equal(c.anios[1].total, 23100); assert.equal(c.anios[1].cuota, 0);
+  assert.equal(c.total10, c.anios[9].acumulado);
 });
 
-test("inmueble (formato McDonald's): renta = el mayor entre la base y el % de ventas; banco, flujo y contrato", () => {
+test("inmueble: lo compramos nosotros y cobramos el alquiler que fijamos; banco, flujo, contrato y 10 años", () => {
   assert.deepStrictEqual(F.renta(10000, 1500, 12), { base: 1500, porcentual: 1200, renta: 1500, aplica: "base" });
   assert.equal(F.renta(20000, 1500, 12).renta, 2400); assert.equal(F.renta(20000, 1500, 12).aplica, "porcentual");
   assert.equal(F.cuotaPrestamo(120000, 0, 10), 1000); assert.equal(F.cuotaPrestamo(100000, 12, 1), 8884.88);
   assert.equal(F.saldoPrestamo(120000, 0, 10, 60), 60000); assert.equal(F.saldoPrestamo(100000, 12, 1, 12), 0);
-  const i = F.inmueble({ inm_precio: 100000, inm_obra: 20000, inm_financiado: 50, inm_tasa: 0, inm_plazo: 10, inm_gastos: 1, inm_renta_base: 10, inm_renta_pct: 12, ingresos: 10000, inm_alquiler: 800, inm_contrato: 20, inm_plusvalia: 0 });
-  assert.equal(i.inversion, 120000); assert.equal(i.propio, 60000); assert.equal(i.rentaBase, 1000); assert.equal(i.renta, 1200); assert.equal(i.aplica, "porcentual");
+  const i = F.inmueble({ inm_precio: 100000, inm_obra: 20000, inm_financiado: 50, inm_tasa: 0, inm_plazo: 10, inm_gastos: 1, inm_renta_base: 10, inm_renta_pct: 12, ingresos: 10000, inm_alquiler: 800, inm_cobro: 1200, crec_inm: 0, inm_contrato: 20, inm_plusvalia: 0 });
+  assert.equal(i.inversion, 120000); assert.equal(i.propio, 60000); assert.equal(i.rentaBase, 1000); assert.equal(i.renta, 1200); assert.equal(i.rentaSugerida, 1200);
+  assert.equal(i.anios.length, 10); assert.equal(i.anios[0].flujo, 600 * 12); assert.equal(i.anios[0].acumulado, -60000 + 7200); assert.equal(i.anios[9].deuda, 0);
+  const sube = F.inmueble({ inm_cobro: 1000, crec_inm: 10 }); assert.equal(sube.anios[1].renta, 13200);
   assert.equal(i.cuotaBanco, 500); assert.equal(i.gastos, 100); assert.equal(i.flujoMes, 600); assert.equal(i.cobertura, 2.4); assert.equal(i.rendimiento, 11);
   assert.equal(i.retornoPropio, 12); assert.equal(i.ocupacion, 12); assert.equal(i.ingresosQuiebre, 8333.33);
   assert.equal(i.contrato.saldoDeuda, 0); assert.equal(i.contrato.ganancia, 1200 * 240 - 500 * 120 - 100 * 240 - 60000 + 120000);
@@ -98,27 +108,28 @@ test("franquiciado que compra la sede: margen, payback, ROI, TIR y VAN", () => {
   assert.ok(F.franquiciadoSede({ inversion: 120000, ingresos: 10000, regalia: 0, fee: 0, marketing: 0, costos: 9000, descuento: 12, anios: 5 }).tir < 0);
 });
 test("proyección a 5 años: una sede sin local, medio año el primero y año entero después", () => {
-  const p = F.proyeccion({ proy_a1: 1, proy_a2: 0, proy_a3: 0, proy_a4: 0, proy_a5: 0, proy_inm: 0, proy_crec: 0, proy_costo: 0 });
-  assert.equal(p.anios.length, 5); assert.equal(p.anios[0].ventas, 60000); assert.equal(p.anios[0].ingresos, 25000 + 1750 * 6);
+  const Z = { proy_a6: 0, proy_a7: 0, proy_a8: 0, proy_a9: 0, proy_a10: 0 };
+  const p = F.proyeccion({ ...Z, proy_a1: 1, proy_a2: 0, proy_a3: 0, proy_a4: 0, proy_a5: 0, proy_inm: 0, proy_crec: 0, proy_costo: 0 }, 5);
+  assert.equal(p.anios.length, 5); assert.equal(F.proyeccion({}).anios.length, 10); assert.equal(p.anios[0].ventas, 60000); assert.equal(p.anios[0].ingresos, 25000 + 1750 * 6);
   assert.equal(p.anios[1].ingresos, 21000); assert.equal(p.anios[1].cuotas, 0); assert.equal(p.total.capital, 0); assert.equal(p.patrimonio, 0);
   assert.equal(p.acumulado, 25000 + 1750 * 54); assert.equal(p.cajaNecesaria, 0);
 });
 test("proyección: con local nuestro cobra renta, paga banco y pone el capital el año que compra", () => {
-  const p = F.proyeccion({ proy_a1: 1, proy_a2: 0, proy_a3: 0, proy_a4: 0, proy_a5: 0, proy_inm: 100, proy_crec: 0, proy_costo: 0 }), i = F.inmueble({});
+  const p = F.proyeccion({ proy_a1: 1, proy_a2: 0, proy_a3: 0, proy_a4: 0, proy_a5: 0, proy_inm: 100, proy_crec: 0, crec_inm: 0, proy_costo: 0 }, 5), i = F.inmueble({});
   assert.equal(p.anios[0].capital, 51000); assert.equal(p.anios[1].capital, 0);
   assert.equal(p.anios[1].renta, Math.round(i.renta * 12 * 100) / 100); assert.equal(p.anios[1].banco, Math.round(i.cuotaBanco * 12 * 100) / 100);
   assert.equal(p.anios[4].deuda, F.saldoPrestamo(119000, 9, 15, 54)); assert.ok(p.cajaNecesaria > 0); assert.ok(p.patrimonio > 51000);
 });
 test("proyección: crecimiento, costo por sede, sedes de hoy y reparto de locales", () => {
-  const p = F.proyeccion({ proy_hoy: 2, proy_a1: 0, proy_a2: 0, proy_a3: 0, proy_a4: 0, proy_a5: 0, proy_crec: 10, proy_costo: 500 });
+  const p = F.proyeccion({ proy_hoy: 2, proy_a1: 0, proy_a2: 0, proy_a3: 0, proy_a4: 0, proy_a5: 0, proy_crec: 10, proy_costo: 500 }, 5);
   assert.equal(p.anios[0].ventas, 240000); assert.equal(p.anios[1].ingresosSede, 11000); assert.equal(p.anios[0].costo, 12000); assert.equal(p.anios[0].cuotas, 0);
-  const q = F.proyeccion({});   // 1,2,3,4,5 aperturas con 50 % de locales
+  const q = F.proyeccion({}, 5);   // 1,2,3,4,5 aperturas con 50 % de locales
   assert.equal(q.sedes, 15); assert.equal(q.conLocal, 8); assert.deepEqual(q.anios.map(x => x.compras), [1, 1, 1, 2, 3]);
   assert.equal(Math.round(q.total.ingresos - q.total.banco - q.total.gastos - q.total.costo), Math.round(q.total.resultado));
 });
 
-test("franquiciado: con el local nuestro la renta reemplaza el alquiler que paga hoy; sin local, no cambia", () => {
-  const base = { ingresos: 10000, costos: 5000, inm_alquiler: 800, inm_precio: 100000, inm_obra: 20000, inm_renta_base: 10, inm_renta_pct: 12, backoffice_on: true, software: 0 };
+test("franquiciado: si el inmueble lo compramos nosotros, el alquiler que le cobramos reemplaza el que paga hoy", () => {
+  const base = { ingresos: 10000, costos: 5000, inm_alquiler: 800, inm_cobro: 1200, backoffice_on: true, software: 0 };
   const sin = F.franquiciado({ ...base, inm_compra: false });
   assert.equal(sin.gastos, 5000); assert.equal(sin.conLocal, false); assert.equal(sin.rentaLocal, 0);
   const con = F.franquiciado({ ...base, inm_compra: true });
