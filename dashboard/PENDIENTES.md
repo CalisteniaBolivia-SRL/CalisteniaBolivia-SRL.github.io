@@ -616,3 +616,5 @@ Pedido del director: en sucursales sin molinete, el cliente pone la huella en un
 - FALTA probar en el navegador con una cuenta de prueba.
 - ✓ (16/12) Configuración → Usuarios: se quitó «Mandar cambio de clave» (correo). Ahora cada persona tiene un campo «Nueva contraseña» + «Guardar clave», que llama a la función `xnClave` (`functions/xn-clave.js`, solo Administración y Dirección General; no toca la de Dirección General).
 - ⏳ FALTA desplegar `xnClave` (necesita código de Google) y que la política de la organización permita el acceso público a esa función: si no, el botón «Guardar clave» dará error hasta que se permita.
+
+- Hecho (21/12): «Financiar franquiciados» dejó de ser un módulo aparte: es la pestaña «Financiar al franquiciado» dentro de Franquicias. En el portal queda una sola tarjeta «Franquicias»; el link viejo financiamiento.html lleva solo a esa pestaña.
