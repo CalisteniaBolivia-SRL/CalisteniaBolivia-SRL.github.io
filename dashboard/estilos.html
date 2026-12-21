@@ -15,7 +15,7 @@
 <script>
 /* Prueba de estilos: solo Dirección. Mismos datos en vivo, cinco diseños para comparar. */
 (function () {
-    var TABLERO = "estilos";
+    var TABLERO = "direccion";   // el permiso del ERP (igual que el resto de los tableros de Dirección)
     var s = null;
     try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
     if (!s || !(s.vence > Date.now()) || !Array.isArray(s.tableros)) { location.replace("./"); return; }
