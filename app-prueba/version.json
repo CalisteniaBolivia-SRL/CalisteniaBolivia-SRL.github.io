@@ -1,11 +1,15 @@
 {
-  "fecha": "2026-12-21T13:59:38.833Z",
+  "fecha": "2026-12-21T15:38:51.941Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "e3ff1cb",
+  "commit": "a78840b",
   "demo": true,
-  "mensaje": "Ejercicios: nivel, categoría y progresión desde el sistema interno",
+  "mensaje": "Ruleta: textos según las reglas de la campaña (giro diario)",
   "cambios": [
+    {
+      "fecha": "2026-12-21T11:36:20-04:00",
+      "texto": "Ruleta: textos según las reglas de la campaña (giro diario)"
+    },
     {
       "fecha": "2026-12-21T09:56:49-04:00",
       "texto": "Ejercicios: nivel, categoría y progresión desde el sistema interno"
@@ -61,11 +65,7 @@
     {
       "fecha": "2026-12-06T06:04:31Z",
       "texto": "Entrenador personal: solo para socios con paquete vigente"
-    },
-    {
-      "fecha": "2026-12-06T06:00:10Z",
-      "texto": "Vista previa: entrenador personal desde Explorar con horarios y pago de ejemplo"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · e3ff1cb"
+  "resumen": "2.0.72 · prueba-apk · a78840b"
 }

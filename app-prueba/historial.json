@@ -1,5 +1,12 @@
 [
   {
+    "fecha": "2026-12-21T15:38:51.941Z",
+    "version": "2.0.72",
+    "rama": "prueba-apk",
+    "commit": "a78840b",
+    "mensaje": "Ruleta: textos según las reglas de la campaña (giro diario)"
+  },
+  {
     "fecha": "2026-12-21T13:59:38.833Z",
     "version": "2.0.72",
     "rama": "prueba-apk",
