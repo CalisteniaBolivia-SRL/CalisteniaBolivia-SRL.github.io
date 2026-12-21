@@ -24,6 +24,8 @@
 #   y, cuando el lector reconoce una, el enlace avisa al servidor (dispositivo/onEvent con el Pin), le entrega la marca cuando la
 #   pide (sincronizarLog) y la borra cuando lo dice (limpiarLog). El servidor busca el cliente por el Pin y la pasa a asistencia,
 #   igual que con los molinetes. Las marcas no entregadas quedan en datos\zk-marcas.json (no se pierden sin internet).
+#   v1.10.1: faltaba declarar ZKFPM_DBMatch (lo usa el registro desde la web, desde la v1.9): un dedo desconocido apoyado dos
+#   veces seguidas daba error y el lector se reiniciaba. Si la comparación falla, ahora solo se empieza de nuevo la cuenta de tomas.
 #
 # Modos (PowerShell):
 #   (sin nada)    funciona de fondo: reconoce y avisa.           powershell -WindowStyle Hidden -ExecutionPolicy Bypass -File C:\huellero\huellero.ps1
@@ -39,7 +41,7 @@
 # =====================================================================================================
 param([switch]$Probar, [switch]$Registrar, [switch]$Estado, [switch]$GuardarLlave, [switch]$Sincronizar, [switch]$Caja, [switch]$Instalar, [switch]$Desinstalar)
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.10'
+$VERSION = '1.10.1'
 $Dir = 'C:\huellero'; $Datos = Join-Path $Dir 'datos'
 $Url = 'https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/huelleroIngesta'
 $UrlPrograma = 'https://calisteniabolivia-srl.github.io/dashboard/kiosco/huellero/huellero.ps1'
@@ -83,6 +85,7 @@ public static class ZK {
     [DllImport(D)] public static extern int ZKFPM_DBMerge(IntPtr db, byte[] t1, byte[] t2, byte[] t3, byte[] reg, ref uint cbReg);
     [DllImport(D)] public static extern int ZKFPM_DBAdd(IntPtr db, uint fid, byte[] tmpl, uint cb);
     [DllImport(D)] public static extern int ZKFPM_DBIdentify(IntPtr db, byte[] tmpl, uint cb, ref uint fid, ref uint score);
+    [DllImport(D)] public static extern int ZKFPM_DBMatch(IntPtr db, byte[] t1, uint cb1, byte[] t2, uint cb2);
 }
 '@
 }
@@ -867,7 +870,7 @@ function Juntar-Toma-Web($L, [byte[]]$t) {
     $ahora = Get-Date
     if ($TomasWeb.Count) {
         $ult = $TomasWeb[$TomasWeb.Count - 1]
-        $sc = [ZK]::ZKFPM_DBMatch($L.Db, $ult.T, [uint32]$ult.T.Length, $t, [uint32]$t.Length)
+        $sc = 0; try { $sc = [ZK]::ZKFPM_DBMatch($L.Db, $ult.T, [uint32]$ult.T.Length, $t, [uint32]$t.Length) } catch { $sc = 0 }
         if (($ahora - $ult.H).TotalSeconds -gt 15 -or $sc -lt [int]$c.umbral) { $TomasWeb.Clear() }
     }
     [void]$TomasWeb.Add(@{ T = $t; H = $ahora })
