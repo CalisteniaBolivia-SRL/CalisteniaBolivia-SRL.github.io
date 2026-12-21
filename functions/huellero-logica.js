@@ -141,5 +141,24 @@ function asistenciaEnHora(r, nombreSucursal, fechaEntrada) {
     return r.detalle.some((a) => a && String(a.sucursal || "").trim().toLowerCase() === suc && String(a.fecha || "").slice(0, 13) === hora);
 }
 
+/* v1.11: huellas del servidor ZKTeco. La computadora solo sabe el código (Pin) del lector; el ERP sabe de quién es (usuarios_en_molinete).
+   dispositivoLector: de listar_molinetes, el «Lector de huellas» de la sucursal (si hay uno solo, ese). */
+function dispositivoLector(r) {
+    const l = (r && Array.isArray(r.molinetes) ? r.molinetes : []).filter((m) => m && KEY.test(String(m.key_dispositivo || "")));
+    const lector = l.filter((m) => /lector de huellas/i.test(String(m.molinete || "")) || String(m.ip || "") === "127.0.0.1");
+    if (lector.length === 1) return String(lector[0].key_dispositivo);
+    return l.length === 1 ? String(l[0].key_dispositivo) : null;
+}
+/* Filas de usuarios_en_molinete → { "<pin>": { k: key_usuario, n: nombre } }. */
+function mapaPines(filas) {
+    const m = {};
+    (Array.isArray(filas) ? filas : []).forEach((f) => {
+        const pin = String(f && f.pin != null ? f.pin : "").trim(), k = String((f && f.key_usuario) || "");
+        if (/^\d{1,9}$/.test(pin) && KEY.test(k)) m[pin] = { k, n: limpiarTexto(String(f.persona || ""), 120) };
+    });
+    return m;
+}
+const pinValido = (p) => /^\d{1,9}$/.test(String(p == null ? "" : p).trim());
+
 module.exports = { KEY, sha, iguales, claveNueva, validarEntrada, enVivo, conTope, idAsistencia, diaLocal, estado, REFRESCO_MS, keysValidas, fichaVigente, aRefrescar, combinar, cambioVisible, personasValidas, validarComando, ACCIONES_COMANDO, limpiarTexto,
-    ERP_REINTENTO_MS, ERP_MAX_INTENTOS, esperaErp, erpYaEstaba, decisionErp, erpTransitorio, leerPreparar, leerConfirmar, puedeReintentar, asistenciaEnHora };
+    ERP_REINTENTO_MS, ERP_MAX_INTENTOS, esperaErp, erpYaEstaba, decisionErp, erpTransitorio, leerPreparar, leerConfirmar, puedeReintentar, asistenciaEnHora, dispositivoLector, mapaPines, pinValido };
