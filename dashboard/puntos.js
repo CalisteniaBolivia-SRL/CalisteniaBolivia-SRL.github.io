@@ -127,6 +127,12 @@
         var d = P.fija(h.cab), orden = h.cab.map(function (_, j) { return j; });
         if (d > 1) { orden.splice(d, 1); orden.splice(1, 0, d); }
         var nFijas = d > 0 ? 2 : 1;
+        /* Pestaña de detalle que empieza con la fecha de pago: adelante la sucursal o el servicio y a quién se le paga
+           (en el orden de la planilla), después la fecha y los meses. */
+        if (/fecha/i.test(h.cab[0] || "")) {
+            var txt = h.cab.map(function (_, j) { return j; }).filter(function (j) { return j && !h.num[j]; });
+            if (txt.length) { orden = txt.concat([0], h.cab.map(function (_, j) { return j; }).filter(function (j) { return j && h.num[j]; })); d = txt.length > 1 ? txt[1] : -1; nFijas = Math.min(2, txt.length); }
+        }
         var cls = function (j, pos) { return (h.num[j] && j ? "is-num" : "") + (pos < nFijas ? " is-fija is-fija" + pos : "") + (j === d ? " is-det" : ""); };
         /* Meses: encabezado corto (mes arriba, año abajo); el mes en curso resaltado y los que faltan, más suaves. */
         var hoy = new Date(), mesHoy = hoy.getFullYear() * 100 + hoy.getMonth() + 1, fmes = {};
@@ -138,17 +144,25 @@
         /* Renglón de sección (ej. «Costos fijos»): un solo texto y nada más → ocupa todo el ancho, en una línea. */
         var esSeccion = function (f) { var llenas = f.filter(function (v) { return String(v == null ? "" : v).trim(); }); return llenas.length === 1 && !P.numero(llenas[0]); };
         var hayDesp = false;
+        /* cuántas columnas de texto tiene cada fila (para reconocer los subtotales de grupo) */
+        var textos = function (f) { return f.filter(function (v, j) { return v !== "" && !(j && h.num[j]); }).length; };
+        var cuentas = h.filas.map(textos).filter(function (n) { return n > 0; }).sort(function (a, b) { return a - b; }), txTipico = cuentas.length ? cuentas[Math.floor(cuentas.length / 2)] : 1;
+        /* montos con centavos como en la planilla (8.352,00), todos iguales para que queden alineados */
+        var conDec = h.filas.some(function (f) { return f.some(function (v, j) { var x = j && h.num[j] ? P.numero(v) : null; return x && !x.pct && x.n % 1; }); });
+        var num2 = function (x) { if (x.pct || !conDec) return P.fmt(x.n, x.pct); var s = Math.abs(x.n).toFixed(2).split("."); return (x.n < 0 ? "−" : "") + s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + s[1]; };
         var tb = el("tbody", {}, [].concat.apply([], h.filas.map(function (f) {
             if (esSeccion(f)) {
                 var txt = f.filter(function (v) { return String(v == null ? "" : v).trim(); })[0];
                 return el("tr", { class: "is-seccion" + (CLAVE.test(txt) ? " is-clave" : "") }, [el("td", { colspan: String(orden.length) }, [el("span", { text: txt })])]);
             }
-            var tot = /^\s*(sub)?total/i.test(f[0] || "") || /^\s*(sub)?total/i.test(d > 0 ? f[d] || "" : "");
+            var tot = P.esFilaTotal(f, h.num), nTx = textos(f);
+            /* subtotal de un grupo (Agua, Luz, Internet): un solo texto donde las demás filas tienen dos o más */
+            var grupo = !tot && nTx === 1 && txTipico > 1;
             /* Punto de equilibrio: el renglón que tiene su pestaña (Alquileres, Servicios básicos…) se toca y se despliega. */
             var tab = url && !tot ? P.tabDeFila(orden.slice(0, nFijas).map(function (j) { return f[j]; }).join(" ")) : null, kd = tab ? url + "|" + tab : null, abierta = kd && S.abre[kd];
-            var tr = el("tr", { class: (tot ? "is-total" : CLAVE.test(f[0] || "") ? "is-clave" : "") + (tab ? " is-desp" : "") + (abierta ? " is-abierta" : "") }, orden.map(function (j, pos) {
+            var tr = el("tr", { class: (tot ? "is-total" : grupo ? "is-grupo" : CLAVE.test(f[0] || "") ? "is-clave" : "") + (tab ? " is-desp" : "") + (abierta ? " is-abierta" : "") }, orden.map(function (j, pos) {
                 var v = f[j], x = j && h.num[j] ? P.numero(v) : null;
-                var td = el("td", { class: cls(j, pos) + cuando(j) + (x && x.n < 0 ? " is-neg" : ""), text: x ? P.fmt(x.n, x.pct) : v, title: j === d && v ? String(v) : null });
+                var td = el("td", { class: cls(j, pos) + cuando(j) + (x && x.n < 0 ? " is-neg" : ""), text: x ? num2(x) : v, title: j === d && v ? String(v) : null });
                 if (tab && pos === 0) { td.textContent = ""; td.appendChild(el("button", { type: "button", class: "pe-abrir", "aria-expanded": abierta ? "true" : "false", title: "Ver el detalle de " + tab.replace(/^\d+\.\s*/, "") + ", uno por uno", text: (abierta ? "▾ " : "▸ ") + (v || tab.replace(/^\d+\.\s*/, "")) })); }
                 return td;
             }));
@@ -165,8 +179,8 @@
             });
             return [tr, fd];
         })));
-        var hayTot = h.totales.some(function (x) { return x != null; }) && !h.filas.some(function (f) { return /^\s*total/i.test(f[0] || ""); });
-        if (hayTot) tb.appendChild(el("tr", { class: "is-total" }, orden.map(function (j, pos) { return el("td", { class: cls(j, pos), text: pos === 0 ? "Total" : h.totales[j] != null ? (h.prom && h.prom[j] ? P.fmt(h.totales[j], true) + " promedio" : P.fmt(h.totales[j])) : "" }); })));
+        var hayTot = h.totales.some(function (x) { return x != null; }) && !h.filas.some(function (f) { return P.esFilaTotal(f, h.num); });
+        if (hayTot) tb.appendChild(el("tr", { class: "is-total" }, orden.map(function (j, pos) { return el("td", { class: cls(j, pos), text: pos === 0 ? "Total" : h.totales[j] != null ? (h.prom && h.prom[j] ? P.fmt(h.totales[j], true) + " promedio" : num2({ n: h.totales[j] })) : "" }); })));
         var t = el("table", { class: "pe-tabla" }, [thead, tb]);
         if (hayDesp) t.dataset.desp = "1";
         if (nFijas > 1) requestAnimationFrame(function () {   // la segunda columna fija empieza donde termina la primera
@@ -190,6 +204,7 @@
             if (!r.hoja.filas.length) { sec.appendChild(el("p", { class: "pe-vacio", text: "La pestaña está vacía." })); w.appendChild(sec); return; }
             var k = kpis(clavesDe(a, r.hoja, r.url), 10); if (k) sec.appendChild(k);
             var tbl = tabla(r.hoja, a.id === "equilibrio" ? r.url : null);
+            if (tbl.querySelector("table[data-desp]")) tbl.style.maxHeight = "none";   // con renglones que se abren, la tabla crece con la página (sin una segunda barra)
             if (tbl.querySelector("table[data-desp]")) sec.appendChild(el("p", { class: "op-muted", style: "margin:0", text: "Tocá un renglón con ▸ (Alquileres, Servicios básicos, Sueldos…) para ver su detalle, uno por uno. Tocalo de nuevo para cerrarlo." }));
             sec.appendChild(tbl);
             w.appendChild(sec);

@@ -115,3 +115,19 @@ test("renglón del punto de equilibrio → su pestaña de detalle", () => {
   assert.equal(P.tabDeFila("Créditos bancarios"), "7.Creditos Bancarios"); assert.equal(P.tabDeFila("Dieta"), "6.Dieta o Remuneracion");
   assert.equal(P.tabDeFila("Total alquileres"), null); assert.equal(P.tabDeFila("Ventas"), null); assert.equal(P.tabDeFila(""), null);
 });
+test("planilla con «-» en los meses, enlace en el encabezado, columna «ok» y TOTAL en la 3.ª columna", () => {
+  const g = [
+    ["Link de Detalle  Fecha de Pago", "Sucursal", "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit Clasificacion de Cuentas", "Junio (2026)", "Julio (2026)", "Agosto (2026)", "TOTAL", ""],
+    ["25", "Norte", "Dueña A", "  -   ", "  -   ", "  1.000,00 ", "  1.000,00 ", "ok"],
+    ["5", "Sur", "Dueño B", "  -   ", "  -   ", "  2.500,50 ", "  2.500,50 ", "ok"],
+    ["", "", "TOTAL", "  -   ", "  -   ", "  3.500,50 ", "  3.500,50 ", ""],
+    ["", "", "", "", "999", "", "", ""]
+  ];
+  const h = P.ordenar(g);
+  assert.deepEqual(h.cab, ["Fecha de Pago", "Sucursal", "Clasificacion de Cuentas", "Junio (2026)", "Julio (2026)", "Agosto (2026)", "TOTAL"]);
+  assert.deepEqual(h.num, [false, false, false, true, true, true, true]);   // la fecha de pago no se suma; los meses vacíos igual son de montos
+  assert.equal(h.filas.length, 3);                                        // el número suelto sin texto no es una cuenta
+  assert.equal(h.filas[1][3], "");                                        // «-» = vacío
+  assert.equal(P.esFilaTotal(h.filas[2], h.num), true);
+  assert.equal(P.esFilaTotal(h.filas[0], h.num), false);
+});
