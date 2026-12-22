@@ -322,6 +322,8 @@ exports.rsComentarioCambio = redes.rsComentarioCambio;
 exports.rsMensajeNuevo = redes.rsMensajeNuevo;
 exports.rsVincular = redes.rsVincular;
 exports.igConectar = require("./redes-ig").igConectar;
+/* Publicidad de Meta (tablero de retorno): inversión y leads cada hora. */
+exports.adsSync = require("./publicidad").adsSync;
 
 /* «Estudio creativo» de Marketing: paquete creativo completo y prompts para cada IA (creativo.js). */
 exports.creativo = require("./creativo").creativo;

@@ -1215,6 +1215,26 @@ service cloud.firestore {
     /* Legajos del personal (RRHH): la lista sale del ERP (rh_personal, la escribe erpLogin) y los documentos de cada
        trabajador (hoja de vida, contrato por servicio, carnet, factura, ubicación, garantía, antecedentes) van partidos
        en datos/{n}. Bolivia: rh_doc; Paraguay: py_rh_doc. Ven y cargan Dirección, Administración y RRHH. */
+    /* Publicidad de Meta (tablero de retorno). ads_token: solo el servidor. Leen Dirección, Marketing y Administración.
+       El panel escribe solo el cruce de cada lead con el sistema y el estado del CRM; Dirección/Marketing el tipo de cambio. */
+    function veAds() { return permiso('direccion') || permiso('marketing') || permiso('administracion'); }
+    function veAdsPY() { return permisoPY('direccion') || permisoPY('marketing') || permisoPY('administracion'); }
+    function adsCruce() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cruce', 'cruce_fecha', 'cliente_key', 'cliente', 'compra_fecha', 'compra_paquete', 'compra_monto', 'compra_sucursal', 'ingresos', 'compras', 'estado_crm', 'nota_crm', 'crm_por', 'crm_fecha'])
+        && texto('cliente', 120) && texto('compra_paquete', 120) && texto('compra_sucursal', 80) && texto('nota_crm', 300)
+        && (!('estado_crm' in request.resource.data) || request.resource.data.estado_crm in ['nuevo', 'contactado', 'interesado', 'cerrado', 'perdido']);
+    }
+    function adsCfg() { return soloCampos(['tipo_cambio', 'cuentas', 'mod_por', 'fecha']) && (!('tipo_cambio' in request.resource.data) || (request.resource.data.tipo_cambio is number && request.resource.data.tipo_cambio > 0)); }
+    match /ads_token/{p} { allow read, write: if false; }
+    match /ads_estado/{p} { allow read: if veAds(); allow write: if false; }
+    match /py_ads_estado/{p} { allow read: if veAdsPY(); allow write: if false; }
+    match /ads_dia/{id} { allow read: if veAds(); allow write: if false; }
+    match /py_ads_dia/{id} { allow read: if veAdsPY(); allow write: if false; }
+    match /ads_lead/{id} { allow read: if veAds(); allow update: if veAds() && adsCruce(); allow create, delete: if false; }
+    match /py_ads_lead/{id} { allow read: if veAdsPY(); allow update: if veAdsPY() && adsCruce(); allow create, delete: if false; }
+    match /ads_config/{p} { allow read: if veAds(); allow write: if (permiso('direccion') || permiso('marketing')) && adsCfg(); }
+    match /py_ads_config/{p} { allow read: if veAdsPY(); allow write: if (permisoPY('direccion') || permisoPY('marketing')) && adsCfg(); }
+
     function veRH() { return permiso('direccion') || permiso('administracion') || permiso('rrhh'); }
     function veRHPY() { return permisoPY('direccion') || permisoPY('administracion') || permisoPY('rrhh'); }
     function rhDocNuevo() {

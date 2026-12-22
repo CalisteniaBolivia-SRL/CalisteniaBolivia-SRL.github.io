@@ -633,3 +633,9 @@ Pedido del director: en sucursales sin molinete, el cliente pone la huella en un
 - `legajos.html` (dentro de RRHH): personal del ERP por rol con hoja de vida, contrato por servicio, carnet, factura, ubicación GPS, garantía (boleta o pagaré) y antecedentes. Firestore: `rh_personal` (lo escribe erpLogin al entrar Dirección), `rh_doc` / `py_rh_doc`.
 - Falta: trabajadores sin usuario del ERP (si algún entrenador no tiene usuario, hoy no aparece). Ver si se agregan a mano.
 - Pendiente para después: sumar snacks y alquileres a los ingresos del Proyectado (pedido del director).
+
+## Retorno de la publicidad (22/12/2026)
+- `publicidad.html`: inversión de Meta por campaña, leads de formularios cruzados con el sistema (buscar_cliente + historial_paquetes_cliente; Paraguay los responde `py-datos.js` con el CRM del ERP), costo por venta real, ROAS/ROI y CRM de leads con planilla. Firestore `(py_)ads_dia`, `(py_)ads_lead`, `(py_)ads_estado`, `(py_)ads_config`; `ads_token` solo servidor.
+- Servidor: `functions/publicidad.js` (adsSync cada hora; «Traer ahora» por igConectar accion publicidad_sync). Conexión: igConectar con `publicar: "publicidad"` pide además ads_read, leads_retrieval, pages_manage_ads.
+- **Falta (Dirección, una vez por país):** tocar «Conectar publicidad de Meta» y entrar con el Facebook que administra la página y la cuenta publicitaria. Si Facebook responde «Invalid Scopes», hay que habilitar en la app de Meta (developers.facebook.com) los casos de uso de Marketing API (ads_read) y de leads (leads_retrieval).
+- Después: llevar los leads sin compra a la cola de ATC (comercial) para que los llamen.
