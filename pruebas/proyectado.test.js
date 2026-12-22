@@ -44,7 +44,8 @@ test("proyección: lo real manda, el resto crece y suma los intereses", () => {
   assert.strictEqual(p.anios.length, 13);
   const dic = p.meses.find((m) => m.mes === "2026-12");
   assert.strictEqual(dic.fuenteIng, "curso");
-  assert.strictEqual(Math.round(dic.ingresos), 310000);
+  assert.strictEqual(Math.round(dic.ingresos), 500000);                               // el mes en curso vale el promedio, no lo cobrado hasta hoy
+  assert.strictEqual(dic.realHasta, 200000);
   assert.strictEqual(dic.egresos, 301000);
   const ene27 = p.meses.find((m) => m.mes === "2027-01");
   assert.strictEqual(Math.round(ene27.ingresos), 500000);                              // promedio de los meses cerrados; el 10 % recién desde 2028
@@ -99,5 +100,7 @@ test("proyección por defecto: promedio de los últimos 12 meses cerrados; desde
   const p = E.proyectar({ ingresos: ing, egresos: { "2026-12": 80 }, hoy: "2026-12-15", ajustes: {} });
   assert.strictEqual(p.baseIng.valor, 150);
   assert.strictEqual(p.meses.find((m) => m.mes === "2027-07").ingresos, 150);
+  assert.strictEqual(p.meses.find((m) => m.mes === "2026-12").ingresos, 150);                        // el mes en curso: el promedio (no los 40 cobrados)
+  assert.strictEqual(p.meses.find((m) => m.mes === "2027-11").ingresos, 150);
   assert.strictEqual(Math.round(p.meses.find((m) => m.mes === "2028-01").ingresos), 158);            // 150 × 1,05
 });

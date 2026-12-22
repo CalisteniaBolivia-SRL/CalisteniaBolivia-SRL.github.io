@@ -77,14 +77,28 @@
         var ak = P.sumarMes(mk, -1);
         var suc = Promise.all([ventas({ desde: mk + "-01", hasta: hoy, agrupar_por: "sucursal" }), ventas({ desde: ak + "-01", hasta: ak + "-" + p2(diasMes(ak)), agrupar_por: "sucursal" })])
             .then(function (a) { return { mes: (a[0] && a[0].filas) || [], ant: (a[1] && a[1].filas) || [] }; }, function () { return null; });
+        /* lo cobrado por sucursal en cada uno de los últimos 12 meses cerrados (misma memoria que el tablero «Sedes») */
+        var ck12 = "sedes_m12_" + (PY ? "py" : "bo"), c12 = {}; try { c12 = JSON.parse(localStorage.getItem(ck12) || "{}") || {}; } catch (e) {}
+        var m12 = []; for (var i = 1; i <= 12; i++) m12.push(P.sumarMes(mk, -i));
+        var suc12 = Promise.all(m12.map(function (k) {
+            if (c12[k]) return Promise.resolve(c12[k]);
+            return ventas({ desde: k + "-01", hasta: k + "-" + p2(diasMes(k)), agrupar_por: "sucursal" }).then(function (r) {
+                if (!r || !r.filas) return null; var f = r.filas.map(function (x) { return { grupo: x.grupo, total: Number(x.total) || 0 }; }); c12[k] = f; return f;
+            }, function () { return null; });
+        })).then(function (l) {
+            var g = {}; m12.forEach(function (k) { if (c12[k]) g[k] = c12[k]; }); try { localStorage.setItem(ck12, JSON.stringify(g)); } catch (e) {}
+            var o = {}; l.forEach(function (fs) { (fs || []).forEach(function (f) { var k = P.norm(f.grupo), v = Number(f.total) || 0; if (!k || !(v > 0)) return; var x = o[k] || (o[k] = { suma: 0, n: 0 }); x.suma += v; x.n++; }); });
+            Object.keys(o).forEach(function (k) { o[k].prom = Math.round(o[k].suma / o[k].n); });
+            return { prom: o, desde: m12[11], hasta: m12[0] };
+        }, function () { return null; });
         var snk = PY ? Promise.resolve({}) : db().collection("bo_snack_mes").get().then(function (q) { var o = {}; q.forEach(function (d) { var x = d.data() || {}; o[d.id] = (Number(x.snacks) || 0) + (Number(x.alquileres) || 0); }); return o; }, function () { return {}; });
         var costo = db().collection((PY ? "py_" : "") + "sede_costo").doc("planilla").get().then(function (d) { return d.exists ? d.data() : null; }, function () { return null; });
-        return Promise.all([porAnio, snk, suc, costo]).then(function (a) {
+        return Promise.all([porAnio, snk, suc, costo, suc12]).then(function (a) {
             var m = {}, paq = {};
             a[0].forEach(function (o, i) { if (anios[i] < yH) cache[anios[i]] = o; Object.keys(o).forEach(function (k) { paq[k] = o[k]; m[k] = (m[k] || 0) + o[k]; }); });
             Object.keys(a[1]).forEach(function (k) { if (k <= mk && k >= INI.slice(0, 7)) m[k] = (m[k] || 0) + a[1][k]; });
             try { localStorage.setItem(ck, JSON.stringify(cache)); } catch (e) {}
-            S.ing = m; S.paq = paq; S.snk = a[1]; S.suc = a[2]; S.costoSede = a[3];
+            S.ing = m; S.paq = paq; S.snk = a[1]; S.suc = a[2]; S.costoSede = a[3]; if (S.suc) S.suc.p12 = a[4];
             S.ingErr = Object.keys(m).length ? null : (PY ? "Todavía no llegan las ventas de Paraguay." : "El sistema no devolvió ventas.");
         }, function (e) { S.ing = {}; S.ingErr = errTxt(e); });
     }
@@ -170,18 +184,21 @@
         S.suc.ant.forEach(function (f) { var k = P.norm(f.grupo); if (k) { ant[k] = Number(f.total) || 0; if (!nom[k]) nom[k] = String(f.grupo).trim(); } });
         var ks = Object.keys(nom).filter(function (k) { return (mes[k] || ant[k] || cs[k]) && !/oficina/.test(k); });
         if (!ks.length) { w.appendChild(el("p", { class: "op-muted", text: "El sistema no trae ventas por sucursal." })); return w; }
-        var rows = ks.map(function (k) { var c = mes[k] || 0, x = cs[k]; return { n: nom[k], ant: ant[k] || 0, real: c, cierre: dia < dm && dia > 0 ? Math.round(c / dia * dm) : c, dir: x ? Math.round(x.directo || 0) : null, rep: x ? Math.round(x.repartido || 0) : null }; })
+        /* el mes se proyecta con el promedio de los últimos 12 meses cerrados de cada sede (no con lo cobrado hasta hoy);
+           lo cobrado en vivo se muestra al lado y manda recién cuando el mes cierra */
+        var p12 = (S.suc.p12 && S.suc.p12.prom) || null;
+        var rows = ks.map(function (k) { var c = mes[k] || 0, x = cs[k], pr = p12 && p12[k] ? p12[k].prom : null; return { n: nom[k], ant: ant[k] || 0, real: c, cierre: pr != null ? pr : (dia < dm && dia > 0 ? Math.round(c / dia * dm) : c), nP: p12 && p12[k] ? p12[k].n : 0, dir: x ? Math.round(x.directo || 0) : null, rep: x ? Math.round(x.repartido || 0) : null }; })
             .sort(function (a, b) { return b.cierre - a.cierre; });
         rows.forEach(function (r) { r.res = r.dir != null ? r.cierre - r.dir : null; r.res2 = r.dir != null ? r.cierre - r.dir - r.rep : null; });
-        var tot = { n: "Total", ant: 0, cierre: 0, dir: 0, rep: 0, res: 0, res2: 0 }, hayC = rows.some(function (r) { return r.dir != null; });
-        rows.forEach(function (r) { tot.ant += r.ant; tot.cierre += r.cierre; if (r.dir != null) { tot.dir += r.dir; tot.rep += r.rep; tot.res += r.res; tot.res2 += r.res2; } });
+        var tot = { n: "Total", ant: 0, real: 0, cierre: 0, dir: 0, rep: 0, res: 0, res2: 0 }, hayC = rows.some(function (r) { return r.dir != null; });
+        rows.forEach(function (r) { tot.ant += r.ant; tot.real += r.real; tot.cierre += r.cierre; if (r.dir != null) { tot.dir += r.dir; tot.rep += r.rep; tot.res += r.res; tot.res2 += r.res2; } });
         var c = function (v, res) { return el("td", { class: (res && v != null ? (v >= 0 ? "pos" : "neg") : ""), text: v == null ? "—" : (res && v > 0 ? "+" : "") + P.fmt(v) }); };
-        var fila = function (r, cls) { return el("tr", { class: cls || "" }, [el("td", { text: r.n }), c(r.ant), el("td", { text: P.fmt(r.cierre), title: r.real != null ? "Cobrado hasta hoy: " + plata(r.real) : null }), c(r.dir), c(r.res, true), c(r.rep), c(r.res2, true)]); };
+        var fila = function (r, cls) { return el("tr", { class: cls || "" }, [el("td", { text: r.n }), c(r.ant), el("td", { class: "op-muted", text: P.fmt(r.real), title: "En vivo: lo cobrado desde el 1 hasta hoy" }), el("td", { text: P.fmt(r.cierre), title: p12 ? (r.nP ? "Promedio de " + r.nP + " meses con ventas (" + S.suc.p12.desde + " a " + S.suc.p12.hasta + ")" : null) : "Sin el promedio de 12 meses: estimado con lo cobrado hasta hoy" }), c(r.dir), c(r.res, true), c(r.rep), c(r.res2, true)]); };
         w.appendChild(el("div", { class: "py-scroll", style: "max-height:none" }, [el("table", { class: "py-tabla" }, [
-            el("thead", {}, [el("tr", {}, ["Sucursal", mesLargo(P.sumarMes(mk, -1)), "Este mes (cierre proyectado)", "Costo de la sucursal", "Resultado de la sucursal", "Parte de lo común", "Resultado con lo común"].map(function (t, i) { return el("th", { text: t }); }))]),
+            el("thead", {}, [el("tr", {}, ["Sucursal", mesLargo(P.sumarMes(mk, -1)), "Cobrado hasta hoy", p12 ? "Este mes proyectado (promedio 12 meses)" : "Este mes (cierre estimado)", "Costo de la sucursal", "Resultado de la sucursal", "Parte de lo común", "Resultado con lo común"].map(function (t, i) { return el("th", { text: t }); }))]),
             el("tbody", {}, rows.map(function (r) { return fila(r); }).concat(hayC ? [fila(tot, "is-total")] : []))])]));
         w.appendChild(el("p", { class: "op-muted", style: "margin:0", text: !S.costoSede ? "Todavía no están leídos los costos por sucursal: abrí una vez el tablero «Sedes» (los lee de esta misma planilla)." :
-            "Costo de la sucursal: lo que la planilla pone a nombre de esa sede (alquiler, servicios, sueldos de la sede), el mismo que usa el tablero «Sedes»" + (S.costoSede.mes && S.costoSede.mes !== mk ? ", leído en " + mesLargo(S.costoSede.mes) : "") + ". Parte de lo común: lo que no es de una sede (oficina, proveedores, créditos, préstamos…), en partes iguales." }));
+            "Este mes proyectado: el promedio de lo cobrado por la sede en los últimos 12 meses cerrados; lo cobrado hasta hoy es en vivo y entra como real cuando cierra el mes. Costo de la sucursal: lo que la planilla pone a nombre de esa sede (alquiler, servicios, sueldos de la sede), el mismo que usa el tablero «Sedes»" + (S.costoSede.mes && S.costoSede.mes !== mk ? ", leído en " + mesLargo(S.costoSede.mes) : "") + ". Parte de lo común: lo que no es de una sede (oficina, proveedores, créditos, préstamos…), en partes iguales." }));
         return w;
     }
 
@@ -218,7 +235,7 @@
             tb.appendChild(tr);
             if (S.anio === a.anio) p.meses.filter(function (m) { return m.mes.slice(0, 4) === String(a.anio); }).forEach(function (m) {
                 tb.appendChild(el("tr", { class: m.mes === p.mesHoy ? "is-hoy" : "" }, [el("td", { style: "padding-left:26px" }, [nomMes(m.mes), tag(m.fuenteIng === "proy" && m.fuenteGas === "proy" ? "proy" : m.fuenteIng === "curso" ? "curso" : m.fuenteIng === "real" && (m.fuenteGas === "real" || m.fuenteGas === "sin") ? "real" : "mixto")]),
-                    el("td", { text: fmt(m.ingresos), title: m.fuenteIng === "curso" ? "Cobrado hasta hoy " + plata(m.realHasta) + "; estimado a fin de mes" : m.fuenteIng === "real" ? "Ingreso real del sistema" : "Proyectado" }),
+                    el("td", { text: fmt(m.ingresos), title: m.fuenteIng === "curso" ? "Proyectado (" + p.baseIng.texto + "). Cobrado hasta hoy: " + plata(m.realHasta) + "; lo real entra cuando cierra el mes" : m.fuenteIng === "real" ? "Ingreso real del sistema" : "Proyectado" }),
                     el("td", { text: fmtN(m.egresos), title: m.fuenteGas === "sin" ? "Antes de la planilla: sin egresos" : (m.fuenteGas === "real" ? "Egreso de la planilla" : "Proyectado") + (m.extra ? " + intereses " + plata(m.extra) : "") }), celdaRes(m.resultado), el("td", { text: m.ingresos ? pct(m.resultado / m.ingresos) : "—" }), el("td", { text: "" })]));
             });
         });
