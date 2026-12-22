@@ -66,5 +66,28 @@ test("historial: guarda lo cerrado y lo devuelve cuando la planilla ya no lo tra
 
 test("ajustes inválidos vuelven a los de inicio", () => {
   const a = E.ajustes({ crec_ing: "x", anios: 99, base_ing: "raro" });
-  assert.strictEqual(a.crec_ing, 5); assert.strictEqual(a.anios, 20); assert.strictEqual(a.base_ing, "tres");
+  assert.strictEqual(a.crec_ing, 5); assert.strictEqual(a.anios, 20); assert.strictEqual(a.base_ing, "historico");
+  assert.strictEqual(E.ajustes({ base_ing: "tres" }).base_ing, "historico");          // lo guardado antes pasa al histórico
+  assert.strictEqual(E.ajustes({ base_ing: "tres", v: 2 }).base_ing, "tres");          // elegido después, se respeta
+});
+
+test("nombres de las tres versiones (pedido de Dirección)", () => {
+  assert.deepStrictEqual(E.ESCENARIOS.map((e) => e.nombre), ["Punto de equilibrio de sucursal", "Punto de equilibrio + responsabilidades", "Punto de equilibrio + responsabilidades + crowdfunding"]);
+});
+test("proyección con el histórico: mismo mes del año pasado × tendencia; los meses vacíos de la planilla no son egreso 0", () => {
+  const ing = {}; for (let i = 0; i < 24; i++) ing[E.sumarMes("2024-12", i)] = i < 12 ? 100 : 110;   // dic 2024 … nov 2026
+  ing["2026-12"] = 50;
+  const gas = { "2026-12": 80, "2027-01": 0 };
+  const p = E.proyectar({ ingresos: ing, egresos: gas, hoy: "2026-12-15", ajustes: { crec_gas: 0, base_gas: "ultimo" } });
+  assert.strictEqual(p.baseIng.tendencia, 1.1);
+  const ene = p.meses.find((m) => m.mes === "2027-01");
+  assert.strictEqual(Math.round(ene.ingresos), 121);                                    // ene 2026 (110) × 1,1
+  assert.strictEqual(ene.egresos, 80); assert.strictEqual(ene.fuenteGas, "proy");
+  const ene28 = p.meses.find((m) => m.mes === "2028-01");
+  assert.strictEqual(Math.round(ene28.ingresos), 127);                                  // la tendencia una sola vez; después +5 % por año
+  assert.strictEqual(p.meses.find((m) => m.mes === "2025-03").fuenteIng, "real");
+});
+test("historial de egresos: queda lo más alto (lo pagado pasa a 0 en la planilla)", () => {
+  const u = E.unirHistorial({ "2026-10": { limpio: 300, normal: 500 } }, "2026-12-20", {}, { limpio: { "2026-10": 20 }, normal: { "2026-10": 40 } });
+  assert.strictEqual(u.egresos.limpio["2026-10"], 300); assert.strictEqual(u.historial["2026-10"].normal, 500);
 });
