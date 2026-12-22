@@ -207,13 +207,17 @@ test("sin la cuenta de video cargada: se publica igual; catálogo configurado=fa
     }
 });
 
-test("sesión: con token se usa el usuario que dice el servidor, no el que manda la app", async () => {
+test("sesión: con token manda el servidor: si no coincide con lo que dice la app, 401", async () => {
     M.CACHE.clear(); M.SESION.clear();
     const d = base(), s = nube(true);
     const ver = async (t) => (t === "tok-profe" ? PROFE : null);
-    // La app dice ser OTRO, pero el token es de PROFE: programa como PROFE (habilitado).
-    const r = await M.atender({ accion: "programar", key_usuario: OTRO, token_sesion: "tok-profe", clase: clase() }, d, s, erp({}), ver);
+    const r = await M.atender({ accion: "programar", key_usuario: PROFE, token_sesion: "tok-profe", clase: clase() }, d, s, erp({}), ver);
     assert.equal(r.clase.entrenador.key_usuario, PROFE);
+    // La app dice ser OTRO pero el token es de PROFE: se rechaza (token viejo o alguien probando).
+    await assert.rejects(M.atender({ accion: "mis_clases", key_usuario: OTRO, token_sesion: "tok-profe" }, d, s, erp({}), ver), (e) => e.estado === 401);
+    // Sin key_usuario, vale el del token.
+    const m = await M.atender({ accion: "mis_clases", token_sesion: "tok-profe" }, d, s, erp({}), ver);
+    assert.ok(Array.isArray(m.clases));
     // Token inválido: 401.
     await assert.rejects(M.atender({ accion: "mis_clases", key_usuario: PROFE, token_sesion: "malo" }, d, s, erp({}), ver), (e) => e.estado === 401);
 });

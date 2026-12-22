@@ -115,17 +115,17 @@ async function quienEs(b, x, d, ahora, verificar) {
     const general = x.p === "" ? ((await d.leer("ol_config", "general")) || {}) : {};
     if (token && x.p === "") {
         const h = crypto.createHash("sha256").update(token).digest("hex"), c = SESION.get(h);
-        if (c && ahora - c.t < CACHE_ABONO_MS) return c.k;
-        let k;
-        try { k = await (verificar || verificarReal)(token, txt(general.servidor_api, 300) || process.env.SERVIDOR_API_URL || URL_SERVIDOR); }
+        let k = c && ahora - c.t < CACHE_ABONO_MS ? c.k : undefined;
+        if (k === undefined) try { k = await (verificar || verificarReal)(token, txt(general.servidor_api, 300) || process.env.SERVIDOR_API_URL || URL_SERVIDOR); }
         catch (e) {
             console.warn("claseOnline verificar sesión", e.message);
             if (general.exigir_token) throw falla("No pudimos verificar tu sesión. Probá de nuevo en un rato.", 503);
             return x.key; // servidor caído en modo transición: como antes
         }
         if (!k) throw falla(SESION_VENCIDA, 401);
-        SESION.set(h, { t: ahora, k }); if (SESION.size > 5000) SESION.delete(SESION.keys().next().value);
-        if (x.key && x.key !== k) console.warn("claseOnline: key_usuario distinto al de la sesión", x.key, "->", k);
+        if (!c || c.k !== k || ahora - c.t >= CACHE_ABONO_MS) SESION.set(h, { t: ahora, k }); if (SESION.size > 5000) SESION.delete(SESION.keys().next().value);
+        // Token de otro usuario (quedó de una sesión anterior, o alguien probando): se rechaza.
+        if (x.key && x.key !== k) { console.warn("claseOnline: token de otro usuario", x.key, "->", k); throw falla(SESION_VENCIDA, 401); }
         return k;
     }
     if (x.key && general.exigir_token && EXIGE_TOKEN.has(b.accion)) throw falla(SESION_VENCIDA, 401);
