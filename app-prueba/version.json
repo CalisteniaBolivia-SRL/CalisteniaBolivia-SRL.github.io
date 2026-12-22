@@ -1,11 +1,19 @@
 {
-  "fecha": "2026-12-22T05:12:46.935Z",
+  "fecha": "2026-12-22T05:49:35.702Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "d7313f8",
+  "commit": "e01c8d7",
   "demo": true,
-  "mensaje": "Entrenador personalizado a nivel pro: rutinas, progreso, agenda, cobros",
+  "mensaje": "Clase en pantalla: mandar el país (bolivia) a claseTv",
   "cambios": [
+    {
+      "fecha": "2026-12-22T01:47:06-04:00",
+      "texto": "Clase en pantalla: mandar el país (bolivia) a claseTv"
+    },
+    {
+      "fecha": "2026-12-22T01:45:59-04:00",
+      "texto": "Clase en pantalla: temporizador de intervalos del entrenador + TV de la sala"
+    },
     {
       "fecha": "2026-12-22T01:10:24-04:00",
       "texto": "Entrenador personalizado a nivel pro: rutinas, progreso, agenda, cobros"
@@ -57,15 +65,7 @@
     {
       "fecha": "2026-12-12T05:21:06Z",
       "texto": "Puntos con saldo del servidor, canje en caja y Mi cuerpo con balanza"
-    },
-    {
-      "fecha": "2026-12-12T04:08:07Z",
-      "texto": "Sucursales: volver a pedir la ubicación si no llegó al abrir la app"
-    },
-    {
-      "fecha": "2026-12-12T04:04:13Z",
-      "texto": "Simulador de la vista previa fuera del APK"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · d7313f8"
+  "resumen": "2.0.72 · prueba-apk · e01c8d7"
 }

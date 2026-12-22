@@ -1,5 +1,12 @@
 [
   {
+    "fecha": "2026-12-22T05:49:35.702Z",
+    "version": "2.0.72",
+    "rama": "prueba-apk",
+    "commit": "e01c8d7",
+    "mensaje": "Clase en pantalla: mandar el país (bolivia) a claseTv"
+  },
+  {
     "fecha": "2026-12-22T05:12:46.935Z",
     "version": "2.0.72",
     "rama": "prueba-apk",
