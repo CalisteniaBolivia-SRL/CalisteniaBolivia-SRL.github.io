@@ -209,6 +209,11 @@
         if (!CMFB.sesionVigente() || !["direccion", "marketing", "administracion"].some(function (x) { return CMFB.tieneRolPais(x); })) { msg("Este tablero es para Dirección, Marketing y Administración. Entrá con tu usuario del ERP desde el centro de mando.", "warn"); return; }
         S.uid = CMFB.usuarioKey(); S.nombre = (window.CM_USUARIO && CM_USUARIO.nombre) || "";
         S.rango = periodo($("ad-periodo").value);
-        cargar().then(function () { return cruzar(40); });
+        cargar().then(function () {
+            /* Si pasó más de una hora desde la última bajada, se trae de Meta al abrir (Marketing o Dirección). */
+            var e = S.estado;
+            if (e.conectado && window.CM_PUEDE_CONECTAR && !(Date.now() - Date.parse(e.ultima || 0) < 3600000)) return traerAhora();
+            return cruzar(40);
+        });
     });
 })();
