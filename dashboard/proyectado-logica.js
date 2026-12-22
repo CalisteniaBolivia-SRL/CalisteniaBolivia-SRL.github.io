@@ -164,19 +164,20 @@
             var Y = { anio: y, ingresos: 0, egresos: null, realIng: 0, realGas: 0 };
             for (var m = 1; m <= 12; m++) {
                 var k = mesK(y, m), o = { mes: k };
+                /* el mes en curso NO se estima con lo cobrado hasta hoy: vale lo proyectado (el promedio) hasta que cierra;
+                   recién al cerrar entra lo real. Los 12 meses desde el de hoy son el primer año proyectado. */
+                var n = 0, kk = k; if (k >= mesHoy) while (kk >= mesHoy) { kk = sumarMes(kk, -12); n++; }
                 if (k < mesHoy) { o.ingresos = ing[k] || 0; o.fuenteIng = "real"; }
-                else if (k === mesHoy) { o.ingresos = Math.max(realHoy, estHoy); o.fuenteIng = "curso"; o.realHasta = realHoy; }
                 else if (bi.tendencia != null) {
                     /* la temporada del último año real (el mismo mes) × la tendencia; desde el segundo año, el crecimiento de los ajustes */
-                    var n = 0, kk = k; while (kk > mesHoy) { kk = sumarMes(kk, -12); n++; }
                     var ant = val[kk]; o.ingresos = (ant > 0 ? ant : prom3) * bi.tendencia * Math.pow(1 + A.crec_ing / 100, n - 1); o.fuenteIng = "proy";
                 }
                 else if (bi.doce) {
                     /* el promedio de los últimos 12 meses; desde el segundo año proyectado, el crecimiento de los ajustes */
-                    var n2 = 0, k2 = k; while (k2 > mesHoy) { k2 = sumarMes(k2, -12); n2++; }
-                    o.ingresos = bi.valor * Math.pow(1 + A.crec_ing / 100, n2 - 1); o.fuenteIng = "proy";
+                    o.ingresos = bi.valor * Math.pow(1 + A.crec_ing / 100, n - 1); o.fuenteIng = "proy";
                 }
                 else { o.ingresos = bi.valor * fi; o.fuenteIng = "proy"; }
+                if (k === mesHoy) { o.fuenteIng = "curso"; o.realHasta = realHoy; }
                 val[k] = o.ingresos;
                 /* lo que la planilla trae del mes (los que vienen, solo si tiene monto y no es menos que la base) */
                 if (k in gas && (k <= mesHoy || gas[k] >= bg.valor * fg)) { o.egresos = gas[k]; o.fuenteGas = k <= mesHoy ? "real" : "plan"; }
