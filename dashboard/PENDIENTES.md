@@ -2,6 +2,15 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Clases en línea (22/12/2026) · `dashboard/clases-online.html` + `functions/clase-online.js` + `functions/cf-stream.js`
+Hecho: función `claseOnline` (catálogo, abono, programar, transmitir con Larix, ver con enlace firmado) y el módulo del portal. Bolivia: el abono se consulta con `ver_cliente` del MCP del servidor. Paraguay e Hybrid: funciona todo menos verificar el abono (la app avisa «Avisá a Dirección»).
+Falta para ponerlo en marcha:
+1. Cuenta de Cloudflare con Stream y los secretos `CF_STREAM_CUENTA`, `CF_STREAM_TOKEN` (permiso Stream:Edit) y `CF_STREAM_DOMINIO` (customer-xxxx.cloudflarestream.com).
+2. Paquete «Online» en el S-ERP publicado en la tienda web (el nombre tiene que contener el texto de Configuración).
+3. Publicar la función a mano la primera vez: `firebase deploy --only functions:claseOnline --project centro-de-comando-a57cf`.
+4. Paraguay e Hybrid: conectar la consulta de paquetes vigentes de un cliente en su ERP (`abonoDe` en `functions/clase-online.js`).
+5. Riesgo conocido: la app manda `key_usuario` y se confía en él (igual que el resto del sistema de la app).
+
 ## Rendimiento por equipo (19/12/2026) · PARA DESPUÉS, no empezado
 Pedido del director: después del módulo de rendimiento por persona (medidor 1 a 100 con aguja, meta fija, todo el personal con usuario), crear otro módulo que mida el rendimiento **por equipo**. Mismo estilo de medidor, pero el número sale del conjunto de cada equipo, no de cada persona. Pendiente: definir qué es un equipo (por sucursal, por rol o por supervisor) y sus metas, con el director.
 

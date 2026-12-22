@@ -2111,5 +2111,28 @@ service cloud.firestore {
       allow create: if xnSup() && xnNum('monto') && request.resource.data.concepto is string && request.resource.data.concepto.size() <= 120;
       allow update, delete: if xnAdmin();
     }
+    // ---------- Clases en línea (Bolivia, Paraguay e Hybrid): la función claseOnline atiende la app ----------
+    // ol_clase y ol_clase_priv las escribe solo la función (Admin SDK). Desde el portal: Dirección y Supervisión ven las
+    // clases (sin la clave de transmisión, que vive en ol_clase_priv y nadie la lee), habilitan entrenadores y eligen
+    // el texto del paquete del ERP que cuenta como abono.
+    function olVe(p) { return (p == 'bolivia' && (permiso('direccion') || permiso('supervision')))
+      || (p == 'paraguay' && (permisoPY('direccion') || permisoPY('supervision'))) || (p == 'hybrid' && permisoHY('direccion')); }
+    function olEntrenadorOk(key) { return key.matches('^[A-Za-z0-9_-]{6,64}) && soloCampos(['nombre', 'habilitado', 'fecha', 'por'])
+      && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 80
+      && request.resource.data.habilitado is bool && request.resource.data.por == yo() && texto('fecha', 40); }
+    function olConfigOk() { return soloCampos(['texto_paquete', 'por', 'fecha']) && request.resource.data.texto_paquete is string
+      && request.resource.data.texto_paquete.size() >= 2 && request.resource.data.texto_paquete.size() <= 40 && request.resource.data.por == yo() && texto('fecha', 40); }
+    match /ol_clase/{id} { allow read: if olVe('bolivia'); allow write: if false; }
+    match /ol_clase_priv/{id} { allow read, write: if false; }
+    match /ol_entrenador/{key} { allow read, delete: if olVe('bolivia'); allow create, update: if olVe('bolivia') && olEntrenadorOk(key); }
+    match /ol_config/{id} { allow read: if olVe('bolivia'); allow create, update: if olVe('bolivia') && id == 'general' && olConfigOk(); allow delete: if false; }
+    match /py_ol_clase/{id} { allow read: if olVe('paraguay'); allow write: if false; }
+    match /py_ol_clase_priv/{id} { allow read, write: if false; }
+    match /py_ol_entrenador/{key} { allow read, delete: if olVe('paraguay'); allow create, update: if olVe('paraguay') && olEntrenadorOk(key); }
+    match /py_ol_config/{id} { allow read: if olVe('paraguay'); allow create, update: if olVe('paraguay') && id == 'general' && olConfigOk(); allow delete: if false; }
+    match /hy_ol_clase/{id} { allow read: if olVe('hybrid'); allow write: if false; }
+    match /hy_ol_clase_priv/{id} { allow read, write: if false; }
+    match /hy_ol_entrenador/{key} { allow read, delete: if olVe('hybrid'); allow create, update: if olVe('hybrid') && olEntrenadorOk(key); }
+    match /hy_ol_config/{id} { allow read: if olVe('hybrid'); allow create, update: if olVe('hybrid') && id == 'general' && olConfigOk(); allow delete: if false; }
   }
 }

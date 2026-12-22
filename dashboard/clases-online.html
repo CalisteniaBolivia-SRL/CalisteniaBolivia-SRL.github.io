@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Clases en línea · Calistenia Company</title>
+<link rel="icon" href="../images/132458707.png">
+<link rel="stylesheet" href="tablero-base.css?v=1">
+<link rel="stylesheet" href="operaciones.css?v=7">
+<script src="pais.js?v=44"></script>
+<script src="cm-mcp.js?v=4"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=2"></script>
+<script src="cm-firebase.js?v=20"></script>
+<script>
+/* Clases en línea: Dirección y Supervisión habilitan entrenadores, ven las clases y eligen el paquete del abono. Siempre con el usuario del ERP. */
+(function () {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+    if (!s || !(s.vence > Date.now()) || !Array.isArray(s.tableros)) { location.replace("./"); return; }
+    var py = /[?&]pais=paraguay\b/.test(location.search);
+    var t = s.tableros.concat(py ? (s.tableros_py || []) : []);
+    if (!["direccion", "supervision"].some(function (x) { return t.indexOf(x) >= 0; })) { location.replace("./?sin=clases_online"); return; }
+    window.CM_USUARIO = s;
+})();
+</script>
+<style>
+  .ol-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 12px; align-items: end; }
+  .ol-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--kt-A4A8AF); }
+  .ol-form input { font: inherit; font-size: 14px; padding: 8px 10px; min-height: 40px; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); border-radius: 0; width: 100%; box-sizing: border-box; }
+  .ol-res { display: flex; flex-direction: column; gap: 6px; }
+  .ol-res button { text-align: left; font: inherit; font-size: 14px; color: var(--kt-FFFFFF); background: var(--kb-101113); border: 1px solid var(--kl-25272B); padding: 9px 12px; cursor: pointer; }
+  .ol-res button:hover, .ol-res button:focus-visible { border-color: #E30613; outline: none; }
+  .ol-res small { color: var(--kt-8D9299); margin-left: 8px; }
+  .ol-key { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--kt-8D9299); }
+  .ol-video { display: flex; gap: 10px; align-items: center; font-size: 14px; }
+  .ol-video i { width: 10px; height: 10px; display: inline-block; background: var(--kb-6F747B); }
+  .ol-video.is-ok i { background: #6FBF95; } .ol-video.is-bad i { background: #E5736B; }
+  .ol-pasos { margin: 0; padding-left: 20px; font-size: 13px; color: var(--kt-D6D8DC); line-height: 1.55; }
+  @media (max-width: 640px) { .op-tabla .ol-ocultar { display: none; } }
+</style>
+<link rel="stylesheet" href="sobrio.css?v=9">
+<link rel="stylesheet" href="sala.css?v=3">
+<link rel="stylesheet" href="tema.css?v=6">
+<script src="tema.js?v=7"></script>
+</head>
+<body>
+<div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#clases_online">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>
+<main class="op" lang="es">
+  <header class="op-top">
+    <div>
+      <span class="op-eyebrow" id="ol-eyebrow">Calistenia Company · Bolivia · Clases en línea</span>
+      <h1 class="op-titulo">Clases en línea</h1>
+      <p class="op-muted">Los entrenadores habilitados programan y transmiten su clase desde la app; los alumnos con el abono «Online» vigente la ven en vivo o grabada. Acá elegís quién puede dar clases, ves todas las clases y qué paquete del ERP cuenta como abono.</p>
+    </div>
+  </header>
+  <nav class="op-tabs" id="ol-tabs" role="tablist" aria-label="Secciones"></nav>
+  <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
+  <div id="ol-vista" style="display:flex;flex-direction:column;gap:14px"></div>
+</main>
+<script src="clases-online.js?v=1"></script>
+</body>
+</html>
