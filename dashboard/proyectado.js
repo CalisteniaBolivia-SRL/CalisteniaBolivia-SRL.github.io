@@ -155,7 +155,7 @@
             var W = cont.clientWidth || 800, H = 300, m = { t: 14, r: 12, b: 26, l: 62 };
             svg.attr("viewBox", "0 0 " + W + " " + H);
             var A = p.anios, x = d3.scaleBand().domain(A.map(function (a) { return a.anio; })).range([m.l, W - m.r]).padding(0.22);
-            var vals = [0]; A.forEach(function (a) { vals.push(a.ingresos, a.egresos, a.acumulado); });
+            var vals = [0]; A.forEach(function (a) { vals.push(a.ingresos); if (a.egresos != null) vals.push(a.egresos); if (a.acumulado != null) vals.push(a.acumulado); });
             var y = d3.scaleLinear().domain(d3.extent(vals)).nice().range([H - m.b, m.t]);
             svg.append("g").attr("class", "eje").attr("transform", "translate(0," + (H - m.b) + ")").call(d3.axisBottom(x).tickValues(x.domain().filter(function (d, i) { return W > 560 || i % 2 === 0; })).tickSizeOuter(0));
             svg.append("g").attr("class", "eje").attr("transform", "translate(" + m.l + ",0)").call(d3.axisLeft(y).ticks(5).tickFormat(corto));
@@ -164,7 +164,7 @@
             A.forEach(function (a) {
                 var c = a.fuente === "proy" ? " proy" : "";
                 svg.append("rect").attr("class", "ing" + c).attr("x", x(a.anio)).attr("width", bw).attr("y", y(Math.max(0, a.ingresos))).attr("height", Math.abs(y(a.ingresos) - y(0))).append("title").text(a.anio + " · ingresos " + plata(a.ingresos));
-                svg.append("rect").attr("class", "gas" + c).attr("x", x(a.anio) + bw).attr("width", bw).attr("y", y(Math.max(0, a.egresos))).attr("height", Math.abs(y(a.egresos) - y(0))).append("title").text(a.anio + " · egresos " + plata(a.egresos));
+                if (a.egresos != null) svg.append("rect").attr("class", "gas" + c).attr("x", x(a.anio) + bw).attr("width", bw).attr("y", y(Math.max(0, a.egresos))).attr("height", Math.abs(y(a.egresos) - y(0))).append("title").text(a.anio + " · egresos " + plata(a.egresos));
             });
             svg.append("path").attr("class", "acu").attr("d", d3.line().defined(function (a) { return a.acumulado != null; }).x(function (a) { return x(a.anio) + x.bandwidth() / 2; }).y(function (a) { return y(a.acumulado); })(A));
         });
