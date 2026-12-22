@@ -1,13 +1,10 @@
 name: Publicar reglas de Firestore
-# Cada vez que cambia firestore.rules en main, se publican solas (sin pedirle nada a nadie).
+# Solo a mano (Actions → Run workflow), con autorización del responsable. Ya no se publica sola al fusionar en main.
 # Acceso SIN claves (la organización bloquea las claves de cuentas de servicio): GitHub se identifica ante Google
 # (Workload Identity Federation, pool «github», proveedor «centro-de-comando») y actúa como la cuenta
 # github-reglas-firestore, que solo tiene el rol «Administrador de reglas de Firebase».
 # El proveedor solo acepta este repositorio (repository_id 1406577882) y la rama main.
 on:
-  push:
-    branches: [main]
-    paths: ["firestore.rules"]
   workflow_dispatch:
 permissions:
   contents: read
