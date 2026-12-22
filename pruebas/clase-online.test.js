@@ -214,8 +214,9 @@ test("sesión: con token manda el servidor: si no coincide con lo que dice la ap
     const r = await M.atender({ accion: "programar", key_usuario: PROFE, token_sesion: "tok-profe", clase: clase() }, d, s, erp({}), ver);
     assert.equal(r.clase.entrenador.key_usuario, PROFE);
     // La app dice ser OTRO pero el token es de PROFE (token viejo): en transición se ignora el token...
-    const o = await M.atender({ accion: "mis_clases", key_usuario: OTRO, token_sesion: "tok-profe" }, d, s, erp({}), ver);
-    assert.deepEqual(o.clases, []);
+    // (actúa como OTRO, que no es entrenador habilitado: no como PROFE)
+    const o = await M.atender({ accion: "catalogo", key_usuario: OTRO, token_sesion: "tok-profe" }, d, s, erp({}), ver);
+    assert.equal(o.soy_entrenador, false);
     // ...y exigiendo el token, se rechaza.
     await d.escribir("ol_config", "general", { exigir_token: true });
     await assert.rejects(M.atender({ accion: "mis_clases", key_usuario: OTRO, token_sesion: "tok-profe" }, d, s, erp({}), ver), (e) => e.estado === 401);
