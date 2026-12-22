@@ -1211,6 +1211,48 @@ service cloud.firestore {
       return sesion() && (('tableros_py' in request.auth.token && request.auth.token.tableros_py.hasAny([p]))
         || request.auth.token.tableros.hasAny(['direccion']));
     }
+
+    /* Legajos del personal (RRHH): la lista sale del ERP (rh_personal, la escribe erpLogin) y los documentos de cada
+       trabajador (hoja de vida, contrato por servicio, carnet, factura, ubicación, garantía, antecedentes) van partidos
+       en datos/{n}. Bolivia: rh_doc; Paraguay: py_rh_doc. Ven y cargan Dirección, Administración y RRHH. */
+    function veRH() { return permiso('direccion') || permiso('administracion') || permiso('rrhh'); }
+    function veRHPY() { return permisoPY('direccion') || permisoPY('administracion') || permisoPY('rrhh'); }
+    function rhDocNuevo() {
+      return soloCampos(['persona', 'persona_nombre', 'tipo', 'nombre', 'mime', 'tamano', 'partes', 'enlace', 'vence', 'nota', 'fecha', 'subido_por', 'nombre_por', 'estado'])
+        && request.resource.data.persona is string && request.resource.data.persona.size() >= 1 && request.resource.data.persona.size() <= 80
+        && request.resource.data.tipo in ['hoja_vida', 'contrato_servicio', 'carnet', 'factura', 'ubicacion', 'garantia_boleta', 'garantia_pagare', 'antecedentes']
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() >= 1 && request.resource.data.nombre.size() <= 140
+        && request.resource.data.tamano is number && request.resource.data.tamano >= 0 && request.resource.data.tamano <= 5242880
+        && request.resource.data.partes is int && request.resource.data.partes >= 0 && request.resource.data.partes <= 12
+        && texto('persona_nombre', 120) && texto('mime', 120) && texto('enlace', 500) && texto('vence', 10) && texto('nota', 300)
+        && request.resource.data.estado == 'pendiente' && request.resource.data.subido_por == yo();
+    }
+    function rhDocVerif() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'verificado_por', 'nombre_verif', 'fecha_verif', 'nota_verif'])
+        && request.resource.data.estado in ['pendiente', 'verificado', 'rechazado'] && request.resource.data.verificado_por == yo()
+        && texto('nombre_verif', 80) && texto('nota_verif', 300);
+    }
+    match /rh_personal/{k} { allow read: if veRH() || veRHPY(); allow write: if false; }
+    match /rh_doc/{id} {
+      allow read, delete: if veRH();
+      allow create: if veRH() && rhDocNuevo();
+      allow update: if veRH() && rhDocVerif();
+      match /datos/{n} {
+        allow read, delete: if veRH();
+        allow create: if veRH() && soloCampos(['i', 'datos']) && request.resource.data.i is int && request.resource.data.i >= 0 && request.resource.data.i < 12
+          && request.resource.data.datos is string && request.resource.data.datos.size() <= 800000;
+      }
+    }
+    match /py_rh_doc/{id} {
+      allow read, delete: if veRHPY();
+      allow create: if veRHPY() && rhDocNuevo();
+      allow update: if veRHPY() && rhDocVerif();
+      match /datos/{n} {
+        allow read, delete: if veRHPY();
+        allow create: if veRHPY() && soloCampos(['i', 'datos']) && request.resource.data.i is int && request.resource.data.i >= 0 && request.resource.data.i < 12
+          && request.resource.data.datos is string && request.resource.data.datos.size() <= 800000;
+      }
+    }
     function centralPY() { return permisoPY('jefe_atc'); }
     function esATCPY() { return permisoPY('atencion') || permisoPY('atc'); }
     function equipoATCPY() { return centralPY() || esATCPY(); }

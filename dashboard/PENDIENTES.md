@@ -628,3 +628,8 @@ Pedido del director: en sucursales sin molinete, el cliente pone la huella en un
 - Bolivia: ingresos = venta de paquetes del ERP (sin snacks ni alquileres). Si el director quiere sumar otros ingresos, agregarlos.
 - Crowdfunding: los intereses salen de la planilla «Crowdfunding» (capital × tasa). Si está en dólares hace falta el tipo de cambio en Ajustes.
 - Paraguay: falta que la planilla «Punto de equilibrio» de Paraguay esté enlazada en Puntos de equilibrio (py_pe_config/archivos) para los egresos.
+
+## Legajos del personal (22/12/2026)
+- `legajos.html` (dentro de RRHH): personal del ERP por rol con hoja de vida, contrato por servicio, carnet, factura, ubicación GPS, garantía (boleta o pagaré) y antecedentes. Firestore: `rh_personal` (lo escribe erpLogin al entrar Dirección), `rh_doc` / `py_rh_doc`.
+- Falta: trabajadores sin usuario del ERP (si algún entrenador no tiene usuario, hoy no aparece). Ver si se agregan a mano.
+- Pendiente para después: sumar snacks y alquileres a los ingresos del Proyectado (pedido del director).
