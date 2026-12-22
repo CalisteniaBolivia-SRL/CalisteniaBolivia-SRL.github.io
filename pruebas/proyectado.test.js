@@ -1,0 +1,70 @@
+const test = require("node:test");
+const assert = require("node:assert");
+const E = require("../dashboard/proyectado-logica.js");
+
+const G = [
+  ["DETALLE", "Octubre (2026)", "Noviembre (2026)", "Diciembre (2026)", " TOTAL", "ok"],
+  ["Alquileres ", "  1.000,00 ", "  1.100,00 ", "  1.200,00 ", "x", "ok"],
+  ["Servicios Basicos", "  200,50 ", "  210,00 ", "  220,25 ", "x", "ok"],
+  ["Planilla de Sueldos ", "  3.000,00 ", "  3.100,00 ", "  3.200,00 ", "x", "ok"],
+  ["Proveedores Fijos", "  50,00 ", "  50,00 ", "  60,00 ", "x", "ok"],
+  ["Proveedores Temporales ", "  70,00 ", "  80,00 ", "  90,00 ", "x", "ok"],
+  ["Dieta o renumeracion", "  -   ", "  -   ", "  100,00 ", "x", "ok"],
+  ["Creditos Bancarios", "  300,00 ", "  300,00 ", "  300,00 ", "x", "ok"],
+  ["Prestamos por pagar", "  -   ", "  10,00 ", "  500,00 ", "x", "ok"],
+  ["Finiquito", "  -   ", "  -   ", "  -   ", "x", "ok"],
+  ["", "", "", "", "", ""],
+  ["TOTAL", "1", "2", "3", "", ""]
+];
+
+test("limpio deja afuera las cinco categorías; normal suma todo", () => {
+  const r = E.leerResumen(G, 2026);
+  assert.deepStrictEqual(r.meses, ["2026-10", "2026-11", "2026-12"]);
+  assert.deepStrictEqual(r.rubros.filter((x) => x.fuera).map((x) => x.nombre), ["Proveedores Temporales", "Dieta o renumeracion", "Creditos Bancarios", "Prestamos por pagar", "Finiquito"]);
+  assert.strictEqual(E.egresos(r, "limpio")["2026-12"], 4680.25);
+  assert.strictEqual(E.egresos(r, "normal")["2026-12"], 5670.25);
+});
+
+test("una hoja que no es el resumen no se toma", () => {
+  assert.strictEqual(E.leerResumen([["Fecha de Pago", "Alquiler", "Enero (2026)"], ["25", "Cristo", "1"]], 2026), null);
+});
+
+test("intereses del crowdfunding: al mes, con dólares al tipo de cambio", () => {
+  const cl = [{ t: "Interés al año · Capital Bs", n: 12000, col: "Capital Bs" }, { t: "Interés al año · Capital USD", n: 1200, col: "Capital USD" }, { t: "Total capital", n: 5 }];
+  const md = (c) => (/usd/i.test(c) ? "USD" : "Bs");
+  assert.deepStrictEqual([E.interesMes(cl, md, "Bs", 0).mes, E.interesMes(cl, md, "Bs", 0).sinTipoCambioUSD], [1000, 1200]);
+  assert.strictEqual(E.interesMes(cl, md, "Bs", 7).mes, 1700);
+});
+
+test("proyección: lo real manda, el resto crece y suma los intereses", () => {
+  const ing = { "2026-09": 500000, "2026-10": 520000, "2026-11": 480000, "2026-12": 200000 };
+  const gas = { "2026-10": 100, "2026-11": 200, "2026-12": 300000 };
+  const p = E.proyectar({ ingresos: ing, egresos: gas, extraMes: 1000, hoy: "2026-12-20", ajustes: { crec_ing: 10, crec_gas: 0, base_gas: "ultimo" } });
+  assert.strictEqual(p.anios[0].anio, 2026);
+  assert.strictEqual(p.anios.length, 13);
+  const dic = p.meses.find((m) => m.mes === "2026-12");
+  assert.strictEqual(dic.fuenteIng, "curso");
+  assert.strictEqual(Math.round(dic.ingresos), 310000);
+  assert.strictEqual(dic.egresos, 301000);
+  const ene27 = p.meses.find((m) => m.mes === "2027-01");
+  assert.strictEqual(Math.round(ene27.ingresos), 550000);
+  assert.strictEqual(ene27.egresos, 301000);
+  assert.strictEqual(p.anios[0].fuente, "mixto");
+  assert.strictEqual(p.anios[1].fuente, "proy");
+  assert.strictEqual(p.anios[12].anio, 2038);
+});
+
+test("historial: guarda lo cerrado y lo devuelve cuando la planilla ya no lo trae", () => {
+  const u = E.unirHistorial({}, "2026-12-20", { "2026-11": 480000, "2026-12": 1 }, { limpio: { "2026-11": 10, "2026-12": 9 }, normal: { "2026-11": 20 } });
+  assert.deepStrictEqual(u.historial, { "2026-11": { ing: 480000, limpio: 10, normal: 20 } });
+  assert.strictEqual(u.cambio, true);
+  const v = E.unirHistorial(u.historial, "2027-02-01", { "2027-01": 5 }, { limpio: { "2027-01": 3 }, normal: { "2027-01": 4 } });
+  assert.strictEqual(v.ingresos["2026-11"], 480000);
+  assert.strictEqual(v.egresos.normal["2026-11"], 20);
+  assert.strictEqual(E.unirHistorial(v.historial, "2027-02-01", { "2027-01": 5 }, { limpio: { "2027-01": 3 }, normal: { "2027-01": 4 } }).cambio, false);
+});
+
+test("ajustes inválidos vuelven a los de inicio", () => {
+  const a = E.ajustes({ crec_ing: "x", anios: 99, base_ing: "raro" });
+  assert.strictEqual(a.crec_ing, 5); assert.strictEqual(a.anios, 20); assert.strictEqual(a.base_ing, "tres");
+});

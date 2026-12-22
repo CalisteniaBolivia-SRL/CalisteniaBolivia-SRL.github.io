@@ -622,3 +622,9 @@ Pedido del director: en sucursales sin molinete, el cliente pone la huella en un
 - ⏳ FALTA desplegar `xnClave` (necesita código de Google) y que la política de la organización permita el acceso público a esa función: si no, el botón «Guardar clave» dará error hasta que se permita.
 
 - Hecho (21/12): «Financiar franquiciados» dejó de ser un módulo aparte: es la pestaña «Financiar al franquiciado» dentro de Franquicias. En el portal queda una sola tarjeta «Franquicias»; el link viejo financiamiento.html lleva solo a esa pestaña.
+
+## Proyectado a 12 años (22/12/2026)
+- Pestaña «Proyectado» en el Pulso ejecutivo (`proyectado.html`): limpio, normal y normal + crowdfunding. Historial en `(py_)pe_config/proyectado`.
+- Bolivia: ingresos = venta de paquetes del ERP (sin snacks ni alquileres). Si el director quiere sumar otros ingresos, agregarlos.
+- Crowdfunding: los intereses salen de la planilla «Crowdfunding» (capital × tasa). Si está en dólares hace falta el tipo de cambio en Ajustes.
+- Paraguay: falta que la planilla «Punto de equilibrio» de Paraguay esté enlazada en Puntos de equilibrio (py_pe_config/archivos) para los egresos.
