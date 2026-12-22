@@ -54,7 +54,8 @@
 
     /* ---------- ordenar una hoja ---------- */
     function ordenar(filas) {
-        filas = (filas || []).map(function (f) { return f.map(function (x) { return String(x == null ? "" : x).trim(); }); })
+        /* «-», «–» o «—» solo es como la planilla escribe un mes sin monto: vale vacío (si no, la columna no se toma como números) */
+        filas = (filas || []).map(function (f) { return f.map(function (x) { var t = String(x == null ? "" : x).trim(); return /^[-–—]+$/.test(t) ? "" : t; }); })
             .filter(function (f) { return f.some(function (x) { return x !== ""; }); });
         if (!filas.length) return { titulo: "", cab: [], filas: [], num: [], totales: [], prom: [], claves: [] };
         var ancho = Math.max.apply(null, filas.map(function (f) { return f.length; }));
@@ -68,15 +69,27 @@
         /* encabezado: la primera fila que es casi toda texto */
         var cab = filas[0], esCab = cab.filter(function (x) { return x && !numero(x); }).length >= Math.max(1, Math.ceil(cab.filter(function (x) { return x; }).length * 0.6));
         if (esCab && filas.length > 1) filas = filas.slice(1); else cab = cab.map(function (x, i) { return i === 0 ? "Concepto" : "Columna " + (i + 1); });
+        /* encabezado limpio: sin el enlace de la planilla de detalle ni los rótulos «Link de Detalle», «Link Oficina»… */
+        cab = cab.map(function (x) { return String(x || "").replace(/https?:\/\/\S+/g, " ").replace(/\blink\s+(de\s+detalle|oficina|atc|entrenadores|limpieza)\b/gi, " ").replace(/\s+/g, " ").trim(); });
+        var sinTit = cab.map(function (x) { return !x; });
         cab = cab.map(function (x, i) { return x || (i === 0 ? "Concepto" : "Columna " + (i + 1)); });
         /* columnas numéricas: más de la mitad de sus celdas con valor son números */
         var num = cab.map(function (_, j) {
-            var con = filas.filter(function (f) { return f[j] !== ""; }); if (!con.length) return false;
+            /* columna de un mes (o el total) sin ningún monto todavía: igual es de montos (se alinea con las demás) */
+            var con = filas.filter(function (f) { return f[j] !== ""; }); if (!con.length) return /enero|febrero|marzo|abril|mayo|junio|julio|agosto|sept?iembre|octubre|noviembre|diciembre|^\s*total/i.test(cab[j]);
             if (SIN_SUMA.test(cab[j])) return false;   // teléfonos, NIT, C.I., N° de fila: no son montos
             return con.filter(function (f) { return numero(f[j]); }).length / con.length >= 0.6;
         });
-        /* las filas que ya son «Total» no se suman otra vez */
-        var esTotal = function (f) { return /^\s*(sub)?total/i.test(f[0] || ""); };
+        /* columna sin título que no es de montos (la marca «ok» de control de la planilla): fuera */
+        var queda = cab.map(function (_, j) { return !(j && sinTit[j] && !num[j]); });
+        if (queda.some(function (q) { return !q; })) {
+            var sel = function (l) { return l.filter(function (_, j) { return queda[j]; }); };
+            cab = sel(cab); num = sel(num); filas = filas.map(sel).filter(function (f) { return f.some(function (x) { return x !== ""; }); });
+        }
+        /* un número suelto sin ningún texto en la fila (anotación fuera de la tabla): no es una cuenta */
+        filas = filas.filter(function (f) { return f.some(function (x, j) { return x !== "" && !(j && num[j]); }); });
+        /* las filas que ya son «Total» no se suman otra vez (el «TOTAL» puede estar en la 2.ª o 3.ª columna) */
+        var esTotal = function (f) { return esFilaTotal(f, num); };
         /* Solo se suma una lista de cosas parecidas (préstamos, gastos); no una hoja de conceptos (ingresos, costos, equilibrio). */
         var lista = !filas.some(function (f) { return !esTotal(f) && CLAVE_FILA.test(f[0] || ""); });
         var cuerpo = filas.filter(function (f) { return !esTotal(f); });
@@ -112,7 +125,9 @@
         return { titulo: titulo, cab: cab, filas: filas, num: num, totales: totales, prom: prom, claves: cl };
     }
 
-    var SIN_SUMA = /contacto|tel[eé]fono|celular|whatsapp|\bnit\b|\bc\.?i\.?\b|carnet|c[oó]digo|^n[°ºo]\.?$|^#$|n[uú]mero de|nro|cuenta bancaria|^a[nñ]o$/i;
+    /* Fila de total: «Total…» o «Subtotal…» en una de las primeras columnas de texto. */
+    function esFilaTotal(f, num) { for (var j = 0; j < Math.min((f || []).length, 4); j++) { if (num && j && num[j]) break; if (/^\s*(sub)?total\b/i.test(f[j] || "")) return true; } return false; }
+    var SIN_SUMA = /fecha|d[ií]a de (pago|corte)|contacto|tel[eé]fono|celular|whatsapp|\bnit\b|\bc\.?i\.?\b|carnet|c[oó]digo|^n[°ºo]\.?$|^#$|n[uú]mero de|nro|cuenta bancaria|^a[nñ]o$/i;
     /* Cifras clave: filas cuyo concepto es importante (primera columna) y columnas importantes (sumadas). */
     var CLAVE_FILA = /punto de equilibrio|equilibrio|costos? fijos?|gastos? fijos?|costos? variables?|margen|contribuci[oó]n|ventas|ingresos|utilidad|resultado|p[eé]rdida|ganancia|total/i;
     var CLAVE_COL = /saldo|capital|monto|pr[eé]stamo|inter[eé]s|intereses|cuota|deuda|aporte|invers/i;
@@ -612,6 +627,6 @@
         return r;
     }
 
-    var API = { detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, sueldosMancomunado: sueldosMancomunado, resumenSueldos: resumenSueldos, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, tabDeFila: tabDeFila, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
+    var API = { detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, sueldosMancomunado: sueldosMancomunado, resumenSueldos: resumenSueldos, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, tabDeFila: tabDeFila, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, esFilaTotal: esFilaTotal, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PUNTOS = API;
 })(this);
