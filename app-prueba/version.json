@@ -1,11 +1,19 @@
 {
-  "fecha": "2026-12-22T06:11:16.589Z",
+  "fecha": "2026-12-22T06:42:48.624Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "ba383f8",
+  "commit": "3e04fc3",
   "demo": true,
-  "mensaje": "Clases en línea: abono mensual, clases en vivo y grabadas, y módulo del entrenador",
+  "mensaje": "Clases en línea: mandar el token de sesión a la función",
   "cambios": [
+    {
+      "fecha": "2026-12-22T02:38:17-04:00",
+      "texto": "Clases en línea: mandar el token de sesión a la función"
+    },
+    {
+      "fecha": "2026-12-22T02:37:29-04:00",
+      "texto": "Clase en pantalla: la pantalla no se apaga durante la clase"
+    },
     {
       "fecha": "2026-12-22T02:01:22-04:00",
       "texto": "Clases en línea: abono mensual, clases en vivo y grabadas, y módulo del entrenador"
@@ -57,15 +65,7 @@
     {
       "fecha": "2026-12-19T10:55:25-04:00",
       "texto": "Cupones de aliados desde el servidor y videos en el orden del sistema interno"
-    },
-    {
-      "fecha": "2026-12-13T18:34:00Z",
-      "texto": "Recuperar contraseña y registro: ahora avisan qué pasó"
-    },
-    {
-      "fecha": "2026-12-13T17:50:04Z",
-      "texto": "Estudio de mercado en el rediseño: ubicación aproximada con permiso, por red y GPS"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · ba383f8"
+  "resumen": "2.0.72 · prueba-apk · 3e04fc3"
 }
