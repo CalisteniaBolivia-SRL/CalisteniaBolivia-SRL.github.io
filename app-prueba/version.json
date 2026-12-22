@@ -1,11 +1,15 @@
 {
-  "fecha": "2026-12-22T05:49:35.702Z",
+  "fecha": "2026-12-22T05:55:58.088Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "e01c8d7",
+  "commit": "d6f186c",
   "demo": true,
-  "mensaje": "Clase en pantalla: mandar el país (bolivia) a claseTv",
+  "mensaje": "Clase en pantalla: manos libres con la TV conectada",
   "cambios": [
+    {
+      "fecha": "2026-12-22T01:53:23-04:00",
+      "texto": "Clase en pantalla: manos libres con la TV conectada"
+    },
     {
       "fecha": "2026-12-22T01:47:06-04:00",
       "texto": "Clase en pantalla: mandar el país (bolivia) a claseTv"
@@ -61,11 +65,7 @@
     {
       "fecha": "2026-12-12T05:39:00Z",
       "texto": "Pesarme: el QR de la balanza abre la app ya conectada; código corto para escribir a mano"
-    },
-    {
-      "fecha": "2026-12-12T05:21:06Z",
-      "texto": "Puntos con saldo del servidor, canje en caja y Mi cuerpo con balanza"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · e01c8d7"
+  "resumen": "2.0.72 · prueba-apk · d6f186c"
 }
