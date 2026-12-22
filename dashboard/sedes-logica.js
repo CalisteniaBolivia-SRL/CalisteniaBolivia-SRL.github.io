@@ -113,6 +113,14 @@
         return r;
     }
 
-    var API = { norm: norm, TIPOS: TIPOS, tipoPaquete: tipoPaquete, mezcla: mezcla, kpis: kpis, aperturas: aperturas, cohortes: cohortes, alertas: alertas, equilibrio: equilibrio, pct: pct, cancelacion: cancelacion, costoTotal: costoTotal, margen: margen, ipPublica: ipPublica, convenios: convenios };
+    /* Ingreso promedio por mes de cada sede en los últimos 12 meses cerrados. meses: [{ mes, filas: reporte_ventas por sucursal }].
+       Se divide por los meses en que la sede vendió: una sede con menos de un año no queda castigada. { norm(sede): { prom, suma, n } } */
+    function promedio12(meses) {
+        var o = {};
+        (meses || []).forEach(function (m) { (m.filas || []).forEach(function (f) { var k = norm(f.grupo), v = Number(f.total) || 0; if (!k || !(v > 0)) return; var x = o[k] || (o[k] = { suma: 0, n: 0 }); x.suma += v; x.n++; }); });
+        Object.keys(o).forEach(function (k) { o[k].prom = Math.round(o[k].suma / o[k].n); });
+        return o;
+    }
+    var API = { promedio12: promedio12, norm: norm, TIPOS: TIPOS, tipoPaquete: tipoPaquete, mezcla: mezcla, kpis: kpis, aperturas: aperturas, cohortes: cohortes, alertas: alertas, equilibrio: equilibrio, pct: pct, cancelacion: cancelacion, costoTotal: costoTotal, margen: margen, ipPublica: ipPublica, convenios: convenios };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.SEDES = API;
 })(this);
