@@ -19,7 +19,7 @@
         { id: "normal", nombre: "Punto de equilibrio + responsabilidades", ayuda: "Lo de sucursal más las responsabilidades que no son de una sucursal: proveedores temporales, dietas o remuneración, créditos bancarios, préstamos por pagar y finiquitos." },
         { id: "crowdfunding", nombre: "Punto de equilibrio + responsabilidades + crowdfunding", ayuda: "Todo lo anterior más los intereses del crowdfunding." }
     ];
-    var AJUSTES = { crec_ing: 5, crec_gas: 5, base_ing: "historico", base_gas: "ultimo", anios: 12, tipo_cambio: 0, interes_mes: 0 };
+    var AJUSTES = { crec_ing: 5, crec_gas: 5, base_ing: "doce", base_gas: "ultimo", anios: 12, tipo_cambio: 0, interes_mes: 0 };
 
     function norm(s) { return String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
     function pad(n) { return (n < 10 ? "0" : "") + n; }
@@ -84,9 +84,11 @@
         var o = {}; Object.keys(AJUSTES).forEach(function (k) { o[k] = a && a[k] != null && a[k] !== "" ? a[k] : AJUSTES[k]; });
         ["crec_ing", "crec_gas", "tipo_cambio", "interes_mes"].forEach(function (k) { o[k] = Number(o[k]); if (!isFinite(o[k])) o[k] = AJUSTES[k]; });
         /* Antes de la versión 2 la partida guardada era «tres»: Dirección pidió proyectar con el histórico. */
-        if (!(a && a.v >= 2) && o.base_ing === "tres") o.base_ing = "historico";
-        if (["historico", "tres", "ultimo", "curso"].indexOf(o.base_ing) < 0) o.base_ing = AJUSTES.base_ing;
-        o.v = 2;
+        /* Dirección (12/2026): proyectar con el promedio de los últimos 12 meses de ingresos. Lo guardado antes de la versión 3
+           («tres» o «historico») pasa a ese; lo que se elija después se respeta. */
+        if (!(a && a.v >= 3) && (o.base_ing === "tres" || o.base_ing === "historico")) o.base_ing = "doce";
+        if (["doce", "historico", "tres", "ultimo", "curso"].indexOf(o.base_ing) < 0) o.base_ing = AJUSTES.base_ing;
+        o.v = 3;
         if (["tres", "ultimo"].indexOf(o.base_gas) < 0) o.base_gas = AJUSTES.base_gas;
         o.anios = Math.max(1, Math.min(20, Math.round(Number(o.anios) || 12)));
         return o;
@@ -129,6 +131,10 @@
     function baseIngresos(ing, mesHoy, estimadoHoy, modo) {
         var cerrados = Object.keys(ing).filter(function (k) { return k < mesHoy && ing[k] > 0; }).sort();
         if (modo === "historico") { var tz = tendencia(ing, mesHoy); if (tz != null) return { valor: null, tendencia: tz, texto: "el mismo mes del año pasado × la tendencia de los últimos 12 meses (" + (tz >= 1 ? "+" : "−") + Math.abs(Math.round((tz - 1) * 100)) + " %); desde el segundo año, el crecimiento de los ajustes" }; }
+        if (modo === "doce") {
+            var d = cerrados.filter(function (k) { return k >= sumarMes(mesHoy, -12); });
+            if (d.length) return { valor: prom(d.map(function (k) { return ing[k]; })), doce: true, texto: "el promedio de los últimos 12 meses cerrados (" + d[0] + " a " + d[d.length - 1] + (d.length < 12 ? ", " + d.length + " con ventas" : "") + "); desde el segundo año, el crecimiento de los ajustes" };
+        }
         if (modo === "curso" && estimadoHoy > 0) return { valor: estimadoHoy, texto: "el mes en curso estimado a fin de mes" };
         if (modo === "ultimo" && cerrados.length) { var u = cerrados[cerrados.length - 1]; return { valor: ing[u], texto: "el último mes cerrado (" + u + ")" }; }
         var t = cerrados.slice(-3); if (!t.length) return { valor: estimadoHoy || 0, texto: "el mes en curso estimado" };
@@ -164,6 +170,11 @@
                     /* la temporada del último año real (el mismo mes) × la tendencia; desde el segundo año, el crecimiento de los ajustes */
                     var n = 0, kk = k; while (kk > mesHoy) { kk = sumarMes(kk, -12); n++; }
                     var ant = val[kk]; o.ingresos = (ant > 0 ? ant : prom3) * bi.tendencia * Math.pow(1 + A.crec_ing / 100, n - 1); o.fuenteIng = "proy";
+                }
+                else if (bi.doce) {
+                    /* el promedio de los últimos 12 meses; desde el segundo año proyectado, el crecimiento de los ajustes */
+                    var n2 = 0, k2 = k; while (k2 > mesHoy) { k2 = sumarMes(k2, -12); n2++; }
+                    o.ingresos = bi.valor * Math.pow(1 + A.crec_ing / 100, n2 - 1); o.fuenteIng = "proy";
                 }
                 else { o.ingresos = bi.valor * fi; o.fuenteIng = "proy"; }
                 val[k] = o.ingresos;

@@ -47,7 +47,7 @@ test("proyección: lo real manda, el resto crece y suma los intereses", () => {
   assert.strictEqual(Math.round(dic.ingresos), 310000);
   assert.strictEqual(dic.egresos, 301000);
   const ene27 = p.meses.find((m) => m.mes === "2027-01");
-  assert.strictEqual(Math.round(ene27.ingresos), 550000);
+  assert.strictEqual(Math.round(ene27.ingresos), 500000);                              // promedio de los meses cerrados; el 10 % recién desde 2028
   assert.strictEqual(ene27.egresos, 301000);
   assert.strictEqual(p.anios[0].fuente, "mixto");
   assert.strictEqual(p.anios[1].fuente, "proy");
@@ -66,9 +66,9 @@ test("historial: guarda lo cerrado y lo devuelve cuando la planilla ya no lo tra
 
 test("ajustes inválidos vuelven a los de inicio", () => {
   const a = E.ajustes({ crec_ing: "x", anios: 99, base_ing: "raro" });
-  assert.strictEqual(a.crec_ing, 5); assert.strictEqual(a.anios, 20); assert.strictEqual(a.base_ing, "historico");
-  assert.strictEqual(E.ajustes({ base_ing: "tres" }).base_ing, "historico");          // lo guardado antes pasa al histórico
-  assert.strictEqual(E.ajustes({ base_ing: "tres", v: 2 }).base_ing, "tres");          // elegido después, se respeta
+  assert.strictEqual(a.crec_ing, 5); assert.strictEqual(a.anios, 20); assert.strictEqual(a.base_ing, "doce");
+  assert.strictEqual(E.ajustes({ base_ing: "historico", v: 2 }).base_ing, "doce");     // lo guardado antes pasa al promedio de 12 meses
+  assert.strictEqual(E.ajustes({ base_ing: "tres", v: 3 }).base_ing, "tres");          // elegido después, se respeta
 });
 
 test("nombres de las tres versiones (pedido de Dirección)", () => {
@@ -78,7 +78,7 @@ test("proyección con el histórico: mismo mes del año pasado × tendencia; los
   const ing = {}; for (let i = 0; i < 24; i++) ing[E.sumarMes("2024-12", i)] = i < 12 ? 100 : 110;   // dic 2024 … nov 2026
   ing["2026-12"] = 50;
   const gas = { "2026-12": 80, "2027-01": 0 };
-  const p = E.proyectar({ ingresos: ing, egresos: gas, hoy: "2026-12-15", ajustes: { crec_gas: 0, base_gas: "ultimo" } });
+  const p = E.proyectar({ ingresos: ing, egresos: gas, hoy: "2026-12-15", ajustes: { crec_gas: 0, base_gas: "ultimo", base_ing: "historico", v: 3 } });
   assert.strictEqual(p.baseIng.tendencia, 1.1);
   const ene = p.meses.find((m) => m.mes === "2027-01");
   assert.strictEqual(Math.round(ene.ingresos), 121);                                    // ene 2026 (110) × 1,1
@@ -90,4 +90,14 @@ test("proyección con el histórico: mismo mes del año pasado × tendencia; los
 test("historial de egresos: queda lo más alto (lo pagado pasa a 0 en la planilla)", () => {
   const u = E.unirHistorial({ "2026-10": { limpio: 300, normal: 500 } }, "2026-12-20", {}, { limpio: { "2026-10": 20 }, normal: { "2026-10": 40 } });
   assert.strictEqual(u.egresos.limpio["2026-10"], 300); assert.strictEqual(u.historial["2026-10"].normal, 500);
+});
+
+test("proyección por defecto: promedio de los últimos 12 meses cerrados; desde el 2.º año, el crecimiento", () => {
+  const ing = {}; for (let i = 0; i < 12; i++) ing[E.sumarMes("2025-12", i)] = i < 6 ? 100 : 200;   // dic 2025 … nov 2026
+  ing["2025-11"] = 999;                                                                             // 13 meses atrás: no entra
+  ing["2026-12"] = 40;
+  const p = E.proyectar({ ingresos: ing, egresos: { "2026-12": 80 }, hoy: "2026-12-15", ajustes: {} });
+  assert.strictEqual(p.baseIng.valor, 150);
+  assert.strictEqual(p.meses.find((m) => m.mes === "2027-07").ingresos, 150);
+  assert.strictEqual(Math.round(p.meses.find((m) => m.mes === "2028-01").ingresos), 158);            // 150 × 1,05
 });
