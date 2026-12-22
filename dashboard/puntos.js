@@ -30,7 +30,7 @@
         { id: "crowdfunding", nombre: "Crowdfunding", ayuda: "Préstamos con terceros que generan intereses: quién puso, cuánto, a qué tasa, cuotas y saldo." },
         { id: "tercero", nombre: "Tercer archivo", ayuda: "El que necesites: flujo de caja, presupuesto, proyección. Ponele el nombre que quieras." }
     ];
-    var S = { pagados: {}, admin: false, nombre: "", vista: "resumen", cfg: {}, hojas: {}, leyendo: {}, cxp: null, cxpErr: null, ultima: null };
+    var S = { abre: {}, det: {}, pagados: {}, admin: false, nombre: "", vista: "resumen", cfg: {}, hojas: {}, leyendo: {}, cxp: null, cxpErr: null, ultima: null };
 
     function nombreDe(a) { return (a.id === "tercero" && S.cfg.tercero_nombre) || a.nombre; }
     function enlacesDe(a) { return P.enlaces(S.cfg[a.id] || ""); }
@@ -49,7 +49,7 @@
     }
     /* lo que el contador o Administración marcó como pagado (sale de los totales) */
     function leerPagados() { return db().collection((PY ? "py_" : "") + "sede_costo").doc("prioridad_pagos").get().then(function (d) { S.pagados = (d.exists && d.data().pagados) || {}; }, function () {}); }
-    function leerTodo() { return Promise.all(ARCH.map(leerArchivo).concat([leerCxp(), leerPagados()])); }
+    function leerTodo() { S.det = {}; return Promise.all(ARCH.map(leerArchivo).concat([leerCxp(), leerPagados()])); }
 
     /* ---------- cuentas por pagar del sistema ---------- */
     function leerCxp() {
@@ -90,7 +90,39 @@
         /* lo importante del crowdfunding arriba: tasa promedio e interés al año, después los totales */
         return cl.sort(function (x, y) { return (y.fuerte ? 1 : 0) - (x.fuerte ? 1 : 0); });
     }
-    function tabla(h) {
+    /* ---------- desplegar un renglón: la pestaña de la planilla con su detalle, uno por uno ---------- */
+    function leerDet(url, tab) {
+        var k = url + "|" + tab; if (S.det[k]) return S.det[k].p;
+        var d = S.det[k] = {};
+        d.p = fetch(P.urlTab(url, tab) + "&_=" + Date.now(), { cache: "no-store" }).then(function (r) {
+            if (!r.ok) throw new Error("La planilla respondió " + r.status);
+            return r.text();
+        }).then(function (t) {
+            if (/^\s*<(!doctype|html)/i.test(t)) throw new Error("No se pudo leer: la planilla no está compartida como «Cualquier persona con el enlace · Lector».");
+            var g = P.csv(t);
+            /* si la pestaña no existe, Google devuelve la primera (el resumen «DETALLE») */
+            if (g.length && /^detalle$/i.test(String(g[0][0] || "").trim())) throw new Error("La planilla no tiene la pestaña «" + tab + "».");
+            d.hoja = P.ordenar(g);
+        }).catch(function (e) { d.error = (e && e.message) || String(e); });
+        return d.p;
+    }
+    function detalleFila(url, tab, td) {
+        var k = url + "|" + tab, d = S.det[k];
+        var llenar = function () {
+            var d2 = S.det[k]; td.textContent = "";
+            var caja = el("div", { class: "pe-sub" }, [el("div", { class: "pe-cab" }, [el("b", { text: "Detalle · " + tab.replace(/^\d+\.\s*/, "") }), el("a", { href: url, target: "_blank", rel: "noopener", text: "Abrir en Google Sheets ↗" })])]);
+            if (!d2 || (!d2.hoja && !d2.error)) caja.appendChild(el("p", { class: "op-muted", text: "Leyendo la pestaña…" }));
+            else if (d2.error) caja.appendChild(el("p", { class: "op-msg is-bad", text: d2.error }));
+            else if (!d2.hoja.filas.length) caja.appendChild(el("p", { class: "pe-vacio", text: "La pestaña está vacía." }));
+            else caja.appendChild(tabla(d2.hoja));
+            td.appendChild(caja);
+            /* el detalle queda a la vista aunque la tabla de arriba esté corrida hacia el costado */
+            requestAnimationFrame(function () { var sc = td.closest(".pe-scroll"); if (sc) caja.style.width = Math.max(260, sc.clientWidth - 22) + "px"; });
+        };
+        llenar();
+        if (!d || (!d.hoja && !d.error)) leerDet(url, tab).then(function () { if (td.isConnected) llenar(); });
+    }
+    function tabla(h, url) {
         var CLAVE = /punto de equilibrio|equilibrio|costos? fijos?|margen|utilidad|resultado/i;
         var d = P.fija(h.cab), orden = h.cab.map(function (_, j) { return j; });
         if (d > 1) { orden.splice(d, 1); orden.splice(1, 0, d); }
@@ -105,20 +137,38 @@
         var thead = el("thead", {}, [el("tr", {}, orden.map(function (j, pos) { return el("th", { class: cls(j, pos) + cuando(j), title: h.cab[j] }, cabeza(j)); }))]);
         /* Renglón de sección (ej. «Costos fijos»): un solo texto y nada más → ocupa todo el ancho, en una línea. */
         var esSeccion = function (f) { var llenas = f.filter(function (v) { return String(v == null ? "" : v).trim(); }); return llenas.length === 1 && !P.numero(llenas[0]); };
-        var tb = el("tbody", {}, h.filas.map(function (f) {
+        var hayDesp = false;
+        var tb = el("tbody", {}, [].concat.apply([], h.filas.map(function (f) {
             if (esSeccion(f)) {
                 var txt = f.filter(function (v) { return String(v == null ? "" : v).trim(); })[0];
                 return el("tr", { class: "is-seccion" + (CLAVE.test(txt) ? " is-clave" : "") }, [el("td", { colspan: String(orden.length) }, [el("span", { text: txt })])]);
             }
             var tot = /^\s*(sub)?total/i.test(f[0] || "") || /^\s*(sub)?total/i.test(d > 0 ? f[d] || "" : "");
-            return el("tr", { class: tot ? "is-total" : CLAVE.test(f[0] || "") ? "is-clave" : "" }, orden.map(function (j, pos) {
+            /* Punto de equilibrio: el renglón que tiene su pestaña (Alquileres, Servicios básicos…) se toca y se despliega. */
+            var tab = url && !tot ? P.tabDeFila(orden.slice(0, nFijas).map(function (j) { return f[j]; }).join(" ")) : null, kd = tab ? url + "|" + tab : null, abierta = kd && S.abre[kd];
+            var tr = el("tr", { class: (tot ? "is-total" : CLAVE.test(f[0] || "") ? "is-clave" : "") + (tab ? " is-desp" : "") + (abierta ? " is-abierta" : "") }, orden.map(function (j, pos) {
                 var v = f[j], x = j && h.num[j] ? P.numero(v) : null;
-                return el("td", { class: cls(j, pos) + cuando(j) + (x && x.n < 0 ? " is-neg" : ""), text: x ? P.fmt(x.n, x.pct) : v, title: j === d && v ? String(v) : null });
+                var td = el("td", { class: cls(j, pos) + cuando(j) + (x && x.n < 0 ? " is-neg" : ""), text: x ? P.fmt(x.n, x.pct) : v, title: j === d && v ? String(v) : null });
+                if (tab && pos === 0) { td.textContent = ""; td.appendChild(el("button", { type: "button", class: "pe-abrir", "aria-expanded": abierta ? "true" : "false", title: "Ver el detalle de " + tab.replace(/^\d+\.\s*/, "") + ", uno por uno", text: (abierta ? "▾ " : "▸ ") + (v || tab.replace(/^\d+\.\s*/, "")) })); }
+                return td;
             }));
-        }));
+            if (!tab) return [tr];
+            hayDesp = true;
+            var fd = el("tr", { class: "pe-desp" }), cd = el("td", { colspan: String(orden.length) }); fd.appendChild(cd);
+            if (!abierta) fd.hidden = true; else detalleFila(url, tab, cd);
+            tr.addEventListener("click", function (ev) {
+                if (ev.target.closest("a")) return;
+                var ab = !S.abre[kd]; if (ab) S.abre[kd] = true; else delete S.abre[kd];
+                tr.classList.toggle("is-abierta", ab); fd.hidden = !ab;
+                var b = tr.querySelector(".pe-abrir"); if (b) { b.setAttribute("aria-expanded", ab ? "true" : "false"); b.textContent = (ab ? "▾ " : "▸ ") + b.textContent.slice(2); }
+                if (ab) detalleFila(url, tab, cd);
+            });
+            return [tr, fd];
+        })));
         var hayTot = h.totales.some(function (x) { return x != null; }) && !h.filas.some(function (f) { return /^\s*total/i.test(f[0] || ""); });
         if (hayTot) tb.appendChild(el("tr", { class: "is-total" }, orden.map(function (j, pos) { return el("td", { class: cls(j, pos), text: pos === 0 ? "Total" : h.totales[j] != null ? (h.prom && h.prom[j] ? P.fmt(h.totales[j], true) + " promedio" : P.fmt(h.totales[j])) : "" }); })));
         var t = el("table", { class: "pe-tabla" }, [thead, tb]);
+        if (hayDesp) t.dataset.desp = "1";
         if (nFijas > 1) requestAnimationFrame(function () {   // la segunda columna fija empieza donde termina la primera
             var c = t.querySelector("th.is-fija0"); if (!c) return; var w = c.getBoundingClientRect().width;
             t.querySelectorAll(".is-fija1").forEach(function (x) { x.style.left = w + "px"; });
@@ -139,7 +189,9 @@
             if (r.error) { sec.appendChild(el("p", { class: "op-msg is-bad", text: r.error })); w.appendChild(sec); return; }
             if (!r.hoja.filas.length) { sec.appendChild(el("p", { class: "pe-vacio", text: "La pestaña está vacía." })); w.appendChild(sec); return; }
             var k = kpis(clavesDe(a, r.hoja, r.url), 10); if (k) sec.appendChild(k);
-            sec.appendChild(tabla(r.hoja));
+            var tbl = tabla(r.hoja, a.id === "equilibrio" ? r.url : null);
+            if (tbl.querySelector("table[data-desp]")) sec.appendChild(el("p", { class: "op-muted", style: "margin:0", text: "Tocá un renglón con ▸ (Alquileres, Servicios básicos, Sueldos…) para ver su detalle, uno por uno. Tocalo de nuevo para cerrarlo." }));
+            sec.appendChild(tbl);
             w.appendChild(sec);
         });
         return w;
