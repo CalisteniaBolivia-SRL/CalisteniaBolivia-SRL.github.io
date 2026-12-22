@@ -171,6 +171,7 @@
         else if (vd.configurado) linea = el("div", { class: "ol-video is-ok" }, [el("i"), "Cuenta de video conectada: los entrenadores pueden transmitir."]);
         else linea = el("div", { class: "ol-video is-bad" }, [el("i"), "Falta conectar la cuenta de video (Cloudflare Stream). Se puede programar, pero no transmitir ni ver."]);
         v.appendChild(el("section", { class: "op-card" }, [el("div", { class: "op-acc" }, [el("h2", { text: "Cuenta de video" }), el("button", { type: "button", class: "op-btn", text: "Volver a consultar", onclick: estadoVideo })]), linea,
+            formCuenta(),
             vd.verifica === false && !vd.caida && !vd.cargando ? el("p", { class: "op-vacio", text: NOMBRE + ": todavía no podemos verificar el abono con el ERP. La app avisa «Avisá a Dirección» al intentar ver una clase." }) : null,
             el("ol", { class: "ol-pasos" }, [
                 el("li", { text: "El entrenador habilitado programa la clase en la app (título, nivel, día y hora, duración)." }),
@@ -178,6 +179,30 @@
                 el("li", { text: "Los alumnos con el abono vigente la ven en vivo; al terminar queda grabada 30 días en la app." })
             ])
         ]));
+    }
+
+    /* Cuenta de Cloudflare Stream (una sola para todos los países): solo Dirección de Bolivia la carga. Se escriben los 3
+       datos juntos; nadie los puede leer después (solo la función), así el token nunca se muestra. */
+    function formCuenta() {
+        var dir = window.CMFB && typeof CMFB.tieneRol === "function" && CMFB.tieneRol("direccion");
+        if (!dir) return el("p", { class: "op-vacio", text: "La cuenta de video la carga Dirección General." });
+        var cuenta = el("input", { type: "text", maxlength: "32", placeholder: "Account ID (32 letras y números)", autocomplete: "off", spellcheck: "false" });
+        var dominio = el("input", { type: "text", maxlength: "80", placeholder: "customer-xxxx.cloudflarestream.com", autocomplete: "off", spellcheck: "false" });
+        var token = el("input", { type: "password", maxlength: "200", placeholder: "Token de la API (Stream:Edit)", autocomplete: "new-password" });
+        return el("details", {}, [el("summary", { text: "Cargar o cambiar la cuenta de video" }),
+            el("p", { class: "op-vacio", text: "En Cloudflare: Account ID (columna derecha del panel), dominio del cliente (Stream → un video → Embed: customer-xxxx.cloudflarestream.com) y un token de API con permiso Stream:Edit. Se cargan los 3 juntos; después no se pueden ver, solo reemplazar. La función los toma en hasta 5 minutos." }),
+            el("form", { class: "ol-form", onsubmit: function (e) {
+                e.preventDefault();
+                var c = cuenta.value.trim().toLowerCase(), d = dominio.value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, ""), t = token.value.trim();
+                if (!/^[a-f0-9]{32}$/.test(c)) { msg("El Account ID tiene 32 letras (a-f) y números.", "warn"); return; }
+                if (!/^customer-[a-z0-9]+\.cloudflarestream\.com$/.test(d)) { msg("El dominio es como customer-xxxx.cloudflarestream.com.", "warn"); return; }
+                if (t.length < 20) { msg("Falta el token de la API.", "warn"); return; }
+                msg("Guardando…");
+                firebase.firestore().collection("ol_config").doc("cloudflare").set({ cuenta: c, token: t, dominio: d, por: CMFB.usuarioKey(), fecha: new Date().toISOString() })
+                    .then(function () { token.value = ""; cuenta.value = ""; dominio.value = ""; msg("Cuenta de video guardada. En unos minutos tocá «Volver a consultar».", "ok"); }, function (e2) { msg(errTxt(e2), "bad"); });
+            } }, [el("label", {}, ["Account ID", cuenta]), el("label", {}, ["Dominio del cliente", dominio]), el("label", {}, ["Token de la API", token]),
+                el("div", { class: "op-acc" }, [el("button", { type: "submit", class: "op-btn is-fuerte", text: "Guardar cuenta" })])])
+        ]);
     }
 
     /* ---------- arranque ---------- */

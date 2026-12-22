@@ -11,6 +11,8 @@
      ol_clase_priv/<id>  dirección y clave de transmisión (nadie más las lee)
      ol_entrenador/<key> quién puede dar clases (lo maneja Dirección desde el portal)
      ol_config/general   { texto_paquete }
+     ol_config/cloudflare { cuenta, token, dominio } de la cuenta de video, SOLO para Bolivia/todos los países (la escribe
+                         Dirección desde el portal y nadie la puede leer; solo esta función)
    Riesgo conocido: la app manda key_usuario y se confía en él, igual que en el resto del sistema de la app.
    ===================================================================================================== */
 const crypto = require("crypto");
@@ -71,10 +73,21 @@ function firestoreReal() {
             .then((q) => q.docs.map((d) => Object.assign({ _id: d.id }, d.data()))),
     };
 }
-function streamReal() {
-    const { CUENTA, TOKEN, DOMINIO } = SECRETOS;
-    const v = (s) => { try { return s.value(); } catch (e) { return ""; } };
-    return S.crear({ cuenta: v(CUENTA), token: v(TOKEN), dominio: v(DOMINIO) });
+/* Cuenta de video: ol_config/cloudflare (la carga Dirección desde el portal; nadie la puede leer, solo esta función)
+   y, si no está, las variables CF_STREAM_*. Se lee en cada arranque y se guarda 5 minutos: así la función se publica
+   sin pedir nada y se pone en marcha sola cuando Dirección carga los datos. */
+let CFG = null;
+async function configVideo(d, ahora) {
+    if (CFG && ahora - CFG.t < CACHE_ABONO_MS) return CFG.v;
+    let c = null;
+    try { c = await d.leer("ol_config", "cloudflare"); } catch (e) { console.warn("claseOnline config", e.message); }
+    const env = process.env, v = {
+        cuenta: (c && c.cuenta) || env.CF_STREAM_CUENTA || "",
+        token: (c && c.token) || env.CF_STREAM_TOKEN || "",
+        dominio: (c && c.dominio) || env.CF_STREAM_DOMINIO || "",
+    };
+    CFG = { t: ahora, v };
+    return v;
 }
 
 function base(b) {
@@ -130,8 +143,9 @@ function validarClase(k, ahora) {
 }
 
 async function atender(b, d, s, mcp) {
-    b = b || {}; d = d || firestoreReal(); s = s || streamReal();
+    b = b || {}; d = d || firestoreReal();
     const ahora = d.ahora(), x = base(b);
+    s = s || S.crear(await configVideo(d, ahora));
     switch (b.accion) {
         case "catalogo": {
             const [lista, ent, texto] = await Promise.all([d.desde(x.p + "ol_clase", ahora - 30 * DIA), x.key ? d.leer(x.p + "ol_entrenador", x.key) : null, textoPaquete(d, x)]);
@@ -230,6 +244,7 @@ async function atender(b, d, s, mcp) {
         case "terminar": {
             const { id, c } = await propia(d, x, b.id);   // el dueño puede terminar aunque le hayan quitado el permiso a mitad de clase
             if (c.estado !== "en_vivo") throw falla("La clase no está en vivo.", 409);
+            if (!s.configurado) throw falla(S.SIN_CUENTA, 503);
             let video = null;
             try { video = await buscarGrabacion(s, c); } catch (e) { console.warn("claseOnline terminar", e.message); }
             await d.escribir(x.p + "ol_clase", id, { estado: "terminada", video_uid: video, actualizada: d.ts(ahora) });
@@ -239,13 +254,10 @@ async function atender(b, d, s, mcp) {
     throw falla("Acción desconocida.");
 }
 
-/* ---------- función publicada (solo se arma con las dependencias de Firebase) ---------- */
-let SECRETOS = {};
+/* ---------- función publicada (sin parámetros ni secretos: se publica sin preguntar nada) ---------- */
 try {
-    const { defineSecret } = require("firebase-functions/params");
     const { onRequest } = require("firebase-functions/v2/https");
-    SECRETOS = { CUENTA: defineSecret("CF_STREAM_CUENTA"), TOKEN: defineSecret("CF_STREAM_TOKEN"), DOMINIO: defineSecret("CF_STREAM_DOMINIO") };
-    exports.claseOnline = onRequest({ region: "southamerica-east1", cors: true, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB", secrets: [SECRETOS.CUENTA, SECRETOS.TOKEN, SECRETOS.DOMINIO] }, async (req, res) => {
+    exports.claseOnline = onRequest({ region: "southamerica-east1", cors: true, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" }, async (req, res) => {
         if (req.method !== "POST") return res.status(405).json({ error: "Solo POST.", ahora: Date.now() });
         try { const r = await atender(req.body || {}); res.json(Object.assign(r, { ahora: Date.now() })); }
         catch (e) {
@@ -256,4 +268,4 @@ try {
     });
 } catch (e) { if (e.code !== "MODULE_NOT_FOUND") throw e; }
 
-exports._internos = { atender, abonoDe, abonoDeFicha, validarClase, CACHE, NO_VERIFICA, SIN_ABONO, NO_HABILITADO };
+exports._internos = { atender, abonoDe, abonoDeFicha, validarClase, configVideo, CACHE, NO_VERIFICA, SIN_ABONO, NO_HABILITADO, limpiarConfig: () => { CFG = null; } };

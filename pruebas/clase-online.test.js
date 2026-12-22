@@ -178,3 +178,31 @@ test("Cloudflare real (simulado): pide grabación automática y enlaces firmados
     const mal = S.crear({ cuenta: "a".repeat(32), token: "tok", dominio: "customer-abc.cloudflarestream.com", fetch: async () => ({ ok: false, status: 403, json: async () => ({ success: false, errors: [{ message: "no" }] }) }) });
     await assert.rejects(mal.firmar("L"), { estado: 502 });
 });
+
+test("sin la cuenta de video cargada: se publica igual; catálogo configurado=false y ver/transmitir/terminar 503", async () => {
+    const d = base(); M.limpiarConfig();
+    const viejo = { c: process.env.CF_STREAM_CUENTA, t: process.env.CF_STREAM_TOKEN, d: process.env.CF_STREAM_DOMINIO };
+    delete process.env.CF_STREAM_CUENTA; delete process.env.CF_STREAM_TOKEN; delete process.env.CF_STREAM_DOMINIO;
+    try {
+        const cat = await M.atender({ accion: "catalogo" }, d, undefined, erp({}));
+        assert.equal(cat.configurado, false);
+        const c = (await M.atender({ accion: "programar", key_usuario: PROFE, clase: clase() }, d, undefined, erp({}))).clase;
+        assert.equal((await M.atender({ accion: "mis_clases", key_usuario: PROFE }, d)).clases.length, 1);
+        await assert.rejects(M.atender({ accion: "transmitir", key_usuario: PROFE, id: c.id }, d), { estado: 503, publico: S.SIN_CUENTA });
+        await assert.rejects(M.atender({ accion: "ver", key_usuario: PROFE, id: c.id }, d), { estado: 503, publico: S.SIN_CUENTA });
+        d.datos.ol_clase[c.id].estado = "en_vivo";
+        await assert.rejects(M.atender({ accion: "ver", key_usuario: PROFE, id: c.id }, d), { estado: 503, publico: S.SIN_CUENTA });
+        await assert.rejects(M.atender({ accion: "terminar", key_usuario: PROFE, id: c.id }, d), { estado: 503, publico: S.SIN_CUENTA });
+        d.datos.ol_clase[c.id].estado = "programada";
+        assert.deepEqual(await M.atender({ accion: "cancelar", key_usuario: PROFE, id: c.id }, d), { ok: true });
+        /* Faltando uno de los 3 datos sigue sin configurar; con los 3 en ol_config/cloudflare queda lista (pasados 5 minutos de caché). */
+        await d.escribir("ol_config", "cloudflare", { cuenta: "a".repeat(32), token: "tok", dominio: "" }); M.limpiarConfig();
+        assert.equal((await M.atender({ accion: "catalogo" }, d)).configurado, false);
+        await d.escribir("ol_config", "cloudflare", { dominio: "customer-abc.cloudflarestream.com" }); M.limpiarConfig();
+        assert.equal((await M.atender({ accion: "catalogo" }, d)).configurado, true);
+        assert.deepEqual(await M.configVideo(d, AHORA), { cuenta: "a".repeat(32), token: "tok", dominio: "customer-abc.cloudflarestream.com" });
+    } finally {
+        M.limpiarConfig();
+        if (viejo.c != null) process.env.CF_STREAM_CUENTA = viejo.c; if (viejo.t != null) process.env.CF_STREAM_TOKEN = viejo.t; if (viejo.d != null) process.env.CF_STREAM_DOMINIO = viejo.d;
+    }
+});
