@@ -2,6 +2,10 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Rendimiento por persona (22/12/2026) · `dashboard/rendimiento.html` + `rendimiento.js` + `rendimiento-logica.js`
+- ✓ Medidor 1–100 por persona y del equipo. Cajeros (ventas del mes proporcional a los días, % sin NIT) y entrenadores (alumnos por turno). Metas en Firestore `config/rendimiento_<pais>` (las cambia Dirección; iniciales 60 ventas, 20 % sin NIT, 15 por turno).
+- Falta: ATC (ventas del CRM) y el resto del personal sin indicador en el ERP; Paraguay sin NIT por venta ni turnos de entrenadores. Ponderaciones: hoy todos los indicadores pesan igual (decide el director si cambia).
+
 ## Rendimiento por equipo (19/12/2026) · PARA DESPUÉS, no empezado
 Pedido del director: después del módulo de rendimiento por persona (medidor 1 a 100 con aguja, meta fija, todo el personal con usuario), crear otro módulo que mida el rendimiento **por equipo**. Mismo estilo de medidor, pero el número sale del conjunto de cada equipo, no de cada persona. Pendiente: definir qué es un equipo (por sucursal, por rol o por supervisor) y sus metas, con el director.
 
