@@ -86,6 +86,7 @@
     }
     function avanzar() { clearTimeout(E.reloj); E.i = L.siguiente(E.i, E.items.length); mostrar(); }
     function mostrar() {
+        if (E.enClase) return;   // el entrenador está dando una clase: la lista espera (ver clase-tv.js)
         try { mostrar1(); } catch (e) {
             /* Nunca quedarse en «Conectando»: se muestra qué pasó y se reintenta solo. */
             poner(espera("No se pudo mostrar el contenido", "Pantalla " + codigo + " · " + String((e && e.message) || e).slice(0, 80)));
@@ -328,6 +329,7 @@
             if (dorm) { clearTimeout(E.reloj); poner(el("div", "tv-negra")); } else { var q = document.querySelector(".tv-negra"); if (q) q.remove(); }
         }
         if (dorm) { $("tv-pie").textContent = ""; return; }
+        if (E.enClase) return;
         /* Pantalla del «Muro video wall»: no pasa listas; muestra fija las pantallas del muro que Dirección le eligió (por su código). */
         if (E.pantalla && E.pantalla.videowall) { $("tv-pie").textContent = ""; var fv = "videowall:" + (E.pantalla.llave || ""); if (E.firma !== fv) { E.firma = fv; E.items = []; videowallTv(); } return; }
         var prog = L.programa(E.pantalla, E.lista, Date.now(), new Date()), f = L.firma(prog) + (E.pantalla && E.pantalla.pausada ? "p" : "") + ((E.pantalla && E.pantalla.nombre) || "");
@@ -415,6 +417,23 @@
         }, function () {});
     }
 
+    /* ---------- clase en pantalla: el entrenador da la clase desde la app y la tele muestra ejercicio y contador ---------- */
+    var CLASE_TV = window.CM_CLASE_TV || ("https://southamerica-east1-" + ((window.CM_FIREBASE_CONFIG && window.CM_FIREBASE_CONFIG.projectId) || "centro-de-comando-a57cf") + ".cloudfunctions.net/claseTv");
+    function claseCambia(activa) {
+        if (activa === !!E.enClase) return;
+        E.enClase = activa;
+        if (activa) { clearTimeout(E.reloj); Array.prototype.forEach.call(document.querySelectorAll("#tv video"), function (v) { try { v.pause(); } catch (e) {} }); return; }
+        /* Terminó la clase: la lista sigue donde estaba (si no cambió mientras tanto). */
+        var f0 = E.firma; reprogramar(); if (E.firma === f0) mostrar();
+    }
+    function iniciarClase() {
+        if (E.claseLista || !window.ClaseTv || (E.pantalla && E.pantalla.videowall)) return;
+        E.claseLista = true;
+        window.ClaseTv.iniciar({ doc: col("tv_clase").doc(codigo), funcion: CLASE_TV, pais: pais, codigo: codigo, vista: !!q.get("vista"), secreto: secretoTv, desfase: function () { return A.desfase; }, alCambiar: claseCambia });
+    }
+    /* Demo para mostrar cómo se ve, sin Firebase ni código: pantalla.html?demo=clase (o ?demo=pin). */
+    if ((q.get("demo") === "clase" || q.get("demo") === "pin") && window.ClaseTv) { window.ClaseTv.demo(q.get("demo")); return; }
+
     /* ---------- arranque ---------- */
     if (!window.firebase || !firebase.firestore) { document.body.appendChild(el("p", "", "Esta pantalla no tiene internet. Revisá la conexión.")); return; }
     if (!L.codigoValido(codigo)) { pedirCodigo(""); return; }
@@ -450,6 +469,7 @@
         /* «Recargar» desde el panel: la pantalla vuelve a abrir la página (toma la última versión). */
         if (!primera && antes && E.pantalla.recargar && E.pantalla.recargar !== antes.recargar) { location.reload(); return; }
         if (primera) { primera = false; latido(); setInterval(latido, 60000); }
+        iniciarClase();
         escucharLista(E.pantalla.lista || null); escucharAcceso(E.pantalla.acceso_sucursal || null); reprogramar();
     }, function () { poner(espera("Sin conexión", "La pantalla " + codigo + " vuelve sola cuando haya internet")); });
     /* Cada medio minuto revisa horarios y avisos vencidos; de madrugada se recarga para tomar la última versión. */

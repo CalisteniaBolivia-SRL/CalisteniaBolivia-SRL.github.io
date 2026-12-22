@@ -313,6 +313,7 @@ exports.autoAlertas = auto.autoAlertas;
 exports.autoRecordatorio = auto.autoRecordatorio;
 /* Muro video wall en teles sin ingreso: sesión solo-muro y consultas de solo lectura, con la tele autorizada por Dirección. */
 exports.muroTv = require("./muro-tv").muroTv;
+exports.claseTv = require("./clase-tv").claseTv;
 /* Alertas de posibles robos: revisa las asistencias de cada día y guarda las sospechosas (solo Dirección). */
 exports.robosDiario = require("./robos").robosDiario;
 /* Aviso al teléfono cuando se publica una versión nueva en la Vista previa de la app. */
