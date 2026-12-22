@@ -14,7 +14,7 @@
     var CFGF = window.CM_FIREBASE_CONFIG || {};
     var URL_FN = window.CM_AUTO_URL || ("https://southamerica-east1-" + (CFGF.projectId || "centro-de-comando-a57cf") + ".cloudfunctions.net/auto");
     var CAL = window.CM_AUTO_CAL || "https://calistenia.servisofts.com";
-    var SCOPES = "calistenia:read clientes:read ventas:read caja:read reportes:read bancos:read facturacion:read molinetes:read";
+    var SCOPES = "calistenia:read clientes:read ventas:read caja:read reportes:read bancos:read facturacion:read molinetes:read asistencia:write";   // asistencia:write: el huellero registra la entrada como asistencia (22/12/2026)
     var $ = function (id) { return document.getElementById(id); };
     function el(tag, attrs, hijos) {
         var e = document.createElement(tag);
