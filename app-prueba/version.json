@@ -1,11 +1,15 @@
 {
-  "fecha": "2026-12-22T06:48:24.361Z",
+  "fecha": "2026-12-22T16:48:09.428Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "d8658bb",
+  "commit": "5db548a",
   "demo": true,
-  "mensaje": "Clase en pantalla: pantalla encendida también en Android/iOS, y npm ci que funcione con React 18",
+  "mensaje": "Notificaciones: pedir el permiso en Android 13 o más",
   "cambios": [
+    {
+      "fecha": "2026-12-22T12:45:27-04:00",
+      "texto": "Notificaciones: pedir el permiso en Android 13 o más"
+    },
     {
       "fecha": "2026-12-22T02:45:35-04:00",
       "texto": "Clase en pantalla: pantalla encendida también en Android/iOS, y npm ci que funcione con React 18"
@@ -61,11 +65,7 @@
     {
       "fecha": "2026-12-19T11:01:34-04:00",
       "texto": "Vista previa: cupones de aliados simulados (marcas de ejemplo, un uso por mes)"
-    },
-    {
-      "fecha": "2026-12-19T11:01:11-04:00",
-      "texto": "Cupones: el servidor viejo cuenta como «sin cupones» y se usa la lista fija"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · d8658bb"
+  "resumen": "2.0.72 · prueba-apk · 5db548a"
 }

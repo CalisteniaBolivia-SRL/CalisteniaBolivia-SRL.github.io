@@ -1,5 +1,12 @@
 [
   {
+    "fecha": "2026-12-22T16:48:09.428Z",
+    "version": "2.0.72",
+    "rama": "prueba-apk",
+    "commit": "5db548a",
+    "mensaje": "Notificaciones: pedir el permiso en Android 13 o más"
+  },
+  {
     "fecha": "2026-12-22T06:48:24.361Z",
     "version": "2.0.72",
     "rama": "prueba-apk",
