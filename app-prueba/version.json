@@ -1,11 +1,15 @@
 {
-  "fecha": "2026-12-22T06:42:48.624Z",
+  "fecha": "2026-12-22T06:48:24.361Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "3e04fc3",
+  "commit": "d8658bb",
   "demo": true,
-  "mensaje": "Clases en línea: mandar el token de sesión a la función",
+  "mensaje": "Clase en pantalla: pantalla encendida también en Android/iOS, y npm ci que funcione con React 18",
   "cambios": [
+    {
+      "fecha": "2026-12-22T02:45:35-04:00",
+      "texto": "Clase en pantalla: pantalla encendida también en Android/iOS, y npm ci que funcione con React 18"
+    },
     {
       "fecha": "2026-12-22T02:38:17-04:00",
       "texto": "Clases en línea: mandar el token de sesión a la función"
@@ -61,11 +65,7 @@
     {
       "fecha": "2026-12-19T11:01:11-04:00",
       "texto": "Cupones: el servidor viejo cuenta como «sin cupones» y se usa la lista fija"
-    },
-    {
-      "fecha": "2026-12-19T10:55:25-04:00",
-      "texto": "Cupones de aliados desde el servidor y videos en el orden del sistema interno"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · 3e04fc3"
+  "resumen": "2.0.72 · prueba-apk · d8658bb"
 }
