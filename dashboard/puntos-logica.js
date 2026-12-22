@@ -235,7 +235,7 @@
             h.filas.forEach(function (f) {
                 if (esGrupo(f)) { grupo = (f[c] || f[0]).trim(); return; }
                 var t = nombre(f); if (noEs(t) || noEs(f[0] || "")) return;
-                cols.forEach(function (x) { var v = numero(f[x.j]); if (v && !v.pct && v.n > 0 && llego(x.f, hoy)) agregar(f, t, v.n, cab[x.j], x.f, f[x.j]); });
+                cols.forEach(function (x) { var v = numero(f[x.j]); if (v && !v.pct && v.n > 0 && (opts.todo || llego(x.f, hoy))) agregar(f, t, v.n, cab[x.j], x.f, f[x.j]); });
             });
         } else {
             var cand = cab.map(function (_, j) { return j; }).filter(function (j) { return j !== c && h.num[j] && !/tasa|%|d[ií]as|cantidad/i.test(cab[j]); });
@@ -627,6 +627,137 @@
         return r;
     }
 
-    var API = { detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, sueldosMancomunado: sueldosMancomunado, resumenSueldos: resumenSueldos, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, tabDeFila: tabDeFila, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, esFilaTotal: esFilaTotal, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
+    /* ---------- ingresos contra el punto de equilibrio: real (desde que arrancó el sistema) y proyectado ----------
+       Tres pisos, como los pidió Dirección:
+         1) Punto de equilibrio de sucursal: lo que cuesta tener abiertas las sucursales (alquileres, servicios
+            básicos, sueldos y proveedores fijos).
+         2) Punto de equilibrio + responsabilidades: además, lo que no es de una sucursal (proveedores temporales,
+            dietas, créditos bancarios, préstamos y finiquitos).
+         3) Punto de equilibrio + responsabilidades + crowdfunding: además, las cuotas del crowdfunding.
+       Los costos salen de la planilla (una columna por mes); los ingresos, del sistema de cada país. */
+    var PISO_SUC = ["1.Alquileres", "2.Servicios Basicos", "3.Planilla Sueldo", "4.Proveedores Fijos"];
+    function claveMes(y, m) { return y + "-" + pad(m); }
+    function sumarMes(k, n) { var y = +k.slice(0, 4), m = +k.slice(5, 7) - 1 + n; return claveMes(y + Math.floor(m / 12), ((m % 12) + 12) % 12 + 1); }
+    function diasDelMes(k) { return new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate(); }
+    /* Costos de cada mes de la planilla del punto de equilibrio (pestaña resumen): { 'AAAA-MM': { suc, resp, rubros } }. */
+    function costosPorMes(h, hoy) {
+        var out = {}; if (!h || !h.cab || !h.filas) return out;
+        hoy = hoy || new Date();
+        var d = fija(h.cab), cols = columnasFecha(h.cab, hoy, d > 0 ? d : undefined, h.titulo).filter(function (c) { return !c.f.d; });
+        h.filas.forEach(function (f) {
+            if (esFilaTotal(f, h.num)) return;
+            var nom = [f[0], d > 0 ? f[d] : ""].filter(function (t) { return t && !numero(t); }).join(" ").trim();
+            if (!nom || NO_PAGO.test(nom) || RESUMEN.test(nom)) return;
+            var tab = tabDeFila(nom), piso = tab && PISO_SUC.indexOf(tab) >= 0 ? "suc" : "resp", rubro = tab ? tab.replace(/^\d+\.\s*/, "") : nom;
+            cols.forEach(function (c) {
+                var v = numero(f[c.j]); if (!v || v.pct) return;
+                var k = claveMes(c.f.y, c.f.m), o = out[k] || (out[k] = { suc: 0, resp: 0, rubros: {} });
+                o[piso] += v.n; o.rubros[rubro] = (o.rubros[rubro] || 0) + v.n;
+            });
+        });
+        return out;
+    }
+    /* Costo de cada mes de UNA pestaña (1.Alquileres, 2.Servicios Basicos…) o de su «Historial»: la fila TOTAL de cada
+       columna de mes; si no tiene, la suma de los renglones (sin los subtotales de grupo). { 'AAAA-MM': monto } */
+    function costosTab(g, hoy) {
+        var h = ordenar(g || []), out = {}; if (!h.filas.length) return out;
+        var d = fija(h.cab), cols = columnasFecha(h.cab, hoy || new Date(), d > 0 ? d : undefined, h.titulo).filter(function (c) { return !c.f.d; });
+        if (!cols.length) return out;
+        var tot = h.filas.filter(function (f) { return esFilaTotal(f, h.num); })[0];
+        var textos = function (f) { return f.filter(function (v, j) { return v !== "" && !(j && h.num[j]); }).length; };
+        var cu = h.filas.map(textos).filter(function (n) { return n > 0; }).sort(function (a, b) { return a - b; }), tip = cu.length ? cu[Math.floor(cu.length / 2)] : 1;
+        cols.forEach(function (c) {
+            var n = 0;
+            if (tot) { var v = numero(tot[c.j]); n = v && !v.pct ? v.n : 0; }
+            else h.filas.forEach(function (f) { if (tip > 1 && textos(f) === 1) return; var x = numero(f[c.j]); if (x && !x.pct && x.n > 0) n += x.n; });
+            if (n > 0) { var k = claveMes(c.f.y, c.f.m); out[k] = Math.max(out[k] || 0, Math.round(n * 100) / 100); }
+        });
+        return out;
+    }
+    /* Junta lo leído de las pestañas, de sus Historiales y lo guardado antes: de cada rubro y mes, lo más alto
+       (la planilla pone en 0 lo que ya se pagó; el costo del mes es lo más alto que se vio). lista: [{ tab, meses }] */
+    function unirCostos(lista, previo) {
+        var out = {};
+        var poner = function (k, tab, n) { if (!(n > 0)) return; var o = out[k] || (out[k] = {}); if (!(o[tab] >= n)) o[tab] = n; };
+        Object.keys(previo || {}).forEach(function (k) { Object.keys(previo[k] || {}).forEach(function (tab) { poner(k, tab, Number(previo[k][tab])); }); });
+        (lista || []).forEach(function (x) { Object.keys(x.meses || {}).forEach(function (k) { poner(k, x.tab, x.meses[k]); }); });
+        return out;
+    }
+    /* { mes: { rubro: monto } } → { mes: { suc, resp, rubros } } */
+    function pisos(mesTab) {
+        var out = {};
+        Object.keys(mesTab || {}).forEach(function (k) {
+            var o = out[k] = { suc: 0, resp: 0, rubros: {} };
+            Object.keys(mesTab[k]).forEach(function (tab) { var n = mesTab[k][tab]; o[PISO_SUC.indexOf(tab) >= 0 ? "suc" : "resp"] += n; o.rubros[tab.replace(/^\d+\.\s*/, "")] = n; });
+        });
+        return out;
+    }
+    /* Costo de un mes que viene: de cada rubro, lo más alto de los últimos 3 meses (hasta el de hoy). */
+    function baseCostos(mesTab, mesHoy) {
+        var por = {}, ks = Object.keys(mesTab || {}).filter(function (k) { return k <= mesHoy && k > sumarMes(mesHoy, -3); });
+        ks.forEach(function (k) { Object.keys(mesTab[k]).forEach(function (tab) { por[tab] = Math.max(por[tab] || 0, mesTab[k][tab]); }); });
+        if (!Object.keys(por).length) return null;
+        return pisos({ x: por }).x;
+    }
+    /* Cuotas del crowdfunding por mes, en la moneda del país; lo que está en otra moneda se cuenta aparte (no se convierte). */
+    function cuotasPorMes(h, moneda, hoy) {
+        var out = {}, otras = {};
+        pagos(h, "cf", { hoy: hoy || new Date(), todo: true, moneda: moneda }).forEach(function (p) {
+            if (!p.fecha) return; var k = p.fecha.slice(0, 7);
+            if (p.moneda === moneda) out[k] = (out[k] || 0) + p.monto; else otras[p.moneda] = (otras[p.moneda] || 0) + p.monto;
+        });
+        return { meses: out, otras: otras };
+    }
+    /* Proyección de los meses que vienen con el histórico:
+       - con dos años de historia: el mismo mes del año pasado × la tendencia (últimos 12 meses ÷ los 12 anteriores,
+         entre 0,7 y 1,3);
+       - si no: el promedio de los últimos 3 meses cerrados.
+       El mes en curso cierra al ritmo de lo que va (lo cobrado ÷ días que pasaron × días del mes). */
+    function proyectarIngresos(meses, hoyISO, nFut) {
+        var mesHoy = hoyISO.slice(0, 7), dia = +hoyISO.slice(8, 10), ks = Object.keys(meses || {}).filter(function (k) { return k <= mesHoy && meses[k] > 0; }).sort();
+        if (!ks.length) return { filas: [], metodo: null, tendencia: null };
+        var val = {}, filas = [], cerr = [];
+        for (var k = ks[0]; k < mesHoy; k = sumarMes(k, 1)) { val[k] = meses[k] || 0; cerr.push(k); filas.push({ mes: k, tipo: "real", real: val[k], ing: val[k] }); }
+        var rHoy = meses[mesHoy] || 0, dm = diasDelMes(mesHoy), cierre = dia > 0 && dia < dm ? Math.round(rHoy / dia * dm) : rHoy;
+        val[mesHoy] = cierre; filas.push({ mes: mesHoy, tipo: "curso", real: rHoy, ing: cierre });
+        var u12 = cerr.slice(-12), p12 = cerr.slice(-24, -12), suma = function (l) { return l.reduce(function (a, x) { return a + val[x]; }, 0); };
+        var tend = u12.length === 12 && p12.length === 12 && suma(p12) > 0 ? Math.min(1.3, Math.max(0.7, suma(u12) / suma(p12))) : null;
+        var u3 = cerr.slice(-3), prom3 = u3.length ? suma(u3) / u3.length : cierre;
+        for (var i = 1; i <= (nFut == null ? 12 : nFut); i++) {
+            var m = sumarMes(mesHoy, i), base = val[sumarMes(m, -12)], p = tend != null && base > 0 ? base * tend : prom3;
+            val[m] = Math.round(p); filas.push({ mes: m, tipo: "proy", real: null, ing: val[m] });
+        }
+        return { filas: filas, metodo: tend != null ? "anual" : "promedio", tendencia: tend };
+    }
+    /* Une ingresos, costos y crowdfunding mes por mes. o.costos: { mes: { suc, resp } }; o.base: el costo de un mes que
+       viene (baseCostos). Los meses que vienen toman lo más alto entre lo que trae la planilla y la base; el crowdfunding
+       que la planilla todavía no trae, el promedio de sus últimos 3 meses. Antes de la planilla, el mes queda sin costo. */
+    function proyeccionPE(o) {
+        var ing = o.ingresos || { filas: [] }, cos = o.costos || {}, cf = o.cuotas || {}, base = o.base || null;
+        var kc = Object.keys(cos).filter(function (k) { return cos[k].suc + cos[k].resp > 0; }).sort(), kf = Object.keys(cf).filter(function (k) { return cf[k] > 0; }).sort();
+        var promCf = function () { var l = kf.slice(-3); return l.length ? l.reduce(function (a, k) { return a + cf[k]; }, 0) / l.length : 0; };
+        return ing.filas.map(function (f) {
+            var c = cos[f.mes], cEst = false, q = cf[f.mes], qEst = false;
+            if (f.tipo === "proy" && base) { var s = c ? c.suc : 0, rp = c ? c.resp : 0; if (base.suc > s || base.resp > rp) cEst = true; c = { suc: Math.max(s, base.suc), resp: Math.max(rp, base.resp) }; }
+            if (c && !(c.suc + c.resp > 0)) c = null;
+            if (!c && kc.length && f.mes < kc[0]) c = null;
+            if (q == null && kf.length && f.mes > kf[kf.length - 1]) { q = promCf(); qEst = true; }
+            var r = { mes: f.mes, tipo: f.tipo, real: f.real, ing: f.ing, costoEstimado: cEst, cfEstimado: qEst };
+            if (c) {
+                r.pe1 = Math.round(c.suc); r.pe2 = Math.round(c.suc + c.resp); r.cf = Math.round(q || 0); r.pe3 = r.pe2 + r.cf;
+                r.res1 = Math.round(f.ing - r.pe1); r.res2 = Math.round(f.ing - r.pe2); r.res3 = Math.round(f.ing - r.pe3);
+            }
+            return r;
+        });
+    }
+    /* Ingresos por mes de la respuesta de reporte_ventas (agrupado por mes). */
+    function ingresosDe(r) {
+        if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = null; } }
+        if (r && r.result && !r.filas) r = r.result;
+        var o = {}; ((r && r.filas) || []).forEach(function (f) { var k = String(f.grupo || "").slice(0, 7); if (/^\d{4}-\d{2}$/.test(k)) o[k] = (o[k] || 0) + (Number(f.total) || 0); });
+        return o;
+    }
+
+    var API = { detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, sueldosMancomunado: sueldosMancomunado, resumenSueldos: resumenSueldos, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, tabDeFila: tabDeFila, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, esFilaTotal: esFilaTotal, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas, PISO_SUC: PISO_SUC, costosPorMes: costosPorMes, cuotasPorMes: cuotasPorMes, proyectarIngresos: proyectarIngresos, proyeccionPE: proyeccionPE, ingresosDe: ingresosDe, sumarMes: sumarMes, costosTab: costosTab, unirCostos: unirCostos, pisos: pisos, baseCostos: baseCostos };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PUNTOS = API;
 })(this);

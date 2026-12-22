@@ -1,11 +1,13 @@
 /* =====================================================================================================
    Proyectado · cálculo (sin pantalla; se prueba en pruebas/proyectado.test.js).
-   Tres versiones a 12 años con la misma planilla del punto de equilibrio:
-   - «limpio»: sin proveedores temporales, dietas o remuneración, créditos bancarios, préstamos por pagar ni finiquitos.
-   - «normal»: todos los egresos de la planilla.
-   - «crowdfunding»: el normal más los intereses del crowdfunding.
-   Cada mes usa lo real si existe (ingresos del sistema; egresos de la planilla o del historial guardado) y, si no,
-   la base mensual con su crecimiento anual. Lo real de los meses cerrados se guarda como historial (no se pierde
+   Tres versiones a 12 años con la misma planilla del punto de equilibrio (nombres de Dirección, 12/2026):
+   - «limpio» = Punto de equilibrio de sucursal: sin proveedores temporales, dietas o remuneración, créditos
+     bancarios, préstamos por pagar ni finiquitos.
+   - «normal» = Punto de equilibrio + responsabilidades: todos los egresos de la planilla.
+   - «crowdfunding» = Punto de equilibrio + responsabilidades + crowdfunding: además, los intereses del crowdfunding.
+   Cada mes usa lo real si existe (ingresos del sistema desde que arrancó; egresos de la planilla o del historial
+   guardado) y, si no, lo proyecta: ingresos con el histórico (el mismo mes del año pasado × la tendencia de los
+   últimos 12 meses) y egresos con la base mensual y su crecimiento anual. Lo real de los meses cerrados se guarda como historial (no se pierde
    cuando la planilla pasa al año siguiente).
    ===================================================================================================== */
 (function (raiz) {
@@ -13,11 +15,11 @@
     var MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
     var FUERA = /proveedor(es)?\s+temporal|dieta|remuneraci|renumeraci|credito|prestamo|finiquito/;
     var ESCENARIOS = [
-        { id: "limpio", nombre: "Punto de equilibrio limpio", ayuda: "Sin proveedores temporales, dietas o remuneración, créditos bancarios, préstamos por pagar ni finiquitos." },
-        { id: "normal", nombre: "Punto de equilibrio normal", ayuda: "Todos los egresos de la planilla, también los que se quitan en el limpio." },
-        { id: "crowdfunding", nombre: "Normal + crowdfunding", ayuda: "Todos los egresos de la planilla más los intereses del crowdfunding." }
+        { id: "limpio", nombre: "Punto de equilibrio de sucursal", ayuda: "Lo que cuesta tener abiertas las sucursales: alquileres, servicios básicos, sueldos y proveedores fijos (sin proveedores temporales, dietas o remuneración, créditos bancarios, préstamos por pagar ni finiquitos)." },
+        { id: "normal", nombre: "Punto de equilibrio + responsabilidades", ayuda: "Lo de sucursal más las responsabilidades que no son de una sucursal: proveedores temporales, dietas o remuneración, créditos bancarios, préstamos por pagar y finiquitos." },
+        { id: "crowdfunding", nombre: "Punto de equilibrio + responsabilidades + crowdfunding", ayuda: "Todo lo anterior más los intereses del crowdfunding." }
     ];
-    var AJUSTES = { crec_ing: 5, crec_gas: 5, base_ing: "tres", base_gas: "ultimo", anios: 12, tipo_cambio: 0, interes_mes: 0 };
+    var AJUSTES = { crec_ing: 5, crec_gas: 5, base_ing: "historico", base_gas: "ultimo", anios: 12, tipo_cambio: 0, interes_mes: 0 };
 
     function norm(s) { return String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
     function pad(n) { return (n < 10 ? "0" : "") + n; }
@@ -81,7 +83,10 @@
     function ajustes(a) {
         var o = {}; Object.keys(AJUSTES).forEach(function (k) { o[k] = a && a[k] != null && a[k] !== "" ? a[k] : AJUSTES[k]; });
         ["crec_ing", "crec_gas", "tipo_cambio", "interes_mes"].forEach(function (k) { o[k] = Number(o[k]); if (!isFinite(o[k])) o[k] = AJUSTES[k]; });
-        if (["tres", "ultimo", "curso"].indexOf(o.base_ing) < 0) o.base_ing = AJUSTES.base_ing;
+        /* Antes de la versión 2 la partida guardada era «tres»: Dirección pidió proyectar con el histórico. */
+        if (!(a && a.v >= 2) && o.base_ing === "tres") o.base_ing = "historico";
+        if (["historico", "tres", "ultimo", "curso"].indexOf(o.base_ing) < 0) o.base_ing = AJUSTES.base_ing;
+        o.v = 2;
         if (["tres", "ultimo"].indexOf(o.base_gas) < 0) o.base_gas = AJUSTES.base_gas;
         o.anios = Math.max(1, Math.min(20, Math.round(Number(o.anios) || 12)));
         return o;
@@ -99,21 +104,31 @@
             if (ingresos && ingresos[k] > 0) n.ing = Math.round(ingresos[k]);
             if (egr.limpio && k in egr.limpio) n.limpio = egr.limpio[k];
             if (egr.normal && k in egr.normal) n.normal = egr.normal[k];
-            Object.keys(n).forEach(function (c) { if (h[c] !== n[c]) { h[c] = n[c]; cambio = true; } });
+            /* ingresos: manda lo leído hoy; egresos: lo más alto (la planilla pone en 0 lo que ya se pagó) */
+            Object.keys(n).forEach(function (c) { var v = c === "ing" || !(h[c] > n[c]) ? n[c] : h[c]; if (h[c] !== v) { h[c] = v; cambio = true; } });
             if (Object.keys(h).length) nuevo[k] = h;
         });
         var ing = Object.assign({}, ingresos), lim = Object.assign({}, egr.limpio), nor = Object.assign({}, egr.normal);
         Object.keys(nuevo).forEach(function (k) {
             var h = nuevo[k];
             if (!(ing[k] > 0) && h.ing > 0) ing[k] = h.ing;
-            if (!(k in lim) && h.limpio != null) lim[k] = h.limpio;
-            if (!(k in nor) && h.normal != null) nor[k] = h.normal;
+            if (h.limpio != null && (!(k in lim) || h.limpio > lim[k])) lim[k] = h.limpio;
+            if (h.normal != null && (!(k in nor) || h.normal > nor[k])) nor[k] = h.normal;
         });
         return { historial: nuevo, cambio: cambio, ingresos: ing, egresos: { limpio: lim, normal: nor } };
     }
 
+    function sumarMes(k, n) { var y = +k.slice(0, 4), m = +k.slice(5, 7) - 1 + n; return mesK(y + Math.floor(m / 12), ((m % 12) + 12) % 12 + 1); }
+    /* Tendencia: los últimos 12 meses cerrados contra los 12 anteriores (entre 0,7 y 1,3). Sin dos años de historia: null. */
+    function tendencia(ing, mesHoy) {
+        var cerr = []; for (var k = sumarMes(mesHoy, -24); k < mesHoy; k = sumarMes(k, 1)) cerr.push(ing[k] || 0);
+        var p = cerr.slice(0, 12).reduce(function (s, x) { return s + x; }, 0), u = cerr.slice(12).reduce(function (s, x) { return s + x; }, 0);
+        if (cerr.slice(0, 12).some(function (x) { return !(x > 0); }) || !(p > 0)) return null;
+        return Math.min(1.3, Math.max(0.7, u / p));
+    }
     function baseIngresos(ing, mesHoy, estimadoHoy, modo) {
         var cerrados = Object.keys(ing).filter(function (k) { return k < mesHoy && ing[k] > 0; }).sort();
+        if (modo === "historico") { var tz = tendencia(ing, mesHoy); if (tz != null) return { valor: null, tendencia: tz, texto: "el mismo mes del año pasado × la tendencia de los últimos 12 meses (" + (tz >= 1 ? "+" : "−") + Math.abs(Math.round((tz - 1) * 100)) + " %); desde el segundo año, el crecimiento de los ajustes" }; }
         if (modo === "curso" && estimadoHoy > 0) return { valor: estimadoHoy, texto: "el mes en curso estimado a fin de mes" };
         if (modo === "ultimo" && cerrados.length) { var u = cerrados[cerrados.length - 1]; return { valor: ing[u], texto: "el último mes cerrado (" + u + ")" }; }
         var t = cerrados.slice(-3); if (!t.length) return { valor: estimadoHoy || 0, texto: "el mes en curso estimado" };
@@ -134,34 +149,50 @@
         var realHoy = ing[mesHoy] || 0, estHoy = dia > 0 ? realHoy / dia * diasMes : realHoy;
         var bi = baseIngresos(ing, mesHoy, estHoy, A.base_ing), bg = baseEgresos(gas, A.base_gas);
         var desde = Object.keys(ing).concat(Object.keys(gas)).filter(function (k) { return k < mesHoy; }).sort()[0], yIni = desde ? Math.min(y0, +desde.slice(0, 4)) : y0;
-        var meses = [], anios = [], acum = 0;
+        var primerGas = Object.keys(gas).filter(function (k) { return gas[k] > 0; }).sort()[0];
+        var meses = [], anios = [], acum = 0, val = {}, prom3 = bi.valor || 0;
+        Object.keys(ing).forEach(function (k) { if (k < mesHoy) val[k] = ing[k]; });
+        if (bi.tendencia != null) { var c3 = Object.keys(ing).filter(function (k) { return k < mesHoy && ing[k] > 0; }).sort().slice(-3); prom3 = prom(c3.map(function (k) { return ing[k]; })); }
         for (var y = yIni; y <= y0 + A.anios; y++) {
             var k0 = y - y0, fi = Math.pow(1 + A.crec_ing / 100, Math.max(0, k0)), fg = Math.pow(1 + A.crec_gas / 100, Math.max(0, k0));
-            var Y = { anio: y, ingresos: 0, egresos: 0, realIng: 0, realGas: 0 };
+            var Y = { anio: y, ingresos: 0, egresos: null, realIng: 0, realGas: 0 };
             for (var m = 1; m <= 12; m++) {
                 var k = mesK(y, m), o = { mes: k };
                 if (k < mesHoy) { o.ingresos = ing[k] || 0; o.fuenteIng = "real"; }
                 else if (k === mesHoy) { o.ingresos = Math.max(realHoy, estHoy); o.fuenteIng = "curso"; o.realHasta = realHoy; }
+                else if (bi.tendencia != null) {
+                    /* la temporada del último año real (el mismo mes) × la tendencia; desde el segundo año, el crecimiento de los ajustes */
+                    var n = 0, kk = k; while (kk > mesHoy) { kk = sumarMes(kk, -12); n++; }
+                    var ant = val[kk]; o.ingresos = (ant > 0 ? ant : prom3) * bi.tendencia * Math.pow(1 + A.crec_ing / 100, n - 1); o.fuenteIng = "proy";
+                }
                 else { o.ingresos = bi.valor * fi; o.fuenteIng = "proy"; }
-                if (k in gas) { o.egresos = gas[k]; o.fuenteGas = "real"; } else { o.egresos = bg.valor * fg; o.fuenteGas = "proy"; }
-                o.egresos += extra; o.extra = extra;
-                o.resultado = o.ingresos - o.egresos;
+                val[k] = o.ingresos;
+                /* lo que la planilla trae del mes (los que vienen, solo si tiene monto y no es menos que la base) */
+                if (k in gas && (k <= mesHoy || gas[k] >= bg.valor * fg)) { o.egresos = gas[k]; o.fuenteGas = k <= mesHoy ? "real" : "plan"; }
+                else if (k < mesHoy && (!primerGas || k < primerGas)) { o.egresos = null; o.fuenteGas = "sin"; }   // antes de la planilla: sin dato (no se inventa)
+                else if (!(bg.valor > 0) && !extra) { o.egresos = null; o.fuenteGas = "sin"; }   // sin planilla: no hay egreso que proyectar
+                else { o.egresos = bg.valor * fg; o.fuenteGas = "proy"; }
+                if (o.egresos != null) { o.egresos += extra; o.extra = extra; o.resultado = o.ingresos - o.egresos; } else { o.extra = 0; o.resultado = null; }
                 meses.push(o);
-                Y.ingresos += o.ingresos; Y.egresos += o.egresos;
-                if (o.fuenteIng !== "proy") Y.realIng++;
-                if (o.fuenteGas !== "proy") Y.realGas++;
+                Y.ingresos += o.ingresos;
+                if (o.egresos != null) { Y.egresos = (Y.egresos || 0) + o.egresos; Y.ingConGas = (Y.ingConGas || 0) + o.ingresos; }
+                if (o.fuenteIng === "real") Y.realIng++; else if (o.fuenteIng === "curso") Y.curso = true;
+                if (o.fuenteGas === "real" || (o.fuenteGas === "sin" && k < mesHoy)) Y.realGas++;
             }
-            Y.resultado = Y.ingresos - Y.egresos; acum += Y.resultado; Y.acumulado = acum;
-            Y.margen = Y.ingresos ? Y.resultado / Y.ingresos : null;
-            Y.fuente = Y.realIng === 12 && Y.realGas === 12 ? "real" : Y.realIng || Y.realGas ? "mixto" : "proy";
+            /* el resultado del año cuenta solo los meses que tienen egresos (los de antes de la planilla no) */
+            Y.resultado = Y.egresos == null ? null : Y.ingConGas - Y.egresos; if (Y.resultado != null) acum += Y.resultado; Y.acumulado = Y.resultado == null ? null : acum;
+            Y.margen = Y.resultado != null && Y.ingConGas ? Y.resultado / Y.ingConGas : null;
+            Y.fuente = Y.realIng === 12 && Y.realGas === 12 ? "real" : Y.realIng || Y.realGas || Y.curso ? "mixto" : "proy";
             anios.push(Y);
         }
         var gMes = bg.valor + extra;
+        /* con el histórico, el ingreso por mes de partida es el promedio de los próximos 12 meses proyectados */
+        if (bi.tendencia != null) { var p12 = meses.filter(function (o) { return o.mes > mesHoy; }).slice(0, 12); bi.valor = prom(p12.map(function (o) { return o.ingresos; })); }
         return { ajustes: A, baseIng: bi, baseGas: bg, extraMes: extra, meses: meses, anios: anios, mesHoy: mesHoy, estimadoHoy: estHoy, realHoy: realHoy,
             equilibrio: { egresoMes: gMes, ingresoMes: bi.valor, cobertura: gMes ? bi.valor / gMes : null, margenMes: bi.valor - gMes } };
     }
 
-    var API = { FUERA: FUERA, ESCENARIOS: ESCENARIOS, AJUSTES: AJUSTES, norm: norm, monto: monto, mesDe: mesDe, leerResumen: leerResumen, egresos: egresos, interesMes: interesMes, ajustes: ajustes, unirHistorial: unirHistorial, baseIngresos: baseIngresos, baseEgresos: baseEgresos, proyectar: proyectar };
+    var API = { FUERA: FUERA, ESCENARIOS: ESCENARIOS, AJUSTES: AJUSTES, norm: norm, monto: monto, mesDe: mesDe, leerResumen: leerResumen, egresos: egresos, interesMes: interesMes, ajustes: ajustes, unirHistorial: unirHistorial, baseIngresos: baseIngresos, baseEgresos: baseEgresos, proyectar: proyectar, tendencia: tendencia, sumarMes: sumarMes };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     raiz.PROYECTADO = API;
 })(typeof window !== "undefined" ? window : globalThis);
