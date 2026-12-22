@@ -122,10 +122,18 @@ async function quienEs(b, x, d, ahora, verificar) {
             if (general.exigir_token) throw falla("No pudimos verificar tu sesión. Probá de nuevo en un rato.", 503);
             return x.key; // servidor caído en modo transición: como antes
         }
-        if (!k) throw falla(SESION_VENCIDA, 401);
+        if (!k) { // token vencido o revocado: exigiendo (o sin key_usuario) se rechaza; en transición, como sin token
+            if (general.exigir_token || !x.key) throw falla(SESION_VENCIDA, 401);
+            return x.key;
+        }
         if (!c || c.k !== k || ahora - c.t >= CACHE_ABONO_MS) SESION.set(h, { t: ahora, k }); if (SESION.size > 5000) SESION.delete(SESION.keys().next().value);
-        // Token de otro usuario (quedó de una sesión anterior, o alguien probando): se rechaza.
-        if (x.key && x.key !== k) { console.warn("claseOnline: token de otro usuario", x.key, "->", k); throw falla(SESION_VENCIDA, 401); }
+        // Token de otro usuario (quedó de una sesión anterior, o alguien probando). Exigiendo: se rechaza.
+        // En transición se ignora el token y se sigue como sin token (no da más acceso que no mandarlo).
+        if (x.key && x.key !== k) {
+            console.warn("claseOnline: token de otro usuario", x.key, "->", k);
+            if (general.exigir_token) throw falla(SESION_VENCIDA, 401);
+            return x.key;
+        }
         return k;
     }
     if (x.key && general.exigir_token && EXIGE_TOKEN.has(b.accion)) throw falla(SESION_VENCIDA, 401);
