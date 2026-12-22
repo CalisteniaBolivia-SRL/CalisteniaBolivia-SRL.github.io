@@ -86,10 +86,18 @@
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
   /* Módulos que se pueden elegir (Mi entrenamiento y Mi carrera son de todos: no se eligen). */
   var ELEGIBLES = M.lista.filter(function (m) { return !m.todos || m.elegible; });
-  /* Permisos de datos que necesita cada módulo: el primero de su lista (mismos nombres que /centro_mando). */
+  /* Permisos de datos que necesita cada módulo (mismos nombres que /centro_mando). De los que sirven para un módulo
+     se toma el más bajo, y si otro módulo del rol ya dio uno que sirve, no se agrega nada: así un rol de ATC no recibe
+     Dirección por un módulo que también ve Dirección (antes se tomaba el primero de la lista). */
+  var POTENCIA = { muro: 1, atc: 2, atencion: 2, jefe_atc: 3, mantenimiento: 3, supervision: 4, marketing: 4, reportes: 4, legal: 5, rrhh: 6, contabilidad: 7, accionistas: 7, administracion: 8, direccion: 9 };
+  function pot(x) { return POTENCIA[x] || 5; }
   function tablerosDe(ids) {
-    var t = [];
-    ELEGIBLES.forEach(function (m) { if (ids.indexOf(m.id) >= 0 && m.permisos && m.permisos[0] && t.indexOf(m.permisos[0]) < 0) t.push(m.permisos[0]); });
+    var t = [], ms = ELEGIBLES.filter(function (m) { return ids.indexOf(m.id) >= 0 && m.permisos && m.permisos.length; });
+    ms.sort(function (a, b) { return a.permisos.length - b.permisos.length; });   // primero los que tienen una sola opción
+    ms.forEach(function (m) {
+      if (m.permisos.some(function (x) { return t.indexOf(x) >= 0; })) return;
+      t.push(m.permisos.slice().sort(function (a, b) { return pot(a) - pot(b); })[0]);
+    });
     return t;
   }
   function grupos() {
@@ -261,6 +269,13 @@
       /* Cada persona con lo que le da el ERP (áreas de /centro_mando) y sus roles: sirve para ver por qué ve lo que ve. */
       d.usuarios = r[2].docs.map(function (x) { var u = x.data(); return { id: x.id, nombre: u.nombre || u.usuario || x.id, usuario: u.usuario || "", erp: (p === "paraguay" ? u.erp_py : u.erp_bo) || [], base: !!(p === "paraguay" ? u.base_py : u.base_bo), roles: u[campo] || [] }; });
       datos[p] = d;
+      /* Roles guardados con la regla vieja: se corrigen solos sus permisos de datos (los módulos elegidos no cambian). */
+      Object.keys(d.cfg).forEach(function (k) {
+        var c = d.cfg[k]; if (!Array.isArray(c.modulos)) return;
+        var nt = tablerosDe(c.modulos);
+        if (nt.slice().sort().join(",") === (c.tableros || []).slice().sort().join(",")) return;
+        db.collection("cm_rol_cfg").doc(k).set({ tableros: nt, fecha_permisos: new Date().toISOString() }, { merge: true }).then(function () { c.tableros = nt; }).catch(function () {});
+      });
     });
   }
   pintarPaises(); pintar();
