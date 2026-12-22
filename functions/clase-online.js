@@ -13,7 +13,10 @@
      ol_config/general   { texto_paquete }
      ol_config/cloudflare { cuenta, token, dominio } de la cuenta de video, SOLO para Bolivia/todos los países (la escribe
                          Dirección desde el portal y nadie la puede leer; solo esta función)
-   Riesgo conocido: la app manda key_usuario y se confía en él, igual que en el resto del sistema de la app.
+   Quién es el usuario: si la app manda token_sesion (Bolivia), se valida en el servidor de Calistenia
+     (usuario.verificarSesion por POST /api) y se usa el key_usuario que devuelve el servidor, no el que manda la app.
+     Sin token, por ahora se acepta el key_usuario (transición hasta que todos tengan la app nueva); con
+     ol_config/general.exigir_token = true se exige el token para programar, transmitir, terminar, cancelar y ver.
    ===================================================================================================== */
 const crypto = require("crypto");
 const S = require("./cf-stream");
@@ -90,6 +93,45 @@ async function configVideo(d, ahora) {
     return v;
 }
 
+/* ---------- quién es el usuario ---------- */
+const URL_SERVIDOR = "https://calistenia.servisofts.com/http/api"; // confirmar con Servisofts; se cambia en ol_config/general.servidor_api
+const SESION = new Map();
+const SESION_VENCIDA = "Tu sesión venció. Cerrá sesión y volvé a entrar.";
+const EXIGE_TOKEN = new Set(["programar", "transmitir", "terminar", "cancelar", "ver", "mis_clases"]);
+async function verificarReal(token, url) {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
+    try {
+        const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal,
+            body: JSON.stringify({ component: "usuario", type: "verificarSesion", token_sesion: token }) });
+        const j = await r.json().catch(() => ({}));
+        if (j.estado === "exito" && j.data && KEY.test(j.data.key_usuario || "")) return j.data.key_usuario;
+        if (j.error === "token_invalido") return null;
+        throw new Error("respuesta inesperada del servidor (" + r.status + ")");
+    } finally { clearTimeout(t); }
+}
+/* Devuelve el key_usuario a usar. verificar(token, url) -> key | null (inválido) | lanza (servidor caído). */
+async function quienEs(b, x, d, ahora, verificar) {
+    const token = txt(b.token_sesion, 200);
+    const general = x.p === "" ? ((await d.leer("ol_config", "general")) || {}) : {};
+    if (token && x.p === "") {
+        const h = crypto.createHash("sha256").update(token).digest("hex"), c = SESION.get(h);
+        if (c && ahora - c.t < CACHE_ABONO_MS) return c.k;
+        let k;
+        try { k = await (verificar || verificarReal)(token, txt(general.servidor_api, 300) || process.env.SERVIDOR_API_URL || URL_SERVIDOR); }
+        catch (e) {
+            console.warn("claseOnline verificar sesión", e.message);
+            if (general.exigir_token) throw falla("No pudimos verificar tu sesión. Probá de nuevo en un rato.", 503);
+            return x.key; // servidor caído en modo transición: como antes
+        }
+        if (!k) throw falla(SESION_VENCIDA, 401);
+        SESION.set(h, { t: ahora, k }); if (SESION.size > 5000) SESION.delete(SESION.keys().next().value);
+        if (x.key && x.key !== k) console.warn("claseOnline: key_usuario distinto al de la sesión", x.key, "->", k);
+        return k;
+    }
+    if (x.key && general.exigir_token && EXIGE_TOKEN.has(b.accion)) throw falla(SESION_VENCIDA, 401);
+    return x.key;
+}
+
 function base(b) {
     const pais = PREF[b.pais] != null ? b.pais : "bolivia", key = txt(b.key_usuario, 64);
     if (key && !KEY.test(key)) throw falla("Usuario inválido.");
@@ -142,9 +184,10 @@ function validarClase(k, ahora) {
     return { titulo, descripcion, nivel, inicio, duracion_min: dur };
 }
 
-async function atender(b, d, s, mcp) {
+async function atender(b, d, s, mcp, verificar) {
     b = b || {}; d = d || firestoreReal();
     const ahora = d.ahora(), x = base(b);
+    x.key = await quienEs(b, x, d, ahora, verificar);
     s = s || S.crear(await configVideo(d, ahora));
     switch (b.accion) {
         case "catalogo": {
@@ -268,4 +311,4 @@ try {
     });
 } catch (e) { if (e.code !== "MODULE_NOT_FOUND") throw e; }
 
-exports._internos = { atender, abonoDe, abonoDeFicha, validarClase, configVideo, CACHE, NO_VERIFICA, SIN_ABONO, NO_HABILITADO, limpiarConfig: () => { CFG = null; } };
+exports._internos = { atender, quienEs, SESION, abonoDe, abonoDeFicha, validarClase, configVideo, CACHE, NO_VERIFICA, SIN_ABONO, NO_HABILITADO, limpiarConfig: () => { CFG = null; } };

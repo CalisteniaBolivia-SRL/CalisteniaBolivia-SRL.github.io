@@ -206,3 +206,36 @@ test("sin la cuenta de video cargada: se publica igual; catálogo configurado=fa
         if (viejo.c != null) process.env.CF_STREAM_CUENTA = viejo.c; if (viejo.t != null) process.env.CF_STREAM_TOKEN = viejo.t; if (viejo.d != null) process.env.CF_STREAM_DOMINIO = viejo.d;
     }
 });
+
+test("sesión: con token se usa el usuario que dice el servidor, no el que manda la app", async () => {
+    M.CACHE.clear(); M.SESION.clear();
+    const d = base(), s = nube(true);
+    const ver = async (t) => (t === "tok-profe" ? PROFE : null);
+    // La app dice ser OTRO, pero el token es de PROFE: programa como PROFE (habilitado).
+    const r = await M.atender({ accion: "programar", key_usuario: OTRO, token_sesion: "tok-profe", clase: clase() }, d, s, erp({}), ver);
+    assert.equal(r.clase.entrenador.key_usuario, PROFE);
+    // Token inválido: 401.
+    await assert.rejects(M.atender({ accion: "mis_clases", key_usuario: PROFE, token_sesion: "malo" }, d, s, erp({}), ver), (e) => e.estado === 401);
+});
+
+test("sesión: sin token se acepta el key_usuario (transición) salvo con exigir_token", async () => {
+    M.CACHE.clear(); M.SESION.clear();
+    const d = base(), s = nube(true);
+    const r = await M.atender({ accion: "mis_clases", key_usuario: PROFE }, d, s, erp({}));
+    assert.ok(Array.isArray(r.clases));
+    await d.escribir("ol_config", "general", { exigir_token: true });
+    await assert.rejects(M.atender({ accion: "mis_clases", key_usuario: PROFE }, d, s, erp({})), (e) => e.estado === 401);
+    // El catálogo sigue abierto aunque se exija el token.
+    const c = await M.atender({ accion: "catalogo", key_usuario: PROFE }, d, s, erp({}));
+    assert.ok(Array.isArray(c.clases));
+});
+
+test("sesión: si el servidor no responde, en transición sigue como antes y exigiendo da 503", async () => {
+    M.CACHE.clear(); M.SESION.clear();
+    const d = base(), s = nube(true);
+    const caido = async () => { throw new Error("timeout"); };
+    const r = await M.atender({ accion: "mis_clases", key_usuario: PROFE, token_sesion: "x" }, d, s, erp({}), caido);
+    assert.ok(Array.isArray(r.clases));
+    await d.escribir("ol_config", "general", { exigir_token: true });
+    await assert.rejects(M.atender({ accion: "mis_clases", key_usuario: PROFE, token_sesion: "x" }, d, s, erp({}), caido), (e) => e.estado === 503);
+});
