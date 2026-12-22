@@ -107,3 +107,11 @@ test("monedas separadas: la del encabezado, la de la celda o la del país", () =
   assert.deepEqual(P.pagos(e, "0", { hoy: HOY, moneda: "Bs" }).map((p) => p.moneda), ["Bs", "USD"]);
   assert.equal(P.textoMonedas([{ moneda: "Bs", monto: 100 }, { moneda: "USD", monto: 50 }, { moneda: "Bs", monto: 20 }]), "Bs 120 + USD 50");
 });
+test("renglón del punto de equilibrio → su pestaña de detalle", () => {
+  assert.equal(P.tabDeFila("Alquileres"), "1.Alquileres"); assert.equal(P.tabDeFila("Alquiler"), "1.Alquileres");
+  assert.equal(P.tabDeFila("Servicios básicos"), "2.Servicios Basicos"); assert.equal(P.tabDeFila("2. Servicio Básico"), "2.Servicios Basicos");
+  assert.equal(P.tabDeFila("Planilla de sueldos"), "3.Planilla Sueldo"); assert.equal(P.tabDeFila("Proveedores fijos"), "4.Proveedores Fijos");
+  assert.equal(P.tabDeFila("Proveedores"), null);   // empata fijos con temporales: no se adivina
+  assert.equal(P.tabDeFila("Créditos bancarios"), "7.Creditos Bancarios"); assert.equal(P.tabDeFila("Dieta"), "6.Dieta o Remuneracion");
+  assert.equal(P.tabDeFila("Total alquileres"), null); assert.equal(P.tabDeFila("Ventas"), null); assert.equal(P.tabDeFila(""), null);
+});

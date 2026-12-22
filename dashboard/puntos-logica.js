@@ -391,6 +391,20 @@
         });
         return out;
     }
+    /* Renglón del resumen del punto de equilibrio («Alquileres», «Servicios básicos», «Planilla de sueldos»…) → la pestaña
+       de la planilla con su detalle (1.Alquileres, 2.Servicios Basicos…). Se compara por raíz de palabra (5 letras), así
+       «Alquiler» encuentra «1.Alquileres». Si dos pestañas empatan, no se elige ninguna. Los totales no se abren. */
+    function tabDeFila(texto, tabs) {
+        var t = norm(texto).replace(/^\d+\s*[.)-]?\s*/, ""); if (!t || /^(sub)?total\b/.test(t)) return null;
+        var raices = function (x) { return norm(x).replace(/^\d+\s*[.)-]?\s*/, "").split(/[^a-z0-9]+/).filter(function (w) { return w.length >= 4; }).map(function (w) { return w.slice(0, 5); }); };
+        var mias = raices(t); if (!mias.length) return null;
+        var mejor = null, max = 0, empate = false;
+        (tabs || TABS_PE).forEach(function (tb) {
+            var n = 0; raices(tb).forEach(function (r) { if (mias.indexOf(r) >= 0) n++; });
+            if (n > max) { max = n; mejor = tb; empate = false; } else if (n && n === max) empate = true;
+        });
+        return max && !empate ? mejor : null;
+    }
     /* Enlace a la planilla de detalle que cada pestaña trae arriba («Link de Detalle»). */
     function detalleDe(filas) {
         for (var i = 0; i < Math.min((filas || []).length, 3); i++) for (var j = 0; j < filas[i].length; j++) { var m = /https?:\/\/docs\.google\.com\/spreadsheets\/d\/[a-zA-Z0-9_-]{20,}/.exec(String(filas[i][j] || "")); if (m) return m[0]; }
@@ -598,6 +612,6 @@
         return r;
     }
 
-    var API = { detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, sueldosMancomunado: sueldosMancomunado, resumenSueldos: resumenSueldos, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
+    var API = { detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, sueldosMancomunado: sueldosMancomunado, resumenSueldos: resumenSueldos, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, tabDeFila: tabDeFila, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PUNTOS = API;
 })(this);

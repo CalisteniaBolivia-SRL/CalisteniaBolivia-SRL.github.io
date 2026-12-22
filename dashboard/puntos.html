@@ -18,7 +18,7 @@
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=20"></script>
 <script src="fb-cxp.js?v=10"></script>
-<script src="puntos-logica.js?v=13"></script>
+<script src="puntos-logica.js?v=14"></script>
 <script src="pe-pagar.js?v=5"></script>
 <script src="pagos.js?v=1"></script>
 <script>
@@ -62,6 +62,15 @@
   .pe-form { display: flex; flex-direction: column; gap: 14px; }
   .pe-form textarea { width: 100%; min-height: 78px; font-family: inherit; font-size: 13px; }
   .pe-pasos { margin: 0; padding-left: 20px; font-size: 13px; color: var(--kt-C4C8CE); } .pe-pasos li { margin: 3px 0; }
+  .pe-tabla tr.is-desp { cursor: pointer; }
+  .pe-tabla tr.is-desp:hover td { background: var(--kb-1F2125); }
+  .pe-tabla tr.is-abierta td { background: var(--kb-1A1C20); }
+  .pe-abrir { background: none; border: 0; padding: 0; margin: 0; font: inherit; font-weight: 600; color: var(--kt-FFFFFF); cursor: pointer; text-align: left; }
+  .pe-abrir:focus-visible { outline: 2px solid #E30613; outline-offset: 2px; }
+  .pe-tabla tr.pe-desp > td { padding: 8px 10px 14px; background: var(--kb-0F1012); white-space: normal; box-shadow: inset 3px 0 0 #E30613; }
+  .pe-tabla tr.pe-desp:hover > td { background: var(--kb-0F1012); }
+  .pe-sub { position: sticky; left: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .pe-sub .pe-scroll { max-height: 420px; }
   .pe-vacio { border: 1px dashed var(--kl-3A3D42); padding: 18px; text-align: center; color: var(--kt-A4A8AF); }
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
@@ -85,6 +94,6 @@
   <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
   <div id="pe-vista" style="display:flex;flex-direction:column;gap:14px"></div>
 </main>
-<script src="puntos.js?v=9"></script>
+<script src="puntos.js?v=10"></script>
 </body>
 </html>
