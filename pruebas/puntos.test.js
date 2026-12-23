@@ -177,3 +177,21 @@ test("cuotas del crowdfunding por mes, también las que vienen (meses con el añ
   const c = P.cuotasPorMes(h, "Bs", new Date(2026, 11, 22));
   assert.deepEqual(c.meses, { "2026-11": 100, "2026-12": 150, "2027-01": 150 });
 });
+
+test("crowdfunding: no suma dos veces subtotales ni el TOTAL; la moneda la dice el encabezado", () => {
+  const g = [
+    ["N°", "Fecha de inicio", "Nombre y Apellido de Inversionista", "Inversion (USD)", "Inversion (Bs)", "Interes Anual"],
+    ["", "Interes Fijos", "", "$1.000,00", "$5.000,00", "15%"],
+    ["1", "", "Persona Uno", "$1.000,00", "", "10,00%"],
+    ["2", "", "Persona Dos", "", "3.000,00", "20,00%"],
+    ["3", "", "Persona Tres", "", "2.000,00", "20,00%"],
+    ["", "", "TOTAL (INTERES FIJOS)", "$1.000,00", "5.000,00", ""]
+  ];
+  const h = P.ordenar(g);
+  const k = (t) => h.claves.find((c) => c.t === t);
+  assert.strictEqual(k("Total inversion (usd)").n, 1000);
+  assert.strictEqual(k("Total inversion (bs)").txt, "Bs " + P.fmt(5000));
+  assert.strictEqual(k("Total invertido en bolivianos").n, 5000 + 6960);
+  assert.strictEqual(k("Interés al año · Inversion (Bs)").n, 1000);   // 3.000 × 20 % + 2.000 × 20 %
+  assert.strictEqual(P.monedaDe("Inversion (Bs)", "$5.000,00", "Bs"), "Bs");
+});
