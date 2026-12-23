@@ -70,7 +70,7 @@
         var cab = filas[0], esCab = cab.filter(function (x) { return x && !numero(x); }).length >= Math.max(1, Math.ceil(cab.filter(function (x) { return x; }).length * 0.6));
         if (esCab && filas.length > 1) filas = filas.slice(1); else cab = cab.map(function (x, i) { return i === 0 ? "Concepto" : "Columna " + (i + 1); });
         /* encabezado limpio: sin el enlace de la planilla de detalle ni los rótulos «Link de Detalle», «Link Oficina»… */
-        cab = cab.map(function (x) { return String(x || "").replace(/https?:\/\/\S+/g, " ").replace(/\blink\s+(de\s+detalle|oficina|atc|entrenadores|limpieza)\b/gi, " ").replace(/\s+/g, " ").trim(); });
+        cab = cab.map(function (x) { return String(x || "").replace(/^.*\bNIT\s*[:.]?\s*\d+\s*/i, "").replace(/https?:\/\/\S+/g, " ").replace(/\blink\s+(de\s+detalle|oficina|atc|entrenadores|limpieza)\b/gi, " ").replace(/\s+/g, " ").trim(); });
         var sinTit = cab.map(function (x) { return !x; });
         cab = cab.map(function (x, i) { return x || (i === 0 ? "Concepto" : "Columna " + (i + 1)); });
         /* columnas numéricas: más de la mitad de sus celdas con valor son números */
@@ -100,10 +100,11 @@
         /* columna de lo que puso cada uno (capital, monto, préstamo…): pesa en la tasa promedio */
         var capCols = []; cab.forEach(function (h, j) { if (j && num[j] && /capital|monto|pr[eé]stamo|aporte|invers/i.test(h) && !/tasa|%|inter/i.test(h)) capCols.push(j); });
         var peso = capCols.length ? capCols[0] : -1;
-        /* lo que puso cada uno en la moneda del país: los dólares al tipo de cambio de su fila («T/C») o 6,96 */
+        /* lo que puso cada uno en la moneda del país: los dólares al tipo de cambio del día del banco central
+           (BCB en Bolivia, BCP en Paraguay; TC.v), siempre el mismo para todos. Sin ese dato: 6,96 / 7.300. */
         var jTc = -1; cab.forEach(function (h, j) { if (jTc < 0 && /^\s*t\s*\/?\s*c\s*$|tipo de cambio/i.test(h)) jTc = j; });
-        var tcDe = function (f) { var x = jTc >= 0 ? numero(f[jTc]) : null; return x && x.n > 1 ? x.n : 6.96; };
-        var capLocal = function (f) { return capCols.reduce(function (a, j) { var x = numero(f[j]); if (!x || x.pct) return a; return a + (monedaDe(cab[j], f[j], "Bs") === "USD" ? x.n * tcDe(f) : x.n); }, 0); };
+        var LOC = TC.moneda || "Bs", tcV = TC.v > 0 ? TC.v : (LOC === "Gs" ? 7300 : 6.96);
+        var capLocal = function (f) { return capCols.reduce(function (a, j) { var x = numero(f[j]); if (!x || x.pct) return a; return a + (monedaDe(cab[j], f[j], LOC) === "USD" ? x.n * tcV : x.n); }, 0); };
         var prom = cab.map(function () { return false; });
         var totales = cab.map(function (_, j) {
             if (!lista || !num[j] || j === 0 || j === jTc) return null;   // el tipo de cambio no se suma
@@ -122,10 +123,12 @@
         /* Tasa promedio de los inversionistas y lo que en teoría se paga al año de intereses: cada monto (capital en
            dólares, en bolivianos…) por la tasa promedio. Si la tasa es mensual, ×12. */
         /* con dólares y bolivianos: el total de todo en la moneda del país */
-        var hayUsd = capCols.some(function (j) { return monedaDe(cab[j], "", "Bs") === "USD"; }), hayLoc = capCols.some(function (j) { return monedaDe(cab[j], "", "Bs") !== "USD"; });
+        var hayUsd = capCols.some(function (j) { return monedaDe(cab[j], "", LOC) === "USD"; }), hayLoc = capCols.some(function (j) { return monedaDe(cab[j], "", LOC) !== "USD"; });
         if (lista && hayUsd && hayLoc) {
-            var todo = Math.round(cuerpo.reduce(function (a, f) { return a + capLocal(f); }, 0) * 100) / 100;
-            cl.push({ t: "Total invertido en bolivianos", n: todo, txt: "Bs " + fmt(todo), suma: true, fuerte: true, nota: "Bolivianos + dólares × su T/C" + (jTc < 0 ? " (6,96)" : " (6,96 si la fila no tiene)") });
+            var todo = Math.round(cuerpo.reduce(function (a, f) { return a + capLocal(f); }, 0) * 100) / 100, enUsd = Math.round(todo / tcV * 100) / 100;
+            var tcTxt = fmt(tcV) + (TC.v > 0 ? " (" + (TC.fuente || "banco central") + (TC.fecha ? ", " + TC.fecha.split("-").reverse().join("/") : "") + ")" : " (sin el dato del día: valor fijo)");
+            cl.push({ t: "Total invertido", n: todo, txt: LOC + " " + fmt(todo) + " · USD " + fmt(enUsd), suma: true, fuerte: true,
+                nota: (LOC === "Gs" ? "Guaraníes" : "Bolivianos") + " + dólares, al tipo de cambio del día " + tcTxt });
         }
         var tasa = -1; prom.forEach(function (p, j) { if (p && tasa < 0) tasa = j; });
         if (tasa >= 0) {
@@ -171,8 +174,9 @@
     /* ---------- columna del detalle (la que queda fija al recorrer la tabla) ---------- */
     var DETALLE = /detalle|concepto|descripci|motivo|glosa|raz[oó]n|inversor|inversionista|acreedor|prestamista|proveedor|nombre|gasto|cuenta|[ií]tem/i;
     function fija(cab) {
-        for (var j = 0; j < (cab || []).length; j++) if (/detalle|concepto|descripci|motivo|glosa/i.test(cab[j])) return j;
-        for (j = 0; j < (cab || []).length; j++) if (DETALLE.test(cab[j])) return j;
+        /* «Detalle interes» (Mensual/Trimestral) no es el detalle: es el tipo de pago; ahí manda el nombre */
+        for (var j = 0; j < (cab || []).length; j++) if (/detalle|concepto|descripci|motivo|glosa/i.test(cab[j]) && !/detalle\s+(de\s+)?inter/i.test(cab[j])) return j;
+        for (j = 0; j < (cab || []).length; j++) if (DETALLE.test(cab[j]) && !/detalle\s+(de\s+)?inter/i.test(cab[j])) return j;
         return 0;
     }
 
@@ -781,6 +785,11 @@
         return o;
     }
 
-    var API = { detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, sueldosMancomunado: sueldosMancomunado, resumenSueldos: resumenSueldos, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, tabDeFila: tabDeFila, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, esFilaTotal: esFilaTotal, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas, PISO_SUC: PISO_SUC, costosPorMes: costosPorMes, cuotasPorMes: cuotasPorMes, proyectarIngresos: proyectarIngresos, proyeccionPE: proyeccionPE, ingresosDe: ingresosDe, sumarMes: sumarMes, costosTab: costosTab, unirCostos: unirCostos, pisos: pisos, baseCostos: baseCostos };
+    /* Tipo de cambio del día del banco central (lo pone la página al abrir): { v, fecha, fuente, moneda } */
+    var TC = { v: 0, fecha: "", fuente: "", moneda: "Bs" };
+    function ponerTc(o) { Object.keys(o || {}).forEach(function (k) { TC[k] = o[k]; }); }
+    /* gid de las pestañas visibles, leídos de la vista web (htmlview) de la planilla: las ocultas no aparecen ahí */
+    function gidsVisibles(html) { var out = [], re = /items\.push\(\{name:\s*"[^"]*"[^}]*?gid:\s*"(\d+)"/g, m; while ((m = re.exec(String(html || "")))) out.push(m[1]); return out; }
+    var API = { ponerTc: ponerTc, TC: TC, gidsVisibles: gidsVisibles, detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, sueldosMancomunado: sueldosMancomunado, resumenSueldos: resumenSueldos, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, tabDeFila: tabDeFila, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, esFilaTotal: esFilaTotal, fmt: fmt, fija: fija, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas, PISO_SUC: PISO_SUC, costosPorMes: costosPorMes, cuotasPorMes: cuotasPorMes, proyectarIngresos: proyectarIngresos, proyeccionPE: proyeccionPE, ingresosDe: ingresosDe, sumarMes: sumarMes, costosTab: costosTab, unirCostos: unirCostos, pisos: pisos, baseCostos: baseCostos };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PUNTOS = API;
 })(this);

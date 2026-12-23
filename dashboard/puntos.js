@@ -37,18 +37,54 @@
 
     /* ---------- leer las planillas ---------- */
     function leerArchivo(a) {
-        var l = enlacesDe(a); if (!l.length) { S.hojas[a.id] = []; return Promise.resolve(); }
+        var l0 = enlacesDe(a); if (!l0.length) { S.hojas[a.id] = []; return Promise.resolve(); }
         S.leyendo[a.id] = true;
-        return Promise.all(l.map(function (u) {
+        return visibles(l0).then(function (l) { return Promise.all(l.map(function (u) {
             return fetch(P.urlCsv(u) + "&_=" + Date.now(), { cache: "no-store" }).then(function (r) {
                 if (!r.ok) throw new Error("La planilla respondió " + r.status);
                 var tipo = r.headers.get("content-type") || "";
                 return r.text().then(function (t) { if (/html/i.test(tipo) || /^\s*<(!doctype|html)/i.test(t)) throw new Error("privada"); return { url: u, hoja: P.ordenar(P.csv(t)) }; });
             }).catch(function (e) { return { url: u, error: /privada|Failed to fetch|NetworkError|Load failed/i.test(e.message) ? "No se pudo leer: la planilla no está compartida como «Cualquier persona con el enlace · Lector»." : e.message }; });
-        })).then(function (r) { S.hojas[a.id] = r; S.leyendo[a.id] = false; S.ultima = new Date(); });
+        })); }).then(function (r) { S.hojas[a.id] = r; S.leyendo[a.id] = false; S.ultima = new Date(); });
+    }
+    /* Pestañas ocultas en Google Sheets: tampoco se muestran acá. La vista web de la planilla (htmlview) lista solo
+       las pestañas visibles; si no se puede leer, se muestran todas como antes. */
+    function visibles(l) {
+        var ids = {}; l.forEach(function (u) { var id = P.idDe(u); if (id) ids[id] = 1; });
+        return Promise.all(Object.keys(ids).map(function (id) {
+            return fetch("https://docs.google.com/spreadsheets/d/" + id + "/htmlview?_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; })
+                .then(function (t) { var g = P.gidsVisibles(t); return [id, g.length ? g : null]; }, function () { return [id, null]; });
+        })).then(function (pares) {
+            var vis = {}; pares.forEach(function (x) { vis[x[0]] = x[1]; });
+            return l.filter(function (u) { var v = vis[P.idDe(u)]; return !v || v.indexOf(String(P.gidDe(u) || "0")) >= 0; });
+        });
     }
     /* lo que el contador o Administración marcó como pagado (sale de los totales) */
     function leerPagados() { return db().collection((PY ? "py_" : "") + "sede_costo").doc("prioridad_pagos").get().then(function (d) { S.pagados = (d.exists && d.data().pagados) || {}; }, function () {}); }
+    /* Tipo de cambio del día del banco central (BCB en Bolivia, BCP en Paraguay). El servidor lo baja tres veces por día
+       a hold_tc/AAAA-MM (solo lo lee Dirección General); quien lo lee deja una copia en (py_)pe_config/cambio para que
+       Administración vea lo mismo. */
+    function leerTc() {
+        var hoy = new Date(), campo = PY ? "py" : "bo", p2 = function (n) { return ("0" + n).slice(-2); };
+        var mes = function (d) { return d.getFullYear() + "-" + p2(d.getMonth() + 1); }, ant = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
+        var copia = db().collection((PY ? "py_" : "") + "pe_config").doc("cambio");
+        var ultimo = function (docs) {
+            var mejor = null;
+            docs.forEach(function (d) { if (!d || !d.exists) return; var dias = (d.data() || {}).dias || {}; Object.keys(dias).forEach(function (dd) {
+                var x = dias[dd] || {}, v = Number(x[campo]) || (!PY && Number(x.br)) || 0, f = d.id + "-" + p2(dd);
+                if (v > 0 && f <= mes(hoy) + "-" + p2(hoy.getDate()) && (!mejor || f > mejor.fecha)) mejor = { v: v, fecha: f };
+            }); });
+            return mejor;
+        };
+        return Promise.all([mes(hoy), mes(ant)].map(function (k) { return db().collection("hold_tc").doc(k).get(); })).then(function (docs) {
+            var m = ultimo(docs); if (!m) throw new Error("sin dato");
+            var o = { v: m.v, fecha: m.fecha, fuente: PY ? "BCP" : "BCB", moneda: MON };
+            copia.set(o).catch(function () {});
+            return o;
+        }).catch(function () {
+            return copia.get().then(function (d) { var o = d.exists ? d.data() : null; return o && o.v > 0 ? { v: o.v, fecha: o.fecha, fuente: o.fuente, moneda: MON } : { moneda: MON }; }, function () { return { moneda: MON }; });
+        }).then(function (o) { P.ponerTc(o); });
+    }
     function leerTodo() { S.det = {}; return Promise.all(ARCH.map(leerArchivo).concat([leerCxp(), leerPagados()])); }
 
     /* ---------- cuentas por pagar del sistema ---------- */
@@ -127,6 +163,25 @@
         var d = P.fija(h.cab), orden = h.cab.map(function (_, j) { return j; });
         if (d > 1) { orden.splice(d, 1); orden.splice(1, 0, d); }
         var nFijas = d > 0 ? 2 : 1;
+        /* columnas sin ningún dato en las filas (ej. «Fecha de inicio» vacía) fuera, salvo los meses y el total */
+        var esMesTot = /enero|febrero|marzo|abril|mayo|junio|julio|agosto|sept?iembre|octubre|noviembre|diciembre|^\s*total/i;
+        orden = orden.filter(function (j) { return j === 0 || j === d || esMesTot.test(h.cab[j]) || h.filas.some(function (f) { var v = String(f[j] == null ? "" : f[j]).trim(); return v && v !== "-"; }); });
+        /* La tasa queda fija al lado del nombre (al correr la tabla a la derecha se sigue viendo). Si la planilla trae
+           anual, trimestral y mensual, se ve una sola y se elige arriba, en su encabezado; se recuerda en este navegador. */
+        var tasas = {}; h.cab.forEach(function (c, j) {
+            if (!j || !h.num[j]) return;
+            var k = /anual/i.test(c) ? "anual" : /trimestral/i.test(c) ? "trimestral" : /mensual/i.test(c) ? "mensual" : null;
+            if (k && /inter[eé]s|tasa/i.test(c) && !(k in tasas)) tasas[k] = j;
+        });
+        var tks = ["anual", "trimestral", "mensual"].filter(function (k) { return k in tasas; });
+        var tSel = null, jTasa = -1;
+        if (tks.length) {
+            try { tSel = localStorage.getItem("pe_tasa_vista"); } catch (e) {}
+            if (tks.indexOf(tSel) < 0) tSel = tks[0];
+            jTasa = tasas[tSel];
+            tks.forEach(function (k) { var i = orden.indexOf(tasas[k]); if (i >= 0) orden.splice(i, 1); });
+            orden.splice(nFijas, 0, jTasa); nFijas++;
+        }
         /* Pestaña de detalle que empieza con la fecha de pago: adelante la sucursal o el servicio y a quién se le paga
            (en el orden de la planilla), después la fecha y los meses. */
         if (/fecha/i.test(h.cab[0] || "")) {
@@ -139,7 +194,14 @@
         try { P.columnasFecha(h.cab, hoy, d > 0 ? d : undefined, h.titulo).forEach(function (c) { fmes[c.j] = c.f; }); } catch (e) {}
         var MES3 = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
         var cuando = function (j) { var x = fmes[j]; if (!x || x.d) return ""; var v = x.y * 100 + x.m; return v === mesHoy ? " is-hoy" : v > mesHoy ? " is-futuro" : ""; };
-        var cabeza = function (j) { var x = fmes[j]; if (!x || x.d) return [h.cab[j]]; return [el("span", { class: "pe-mes", text: MES3[x.m - 1] }), el("small", { class: "pe-anio", text: String(x.y) })]; };
+        var cabeza = function (j) {
+            if (j === jTasa && tks.length > 1) {
+                var sel = el("select", { class: "pe-tasa-sel", "aria-label": "Tasa a mostrar", title: "Tasa de interés: elegí anual, trimestral o mensual" }, tks.map(function (k) { var o = el("option", { value: k, text: k.charAt(0).toUpperCase() + k.slice(1) }); if (k === tSel) o.selected = true; return o; }));
+                sel.addEventListener("click", function (ev) { ev.stopPropagation(); });
+                sel.addEventListener("change", function () { try { localStorage.setItem("pe_tasa_vista", sel.value); } catch (e) {} pintar(); });
+                return [sel];
+            }
+            var x = fmes[j]; if (!x || x.d) return [h.cab[j]]; return [el("span", { class: "pe-mes", text: MES3[x.m - 1] }), el("small", { class: "pe-anio", text: String(x.y) })]; };
         var thead = el("thead", {}, [el("tr", {}, orden.map(function (j, pos) { return el("th", { class: cls(j, pos) + cuando(j), title: h.cab[j] }, cabeza(j)); }))]);
         /* Renglón de sección (ej. «Costos fijos»): un solo texto y nada más → ocupa todo el ancho, en una línea. */
         var esSeccion = function (f) { var llenas = f.filter(function (v) { return String(v == null ? "" : v).trim(); }); return llenas.length === 1 && !P.numero(llenas[0]); };
@@ -183,9 +245,13 @@
         if (hayTot) tb.appendChild(el("tr", { class: "is-total" }, orden.map(function (j, pos) { return el("td", { class: cls(j, pos), text: pos === 0 ? "Total" : h.totales[j] != null ? (h.prom && h.prom[j] ? P.fmt(h.totales[j], true) + " promedio" : num2({ n: h.totales[j] })) : "" }); })));
         var t = el("table", { class: "pe-tabla" }, [thead, tb]);
         if (hayDesp) t.dataset.desp = "1";
-        if (nFijas > 1) requestAnimationFrame(function () {   // la segunda columna fija empieza donde termina la primera
-            var c = t.querySelector("th.is-fija0"); if (!c) return; var w = c.getBoundingClientRect().width;
-            t.querySelectorAll(".is-fija1").forEach(function (x) { x.style.left = w + "px"; });
+        if (nFijas > 1) requestAnimationFrame(function () {   // cada columna fija empieza donde termina la anterior
+            var izq = 0;
+            for (var k = 0; k < nFijas; k++) {
+                var c = t.querySelector("th.is-fija" + k); if (!c) break;
+                if (k) t.querySelectorAll(".is-fija" + k).forEach(function (x) { x.style.left = izq + "px"; });
+                izq += c.getBoundingClientRect().width;
+            }
         });
         return el("div", { class: "pe-scroll" }, [t]);
     }
@@ -334,7 +400,7 @@
         S.admin = true; S.nombre = (window.CM_USUARIO && CM_USUARIO.nombre) || CMFB.nombre() || "";
         msg("Cargando…");
         cfgRef().get().then(function (d) { S.cfg = d.exists ? d.data() : {}; }, function (e) { msg(errTxt(e), "bad"); })
-            .then(function () { msg(""); if (!ARCH.some(function (a) { return enlacesDe(a).length; })) S.vista = "config"; pintar(); return leerTodo(); })
+            .then(function () { msg(""); if (!ARCH.some(function (a) { return enlacesDe(a).length; })) S.vista = "config"; pintar(); return leerTc().then(leerTodo); })
             .then(function () { pintar(); });
         /* Lo que se cambia en la planilla se ve acá: se vuelve a leer cada 5 minutos y al volver a esta pestaña. */
         setInterval(function () { if (!document.hidden && S.vista !== "config") leerTodo().then(pintar); }, CADA);
