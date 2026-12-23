@@ -191,7 +191,12 @@ test("crowdfunding: no suma dos veces subtotales ni el TOTAL; la moneda la dice 
   const k = (t) => h.claves.find((c) => c.t === t);
   assert.strictEqual(k("Total inversion (usd)").n, 1000);
   assert.strictEqual(k("Total inversion (bs)").txt, "Bs " + P.fmt(5000));
-  assert.strictEqual(k("Total invertido en bolivianos").n, 5000 + 6960);
+  assert.strictEqual(k("Total invertido").n, 5000 + 6960);   // sin dato del BCB: 6,96
+  P.ponerTc({ v: 10, fecha: "2026-12-22", fuente: "BCB", moneda: "Bs" });   // tipo de cambio del día (inventado)
+  const k2 = (t) => P.ordenar(g).claves.find((x) => x.t === t);
+  assert.strictEqual(k2("Total invertido").n, 5000 + 10000);
+  assert.ok(/^Bs .* · USD /.test(k2("Total invertido").txt) && /BCB, 22\/12\/2026/.test(k2("Total invertido").nota));
+  P.ponerTc({ v: 0, fecha: "", fuente: "" });
   assert.strictEqual(k("Interés al año · Inversion (Bs)").n, 1000);   // 3.000 × 20 % + 2.000 × 20 %
   assert.strictEqual(P.monedaDe("Inversion (Bs)", "$5.000,00", "Bs"), "Bs");
 });
