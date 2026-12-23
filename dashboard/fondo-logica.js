@@ -7,7 +7,9 @@
      - «Interes Compuestos»: interés trimestral.
      - «Inversionista Aislado»: el saldo crece cada trimestre (se capitaliza) y no se paga hasta el final.
      - «Hoja 21» / «Hoja 22»: financiamientos en estudio (capital, interés + capital, cuotas, mensual). No suman al fondo.
-   En los meses, un monto es lo que hay que pagar; 0 o una «Fecha de pago de interes» al lado quiere decir pagado.
+   En los meses, un monto es lo que falta pagar; 0 es pagado. La «Fecha de pago de interes» al lado es la del último
+   pago: si el mes sigue con monto, se pagó una parte y el resto se debe (así suma la planilla su «Total»).
+   Una fila con montos que la planilla no suma en su «Total» (ej. una garantía en revisión) queda fuera y se avisa.
    Ningún dato de inversionistas va en el repositorio: todo se lee de la planilla en vivo.
    ===================================================================================================== */
 (function (raiz) {
@@ -47,6 +49,7 @@
     function numero(v) {
         if (typeof v === "number") return isFinite(v) ? { n: v, pct: false } : null;
         var t = String(v == null ? "" : v).trim(); if (!t || /^[-–—]+$/.test(t)) return null;
+        if (/^[-+]?\d+(\.\d+)?e[-+]?\d+$/i.test(t)) { var ex = Number(t); return isFinite(ex) ? { n: ex, pct: false } : null; }   // 1e-05 (restos de fórmulas)
         if (/^\d{4}-\d{1,2}-\d{1,2}|^\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4}/.test(t)) return null;   // fechas
         if (/[a-zA-Z]{3,}/.test(t.replace(/(usd|bs|gs|pyg|bob|us\$|\$u\$?)/gi, ""))) return null;
         var pct = /%\s*$/.test(t), neg = /^\(.*\)$/.test(t) || /^[^\d]*[-−]/.test(t);
@@ -147,6 +150,7 @@
         var cTc = buscar(col, /^t c$|tipo de cambio/), cTasa = buscar(col, /interes anual/), cDet = buscar(col, /detalle interes/);
         var cDia = buscar(col, /^fecha de pagos?$/), cDev = tipo === "devolucion" ? buscar(col, /^fecha$/) : -1;
         if (tipo === "devolucion_detalle") cDev = buscar(col, /^fecha de pago$/);
+        var cTot = -1; col.forEach(function (c) { if (!c.mes && /^total$/.test(c.n)) cTot = c.j; });
         var cTri = buscar(col, /interes trimestral/), cMen = buscar(col, /interes mensual/);
         var meses = col.filter(function (c) { return c.mes; });
         var out = [];
@@ -188,6 +192,8 @@
                 t = Math.round(med * (frec === "mensual" ? 12 : 4) / capital * 10000) / 10000; est = true;
                 avisos.push("Tasa estimada con lo que se paga (" + Math.round(t * 1000) / 10 + " % al año)");
             }
+            var fuera = tipo === "fijo" && cTot >= 0 && hayMonto && !(n(f[cTot]) > 0);
+            if (fuera) avisos.push("Tiene montos por pagar pero la planilla no los suma en su «Total»: su capital cuenta en el fondo, pero esos intereses no se suman a lo que se debe hasta que se aclare");
             if (!capital && hayMonto) avisos.push("Tiene pagos pero no tiene capital en la planilla");
             if (capital > 0 && !t) avisos.push("Falta la tasa de interés");
             out.push({
@@ -196,7 +202,7 @@
                 inicio: cIni >= 0 ? fecha(f[cIni]) : null, dia: cDia >= 0 && n(f[cDia]) >= 1 && n(f[cDia]) <= 31 ? Math.round(n(f[cDia])) : null,
                 frecuencia: frec, usd: usd > 0 ? usd : null, tc: usd > 0 ? tcUsado : null, capital: capital || null, saldo: saldo,
                 tasa: t || null, tasaEstimada: est, venceCapital: cDev >= 0 ? fecha(f[cDev]) : null, reprogramado: false,
-                meses: m, ultimoMonto: ultimo, mesesHoja: meses.map(function (c) { return c.mes; }), avisos: avisos
+                meses: m, ultimoMonto: ultimo, fuera: fuera, totalHoja: cTot >= 0 ? n(f[cTot]) : null, mesesHoja: meses.map(function (c) { return c.mes; }), avisos: avisos
             });
         }
         return out;
@@ -265,14 +271,14 @@
     function pagoDelMes(x, k) {
         if (x.tipo === "aislado") return 0;
         var ult = x.mesesHoja.length ? x.mesesHoja.slice().sort().pop() : null;
-        if (ult && k <= ult) { var c = x.meses[k]; return c && c.monto > 0 && !c.pago ? c.monto : 0; }
+        if (ult && k <= ult) { var c = x.meses[k]; return c && c.monto > 0 ? c.monto : 0; }   // monto = lo que falta pagar (la fecha al lado es de un pago parcial)
         if (x.frecuencia === "mensual") return cuota(x);
         if (x.frecuencia === "trimestral") return TRIM[k.slice(5, 7)] ? cuota(x) : 0;
         return 0;
     }
     function atrasos(x, hoyK) {
         var l = [];
-        Object.keys(x.meses).sort().forEach(function (k) { var c = x.meses[k]; if (k < hoyK && c.monto > 0 && !c.pago) l.push({ k: k, monto: c.monto }); });
+        Object.keys(x.meses).sort().forEach(function (k) { var c = x.meses[k]; if (k < hoyK && c.monto > 0) l.push({ k: k, monto: c.monto }); });
         return l;
     }
 
@@ -280,22 +286,24 @@
         opt = opt || {};
         var hoy = opt.hoy || new Date(), hoyK = mesK(hoy), hoyD = fecha(hoy), horiz = opt.meses || 12;
         var act = invs.filter(activa), r = {
-            hoyK: hoyK, inversiones: act, capital: 0, interesAnio: 0, conTasa: 0, atrasado: 0, capVencido: 0, aislado: 0,
+            hoyK: hoyK, inversiones: act, capital: 0, interesAnio: 0, conTasa: 0, atrasado: 0, capVencido: 0, aislado: 0, debeInteres: 0,
             prox90: 0, porTipo: {}, personas: [], calendario: [], avisos: [], usd: 0
         };
         var P = {};
         act.forEach(function (x) {
-            var b = base(x), ia = interesAnio(x), at = atrasos(x, hoyK), atS = at.reduce(function (a, o) { return a + o.monto; }, 0);
+            var b = base(x), ia = interesAnio(x), at = x.fuera ? [] : atrasos(x, hoyK), atS = at.reduce(function (a, o) { return a + o.monto; }, 0);
             var venc = x.tipo === "devolucion" && x.venceCapital && x.venceCapital < hoyD && x.capital > 0 ? x.capital : 0;
             x.calc = { base: b, interesAnio: ia, cuota: cuota(x), atrasos: at, atrasado: atS, capVencido: venc, prox: null };
             for (var i = 0; i < 24 && !x.calc.prox; i++) { var k = sumarMes(hoyK, i), v = pagoDelMes(x, k); if (v > 0) x.calc.prox = { k: k, monto: v }; }
+            var esteMes = !x.fuera && x.tipo !== "aislado" && x.meses[hoyK] && x.meses[hoyK].monto > 0 ? x.meses[hoyK].monto : 0;
+            x.calc.debeHoy = atS + esteMes; r.debeInteres += atS + esteMes;
             r.capital += b; r.interesAnio += ia; if (x.tasa) r.conTasa += b; r.atrasado += atS; r.capVencido += venc;
             if (x.tipo === "aislado") r.aislado += b;
             if (x.usd) r.usd += x.usd;
             var t = r.porTipo[x.tipo] = r.porTipo[x.tipo] || { tipo: x.tipo, n: 0, capital: 0, interesAnio: 0, atrasado: 0 };
-            t.n++; t.capital += b; t.interesAnio += ia; t.atrasado += atS;
+            t.n++; t.capital += b; t.interesAnio += ia; t.atrasado += atS; t.debeHoy = (t.debeHoy || 0) + atS + esteMes;
             var p = P[x.pkey] = P[x.pkey] || { pkey: x.pkey, nombre: x.persona, empresa: x.empresa, inversiones: [], capital: 0, interesAnio: 0, conTasa: 0, atrasado: 0, capVencido: 0, prox: null, tipos: {} };
-            p.inversiones.push(x); p.capital += b; p.interesAnio += ia; if (x.tasa) p.conTasa += b; p.atrasado += atS; p.capVencido += venc; p.tipos[x.tipo] = 1;
+            p.inversiones.push(x); p.capital += b; p.interesAnio += ia; if (x.tasa) p.conTasa += b; p.atrasado += atS; p.debeHoy = (p.debeHoy || 0) + atS + esteMes; p.capVencido += venc; p.tipos[x.tipo] = 1;
             if (x.calc.prox && (!p.prox || x.calc.prox.k < p.prox.k)) p.prox = { k: x.calc.prox.k, monto: x.calc.prox.monto };
             else if (x.calc.prox && p.prox && x.calc.prox.k === p.prox.k) p.prox.monto += x.calc.prox.monto;
             x.avisos.forEach(function (a) { r.avisos.push({ nombre: x.nombre, hoja: x.hoja, fila: x.fila, texto: a }); });
@@ -316,7 +324,7 @@
             if (i < 3) r.prox90 += mes.total;
             r.calendario.push(mes);
         }
-        r.deuda = r.capital + r.atrasado;
+        r.deuda = r.capital + r.debeInteres;
         r.mensualProm = r.interesAnio / 12;
         return r;
     }
