@@ -1475,6 +1475,10 @@ service cloud.firestore {
       allow create, update: if veTvHY() && soloCampos(['nombre', 'items', 'actualizado', 'actualizado_por'])
         && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 60 && request.resource.data.items is list && request.resource.data.items.size() <= 40;
     }
+    /* Clase en pantalla: lo que muestra la tele mientras el entrenador da la clase (solo escribe la función claseTv). */
+    match /hy_tv_clase/{codigo} { allow get: if true; allow list, write: if false; }
+    /* PIN de conexión y tokens del teléfono del entrenador: solo la función. */
+    match /hy_tv_clase_priv/{codigo} { allow read, write: if false; }
     match /hy_tv_medio/{id} {
       allow get: if true;
       allow delete: if veTvHY();
@@ -1659,6 +1663,10 @@ service cloud.firestore {
       allow create, update: if veTv() && soloCampos(['nombre', 'items', 'actualizado', 'actualizado_por'])
         && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 60 && request.resource.data.items is list && request.resource.data.items.size() <= 40;
     }
+    /* Clase en pantalla: lo que muestra la tele mientras el entrenador da la clase (solo escribe la función claseTv). */
+    match /tv_clase/{codigo} { allow get: if true; allow list, write: if false; }
+    /* PIN de conexión y tokens del teléfono del entrenador: solo la función. */
+    match /tv_clase_priv/{codigo} { allow read, write: if false; }
     match /tv_medio/{id} {
       allow get: if true;
       allow delete: if veTv();
@@ -1789,6 +1797,10 @@ service cloud.firestore {
       allow create, update: if veTvPY() && soloCampos(['nombre', 'items', 'actualizado', 'actualizado_por'])
         && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 60 && request.resource.data.items is list && request.resource.data.items.size() <= 40;
     }
+    /* Clase en pantalla: lo que muestra la tele mientras el entrenador da la clase (solo escribe la función claseTv). */
+    match /py_tv_clase/{codigo} { allow get: if true; allow list, write: if false; }
+    /* PIN de conexión y tokens del teléfono del entrenador: solo la función. */
+    match /py_tv_clase_priv/{codigo} { allow read, write: if false; }
     match /py_tv_medio/{id} {
       allow get: if true;
       allow delete: if veTvPY();

@@ -1,0 +1,41 @@
+/* Clase en pantalla (tele de la sala): ejercicio con su video, contador gigante y lo que sigue. Se lee de lejos.
+   Colores de tramo como las apps de intervalos: preparación amarillo, trabajo verde, descanso rojo Calistenia. */
+#clase { position: fixed; inset: 0; z-index: 8; display: flex; background: #000; color: #fff; font-family: "Segoe UI", Roboto, Arial, sans-serif; opacity: 0; transition: opacity .4s; }
+#clase.is-on { opacity: 1; }
+#clase[hidden] { display: none; }
+.cl-izq { position: relative; flex: 0 0 55vw; height: 100vh; background: #0A0A0B; overflow: hidden; }
+.cl-izq video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.cl-izq video[hidden] { display: none; }
+.cl-nada { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; background: #0A0A0B; border-right: .4vh solid #1C1E22; }
+.cl-nada img { height: 18vh; width: auto; opacity: .9; }
+.cl-nada b { font-size: 7vh; font-weight: 900; text-transform: uppercase; text-align: center; padding: 0 4vw; line-height: 1.05; overflow-wrap: anywhere; }
+.cl-tag { position: absolute; left: 0; top: 0; z-index: 2; padding: 1.4vh 2.4vh; font-size: 2.8vh; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; background: var(--cl-c); color: var(--cl-t); }
+.cl-tag[hidden] { display: none; }
+.cl-der { position: relative; flex: 1; height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 5vh 3.4vw 9vh; box-sizing: border-box; background: var(--cl-c); color: var(--cl-t); transition: background .35s, color .35s; min-width: 0; }
+.cl-fase { font-size: 4.4vh; font-weight: 900; letter-spacing: .24em; text-transform: uppercase; }
+.cl-nombre { margin-top: 1.2vh; font-size: 6.4vh; line-height: 1.05; font-weight: 800; text-transform: uppercase; overflow-wrap: anywhere; max-height: 14vh; overflow: hidden; }
+.cl-num { margin: 1vh 0 0; font-size: 40vh; line-height: .9; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: -.02em; white-space: nowrap; }
+.cl-num.is-largo { font-size: 27vh; }
+.cl-meta { display: flex; flex-wrap: wrap; gap: 1vh 3vw; margin-top: 2vh; font-size: 3.4vh; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; opacity: .92; }
+.cl-sigue { margin-top: 2.4vh; padding-top: 2vh; border-top: .4vh solid currentColor; font-size: 3.6vh; text-transform: uppercase; letter-spacing: .04em; overflow-wrap: anywhere; }
+.cl-sigue b { font-weight: 900; }
+.cl-sigue[hidden] { display: none; }
+.cl-barra { position: absolute; left: 0; right: 0; bottom: 0; height: 2.4vh; background: rgba(0,0,0,.28); }
+.cl-barra i, .cl-total i { display: block; height: 100%; width: 0; background: currentColor; }
+.cl-total { position: fixed; left: 0; right: 0; top: 0; height: .9vh; z-index: 3; background: rgba(255,255,255,.12); color: #fff; }
+.cl-pie { position: absolute; left: 3.4vw; right: 3.4vw; bottom: 3.6vh; font-size: 2.1vh; letter-spacing: .05em; text-transform: uppercase; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-pausa { position: fixed; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); pointer-events: none; }
+.cl-pausa b { font-size: 16vh; font-weight: 900; letter-spacing: .2em; color: #fff; border: 1vh solid #fff; padding: 2vh 6vw; background: rgba(0,0,0,.6); animation: cl-late 1.4s ease-in-out infinite; }
+.cl-pausa[hidden] { display: none; }
+@keyframes cl-late { 50% { opacity: .45; } }
+/* Fin de la clase */
+#clase.is-fin .cl-izq { display: none; }
+#clase.is-fin .cl-der { align-items: center; text-align: center; padding: 6vh 6vw; }
+#clase.is-fin .cl-num { font-size: 16vh; }
+#clase.is-fin .cl-barra, #clase.is-fin .cl-sigue { display: none; }
+/* PIN para conectar el teléfono del entrenador (esquina, también sobre la lista de la pantalla) */
+#clase-pin { position: fixed; right: 3vw; bottom: 5vh; z-index: 12; background: #0A0A0B; color: #fff; border: .5vh solid #E30613; padding: 2.6vh 3vw; text-align: center; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35); font-family: "Segoe UI", Roboto, Arial, sans-serif; }
+#clase-pin[hidden] { display: none; }
+#clase-pin small { display: block; font-size: 2.4vh; letter-spacing: .18em; text-transform: uppercase; color: #C4C8CE; }
+#clase-pin b { display: block; margin: 1.4vh 0; font-size: 15vh; line-height: 1; font-weight: 900; letter-spacing: .25em; padding-left: .25em; font-variant-numeric: tabular-nums; }
+#clase-pin span { display: block; font-size: 2.2vh; color: #8F949B; }
