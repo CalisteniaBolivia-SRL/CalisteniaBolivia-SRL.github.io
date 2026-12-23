@@ -92,8 +92,8 @@
             kpi("Capital del fondo", corto(r.capital), nPer + " inversionistas · " + r.inversiones.length + " inversiones" + (r.usd ? " · incluye USD " + Math.round(r.usd).toLocaleString("es-BO") : ""), "is-fuerte"),
             kpi("Costo al año (intereses)", corto(r.interesAnio), plata(r.mensualProm) + " por mes en promedio", "is-fuerte"),
             kpi("Tasa promedio del fondo", pct(r.tasaProm), "Ponderada por capital · objetivo " + pct(S.cfg.objetivo), r.tasaProm > S.cfg.objetivo ? "is-warn" : "is-ok"),
-            kpi("Le debés hoy", corto(r.deuda), "Capital " + corto(r.capital) + " + intereses atrasados " + corto(r.atrasado), "is-fuerte"),
-            kpi("Intereses atrasados", plata(r.atrasado), "Meses pasados con monto y sin fecha de pago", r.atrasado > 0 ? "is-bad" : "is-ok"),
+            kpi("Le debés hoy", corto(r.deuda), "Capital " + corto(r.capital) + " + intereses que se deben " + corto(r.debeInteres), "is-fuerte"),
+            kpi("Intereses que debés hoy", plata(r.debeInteres), "Interés fijo " + plata(fijoDebe(r)) + " · todo lo que la planilla tiene sin pagar hasta este mes (de meses pasados: " + plata(r.atrasado) + ")", r.debeInteres > 0 ? "is-bad" : "is-ok"),
             kpi("Capital vencido", plata(r.capVencido), "Devoluciones que ya pasaron su fecha", r.capVencido > 0 ? "is-bad" : "is-ok"),
             kpi("Próximos 3 meses", plata(r.prox90), "Este mes y los 2 que vienen (intereses + capital)", "is-warn"),
             kpi("Si sustituís a los marcados", sim.ahorro > 0 ? "− " + plata(sim.ahorro) + "/año" : "—", sim.ahorro > 0 ? "Tasa del fondo " + pct(sim.tasaAntes) + " → " + pct(sim.tasaDespues) : "Marcá «Sustituir» en la tabla de abajo", sim.ahorro > 0 ? "is-ok" : "")
@@ -128,9 +128,9 @@
         /* Por tipo */
         var tipos = Object.keys(r.porTipo).map(function (k) { return r.porTipo[k]; }).sort(function (a, b) { return b.capital - a.capital; });
         v.appendChild(card("Por tipo de inversión", [el("div", { class: "fd-wrap" }, [el("table", {}, [
-            el("thead", {}, [el("tr", {}, [th("Tipo"), th("Inversiones", 1), th("Capital", 1), th("% del fondo", 1), th("Interés al año", 1), th("Tasa", 1), th("Atrasado", 1)])]),
+            el("thead", {}, [el("tr", {}, [th("Tipo"), th("Inversiones", 1), th("Capital", 1), th("% del fondo", 1), th("Interés al año", 1), th("Tasa", 1), th("Debés hoy", 1)])]),
             el("tbody", {}, tipos.map(function (t) {
-                return el("tr", { title: (F.TIPOS[t.tipo] || {}).ayuda || "" }, [td((F.TIPOS[t.tipo] || {}).nombre || t.tipo), td(String(t.n), "n"), td(plata(t.capital), "n"), td(pct(r.capital ? t.capital / r.capital : 0), "n"), td(plata(t.interesAnio), "n"), td(pct(t.capital ? t.interesAnio / t.capital : 0), "n"), td(plata(t.atrasado), t.atrasado > 0 ? "n bad" : "n")]);
+                return el("tr", { title: (F.TIPOS[t.tipo] || {}).ayuda || "" }, [td((F.TIPOS[t.tipo] || {}).nombre || t.tipo), td(String(t.n), "n"), td(plata(t.capital), "n"), td(pct(r.capital ? t.capital / r.capital : 0), "n"), td(plata(t.interesAnio), "n"), td(pct(t.capital ? t.interesAnio / t.capital : 0), "n"), td(plata(t.debeHoy || 0), t.debeHoy > 0 ? "n bad" : "n")]);
             }))
         ])])]));
 
@@ -206,6 +206,7 @@
             }))
         ])]);
     }
+    function fijoDebe(r) { return ["fijo", "prestamo"].reduce(function (a, k) { return a + ((r.porTipo[k] || {}).debeHoy || 0); }, 0); }
     function tablaPersonas(r) {
         var body = el("tbody");
         r.personas.forEach(function (p) {

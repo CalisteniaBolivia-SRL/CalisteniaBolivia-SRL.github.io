@@ -6,7 +6,7 @@ const F = require("../dashboard/fondo-logica.js");
 const fijos = [
     ["Nº", "Detalle interes ", "Fecha de pagos", "Fecha de inicio", "Nombre y Apellido", "Inversion ($U$)", "T/C", "Inversion (BS)", "Interes Anual", "Interes Trimestral", "Interes Mensual", "Fecha de pago de interes", "Noviembre (2026)", "Diciembre(2026)", "Total"],
     ["1", "Mensual", "10", "01/01/2025", "Prestamos Nº1 (Empresa Uno Srl-Obra)", "1000", "7", "", "0.12", "0.03", "0.01", "", "70", "70", "140"],
-    ["2", "Trimestral", "15", "01/02/2024", "Persona Ana", "", "", "10000", "24%", "6%", "2%", "05/12/2026", "600", "", "600"],
+    ["2", "Trimestral", "15", "01/02/2024", "Persona Ana", "", "", "10000", "24%", "6%", "2%", "05/12/2026", "0", "", "0"],
     ["3", "Trimestral", "15", "01/03/2024", "Persona Beto (Nueva Inversion)", "", "", "", "", "", "", "", "", "300", "300"],
     ["", "", "", "", "Persona Ana (Garantia (100.000 ) (20.000))", "", "", "", "", "", "", "", "", "1800", ""],
     ["", "", "", "", "TOTAL", "1000", "", "10000", "", "", "", "670", "", "670", ""]
@@ -52,7 +52,9 @@ test("arma las inversiones y reconoce pagado, atrasado y capital vencido", () =>
     const gar = d.inversiones.find((x) => /Garantia/.test(x.nombre));
     assert.strictEqual(gar.capital, 120000);                      // capital escrito en el nombre
     assert.ok(gar.tasaEstimada);
-    assert.strictEqual(r.atrasado, 2570);                        // nov. del préstamo (70) + oct. de la devolución (2500)
+    assert.strictEqual(r.atrasado, 2570);
+    assert.strictEqual(r.debeInteres, 2570 + 70 + 300);            // + diciembre (préstamo y Beto); la garantía sin «Total» no suma
+    assert.strictEqual(F.numero("-9.6e-05").n, -0.000096);                        // nov. del préstamo (70) + oct. de la devolución (2500)
     assert.strictEqual(r.capVencido, 50000);
     assert.ok(d.inversiones.find((x) => x.tipo === "devolucion").reprogramado);
     assert.strictEqual(d.estudio.length, 1);                     // dos pestañas iguales cuentan una vez
