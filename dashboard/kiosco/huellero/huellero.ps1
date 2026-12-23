@@ -17,6 +17,8 @@
 #   diferencia, y no da el reporte por key (el lector no lo tiene), así la web no marca «faltan N» cuando la PC sincronizó bien.
 #   v1.8.2: se actualiza solo. El servicio revisa la página oficial cada 6 h; si hay una versión mayor y sin errores, guarda la
 #   actual como huellero.anterior.ps1, se reemplaza y se reinicia. Para apagarlo: "actualizar": false en config.json.
+#   v1.11.1: la actualización automática queda APAGADA por defecto. Solo se actualiza sola la PC cuyo config.json
+#   diga "actualizar": true. Un cambio en la página ya no se ejecuta solo en las computadoras de las sucursales.
 #   v1.9: «Registrar huella» de calisteniabolivia.com usa este lector. Tres tomas seguidas de un dedo que el lector NO conoce se
 #   unen en una plantilla y salen por la misma conexión del punto de venta (dispositivo/registro_huella, igual que JavaFP).
 #   Si la web estaba esperando, Servisofts la guarda en la ficha del cliente: suenan dos pitidos y la huella queda en el lector.
@@ -51,7 +53,7 @@
 # =====================================================================================================
 param([switch]$Probar, [switch]$Registrar, [switch]$Estado, [switch]$GuardarLlave, [switch]$Sincronizar, [switch]$Caja, [switch]$Instalar, [switch]$Desinstalar)
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.11'
+$VERSION = '1.11.1'
 $Dir = 'C:\huellero'; $Datos = Join-Path $Dir 'datos'
 $Url = 'https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/huelleroIngesta'
 $UrlPrograma = 'https://calisteniabolivia-srl.github.io/dashboard/kiosco/huellero/huellero.ps1'
@@ -1003,7 +1005,7 @@ while ($true) {
             $ultimoLatido = [datetime]::MinValue   # huellas nuevas: latido ya, para que el servidor traiga sus datos del ERP antes de que entren
         }
         Revisar-Envios; Revisar-Registro-Web
-        if ($EsSistema -and $c.actualizar -ne $false -and (Get-Date) -ge $proximaAct) {
+        if ($EsSistema -and $c.actualizar -eq $true -and (Get-Date) -ge $proximaAct) {
             $proximaAct = (Get-Date).AddHours(6)
             if (Buscar-Actualizacion) {
                 # Se reinicia la tarea desde un proceso aparte (esta termina primero; la tarea no admite dos a la vez).

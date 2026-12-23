@@ -1,14 +1,11 @@
 name: Publicar funciones de Firebase
-# Cada vez que cambia algo de functions/ en main, se publican solas (sin pedirle nada a nadie).
+# Solo a mano (Actions → Run workflow), con autorización del responsable. Ya no se publica sola al fusionar en main.
 # Acceso SIN claves, igual que reglas-firestore.yml: GitHub se identifica ante Google (Workload Identity Federation,
 # pool «github», proveedor «centro-de-comando», que solo acepta este repositorio y la rama main) y actúa como la
 # cuenta github-funciones, que solo tiene los roles para publicar funciones.
 # Publica solo las funciones que ya están en Google (ver .github/scripts/preparar-funciones.js): una función nueva
 # se publica la primera vez a mano. Nunca borra funciones.
 on:
-  push:
-    branches: [main]
-    paths: ["functions/**"]
   workflow_dispatch:
 permissions:
   contents: read
