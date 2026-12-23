@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Fondo de inversión · Calistenia Company</title>
+<link rel="icon" href="../images/132458707.png">
+<link rel="stylesheet" href="tablero-base.css?v=1">
+<link rel="stylesheet" href="operaciones.css?v=7">
+<script src="pais.js?v=51"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=2"></script>
+<script src="cm-firebase.js?v=20"></script>
+<script src="puntos-logica.js?v=16"></script>
+<script src="fondo-logica.js?v=1"></script>
+<script>
+/* Dirección y Administración (Bolivia o Paraguay). Siempre con el usuario del ERP. */
+(function () {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+    if (!s || !(s.vence > Date.now()) || !Array.isArray(s.tableros)) { location.replace("./"); return; }
+    var py = window.CM_PAIS === "paraguay", dir = s.tableros.indexOf("direccion") >= 0;
+    var t = py ? (s.tableros_py || []).concat(dir ? ["direccion"] : []) : s.tableros;
+    if (!["direccion", "administracion"].some(function (x) { return t.indexOf(x) >= 0; })) { location.replace("./?sin=direccion"); return; }
+    window.CM_USUARIO = s;
+})();
+</script>
+<style>
+  .fd-barra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 6px 0 4px; }
+  .fd-barra label { display: flex; gap: 6px; align-items: center; color: var(--kt-A4A8AF); font-size: 13px; }
+  .fd-barra select, .fd-barra input, .fd-wrap select, .fd-wrap input { font: inherit; font-size: 13px; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 5px 7px; border-radius: 0; }
+  .fd-btn { font: inherit; font-size: 13px; padding: 6px 12px; border: 1px solid var(--kl-3A3E44); background: none; color: var(--kt-FFFFFF); cursor: pointer; text-decoration: none; display: inline-block; }
+  .fd-btn:hover { border-color: #E30613; }
+  .fd-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
+  .fd-kpi { padding: 12px; border: 1px solid var(--kl-2A2C30); background: var(--kb-121316); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .fd-kpi span { font-size: 12px; color: var(--kt-A4A8AF); } .fd-kpi b { font-size: 22px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } .fd-kpi small { font-size: 11px; color: var(--kt-8D9299); }
+  .fd-kpi.is-fuerte { border-top: 2px solid #E30613; } .fd-kpi.is-bad b { color: var(--kt-E5736B); } .fd-kpi.is-warn b { color: #D9A441; } .fd-kpi.is-ok b { color: var(--kt-6FBF95); }
+  .fd-card { border: 1px solid var(--kl-2A2C30); background: var(--kb-121316); padding: 12px 14px; margin: 12px 0; }
+  .fd-card h2 { margin: 0 0 8px; font-size: 14px; letter-spacing: .04em; text-transform: uppercase; }
+  .fd-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .fd-nota { color: var(--kt-8D9299); font-size: 12px; margin: 6px 0 0; }
+  .fd-acciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .fd-accion { border-left: 3px solid var(--kl-3A3E44); background: var(--kb-0D0E10); padding: 10px 12px; }
+  .fd-accion b { display: block; margin-bottom: 4px; } .fd-accion p { margin: 0; font-size: 13px; color: var(--kt-C9CCD1); line-height: 1.45; }
+  .fd-accion.bad { border-left-color: #E30613; } .fd-accion.warn { border-left-color: #D9A441; } .fd-accion.info { border-left-color: var(--kl-6B7078); }
+  .fd-accion .fd-monto { float: right; font-variant-numeric: tabular-nums; color: var(--kt-A4A8AF); font-size: 13px; }
+  .fd-wrap { overflow-x: auto; } .fd-wrap table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .fd-wrap th, .fd-wrap td { padding: 7px 8px; border-bottom: 1px solid var(--kl-2A2C30); text-align: left; white-space: nowrap; }
+  .fd-wrap th { color: var(--kt-A4A8AF); font-weight: 600; font-size: 12px; } .fd-wrap td.n, .fd-wrap th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .fd-wrap td.bad { color: var(--kt-E5736B); font-weight: 600; } .fd-wrap td.warn { color: #D9A441; font-weight: 600; } .fd-wrap td.ok { color: var(--kt-6FBF95); font-weight: 600; }
+  .fd-wrap td.largo { white-space: normal; min-width: 200px; }
+  .fd-wrap tr.fd-fila { cursor: pointer; } .fd-wrap tr.fd-fila:hover td { background: var(--kb-1A1C1F); }
+  .fd-wrap tr.fd-det > td { background: var(--kb-0D0E10); padding: 8px 10px 12px; }
+  .fd-wrap tr.fd-marcada td { background: var(--kb-1A1C1F); }
+  .fd-wrap tfoot td { font-weight: 700; border-top: 1px solid var(--kl-3A3E44); }
+  .fd-chip { font-size: 11px; padding: 2px 6px; border: 1px solid var(--kl-3A3E44); color: var(--kt-A4A8AF); white-space: nowrap; margin-right: 4px; }
+  .fd-chip.bad { border-color: #E5736B; color: var(--kt-E5736B); } .fd-chip.warn { border-color: #D9A441; color: #D9A441; }
+  .fd-barrita { display: inline-block; height: 8px; background: #E30613; vertical-align: middle; margin-left: 6px; }
+  .fd-sim { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 8px 0 10px; }
+  .fd-graf { width: 100%; height: 260px; display: block; }
+  .fd-graf text { fill: var(--kt-8D9299); font-size: 11px; } .fd-graf .eje { stroke: var(--kl-2A2C30); }
+  .fd-graf .int { fill: var(--kt-8D9299); } .fd-graf .cap { fill: #E30613; } .fd-graf .atr { fill: #D9A441; }
+  .fd-graf rect:hover { opacity: .8; }
+  .fd-ley { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--kt-A4A8AF); margin-top: 6px; }
+  .fd-ley i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; }
+  .fd-aviso { border-left: 3px solid #D9A441; padding: 10px 12px; background: var(--kb-121316); margin: 10px 0; font-size: 13px; }
+  @media (max-width: 900px) { .fd-kpis, .fd-sim { grid-template-columns: 1fr 1fr; } .fd-acciones { grid-template-columns: 1fr; } }
+</style>
+<link rel="stylesheet" href="sobrio.css?v=9">
+<script>if (/[?&]embebido=1\b/.test(location.search) && window.top !== window.self) document.documentElement.classList.add("embebido");</script>
+<style>html.embebido .cm-barra, html.embebido .op-top, html.embebido #cm-fb-barra { display: none !important; } html.embebido .op, html.embebido main { max-width: none !important; } html.embebido .op { padding: 0 0 24px !important; } html.embebido .tema-btn { display: none !important; }</style>
+<link rel="stylesheet" href="tema.css?v=6">
+<script src="tema.js?v=7"></script>
+</head>
+<body>
+<div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#fondo">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>
+<main class="op" lang="es">
+  <header class="op-top">
+    <div>
+      <span class="op-eyebrow" id="fd-eyebrow">Calistenia Company · Dirección</span>
+      <h1 class="op-titulo">Fondo de inversión</h1>
+      <p class="op-muted">Los inversionistas de la planilla «Crowdfunding», como un fondo: cuánto capital hay, cuánto cuesta por año, qué se debe hoy, qué se paga mes a mes y a quién conviene sustituir.</p>
+    </div>
+  </header>
+  <div class="fd-barra">
+    <label>Tasa objetivo para sustituir (% al año) <input type="number" id="fd-objetivo" min="0" max="100" step="0.5" style="width:80px"></label>
+    <label>Dólar sin tipo de cambio (1 USD =) <input type="number" id="fd-tc" min="0" step="0.01" style="width:90px"></label>
+    <label>Calendario <select id="fd-horiz"><option value="12">12 meses</option><option value="24">24 meses</option><option value="36">36 meses</option></select></label>
+    <button type="button" class="fd-btn" id="fd-leer">↻ Leer la planilla</button>
+    <a class="fd-btn" id="fd-enlazar" href="puntos.html">Planilla enlazada</a>
+  </div>
+  <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
+  <div id="fd-vista"></div>
+</main>
+<script src="fondo.js?v=1"></script>
+</body>
+</html>
