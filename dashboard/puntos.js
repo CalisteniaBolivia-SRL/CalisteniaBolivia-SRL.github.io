@@ -286,8 +286,11 @@
         var sel = function (opts, v, lab) { var s = el("select", { "aria-label": lab }, opts.map(function (o) { var x = el("option", { value: o[0], text: o[1] }); if (o[0] === v) x.selected = true; return x; })); return s; };
         var q = el("input", { type: "search", placeholder: "Buscar por nombre…", "aria-label": "Buscar inversionista por nombre" });
         var sOrd = sel(ORD, st.orden, "Ordenar");
-        var sTipo = tipos.length > 1 ? sel([["", "Todos los pagos"]].concat(tipos.map(function (t) { return [t, t]; })), st.tipo, "Tipo de pago") : null;
+        /* un filtro guardado solo vale si en esta pestaña existe y tiene ese valor (si no, quedaría escondido y sin resultados) */
+        if (!(tipos.length > 1 && tipos.indexOf(st.tipo) >= 0)) st.tipo = "";
         var hayMon = capCols.some(esUsd) && capCols.some(function (j) { return !esUsd(j); });
+        if (!hayMon || ["usd", "loc"].indexOf(st.mon) < 0) st.mon = "";
+        var sTipo = tipos.length > 1 ? sel([["", "Todos los pagos"]].concat(tipos.map(function (t) { return [t, t]; })), st.tipo, "Tipo de pago") : null;
         var sMon = hayMon ? sel([["", "Todas las monedas"], ["usd", "Solo en dólares"], ["loc", "Solo en " + (PY ? "guaraníes" : "bolivianos")]], st.mon, "Moneda") : null;
         var limpiar = el("button", { type: "button", class: "op-link", text: "Limpiar filtros" });
         var cuenta = el("span", { class: "pe-fil-n" });
@@ -314,7 +317,10 @@
                 return r || x.i - y.i;
             }).map(function (x) { return x.f; });
             cuenta.textContent = l.length + " de " + personas.length + " inversionistas";
-            if (!l.length) { dibujar({ cab: cab, filas: [], num: h.num, totales: [], claves: [] }, el("p", { class: "pe-vacio", text: "Ningún inversionista coincide con el filtro." })); return; }
+            if (!l.length) {
+                var vac = el("p", { class: "pe-vacio" }, ["Ningún inversionista coincide con el filtro. ", el("button", { type: "button", class: "op-link", text: "Ver todos", onclick: function () { limpiar.click(); } })]);
+                dibujar({ cab: cab, filas: [], num: h.num, totales: [], claves: [] }, vac); return;
+            }
             var hf = P.ordenar([cab].concat(l));
             dibujar(hf, (st.q || st.tipo || st.mon) ? el("p", { class: "op-muted", style: "margin:0", text: "Las cifras de arriba y el total de abajo son solo de los " + l.length + " que se ven." }) : null);
         };
