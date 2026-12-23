@@ -644,6 +644,12 @@ Pedido del director: en sucursales sin molinete, el cliente pone la huella en un
 - Falta: trabajadores sin usuario del ERP (si algún entrenador no tiene usuario, hoy no aparece). Ver si se agregan a mano.
 - Pendiente para después: sumar snacks y alquileres a los ingresos del Proyectado (pedido del director).
 
+## Fondo de inversión (23/12/2026)
+- Módulo `fondo.html`: lee en vivo la planilla «Crowdfunding» enlazada en Puntos de equilibrio. Bolivia listo.
+- Paraguay: listo el módulo; falta enlazar su planilla «Crowdfunding» (Puntos de equilibrio → Enlazar planillas, Paraguay).
+- Los datos para corregir en la planilla (capital escrito en el nombre, dólares sin tipo de cambio) los lista el propio módulo en «Datos para revisar».
+- Más adelante: registrar pagos desde el módulo (hoy se marcan con la fecha de pago en la planilla).
+
 ## Retorno de la publicidad (22/12/2026)
 - `publicidad.html`: inversión de Meta por campaña, leads de formularios cruzados con el sistema (buscar_cliente + historial_paquetes_cliente; Paraguay los responde `py-datos.js` con el CRM del ERP), costo por venta real, ROAS/ROI y CRM de leads con planilla. Firestore `(py_)ads_dia`, `(py_)ads_lead`, `(py_)ads_estado`, `(py_)ads_config`; `ads_token` solo servidor.
 - Servidor: `functions/publicidad.js` (adsSync cada hora: **falta su primera publicación a mano**, el flujo no publica funciones nuevas; mientras tanto el tablero trae de Meta al abrirse si pasó más de una hora; «Traer ahora» por igConectar accion publicidad_sync). Conexión: igConectar con `publicar: "publicidad"` pide además ads_read, leads_retrieval, pages_manage_ads.
