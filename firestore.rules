@@ -1234,15 +1234,6 @@ service cloud.firestore {
     match /py_ads_lead/{id} { allow read: if veAdsPY(); allow update: if veAdsPY() && adsCruce(); allow create, delete: if false; }
     match /ads_config/{p} { allow read: if veAds(); allow write: if (permiso('direccion') || permiso('marketing')) && adsCfg(); }
     match /py_ads_config/{p} { allow read: if veAdsPY(); allow write: if (permisoPY('direccion') || permisoPY('marketing')) && adsCfg(); }
-    /* Fondo de inversión: lo que decide Dirección por inversionista y los ajustes. Los montos se leen de la planilla, no se guardan. */
-    function veInv() { return permiso('direccion') || permiso('administracion'); }
-    function veInvPY() { return permisoPY('direccion') || permisoPY('administracion'); }
-    function invDec() { return soloCampos(['nombre', 'accion', 'nota', 'por', 'por_nombre', 'fecha']) && request.resource.data.accion in ['', 'mantener', 'renegociar', 'sustituir', 'devolver'] && request.resource.data.nota is string && request.resource.data.nota.size() <= 500 && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 120; }
-    function invCfg() { return soloCampos(['objetivo', 'tc', 'horizonte', 'mod_por', 'fecha']) && request.resource.data.objetivo is number && request.resource.data.objetivo >= 0 && request.resource.data.objetivo <= 1 && request.resource.data.tc is number && request.resource.data.tc > 0 && request.resource.data.horizonte in [12, 24, 36]; }
-    match /inv_decision/{id} { allow read: if veInv(); allow write: if veInv() && invDec(); }
-    match /py_inv_decision/{id} { allow read: if veInvPY(); allow write: if veInvPY() && invDec(); }
-    match /inv_config/{id} { allow read: if veInv(); allow write: if veInv() && invCfg(); }
-    match /py_inv_config/{id} { allow read: if veInvPY(); allow write: if veInvPY() && invCfg(); }
 
     function veRH() { return permiso('direccion') || permiso('administracion') || permiso('rrhh'); }
     function veRHPY() { return permisoPY('direccion') || permisoPY('administracion') || permisoPY('rrhh'); }
