@@ -378,3 +378,6 @@ exports.cambioDia = require("./cambio").cambioDia;
 // Pagos y compromisos: lee las planillas de detalle, avisa cada mañana y anota los pagos en Google Sheets.
 exports.pagos = require("./pagos").pagos;
 exports.pagosAviso = require("./pagos").pagosAviso;
+
+// Clases en línea: catálogo, abono (solo lectura del ERP) y transmisión con Cloudflare Stream. La primera vez se publica a mano.
+exports.claseOnline = require("./clase-online").claseOnline;
