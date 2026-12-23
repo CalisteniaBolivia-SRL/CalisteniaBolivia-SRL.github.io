@@ -242,7 +242,7 @@
             return [tr, fd];
         })));
         var hayTot = h.totales.some(function (x) { return x != null; }) && !h.filas.some(function (f) { return P.esFilaTotal(f, h.num); });
-        if (hayTot) tb.appendChild(el("tr", { class: "is-total" }, orden.map(function (j, pos) { return el("td", { class: cls(j, pos), text: pos === 0 ? "Total" : h.totales[j] != null ? (h.prom && h.prom[j] ? P.fmt(h.totales[j], true) + " promedio" : num2({ n: h.totales[j] })) : "" }); })));
+        if (hayTot) tb.appendChild(el("tr", { class: "is-total" }, orden.map(function (j, pos) { return el("td", { class: cls(j, pos), text: pos === 0 ? "Total" : h.totales[j] != null ? (h.prom && h.prom[j] ? "≈ " + P.fmt(h.totales[j], true) : num2({ n: h.totales[j] })) : "", title: h.prom && h.prom[j] && h.totales[j] != null ? "Promedio" : null }); })));
         var t = el("table", { class: "pe-tabla" }, [thead, tb]);
         if (hayDesp) t.dataset.desp = "1";
         if (nFijas > 1) requestAnimationFrame(function () {   // cada columna fija empieza donde termina la anterior

@@ -129,6 +129,8 @@
             var tcTxt = fmt(tcV) + (TC.v > 0 ? " (" + (TC.fuente || "banco central") + (TC.fecha ? ", " + TC.fecha.split("-").reverse().join("/") : "") + ")" : " (sin el dato del día: valor fijo)");
             cl.push({ t: "Total invertido", n: todo, txt: LOC + " " + fmt(todo) + " · USD " + fmt(enUsd), suma: true, fuerte: true,
                 nota: (LOC === "Gs" ? "Guaraníes" : "Bolivianos") + " + dólares, al tipo de cambio del día " + tcTxt });
+            cl.push({ t: "Tipo de cambio del día", n: tcV, txt: LOC + " " + fmt(tcV) + " por dólar",
+                nota: TC.v > 0 ? "Oficial del " + (TC.fuente || "banco central") + (TC.fecha ? ", " + TC.fecha.split("-").reverse().join("/") : "") : "Todavía sin el dato del banco central: valor fijo" });
         }
         var tasa = -1; prom.forEach(function (p, j) { if (p && tasa < 0) tasa = j; });
         if (tasa >= 0) {
