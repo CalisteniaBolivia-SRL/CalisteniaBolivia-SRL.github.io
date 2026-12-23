@@ -89,37 +89,55 @@
         /* un número suelto sin ningún texto en la fila (anotación fuera de la tabla): no es una cuenta */
         filas = filas.filter(function (f) { return f.some(function (x, j) { return x !== "" && !(j && num[j]); }); });
         /* las filas que ya son «Total» no se suman otra vez (el «TOTAL» puede estar en la 2.ª o 3.ª columna) */
-        var esTotal = function (f) { return esFilaTotal(f, num); };
+        /* Lista numerada (columna «N°»): una fila sin número que trae montos es el subtotal de un grupo
+           («Interes Fijos», «Interes Compuestos»…): se muestra, pero no se suma otra vez. */
+        var numerada = /^\s*(n[°ºo]\.?|nro\.?|#)\s*$/i.test(cab[0] || "") && filas.filter(function (f) { return /^\d+$/.test(String(f[0]).trim()); }).length >= 3;
+        var esSub = function (f) { return numerada && !String(f[0]).trim() && f.some(function (x, j) { return j && num[j] && numero(x) && numero(x).n; }); };
+        var esTotal = function (f) { return esFilaTotal(f, num) || esSub(f); };
         /* Solo se suma una lista de cosas parecidas (préstamos, gastos); no una hoja de conceptos (ingresos, costos, equilibrio). */
         var lista = !filas.some(function (f) { return !esTotal(f) && CLAVE_FILA.test(f[0] || ""); });
         var cuerpo = filas.filter(function (f) { return !esTotal(f); });
         /* columna de lo que puso cada uno (capital, monto, préstamo…): pesa en la tasa promedio */
-        var peso = -1; cab.forEach(function (h, j) { if (peso < 0 && j && num[j] && /capital|monto|pr[eé]stamo|aporte|invers/i.test(h) && !/tasa|%|inter/i.test(h)) peso = j; });
+        var capCols = []; cab.forEach(function (h, j) { if (j && num[j] && /capital|monto|pr[eé]stamo|aporte|invers/i.test(h) && !/tasa|%|inter/i.test(h)) capCols.push(j); });
+        var peso = capCols.length ? capCols[0] : -1;
+        /* lo que puso cada uno en la moneda del país: los dólares al tipo de cambio de su fila («T/C») o 6,96 */
+        var jTc = -1; cab.forEach(function (h, j) { if (jTc < 0 && /^\s*t\s*\/?\s*c\s*$|tipo de cambio/i.test(h)) jTc = j; });
+        var tcDe = function (f) { var x = jTc >= 0 ? numero(f[jTc]) : null; return x && x.n > 1 ? x.n : 6.96; };
+        var capLocal = function (f) { return capCols.reduce(function (a, j) { var x = numero(f[j]); if (!x || x.pct) return a; return a + (monedaDe(cab[j], f[j], "Bs") === "USD" ? x.n * tcDe(f) : x.n); }, 0); };
         var prom = cab.map(function () { return false; });
         var totales = cab.map(function (_, j) {
-            if (!lista || !num[j] || j === 0) return null;
+            if (!lista || !num[j] || j === 0 || j === jTc) return null;   // el tipo de cambio no se suma
             var l = cuerpo.map(function (f) { return { x: numero(f[j]), f: f }; }).filter(function (o) { return o.x; });
             if (!l.length) return null;
             /* Tasas (%): no se suman; va el promedio, ponderado por el capital si lo hay. */
             if (l.every(function (o) { return o.x.pct; }) || /tasa/i.test(cab[j])) {
                 var sp = 0, sw = 0;
-                l.forEach(function (o) { var w = peso >= 0 && numero(o.f[peso]) ? numero(o.f[peso]).n : 1; sp += o.x.n * w; sw += w; });
+                l.forEach(function (o) { var w = capCols.length ? capLocal(o.f) : 1; if (capCols.length && !w) return; sp += o.x.n * w; sw += w; });
                 if (!sw) return null; prom[j] = true;
                 return Math.round(sp / sw * 100) / 100;
             }
             return Math.round(l.reduce(function (a, o) { return a + o.x.n; }, 0) * 100) / 100;
         });
-        var cl = claves(cab, filas, num, titulo);
+        var cl = claves(cab, filas.filter(function (f) { return !esSub(f); }), num, titulo);
         /* Tasa promedio de los inversionistas y lo que en teoría se paga al año de intereses: cada monto (capital en
            dólares, en bolivianos…) por la tasa promedio. Si la tasa es mensual, ×12. */
+        /* con dólares y bolivianos: el total de todo en la moneda del país */
+        var hayUsd = capCols.some(function (j) { return monedaDe(cab[j], "", "Bs") === "USD"; }), hayLoc = capCols.some(function (j) { return monedaDe(cab[j], "", "Bs") !== "USD"; });
+        if (lista && hayUsd && hayLoc) {
+            var todo = Math.round(cuerpo.reduce(function (a, f) { return a + capLocal(f); }, 0) * 100) / 100;
+            cl.push({ t: "Total invertido en bolivianos", n: todo, txt: "Bs " + fmt(todo), suma: true, fuerte: true, nota: "Bolivianos + dólares × su T/C" + (jTc < 0 ? " (6,96)" : " (6,96 si la fila no tiene)") });
+        }
         var tasa = -1; prom.forEach(function (p, j) { if (p && tasa < 0) tasa = j; });
         if (tasa >= 0) {
             var t = totales[tasa], mensual = /mensual|mes\b/i.test(cab[tasa]);
             cl.push({ t: "Tasa de interés promedio" + (mensual ? " (mensual)" : ""), n: t, pct: true, col: cab[tasa], suma: true, prom: true, fuerte: true });
             cab.forEach(function (h, j) {
                 if (!j || !num[j] || prom[j] || totales[j] == null || !/capital|monto|pr[eé]stamo|aporte|invers/i.test(h) || /tasa|%|inter/i.test(h)) return;
-                cl.push({ t: "Interés al año · " + h, n: Math.round(totales[j] * t / 100 * (mensual ? 12 : 1) * 100) / 100, col: h, suma: true, fuerte: true,
-                    nota: P_fmtN(totales[j]) + " × " + P_fmtN(t) + " %" + (mensual ? " × 12" : "") });
+                /* cada uno con su propia tasa (no el promedio) */
+                var ia = cuerpo.reduce(function (a, f) { var c = numero(f[j]), r = numero(f[tasa]); return c && r && !c.pct ? a + c.n * r.n / 100 * (mensual ? 12 : 1) : a; }, 0);
+                var mo = monedaDe(h, "", null);
+                cl.push({ t: "Interés al año · " + h, n: Math.round(ia * 100) / 100, txt: mo ? mo + " " + fmt(Math.round(ia * 100) / 100) : null, col: h, suma: true, fuerte: true,
+                    nota: "Capital × la tasa de cada inversionista" + (mensual ? " × 12" : "") });
             });
         }
         return { titulo: titulo, cab: cab, filas: filas, num: num, totales: totales, prom: prom, claves: cl };
@@ -142,8 +160,9 @@
         });
         cab.forEach(function (h, j) {
             if (j === 0 || !num[j] || !CLAVE_COL.test(h) || /tasa|%/i.test(h)) return;
-            var l = filas.filter(function (f) { return !/^\s*(sub)?total/i.test(f[0] || ""); }).map(function (f) { return numero(f[j]); }).filter(Boolean);
-            if (l.length && !l.every(function (x) { return x.pct; })) out.push({ t: "Total " + h.toLowerCase(), n: Math.round(l.reduce(function (a, x) { return a + x.n; }, 0) * 100) / 100, col: h, suma: true, fuerte: /capital|monto|pr[eé]stamo|aporte|invers/i.test(h) && !/inter/i.test(h) });
+            var l = filas.filter(function (f) { return !esFilaTotal(f, num); }).map(function (f) { return numero(f[j]); }).filter(Boolean);
+            var tot = Math.round(l.reduce(function (a, x) { return a + x.n; }, 0) * 100) / 100, mo = monedaDe(h, "", null);
+            if (l.length && !l.every(function (x) { return x.pct; })) out.push({ t: "Total " + h.toLowerCase(), n: tot, txt: mo ? mo + " " + fmt(tot) : null, col: h, suma: true, fuerte: /capital|monto|pr[eé]stamo|aporte|invers/i.test(h) && !/inter/i.test(h) });
         });
         return out;
     }
@@ -269,7 +288,11 @@
     function P_fmtN(n) { return fmt(n); }
     /* Moneda de un monto: la de la celda («$1.000», «Bs 500») o la del encabezado («Capital USD»); si no dice, la del país. */
     function monedaDe(enc, celda, def) {
-        var t = String(celda || "") + " " + String(enc || "");
+        /* lo que dice el encabezado manda: una celda «$2.604.899» en la columna «Inversion (Bs)» es en bolivianos */
+        var e = String(enc || "");
+        if (/\bbs\.?\b|\bbob\b|bolivian/i.test(e) && !/us\$|usd|d[oó]lar|\$u/i.test(e)) return "Bs";
+        if (/\bgs\.?\b|\bpyg\b|guaran/i.test(e) && !/us\$|usd|d[oó]lar|\$u/i.test(e)) return "Gs";
+        var t = String(celda || "") + " " + e;
         if (/us\$|usd|d[oó]lar|\$/i.test(t)) return "USD";
         if (/\bbs\.?\b|\bbob\b|bolivian/i.test(t)) return "Bs";
         if (/\bgs\.?\b|\bpyg\b|guaran/i.test(t)) return "Gs";
