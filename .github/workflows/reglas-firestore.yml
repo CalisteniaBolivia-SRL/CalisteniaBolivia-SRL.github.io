@@ -35,4 +35,8 @@ jobs:
           echo "Ruleset creado: $RULESET"
           # 2) Lo pone en vigor para Firestore.
           jq -n --arg n "projects/$PROYECTO/releases/cloud.firestore" --arg r "$RULESET" '{release:{name:$n,rulesetName:$r}}' > "$RUNNER_TEMP/release.json"
-          curl -sS --fail-with-body -X PATCH "$API/releases/cloud.firestore" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data @"$RUNNER_TEMP/release.json" | jq -r '"Reglas en vigor: " + .rulesetName'
+          # Si Google rechaza, se muestra su respuesta (antes se perdía en el jq).
+          if ! curl -sS --fail-with-body -X PATCH "$API/releases/cloud.firestore" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data @"$RUNNER_TEMP/release.json" > "$RUNNER_TEMP/release_resp.json"; then
+            echo "Google rechazó la publicación:"; cat "$RUNNER_TEMP/release_resp.json"; exit 1
+          fi
+          jq -r '"Reglas en vigor: " + .rulesetName' "$RUNNER_TEMP/release_resp.json"
