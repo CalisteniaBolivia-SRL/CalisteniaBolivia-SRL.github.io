@@ -111,7 +111,7 @@ function decisionErp(dias, apagado, sinDatos) {
     return "si";
 }
 /* Errores de red o del ERP caído (vale la pena reintentar). Lo demás es una regla del ERP: no se reintenta. Mensajes de auto.js clienteMcp. */
-const erpTransitorio = (msg) => /respondi[oó] \d{3}|respuesta vac[ií]a|reintentar|fetch failed|timeout|tiempo|ECONN|ETIMEDOUT|EAI_AGAIN|socket|network|abort/i.test(String(msg || ""));
+const erpTransitorio = (msg) => /respondi[oó] \d{3}|respuesta vac[ií]a|reintentar|fetch failed|timeout|tiempo|ECONN|ETIMEDOUT|EAI_AGAIN|socket|network|abort|scope|permis|forbidden|unauthori[sz]ed/i.test(String(msg || ""));
 /* Respuesta de preparar_registro_asistencia: { confirmacion } si se puede; si no, el motivo. */
 function leerPreparar(p) {
     const cod = p && typeof p === "object" && typeof p.confirmacion === "string" ? p.confirmacion : "";

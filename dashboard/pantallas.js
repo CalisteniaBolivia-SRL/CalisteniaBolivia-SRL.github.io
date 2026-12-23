@@ -148,6 +148,8 @@
                 el("a", { class: "op-btn", href: enlace(p.codigo) + "&vista=1", target: "_blank", rel: "noopener", text: "Ver cómo se ve" }),
                 urg ? el("button", { type: "button", class: "op-btn", text: "Quitar el aviso", onclick: function () { hacer({ ahora: null }, "Aviso quitado de " + p.nombre + "."); } }) : null,
                 el("button", { type: "button", class: "op-btn", text: p.pausada ? "Reanudar" : "Pausar", onclick: function () { hacer({ pausada: !p.pausada }, p.nombre + (p.pausada ? " reanudada." : " en pausa.")); } }),
+                /* Clase en pantalla: el PIN para conectar el teléfono del entrenador lo pide SOLO el aparato de esta tele. Si se cambió la tele o el TV box, esto deja que el aparato nuevo tome su lugar. */
+                el("button", { type: "button", class: "op-btn", text: "Vincular aparato para clases", title: "Usalo si cambiaste la tele o el TV box y no aparece el código para conectar la clase desde la app", onclick: function () { hacer({ clase_reset: ahora() }, p.nombre + ": el aparato que la muestre ahora queda vinculado para las clases desde la app."); } }),
                 el("button", { type: "button", class: "op-btn", text: "Recargar", title: "La tele vuelve a abrir la página", onclick: function () { hacer({ recargar: Date.now() }, "Se le pidió a " + p.nombre + " que se recargue."); } }),
                 el("button", { type: "button", class: "op-btn", text: "Borrar", onclick: function () { if (window.confirm("¿Borrar la pantalla " + p.nombre + " (" + p.codigo + ")? La tele va a mostrar un código para enlazarla de nuevo.")) ref.delete().then(function () { msg("Pantalla borrada.", "ok"); }, function (e) { msg(errTxt(e), "bad"); }); } })
             ])

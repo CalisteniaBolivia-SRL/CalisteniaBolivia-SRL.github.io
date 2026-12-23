@@ -1,5 +1,40 @@
 [
   {
+    "fecha": "2026-12-22T16:48:09.428Z",
+    "version": "2.0.72",
+    "rama": "prueba-apk",
+    "commit": "5db548a",
+    "mensaje": "Notificaciones: pedir el permiso en Android 13 o más"
+  },
+  {
+    "fecha": "2026-12-22T06:48:24.361Z",
+    "version": "2.0.72",
+    "rama": "prueba-apk",
+    "commit": "d8658bb",
+    "mensaje": "Clase en pantalla: pantalla encendida también en Android/iOS, y npm ci que funcione con React 18"
+  },
+  {
+    "fecha": "2026-12-22T06:42:48.624Z",
+    "version": "2.0.72",
+    "rama": "prueba-apk",
+    "commit": "3e04fc3",
+    "mensaje": "Clases en línea: mandar el token de sesión a la función"
+  },
+  {
+    "fecha": "2026-12-22T06:11:16.589Z",
+    "version": "2.0.72",
+    "rama": "prueba-apk",
+    "commit": "ba383f8",
+    "mensaje": "Clases en línea: abono mensual, clases en vivo y grabadas, y módulo del entrenador"
+  },
+  {
+    "fecha": "2026-12-22T05:55:58.088Z",
+    "version": "2.0.72",
+    "rama": "prueba-apk",
+    "commit": "d6f186c",
+    "mensaje": "Clase en pantalla: manos libres con la TV conectada"
+  },
+  {
     "fecha": "2026-12-22T05:49:35.702Z",
     "version": "2.0.72",
     "rama": "prueba-apk",

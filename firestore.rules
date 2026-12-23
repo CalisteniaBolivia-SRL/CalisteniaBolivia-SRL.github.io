@@ -1211,6 +1211,68 @@ service cloud.firestore {
       return sesion() && (('tableros_py' in request.auth.token && request.auth.token.tableros_py.hasAny([p]))
         || request.auth.token.tableros.hasAny(['direccion']));
     }
+
+    /* Legajos del personal (RRHH): la lista sale del ERP (rh_personal, la escribe erpLogin) y los documentos de cada
+       trabajador (hoja de vida, contrato por servicio, carnet, factura, ubicación, garantía, antecedentes) van partidos
+       en datos/{n}. Bolivia: rh_doc; Paraguay: py_rh_doc. Ven y cargan Dirección, Administración y RRHH. */
+    /* Publicidad de Meta (tablero de retorno). ads_token: solo el servidor. Leen Dirección, Marketing y Administración.
+       El panel escribe solo el cruce de cada lead con el sistema y el estado del CRM; Dirección/Marketing el tipo de cambio. */
+    function veAds() { return permiso('direccion') || permiso('marketing') || permiso('administracion'); }
+    function veAdsPY() { return permisoPY('direccion') || permisoPY('marketing') || permisoPY('administracion'); }
+    function adsCruce() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cruce', 'cruce_fecha', 'cliente_key', 'cliente', 'compra_fecha', 'compra_paquete', 'compra_monto', 'compra_sucursal', 'ingresos', 'compras', 'estado_crm', 'nota_crm', 'crm_por', 'crm_fecha'])
+        && texto('cliente', 120) && texto('compra_paquete', 120) && texto('compra_sucursal', 80) && texto('nota_crm', 300)
+        && (!('estado_crm' in request.resource.data) || request.resource.data.estado_crm in ['nuevo', 'contactado', 'interesado', 'cerrado', 'perdido']);
+    }
+    function adsCfg() { return soloCampos(['tipo_cambio', 'cuentas', 'mod_por', 'fecha']) && (!('tipo_cambio' in request.resource.data) || (request.resource.data.tipo_cambio is number && request.resource.data.tipo_cambio > 0)); }
+    match /ads_token/{p} { allow read, write: if false; }
+    match /ads_estado/{p} { allow read: if veAds(); allow write: if false; }
+    match /py_ads_estado/{p} { allow read: if veAdsPY(); allow write: if false; }
+    match /ads_dia/{id} { allow read: if veAds(); allow write: if false; }
+    match /py_ads_dia/{id} { allow read: if veAdsPY(); allow write: if false; }
+    match /ads_lead/{id} { allow read: if veAds(); allow update: if veAds() && adsCruce(); allow create, delete: if false; }
+    match /py_ads_lead/{id} { allow read: if veAdsPY(); allow update: if veAdsPY() && adsCruce(); allow create, delete: if false; }
+    match /ads_config/{p} { allow read: if veAds(); allow write: if (permiso('direccion') || permiso('marketing')) && adsCfg(); }
+    match /py_ads_config/{p} { allow read: if veAdsPY(); allow write: if (permisoPY('direccion') || permisoPY('marketing')) && adsCfg(); }
+
+    function veRH() { return permiso('direccion') || permiso('administracion') || permiso('rrhh'); }
+    function veRHPY() { return permisoPY('direccion') || permisoPY('administracion') || permisoPY('rrhh'); }
+    function rhDocNuevo() {
+      return soloCampos(['persona', 'persona_nombre', 'tipo', 'nombre', 'mime', 'tamano', 'partes', 'enlace', 'vence', 'nota', 'fecha', 'subido_por', 'nombre_por', 'estado'])
+        && request.resource.data.persona is string && request.resource.data.persona.size() >= 1 && request.resource.data.persona.size() <= 80
+        && request.resource.data.tipo in ['hoja_vida', 'contrato_servicio', 'carnet', 'factura', 'ubicacion', 'garantia_boleta', 'garantia_pagare', 'antecedentes']
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() >= 1 && request.resource.data.nombre.size() <= 140
+        && request.resource.data.tamano is number && request.resource.data.tamano >= 0 && request.resource.data.tamano <= 5242880
+        && request.resource.data.partes is int && request.resource.data.partes >= 0 && request.resource.data.partes <= 12
+        && texto('persona_nombre', 120) && texto('mime', 120) && texto('enlace', 500) && texto('vence', 10) && texto('nota', 300)
+        && request.resource.data.estado == 'pendiente' && request.resource.data.subido_por == yo();
+    }
+    function rhDocVerif() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'verificado_por', 'nombre_verif', 'fecha_verif', 'nota_verif'])
+        && request.resource.data.estado in ['pendiente', 'verificado', 'rechazado'] && request.resource.data.verificado_por == yo()
+        && texto('nombre_verif', 80) && texto('nota_verif', 300);
+    }
+    match /rh_personal/{k} { allow read: if veRH() || veRHPY(); allow write: if false; }
+    match /rh_doc/{id} {
+      allow read, delete: if veRH();
+      allow create: if veRH() && rhDocNuevo();
+      allow update: if veRH() && rhDocVerif();
+      match /datos/{n} {
+        allow read, delete: if veRH();
+        allow create: if veRH() && soloCampos(['i', 'datos']) && request.resource.data.i is int && request.resource.data.i >= 0 && request.resource.data.i < 12
+          && request.resource.data.datos is string && request.resource.data.datos.size() <= 800000;
+      }
+    }
+    match /py_rh_doc/{id} {
+      allow read, delete: if veRHPY();
+      allow create: if veRHPY() && rhDocNuevo();
+      allow update: if veRHPY() && rhDocVerif();
+      match /datos/{n} {
+        allow read, delete: if veRHPY();
+        allow create: if veRHPY() && soloCampos(['i', 'datos']) && request.resource.data.i is int && request.resource.data.i >= 0 && request.resource.data.i < 12
+          && request.resource.data.datos is string && request.resource.data.datos.size() <= 800000;
+      }
+    }
     function centralPY() { return permisoPY('jefe_atc'); }
     function esATCPY() { return permisoPY('atencion') || permisoPY('atc'); }
     function equipoATCPY() { return centralPY() || esATCPY(); }
@@ -1413,6 +1475,10 @@ service cloud.firestore {
       allow create, update: if veTvHY() && soloCampos(['nombre', 'items', 'actualizado', 'actualizado_por'])
         && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 60 && request.resource.data.items is list && request.resource.data.items.size() <= 40;
     }
+    /* Clase en pantalla: lo que muestra la tele mientras el entrenador da la clase (solo escribe la función claseTv). */
+    match /hy_tv_clase/{codigo} { allow get: if true; allow list, write: if false; }
+    /* PIN de conexión y tokens del teléfono del entrenador: solo la función. */
+    match /hy_tv_clase_priv/{codigo} { allow read, write: if false; }
     match /hy_tv_medio/{id} {
       allow get: if true;
       allow delete: if veTvHY();
@@ -1597,6 +1663,10 @@ service cloud.firestore {
       allow create, update: if veTv() && soloCampos(['nombre', 'items', 'actualizado', 'actualizado_por'])
         && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 60 && request.resource.data.items is list && request.resource.data.items.size() <= 40;
     }
+    /* Clase en pantalla: lo que muestra la tele mientras el entrenador da la clase (solo escribe la función claseTv). */
+    match /tv_clase/{codigo} { allow get: if true; allow list, write: if false; }
+    /* PIN de conexión y tokens del teléfono del entrenador: solo la función. */
+    match /tv_clase_priv/{codigo} { allow read, write: if false; }
     match /tv_medio/{id} {
       allow get: if true;
       allow delete: if veTv();
@@ -1727,6 +1797,10 @@ service cloud.firestore {
       allow create, update: if veTvPY() && soloCampos(['nombre', 'items', 'actualizado', 'actualizado_por'])
         && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 60 && request.resource.data.items is list && request.resource.data.items.size() <= 40;
     }
+    /* Clase en pantalla: lo que muestra la tele mientras el entrenador da la clase (solo escribe la función claseTv). */
+    match /py_tv_clase/{codigo} { allow get: if true; allow list, write: if false; }
+    /* PIN de conexión y tokens del teléfono del entrenador: solo la función. */
+    match /py_tv_clase_priv/{codigo} { allow read, write: if false; }
     match /py_tv_medio/{id} {
       allow get: if true;
       allow delete: if veTvPY();

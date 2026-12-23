@@ -8,9 +8,9 @@
 <link rel="icon" href="../images/132458707.png">
 <link rel="stylesheet" href="tablero-base.css?v=1">
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
-<script src="pais.js?v=43"></script>
+<script src="pais.js?v=49"></script>
 <script src="cm-mcp.js?v=4"></script>
-<script src="py-datos.js?v=7"></script>
+<script src="py-datos.js?v=8"></script>
 <script src="hy-datos.js?v=1"></script>
 <script>
 /* Antes de cargar: hay que haber ingresado al portal, tener permiso para este tablero
@@ -184,6 +184,13 @@
       <h2 class="cb-h2">Recursos humanos</h2>
       <p class="cb-lede">Productividad y cumplimiento del personal: entrenadores por alumnos y turnos, y cajeros por ventas, facturación y uso de convenios. En 30 días hubo <b data-draw="k_fuera" data-source="instructores" data-field="visitas_fuera_de_turnos" data-row="0">—</b> visitas en horas sin entrenador asignado.</p>
     </div>
+    <div class="cb-card cb-card-wide" id="rh-legajos"><h3 class="cb-h3">Trabajadores y legajos</h3><p class="cb-note">Cada trabajador en su rol del ERP. Tocá un rol y después una persona para ver, cargar y verificar sus documentos. <a href="legajos.html" id="rh-leg-link">Abrir en pantalla completa ↗</a></p><iframe id="rh-leg-marco" title="Legajos del personal" style="width:100%;border:0;display:block;min-height:420px;background:transparent" loading="lazy"></iframe></div>
+    <script>(function () {
+      /* Legajos del personal adentro de RRHH (mismo módulo legajos.html, a lo alto de su contenido). */
+      var py = window.CM_PAIS === "paraguay", f = document.getElementById("rh-leg-marco"), l = document.getElementById("rh-leg-link");
+      f.src = "legajos.html?embebido=1" + (py ? "&pais=paraguay" : ""); if (py) l.href = "legajos.html?pais=paraguay";
+      setInterval(function () { try { var d = f.contentDocument; if (!d || !d.body) return; var h = Math.max(d.body.scrollHeight, d.documentElement.scrollHeight); if (h && Math.abs(h - f.offsetHeight) > 4) f.style.height = h + "px"; } catch (e) {} }, 400);
+    })();</script>
     <div class="cb-kpis" id="rh-kpis">
       <article class="cb-kpi" id="rh-alum"><h3 class="cb-kpi-l">Alumnos con membresía</h3><p class="cb-kpi-v" data-draw="k_activos" data-source="activos" data-field="total_activos" data-row="0">—</p><p class="cb-kpi-s">Con paquete vigente hoy</p></article>
       <article class="cb-kpi" id="rh-ratio"><h3 class="cb-kpi-l">Alumnos por entrenador</h3><p class="cb-kpi-v">—</p><p class="cb-kpi-s">Alumnos con membresía dividido entre los entrenadores con turnos en 30 días</p></article>

@@ -11,6 +11,11 @@ Falta para ponerlo en marcha:
 4. Paraguay e Hybrid: conectar la consulta de paquetes vigentes de un cliente en su ERP (`abonoDe` en `functions/clase-online.js`).
 5. Riesgo conocido: la app manda `key_usuario` y se confía en él (igual que el resto del sistema de la app).
 
+
+## Rendimiento por persona (22/12/2026) · `dashboard/rendimiento.html` + `rendimiento.js` + `rendimiento-logica.js`
+- ✓ Medidor 1–100 por persona y del equipo. Cajeros (ventas del mes proporcional a los días, % sin NIT) y entrenadores (alumnos por turno). Metas en Firestore `config/rendimiento_<pais>` (las cambia Dirección; iniciales 60 ventas, 20 % sin NIT, 15 por turno).
+- Falta: ATC (ventas del CRM) y el resto del personal sin indicador en el ERP; Paraguay sin NIT por venta ni turnos de entrenadores. Ponderaciones: hoy todos los indicadores pesan igual (decide el director si cambia).
+
 ## Rendimiento por equipo (19/12/2026) · PARA DESPUÉS, no empezado
 Pedido del director: después del módulo de rendimiento por persona (medidor 1 a 100 con aguja, meta fija, todo el personal con usuario), crear otro módulo que mida el rendimiento **por equipo**. Mismo estilo de medidor, pero el número sale del conjunto de cada equipo, no de cada persona. Pendiente: definir qué es un equipo (por sucursal, por rol o por supervisor) y sus metas, con el director.
 
@@ -627,3 +632,20 @@ Pedido del director: en sucursales sin molinete, el cliente pone la huella en un
 - ⏳ FALTA desplegar `xnClave` (necesita código de Google) y que la política de la organización permita el acceso público a esa función: si no, el botón «Guardar clave» dará error hasta que se permita.
 
 - Hecho (21/12): «Financiar franquiciados» dejó de ser un módulo aparte: es la pestaña «Financiar al franquiciado» dentro de Franquicias. En el portal queda una sola tarjeta «Franquicias»; el link viejo financiamiento.html lleva solo a esa pestaña.
+
+## Proyectado a 12 años (22/12/2026)
+- Pestaña «Proyectado» en el Pulso ejecutivo (`proyectado.html`): limpio, normal y normal + crowdfunding. Historial en `(py_)pe_config/proyectado`.
+- Bolivia: ingresos = venta de paquetes del ERP (sin snacks ni alquileres). Si el director quiere sumar otros ingresos, agregarlos.
+- Crowdfunding: los intereses salen de la planilla «Crowdfunding» (capital × tasa). Si está en dólares hace falta el tipo de cambio en Ajustes.
+- Paraguay: falta que la planilla «Punto de equilibrio» de Paraguay esté enlazada en Puntos de equilibrio (py_pe_config/archivos) para los egresos.
+
+## Legajos del personal (22/12/2026)
+- `legajos.html` (dentro de RRHH): personal del ERP por rol con hoja de vida, contrato por servicio, carnet, factura, ubicación GPS, garantía (boleta o pagaré) y antecedentes. Firestore: `rh_personal` (lo escribe erpLogin al entrar Dirección), `rh_doc` / `py_rh_doc`.
+- Falta: trabajadores sin usuario del ERP (si algún entrenador no tiene usuario, hoy no aparece). Ver si se agregan a mano.
+- Pendiente para después: sumar snacks y alquileres a los ingresos del Proyectado (pedido del director).
+
+## Retorno de la publicidad (22/12/2026)
+- `publicidad.html`: inversión de Meta por campaña, leads de formularios cruzados con el sistema (buscar_cliente + historial_paquetes_cliente; Paraguay los responde `py-datos.js` con el CRM del ERP), costo por venta real, ROAS/ROI y CRM de leads con planilla. Firestore `(py_)ads_dia`, `(py_)ads_lead`, `(py_)ads_estado`, `(py_)ads_config`; `ads_token` solo servidor.
+- Servidor: `functions/publicidad.js` (adsSync cada hora: **falta su primera publicación a mano**, el flujo no publica funciones nuevas; mientras tanto el tablero trae de Meta al abrirse si pasó más de una hora; «Traer ahora» por igConectar accion publicidad_sync). Conexión: igConectar con `publicar: "publicidad"` pide además ads_read, leads_retrieval, pages_manage_ads.
+- **Falta (Dirección, una vez por país):** tocar «Conectar publicidad de Meta» y entrar con el Facebook que administra la página y la cuenta publicitaria. Si Facebook responde «Invalid Scopes», hay que habilitar en la app de Meta (developers.facebook.com) los casos de uso de Marketing API (ads_read) y de leads (leads_retrieval).
+- Después: llevar los leads sin compra a la cola de ATC (comercial) para que los llamen.

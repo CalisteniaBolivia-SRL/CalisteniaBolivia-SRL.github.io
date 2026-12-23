@@ -191,7 +191,42 @@
             return { filas: paquetes };
         }).catch(function () { return { filas: [] }; });
     }
+    /* Clientes del CRM del ERP de Paraguay (para cruzar leads y referidos): por CI/NIT, teléfono o correo exactos. */
+    var clientesPY = null;
+    function clientesERP() {
+        if (clientesPY) return Promise.resolve(clientesPY);
+        return cargarERP().then(function () {
+            return ERP.pedir({ version: "1.0", service: "crm", component: "cliente", type: "getAll", key_empresa: ERP.KEY_EMPRESA, key_usuario: claveUsuario() }, 60000);
+        }).then(function (m) {
+            var d = (m && m.data) || {}, l = Array.isArray(d) ? d : Object.keys(d).map(function (k) { return d[k]; });
+            clientesPY = l.filter(function (x) { return x && x.key && Number(x.estado == null ? 1 : x.estado) > 0; });
+            return clientesPY;
+        }).catch(function () { return []; });
+    }
+    var soloDig = function (x) { var d = String(x == null ? "" : x).replace(/\D/g, ""); return d.length >= 7 ? d.slice(-9) : ""; };
+    function fichaCli(x) { return { key: x.key, nombre: x.razon_social || [x.nombres, x.apellidos].filter(Boolean).join(" ") || x.nombre || "", ci: x.nit || x.ci || "", telefono: x.telefono || "", correo: x.correo || "" }; }
+    function buscarCliente(a) {
+        return clientesERP().then(function (l) {
+            var ci = String(a.ci || "").replace(/\W/g, "").toLowerCase(), tel = soloDig(a.telefono), co = String(a.correo || "").trim().toLowerCase();
+            var c = l.filter(function (x) {
+                return (ci && String(x.nit || x.ci || "").replace(/\W/g, "").toLowerCase() === ci) || (tel && soloDig(x.telefono) === tel) || (co && String(x.correo || "").trim().toLowerCase() === co);
+            })[0];
+            return { clientes: c ? [fichaCli(c)] : [] };
+        });
+    }
+    function historialCliente(a) {
+        var k = String(a.key_usuario || ""), out = [];
+        Object.keys(ventas).forEach(function (kv) {
+            var v = ventas[kv]; if (!v || v.cl !== k || !(v.membresias > 0)) return;
+            var paq = Object.keys(v.p || {}).filter(function (x) { return v.p[x] > 0; })[0] || "Paquete";
+            out.push({ key_paquete_venta: kv, fecha_inicio: v.f, fecha: v.f, paquete: paq, sucursal: SUCURSAL, precio: Math.round(v.membresias), anulada: !!v.anul });
+        });
+        out.sort(function (x, y) { return y.fecha.localeCompare(x.fecha); });
+        return pagina(out, a);
+    }
     var HERR = {
+        buscar_cliente: buscarCliente,
+        historial_paquetes_cliente: historialCliente,
         listar_ventas: listarVentas,
         listar_paquetes: function () { return listarPaquetes(); },
         listar_sucursales: function () { return { result: [{ key: "py-multiplaza", descripcion: SUCURSAL }] }; },   // Paraguay: una sola sede por ahora

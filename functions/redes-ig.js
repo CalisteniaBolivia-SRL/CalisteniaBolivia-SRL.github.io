@@ -63,6 +63,10 @@ function volverAlPanel(res, pais, params) {
     const q = new URLSearchParams(Object.assign(pais === "paraguay" ? { pais: "paraguay" } : {}, params));
     return res.redirect(302, PANEL + "?" + q.toString() + "#config");
 }
+function volverAPublicidad(res, pais, params) {
+    const q = new URLSearchParams(Object.assign(pais === "paraguay" ? { pais: "paraguay" } : {}, params));
+    return res.redirect(302, PANEL.replace("redes.html", "publicidad.html") + "?" + q.toString());
+}
 
 /* Acceso vigente de una cuenta; si es de Instagram directo y tiene más de 20 días, se renueva (dura 60). */
 async function tokenDe(db, cuenta, deps) {
@@ -134,14 +138,19 @@ exports.igConectar = onRequest({ region: REGION, cors: ORIGENES, secrets: [IG_AP
         const t = await verificar(req, pais);
         if (!t) return res.status(401).json({ error: "Sesión vencida o sin permiso (Marketing o Dirección). Salí y volvé a entrar con tu usuario del ERP." });
         if (!IG_APP_ID.value() || !IG_APP_SECRET.value()) return res.status(500).json({ error: "Falta cargar las claves de la app de Instagram (IG_APP_ID e IG_APP_SECRET)." });
+        if (req.body && req.body.accion === "publicidad_sync") {
+            try { return res.json(await require("./publicidad").sincronizar(db, pais)); }
+            catch (e) { console.error("publicidad sync", e.message); return res.status(502).json({ error: String(e.message).slice(0, 300) }); }
+        }
         if (req.body && req.body.accion === "avisos") {
             try { return res.json(await activarAvisos()); }
             catch (e) { console.error("ig: avisos", e.message); return res.status(502).json({ error: String(e.message).slice(0, 300) }); }
         }
         const estado = crypto.randomBytes(24).toString("hex");
-        await db.collection("rs_ig_estado").doc(estado).set({ uid: t.uid, pais, fecha: ahora(), vence: Date.now() + 15 * 60000 });
+        const ads = !!(req.body && req.body.publicar === "publicidad");
+        await db.collection("rs_ig_estado").doc(estado).set({ uid: t.uid, pais, fecha: ahora(), vence: Date.now() + 15 * 60000, publicidad: ads });
         const url = "https://www.facebook.com/v21.0/dialog/oauth?" + new URLSearchParams({ client_id: IG_APP_ID.value(), redirect_uri: REDIRECCION, response_type: "code",
-            scope: req.body && req.body.publicar === "facebook" ? PERMISOS_PUBLICAR_FB : req.body && req.body.publicar === true ? PERMISOS_PUBLICAR : PERMISOS, state: estado, auth_type: "rerequest" }).toString();
+            scope: ads ? PERMISOS + "," + require("./publicidad").PERMISOS_ADS : req.body && req.body.publicar === "facebook" ? PERMISOS_PUBLICAR_FB : req.body && req.body.publicar === true ? PERMISOS_PUBLICAR : PERMISOS, state: estado, auth_type: "rerequest" }).toString();
         return res.json({ url });
     }
     if (req.method !== "GET") return res.status(405).send("No");
@@ -152,15 +161,18 @@ exports.igConectar = onRequest({ region: REGION, cors: ORIGENES, secrets: [IG_AP
     if (!ed || !ed.exists || !(Number(ed.data().vence) > Date.now())) return volverAlPanel(res, "bolivia", { ig: "error", motivo: "La autorización venció o no es válida. Volvé a tocar «Conectar Instagram»." });
     const estadoDoc = ed.data();
     await ref.delete().catch(() => {});
+    if ((q.error || !q.code) && estadoDoc.publicidad) return volverAPublicidad(res, estadoDoc.pais, { ads: "error", motivo: q.error_description || q.error_message || "Se canceló la conexión en Facebook." });
     if (q.error || !q.code) return volverAlPanel(res, estadoDoc.pais, { ig: "error", motivo: q.error_description || q.error_message || "Se canceló la conexión en Facebook." });
     try {
         const r = await completarFacebook(db, String(q.code).replace(/#_$/, ""), estadoDoc);
+        if (estadoDoc.publicidad) return volverAPublicidad(res, estadoDoc.pais, r.estado === "conectado" ? { ads: "ok" } : { ads: "error", motivo: r.error || "No se encontraron páginas." });
         if (r.estado !== "conectado") return volverAlPanel(res, estadoDoc.pais, { ig: "error", motivo: r.error || "No se encontraron páginas para conectar." });
         const ig = (r.cuentas || []).filter((c) => c.red === "instagram").map((c) => c.nombre);
         return volverAlPanel(res, estadoDoc.pais, ig.length ? { ig: "ok", cuenta: ig.join(", ") }
             : { ig: "sin_ig", cuenta: (r.cuentas || []).map((c) => c.nombre).join(", ") });
     } catch (e) {
         console.error("igConectar", e.message);
+        if (estadoDoc.publicidad) return volverAPublicidad(res, estadoDoc.pais, { ads: "error", motivo: String(e.message).slice(0, 200) });
         return volverAlPanel(res, estadoDoc.pais, { ig: "error", motivo: String(e.message).slice(0, 200) });
     }
 });
@@ -171,6 +183,10 @@ async function completarFacebook(db, codigo, estadoDoc, deps) {
     const appId = deps && deps.appId != null ? deps.appId : IG_APP_ID.value(), secreto = deps && deps.appSecret != null ? deps.appSecret : IG_APP_SECRET.value();
     const t = await p(FB_GRAPH + "/oauth/access_token?" + new URLSearchParams({ client_id: appId, client_secret: secreto, redirect_uri: REDIRECCION, code: codigo }).toString());
     if (!t.access_token) throw new Error("Facebook no entregó el acceso.");
+    if (estadoDoc.publicidad) {
+        try { await require("./publicidad").guardarAcceso(db, t.access_token, estadoDoc.pais === "paraguay" ? "paraguay" : "bolivia", estadoDoc.uid, { appId, appSecret: secreto, pedir: deps && deps.pedir }); }
+        catch (e) { console.error("publicidad: acceso", e.message); }
+    }
     const ref = db.collection("rs_vinculo").doc();
     const v = { pais: estadoDoc.pais === "paraguay" ? "paraguay" : "bolivia", paginas: [], creado_por: estadoDoc.uid || null, fecha: ahora(), estado: "servidor", origen: "igConectar" };
     await ref.set(v);

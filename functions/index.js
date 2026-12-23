@@ -73,10 +73,16 @@ function loginERP(usuario, passwordMd5) {
             ]);
             const ex = (m) => (m && m.estado === "exito" ? m.data : null);
             /* Solo si quien ingresa es Dirección: la lista de usuarios del ERP, para guardar sus teléfonos (botón de WhatsApp del mapa del equipo). Si no responde, el ingreso sigue igual. */
-            let usuarios = null;
-            if (permisosERP(bo.data || {}).indexOf("direccion") >= 0) usuarios = ex(await pedir({ service: "usuario", component: "usuario", type: "getAll", key_empresa: KEY_EMPRESA }, 8000));
+            let usuarios = null, usuariosPY = null, rolesTodos = null;
+            if (permisosERP(bo.data || {}).indexOf("direccion") >= 0) {
+                usuarios = ex(await pedir({ service: "usuario", component: "usuario", type: "getAll", key_empresa: KEY_EMPRESA }, 8000));
+                /* Personal de RRHH (rh_personal): los usuarios de Paraguay y los roles de todos. Opcional: si no responde, sigue. */
+                usuariosPY = ex(await pedir({ service: "usuario", component: "usuario", type: "getAll", key_empresa: KEY_EMPRESA_PY }, 8000));
+                const llaves = [...new Set(personasDe(usuarios).concat(personasDe(usuariosPY)).map((x) => x.key))];
+                if (llaves.length) rolesTodos = ex(await pedir({ service: "roles_permisos", component: "usuarioRol", type: "getAllByUsuarios", keys: llaves }, 12000));
+            }
             fin();
-            resolver({ login, paginas: bo.data || {}, paginasPY: ex(py) || {}, usuarios, roles: rolesDelERP(key, ex(rolesBO), ex(rolesPY), ex(mios)) });
+            resolver({ login, paginas: bo.data || {}, paginasPY: ex(py) || {}, usuarios, usuariosPY, rolesTodos, rolesBOData: ex(rolesBO), rolesPYData: ex(rolesPY), roles: rolesDelERP(key, ex(rolesBO), ex(rolesPY), ex(mios)) });
         };
         try { ws = new WebSocket(ERP_WS_URL); } catch (e) { return fallar("conexion"); }
         ws.on("error", () => fallar("conexion"));
@@ -112,6 +118,40 @@ function filas(d) {
     return out;
 }
 const vigente = (x) => x.estado == null || Number(x.estado) > 0;
+/* Personas de una respuesta de usuario getAll: key + datos básicos (sin contraseña). */
+function personasDe(d) {
+    const out = [];
+    const ver = (x, prof) => {
+        if (!x || typeof x !== "object" || prof > 3) return;
+        if (Array.isArray(x)) return x.forEach((y) => ver(y, prof + 1));
+        if (typeof x.key === "string" && (x.Nombres || x.nombres || x.usuario || x.Usuario || x.nombre)) { if (vigente(x)) out.push(x); return; }
+        Object.keys(x).forEach((k) => ver(x[k], prof + 1));
+    };
+    ver(d, 0);
+    return out;
+}
+/* Ficha de RRHH de cada persona del ERP con sus roles de cada empresa. */
+function personalDe(usBO, usPY, rolesData, rolesBO, rolesPY) {
+    const nomRol = (d) => { const r = {}; filas(d).forEach((x) => { if (typeof x.key === "string" && x.descripcion && !x.key_rol) r[x.key] = String(x.descripcion).slice(0, 80); }); return r; };
+    const rb = nomRol(rolesBO), rp = nomRol(rolesPY), suyos = {};
+    filas(rolesData).filter((x) => x.key_rol && x.key_usuario && vigente(x)).forEach((x) => { (suyos[x.key_usuario] = suyos[x.key_usuario] || []).push(x.key_rol); });
+    const t = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
+    const out = {};
+    const agregar = (x, pais) => {
+        const k = x.key, o = out[k] || (out[k] = {
+            nombre: t([x.Nombres || x.nombres || x.nombre || "", x.Apellidos || x.apellidos || ""].join(" ").replace(/\s+/g, " "), 120) || t(x.usuario || x.Usuario, 80),
+            usuario: t(x.usuario || x.Usuario, 80), ci: t(x.CI || x.ci || x.Ci || x.carnet, 30),
+            telefono: t(x.Telefono || x.telefono || x.Celular || x.celular, 30).replace(/[^\d+]/g, ""), correo: t(x.Correo || x.correo || x.email, 120),
+            en_bo: false, en_py: false });
+        o[pais === "py" ? "en_py" : "en_bo"] = true;
+        const mios = suyos[k] || [];
+        o.roles_bo = [...new Set(mios.filter((r) => rb[r]).map((r) => rb[r]))];
+        o.roles_py = [...new Set(mios.filter((r) => rp[r]).map((r) => rp[r]))];
+    };
+    personasDe(usBO).forEach((x) => agregar(x, "bo"));
+    personasDe(usPY).forEach((x) => agregar(x, "py"));
+    return out;
+}
 /* Roles del ERP: todos los de cada empresa ({key: nombre}) y los del usuario en cada una. */
 function rolesDelERP(keyUsuario, dataBO, dataPY, dataMios) {
     const lista = (d) => { const r = {}; filas(d).forEach((x) => { if (typeof x.key === "string" && x.descripcion && !x.key_rol && vigente(x)) r[x.key] = String(x.descripcion).slice(0, 80); }); return r; };
@@ -208,6 +248,17 @@ async function ingresar(usuario, passwordMd5) {
     }
     const llaves = Object.keys(tels).slice(0, 400);
     if (llaves.length) { const b = db.batch(); llaves.forEach((k) => b.set(db.collection("cm_telefonos").doc(k), { telefono: tels[k], actualizado: new Date().toISOString() }, { merge: true })); await b.commit().catch((e) => console.warn("erpLogin teléfonos", e.message)); }
+    /* Personal para RRHH (rh_personal/<key>): todos los usuarios del ERP con sus roles. Solo cuando ingresa Dirección. */
+    if (r.usuarios || r.usuariosPY) {
+        try {
+            const per = personalDe(r.usuarios, r.usuariosPY, r.rolesTodos, r.rolesBOData, r.rolesPYData), ks = Object.keys(per), hoy = new Date().toISOString();
+            for (let i = 0; i < ks.length; i += 400) {
+                const b = db.batch();
+                ks.slice(i, i + 400).forEach((k) => b.set(db.collection("rh_personal").doc(k), Object.assign(per[k], { roles_leidos: r.rolesTodos != null, actualizado: hoy }), { merge: true }));
+                await b.commit();
+            }
+        } catch (e) { console.warn("erpLogin personal", e.message); }
+    }
     const ro = r.roles;
     if (ro.leidos) { ficha.roles_bo = ro.mios_bo; ficha.roles_py = ro.mios_py; }
     await db.collection("cm_usuario").doc(uid).set(ficha, { merge: true });
@@ -261,7 +312,7 @@ exports.cmRenovar = onRequest({ region: "southamerica-east1", cors: ORIGENES, ma
     }
 });
 
-exports._internos = { loginERP, permisosERP, ingresar, rolesDelERP, filas, sesionDe };
+exports._internos = { loginERP, permisosERP, ingresar, rolesDelERP, filas, sesionDe, personalDe, personasDe };
 
 /* Redes sociales: respuestas automáticas a comentarios (redes.js). */
 const redes = require("./redes");
@@ -271,6 +322,8 @@ exports.rsComentarioCambio = redes.rsComentarioCambio;
 exports.rsMensajeNuevo = redes.rsMensajeNuevo;
 exports.rsVincular = redes.rsVincular;
 exports.igConectar = require("./redes-ig").igConectar;
+/* Publicidad de Meta (tablero de retorno): inversión y leads cada hora. */
+exports.adsSync = require("./publicidad").adsSync;
 
 /* «Estudio creativo» de Marketing: paquete creativo completo y prompts para cada IA (creativo.js). */
 exports.creativo = require("./creativo").creativo;
@@ -313,6 +366,7 @@ exports.autoAlertas = auto.autoAlertas;
 exports.autoRecordatorio = auto.autoRecordatorio;
 /* Muro video wall en teles sin ingreso: sesión solo-muro y consultas de solo lectura, con la tele autorizada por Dirección. */
 exports.muroTv = require("./muro-tv").muroTv;
+exports.claseTv = require("./clase-tv").claseTv;
 /* Alertas de posibles robos: revisa las asistencias de cada día y guarda las sospechosas (solo Dirección). */
 exports.robosDiario = require("./robos").robosDiario;
 /* Aviso al teléfono cuando se publica una versión nueva en la Vista previa de la app. */

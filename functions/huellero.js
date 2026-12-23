@@ -50,9 +50,11 @@ const fallaErp = (motivo) => L.erpYaEstaba(motivo) ? { erp_estado: "ok", erp_det
     : { erp_estado: L.erpTransitorio(motivo) ? "error" : "rechazado", erp_detalle: L.limpiarTexto(String(motivo), 200) };
 async function asistenciaErp(mcp, suc, key) {
     try {
-        const p = L.leerPreparar(await L.conTope(mcp.llamar("preparar_registro_asistencia", { key_usuario: key, key_sucursal: suc }), ERP_TOPE_MS, { error: "timeout preparar" }));
+        /* El rechazo del ERP se guarda con su motivo (antes todo error salía como «timeout» y escondía la causa real). */
+        const motivo = (e) => ({ error: String((e && e.message) || e || "sin respuesta") });
+        const p = L.leerPreparar(await L.conTope(mcp.llamar("preparar_registro_asistencia", { key_usuario: key, key_sucursal: suc }).catch(motivo), ERP_TOPE_MS, { error: "timeout preparar" }));
         if (!p.ok) return fallaErp(p.motivo);
-        const c = L.leerConfirmar(await L.conTope(mcp.llamar("confirmar_operacion", { confirmacion: p.confirmacion }), ERP_TOPE_MS, { error: "timeout confirmar" }));
+        const c = L.leerConfirmar(await L.conTope(mcp.llamar("confirmar_operacion", { confirmacion: p.confirmacion }).catch(motivo), ERP_TOPE_MS, { error: "timeout confirmar" }));
         if (!c.ok) return fallaErp(c.motivo);
         return { erp_estado: "ok", erp_detalle: c.detalle };
     } catch (e) {
@@ -112,13 +114,13 @@ exports.huelleroIngesta = onRequest({ region: "southamerica-east1", maxInstances
     try {
         if (c.accion === "latido") {
             await ref.set({ visto: admin.firestore.FieldValue.serverTimestamp(), version: String(c.version || "").slice(0, 20), registradas: Math.max(0, Number(c.registradas) || 0), lector: c.lector === true, personas: L.personasValidas(c.personas) }, { merge: true });
-            /* Trae de antemano los datos del ERP de quienes tienen huella en esta computadora (las más viejas, hasta 12 por latido). */
+            /* Trae de antemano los datos del ERP de quienes tienen huella en esta computadora (las más viejas, hasta 4 por latido: con 12 a la vez se cargaba al ERP). */
             const keys = L.keysValidas(c.keys); let refrescadas = 0;
             if (keys.length) {
                 const snaps = await db().getAll(...keys.map((k) => FICHAS().doc(k))), fichas = {};
                 snaps.forEach((s) => { fichas[s.id] = s.exists ? s.data() : null; });
                 const { v, mcp } = internos();
-                await L.conTope(Promise.all(L.aRefrescar(keys, fichas, ahora, 12).map(async (k) => {
+                await L.conTope(Promise.all(L.aRefrescar(keys, fichas, ahora, 4).map(async (k) => {
                     const fr = await fichaERP(v, mcp, k, 6000).catch(() => null);
                     if (fr) { await FICHAS().doc(k).set(Object.assign(L.combinar(fr, fichas[k]), { t: Date.now(), dia: L.diaLocal(Date.now()) })); refrescadas++; }
                 })), 45000, null);

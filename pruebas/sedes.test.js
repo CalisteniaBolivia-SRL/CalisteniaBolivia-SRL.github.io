@@ -35,3 +35,9 @@ test("cancelación, margen, IP pública y convenios", () => {
   const v = S.convenios([{ empresa: "A", monto: 200, recarga: 4, sucursal: "Cristo" }, { empresa: "A", monto: 200, recarga: 1, sucursal: "Cristo" }, { empresa: "B", monto: 200, recarga: 1, sucursal: "Sur" }]);
   assert.equal(v.ventas, 3); assert.equal(v.pctRenuevan, 33); assert.equal(v.top[0].empresa, "A");
 });
+test("ingreso promedio de los últimos 12 meses por sede: se divide por los meses con ventas", () => {
+  const meses = [{ mes: "2026-11", filas: [{ grupo: "Centro", total: 120 }, { grupo: "Nueva", total: 60 }] }, { mes: "2026-10", filas: [{ grupo: "Centro", total: 80 }, { grupo: "Nueva", total: 0 }] }];
+  const p = S.promedio12(meses);
+  assert.deepStrictEqual(p.centro, { suma: 200, n: 2, prom: 100 });
+  assert.strictEqual(p.nueva.prom, 60);                                  // la sede nueva no queda castigada por los meses sin abrir
+});

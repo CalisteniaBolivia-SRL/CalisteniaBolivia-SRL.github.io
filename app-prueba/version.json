@@ -1,11 +1,35 @@
 {
-  "fecha": "2026-12-22T05:49:35.702Z",
+  "fecha": "2026-12-22T16:48:09.428Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "e01c8d7",
+  "commit": "5db548a",
   "demo": true,
-  "mensaje": "Clase en pantalla: mandar el país (bolivia) a claseTv",
+  "mensaje": "Notificaciones: pedir el permiso en Android 13 o más",
   "cambios": [
+    {
+      "fecha": "2026-12-22T12:45:27-04:00",
+      "texto": "Notificaciones: pedir el permiso en Android 13 o más"
+    },
+    {
+      "fecha": "2026-12-22T02:45:35-04:00",
+      "texto": "Clase en pantalla: pantalla encendida también en Android/iOS, y npm ci que funcione con React 18"
+    },
+    {
+      "fecha": "2026-12-22T02:38:17-04:00",
+      "texto": "Clases en línea: mandar el token de sesión a la función"
+    },
+    {
+      "fecha": "2026-12-22T02:37:29-04:00",
+      "texto": "Clase en pantalla: la pantalla no se apaga durante la clase"
+    },
+    {
+      "fecha": "2026-12-22T02:01:22-04:00",
+      "texto": "Clases en línea: abono mensual, clases en vivo y grabadas, y módulo del entrenador"
+    },
+    {
+      "fecha": "2026-12-22T01:53:23-04:00",
+      "texto": "Clase en pantalla: manos libres con la TV conectada"
+    },
     {
       "fecha": "2026-12-22T01:47:06-04:00",
       "texto": "Clase en pantalla: mandar el país (bolivia) a claseTv"
@@ -41,31 +65,7 @@
     {
       "fecha": "2026-12-19T11:01:34-04:00",
       "texto": "Vista previa: cupones de aliados simulados (marcas de ejemplo, un uso por mes)"
-    },
-    {
-      "fecha": "2026-12-19T11:01:11-04:00",
-      "texto": "Cupones: el servidor viejo cuenta como «sin cupones» y se usa la lista fija"
-    },
-    {
-      "fecha": "2026-12-19T10:55:25-04:00",
-      "texto": "Cupones de aliados desde el servidor y videos en el orden del sistema interno"
-    },
-    {
-      "fecha": "2026-12-13T18:34:00Z",
-      "texto": "Recuperar contraseña y registro: ahora avisan qué pasó"
-    },
-    {
-      "fecha": "2026-12-13T17:50:04Z",
-      "texto": "Estudio de mercado en el rediseño: ubicación aproximada con permiso, por red y GPS"
-    },
-    {
-      "fecha": "2026-12-12T05:39:00Z",
-      "texto": "Pesarme: el QR de la balanza abre la app ya conectada; código corto para escribir a mano"
-    },
-    {
-      "fecha": "2026-12-12T05:21:06Z",
-      "texto": "Puntos con saldo del servidor, canje en caja y Mi cuerpo con balanza"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · e01c8d7"
+  "resumen": "2.0.72 · prueba-apk · 5db548a"
 }

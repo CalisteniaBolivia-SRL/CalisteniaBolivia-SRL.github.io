@@ -131,3 +131,49 @@ test("planilla con «-» en los meses, enlace en el encabezado, columna «ok» y
   assert.equal(P.esFilaTotal(h.filas[2], h.num), true);
   assert.equal(P.esFilaTotal(h.filas[0], h.num), false);
 });
+test("punto de equilibrio en tres pisos: sucursal, + responsabilidades, + crowdfunding (datos inventados)", () => {
+  const hoy = new Date(2026, 11, 22);
+  const h = P.ordenar(P.csv([
+    "DETALLE,Octubre 2026,Noviembre 2026,Diciembre 2026,TOTAL",
+    "Alquileres,100,100,100,300",
+    "Planilla de Sueldos,50,50,50,150",
+    "Proveedores Temporales,10,20,30,60",
+    "Creditos Bancarios,5,5,5,15",
+    "TOTAL,165,175,185,525"].join("\n")));
+  const c = P.costosPorMes(h, hoy);
+  assert.deepEqual([c["2026-10"].suc, c["2026-10"].resp], [150, 15]);   // temporales y créditos no son de sucursal
+  assert.equal(c["2026-12"].resp, 35);
+  // ingresos: mes en curso al ritmo de lo que va; el que viene, promedio de los últimos 3 cerrados (sin dos años de historia)
+  const ing = P.proyectarIngresos({ "2026-09": 300, "2026-10": 300, "2026-11": 600, "2026-12": 220 }, "2026-12-22", 2);
+  assert.equal(ing.metodo, "promedio");
+  assert.deepEqual(ing.filas.map(f => f.tipo), ["real", "real", "real", "curso", "proy", "proy"]);
+  assert.equal(ing.filas[3].ing, 310);                                    // 220 / 22 días × 31
+  assert.equal(ing.filas[4].ing, 400);                                    // (300 + 300 + 600) / 3
+  const r = P.proyeccionPE({ ingresos: ing, costos: c, cuotas: { "2026-12": 40 }, base: { suc: 150, resp: 35 } });
+  assert.equal(r[0].pe1, undefined);                                      // septiembre: la planilla no lo trae
+  const dic = r[3]; assert.deepEqual([dic.pe1, dic.pe2, dic.pe3, dic.res3], [150, 185, 225, 85]);
+  const ene = r[4]; assert.equal(ene.costoEstimado, true); assert.equal(ene.pe2, 185); assert.equal(ene.cf, 40);
+});
+test("proyección con dos años de historia: mismo mes del año pasado × tendencia", () => {
+  const m = {}; for (let i = 0; i < 24; i++) { const k = P.sumarMes("2024-12", i); m[k] = i < 12 ? 100 : 120; }
+  const ing = P.proyectarIngresos(m, "2026-12-15", 1);
+  assert.equal(ing.metodo, "anual"); assert.equal(ing.tendencia, 1.2);
+  assert.equal(ing.filas[ing.filas.length - 1].ing, 144);               // enero 2026 (120) × 1,2
+  assert.deepEqual(P.ingresosDe({ filas: [{ grupo: "2026-01", total: 5 }, { grupo: "x", total: 9 }] }), { "2026-01": 5 });
+});
+test("costo real de cada mes: pestaña + Historial, lo más alto (lo pagado queda en 0 en la planilla)", () => {
+  const hoy = new Date(2026, 11, 22);
+  const tab = P.csv(["Fecha de pago,Sucursal,Octubre 2026,Noviembre 2026,Diciembre 2026", "25,Centro,0,0,100", "25,Norte,0,50,80", ",TOTAL,0,50,180"].join("\n"));
+  const hist = P.csv(["Sucursal,Octubre 2026,Noviembre 2026", "Centro,100,100", "Norte,80,80"].join("\n"));
+  assert.deepEqual(P.costosTab(tab, hoy), { "2026-11": 50, "2026-12": 180 });
+  assert.deepEqual(P.costosTab(hist, hoy), { "2026-10": 180, "2026-11": 180 });
+  const u = P.unirCostos([{ tab: "1.Alquileres", meses: P.costosTab(tab, hoy) }, { tab: "1.Alquileres", meses: P.costosTab(hist, hoy) }], { "2026-09": { "7.Creditos Bancarios": 20 } });
+  assert.deepEqual(u["2026-11"], { "1.Alquileres": 180 });
+  const ps = P.pisos(u); assert.equal(ps["2026-09"].resp, 20); assert.equal(ps["2026-12"].suc, 180);
+  assert.deepEqual(P.baseCostos(u, "2026-12"), { suc: 180, resp: 0, rubros: { Alquileres: 180 } });
+});
+test("cuotas del crowdfunding por mes, también las que vienen (meses con el año entre paréntesis)", () => {
+  const h = P.ordenar(P.csv(["Nombre y Apellido de Inversionista,Interes Mensual,Noviembre (2026),Diciembre (2026),Enero (2027)", "Ana,100,100,100,100", "Luis,50,,50,50"].join("\n")));
+  const c = P.cuotasPorMes(h, "Bs", new Date(2026, 11, 22));
+  assert.deepEqual(c.meses, { "2026-11": 100, "2026-12": 150, "2027-01": 150 });
+});

@@ -1,4 +1,4 @@
-/* Supervisores: un solo módulo con tres pestañas (Sucursales y entrenadores · Calificación de entrenadores · Reemplazo de profesores). La Hoja de ruta es un módulo aparte.
+/* Supervisores: un solo módulo con cuatro pestañas (Mi zona y medición · Sucursales y entrenadores · Calificación de entrenadores · Reemplazo de profesores). La Hoja de ruta es un módulo aparte.
    Se inserta debajo de la barra superior en supervision.html y reemplazos.html; cada pestaña respeta los permisos del ERP. */
 (function () {
     "use strict";
@@ -7,11 +7,12 @@
     var pag = location.pathname.split("/").pop() || "supervision.html";
     var q = location.search;
     var tabs = [
+        { href: "zona.html", txt: "Mi zona y medición", ve: ["supervision", "direccion", "administracion"].some(function (x) { return t.indexOf(x) >= 0; }) || py },
         { href: "supervision.html", txt: "Sucursales y entrenadores", ve: t.indexOf("supervision") >= 0 },
         { href: "calificaciones.html", txt: "Calificación de entrenadores", ve: ["supervision", "direccion", "rrhh", "administracion"].some(function (x) { return t.indexOf(x) >= 0; }) || py },
         { href: "reemplazos.html", txt: "Reemplazo de profesores", ve: ["supervision", "direccion", "rrhh", "administracion"].some(function (x) { return t.indexOf(x) >= 0; }) || py }
     ].filter(function (x) { return x.ve; });
-    if (tabs.length < 2 && pag !== "calificaciones.html") return;
+    if (tabs.length < 2 && pag !== "calificaciones.html" && pag !== "zona.html") return;
     var css = document.createElement("style");
     css.textContent = ".sv-nav{display:flex;gap:0;flex-wrap:wrap;align-items:stretch;border-bottom:1px solid var(--kl-25272B);background:var(--kb-09090A);padding:0 16px}" +
         ".sv-nav b{color:var(--kt-8D9299);font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;align-self:center;margin-right:18px}" +
