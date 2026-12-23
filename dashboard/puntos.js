@@ -160,7 +160,7 @@
     }
     function tabla(h, url) {
         var CLAVE = /punto de equilibrio|equilibrio|costos? fijos?|margen|utilidad|resultado/i;
-        var d = P.fija(h.cab), orden = h.cab.map(function (_, j) { return j; });
+        var d = P.fijaTabla(h.cab), orden = h.cab.map(function (_, j) { return j; });
         if (d > 1) { orden.splice(d, 1); orden.splice(1, 0, d); }
         var nFijas = d > 0 ? 2 : 1;
         /* columnas sin ningún dato en las filas (ej. «Fecha de inicio» vacía) fuera, salvo los meses y el total */
@@ -263,7 +263,7 @@
     function filGuardar(url, f) { try { var t = JSON.parse(localStorage.getItem(FIL_KEY) || "{}"); t[url] = f; localStorage.setItem(FIL_KEY, JSON.stringify(t)); } catch (e) {} }
     function fechaN(v) { var m = String(v || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if (!m) return null; var y = +m[3]; if (y < 100) y += 2000; return y * 10000 + (+m[2]) * 100 + (+m[1]); }
     function filtros(h, url, dibujar) {
-        var cab = h.cab, jNom = P.fija(cab);
+        var cab = h.cab, jNom = P.fijaTabla(cab);
         if (jNom < 0) return null;
         var col = function (re, num) { for (var j = 1; j < cab.length; j++) if (re.test(cab[j]) && (num == null || !!h.num[j] === num)) return j; return -1; };
         var jTasa = col(/inter[eé]s anual|tasa anual/i, true); if (jTasa < 0) jTasa = col(/^\s*tasa\b|inter[eé]s/i, true);
