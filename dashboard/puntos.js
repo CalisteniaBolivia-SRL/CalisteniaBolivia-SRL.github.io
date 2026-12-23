@@ -255,6 +255,76 @@
         });
         return el("div", { class: "pe-scroll" }, [t]);
     }
+    /* ---------- filtros del crowdfunding: buscar por nombre, ordenar (tasa, monto, nombre, fecha), tipo de pago y moneda ----------
+       Se aplican sobre las filas de cada inversionista (las de subtotales y el TOTAL de la planilla salen mientras se
+       filtra) y las cifras de arriba se recalculan con lo que queda. Se recuerdan por pestaña en este navegador. */
+    var FIL_KEY = "pe_filtros_v1";
+    function filGuardado(url) { try { return (JSON.parse(localStorage.getItem(FIL_KEY) || "{}"))[url] || {}; } catch (e) { return {}; } }
+    function filGuardar(url, f) { try { var t = JSON.parse(localStorage.getItem(FIL_KEY) || "{}"); t[url] = f; localStorage.setItem(FIL_KEY, JSON.stringify(t)); } catch (e) {} }
+    function fechaN(v) { var m = String(v || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if (!m) return null; var y = +m[3]; if (y < 100) y += 2000; return y * 10000 + (+m[2]) * 100 + (+m[1]); }
+    function filtros(h, url, dibujar) {
+        var cab = h.cab, jNom = P.fija(cab);
+        if (jNom < 0) return null;
+        var col = function (re, num) { for (var j = 1; j < cab.length; j++) if (re.test(cab[j]) && (num == null || !!h.num[j] === num)) return j; return -1; };
+        var jTasa = col(/inter[eé]s anual|tasa anual/i, true); if (jTasa < 0) jTasa = col(/^\s*tasa\b|inter[eé]s/i, true);
+        var jTipo = col(/detalle\s+(de\s+)?inter|forma de pago|frecuencia|modalidad/i, false);
+        var jIni = col(/fecha de inicio|inicio/i);
+        var capCols = []; cab.forEach(function (c, j) { if (j && h.num[j] && /capital|monto|pr[eé]stamo|aporte|invers/i.test(c) && !/tasa|%|inter/i.test(c)) capCols.push(j); });
+        var esUsd = function (j) { return P.monedaDe(cab[j], "", "Bs") === "USD"; };
+        var tc = function () { return P.TC.v > 0 ? P.TC.v : (PY ? 7300 : 6.96); };
+        var monto = function (f) { return capCols.reduce(function (s, j) { var x = P.numero(f[j]); return x && !x.pct ? s + (esUsd(j) ? x.n * tc() : x.n) : s; }, 0); };
+        var moneda = function (f) { var u = 0, l = 0; capCols.forEach(function (j) { var x = P.numero(f[j]); if (x && x.n) { if (esUsd(j)) u++; else l++; } }); return u && !l ? "usd" : l && !u ? "loc" : u ? "mix" : ""; };
+        var tasa = function (f) { var x = jTasa >= 0 ? P.numero(f[jTasa]) : null; return x ? x.n : null; };
+        var esPersona = function (f) { return !P.esFilaTotal(f, h.num) && String(f[jNom] || "").trim() && (/^\s*\d+\s*$/.test(String(f[0])) || !/^\s*n/i.test(cab[0] || "")); };
+        var personas = h.filas.filter(esPersona);
+        var tipos = []; if (jTipo >= 0) personas.forEach(function (f) { var t = String(f[jTipo] || "").trim(); if (t && tipos.indexOf(t) < 0) tipos.push(t); });
+        var f0 = filGuardado(url), st = { q: "", orden: f0.orden || "planilla", tipo: f0.tipo || "", mon: f0.mon || "" };
+        var ORD = [["planilla", "Orden de la planilla"]].concat(jTasa >= 0 ? [["tasa_d", "Tasa: mayor a menor"], ["tasa_a", "Tasa: menor a mayor"]] : [],
+            capCols.length ? [["monto_d", "Monto: mayor a menor"], ["monto_a", "Monto: menor a mayor"]] : [], [["nombre", "Nombre: A → Z"]],
+            jIni >= 0 ? [["ini_d", "Inicio: más reciente"], ["ini_a", "Inicio: más antiguo"]] : []);
+        if (!ORD.some(function (o) { return o[0] === st.orden; })) st.orden = "planilla";
+        var sel = function (opts, v, lab) { var s = el("select", { "aria-label": lab }, opts.map(function (o) { var x = el("option", { value: o[0], text: o[1] }); if (o[0] === v) x.selected = true; return x; })); return s; };
+        var q = el("input", { type: "search", placeholder: "Buscar por nombre…", "aria-label": "Buscar inversionista por nombre" });
+        var sOrd = sel(ORD, st.orden, "Ordenar");
+        var sTipo = tipos.length > 1 ? sel([["", "Todos los pagos"]].concat(tipos.map(function (t) { return [t, t]; })), st.tipo, "Tipo de pago") : null;
+        var hayMon = capCols.some(esUsd) && capCols.some(function (j) { return !esUsd(j); });
+        var sMon = hayMon ? sel([["", "Todas las monedas"], ["usd", "Solo en dólares"], ["loc", "Solo en " + (PY ? "guaraníes" : "bolivianos")]], st.mon, "Moneda") : null;
+        var limpiar = el("button", { type: "button", class: "op-link", text: "Limpiar filtros" });
+        var cuenta = el("span", { class: "pe-fil-n" });
+        var norm = function (t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); };
+        var aplicar = function () {
+            var activo = st.q || st.tipo || st.mon || st.orden !== "planilla";
+            limpiar.hidden = !activo;
+            if (!activo) { cuenta.textContent = personas.length + " inversionistas"; dibujar(h); return; }
+            var palabras = norm(st.q).split(/\s+/).filter(Boolean);
+            var l = personas.filter(function (f) {
+                var n = norm(f[jNom]);
+                if (palabras.some(function (p) { return n.indexOf(p) < 0; })) return false;
+                if (st.tipo && String(f[jTipo] || "").trim() !== st.tipo) return false;
+                if (st.mon && moneda(f) !== st.mon) return false;
+                return true;
+            });
+            var cmp = function (va, vb, desc) { if (va == null && vb == null) return 0; if (va == null) return 1; if (vb == null) return -1; return desc ? vb - va : va - vb; };
+            var o = st.orden;
+            if (o !== "planilla") l = l.map(function (f, i) { return { f: f, i: i }; }).sort(function (x, y) {
+                var r = o === "tasa_d" ? cmp(tasa(x.f), tasa(y.f), true) : o === "tasa_a" ? cmp(tasa(x.f), tasa(y.f), false)
+                    : o === "monto_d" ? cmp(monto(x.f), monto(y.f), true) : o === "monto_a" ? cmp(monto(x.f), monto(y.f), false)
+                    : o === "ini_d" ? cmp(fechaN(x.f[jIni]), fechaN(y.f[jIni]), true) : o === "ini_a" ? cmp(fechaN(x.f[jIni]), fechaN(y.f[jIni]), false)
+                    : norm(x.f[jNom]).localeCompare(norm(y.f[jNom]));
+                return r || x.i - y.i;
+            }).map(function (x) { return x.f; });
+            cuenta.textContent = l.length + " de " + personas.length + " inversionistas";
+            if (!l.length) { dibujar({ cab: cab, filas: [], num: h.num, totales: [], claves: [] }, el("p", { class: "pe-vacio", text: "Ningún inversionista coincide con el filtro." })); return; }
+            var hf = P.ordenar([cab].concat(l));
+            dibujar(hf, (st.q || st.tipo || st.mon) ? el("p", { class: "op-muted", style: "margin:0", text: "Las cifras de arriba y el total de abajo son solo de los " + l.length + " que se ven." }) : null);
+        };
+        var cambio = function () { st.q = q.value.trim(); st.orden = sOrd.value; st.tipo = sTipo ? sTipo.value : ""; st.mon = sMon ? sMon.value : ""; filGuardar(url, { orden: st.orden, tipo: st.tipo, mon: st.mon }); aplicar(); };
+        q.addEventListener("input", cambio); sOrd.addEventListener("change", cambio); if (sTipo) sTipo.addEventListener("change", cambio); if (sMon) sMon.addEventListener("change", cambio);
+        limpiar.addEventListener("click", function () { q.value = ""; sOrd.value = "planilla"; if (sTipo) sTipo.value = ""; if (sMon) sMon.value = ""; cambio(); });
+        var barra = el("div", { class: "pe-fil" }, [q, sOrd, sTipo, sMon, cuenta, limpiar]);
+        setTimeout(aplicar, 0);
+        return barra;
+    }
     function vistaArchivo(a) {
         var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" }), hs = S.hojas[a.id];
         if (!enlacesDe(a).length) {
@@ -268,11 +338,19 @@
             sec.appendChild(el("div", { class: "pe-cab" }, [el("h2", { text: tit }), el("span", {}, [el("a", { href: r.url, target: "_blank", rel: "noopener", text: "Abrir en Google Sheets ↗" }), el("span", { class: "pe-hora", text: S.ultima ? " · leído " + hora(S.ultima) : "" })])]));
             if (r.error) { sec.appendChild(el("p", { class: "op-msg is-bad", text: r.error })); w.appendChild(sec); return; }
             if (!r.hoja.filas.length) { sec.appendChild(el("p", { class: "pe-vacio", text: "La pestaña está vacía." })); w.appendChild(sec); return; }
-            var k = kpis(clavesDe(a, r.hoja, r.url), 10); if (k) sec.appendChild(k);
-            var tbl = tabla(r.hoja, a.id === "equilibrio" ? r.url : null);
-            if (tbl.querySelector("table[data-desp]")) tbl.style.maxHeight = "none";   // con renglones que se abren, la tabla crece con la página (sin una segunda barra)
-            if (tbl.querySelector("table[data-desp]")) sec.appendChild(el("p", { class: "op-muted", style: "margin:0", text: "Tocá un renglón con ▸ (Alquileres, Servicios básicos, Sueldos…) para ver su detalle, uno por uno. Tocalo de nuevo para cerrarlo." }));
-            sec.appendChild(tbl);
+            var cuerpo = el("div", { style: "display:flex;flex-direction:column;gap:12px" });
+            var dibujar = function (hoja, nota) {
+                cuerpo.textContent = "";
+                if (nota) cuerpo.appendChild(nota);
+                var k = kpis(clavesDe(a, hoja, r.url), 10); if (k) cuerpo.appendChild(k);
+                var tbl = tabla(hoja, a.id === "equilibrio" ? r.url : null);
+                if (tbl.querySelector("table[data-desp]")) tbl.style.maxHeight = "none";   // con renglones que se abren, la tabla crece con la página (sin una segunda barra)
+                if (tbl.querySelector("table[data-desp]")) cuerpo.appendChild(el("p", { class: "op-muted", style: "margin:0", text: "Tocá un renglón con ▸ (Alquileres, Servicios básicos, Sueldos…) para ver su detalle, uno por uno. Tocalo de nuevo para cerrarlo." }));
+                cuerpo.appendChild(tbl);
+            };
+            var fl = a.id === "crowdfunding" ? filtros(r.hoja, r.url, dibujar) : null;
+            if (fl) sec.appendChild(fl); else dibujar(r.hoja);
+            sec.appendChild(cuerpo);
             w.appendChild(sec);
         });
         return w;

@@ -78,6 +78,11 @@
   .pe-sub .pe-scroll { max-height: 420px; }
   .pe-vacio { border: 1px dashed var(--kl-3A3D42); padding: 18px; text-align: center; color: var(--kt-A4A8AF); }
   .pe-tabla th.is-num { white-space: normal; }   /* encabezados de números en dos renglones: columnas angostas */
+  .pe-fil { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pe-fil input, .pe-fil select { font: inherit; font-size: 13px; color: var(--kt-E6E7E9); background: var(--kb-0F1012); border: 1px solid var(--kl-2B2E33); border-radius: 0; padding: 6px 8px; }
+  .pe-fil input { min-width: 220px; flex: 0 1 260px; }
+  .pe-fil input:focus, .pe-fil select:focus { outline: none; border-color: #E30613; }
+  .pe-fil-n { color: var(--kt-8D9299); font-size: 12px; margin-left: 4px; }
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
 <link rel="stylesheet" href="sala.css?v=3">
@@ -100,6 +105,6 @@
   <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
   <div id="pe-vista" style="display:flex;flex-direction:column;gap:14px"></div>
 </main>
-<script src="puntos.js?v=14"></script>
+<script src="puntos.js?v=15"></script>
 </body>
 </html>
