@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Legajos del personal · Calistenia Company</title>
+<link rel="icon" href="../images/132458707.png">
+<link rel="stylesheet" href="tablero-base.css?v=1">
+<link rel="stylesheet" href="operaciones.css?v=7">
+<script src="pais.js?v=49"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=2"></script>
+<script src="cm-firebase.js?v=20"></script>
+<script src="documentos-logica.js?v=1"></script>
+<script src="legajos-logica.js?v=1"></script>
+<script>
+/* Dirección, Administración y RRHH (Bolivia o Paraguay). Siempre con el usuario del ERP. */
+(function () {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+    if (!s || !(s.vence > Date.now()) || !Array.isArray(s.tableros)) { location.replace("./"); return; }
+    var py = window.CM_PAIS === "paraguay", dir = s.tableros.indexOf("direccion") >= 0;
+    var t = py ? (s.tableros_py || []).concat(dir ? ["direccion"] : []) : s.tableros;
+    if (!["direccion", "administracion", "rrhh"].some(function (x) { return t.indexOf(x) >= 0; })) { location.replace("./?sin=rrhh"); return; }
+    window.CM_USUARIO = s;
+})();
+</script>
+<style>
+  .lg-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .lg-kpi { padding: 12px; border: 1px solid var(--kl-2A2D31); background: var(--kb-131416); display: flex; flex-direction: column; gap: 2px; }
+  .lg-kpi span { font-size: 12px; color: var(--kt-A4A8AF); } .lg-kpi b { font-size: 22px; font-variant-numeric: tabular-nums; }
+  .lg-kpi.is-warn b { color: #D9A441; } .lg-kpi.is-ok b { color: var(--kt-6FBF95); } .lg-kpi.is-fuerte { border-top: 2px solid #E30613; }
+  .lg-barra { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .lg-barra input[type=search], .lg-barra select { font: inherit; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 7px 10px; border-radius: 0; min-width: 220px; }
+  details.lg-rol { border: 1px solid var(--kl-2A2D31); background: var(--kb-131416); }
+  details.lg-rol > summary { cursor: pointer; padding: 12px 14px; font-weight: 700; display: flex; align-items: baseline; gap: 10px; list-style: none; }
+  details.lg-rol > summary::-webkit-details-marker, details.lg-per > summary::-webkit-details-marker { display: none; }
+  details.lg-rol > summary::before { content: "▸"; margin-right: 8px; color: #E30613; } details.lg-rol[open] > summary::before { content: "▾"; }
+  details.lg-rol > summary small { font-weight: 400; color: var(--kt-A4A8AF); margin-left: auto; text-align: right; }
+  .lg-personas { border-top: 1px solid var(--kl-2A2D31); }
+  details.lg-per { border-bottom: 1px solid var(--kl-2A2D31); }
+  details.lg-per > summary { cursor: pointer; padding: 10px 14px 10px 28px; display: grid; grid-template-columns: minmax(160px, 1.4fr) 2fr auto; gap: 12px; align-items: center; list-style: none; }
+  details.lg-per > summary:hover { background: var(--kb-1A1C1F); }
+  .lg-nom b { display: block; } .lg-nom small { color: var(--kt-8D9299); font-size: 11px; }
+  .lg-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .lg-chip { font-size: 10px; padding: 2px 6px; border: 1px solid var(--kl-3A3E44); color: var(--kt-A4A8AF); white-space: nowrap; }
+  .lg-chip.verificado { border-color: #6FBF95; color: var(--kt-6FBF95); } .lg-chip.pendiente { border-color: #D9A441; color: #D9A441; }
+  .lg-chip.rechazado, .lg-chip.vencido { border-color: #E5736B; color: var(--kt-E5736B); }
+  .lg-prog { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; } .lg-prog.ok { color: var(--kt-6FBF95); }
+  .lg-ficha { padding: 6px 14px 16px 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+  .lg-grupo { border: 1px solid var(--kl-2A2D31); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; background: var(--kb-0D0E10); }
+  .lg-grupo h4 { margin: 0; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; }
+  .lg-doc { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--kl-2A2D31); padding-top: 6px; font-size: 13px; }
+  .lg-doc .fila { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .lg-doc small { color: var(--kt-8D9299); font-size: 11px; }
+  .lg-acc { display: flex; flex-wrap: wrap; gap: 6px; }
+  .lg-acc button, .lg-acc a { font: inherit; font-size: 12px; padding: 4px 9px; border: 1px solid var(--kl-3A3E44); background: none; color: var(--kt-FFFFFF); cursor: pointer; text-decoration: none; }
+  .lg-acc button:hover, .lg-acc a:hover { border-color: #E30613; } .lg-acc button:disabled { opacity: .5; cursor: default; }
+  .lg-subir { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 12px; border-top: 1px dashed var(--kl-3A3E44); padding-top: 8px; }
+  .lg-subir label { display: flex; flex-direction: column; gap: 3px; color: var(--kt-A4A8AF); }
+  .lg-subir input, .lg-subir select { font: inherit; font-size: 12px; background: var(--kb-131416); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 5px 6px; border-radius: 0; min-width: 0; }
+  .lg-subir .ancho { grid-column: 1 / -1; }
+  .lg-vacio { color: var(--kt-8D9299); font-size: 12px; }
+  @media (max-width: 800px) { .lg-kpis { grid-template-columns: 1fr 1fr; } details.lg-per > summary { grid-template-columns: 1fr auto; } details.lg-per > summary .lg-chips { grid-column: 1 / -1; grid-row: 2; } .lg-ficha, details.lg-per > summary { padding-left: 14px; } }
+</style>
+<link rel="stylesheet" href="sobrio.css?v=9">
+<link rel="stylesheet" href="sala.css?v=3">
+<script>if (/[?&]embebido=1\b/.test(location.search) && window.top !== window.self) document.documentElement.classList.add("embebido");</script>
+<style>html.embebido .cm-barra, html.embebido .op-top, html.embebido #cm-fb-barra { display: none !important; } html.embebido .op, html.embebido main { max-width: none !important; } html.embebido .op { padding: 0 0 12px !important; } html.embebido .tema-btn { display: none !important; }</style>
+<link rel="stylesheet" href="tema.css?v=6">
+<script src="tema.js?v=7"></script>
+</head>
+<body>
+<div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#legajos">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>
+<main class="op" lang="es">
+  <header class="op-top">
+    <div>
+      <span class="op-eyebrow" id="lg-eyebrow">Calistenia Company · Bolivia · Recursos humanos</span>
+      <h1 class="op-titulo">Legajos del personal</h1>
+      <p class="op-muted">Cada trabajador en su rol del ERP. Tocá un rol y después una persona para ver, cargar y verificar sus documentos: hoja de vida, contrato por servicio, carnet, factura, ubicación GPS, garantía (boleta de pago o pagaré) y antecedentes penales.</p>
+    </div>
+  </header>
+  <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
+  <div id="lg-vista" style="display:flex;flex-direction:column;gap:14px"></div>
+</main>
+<script src="legajos.js?v=1"></script>
+</body>
+</html>
