@@ -76,3 +76,20 @@ test("no toma otra pestaña cuando la pedida no existe", () => {
     assert.strictEqual(F.esDeTipo(devol, "fijo"), false);
     assert.strictEqual(F.esDeTipo(fijos, "fijo"), true);
 });
+
+test("devolución de capital: cuenta lo que falta devolver", () => {
+    const det = [
+        ["", "Fecha de inicio", "Fecha de pago", "Nombre y Apellido", "Inversion (Bs)", "Saldo Capital 31/12/2025", "Gestion-2026", "", "Total"],
+        ["", "", "", "", "", "", "Enero (2026)", "Julio (2026)", ""],
+        ["", "01/01/2023", "15/01/2026", "Persona Ceci", "50000", "80000", "20000", "10000", "50000"],
+        ["", "01/01/2023", "15/03/2026", "Persona Dani", "9000", "9000", "9000", "", "0"]
+    ];
+    const dv = [devol[0], devol[1], devol[2], ["15/03/2026", "01/01/2023", "Persona Dani", "", "9000", "0.2", "0.05", "0.0167", "450"]];
+    const d = F.juntar([{ tab: "Interes por devolucion capital", tipo: "devolucion", grilla: dv }, { tab: "Devolucion de capital", tipo: "devolucion_detalle", grilla: det }], { tc: 6.96, hoy });
+    const ceci = d.inversiones.find((x) => x.nombre === "Persona Ceci"), dani = d.inversiones.find((x) => x.nombre === "Persona Dani");
+    assert.strictEqual(ceci.capital, 50000); assert.strictEqual(ceci.devueltoTotal, 30000);
+    assert.strictEqual(dani.capital, 0);                           // ya devuelto: no cuenta como capital…
+    const r = F.resumen(d.inversiones, { hoy, meses: 12 });
+    assert.strictEqual(r.capVencido, 50000);
+    assert.ok(r.inversiones.includes(dani));                       // …pero sigue si debe intereses
+});
