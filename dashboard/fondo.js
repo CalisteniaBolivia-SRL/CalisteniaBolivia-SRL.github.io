@@ -94,7 +94,7 @@
             kpi("Tasa promedio del fondo", pct(r.tasaProm), "Ponderada por capital · objetivo " + pct(S.cfg.objetivo), r.tasaProm > S.cfg.objetivo ? "is-warn" : "is-ok"),
             kpi("Le debés hoy", corto(r.deuda), "Capital " + corto(r.capital) + " + intereses que se deben " + corto(r.debeInteres), "is-fuerte"),
             kpi("Intereses que debés hoy", plata(r.debeInteres), "Interés fijo " + plata(fijoDebe(r)) + " · todo lo que la planilla tiene sin pagar hasta este mes (de meses pasados: " + plata(r.atrasado) + ")", r.debeInteres > 0 ? "is-bad" : "is-ok"),
-            kpi("Capital vencido", plata(r.capVencido), "Devoluciones que ya pasaron su fecha", r.capVencido > 0 ? "is-bad" : "is-ok"),
+            kpi("Capital vencido", plata(r.capVencido), "Lo que falta devolver y ya pasó su fecha (pestaña «Devolucion de capital»)", r.capVencido > 0 ? "is-bad" : "is-ok"),
             kpi("Próximos 3 meses", plata(r.prox90), "Este mes y los 2 que vienen (intereses + capital)", "is-warn"),
             kpi("Si sustituís a los marcados", sim.ahorro > 0 ? "− " + plata(sim.ahorro) + "/año" : "—", sim.ahorro > 0 ? "Tasa del fondo " + pct(sim.tasaAntes) + " → " + pct(sim.tasaDespues) : "Marcá «Sustituir» en la tabla de abajo", sim.ahorro > 0 ? "is-ok" : "")
         ]));
@@ -133,6 +133,34 @@
                 return el("tr", { title: (F.TIPOS[t.tipo] || {}).ayuda || "" }, [td((F.TIPOS[t.tipo] || {}).nombre || t.tipo), td(String(t.n), "n"), td(plata(t.capital), "n"), td(pct(r.capital ? t.capital / r.capital : 0), "n"), td(plata(t.interesAnio), "n"), td(pct(t.capital ? t.interesAnio / t.capital : 0), "n"), td(plata(t.debeHoy || 0), t.debeHoy > 0 ? "n bad" : "n")]);
             }))
         ])])]));
+
+        /* Devolución de capital (pestaña «Devolucion de capital») */
+        var dvs = (S.datos.devoluciones || []).filter(function (d) { return d.saldoInicial > 0 || d.pendiente > 0; });
+        if (dvs.length) {
+            var hoyD = (function (d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); })(new Date());
+            var estado = function (d) {
+                if (!(d.pendiente > 0)) return ["Devuelto", "ok"];
+                if (!d.venceCapital) return ["Sin fecha de devolución", "warn"];
+                if (d.venceCapital < hoyD) return [d.reprogramado ? "Vencido (reprogramado)" : "Vencido", "bad"];
+                return [d.reprogramado ? "Reprogramado" : "Por devolver", "warn"];
+            };
+            dvs.sort(function (a, b) { return (b.pendiente || 0) - (a.pendiente || 0) || (b.saldoInicial || 0) - (a.saldoInicial || 0); });
+            var sI = 0, sD = 0, sP = 0, sV = 0;
+            var filasD = dvs.map(function (d) {
+                var e = estado(d); sI += d.saldoInicial || 0; sD += d.devueltoTotal || 0; sP += d.pendiente || 0; if (e[1] === "bad" || e[0] === "Sin fecha de devolución") sV += d.pendiente || 0;
+                var meses = Object.keys(d.devuelto || {}).sort().map(function (k) { return mesTxt(k) + " " + plata(d.devuelto[k]); }).join(" · ");
+                return el("tr", {}, [td(d.nombre), td(plata(d.saldoInicial), "n"), td(d.devueltoTotal ? plata(d.devueltoTotal) : "—", "n"), td(d.pendiente ? plata(d.pendiente) : "—", d.pendiente ? "n " + e[1] : "n"),
+                    td(d.venceCapital ? fechaCorta(d.venceCapital) : "—", "n"), td(e[0], e[1]), td(meses || "—", "largo")]);
+            });
+            var anio = (dvs[0].desde || "").slice(0, 4);
+            v.appendChild(card("Devolución de capital", [
+                el("p", { class: "fd-nota", text: "De la pestaña «Devolucion de capital». Saldo al 31/12/" + (anio || "—") + ": " + plata(sI) + " · devuelto desde entonces: " + plata(sD) + " · falta devolver: " + plata(sP) + " (vencido o sin fecha: " + plata(sV) + "). El capital que falta devolver es el que cuenta en el fondo y en «Capital vencido»." }),
+                el("div", { class: "fd-wrap" }, [el("table", {}, [
+                    el("thead", {}, [el("tr", {}, [th("Inversionista"), th("Saldo al 31/12/" + (anio || ""), 1), th("Devuelto", 1), th("Falta devolver", 1), th("Fecha pactada", 1), th("Estado"), th("Devoluciones por mes")])]),
+                    el("tbody", {}, filasD),
+                    el("tfoot", {}, [el("tr", {}, [td("Total"), td(plata(sI), "n"), td(plata(sD), "n"), td(plata(sP), "n"), td(""), td(""), td("")])])
+                ])])]));
+        }
 
         /* Financiamientos en estudio */
         if (S.datos.estudio.length) {

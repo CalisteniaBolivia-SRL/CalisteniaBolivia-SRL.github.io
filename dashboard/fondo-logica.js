@@ -157,7 +157,20 @@
         for (var i = cs.desde; i < g.length; i++) {
             var f = g[i] || [], nom = limpio(f[cNom]);
             if (!nom || !/[a-zA-Z]{2,}/.test(sinTildes(nom)) || /^total\b/i.test(nom) || /^(interes|revisar)/i.test(sinTildes(nom))) continue;
-            if (tipo === "devolucion_detalle") { out.push({ pkey: clave(personaDe(nom).nombre), reprogramado: /reprog/i.test(f[0] || ""), venceCapital: fecha(f[cDev]) }); continue; }
+            if (tipo === "devolucion_detalle") {
+                /* «Saldo Capital 31/12/AAAA» = lo que se debía al cerrar el año; cada mes después = capital devuelto ese mes;
+                   «Total» = capital que falta devolver (saldo − lo devuelto). */
+                var dv = {}, sumDv = 0, ultSaldo = -1, ultK = "";
+                col.forEach(function (c) { if (!c.mes && /^saldo capital/.test(c.n)) ultSaldo = c.j; });
+                var mSal = ultSaldo >= 0 ? /(\d{4})\s*$/.exec(col.filter(function (c) { return c.j === ultSaldo; })[0].n) : null;
+                if (mSal) ultK = mSal[1] + "-12";
+                meses.forEach(function (c) { if (c.j > ultSaldo && (!ultK || c.mes > ultK)) { var v = n(f[c.j]); if (v > 0) { dv[c.mes] = (dv[c.mes] || 0) + v; sumDv += v; } } });
+                var saldo = ultSaldo >= 0 ? n(f[ultSaldo]) : null, tot = cTot >= 0 ? n(f[cTot]) : null;
+                var pend = tot != null ? Math.max(0, tot) : saldo != null ? Math.max(0, saldo - sumDv) : null;
+                out.push({ pkey: clave(personaDe(nom).nombre), nombre: nom, fila: i + 1, reprogramado: /reprog/i.test(f[0] || ""), venceCapital: fecha(f[cDev]),
+                    saldoInicial: saldo, desde: ultK, devuelto: dv, devueltoTotal: sumDv, pendiente: pend });
+                continue;
+            }
             var per = personaDe(nom), avisos = [];
             var usd = cUsd >= 0 ? n(f[cUsd]) : null, bs = cBs >= 0 ? n(f[cBs]) : null, tc = cTc >= 0 ? n(f[cTc]) : null;
             if (!(tc > 1)) tc = null;
@@ -251,11 +264,22 @@
             var l = leerHoja(h.grilla, h.tipo, { tc: opt.tc, hoy: opt.hoy, tab: h.tab });
             if (h.tipo === "devolucion_detalle") det = det.concat(l); else if (h.tipo === "estudio") est = est.concat(l); else inv = inv.concat(l);
         });
-        var rep = {}; det.forEach(function (d) { if (d.reprogramado) rep[d.pkey] = 1; });
-        inv.forEach(function (x) { if (x.tipo === "devolucion" && rep[x.pkey]) x.reprogramado = true; });
+        var dk = {}; det.forEach(function (d) { dk[d.pkey] = d; });
+        inv.forEach(function (x) {
+            var d = x.tipo === "devolucion" ? dk[x.pkey] : null; if (!d) return;
+            if (d.reprogramado) x.reprogramado = true;
+            if (!x.venceCapital && d.venceCapital) x.venceCapital = d.venceCapital;
+            /* el capital que cuenta es el que falta devolver según «Devolucion de capital» */
+            if (d.pendiente != null) {
+                x.capitalHoja = x.capital; x.capital = d.pendiente; x.devuelto = d.devuelto; x.devueltoTotal = d.devueltoTotal; x.saldoInicial = d.saldoInicial;
+                if (d.pendiente === 0) x.avisos = x.avisos.filter(function (a) { return !/capital/i.test(a); });
+            }
+            d.usado = true;
+        });
+        det.forEach(function (d) { if (!d.usado && d.pendiente > 0) d.sinInteres = true; });
         /* financiamientos repetidos (dos pestañas iguales) fuera */
         var vistos = {}; est = est.filter(function (e) { var k = norm(e.nombre) + "|" + e.capital; if (vistos[k]) return false; vistos[k] = 1; return true; });
-        return { inversiones: inv, estudio: est };
+        return { inversiones: inv, estudio: est, devoluciones: det };
     }
 
     /* activa: tiene capital, saldo o algo por pagar */
