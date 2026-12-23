@@ -1,8 +1,7 @@
 /* =====================================================================================================
    Puntos de equilibrio · pantalla. Bolivia y Paraguay (?pais=paraguay), el mismo módulo; cada país con sus enlaces
    (pe_config/archivos · py_pe_config/archivos). Solo Dirección y Administración.
-   - Tres archivos de Google Sheets: «Punto de equilibrio», «Crowdfunding» (préstamos con terceros con intereses) y un
-     tercero con el nombre que se elija. Cada archivo puede tener varias pestañas (un enlace por pestaña).
+   - Dos archivos de Google Sheets: «Punto de equilibrio» y «Crowdfunding» (préstamos con terceros con intereses). Cada archivo puede tener varias pestañas (un enlace por pestaña).
    - Los datos se leen de la planilla al abrir, cada 5 minutos y al volver a la pestaña: lo que se cambia en la
      planilla se ve acá, ordenado (encabezados, totales y cifras clave).
    - «Cuentas por pagar»: lo cargado en el sistema (pendiente, vencido, próximos 30 días, fijo y variable).
@@ -28,7 +27,8 @@
     var ARCH = [
         { id: "equilibrio", nombre: "Punto de equilibrio", ayuda: "Costos fijos, costos variables, margen de contribución, punto de equilibrio y proyecciones." },
         { id: "crowdfunding", nombre: "Crowdfunding", ayuda: "Préstamos con terceros que generan intereses: quién puso, cuánto, a qué tasa, cuotas y saldo." },
-        { id: "tercero", nombre: "Tercer archivo", ayuda: "El que necesites: flujo de caja, presupuesto, proyección. Ponele el nombre que quieras." }
+        /* «Tercer archivo» y la pestaña «Cuentas por pagar» se quitaron a pedido de Dirección (23/12/2026). Las cuentas
+           por pagar y sus prioridades siguen en Administración y Contabilidad. */
     ];
     var S = { abre: {}, det: {}, pagados: {}, admin: false, nombre: "", vista: "resumen", cfg: {}, hojas: {}, leyendo: {}, cxp: null, cxpErr: null, ultima: null };
 
@@ -328,18 +328,6 @@
             else sec.appendChild(kpis(cl, 6));
             w.appendChild(sec);
         });
-        /* Cuentas por pagar: lo que se debe hasta hoy según las planillas (el detalle y las prioridades, en su pestaña). */
-        var items = PE_PAGAR.deHojas({ equilibrio: S.hojas.equilibrio || [], crowdfunding: S.hojas.crowdfunding || [] }).filter(function (p) { return !S.pagados[p.k]; }), hoyK = (function (d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2); })(new Date());
-        var mes = items.filter(function (p) { return p.fecha && p.fecha.slice(0, 7) === hoyK; }), antes = items.filter(function (p) { return p.fecha && p.fecha.slice(0, 7) < hoyK; }), cf = items.filter(function (p) { return p.origen === "Crowdfunding"; });
-        var cx = el("section", { class: "op-card" }, [el("div", { class: "pe-cab" }, [el("h2", { text: "Cuentas por pagar hasta hoy" }), el("button", { type: "button", class: "op-link", text: "Ver prioridades de pago →", onclick: function () { S.vista = "cxp"; pintar(); } })])]);
-        if (!items.length) cx.appendChild(el("p", { class: "op-muted", text: S.hojas.equilibrio || S.hojas.crowdfunding ? "No hay nada por pagar hasta hoy en las planillas." : "Leyendo…" }));
-        else cx.appendChild(el("div", { class: "pe-kpis" }, [
-            el("div", { class: "pe-kpi is-fuerte" }, [el("span", { text: "Total por pagar" }), el("b", { text: P.textoMonedas(items) }), el("small", { text: items.length + " cuentas" })]),
-            el("div", { class: "pe-kpi" }, [el("span", { text: "De este mes" }), el("b", { text: P.textoMonedas(mes) }), el("small", { text: mes.length + " cuentas" })]),
-            el("div", { class: "pe-kpi" + (antes.length ? " is-bad" : "") }, [el("span", { text: "Arrastre de meses anteriores" }), el("b", { text: P.textoMonedas(antes) }), el("small", { text: antes.length + " cuentas" })]),
-            el("div", { class: "pe-kpi" }, [el("span", { text: "Crowdfunding por debitar" }), el("b", { text: P.textoMonedas(cf) })])
-        ]));
-        w.appendChild(cx);
         return w;
     }
 
@@ -363,7 +351,7 @@
         var g = el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar y leer las planillas", onclick: function () {
             var d = { fecha_mod: new Date().toISOString(), por: S.nombre }, malos = [];
             ARCH.forEach(function (a) { var t = ent[a.id].value.trim(); d[a.id] = P.enlaces(t).join("\n"); if (t && !d[a.id]) malos.push(a.nombre); });
-            d.tercero_nombre = ent.tercero_nombre.value.trim().slice(0, 40);
+            if (ent.tercero_nombre) d.tercero_nombre = ent.tercero_nombre.value.trim().slice(0, 40);
             if (malos.length) { msg("No reconozco el enlace de " + malos.join(" y ") + ": tiene que ser de docs.google.com/spreadsheets.", "warn"); return; }
             g.disabled = true; msg("Guardando…");
             cfgRef().set(d).then(function () { S.cfg = d; S.hojas = {}; msg("Guardado. Leyendo las planillas…", "ok"); S.vista = "resumen"; pintar(); return leerTodo(); })
@@ -376,7 +364,7 @@
 
     function tabs() {
         var t = $("pe-tabs"); t.textContent = "";
-        var l = [["resumen", "Resumen"]].concat(ARCH.map(function (a) { return [a.id, nombreDe(a)]; }), [["cxp", "Cuentas por pagar"]], S.admin ? [["config", "Enlazar planillas"]] : []);
+        var l = [["resumen", "Resumen"]].concat(ARCH.map(function (a) { return [a.id, nombreDe(a)]; }), [], S.admin ? [["config", "Enlazar planillas"]] : []);
         l.forEach(function (x) {
             var b = el("button", { type: "button", role: "tab", class: S.vista === x[0] ? "is-on" : "", "aria-selected": S.vista === x[0] ? "true" : "false", text: x[1] });
             b.onclick = function () { S.vista = x[0]; pintar(); if (x[0] !== "cxp" && x[0] !== "config") leerPagados().then(pintar); }; t.appendChild(b);
@@ -387,7 +375,7 @@
     function pintar() {
         tabs(); var v = $("pe-vista"); v.textContent = "";
         var a = ARCH.filter(function (x) { return x.id === S.vista; })[0];
-        v.appendChild(S.vista === "config" ? vistaConfig() : S.vista === "cxp" ? vistaPagar() : a ? vistaArchivo(a) : vistaResumen());
+        v.appendChild(S.vista === "config" ? vistaConfig() : a ? vistaArchivo(a) : vistaResumen());
     }
 
     if (PY) $("pe-eyebrow").textContent = "Calistenia Company · Paraguay · Dirección";
