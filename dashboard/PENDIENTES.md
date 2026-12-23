@@ -648,6 +648,8 @@ Pedido del director: en sucursales sin molinete, el cliente pone la huella en un
 - Módulo `fondo.html`: lee en vivo la planilla «Crowdfunding» enlazada en Puntos de equilibrio. Bolivia listo.
 - Paraguay: listo el módulo; falta enlazar su planilla «Crowdfunding» (Puntos de equilibrio → Enlazar planillas, Paraguay).
 - Los datos para corregir en la planilla (capital escrito en el nombre, dólares sin tipo de cambio) los lista el propio módulo en «Datos para revisar».
+- Las decisiones y ajustes se guardan en `(py_)pe_config/fondo` (permiso ya publicado de Dirección y Administración).
+- `firestore.rules` pasa el tamaño máximo de Google (258.124 de 256.000 bytes): no se puede publicar hasta achicarlo. Publicación solo a mano con autorización.
 - Más adelante: registrar pagos desde el módulo (hoy se marcan con la fecha de pago en la planilla).
 
 ## Retorno de la publicidad (22/12/2026)

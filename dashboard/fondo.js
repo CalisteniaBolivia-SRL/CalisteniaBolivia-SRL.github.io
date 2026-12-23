@@ -1,8 +1,9 @@
 /* =====================================================================================================
    Fondo de inversión · pantalla. Bolivia y Paraguay (?pais=paraguay), el mismo módulo; cada país con su planilla.
    - Lee la planilla «Crowdfunding» enlazada en Puntos de equilibrio ((py_)pe_config/archivos), pestaña por pestaña.
-   - Lo que decide Dirección por inversionista (mantener, renegociar, sustituir, devolver + nota) se guarda en
-     (py_)inv_decision/<persona>; la tasa objetivo y el dólar, en (py_)inv_config/ajustes. Nada de esto va al repositorio.
+   - Lo que decide Dirección por inversionista (mantener, renegociar, sustituir, devolver + nota) y los ajustes (tasa
+     objetivo, dólar, meses) se guardan en (py_)pe_config/fondo, junto a los enlaces de las planillas (mismo permiso:
+     Dirección y Administración). Nada de esto va al repositorio.
    ===================================================================================================== */
 (function () {
     "use strict";
@@ -18,7 +19,7 @@
     function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); }
     function errTxt(e) { return e && e.code === "permission-denied" ? "Tu usuario del ERP no tiene permiso para esto en /centro_mando (Dirección o Administración)." : (e && e.message) || String(e); }
     function db() { return firebase.firestore(); }
-    function col(n) { return db().collection(PRE + n); }
+    function fondoRef() { return db().collection(PRE + "pe_config").doc("fondo"); }
     function plata(n) { return n == null ? "—" : MON + " " + Math.round(n).toLocaleString("es-BO"); }
     function corto(n) { var a = Math.abs(n || 0); return MON + " " + (a >= 1e6 ? (n / 1e6).toFixed(2).replace(".", ",") + " M" : a >= 1e3 ? Math.round(n / 1e3).toLocaleString("es-BO") + " mil" : Math.round(n)); }
     function pct(n) { return n == null || !isFinite(n) ? "—" : (n * 100).toFixed(1).replace(".", ",") + " %"; }
@@ -59,14 +60,15 @@
         S.cfg.objetivo = Math.max(0, Math.min(1, (Number($("fd-objetivo").value) || 0) / 100));
         S.cfg.tc = Number($("fd-tc").value) > 0 ? Number($("fd-tc").value) : TC_DEF;
         S.cfg.horizonte = Number($("fd-horiz").value) || 12;
-        col("inv_config").doc("ajustes").set({ objetivo: S.cfg.objetivo, tc: S.cfg.tc, horizonte: S.cfg.horizonte, mod_por: S.uid, fecha: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true })
+        fondoRef().set({ ajustes: { objetivo: S.cfg.objetivo, tc: S.cfg.tc, horizonte: S.cfg.horizonte, mod_por: S.uid, fecha: firebase.firestore.FieldValue.serverTimestamp() } }, { merge: true })
             .catch(function (e) { msg(errTxt(e), "bad"); });
     }
     function decidir(p, campo, valor) {
         var d = S.dec[p.pkey] = S.dec[p.pkey] || {};
         d[campo] = valor;
         pintar();
-        col("inv_decision").doc(p.pkey).set({ nombre: p.nombre.slice(0, 120), accion: d.accion || "", nota: (d.nota || "").slice(0, 500), por: S.uid, por_nombre: (S.nombre || "").slice(0, 80), fecha: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true })
+        var dd = {}; dd[p.pkey] = { nombre: p.nombre.slice(0, 120), accion: d.accion || "", nota: (d.nota || "").slice(0, 500), por: S.uid, por_nombre: (S.nombre || "").slice(0, 80), fecha: firebase.firestore.FieldValue.serverTimestamp() };
+        fondoRef().set({ decisiones: dd }, { merge: true })
             .then(function () { msg("Guardado: " + p.nombre + ".", "ok"); }, function (e) { msg(errTxt(e), "bad"); });
     }
 
@@ -259,8 +261,11 @@
         S.uid = CMFB.usuarioKey(); S.nombre = (window.CM_USUARIO && CM_USUARIO.nombre) || "";
         return Promise.all([
             db().collection(PRE + "pe_config").doc("archivos").get().then(function (d) { S.links = P.enlaces(d.exists ? (d.data().crowdfunding || "") : ""); }),
-            col("inv_config").doc("ajustes").get().then(function (d) { if (d.exists) { var c = d.data(); if (c.objetivo >= 0) S.cfg.objetivo = c.objetivo; if (c.tc > 0) S.cfg.tc = c.tc; if (c.horizonte) S.cfg.horizonte = c.horizonte; } }, function () {}),
-            col("inv_decision").get().then(function (q) { q.forEach(function (d) { S.dec[d.id] = d.data(); }); }, function () {})
+            fondoRef().get().then(function (d) {
+                var x = d.exists ? d.data() : {}, c = x.ajustes || {};
+                if (c.objetivo >= 0) S.cfg.objetivo = c.objetivo; if (c.tc > 0) S.cfg.tc = c.tc; if (c.horizonte) S.cfg.horizonte = c.horizonte;
+                S.dec = x.decisiones || {};
+            }, function () {})
         ]).then(function () { ponerCfg(); return leerPlanilla(); });
     }).catch(function (e) { msg(errTxt(e), "bad"); });
 })();
