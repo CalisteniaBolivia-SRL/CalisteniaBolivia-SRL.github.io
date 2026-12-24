@@ -25,21 +25,84 @@
     function norm(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim(); }
     function finMes(y, m) { return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); }
 
-    var CK = "ing_anio_" + (PY ? "py" : "bo");
+    var CK = "ing_anio_v2_" + (PY ? "py" : "bo");
     function leerCache() { try { return JSON.parse(localStorage.getItem(CK) || "{}") || {}; } catch (e) { return {}; } }
     function guardarCache(c) { try { localStorage.setItem(CK, JSON.stringify(c)); } catch (e) {} }
+    try { localStorage.removeItem("ing_anio_" + (PY ? "py" : "bo")); } catch (e) {}   // formato viejo (solo paquetes)
 
-    /* Un mes: { "<sucursal>": total }. Si el sistema no responde, null. */
+    /* Cada mes: { "<sucursal>": { p: paquetes, s: snacks, a: alquileres } }.
+       Paraguay: el ERP trae todo junto y el reporte ya lo separa.
+       Bolivia: paquetes del sistema de Calistenia; snacks y alquileres del ERP (desde abril de 2026), que el servidor
+       guarda por mes en snk_bo/AAAA-MM con la sucursal de cada venta. */
+    var SNK_INI = "2026-04";
+    function mesPaquetes(k, hasta) {
+        return llamar("reporte_ventas", { desde: k + "-01", hasta: hasta, agrupar_por: "sucursal" }).then(function (r) {
+            if (!r.filas) return null;
+            var o = {};
+            r.filas.forEach(function (f) {
+                var n = String(f.grupo || "Sin sucursal").trim(), x = o[n] || (o[n] = { p: 0, s: 0, a: 0 }), t = Number(f.total) || 0;
+                if (PY && f.paquetes != null) { x.p += Number(f.paquetes) || 0; x.s += Number(f.snacks) || 0; x.a += Number(f.alquileres) || 0; }
+                else x.p += t;
+            });
+            return o;
+        });
+    }
+    /* Bolivia: nombres de las sucursales del ERP (para juntar los snacks con la sucursal del sistema). */
+    var sucErp = null;
+    function nombresErp() {
+        if (sucErp) return Promise.resolve(sucErp);
+        try { var c = JSON.parse(localStorage.getItem("ing_anio_sucerp") || "null"); if (c && Date.now() - c.f < 7 * 864e5) { sucErp = c.m; return Promise.resolve(sucErp); } } catch (e) {}
+        if (!window.ERP || !window.ERP.pedir) return Promise.resolve({});
+        return window.ERP.pedir({ version: "1.0", service: "empresa", component: "sucursal", type: "getAll", key_empresa: window.ERP.KEY_EMPRESA, key_usuario: (window.CM_USUARIO && CM_USUARIO.key_usuario) || "" }, 30000).then(function (r) {
+            var m = {}, d = r && r.data; (Array.isArray(d) ? d : Object.keys(d || {}).map(function (k) { return d[k]; })).forEach(function (x) { if (x && x.key) m[x.key] = String(x.descripcion || "").trim(); });
+            sucErp = m; try { localStorage.setItem("ing_anio_sucerp", JSON.stringify({ f: Date.now(), m: m })); } catch (e) {}
+            return m;
+        }, function () { return {}; });
+    }
+    function lineas(it) { if (Array.isArray(it)) return it; return String(it || "").split(";").filter(Boolean).map(function (x) { var q = x.split(","); return [q[0], Number(q[1]) || 0, Number(q[2]) || 0, Number(q[3]) || 0]; }); }
+    /* Snacks y alquileres de un mes por sucursal del ERP: { key_sucursal: { s, a } } (null si no se pudo leer). */
+    function mesSnacks(k, cache) {
+        if (PY || k < SNK_INI) return Promise.resolve({});
+        if (cache["snk_" + k]) return Promise.resolve(cache["snk_" + k]);
+        var listo = window.CMFB && CMFB.listo ? CMFB.listo : Promise.resolve();
+        return listo.then(function () {
+            if (!window.firebase || !firebase.apps.length || !firebase.auth().currentUser) return null;
+            return firebase.firestore().collection("snk_bo").doc(k).get().then(function (d) {
+                var o = {}, vs = d.exists ? (d.data().ventas || {}) : {};
+                Object.keys(vs).forEach(function (kv) {
+                    var v = vs[kv]; if (!v || v.a) return;
+                    var x = o[v.s || ""] || (o[v.s || ""] = { s: 0, a: 0 });
+                    lineas(v.it).forEach(function (l) { var mt = l[1] * l[2]; if (l[3] === 1) x.a += mt; else if (l[3] !== 2) x.s += mt; });
+                });
+                if (k < E.h.slice(0, 7) && d.exists && d.data().completo !== false) cache["snk_" + k] = o;
+                return o;
+            });
+        }).catch(function () { return null; });
+    }
+    /* Junta el nombre de una sucursal del ERP con el del sistema de Calistenia. */
+    function limpio(t) { return norm(t).replace(/\b(calistenia|company|sucursal|sede|bolivia|gym|santa cruz)\b/g, " ").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim(); }
+    function emparejar(nomErp, nombresSis) {
+        var n = norm(nomErp), l = limpio(nomErp);
+        var exacto = nombresSis.filter(function (x) { return norm(x) === n; })[0]; if (exacto) return exacto;
+        var igual = nombresSis.filter(function (x) { return l && limpio(x) === l; })[0]; if (igual) return igual;
+        var parte = nombresSis.filter(function (x) { var y = limpio(x); return l && y && (y.indexOf(l) >= 0 || l.indexOf(y) >= 0); });
+        return parte.length === 1 ? parte[0] : (nomErp || "Sin sucursal (snacks)");
+    }
     function mes(y, m, h, cache) {
         var k = y + "-" + String(m).padStart(2, "0");
         var cerrado = k < h.slice(0, 7);
-        if (cerrado && cache[k]) return Promise.resolve(cache[k]);
         if (k > h.slice(0, 7)) return Promise.resolve({});
-        var hasta = cerrado ? finMes(y, m) : h;
-        return llamar("reporte_ventas", { desde: k + "-01", hasta: hasta, agrupar_por: "sucursal" }).then(function (r) {
-            if (!r.filas) return null;
-            var o = {}; r.filas.forEach(function (f) { var n = String(f.grupo || "Sin sucursal").trim(); o[n] = (o[n] || 0) + (Number(f.total) || 0); });
-            if (cerrado) cache[k] = o;
+        var paq = cerrado && cache[k] ? Promise.resolve(cache[k]) : mesPaquetes(k, cerrado ? finMes(y, m) : h);
+        return Promise.all([paq, mesSnacks(k, cache), PY ? Promise.resolve({}) : nombresErp()]).then(function (r) {
+            if (!r[0]) return null;
+            if (cerrado) cache[k] = r[0];
+            var o = JSON.parse(JSON.stringify(r[0])), sis = Object.keys(r[0]);
+            if (r[1] === null) o.__faltaSnk = true;
+            Object.keys(r[1] || {}).forEach(function (ks) {
+                var t = r[1][ks]; if (!t.s && !t.a) return;
+                var n = emparejar((r[2] || {})[ks] || "", sis), x = o[n] || (o[n] = { p: 0, s: 0, a: 0 });
+                x.s += t.s; x.a += t.a;
+            });
             return o;
         });
     }
@@ -49,24 +112,25 @@
         return Promise.all(l);
     }
 
-    var E = { anio: null, suc: "", datos: null, ant: null, h: null };
+    var E = { anio: null, suc: "", que: "todo", datos: null, ant: null, h: null };
+    var QUE = { todo: "Todo (paquetes + snacks + alquileres)", p: "Solo paquetes", s: "Solo snacks", a: "Solo alquileres" };
+    function monto(x, que) { if (!x || typeof x !== "object") return 0; que = que || E.que; return que === "todo" ? (x.p || 0) + (x.s || 0) + (x.a || 0) : (x[que] || 0); }
 
     function nombres(meses) {
         var vistos = {}, l = [];
-        meses.forEach(function (o) { Object.keys(o || {}).forEach(function (n) { var k = norm(n); if (!vistos[k]) { vistos[k] = n; l.push(n); } }); });
+        meses.forEach(function (o) { Object.keys(o || {}).forEach(function (n) { if (n.indexOf("__") === 0) return; var k = norm(n); if (!vistos[k]) { vistos[k] = n; l.push(n); } }); });
         return { l: l, mapa: vistos };
     }
-    function valor(o, suc) {
+    function valor(o, suc, que) {
         if (!o) return 0;
-        if (!suc) return Object.keys(o).reduce(function (s, k) { return s + o[k]; }, 0);
-        var t = 0; Object.keys(o).forEach(function (k) { if (norm(k) === suc) t += o[k]; }); return t;
+        var t = 0; Object.keys(o).forEach(function (k) { if (k.indexOf("__") === 0) return; if (!suc || norm(k) === suc) t += monto(o[k], que); }); return t;
     }
 
     function pintar() {
         var v = $("ia-vista"); v.innerHTML = "";
         var h = E.h, y = E.anio, actual = y === +h.slice(0, 4), mesHoy = actual ? +h.slice(5, 7) : 12;
         var meses = E.datos, ant = E.ant || [];
-        var faltan = meses.filter(function (x) { return x === null; }).length;
+        var faltan = meses.filter(function (x) { return x === null; }).length, faltaSnk = meses.some(function (x) { return x && x.__faltaSnk; });
         var nm = nombres(meses.concat(ant)), suc = E.suc;
 
         /* Filtros */
@@ -76,7 +140,10 @@
         var selS = el("select", { id: "ia-suc", onchange: function () { E.suc = this.value; pintar(); } }, [el("option", { value: "", text: "Todas las sucursales" })]);
         nm.l.slice().sort(function (p, q) { return p.localeCompare(q, "es"); }).forEach(function (n) { selS.appendChild(el("option", { value: norm(n), text: n })); });
         selS.value = suc;
-        v.appendChild(el("div", { class: "ia-filtros" }, [el("label", {}, ["Año", selA]), el("label", {}, ["Sucursal", selS])]));
+        var selQ = el("select", { id: "ia-que", onchange: function () { E.que = this.value; pintar(); } });
+        Object.keys(QUE).forEach(function (q) { selQ.appendChild(el("option", { value: q, text: QUE[q] })); });
+        selQ.value = E.que;
+        v.appendChild(el("div", { class: "ia-filtros" }, [el("label", {}, ["Año", selA]), el("label", {}, ["Sucursal", selS]), el("label", {}, ["Qué sumar", selQ])]));
 
         /* Totales */
         var porMes = meses.map(function (o) { return valor(o, suc); });
@@ -97,6 +164,15 @@
             actual && y - 1 >= INICIO ? kpi("Año " + (y - 1) + " completo", plata(totAnt)) : null
         ]));
 
+        /* Desglose del año: paquetes, snacks y alquileres */
+        var dP = meses.reduce(function (t, o) { return t + valor(o, suc, "p"); }, 0), dS = meses.reduce(function (t, o) { return t + valor(o, suc, "s"); }, 0), dA = meses.reduce(function (t, o) { return t + valor(o, suc, "a"); }, 0), dT = dP + dS + dA;
+        function pz(n) { return dT ? " (" + (n / dT * 100).toFixed(1) + "%)" : ""; }
+        v.appendChild(el("div", { class: "ia-kpis" }, [
+            el("div", { class: "ia-kpi" }, [el("small", { text: "Paquetes" }), el("b", { text: plata(dP) }), el("span", { text: pz(dP).trim() })]),
+            el("div", { class: "ia-kpi" }, [el("small", { text: "Snacks" }), el("b", { text: plata(dS) }), el("span", { text: pz(dS).trim() })]),
+            el("div", { class: "ia-kpi" }, [el("small", { text: "Alquileres" }), el("b", { text: plata(dA) }), el("span", { text: pz(dA).trim() })])
+        ]));
+
         /* Gráfico de 12 meses (línea punteada = año anterior) */
         var tope = Math.max.apply(null, porMes.concat(porMesAnt).concat([1]));
         var g = el("div", { class: "ia-graf", role: "img", "aria-label": "Ingreso por mes de " + y });
@@ -112,26 +188,29 @@
         /* Tabla: sucursal × mes */
         var filas = nm.l.map(function (n) {
             var k = norm(n), m = meses.map(function (o) { return valor(o, k); });
-            return { n: n, k: k, m: m, t: m.reduce(function (s, x) { return s + x; }, 0), ant: porMesAnt.length ? ant.slice(0, mesHoy).reduce(function (s, o) { return s + valor(o, k); }, 0) : 0 };
-        }).filter(function (f) { return f.t > 0 || f.ant > 0; }).sort(function (p, q) { return q.t - p.t; });
+            var tp = meses.reduce(function (t, o) { return t + valor(o, k, "p"); }, 0), ts = meses.reduce(function (t, o) { return t + valor(o, k, "s"); }, 0), ta = meses.reduce(function (t, o) { return t + valor(o, k, "a"); }, 0);
+            return { n: n, k: k, m: m, tp: tp, ts: ts, ta: ta, t: m.reduce(function (s, x) { return s + x; }, 0), ant: porMesAnt.length ? ant.slice(0, mesHoy).reduce(function (s, o) { return s + valor(o, k); }, 0) : 0 };
+        }).filter(function (f) { return f.tp + f.ts + f.ta > 0 || f.ant > 0; }).sort(function (p, q) { return q.t - p.t; });
         var totGen = filas.reduce(function (s, f) { return s + f.t; }, 0);
-        var thead = el("tr", {}, [el("th", { text: "Sucursal" })].concat(MESES.map(function (m2) { return el("th", { text: m2 }); })).concat([el("th", { text: "Total " + y }), el("th", { text: "% del total" }), el("th", { text: "vs " + (y - 1) })]));
+        var thead = el("tr", {}, [el("th", { text: "Sucursal" })].concat(MESES.map(function (m2) { return el("th", { text: m2 }); })).concat([el("th", { text: "Total " + y }), el("th", { text: "% del total" }), el("th", { text: "vs " + (y - 1) }), el("th", { text: "Paquetes" }), el("th", { text: "Snacks" }), el("th", { text: "Alquileres" })]));
         var tb = el("tbody");
         filas.forEach(function (f) {
             var p = f.ant ? (f.t - f.ant) / f.ant * 100 : null;
             var tr = el("tr", { class: f.k === suc ? "sel" : "", title: "Ver solo " + f.n, onclick: function () { E.suc = E.suc === f.k ? "" : f.k; pintar(); window.scrollTo({ top: 0, behavior: "smooth" }); } },
                 [el("td", { text: f.n })].concat(f.m.map(function (x, i) { return el("td", { class: x ? "" : "nada", text: i < mesHoy ? (x ? corto(x) : "0") : "—" }); }))
                 .concat([el("td", { text: plata(f.t) }), el("td", { text: totGen ? (f.t / totGen * 100).toFixed(1) + "%" : "—" }),
-                    el("td", {}, [p == null ? "—" : el("span", { class: p >= 0 ? "ia-sube" : "ia-baja", text: (p >= 0 ? "+" : "") + p.toFixed(1) + "%" })])]));
+                    el("td", {}, [p == null ? "—" : el("span", { class: p >= 0 ? "ia-sube" : "ia-baja", text: (p >= 0 ? "+" : "") + p.toFixed(1) + "%" })]),
+                    el("td", { class: f.tp ? "" : "nada", text: corto(f.tp) }), el("td", { class: f.ts ? "" : "nada", text: corto(f.ts) }), el("td", { class: f.ta ? "" : "nada", text: corto(f.ta) })]));
             tb.appendChild(tr);
         });
         var colTot = MESES.map(function (_, i) { return filas.reduce(function (s, f) { return s + f.m[i]; }, 0); });
-        var tf = el("tfoot", {}, [el("tr", {}, [el("td", { text: "Total" })].concat(colTot.map(function (x, i) { return el("td", { text: i < mesHoy ? corto(x) : "—" }); })).concat([el("td", { text: plata(totGen) }), el("td", { text: "100%" }), el("td", { text: "" })]))]);
+        var tf = el("tfoot", {}, [el("tr", {}, [el("td", { text: "Total" })].concat(colTot.map(function (x, i) { return el("td", { text: i < mesHoy ? corto(x) : "—" }); })).concat([el("td", { text: plata(totGen) }), el("td", { text: "100%" }), el("td", { text: "" }),
+            el("td", { text: corto(filas.reduce(function (t, f) { return t + f.tp; }, 0)) }), el("td", { text: corto(filas.reduce(function (t, f) { return t + f.ts; }, 0)) }), el("td", { text: corto(filas.reduce(function (t, f) { return t + f.ta; }, 0)) })]))]);
         v.appendChild(el("h2", { class: "op-sub", text: "Sucursal por sucursal · " + y, style: "margin:6px 0 0;font-size:16px" }));
         v.appendChild(el("div", { class: "ia-wrap" }, [el("table", { class: "ia-tabla" }, [el("thead", {}, [thead]), tb, tf])]));
-        v.appendChild(el("p", { class: "ia-nota", text: "Montos en " + MON + ", de las ventas de paquetes registradas en el sistema (lo mismo que suma el Tablero de sedes). Los meses en la tabla van abreviados (mil / M); el total va completo. «vs " + (y - 1) + "» compara con el mismo período del año anterior." + (actual ? " El mes en curso cuenta hasta hoy." : "") }));
+        v.appendChild(el("p", { class: "ia-nota", text: "Montos en " + MON + ". " + (PY ? "Paquetes, snacks y alquileres salen del ERP de Calistenia Paraguay." : "Paquetes: sistema de Calistenia (lo mismo que suma el Tablero de sedes). Snacks y alquileres: ERP, desde abril de 2026 (antes no se registraban ahí).") + " Los meses en la tabla van abreviados (mil / M); el total va completo. «vs " + (y - 1) + "» compara con el mismo período del año anterior." + (actual ? " El mes en curso cuenta hasta hoy." : "") }));
         if (!filas.length) v.appendChild(el("p", { class: "op-muted", text: "No hay ingresos registrados para " + y + (PY ? " en Paraguay." : ".") }));
-        msg(faltan ? "Faltan " + faltan + " mes(es): el sistema no respondió. Recargá en un rato." : "", faltan ? "warn" : "");
+        msg(faltan ? "Faltan " + faltan + " mes(es): el sistema no respondió. Recargá en un rato." : faltaSnk ? "No se pudieron leer los snacks y alquileres de algún mes. Recargá en un rato." : "", faltan || faltaSnk ? "warn" : "");
     }
 
     function cargar() {
