@@ -13,8 +13,8 @@
     var P = raiz.PROMO_LOGICA || (typeof require === "function" ? require("./promociones-logica.js") : null);
     var REGLAS = {
         bolivia: { desde: "2026-12-26", renovacion: 2, nuevo: 8, recuperado: 10, bono: 200 },
-        /* Paraguay: mismo sistema, montos por confirmar. Mientras «desde» esté vacío sigue la comisión actual. */
-        paraguay: { desde: null, renovacion: 0, nuevo: 0, recuperado: 0, bono: 0 }
+        /* Paraguay: confirmados por el director el 24/12/2026, en guaraníes. */
+        paraguay: { desde: "2026-12-26", renovacion: 4000, nuevo: 16000, recuperado: 20000, bono: 400000 }
     };
     var TIPOS = { renovacion: "Renovación", nuevo: "Cliente nuevo", recuperado: "Recuperado", bono: "Bono de sucursal" };
     var MIN_MESES = 3;   // meses con ventas que necesita una sucursal para tener promedio

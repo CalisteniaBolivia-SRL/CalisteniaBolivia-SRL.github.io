@@ -18,7 +18,13 @@ test("el período de pago va del 26 al 25, también al cruzar el año", () => {
 test("la regla nueva arranca con un período y no toca ventas anteriores", () => {
   assert.strictEqual(R.periodoDe(BO.desde).desde, BO.desde);
   assert.strictEqual(R.rige("2026-12-25T23:59:00", BO), false); assert.strictEqual(R.rige("2026-12-26", BO), true);
-  assert.strictEqual(R.rige("2027-05-01", R.REGLAS.paraguay), false);
+  assert.strictEqual(R.rige("2026-12-25", R.REGLAS.paraguay), false); assert.strictEqual(R.rige("2026-12-26", R.REGLAS.paraguay), true);
+  assert.strictEqual(R.rige("2027-05-01", { desde: null }), false);
+});
+test("Paraguay: sus montos en guaraníes, y su ERP no manda formas de pago", () => {
+  const venta = v("2026-12-27", 250000, "Ana Lopez", ["py"]); delete venta.pagos; delete venta.pagado;
+  const r = R.comisionesPeriodo({ ventas: [venta], historia: [venta], paquetes: PAQ, equipo: EQ, regla: R.REGLAS.paraguay, periodo: PER });
+  assert.deepStrictEqual(r.filas.map((f) => f.comision), [16000]);
 });
 test("renovación 2, nuevo 8, recuperado 10", () => {
   const previas = [v("2026-11-28", 250, "x", ["ren"]), v("2026-08-01", 250, "x", ["rec"])];
