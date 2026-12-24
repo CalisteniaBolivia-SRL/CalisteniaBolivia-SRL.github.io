@@ -60,6 +60,9 @@
   .rl-res { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; } .rl-persona { border: 1px solid var(--kl-2B2E33); padding: 10px 12px; } .rl-persona small { display: block; color: var(--kt-A4A8AF); font-size: 12px; }
   @media (max-width: 640px) { .rl-fila { grid-template-columns: 1fr; } }
 .rl-sel{font:inherit;padding:8px 10px;border:1px solid var(--kl-444444);background:var(--kb-111111);color:var(--kt-FFFFFF);border-radius:0}
+  .rl-atc { margin-top: 22px; } .rl-atc h3 { font-size: 15px; margin: 0 0 6px; }
+  .rl-tabla { border-collapse: collapse; width: 100%; font-size: 13px; } .rl-tabla th, .rl-tabla td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--kl-2B2E33); vertical-align: top; }
+  .rl-tabla th { color: var(--kt-8D9299); font-weight: 600; } .rl-tabla td.is-ok { color: var(--kt-6FCF97, #6FCF97); } .rl-tabla td.is-bad { color: var(--kt-E5736B); }
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
 <link rel="stylesheet" href="sala.css?v=3">
@@ -236,7 +239,40 @@
       });
       if (!res.firstChild) res.appendChild(el("p", "rl-muted", "No hay nadie con ese nombre entre quienes ya entraron al centro de mando."));
     }
-    q.oninput = ver; return cont;
+    q.oninput = ver;
+    cont.appendChild(controlATC(d));
+    return cont;
+  }
+  /* Control de las ATC: quién ve «Atención al Cliente» (su lista para llamar y mandar mensajes) y, si no, por qué. */
+  function veModulo(d, u, id) {
+    var m = ELEGIBLES.filter(function (x) { return x.id === id; })[0]; if (!m) return { ok: false, motivo: "" };
+    var cfgs = u.roles.filter(function (k) { return d.cfg[k] && Array.isArray(d.cfg[k].modulos); }).map(function (k) { return d.cfg[k]; });
+    var mods = [], rolTab = []; cfgs.forEach(function (c) { mods = mods.concat(c.modulos); rolTab = rolTab.concat(c.tableros || []); });
+    var tab = u.erp.length ? u.erp.concat(rolTab) : (u.base && cfgs.length ? rolTab : []);
+    var perm = tab.indexOf("todo") >= 0 || m.permisos.some(function (x) { return tab.indexOf(x) >= 0; });
+    var porRol = !cfgs.length || mods.indexOf(id) >= 0 || (m.tambien || []).some(function (t) { return mods.indexOf(t) >= 0; });
+    if (!u.erp.length && !u.base) return { ok: false, motivo: "A su usuario del ERP le falta la página «Centro de mando» (o la tiene vencida). Sin eso, lo que se marque en Roles no le da nada: hay que dársela en el ERP." };
+    if (!porRol) return { ok: false, motivo: "Su rol tiene módulos elegidos y «" + m.nombre + "» no está marcado. Marcalo en su rol, arriba." };
+    if (!perm) return { ok: false, motivo: u.roles.length ? "Su rol no le da el permiso de Atención. Abrí su rol, marcá «" + m.nombre + "» y guardá." : "No tiene ningún rol del ERP con «" + m.nombre + "» y el ERP no le da el área Atención." };
+    return { ok: true, motivo: "" };
+  }
+  function controlATC(d) {
+    var box = el("div", "rl-atc"); box.appendChild(el("h3", "", "Control de las ATC: ¿ven «Atención al Cliente»?"));
+    var esATC = function (u) { return u.erp.indexOf("atencion") >= 0 || u.erp.indexOf("atc") >= 0 || u.roles.some(function (k) { return /\batc\b|atenci[oó]n/i.test(String(d.roles[k] || "")) && !/jefe/i.test(String(d.roles[k] || "")); }); };
+    var l = (d.usuarios || []).filter(esATC).sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
+    if (!l.length) { box.appendChild(el("p", "rl-muted", "Todavía no entró al centro de mando ninguna persona con un rol de ATC.")); return box; }
+    var mal = l.filter(function (u) { return !veModulo(d, u, "atc").ok; });
+    box.appendChild(el("p", "rl-muted", l.length + " ATC entraron alguna vez · " + (l.length - mal.length) + " lo ven · " + mal.length + " no lo ven. Lo que cambies en Roles lo ven al volver a abrir el centro de mando."));
+    var t = el("table", "rl-tabla"), hd = el("tr"); ["Persona", "Roles", "Último ingreso", "¿Ve Atención al Cliente?"].forEach(function (x) { hd.appendChild(el("th", "", x)); }); t.appendChild(hd);
+    mal.concat(l.filter(function (u) { return mal.indexOf(u) < 0; })).forEach(function (u) {
+      var r = veModulo(d, u, "atc"), tr = el("tr");
+      tr.appendChild(el("td", "", u.nombre + (u.usuario ? " (" + u.usuario + ")" : "")));
+      tr.appendChild(el("td", "", u.roles.map(function (k) { return d.roles[k] || k; }).join(", ") || "ninguno"));
+      tr.appendChild(el("td", "", u.visto ? String(u.visto).slice(0, 10).split("-").reverse().join("/") : "—"));
+      var c = el("td", r.ok ? "is-ok" : "is-bad", r.ok ? "Sí" : "No · " + r.motivo); tr.appendChild(c); t.appendChild(tr);
+    });
+    var w = el("div"); w.style.overflowX = "auto"; w.appendChild(t); box.appendChild(w);
+    return box;
   }
   function pintar() {
     var d = datos[pais], lista = $("rl-lista"); lista.textContent = "";
@@ -267,7 +303,7 @@
       r[2].docs.forEach(function (x) { var u = x.data(); (u[campo] || []).forEach(function (k) { (d.gente[k] = d.gente[k] || []).push(u.nombre || u.usuario || x.id); }); });
       Object.keys(d.gente).forEach(function (k) { d.gente[k].sort(function (a, b) { return a.localeCompare(b); }); });
       /* Cada persona con lo que le da el ERP (áreas de /centro_mando) y sus roles: sirve para ver por qué ve lo que ve. */
-      d.usuarios = r[2].docs.map(function (x) { var u = x.data(); return { id: x.id, nombre: u.nombre || u.usuario || x.id, usuario: u.usuario || "", erp: (p === "paraguay" ? u.erp_py : u.erp_bo) || [], base: !!(p === "paraguay" ? u.base_py : u.base_bo), roles: u[campo] || [] }; });
+      d.usuarios = r[2].docs.map(function (x) { var u = x.data(); return { id: x.id, nombre: u.nombre || u.usuario || x.id, usuario: u.usuario || "", erp: (p === "paraguay" ? u.erp_py : u.erp_bo) || [], base: !!(p === "paraguay" ? u.base_py : u.base_bo), roles: u[campo] || [], visto: u.visto || "" }; });
       datos[p] = d;
       /* Roles guardados con la regla vieja: se corrigen solos sus permisos de datos (los módulos elegidos no cambian). */
       Object.keys(d.cfg).forEach(function (k) {
