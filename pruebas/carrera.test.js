@@ -72,3 +72,13 @@ test("el puntaje llega a 100 solo si cumple todas las metas", () => {
   const p = C.puntaje({ alumnos: 900, promedio: 30, crecimiento: -1 }, null, "destacado").puntaje; assert.ok(p < 100 && p >= 98);
   assert.equal(C.puntaje(null, null, "destacado").puntaje, null);
 });
+
+test("los turnos se agrupan por sucursal, hora y días", () => {
+  const t = (d, h, s = "Centro ") => ({ key_entrenador: "a", sucursal: s, dia_nombre: d, hora_inicio: h });
+  const r = C.horariosPorEntrenador([...["lunes", "martes", "miércoles", "jueves", "viernes"].flatMap((d) => [t(d, "06:00"), t(d, "07:00")]), t("sábado", "09:00", "Norte")]);
+  assert.deepEqual(r.a, ["Centro · 06:00, 07:00 (lunes a viernes)", "Norte · 09:00 (sabado)"]);
+});
+test("el usuario se propone solo si se llama igual y no hay dos", () => {
+  const u = [{ id: "1", nombre: "Ana Pérez" }, { id: "2", nombre: "Luis Soto" }, { id: "3", nombre: "LUIS SOTO" }];
+  assert.equal(C.usuarioDe("PEREZ ANA", u).id, "1"); assert.equal(C.usuarioDe("Luis Soto", u), null); assert.equal(C.usuarioDe("Ana", u), null);
+});

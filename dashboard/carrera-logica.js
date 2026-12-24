@@ -183,6 +183,30 @@
             puntaje: sig ? puntaje(valor, cfg, sig.id).puntaje : null, escalera: esc };
     }
 
-    var API = { NIVELES_HORA: NIVELES_HORA, valorHora: valorHora, puntaje: puntaje, tableroEntrenador: tableroEntrenador, NIVELES: NIVELES, FALTAS: FALTAS, PUNTOS: PUNTOS, TIPOS: TIPOS, VENTANA_DIAS: VENTANA_DIAS, niveles: niveles, nivel: nivel, vecino: vecino, siguientePaso: siguientePaso, cotizacion: cotizacion, tendencia: tendencia, ancho: ancho, mediana: mediana, carta: carta, norm: norm, dias: dias, METRICAS: METRICAS, METAS: METAS, ESCALONES_META: ESCALONES_META, tipoPersona: tipoPersona, percentil: percentil, metasDesde: metasDesde, porNumeros: porNumeros, faltaPara: faltaPara, cumple: cumple };
+    /* Turnos del sistema -> { key_entrenador: ["Cristo · 06:00, 07:00 (lunes a viernes)", …] } */
+    var DIAS_ORDEN = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"];
+    function horariosPorEntrenador(turnos) {
+        var m = {}, out = {};
+        (turnos || []).forEach(function (t) {
+            var k = t && t.key_entrenador; if (!k) return;
+            var s = String(t.sucursal || "").trim(), h = String(t.hora_inicio || "").slice(0, 5), d = DIAS_ORDEN.indexOf(norm(t.dia_nombre)); if (d < 0 || !h) return;
+            var o = ((m[k] = m[k] || {})[s] = m[k][s] || {}); (o[h] = o[h] || {})[d] = 1;
+        });
+        Object.keys(m).forEach(function (k) {
+            out[k] = [];
+            Object.keys(m[k]).sort().forEach(function (s) {
+                var g = {}; Object.keys(m[k][s]).sort().forEach(function (h) { var ds = Object.keys(m[k][s][h]).map(Number).sort().join(""); (g[ds] = g[ds] || []).push(h); });
+                Object.keys(g).forEach(function (ds) { var a = ds.split("").map(Number), seg = a.length > 2 && a[a.length - 1] - a[0] === a.length - 1; out[k].push(s + " · " + g[ds].join(", ") + " (" + (seg ? DIAS_ORDEN[a[0]] + " a " + DIAS_ORDEN[a[a.length - 1]] : a.map(function (x) { return DIAS_ORDEN[x]; }).join(", ")) + ")"); });
+            });
+        });
+        return out;
+    }
+    /* El usuario que se llama igual (mismas palabras, en cualquier orden). Si hay más de uno, ninguno. */
+    function usuarioDe(nombre, usuarios) {
+        var f = function (t) { return norm(t).split(" ").sort().join(" "); }, n = f(nombre), l = (usuarios || []).filter(function (u) { return n && f(u.nombre) === n; });
+        return l.length === 1 ? l[0] : null;
+    }
+
+    var API = { horariosPorEntrenador: horariosPorEntrenador, usuarioDe: usuarioDe, NIVELES_HORA: NIVELES_HORA, valorHora: valorHora, puntaje: puntaje, tableroEntrenador: tableroEntrenador, NIVELES: NIVELES, FALTAS: FALTAS, PUNTOS: PUNTOS, TIPOS: TIPOS, VENTANA_DIAS: VENTANA_DIAS, niveles: niveles, nivel: nivel, vecino: vecino, siguientePaso: siguientePaso, cotizacion: cotizacion, tendencia: tendencia, ancho: ancho, mediana: mediana, carta: carta, norm: norm, dias: dias, METRICAS: METRICAS, METAS: METAS, ESCALONES_META: ESCALONES_META, tipoPersona: tipoPersona, percentil: percentil, metasDesde: metasDesde, porNumeros: porNumeros, faltaPara: faltaPara, cumple: cumple };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.CARRERA = API;
 })(this);

@@ -394,10 +394,11 @@
         if (act.length) card.appendChild(el("div", { class: "op-scroll" }, [el("table", { class: "op-tabla" }, [el("thead", {}, [el("tr", {}, ["Nombre", "Cargo", "Sucursal", "Escalón", "Usuario ERP", ""].map(function (t) { return el("th", { text: t }); }))]),
             el("tbody", {}, act.map(function (p) {
                 return el("tr", {}, [el("td", { text: p.nombre }), el("td", { text: p.cargo || "" }), el("td", { text: p.sucursal || "" }), el("td", { text: C.nivel(M.cfg, p.nivel || "base").nombre }),
-                    el("td", {}, [el("button", { type: "button", class: "op-link", text: p.uid ? "Cambiar" : "Vincular", onclick: function () { var k = prompt("Key del usuario de " + p.nombre + " en el ERP:", p.uid || ""); if (k == null) return; col("car_persona").doc(p.id).update({ uid: k.trim(), fecha_mod: ahora() }).then(function () { p.uid = k.trim(); return Promise.all(eventosDe(p.id).map(function (e) { e.uid = p.uid; return col("car_evento").doc(e.id).update({ uid: p.uid }); })); }).then(function () { return guardarNumeros(); }).then(function () { msg("Vinculado: ya ve su historial en «Mi carrera».", "ok"); pintar(); }, function (er) { msg(errTxt(er), "bad"); }); } })]),
+                    el("td", {}, [elegirUsuario(p)]),
                     el("td", {}, [el("button", { type: "button", class: "op-link", text: "Dar de baja", onclick: function () { if (!confirm("¿Dar de baja a " + p.nombre + "? Su historial queda guardado.")) return; col("car_persona").doc(p.id).update({ activo: false, fecha_mod: ahora() }).then(function () { p.activo = false; pintar(); }, function (er) { msg(errTxt(er), "bad"); }); } })])]);
             }))])]));
         w.appendChild(card);
+        if (!PY) w.appendChild(sinNombre());
         /* Escalones */
         if (M.config) w.appendChild(editorHora());
         if (M.config) w.appendChild(editorMetas());
@@ -465,6 +466,53 @@
             return evento(p, { tipo: "alta", detalle: "Entra a la base del diamante" + (d.cargo ? " como " + d.cargo : "") }).then(function () { return guardarNumeros(); });
         });
     }
+    /* Une a la persona con su usuario del ERP (y su historial): desde ahí ve su nivel al entrar. */
+    function vincular(p, uid) {
+        return col("car_persona").doc(p.id).update({ uid: uid, fecha_mod: ahora() }).then(function () { p.uid = uid; return Promise.all(eventosDe(p.id).map(function (e) { e.uid = uid; return col("car_evento").doc(e.id).update({ uid: uid }); })); }).then(function () { return guardarNumeros(); });
+    }
+    /* Usuarios que ya entraron alguna vez al centro de mando (cm_usuario: solo lo lee Dirección). */
+    function cargarUsuarios() {
+        if (!M.puede || !CMFB.tieneRol("direccion")) return Promise.resolve();
+        return db().collection("cm_usuario").get().then(function (q) {
+            M.usuarios = q.docs.map(function (d) { return { id: d.id, nombre: String(d.data().nombre || "").replace(/\s+/g, " ").trim() }; }).filter(function (u) { return u.nombre; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
+        }, function () { M.usuarios = null; });
+    }
+    function elegirUsuario(p) {
+        var guardar = function (uid) { vincular(p, uid).then(function () { msg(uid ? p.nombre + " ya ve su nivel al entrar con su usuario." : "Se quitó el usuario de " + p.nombre + ".", "ok"); pintar(); }, function (er) { msg(errTxt(er), "bad"); }); };
+        if (!M.usuarios) return el("button", { type: "button", class: "op-link", text: p.uid ? "Cambiar" : "Vincular", onclick: function () { var k = prompt("Key del usuario de " + p.nombre + " en el ERP:", p.uid || ""); if (k != null) guardar(k.trim()); } });
+        var usados = {}; M.personas.forEach(function (x) { if (x.uid && x.id !== p.id && x.activo !== false) usados[x.uid] = 1; });
+        var igual = !p.uid && C.usuarioDe(p.nombre, M.usuarios.filter(function (u) { return !usados[u.id]; }));
+        var s = el("select", { "aria-label": "Usuario del ERP de " + p.nombre }, [el("option", { value: "", text: "Sin usuario" })].concat(M.usuarios.filter(function (u) { return !usados[u.id]; }).map(function (u) { return el("option", { value: u.id, text: u.nombre }); })));
+        if (p.uid && !M.usuarios.some(function (u) { return u.id === p.uid; })) s.appendChild(el("option", { value: p.uid, text: "Ya vinculado" }));
+        s.value = p.uid || "";
+        s.addEventListener("change", function () { var o = s.options[s.selectedIndex]; if (!confirm(s.value ? "¿" + p.nombre + " entra con el usuario de " + o.text + "? Va a ver su nivel, su pago por hora y su historial." : "¿Quitarle el usuario a " + p.nombre + "?")) { s.value = p.uid || ""; return; } guardar(s.value); });
+        return el("div", {}, [s, igual ? el("button", { type: "button", class: "op-link", text: "Es " + igual.nombre, onclick: function () { guardar(igual.id); } }) : null]);
+    }
+    /* Entrenadores que dan clases pero cuyo nombre ya no está en el sistema de Calistenia: se reconocen por sucursal y horario. */
+    function sinNombre() {
+        var card = el("div", { class: "op-card" }, [el("h2", { text: "Entrenadores sin nombre en el sistema" })]);
+        if (!M.listaEntrenadores) { card.appendChild(el("p", { class: "op-muted", text: "Aparecen cuando terminan de leerse los datos de Calistenia." })); return card; }
+        var l = M.listaEntrenadores.filter(function (x) { return !x.entrenador && !M.personas.some(function (p) { return p.key_entrenador === x.key_entrenador; }); });
+        if (!l.length) { card.appendChild(el("p", { class: "op-muted", text: "No hay: todos los que dan clases tienen su nombre." })); return card; }
+        card.appendChild(el("p", { class: "op-muted", text: l.length + " dan clases, pero su usuario ya no existe en el sistema. Mirá la sucursal y el horario, escribí quién es y tocá Agregar: entra en la base con sus números." }));
+        var tb = el("tbody"); card.appendChild(el("div", { class: "op-scroll" }, [el("table", { class: "op-tabla" }, [el("thead", {}, [el("tr", {}, ["Sucursal y horario", "Alumnos (90 días)", "¿Quién es?", ""].map(function (t) { return el("th", { text: t }); }))]), tb])]));
+        l.forEach(function (x) {
+            var suc = String(x.sucursales || "").split(",").map(function (t) { return t.trim(); }).filter(Boolean), h = M.turnos && M.turnos[x.key_entrenador];
+            var quien = el("input", { maxlength: "120", placeholder: "Nombre y apellido", "aria-label": "Nombre del entrenador de " + suc.join(", ") });
+            var b = el("button", { type: "button", class: "op-btn", text: "Agregar", onclick: function () {
+                var n = quien.value.replace(/\s+/g, " ").trim(); if (n.split(" ").length < 2) { msg("Escribí nombre y apellido.", "warn"); return; }
+                if (M.personas.some(function (p) { return p.activo !== false && C.norm(p.nombre) === C.norm(n); }) && !confirm(n + " ya está en el diamante. ¿Agregarlo igual?")) return;
+                b.disabled = true; alta({ nombre: n, cargo: "Entrenador", sucursal: suc[0] || "", key_entrenador: x.key_entrenador }).then(function () { msg(n + " entró en la base.", "ok"); pintar(); }, function (e) { msg(errTxt(e), "bad"); b.disabled = false; });
+            } });
+            tb.appendChild(el("tr", {}, [el("td", {}, h ? h.map(function (t) { return el("div", { text: t }); }) : [suc.join(", ") + (M.turnos ? " · sin turnos vigentes" : "")]), el("td", { class: "is-n", text: String(x.clientes_distintos || 0) }), el("td", {}, [quien]), el("td", {}, [b])]));
+        });
+        if (!M.turnos && !M.pidiendoTurnos) {
+            M.pidiendoTurnos = true;
+            CM.llamar("ver_horarios", {}).then(respuesta).then(function (r) { return Promise.all((r.por_sucursal || []).map(function (s) { return CM.llamar("ver_horarios", { key_sucursal: s.key_sucursal }).then(respuesta).then(function (y) { return y.turnos || []; }, function () { return []; }); })); })
+                .then(function (ts) { M.turnos = C.horariosPorEntrenador([].concat.apply([], ts)); if (M.vista === "config" && !card.querySelector("input:focus")) card.replaceWith(sinNombre()); }).catch(function () { M.pidiendoTurnos = false; });
+        }
+        return card;
+    }
     function traerEntrenadores() {
         msg("Leyendo los entrenadores del sistema…");
         M.metricas = null;
@@ -515,6 +563,6 @@
         M.config = r("direccion") || r("rrhh");
         M.vista = M.puede ? (/#mi\b/.test(location.hash) ? "mi" : "diamante") : "mi";
         msg("Cargando…");
-        return cargar().then(function () { msg(""); pintar(); return cargarMetricas(); }).then(function () { if (M.metricas) pintar(); }, function (e) { msg(errTxt(e), "bad"); pintar(); });
+        return Promise.all([cargar(), cargarUsuarios()]).then(function () { msg(""); pintar(); return cargarMetricas(); }).then(function () { if (M.metricas) pintar(); }, function (e) { msg(errTxt(e), "bad"); pintar(); });
     });
 })();
