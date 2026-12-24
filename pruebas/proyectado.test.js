@@ -154,18 +154,18 @@ test("migración a franquicia: desde el mes elegido cobra regalía + fee y deja 
   assert.strictEqual(E.migracionCfg({}, { regalia: 12, cuota: 30000 }).regalia, 12);
 });
 
-test("migración: la venta paga primero atrasos y la tasa más alta; el ahorro de intereses baja los egresos", () => {
+test("migración: la venta paga primero lo que más interés saca por cada peso; el ahorro de intereses baja los egresos", () => {
   const prest = [
     { id: "a", acreedor: "Inversor A", moneda: "LOCAL", saldo: 1000, atrasos: 0, tasa: 10, cuotas: {} },
     { id: "b", acreedor: "Inversor B", moneda: "LOCAL", saldo: 1000, atrasos: 0, tasa: 24, cuotas: {} },
     { id: "c", acreedor: "Inversor C", moneda: "USD", saldo: 100, atrasos: 50, tasa: 12, cuotas: {} }
   ];
   const D = E.pagoDeuda(prest, 2500, 7, 1000);
-  assert.deepStrictEqual(D.lista.map((l) => l.id), ["c", "b", "a"]);   // atrasos, luego 24 %, luego 10 %
-  assert.strictEqual(D.lista[0].paga, 1050); assert.strictEqual(D.lista[1].completo, true);
-  assert.strictEqual(D.lista[2].paga, 450); assert.strictEqual(D.sobra, 0);
+  assert.deepStrictEqual(D.lista.map((l) => l.id), ["b", "a", "c"]);   // 24 %, 10 % y último el 12 % con mitad de atrasos (rinde menos por peso)
+  assert.strictEqual(D.lista[0].completo, true); assert.strictEqual(D.lista[1].paga, 1000);
+  assert.strictEqual(D.lista[2].paga, 500); assert.strictEqual(D.sobra, 0);
   assert.strictEqual(D.deudaDespues, 550);
-  assert.strictEqual(D.ahorroMes, r(7 + 20 + 8.33 * 0.45));
+  assert.strictEqual(D.ahorroMes, r(20 + 8.33 + r(7 * 150 / 700)));   // del último: 350 de atrasos y 150 de capital
   const meses = ["2026-12", "2027-01", "2027-02"];
   const C = { mesHoy: "2026-12", ajustes: {}, baseIng: { texto: "x" }, extraMes: 50, meses: meses.map((k) => ({ mes: k, ingresos: 1000, egresos: 950, extra: 50, fuenteIng: "proy", fuenteGas: "proy" })) };
   const L = { meses: meses.map((k) => ({ mes: k, egresos: 600 })) };
@@ -176,5 +176,27 @@ test("migración: la venta paga primero atrasos y la tasa más alta; el ahorro d
   assert.strictEqual(m.meses[1].menosInteres, 10);      // 1000 × 12 % / 12
   assert.strictEqual(m.meses[2].egresos, 950 - 600 - 10);
   assert.strictEqual(m.deuda.deudaDespues, 1000);
+});
+test("deudas: el capital vencido no se cuenta dos veces y los bancos no suman interés (ya están en el equilibrio)", () => {
+  const prest = [
+    { id: "v", acreedor: "V", grupo: "CROWDFUNDING – DEVOLUCIÓN DE CAPITAL", moneda: "LOCAL", saldo: 1000, atrasos: 1060, tasa: 24, cuotas: {} },
+    { id: "u", acreedor: "U", grupo: "CROWDFUNDING – INTERÉS FIJO", moneda: "USD", saldo: 100, atrasos: 5, tasa: 12, cuotas: { "2027-03": 100 } },
+    { id: "k", acreedor: "K", grupo: "BANCOS Y COOPERATIVAS", moneda: "LOCAL", saldo: 500, atrasos: 0, tasa: 20, cuotas: {} }
+  ];
+  const D = E.deudas(prest, 10);
+  assert.deepStrictEqual(D.lista.map((l) => l.deuda), [1060, 1050, 500]);
+  const i = E.interesPrest(prest, 10); assert.strictEqual(i.mes, 30); assert.strictEqual(i.anual, 360); assert.strictEqual(i.detalle.length, 2);
+  const s = E.interesPrest(prest, 0); assert.strictEqual(s.mes, 20); assert.strictEqual(s.sinTipoCambioUSD, 12);
+  const P0 = E.pagoDeuda(prest, 1060, 10, 30); assert.strictEqual(P0.lista[0].id, "v"); assert.strictEqual(P0.ahorroMes, 20); assert.strictEqual(P0.lista[2].id, "k");
+  assert.deepStrictEqual(E.vencimientos(P0, "2027-01"), [{ mes: "2027-03", acreedor: "U", monto: 1000 }]);
+});
+test("metas: cuánto hay que cobrar por sucursal para cubrir el mes y para terminar el crowdfunding", () => {
+  const prest = [{ id: "a", acreedor: "A", grupo: "CROWDFUNDING", moneda: "LOCAL", saldo: 12000, atrasos: 0, tasa: 10, cuotas: {} }];   // 100 por mes
+  const x = { base: 250, ingreso: 200, interes: 100, red: 2000, pct: 0.1, sedes: 2, tc: 10 };
+  const m = E.metas(prest, x);
+  assert.strictEqual(Math.round(m.usdEquilibrio), 300);   // hay que bajar 50 por mes = 6.000 de capital
+  assert.strictEqual(m.usdTodo, 600); assert.strictEqual(m.sinDeuda, 50);
+  assert.strictEqual(m.fila(300).resultado, 0); assert.strictEqual(m.fila(300).queda, 6000);
+  assert.strictEqual(E.metas(prest, Object.assign({}, x, { base: 400 })).usdEquilibrio, null);   // ni sin deuda alcanza
 });
 function r(n) { return Math.round(n * 100) / 100; }
