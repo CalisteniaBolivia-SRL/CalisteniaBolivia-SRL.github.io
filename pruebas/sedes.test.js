@@ -36,6 +36,11 @@ test("cancelación, margen, IP pública y convenios", () => {
   const v = S.convenios([{ empresa: "SIN REGISTRO", observacion: "empresa a", monto: 200, recarga: 4, sucursal: "Cristo" }, { empresa: "Persona X", observacion: "Empresa A ", monto: 200, recarga: 1, sucursal: "Sur" }, { empresa: "SIN FACTURA", observacion: "", monto: 200, recarga: 1, sucursal: "Sur" }]);
   assert.equal(v.ventas, 3); assert.equal(v.pctRenuevan, 33); assert.equal(v.top[0].empresa, "EMPRESA A"); assert.deepEqual(v.top[0].sedes, ["Cristo", "Sur"]);
   assert.equal(v.sinMotivo, 1); assert.equal(v.lista.length, 3);
+  // la misma institución escrita de distintas formas es un solo convenio; «convenio» solo no dice cuál
+  assert.equal(S.motivoConvenio({ observacion: "CONVENIO UAGRM" }), "UAGRM"); assert.equal(S.motivoConvenio({ observacion: "uagrm " }), "UAGRM");
+  assert.equal(S.motivoConvenio({ observacion: "CONVENIO DOMINGO SAVIO UPDS" }), "UPDS"); assert.equal(S.motivoConvenio({ observacion: "UNIVERSITARIA UPDS " }), "UPDS");
+  assert.equal(S.motivoConvenio({ observacion: "CONVIO UNIVALLE" }), "UNIVALLE"); assert.equal(S.motivoConvenio({ observacion: "convenio " }), "Sin motivo cargado");
+  assert.equal(S.motivoConvenio({ observacion: "Banco Inventado " }), "BANCO INVENTADO"); assert.equal(S.motivoConvenio({ observacion: "" }), "Sin motivo cargado");
 });
 test("ingreso promedio de los últimos 12 meses por sede: se divide por los meses con ventas", () => {
   const meses = [{ mes: "2026-11", filas: [{ grupo: "Centro", total: 120 }, { grupo: "Nueva", total: 60 }] }, { mes: "2026-10", filas: [{ grupo: "Centro", total: 80 }, { grupo: "Nueva", total: 0 }] }];
