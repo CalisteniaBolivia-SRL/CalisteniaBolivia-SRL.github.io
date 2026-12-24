@@ -1,7 +1,7 @@
 /* =====================================================================================================
    Ubicación de supervisores · lógica pura (sin pantalla), con pruebas en pruebas/ruta-vivo.test.js.
    - La jornada la empieza y la termina el propio supervisor; solo se manda la ubicación mientras dura.
-   - Se guarda SOLO la última posición de cada supervisor (sup_vivo/<su id>), no un historial de recorridos.
+   - Se guarda la última posición (ub_vivo). Los supervisores, además, el recorrido del día (ub_rec/<id>_<día>) para el Tracker en vivo.
    ===================================================================================================== */
 (function (raiz) {
     "use strict";
@@ -40,6 +40,51 @@
         if (pasado >= CADA_MS) return true;
         if (pasado < MIN_ENTRE_MS) return false;
         return km({ lat: Number(ult.lat), lon: Number(ult.lon) }, { lat: Number(pos.lat), lon: Number(pos.lon) }) * 1000 >= MOVIO_M;
+    }
+    /* Tracker en vivo (supervisores): cada 10 s si se movió algo, y cada 30 s aunque esté quieto (así se sabe que sigue con señal). */
+    var VIVO = { CADA_MS: 30000, MIN_ENTRE_MS: 10000, MOVIO_M: 12, SIN_SENAL_S: 90 };
+    function enVivo(rolId) { return rolId === "supervision"; }
+    function debeEnviarVivo(ult, pos, ahoraMs) {
+        if (!posValida(pos)) return false;
+        if (!ult || !(ult.t > 0)) return true;
+        var pasado = ahoraMs - ult.t;
+        if (pasado >= VIVO.CADA_MS) return true;
+        if (pasado < VIVO.MIN_ENTRE_MS) return false;
+        return km({ lat: Number(ult.lat), lon: Number(ult.lon) }, { lat: Number(pos.lat), lon: Number(pos.lon) }) * 1000 >= VIVO.MOVIO_M;
+    }
+    /* Un punto del recorrido del día: a/o = lat/lon, t = segundos, v = km/h que da el celular (o null). */
+    function punto(pos, ahoraMs) {
+        var v = pos && pos.vel != null && isFinite(Number(pos.vel)) && Number(pos.vel) >= 0 ? Math.round(Number(pos.vel) * 3.6) : null;
+        return { a: redondear(pos.lat, 5), o: redondear(pos.lon, 5), t: Math.round(ahoraMs / 1000), v: v };
+    }
+    /* Kilómetros del recorrido (descarta saltos imposibles del GPS: más de 150 km/h entre dos puntos). */
+    function kmRecorrido(pts) {
+        var tot = 0, prev = null;
+        (pts || []).slice().sort(function (x, y) { return x.t - y.t; }).forEach(function (q) {
+            if (!posValida({ lat: q.a, lon: q.o })) return;
+            if (prev) { var d = km({ lat: prev.a, lon: prev.o }, { lat: q.a, lon: q.o }), h = Math.max(1, q.t - prev.t) / 3600; if (d / h <= 150) tot += d; else return; }
+            prev = q;
+        });
+        return Math.round(tot * 10) / 10;
+    }
+    /* Velocidad actual (km/h): la del celular o, si no la dio, la de los dos últimos puntos. */
+    function velocidad(pts) {
+        var l = (pts || []).slice().sort(function (x, y) { return x.t - y.t; }), u = l[l.length - 1], a = l[l.length - 2];
+        if (!u) return null;
+        if (u.v != null) return u.v;
+        if (!a || u.t - a.t <= 0 || u.t - a.t > 120) return null;
+        return Math.round(km({ lat: a.a, lon: a.o }, { lat: u.a, lon: u.o }) / ((u.t - a.t) / 3600));
+    }
+    /* Estado en el tracker, al segundo. */
+    function estadoVivo(doc, vel, ahoraMs) {
+        if (!doc) return { clave: "nunca", color: "#8D9299", texto: "Sin jornada" };
+        var t = Date.parse(doc.fecha || ""), seg = t > 0 ? Math.max(0, Math.round((ahoraMs - t) / 1000)) : null;
+        if (doc.activo === false) return { clave: "terminada", color: "#8D9299", texto: "Jornada terminada", seg: seg };
+        if (seg == null) return { clave: "sin_senal", color: "#E5736B", texto: "Sin señal", seg: null };
+        var hace = seg < 60 ? seg + " s" : seg < 3600 ? Math.floor(seg / 60) + " min" : Math.floor(seg / 3600) + " h " + Math.floor(seg % 3600 / 60) + " min";
+        if (seg > VIVO.SIN_SENAL_S) return { clave: "sin_senal", color: "#E5736B", texto: "Sin señal hace " + hace, seg: seg };
+        if (vel != null && vel >= 4) return { clave: "mueve", color: "#4FA3E0", texto: "En movimiento · " + vel + " km/h", seg: seg };
+        return { clave: "quieto", color: "#6FBF95", texto: "En vivo · quieto", seg: seg };
     }
     function jornadaVencida(inicioIso, ahoraMs) {
         var t = Date.parse(inicioIso || "");
@@ -104,6 +149,6 @@
         return v.dist_m <= 500 ? { clave: "ok", color: "#6FBF95", texto: "En la sucursal (a " + v.dist_m + " m)" }
             : { clave: "lejos", color: "#E5736B", texto: "Lejos: a " + (Math.round(v.dist_m / 100) / 10) + " km de la sucursal" };
     }
-    var API = { CADA_MS: CADA_MS, HORAS_MAX: HORAS_MAX, EN_SUCURSAL_M: EN_SUCURSAL_M, km: km, posValida: posValida, cercana: cercana, debeEnviar: debeEnviar, jornadaVencida: jornadaVencida, armarDoc: armarDoc, ROLES: ROLES, rolDe: rolDe, diaLocal: diaLocal, armarIngreso: armarIngreso, equipo: equipo, estado: estado, visitaTono: visitaTono, duracion: duracion };
+    var API = { VIVO: VIVO, enVivo: enVivo, debeEnviarVivo: debeEnviarVivo, punto: punto, kmRecorrido: kmRecorrido, velocidad: velocidad, estadoVivo: estadoVivo, CADA_MS: CADA_MS, HORAS_MAX: HORAS_MAX, EN_SUCURSAL_M: EN_SUCURSAL_M, km: km, posValida: posValida, cercana: cercana, debeEnviar: debeEnviar, jornadaVencida: jornadaVencida, armarDoc: armarDoc, ROLES: ROLES, rolDe: rolDe, diaLocal: diaLocal, armarIngreso: armarIngreso, equipo: equipo, estado: estado, visitaTono: visitaTono, duracion: duracion };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.RUTA_VIVO_LOGICA = API;
 })(typeof window !== "undefined" ? window : globalThis);

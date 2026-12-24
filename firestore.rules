@@ -464,6 +464,15 @@ service cloud.firestore {
     match /sup_ruta/{semana} { allow read: if veRuta(); allow write: if permiso('supervision') || permiso('direccion'); }
     // Dónde está cada persona durante su jornada: solo su última posición; la escribe ella misma.
     // La ve Dirección (todos) y Administración (solo supervisores). Cada uno ve la suya.
+    // Tracker en vivo: recorrido del día de cada supervisor (un punto cada 10-30 s mientras dura su jornada).
+    // Lo escribe solo él (id = su uid + '_' + día); lo leen Dirección, Administración y él mismo. Nunca se borra desde la página.
+    match /ub_rec/{id} {
+      allow read: if permiso('direccion') || permiso('administracion') || (sesion() && resource.data.key_usuario == yo());
+      allow create, update: if sesion() && request.resource.data.key_usuario == yo() && id == yo() + '_' + request.resource.data.dia
+        && soloCampos(['key_usuario', 'nombre', 'dia', 'p']) && texto('nombre', 80) && texto('dia', 10)
+        && request.resource.data.p is list && request.resource.data.p.size() <= 8000;
+      allow delete: if false;
+    }
     match /ub_vivo/{id} {
       allow read: if permiso('direccion') || (permiso('administracion') && resource.data.rol == 'supervision') || (sesion() && id == yo());
       allow create, update: if sesion() && id == yo() && request.resource.data.key_usuario == yo() && soloCampos(['key_usuario', 'nombre', 'rol', 'rol_nombre', 'lat', 'lon', 'prec', 'fecha', 'activo', 'inicio', 'acepto', 'sucursal_cercana', 'dist_m', 'modulo', 'modulo_fecha'])
@@ -512,6 +521,15 @@ service cloud.firestore {
     match /py_sup_ruta/{semana} { allow read: if veRutaPY(); allow write: if permisoPY('supervision') || permisoPY('direccion'); }
     // Dónde está cada persona durante su jornada: solo su última posición; la escribe ella misma.
     // La ve Dirección (todos) y Administración (solo supervisores). Cada uno ve la suya.
+    // Tracker en vivo: recorrido del día de cada supervisor (un punto cada 10-30 s mientras dura su jornada).
+    // Lo escribe solo él (id = su uid + '_' + día); lo leen Dirección, Administración y él mismo. Nunca se borra desde la página.
+    match /py_ub_rec/{id} {
+      allow read: if permisoPY('direccion') || permisoPY('administracion') || (sesion() && resource.data.key_usuario == yo());
+      allow create, update: if sesion() && request.resource.data.key_usuario == yo() && id == yo() + '_' + request.resource.data.dia
+        && soloCampos(['key_usuario', 'nombre', 'dia', 'p']) && texto('nombre', 80) && texto('dia', 10)
+        && request.resource.data.p is list && request.resource.data.p.size() <= 8000;
+      allow delete: if false;
+    }
     match /py_ub_vivo/{id} {
       allow read: if permisoPY('direccion') || (permisoPY('administracion') && resource.data.rol == 'supervision') || (sesion() && id == yo());
       allow create, update: if sesion() && id == yo() && request.resource.data.key_usuario == yo() && soloCampos(['key_usuario', 'nombre', 'rol', 'rol_nombre', 'lat', 'lon', 'prec', 'fecha', 'activo', 'inicio', 'acepto', 'sucursal_cercana', 'dist_m', 'modulo', 'modulo_fecha'])

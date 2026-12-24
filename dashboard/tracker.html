@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Tracker en vivo · Calistenia Company</title>
+<link rel="icon" href="../images/132458707.png">
+<link rel="stylesheet" href="tablero-base.css?v=1">
+<link rel="stylesheet" href="operaciones.css?v=7">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="pais.js?v=53"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=2"></script>
+<script src="cm-firebase.js?v=21"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="ruta-vivo-logica.js?v=6"></script>
+<script>
+/* Tracker en vivo de supervisores: lo ven Dirección y Administración, con su usuario del ERP. */
+(function () {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+    if (!s || !(s.vence > Date.now())) { location.replace("./"); return; }
+    window.CM_USUARIO = s;
+})();
+</script>
+<style>
+  .tk-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; }
+  @media (max-width: 900px) { .tk-grid { grid-template-columns: 1fr; } }
+  #tk-mapa { height: calc(100vh - 230px); min-height: 420px; border: 1px solid var(--kl-2B2E33); background: var(--kb-0D0E10); }
+  html:not([data-theme="light"]) #tk-mapa .leaflet-tile { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.4); }
+  .tk-lado { border: 1px solid var(--kl-2B2E33); background: var(--kb-0F1012); display: flex; flex-direction: column; max-height: calc(100vh - 230px); min-height: 420px; }
+  .tk-cab { padding: 12px 14px; border-bottom: 1px solid var(--kl-2B2E33); display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  .tk-cab b { color: var(--kt-E6E7E9); font-size: 13px; flex: 1 1 100%; }
+  .tk-cab label { color: var(--kt-A4A8AF); font-size: 12px; display: flex; gap: 6px; align-items: center; }
+  .tk-cab input { accent-color: #E30613; }
+  .tk-cab button { font: inherit; font-size: 12px; color: var(--kt-E6E7E9); background: transparent; border: 1px solid var(--kl-3A3E44); padding: 4px 10px; cursor: pointer; }
+  #tk-lista { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+  .tk-item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-bottom: 1px solid var(--kl-17181B); cursor: pointer; }
+  .tk-item:hover, .tk-item.is-on { background: var(--kb-16181B); }
+  .tk-color { width: 10px; height: 10px; flex: none; margin-top: 4px; }
+  .tk-cuerpo { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .tk-cuerpo b { color: var(--kt-FFFFFF); font-size: 14px; }
+  .tk-est { font-size: 12px; font-weight: 600; }
+  .tk-dato { font-size: 12px; color: var(--kt-A4A8AF); }
+  .tk-seguir { font-size: 11px; color: var(--kt-8D9299); border: 1px solid var(--kl-3A3E44); padding: 2px 6px; flex: none; }
+  .tk-item.is-on .tk-seguir { color: #fff; background: #E30613; border-color: #E30613; }
+  .tk-vacio { padding: 16px 14px; color: var(--kt-8D9299); font-size: 13px; }
+  .tk-pin { background: transparent; border: 0; }
+  .tk-pin-in { display: block; width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fff; color: #fff; font: 700 13px/26px Arial, sans-serif; text-align: center; box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
+  .tk-pin-in.is-mueve { animation: tk-pulso 1.4s ease-out infinite; }
+  @keyframes tk-pulso { 0% { box-shadow: 0 0 0 0 rgba(79,163,224,.7); } 100% { box-shadow: 0 0 0 14px rgba(79,163,224,0); } }
+  .tk-nota { font-size: 12px; color: var(--kt-8D9299); margin-top: 8px; }
+</style>
+<link rel="stylesheet" href="sobrio.css?v=9">
+<link rel="stylesheet" href="tema.css?v=6">
+<script src="tema.js?v=7"></script>
+</head>
+<body>
+<div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#tracker">Manual</a><span class="cm-quien" id="cm-quien"></span></div>
+<main class="op" lang="es">
+  <header class="op-top">
+    <div>
+      <span class="op-eyebrow" id="tk-eyebrow">Calistenia Company · Dirección y Administración</span>
+      <h1 class="op-titulo">Tracker en vivo · Supervisores</h1>
+      <p class="op-muted">Cada supervisor se mueve en el mapa en el momento, con su recorrido de hoy. Tocá un nombre para seguirlo.</p>
+    </div>
+  </header>
+  <p class="op-msg" id="tk-estado" role="status" aria-live="polite"></p>
+  <div class="tk-grid">
+    <div id="tk-mapa" role="img" aria-label="Mapa en vivo de los supervisores"></div>
+    <aside class="tk-lado">
+      <div class="tk-cab"><b id="tk-cuenta">—</b><label><input type="checkbox" id="tk-rec" checked> Recorridos de hoy</label><button type="button" id="tk-todos">Ver a todos</button></div>
+      <ul id="tk-lista"></ul>
+    </aside>
+  </div>
+  <p class="tk-nota">El celular del supervisor manda su posición cada 10 segundos cuando se mueve y cada 30 segundos quieto, mientras su jornada está empezada y el centro de mando abierto. Con el celular bloqueado o la página cerrada, el navegador no deja seguirla: ahí sale «Sin señal».</p>
+</main>
+<script src="tracker.js?v=1"></script>
+</body>
+</html>

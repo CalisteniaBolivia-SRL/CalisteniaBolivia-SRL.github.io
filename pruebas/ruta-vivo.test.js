@@ -83,3 +83,28 @@ test("equipo: celular y navegador en pocas palabras", () => {
     assert.strictEqual(V.equipo("Mozilla/5.0 (Linux; Android 12; K; wv) AppleWebKit/537.36 Instagram 300.0"), "Android · dentro de Instagram");
     assert.strictEqual(V.equipo("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"), "Windows · Chrome");
 });
+
+test("tracker en vivo: cada 10 s si se movió, cada 30 s aunque esté quieto", () => {
+  const V = require("../dashboard/ruta-vivo-logica.js");
+  const a = { lat: -17.78, lon: -63.18 }, t0 = 1_000_000;
+  assert.equal(V.enVivo("supervision"), true); assert.equal(V.enVivo("equipo"), false);
+  assert.equal(V.debeEnviarVivo(null, a, t0), true);
+  const ult = { lat: a.lat, lon: a.lon, t: t0 };
+  assert.equal(V.debeEnviarVivo(ult, { lat: -17.7802, lon: -63.18 }, t0 + 5000), false);    // muy pronto
+  assert.equal(V.debeEnviarVivo(ult, { lat: -17.7802, lon: -63.18 }, t0 + 11000), true);    // ~22 m en 11 s
+  assert.equal(V.debeEnviarVivo(ult, a, t0 + 20000), false);                                // quieto
+  assert.equal(V.debeEnviarVivo(ult, a, t0 + 30000), true);                                 // latido de 30 s
+});
+test("tracker en vivo: kilómetros, velocidad y estado", () => {
+  const V = require("../dashboard/ruta-vivo-logica.js");
+  const pts = [{ a: -17.78, o: -63.18, t: 0, v: null }, { a: -17.789, o: -63.18, t: 60, v: null }, { a: -10, o: -60, t: 70, v: null }];   // el último es un salto del GPS
+  assert.equal(V.kmRecorrido(pts), 1);
+  assert.equal(V.velocidad(pts.slice(0, 2)), 60);
+  assert.equal(V.velocidad([{ a: 1, o: 1, t: 1, v: 25 }]), 25);
+  assert.equal(V.punto({ lat: -17.123456, lon: -63.1, vel: 10 }, 5000).v, 36);
+  const ahora = Date.parse("2026-12-24T12:00:00Z");
+  assert.equal(V.estadoVivo({ fecha: "2026-12-24T11:59:50Z", activo: true }, 30, ahora).clave, "mueve");
+  assert.equal(V.estadoVivo({ fecha: "2026-12-24T11:59:50Z", activo: true }, 0, ahora).clave, "quieto");
+  assert.equal(V.estadoVivo({ fecha: "2026-12-24T11:55:00Z", activo: true }, 0, ahora).clave, "sin_senal");
+  assert.equal(V.estadoVivo({ fecha: "2026-12-24T11:59:50Z", activo: false }, 0, ahora).clave, "terminada");
+});

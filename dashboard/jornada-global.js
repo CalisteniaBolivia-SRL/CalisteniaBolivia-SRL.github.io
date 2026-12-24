@@ -21,6 +21,8 @@
     function uid() { return window.CMFB ? CMFB.usuarioKey() : ""; }
     function nombre() { return (window.CM_USUARIO && CM_USUARIO.nombre) || (window.CMFB && CMFB.nombre()) || ""; }
     function rol() { return V.rolDe(function (r) { return CMFB.tieneRolPais(r); }); }
+    /* Supervisores: tracker en vivo (posición cada 10-30 s y recorrido del día). El resto, como siempre (cada ~2 min). */
+    function vivo() { try { return !!(V.enVivo && V.enVivo(rol().id)); } catch (e) { return false; } }
     function clave() { return "cm_jornada_" + (PY ? "py" : "bo") + "_" + uid(); }
     function hoy() { return V.diaLocal(Date.now(), PY); }
     function hora(iso) { try { return new Intl.DateTimeFormat("es", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso)); } catch (e) { return ""; } }
@@ -48,6 +50,8 @@
         var d = V.armarDoc({ key: uid(), nombre: nombre(), rol: rol(), pos: pos, ahoraMs: Date.now(), activo: activo, inicio: S.inicio, acepto: S.acepto, sucursales: sucursales(), modulo: modulo() });
         return col("ub_vivo").doc(uid()).set(d).then(function () {
             S.ult = { lat: pos.lat, lon: pos.lon, t: Date.now() }; S.modEnviado = d.modulo || ""; S.enviadas++; S.error = ""; guardarLocal();
+            /* Tracker en vivo: el supervisor deja además el recorrido del día (un punto por envío). Si falla, no corta nada. */
+            if (activo && vivo() && V.punto) { try { col("ub_rec").doc(uid() + "_" + hoy()).set({ key_usuario: uid(), nombre: String(nombre()).slice(0, 80), dia: hoy(), p: firebase.firestore.FieldValue.arrayUnion(V.punto(pos, Date.now())) }, { merge: true }).catch(function () {}); } catch (e) {} }
         }, function (e) { S.error = e && e.code === "permission-denied" ? "No se pudo guardar tu ubicación (falta un permiso en la base). Avisale a Dirección." : "No se pudo guardar tu ubicación."; });
     }
     /* El registro de ingreso del día: se crea una sola vez; si ya existe, la base lo rechaza y no pasa nada. */
@@ -61,11 +65,12 @@
     }
     function alPosicion(p) {
         if (!S.activa) return;
-        var pos = { lat: p.coords.latitude, lon: p.coords.longitude, prec: p.coords.accuracy };
+        var pos = { lat: p.coords.latitude, lon: p.coords.longitude, prec: p.coords.accuracy, vel: p.coords.speed };
         S.ultPos = pos; if (!S.ult && S.error && /todavía|Sin señal/.test(S.error)) S.error = "";
         if (V.jornadaVencida(S.inicio, Date.now()) || V.diaLocal(Date.parse(S.inicio), PY) !== hoy()) { terminar(true); return; }
         if (!(window.CMFB && CMFB.sesionVigente())) { parar(); return; }
-        if (V.debeEnviar(S.ult, pos, Date.now()) || (modulo() && modulo() !== S.modEnviado)) enviar(pos, true).then(avisar);
+        var toca = vivo() && V.debeEnviarVivo ? V.debeEnviarVivo(S.ult, pos, Date.now()) : V.debeEnviar(S.ult, pos, Date.now());
+        if (toca || (modulo() && modulo() !== S.modEnviado)) enviar(pos, true).then(avisar);
     }
     function alError(e) {
         S.error = e && e.code === 1 ? "No diste permiso de ubicación. Activalo en los ajustes del navegador para esta página." : "No se pudo leer la ubicación (probá con el GPS prendido y al aire libre).";
@@ -77,7 +82,7 @@
     document.addEventListener("visibilitychange", function () { if (S.activa && document.visibilityState === "visible") pantallaPrendida(); });
     function seguir() {
         if (S.watch != null) navigator.geolocation.clearWatch(S.watch);
-        S.watch = navigator.geolocation.watchPosition(alPosicion, alError, { enableHighAccuracy: true, maximumAge: 30000, timeout: 30000 });
+        S.watch = navigator.geolocation.watchPosition(alPosicion, alError, { enableHighAccuracy: true, maximumAge: vivo() ? 0 : 30000, timeout: 30000 });
         pantallaPrendida();
     }
     function parar() {
