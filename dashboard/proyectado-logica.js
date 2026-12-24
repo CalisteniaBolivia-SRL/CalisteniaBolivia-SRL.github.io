@@ -33,23 +33,49 @@
         });
         return o;
     }
+    /* Con lo que entra por la venta se pagan préstamos del crowdfunding, del modo más conveniente:
+       primero los atrasos (son lo más urgente), después los de tasa más alta; los que no dicen tasa, al final y de mayor a menor saldo.
+       prest = lista de la planilla «Crowdfunding» (FRANQ.prestamos), monto en moneda del país, tc para los USD,
+       interesMes = intereses del crowdfunding por mes que usa la proyección (para repartir si la planilla no dice tasas). */
+    function pagoDeuda(prest, monto, tc, interesMes) {
+        var L = (prest || []).map(function (l) {
+            var f = l.moneda === "USD" ? (tc > 0 ? tc : 0) : 1, t = Number(l.tasa) > 0 ? Number(l.tasa) : null; if (t != null && t <= 1) t *= 100;
+            return { id: l.id, acreedor: l.acreedor, grupo: l.grupo || "", moneda: l.moneda, tasa: t, saldo: r2((l.saldo || 0) * f), atrasos: r2((l.atrasos || 0) * f), sinTC: l.moneda === "USD" && !(f > 0) };
+        }).filter(function (l) { return l.saldo + l.atrasos > 0 && !l.sinTC; });
+        var conTasa = L.some(function (l) { return l.tasa != null; }), totSaldo = L.reduce(function (s, l) { return s + l.saldo; }, 0);
+        L.forEach(function (l) { l.deuda = r2(l.saldo + l.atrasos); l.interesMes = l.tasa != null ? r2(l.saldo * l.tasa / 100 / 12) : (!conTasa && totSaldo ? r2((interesMes || 0) * l.saldo / totSaldo) : 0); });
+        L.sort(function (a, b) { return (b.atrasos > 0) - (a.atrasos > 0) || (b.tasa != null) - (a.tasa != null) || (b.tasa || 0) - (a.tasa || 0) || b.deuda - a.deuda; });
+        var queda = Math.max(0, monto || 0), antes = 0, ahorro = 0, pagado = 0;
+        L.forEach(function (l) {
+            antes += l.deuda; var p = Math.min(queda, l.deuda); queda -= p; pagado += p; l.paga = r2(p); l.completo = p >= l.deuda - 0.5;
+            /* pago parcial: primero los atrasos, el resto baja el capital y su interés en proporción */
+            var cap = Math.max(0, p - l.atrasos); l.ahorroMes = l.saldo ? r2(l.interesMes * Math.min(1, cap / l.saldo)) : 0; ahorro += l.ahorroMes; l.resta = r2(l.deuda - p);
+        });
+        var tot = L.reduce(function (s, l) { return s + l.interesMes; }, 0);
+        /* si las tasas dan más interés que el que usa la proyección, el ahorro se escala a ese */
+        if (interesMes > 0 && tot > interesMes) { var k = interesMes / tot; ahorro = 0; L.forEach(function (l) { l.ahorroMes = r2(l.ahorroMes * k); ahorro += l.ahorroMes; }); }
+        return { lista: L, deudaAntes: r2(antes), pagado: r2(pagado), deudaDespues: r2(antes - pagado), sobra: r2(queda), ahorroMes: r2(ahorro), conTasa: conTasa };
+    }
     /* Arma la proyección de la migración sobre las otras dos ya calculadas (mismos meses):
        L = «limpio» (costos de las sucursales), C = «crowdfunding» (todo). Desde cfg.mes:
        ingresos = ventas de la red × (regalía + fee) % (+ precio y cuota × sedes el mes de la migración);
        egresos = todo − costos de las sucursales + costo de la central × sedes. Antes de cfg.mes, igual que C. */
-    function migracion(L, C, cfg) {
+    function migracion(L, C, cfg, prest) {
         var tc = cfg.tc > 0 ? cfg.tc : 0, pct = (cfg.regalia + (cfg.backoffice_on ? cfg.backoffice : 0)) / 100;
         var desde = cfg.mes && cfg.mes >= C.mesHoy ? cfg.mes : sumarMes(C.mesHoy, 1), n = cfg.sedes;
         var entra = n * (cfg.cuota_usd + cfg.precio_usd) * tc, central = n * cfg.central_usd * tc;
+        /* lo que entra por la venta paga el crowdfunding; a la caja va solo lo que sobra */
+        var D = prest && prest.length ? pagoDeuda(prest, entra, tc, C.extraMes) : null, caja = D ? D.sobra : entra, ahorro = D ? D.ahorroMes : 0;
         var meses = [], anios = [], acum = 0, porAnio = {};
         C.meses.forEach(function (c0, i) {
             var l0 = L.meses[i] || {}, o = Object.assign({}, c0);
             if (c0.mes >= desde) {
-                o.red = c0.ingresos; o.cobro = c0.ingresos * pct; o.entra = c0.mes === desde ? entra : 0;
+                o.red = c0.ingresos; o.cobro = c0.ingresos * pct; o.entra = c0.mes === desde ? caja : 0; o.pagoDeuda = c0.mes === desde && D ? D.pagado : 0;
                 o.ingresos = o.cobro + o.entra; o.fuenteIng = "sim";
                 if (c0.egresos != null) {
                     o.sucursales = l0.egresos || 0; o.central = central;
-                    o.egresos = Math.max(0, c0.egresos - o.sucursales) + central; o.fuenteGas = "sim"; o.resultado = o.ingresos - o.egresos;
+                    o.menosInteres = Math.min(c0.extra || 0, ahorro); o.extra = (c0.extra || 0) - o.menosInteres;
+                    o.egresos = Math.max(0, c0.egresos - o.sucursales - o.menosInteres) + central; o.fuenteGas = "sim"; o.resultado = o.ingresos - o.egresos;
                 }
                 o.migrado = true;
             }
@@ -71,10 +97,10 @@
         /* el mes tipo: el primero completo después de la migración (sin la entrada por la venta) */
         var tipo = meses.filter(function (o) { return o.migrado && o.mes > desde && o.egresos != null; })[0] || meses.filter(function (o) { return o.migrado; })[0] || {};
         var gMes = tipo.egresos || 0, iMes = tipo.cobro || 0;
-        return { ajustes: C.ajustes, cfg: cfg, desde: desde, entra: entra, central: central, pct: pct * 100, sinTC: !(tc > 0),
+        return { ajustes: C.ajustes, cfg: cfg, desde: desde, entra: entra, caja: caja, deuda: D, ahorroInteres: Math.min(C.extraMes || 0, ahorro), central: central, pct: pct * 100, sinTC: !(tc > 0),
             baseIng: { valor: iMes, texto: "regalía " + cfg.regalia + " %" + (cfg.backoffice_on ? " + fee de administración " + cfg.backoffice + " %" : "") + " de lo que venden las sucursales (" + C.baseIng.texto + ")" },
-            baseGas: { valor: gMes, texto: "nuestros egresos sin los de las sucursales (responsabilidades, intereses del crowdfunding y la central)" },
-            cuotaMes: 0, extraMes: C.extraMes, meses: meses, anios: anios, mesHoy: C.mesHoy, estimadoHoy: C.estimadoHoy, realHoy: C.realHoy, ventasRed: tipo.red || 0, sucursalesMes: tipo.sucursales || 0,
+            baseGas: { valor: gMes, texto: "nuestros egresos sin los de las sucursales (responsabilidades, intereses del crowdfunding que quedan y la central)" },
+            cuotaMes: 0, extraMes: Math.max(0, (C.extraMes || 0) - ahorro), meses: meses, anios: anios, mesHoy: C.mesHoy, estimadoHoy: C.estimadoHoy, realHoy: C.realHoy, ventasRed: tipo.red || 0, sucursalesMes: tipo.sucursales || 0,
             equilibrio: { egresoMes: gMes, ingresoMes: iMes, cobertura: gMes ? iMes / gMes : null, margenMes: iMes - gMes } };
     }
     var AJUSTES = { crec_ing: 5, crec_gas: 5, base_ing: "doce", base_gas: "alto", anios: 12, tipo_cambio: 0, interes_mes: 0 };
@@ -325,7 +351,7 @@
         return mejor;
     }
 
-    var API = { migracion: migracion, migracionCfg: migracionCfg, MIGRACION: MIGRACION, renglones: renglones, mismaLista: mismaLista, respaldo: respaldo, FUERA: FUERA, ESCENARIOS: ESCENARIOS, AJUSTES: AJUSTES, norm: norm, monto: monto, mesDe: mesDe, leerResumen: leerResumen, egresos: egresos, interesMes: interesMes, ajustes: ajustes, unirHistorial: unirHistorial, baseIngresos: baseIngresos, baseEgresos: baseEgresos, proyectar: proyectar, tendencia: tendencia, sumarMes: sumarMes };
+    var API = { pagoDeuda: pagoDeuda, migracion: migracion, migracionCfg: migracionCfg, MIGRACION: MIGRACION, renglones: renglones, mismaLista: mismaLista, respaldo: respaldo, FUERA: FUERA, ESCENARIOS: ESCENARIOS, AJUSTES: AJUSTES, norm: norm, monto: monto, mesDe: mesDe, leerResumen: leerResumen, egresos: egresos, interesMes: interesMes, ajustes: ajustes, unirHistorial: unirHistorial, baseIngresos: baseIngresos, baseEgresos: baseEgresos, proyectar: proyectar, tendencia: tendencia, sumarMes: sumarMes };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     raiz.PROYECTADO = API;
 })(typeof window !== "undefined" ? window : globalThis);
