@@ -13,6 +13,7 @@
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=20"></script>
 <script src="modulos.js?v=86"></script>
+<script src="holding-logica.js?v=11"></script>
 <script>
 (function () {
     var s = null;
@@ -240,6 +241,13 @@
       if (!res.firstChild) res.appendChild(el("p", "rl-muted", "No hay nadie con ese nombre entre quienes ya entraron al centro de mando."));
     }
     q.oninput = ver;
+    /* Con «ver todo» en el ERP, quien no tiene ningún rol configurado acá ve todo (Dirección incluida). */
+    var sueltos = (d.usuarios || []).filter(function (u) { return u.erp.indexOf("direccion") >= 0 && !(window.HOLD && HOLD.esDueno(u.id)) && !u.roles.some(function (k) { return d.cfg[k] && Array.isArray(d.cfg[k].modulos); }); });
+    if (sueltos.length) {
+      var av = el("div", "rl-atc"); av.appendChild(el("h3", "", "⚠ Ven todo porque su rol no está configurado (" + sueltos.length + ")"));
+      av.appendChild(el("p", "rl-muted", "El ERP les da «ver todo» y ningún rol suyo tiene módulos elegidos acá. Configurá su rol y verán solo eso: " + sueltos.map(function (u) { return u.nombre + " (" + (u.roles.map(function (k) { return d.roles[k] || k; }).join(", ") || "sin rol") + ")"; }).join(" · ") + "."));
+      av.style.cssText = "border-left:4px solid #E30613;padding:6px 12px"; cont.appendChild(av);
+    }
     cont.appendChild(controlATC(d));
     return cont;
   }
@@ -248,17 +256,17 @@
     var m = ELEGIBLES.filter(function (x) { return x.id === id; })[0]; if (!m) return { ok: false, motivo: "" };
     var cfgs = u.roles.filter(function (k) { return d.cfg[k] && Array.isArray(d.cfg[k].modulos); }).map(function (k) { return d.cfg[k]; });
     var mods = [], rolTab = []; cfgs.forEach(function (c) { mods = mods.concat(c.modulos); rolTab = rolTab.concat(c.tableros || []); });
-    var tab = u.erp.length ? u.erp.concat(rolTab) : (u.base && cfgs.length ? rolTab : []);
+    var tab = !u.erp.length && !u.base ? [] : cfgs.length ? rolTab : u.erp;   // rol configurado: manda el rol
     var perm = tab.indexOf("todo") >= 0 || m.permisos.some(function (x) { return tab.indexOf(x) >= 0; });
     var porRol = !cfgs.length || mods.indexOf(id) >= 0 || (m.tambien || []).some(function (t) { return mods.indexOf(t) >= 0; });
-    if (!u.erp.length && !u.base) return { ok: false, motivo: "A su usuario del ERP le falta la página «Centro de mando» (o la tiene vencida). Sin eso, lo que se marque en Roles no le da nada: hay que dársela en el ERP." };
+    if (!u.erp.length && !u.base) return { ok: false, motivo: "A su usuario del ERP le falta la página «Centro de mando» (o la tiene vencida). En el ERP dale «Centro de mando» con «ver todo»: lo que ve lo decide su rol acá." };
     if (!porRol) return { ok: false, motivo: "Su rol tiene módulos elegidos y «" + m.nombre + "» no está marcado. Marcalo en su rol, arriba." };
     if (!perm) return { ok: false, motivo: u.roles.length ? "Su rol no le da el permiso de Atención. Abrí su rol, marcá «" + m.nombre + "» y guardá." : "No tiene ningún rol del ERP con «" + m.nombre + "» y el ERP no le da el área Atención." };
     return { ok: true, motivo: "" };
   }
   function controlATC(d) {
     var box = el("div", "rl-atc"); box.appendChild(el("h3", "", "Control de las ATC: ¿ven «Atención al Cliente»?"));
-    var esATC = function (u) { return u.erp.indexOf("atencion") >= 0 || u.erp.indexOf("atc") >= 0 || u.roles.some(function (k) { return /\batc\b|atenci[oó]n/i.test(String(d.roles[k] || "")) && !/jefe/i.test(String(d.roles[k] || "")); }); };
+    var esATC = function (u) { return u.roles.some(function (k) { return /\batc\b|atenci[oó]n/i.test(String(d.roles[k] || "")) && !/jefe/i.test(String(d.roles[k] || "")); }); };
     var l = (d.usuarios || []).filter(esATC).sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
     if (!l.length) { box.appendChild(el("p", "rl-muted", "Todavía no entró al centro de mando ninguna persona con un rol de ATC.")); return box; }
     var mal = l.filter(function (u) { return !veModulo(d, u, "atc").ok; });

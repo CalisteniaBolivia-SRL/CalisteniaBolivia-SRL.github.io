@@ -208,6 +208,7 @@ async function porRoles(rolesBO, rolesPY) {
     const [bo, py] = await Promise.all([leer(rolesBO), leer(rolesPY)]);
     return { bolivia: bo, paraguay: py };
 }
+const DUENO = "8f44fa04-0d56-453d-98a9-7af3fc13862d";   // Dirección General: nunca queda limitado por un rol (mismo uid que dueno() en firestore.rules)
 const unir = (a, b) => [...new Set((a || []).concat(b || []))];
 
 /* Arma el token de la sesión con los permisos del ERP guardados al ingresar + lo que Dirección eligió para sus roles. */
@@ -218,7 +219,15 @@ async function sesionDe(uid, vence) {
     const r = await porRoles(d.roles_bo, d.roles_py);
     /* Con acceso base (sin áreas elegidas en el ERP): sus roles configurados mandan; sin configurar, no ve nada hasta que Dirección le asigne. */
     /* El ERP manda: sin la página /centro_mando vigente (ni áreas ni acceso base) los roles de roles.html no dan nada. */
-    const deBase = (erp, base, rol) => ((erp || []).length ? unir(erp, rol && rol.tableros) : base ? (rol ? rol.tableros : []) : []);
+    /* Pedido del director (24/12/2026): en el ERP se da «Centro de mando» con «ver todo» a cada usuario, solo para que entre.
+       Si su rol del ERP está configurado en roles.html, manda el rol (lo del ERP no suma). El dueño conserva todo siempre. */
+    const dueno = String(uid) === DUENO;
+    const deBase = (erp, base, rol) => {
+        const tiene = (erp || []).length || base;
+        if (!tiene) return [];
+        if (rol && !dueno) return rol.tableros || [];
+        return unir(erp, rol && rol.tableros);
+    };
     const tableros = deBase(d.erp_bo, d.base_bo, r.bolivia);
     const tableros_py = deBase(d.erp_py, d.base_py, r.paraguay);
     const cm = tableros.length || tableros_py.length || d.base_bo || d.base_py ? 1 : 0;
