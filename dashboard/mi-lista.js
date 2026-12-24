@@ -38,6 +38,8 @@
     function fechaLarga() { var t = new Date().toLocaleDateString("es-BO", { weekday: "long", day: "numeric", month: "long" }); return t.charAt(0).toUpperCase() + t.slice(1); }
     /* Ícono (iconos.js); si no cargó, nada. */
     function ico(n, c) { return window.CMI ? window.CMI(n, c) : null; }
+    /* Con la regla nueva (atc-regla.js) cada venta paga según el tipo de cliente: ya no hay un monto fijo por venta. */
+    function reglaNueva() { return !!window.ATC_regla && ATC_regla.rige(hoy()); }
     /* Período de pago de comisiones: del 26 del mes anterior al 25 (se cobra lo confirmado hasta el 25). */
     var COMISION = window.CM_COMISION || 5;
     function periodoPago(base) {
@@ -59,7 +61,7 @@
 
     /* «¿Cómo te fue?» → resultado del CRM y cuándo vuelve a aparecer. */
     var RES = [
-        { id: "agendado", texto: "Compró o va a pagar · +" + bs(COMISION) + " para vos", final: true, grande: true, ico: "check" },
+        { id: "agendado", texto: "Compró o va a pagar" + (reglaNueva() ? "" : " · +" + bs(COMISION) + " para vos"), final: true, grande: true, ico: "check" },
         { id: "interesado", texto: "Lo va a pensar", seguir: 2, ico: "reloj" },
         { id: "no_contesta", texto: "Sin respuesta, le escribí", seguir: 1, ico: "mensaje" },
         { id: "no_interesado", texto: "No le interesa", final: true, ico: "x" },
@@ -124,7 +126,7 @@
             for (var i = arr.length - 1; i >= 0; i--) if (arr[i].key_cliente === c.key_cliente) arr.splice(i, 1);
             arr.push(g);
             (M.ctx.gestiones || (M.ctx.gestiones = [])).push(g);
-            M.ctx.avisar(res === "agendado" ? "¡Bien! " + c.cliente + " compra. Cuando se registre la venta, suman " + bs(COMISION) + " a tu comisión."
+            M.ctx.avisar(res === "agendado" ? "¡Bien! " + c.cliente + " compra. " + (reglaNueva() ? "Cobralo en tu caja y se suma a tu comisión." : "Cuando se registre la venta, suman " + bs(COMISION) + " a tu comisión.")
                 : c.cliente + ": " + r.texto + (r.seguir ? ". Vuelve a aparecer el " + corta(masDias(r.seguir)) + "." : "."), "ok");
         }).catch(function (e) {
             M.ctx.avisar("No se guardó (" + c.cliente + "): " + ((e && e.message) || e), "bad");
@@ -286,6 +288,13 @@
         ]);
     }
 
+    /* Clientes que ella marcó «compró» y todavía no aparecen cobrados. */
+    function porConfirmar(mias, conf, per) {
+        var ya = {}, n = {}; conf.forEach(function (c) { ya[c.key_cliente] = 1; });
+        mias.forEach(function (g) { if (g.resultado === "agendado" && String(g.fecha_on).slice(0, 10) >= per.desde && !ya[g.key_cliente]) n[g.key_cliente] = 1; });
+        return Object.keys(n).length;
+    }
+
     function pintar() {
         var cont = M.cont; if (!cont) return;
         var ctx = M.ctx, y = window.scrollY;
@@ -310,7 +319,8 @@
             el("h2", { class: "ml-fecha", text: fechaLarga() }),
             el("div", { class: "ml-segs", "aria-hidden": "true" }, Array.from({ length: Math.min(meta, 60) }, function (_, i) { return el("i", { class: i < Math.round(Math.min(contactosHoy, meta) / meta * Math.min(meta, 60)) ? "is-on" : "" }); })),
             el("div", { class: "ml-cuenta" }, [el("span", {}, [el("b", { text: String(contactosHoy) }), " de " + meta + " contactos hechos hoy"]), el("span", { text: ventasHoy + (ventasHoy === 1 ? " venta hoy" : " ventas hoy") })]),
-            incentivo(ctx, per, reportadas, confirmadas.length, confHoy)
+            window.ATC_tablero ? ATC_tablero.armar({ yo: ctx.yo, comisiones: (ctx.comisiones || []).filter(function (x) { return x.key_ejecutiva === ctx.yo.key; }), periodo: per, hoy: h, avance: ctx.avance, soloVer: ctx.soloVer, pendientes: pend.length,
+                porConfirmar: porConfirmar(mias, confirmadas, per) }) : incentivo(ctx, per, reportadas, confirmadas.length, confHoy)
         ]));
 
         var nota = todos.map(function (c) { return c.nota_jefa; }).filter(Boolean)[0];
@@ -330,14 +340,14 @@
         var ayuda = !ctx.soloVer && M.cola === "vacia" ? el("button", { type: "button", class: "co-btn co-btn-fuerte", style: "margin-top:8px", text: "Ayudar a otra sucursal (20 clientes)", onclick: function (ev) { ev.currentTarget.disabled = true; pedirCola(true); } }) : null;
         if (!todos.length) {
             if (ayuda) cont.appendChild(ayuda);
-            cont.appendChild(el("div", { class: "co-urgente", role: "alert" }, [el("b", { text: "No tienes lista para hoy." }), M.cola === "vacia" ? " Ya no quedan clientes en la cola de tu sucursal. Avísale al Jefe de ATC: cada cliente que compra son " + bs(COMISION) + " para ti." : " Avísale al Jefe de ATC: cada cliente que compra son " + bs(COMISION) + " para ti."]));
+            cont.appendChild(el("div", { class: "co-urgente", role: "alert" }, [el("b", { text: "No tienes lista para hoy." }), M.cola === "vacia" ? " Ya no quedan clientes en la cola de tu sucursal. Avísale al Jefe de ATC: cada cliente que compra suma a tu comisión." : " Avísale al Jefe de ATC: cada cliente que compra suma a tu comisión."]));
             return;
         }
         if (!pend.length && M.cola !== "buscando" && ayuda) cont.appendChild(ayuda);
         if (!pend.length && M.cola !== "buscando") cont.appendChild(el("div", { class: "co-urgente", role: "alert" }, [el("b", { text: "¡Terminaste tu lista!" }), M.cola === "vacia" ? " Ya no quedan clientes en la cola de tu sucursal: avísale al Jefe de ATC para que cargue más." : " Pídele más clientes al Jefe de ATC: más contactos, más comisión."]));
         else if (pend.length < 5) cont.appendChild(el("div", { class: "co-urgente", role: "alert" }, [el("b", { text: "Te quedan " + pend.length + " clientes." }), " Avísale al Jefe de ATC para que te cargue más."]));
 
-        var F = [["pendientes", "Pendientes (" + pend.length + ")"], ["hechos", "Hechos (" + hechos.length + ")"], ["ventas", "Mis ventas (" + confirmadas.length + ")"], ["buscar", "Buscar"]];
+        var F = [["pendientes", "Pendientes (" + pend.length + ")"], ["hechos", "Hechos (" + hechos.length + ")"], ["ventas", "Mis ventas (" + confirmadas.filter(function (x) { return x.tipo !== "bono"; }).length + ")"], ["buscar", "Buscar"]];
         cont.appendChild(el("div", { class: "ml-tabs", role: "tablist" }, F.map(function (f) {
             return el("button", { type: "button", role: "tab", class: M.filtro === f[0] ? "is-on" : "", "aria-selected": M.filtro === f[0] ? "true" : "false", text: f[1], onclick: function () { M.filtro = f[0]; M.ver = DE_A; pintar(); } });
         })));
@@ -396,9 +406,9 @@
                 el("tbody", {}, filas.map(function (f) { return el("tr", {}, f.map(function (v) { return el("td", { text: String(v) }); })); }))])]);
         };
         var box = el("div", { class: "ml-ventas-box" });
-        box.appendChild(el("p", { class: "ml-vacio", text: "Ventas confirmadas del " + fechaCorta(per.desde) + " al " + fechaCorta(per.hasta) + ": " + conf.filter(function (c) { return !c.anulada; }).length + "." }));
-        if (conf.length) box.appendChild(tabla(["Fecha", "Cliente", "Paquete", "Sucursal", "Cobró en caja", "Comisión"], conf.map(function (c) {
-            return [fechaCorta(String(c.fecha_venta).slice(0, 10)), c.cliente || "—", c.paquete || "—", c.sucursal || "—", c.cajero || "—", c.anulada ? "Anulada" : bs(c.comision || COMISION)];
+        box.appendChild(el("p", { class: "ml-vacio", text: "Ventas confirmadas del " + fechaCorta(per.desde) + " al " + fechaCorta(per.hasta) + ": " + conf.filter(function (c) { return !c.anulada && c.tipo !== "bono"; }).length + "." }));
+        if (conf.length) box.appendChild(tabla(["Fecha", "Cliente", "Tipo", "Paquete", "Sucursal", "Cobró en caja", "Comisión"], conf.map(function (c) {
+            return [fechaCorta(String(c.fecha_venta).slice(0, 10)), c.cliente || "—", window.ATC_regla && ATC_regla.TIPOS[c.tipo] || "Contactado", c.paquete || "—", c.sucursal || "—", c.cajero || "—", c.anulada ? "Anulada" + (c.motivo_anulacion ? ": " + c.motivo_anulacion : "") : bs(c.comision || COMISION)];
         })));
         if (pend.length) {
             box.appendChild(el("p", { class: "ml-vacio", text: "Reportadas por vos, esperando el cobro en caja (" + pend.length + "):" }));
@@ -407,7 +417,7 @@
             box.appendChild(tabla(["Reportada", "Cliente", "Sucursal", "Canal"], pend.map(function (g) { var a = asig[g.key_cliente] || {};
                 return [fechaCorta(String(g.fecha_on).slice(0, 10)), g.cliente || a.cliente || "—", g.sucursal || a.sucursal || "—", g.canal || "—"]; })));
         }
-        if (!conf.length && !pend.length) box.appendChild(el("p", { class: "ml-vacio", text: "Todavía no tenés ventas en este período. ¡Cada cliente que compra suma " + bs(COMISION) + "!" }));
+        if (!conf.length && !pend.length) box.appendChild(el("p", { class: "ml-vacio", text: "Todavía no tenés ventas en este período." }));
         return box;
     }
 

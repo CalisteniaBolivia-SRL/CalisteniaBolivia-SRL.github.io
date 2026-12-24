@@ -23,6 +23,9 @@
     var hoy = function () { return iso(new Date()); };
     var bs = function (n) { return (window.CM_MONEDA || "Bs") + " " + Math.round(Number(n) || 0).toLocaleString("es-BO"); };
     var COMISION = window.CM_COMISION || 5;
+    /* Regla nueva (atc-regla.js): cada venta paga según el tipo de cliente; ya no se multiplica por un monto fijo. */
+    var REGLA = window.ATC_regla && ATC_regla.rige(hoy()) ? ATC_regla.regla() : null;
+    var esVenta = function (c) { return c.tipo !== "bono"; }, sumaCom = function (l) { return l.reduce(function (s, c) { return s + (c.comision == null ? COMISION : Number(c.comision) || 0); }, 0); };
     /* Período de pago de comisiones: del 26 al 25 (se paga lo confirmado hasta el 25). Devuelve el día 26 de inicio. */
     function periodoDe(fechaIso) { var p = String(fechaIso).slice(0, 10).split("-"), y = +p[0], m = +p[1] - 1, d = +p[2]; return iso(d >= 26 ? new Date(y, m, 26) : new Date(y, m - 1, 26)); }
     function finPeriodo(ini) { var p = ini.split("-"); return iso(new Date(+p[0], +p[1], 25)); }
@@ -70,21 +73,21 @@
         /* Confirmadas por el registro de ventas */
         var conf = (ctx.comisiones || []).filter(function (c) { return !c.anulada; });
         var confSemana = conf.filter(function (c) { return String(c.fecha_venta).slice(0, 10) >= sab; });
-        var despues = confSemana.filter(function (c) { return c.resultado && c.resultado !== "agendado"; }).length;
+        var despues = confSemana.filter(function (c) { return !c.regla && c.resultado && c.resultado !== "agendado"; }).length;
         /* Por pagar: períodos ya cerrados (corte el 25) sin pago registrado. Si alguna venta ya se pagó con el
            sistema anterior por semana, no se vuelve a pagar. */
         var pagado = {}; (ctx.pagos || []).forEach(function (p) { pagado[p.key_ejecutiva + "|" + p.semana] = p; });
         var actual = periodoDe(h), porPagar = {}, enCurso = { ventas: 0, monto: 0 };
         conf.forEach(function (c) {
             var f = String(c.fecha_venta).slice(0, 10), ini = periodoDe(f), monto = Number(c.comision) || COMISION;
-            if (ini >= actual) { enCurso.ventas++; enCurso.monto += monto; return; }
+            if (ini >= actual) { if (esVenta(c)) enCurso.ventas++; enCurso.monto += monto; return; }
             if (pagado[c.key_ejecutiva + "|" + ini] || pagado[c.key_ejecutiva + "|" + sabadoDe(f)]) return;
             var k = c.key_ejecutiva + "|" + ini;
             var x = porPagar[k] || (porPagar[k] = { key_ejecutiva: c.key_ejecutiva, nombre: nom[c.key_ejecutiva] || c.ejecutiva || "—", semana: ini, ventas: 0, monto: 0 });
-            x.ventas++; x.monto += monto;
+            if (esVenta(c)) x.ventas++; x.monto += monto;
         });
         return { h: h, sab: sab, filas: filas, listas: Object.keys(listas).length, totalHoy: totalHoy, totalMeta: totalMeta, ventasHoy: ventasHoy, ventasSemana: ventasSemana,
-            contactosSemana: gest.length, conteo: conteo, despues: despues, confSemana: confSemana.length, actual: actual, enCurso: enCurso,
+            contactosSemana: gest.length, conteo: conteo, despues: despues, confSemana: confSemana.length, comSemana: sumaCom(confSemana), comPor: conf.reduce(function (o, c) { if (String(c.fecha_venta).slice(0, 10) >= sab) o[c.key_ejecutiva] = (o[c.key_ejecutiva] || 0) + sumaCom([c]); return o; }, {}), actual: actual, enCurso: enCurso,
             porPagar: Object.keys(porPagar).map(function (k) { return porPagar[k]; }).sort(function (a, b) { return a.semana.localeCompare(b.semana) || a.nombre.localeCompare(b.nombre); }) };
     }
 
@@ -103,7 +106,7 @@
         ]));
         p.appendChild(el("div", { class: "pj-dos" }, [
             el("section", { class: "pj-card" }, [el("p", { class: "pj-num", text: String(d.ventasHoy) }), el("p", { class: "pj-lbl", text: d.ventasHoy === 1 ? "venta reportada hoy" : "ventas reportadas hoy" })]),
-            el("section", { class: "pj-card" }, [el("p", { class: "pj-num", text: bs(d.ventasSemana * COMISION) }), el("p", { class: "pj-lbl", text: d.ventasSemana + (d.ventasSemana === 1 ? " venta" : " ventas") + " en la semana, comisión estimada" })])
+            el("section", { class: "pj-card" }, [el("p", { class: "pj-num", text: bs(REGLA ? d.comSemana : d.ventasSemana * COMISION) }), el("p", { class: "pj-lbl", text: d.ventasSemana + (d.ventasSemana === 1 ? " venta" : " ventas") + " en la semana, comisión estimada" })])
         ]));
 
         /* Chicas sin lista o sin actividad: lo urgente */
@@ -115,7 +118,9 @@
         /* Comisiones por pagar */
         var cp = el("section", { class: "pj-sec" }, [el("h3", { class: "pj-h3", text: "Comisiones por pagar" })]);
         cp.appendChild(el("p", { class: "pj-muted", text: "Corte el 25. Período en curso (del " + diaCorto(d.actual) + " al " + diaCorto(finPeriodo(d.actual)) + "): " + d.enCurso.ventas + (d.enCurso.ventas === 1 ? " venta confirmada, " : " ventas confirmadas, ") + bs(d.enCurso.monto) + ". Se paga después del corte." }));
-        if (!d.porPagar.length) cp.appendChild(el("p", { class: "pj-muted", text: "No hay períodos cerrados con comisiones pendientes de pago." }));
+        /* Mientras no llegan las ventas no se muestra un «0» que parezca real. */
+        if (ctx.comEstado) { cp.lastChild.textContent = ctx.comEstado; }
+        else if (!d.porPagar.length) cp.appendChild(el("p", { class: "pj-muted", text: "No hay períodos cerrados con comisiones pendientes de pago." }));
         else {
             var total = d.porPagar.reduce(function (s, x) { return s + x.monto; }, 0);
             cp.appendChild(el("p", { class: "pj-muted", text: "Confirmadas con el registro de ventas, de períodos ya cerrados. Total: " + bs(total) + "." }));
@@ -145,7 +150,7 @@
                 el("span", { class: "pj-quien" }, [el("b", { text: f.nombre }), el("span", { text: detalle || "—" }),
                     f.sinLista ? el("span", { class: "pj-rojo", text: "Sin lista asignada" }) : sinAct ? el("span", { class: "pj-rojo", text: "Sin actividad hoy" }) : null]),
                 el("span", { class: "pj-n pj-hoy" }, [el("span", { text: f.hoy + "/" + (f.meta || 0) }), el("span", { class: "pj-mini" }, [el("i", { style: "width:" + p2 + "%" })])]),
-                el("span", { class: "pj-n", text: String(f.ventas) }), el("span", { class: "pj-n", text: String(f.ventas * COMISION) })
+                el("span", { class: "pj-n", text: String(f.ventas) }), el("span", { class: "pj-n", text: String(REGLA ? d.comPor[f.key_ejecutiva] || 0 : f.ventas * COMISION) })
             ]));
         });
         sec.appendChild(tabla);
@@ -184,7 +189,7 @@
         function pintar() {
             var k = filtro.value, c1 = conf.filter(function (c) { return !k || c.key_ejecutiva === k; }), p1 = pend.filter(function (g) { return !k || g.key_ejecutiva === k; });
             cuerpo.textContent = "";
-            cuerpo.appendChild(el("p", { class: "pj-muted", text: "Confirmadas con el registro de ventas, del " + diaCorto(d.actual) + " al " + diaCorto(hasta) + ": " + c1.filter(function (c) { return !c.anulada; }).length + "." }));
+            cuerpo.appendChild(el("p", { class: "pj-muted", text: "Confirmadas con el registro de ventas, del " + diaCorto(d.actual) + " al " + diaCorto(hasta) + ": " + c1.filter(function (c) { return !c.anulada && esVenta(c); }).length + "." }));
             cuerpo.appendChild(tablaVentas(["Fecha", "Cliente", "Paquete", "Sucursal", "Monto", "Lo vendió (ATC)", "Cobró en caja"], c1.map(function (c) {
                 return [diaCorto(c.fecha_venta), c.cliente || "—", c.paquete || "—", c.sucursal || "—", c.monto ? bs(c.monto) : "—", quien(c.key_ejecutiva, c.ejecutiva) + (c.canal ? " · " + c.canal : ""), (c.cajero || "—") + (c.anulada ? " · ANULADA" : "")];
             }), "Todavía no hay ventas confirmadas en este período."));
@@ -203,9 +208,27 @@
     /* ¿Qué estamos pagando? Medición de las comisiones confirmadas (últimos 70 días) para decidir con datos:
        cuántas fueron de otro paquete que el de la campaña, cuántas venían de clientes que probablemente renovaban
        solos («Vencen en los próximos 7 días»), cuántas con un contacto sin conversación y cuánto tardó la compra. */
+    /* Regla nueva: de dónde sale lo que se paga en el período en curso, y las cajas que no suman a nadie. */
+    function porTipo(ctx, nom) {
+        var ini = periodoDe(hoy()), l = (ctx.comisiones || []).filter(function (c) { return !c.anulada && String(c.fecha_venta).slice(0, 10) >= ini; });
+        var sec = el("section", { class: "pj-sec" }, [el("h3", { class: "pj-h3", text: "¿Qué estamos pagando? · período en curso" })]), T = ["renovacion", "nuevo", "recuperado", "bono"];
+        var de = function (x, t) { return x.filter(function (c) { return c.tipo === t; }); };
+        sec.appendChild(tablaVentas(["Tipo", "Cantidad", "Cada una", "Total"], T.map(function (t) { var x = de(l, t); return [ATC_regla.TIPOS[t], String(x.length), bs(REGLA[t]), bs(sumaCom(x))]; }).concat([["Total", String(l.filter(esVenta).length) + " ventas", "", bs(sumaCom(l))]])));
+        var por = {}; l.forEach(function (c) { (por[c.key_ejecutiva] = por[c.key_ejecutiva] || []).push(c); });
+        sec.appendChild(tablaVentas(["ATC", "Renovaciones", "Nuevos", "Recuperados", "Bono", "Comisión"], Object.keys(por).sort(function (a, b) { return sumaCom(por[b]) - sumaCom(por[a]); }).map(function (k) {
+            return [nom[k] || "—"].concat(T.slice(0, 3).map(function (t) { return String(de(por[k], t).length); }), [de(por[k], "bono").length ? bs(REGLA.bono) : "—", bs(sumaCom(por[k]))]);
+        }), "Todavía no hay ventas en este período."));
+        var sin = ctx.sinVincular || [];
+        if (sin.length) {
+            sec.appendChild(el("p", { class: "pj-muted", text: "Estas cajas vendieron y no suman a nadie, porque la persona no entró nunca al centro de mando o no tiene sucursal. Si es ATC, asignale su sucursal en «Equipo»:" }));
+            sec.appendChild(tablaVentas(["Cajero en el ERP", "Ventas", "Comisión que tendría"], sin.map(function (s) { return [s.cajero, String(s.ventas), bs(s.monto)]; })));
+        }
+        return sec;
+    }
     function analisisComisiones(ctx, nom) {
         var sec = el("section", { class: "pj-sec" }, [el("h3", { class: "pj-h3", text: "¿Qué estamos pagando? · últimos 70 días" })]);
-        var conf = (ctx.comisiones || []).filter(function (c) { return !c.anulada; });
+        var conf = (ctx.comisiones || []).filter(function (c) { return !c.anulada && !c.regla; });   // solo la regla anterior (por contacto)
+        if (REGLA) return porTipo(ctx, nom);
         if (!conf.length) { sec.appendChild(el("p", { class: "pj-muted", text: "Todavía no hay ventas confirmadas para analizar." })); return sec; }
         var asig = {}; (ctx.asignaciones || []).forEach(function (a) { asig[a.key_cliente || a.key] = a; });
         var norm = function (s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); };

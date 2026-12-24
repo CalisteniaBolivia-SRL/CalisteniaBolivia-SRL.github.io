@@ -43,6 +43,8 @@
     }
 
     /* ---------- cálculos ---------- */
+    function esVenta(c) { return c.tipo !== "bono"; }
+    function sumaCom(l) { return l.reduce(function (s, c) { return s + (c.comision == null ? COMISION : Number(c.comision) || 0); }, 0); }
     function calcular() {
         var D = T.datos, desde = T.periodo === 1 ? hoy() : hace(T.periodo - 1), h = hoy();
         var activas = D.equipo.filter(function (e) { return Number(e.estado == null ? 1 : e.estado) > 0; });
@@ -66,7 +68,7 @@
             var estado = !lista.length ? ["muted", "Sin lista"] : Object.keys(hoyN).length ? ["ok", "Trabajando hoy"] : diasSin == null ? ["bad", "Nunca contactó"] : diasSin >= 2 ? ["bad", "Inactiva " + diasSin + " días"] : ["warn", "Sin actividad hoy"];
             return { key: e.key, nombre: e.nombre, sucursal: (e.sucursales || []).join(", "), lista: lista.length, tocados: tocados, hoy: Object.keys(hoyN).length,
                 contactos: Object.keys(cli).length, dias: Object.keys(dias).length, reportadas: g.filter(function (x) { return x.resultado === "agendado"; }).length,
-                confirmadas: c.length, bs: c.length * COMISION, ultimo: ult, estado: estado };
+                confirmadas: c.filter(esVenta).length, bs: sumaCom(c), ultimo: ult, estado: estado };
         }).sort(function (a, b) { return b.confirmadas - a.confirmadas || b.contactos - a.contactos; });
 
         /* Qué funciona: por grupo de lista, por canal, por resultado y por sucursal */
@@ -89,7 +91,7 @@
         for (var i = 13; i >= 0; i--) {
             var d = hace(i), cl = {};
             D.gest.forEach(function (x) { if (String(x.fecha_on).slice(0, 10) === d) cl[x.key_cliente] = 1; });
-            dias.push({ dia: d, contactos: Object.keys(cl).length, ventas: D.conf.filter(function (c) { return String(c.fecha_venta).slice(0, 10) === d; }).length });
+            dias.push({ dia: d, contactos: Object.keys(cl).length, ventas: D.conf.filter(function (c) { return esVenta(c) && String(c.fecha_venta).slice(0, 10) === d; }).length });
         }
 
         var contactados = {}; gest.forEach(function (x) { contactados[x.key_cliente] = 1; });
@@ -97,7 +99,7 @@
         var totalLista = asig.length, tocadosTot = porAtc.reduce(function (a, x) { return a + x.tocados; }, 0);
         return {
             porAtc: porAtc, porGrupo: porGrupo, porCanal: porCanal, porSuc: porSuc, porRes: porRes, dias: dias, totalRes: gest.length,
-            k: { contactos: nContact, reportadas: gest.filter(function (x) { return x.resultado === "agendado"; }).length, confirmadas: conf.length, bs: conf.length * COMISION,
+            k: { contactos: nContact, reportadas: gest.filter(function (x) { return x.resultado === "agendado"; }).length, confirmadas: conf.filter(esVenta).length, bs: sumaCom(conf),
                 conv: nContact ? conf.length / nContact : 0, cobertura: totalLista ? tocadosTot / totalLista : 0, totalLista: totalLista,
                 trabajando: porAtc.filter(function (x) { return x.estado[0] === "ok"; }).length, conLista: porAtc.filter(function (x) { return x.lista; }).length,
                 inactivas: porAtc.filter(function (x) { return x.estado[0] === "bad"; }) }
@@ -133,7 +135,7 @@
             kpi("Ventas reportadas", num(k.reportadas), "«Compró o va a pagar»"),
             kpi("Ventas confirmadas", num(k.confirmadas), "Con el registro de ventas", k.confirmadas ? "ok" : ""),
             kpi("Conversión", k.contactos ? Math.round(k.conv * 100) + "%" : "—", "Confirmadas ÷ contactados", k.contactos && k.conv < 0.03 ? "bad" : ""),
-            kpi("Comisiones", MON() + num(k.bs), MON() + num(COMISION) + " por venta confirmada"),
+            kpi("Comisiones", MON() + num(k.bs), T.datos.conf.some(function (c) { return c.regla; }) ? "Según el tipo de venta" : MON() + num(COMISION) + " por venta confirmada"),
             kpi("Listas trabajadas", k.totalLista ? Math.round(k.cobertura * 100) + "%" : "—", num(k.totalLista) + " clientes asignados", k.totalLista && k.cobertura < 0.5 ? "warn" : "")
         ]));
         if (k.inactivas.length) c.appendChild(el("div", { class: "crm-alerta" }, [el("b", { text: "Atención: " }), k.inactivas.map(function (x) { return x.nombre + " (" + x.estado[1].toLowerCase() + ")"; }).join(", ") + "."]));

@@ -142,10 +142,11 @@
             grupoDe(v, por).forEach(function (k) {
                 var x = g[k] || (g[k] = { grupo: k, ventas: 0, total: 0, efectivo: 0, tarjeta: 0, transferencia: 0, cheque: 0, qr: 0 });
                 x.ventas++; x.total += por === "paquete" ? (v.p[k] || 0) : total;
+                if (por !== "paquete") { var sn = Number(v.snacks) || 0, al = Number(v.alquileres) || 0; x.snacks = (x.snacks || 0) + sn; x.alquileres = (x.alquileres || 0) + al; x.paquetes = (x.paquetes || 0) + total - sn - al; }   // desglose (Ingresos del año)
                 if (por !== "paquete") Object.keys(v.pg || {}).forEach(function (kp) { var cl = CLASE[(tipos && tipos[kp] && tipos[kp].clase) || ""] || "otro"; x[cl] = (x[cl] || 0) + v.pg[kp]; });
             });
         });
-        var filas = Object.keys(g).map(function (k) { var x = g[k]; ["total", "efectivo", "tarjeta", "transferencia", "cheque", "qr", "otro"].forEach(function (c) { if (x[c] != null) x[c] = Math.round(x[c]); }); return x; });
+        var filas = Object.keys(g).map(function (k) { var x = g[k]; ["total", "efectivo", "tarjeta", "transferencia", "cheque", "qr", "otro", "snacks", "alquileres", "paquetes"].forEach(function (c) { if (x[c] != null) x[c] = Math.round(x[c]); }); return x; });
         ["efectivo", "tarjeta", "transferencia", "cheque", "qr"].forEach(function (c) { tot[c] = filas.reduce(function (s, x) { return s + (por === "paquete" ? 0 : (x[c] || 0)); }, 0); });
         filas.sort(function (x, y) { return por === "dia" || por === "mes" ? String(x.grupo).localeCompare(String(y.grupo)) : y.total - x.total; });
         return { desde: a.desde, hasta: a.hasta, agrupado_por: por, moneda: "Gs", totales: { total: Math.round(tot.total), ventas: tot.ventas }, filas: filas };

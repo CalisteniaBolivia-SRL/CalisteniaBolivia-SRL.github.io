@@ -55,6 +55,8 @@
     function opciones(lista, valor) { return lista.map(function (o) { return el("option", { value: o[0], text: o[1], selected: String(o[0]) === String(valor == null ? "" : valor) }); }); }
     var num = function (v) { var n = Number(v); return isFinite(n) ? n : 0; };
     var COM_ATC = window.CM_COMISION || 5;
+    var REGLA = window.ATC_regla && ATC_regla.rige(hoyLocal()) ? ATC_regla.regla() : null;   // regla nueva: por venta cobrada en caja
+    function hoyLocal() { return window.COM_logica.iso(new Date()); }
     var bs = function (v) { return (window.CM_MONEDA || "Bs") + " " + Math.round(num(v)).toLocaleString("es-BO"); };
     var fecha = function (s) { if (!s) return "—"; var p = String(s).slice(0, 10).split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0].slice(2) : String(s); };
     var hoy = function () { return L.iso(new Date()); };
@@ -227,7 +229,7 @@
     function cargarMasterPesado(ligero) {
         if (S.sinHerramientas) return Promise.resolve();
         var p = S.periodo, nada = function () {};
-        var l = [llamar(T.comisiones, { desde: hace(70), hasta: hoy() }).then(function (r) { S.comRecientes = filas(r); }, nada)];
+        var l = [llamar(T.comisiones, { desde: hace(70), hasta: hoy() }).then(function (r) { S.comRecientes = filas(r); S.sinVincular = (r && r.sin_vincular) || []; S.comLeidas = true; S.comError = null; if (S.tab === "panel" && puedeRepintar()) pintar(); }, function (e) { S.comError = textoError(e); if (S.tab === "panel" && puedeRepintar()) pintar(); })];
         if (!ligero) l.push(
             llamar(T.comisiones, p).then(function (r) { S.comisiones = filas(r); }, nada),
             llamar(T.gestiones, { desde: p.desde, hasta: p.hasta }).then(function (r) { S.gestiones = filas(r); }, nada),
@@ -239,9 +241,10 @@
             var d = datos(r) || {};
             S.yo = d.ejecutiva || null; S.equipo = d.equipo || []; S.asignaciones = d.asignaciones || [];
             S.ultimas = d.ultimas_gestiones || []; S.tareas = d.tareas || []; S.guiones = d.guiones || []; S.comisiones = d.comisiones || [];
-            S.ranking = d.ranking || null; S.comSinDatos = !!d.comisiones_sin_datos;
+            S.avance = d.avance_bono || null; S.ranking = d.ranking || null; S.comSinDatos = !!d.comisiones_sin_datos;
             celebrarNuevas();
             S.sinHerramientas = false; S.errorYo = null;
+            escucharMias();
         }).catch(function (e) {
             if (e.noDisponible) { S.sinHerramientas = true; return; }
             if (/equipo comercial/i.test(e.message)) { S.errorYo = e.message; return; }
@@ -402,7 +405,7 @@
         }
         if (!MASTER) { if (yoListo(c)) window.ATC_milista.montar(c, ctxLista(S.yo, false)); return; }
         if (S.tab === "panel" && window.ATC_panel && !S.sinHerramientas) {
-            window.ATC_panel.montar(c, { equipo: S.equipo, asignaciones: S.asignaciones, gestiones: S.gestSemana || [], comisiones: S.comRecientes || [], pagos: S.pagos || [],
+            window.ATC_panel.montar(c, { equipo: S.equipo, asignaciones: S.asignaciones, gestiones: S.gestSemana || [], sinVincular: S.sinVincular || [], comEstado: S.comLeidas ? null : S.comError ? "No se pudieron leer las ventas: " + S.comError : "Leyendo las ventas de caja…", comisiones: S.comRecientes || [], pagos: S.pagos || [],
                 ultimoContacto: ultimoPorChica(), llamar: llamar, avisar: avisar, recargar: cargar,
                 verLista: function (k) { S.verKey = k; ir("verlista"); }, irAPlan: window.ATC_plan ? function () { ir(TAB_PLAN[0]); } : null });
             return;
@@ -443,8 +446,19 @@
         t.addEventListener("click", function () { t.remove(); });
     }
     /* Cada 2 minutos se revisa si se cobró alguna venta de sus clientes, sin recargar la pantalla. */
+    /* En vivo: apenas la venta queda confirmada, el contador sube solo. Si no hay conexión en vivo, se revisa cada 2 minutos. */
+    var oyendo = null;
+    function escucharMias() {
+        if (MASTER || oyendo || !S.yo || !window.COM_vivo) return;
+        oyendo = COM_vivo.mias(S.yo.key, function (l) {
+            S.comisiones = l.filter(function (c) { var f = String(c.fecha_venta || "").slice(0, 10); return f >= S.periodo.desde && f <= S.periodo.hasta; });
+            S.comSinDatos = false;
+            celebrarNuevas();
+            if (S.tab === "lista" && !raiz.querySelector(".co-subfila, .co-form") && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "")) pintar();
+        });
+    }
     setInterval(function () {
-        if (MASTER || !S.yo || document.hidden || S.comSinDatos) return;
+        if (MASTER || oyendo || !S.yo || document.hidden || S.comSinDatos) return;
         llamar(T.miTrabajo, S.periodo).then(function (r) {
             var d = datos(r) || {};
             S.comisiones = d.comisiones || S.comisiones; S.ranking = d.ranking || S.ranking;
@@ -514,7 +528,7 @@
 
     function ultimoPorChica() { var u = {}; (S.ultimas || []).forEach(function (g) { if (g.key_ejecutiva && (!u[g.key_ejecutiva] || g.fecha_on > u[g.key_ejecutiva])) u[g.key_ejecutiva] = g.fecha_on; }); return u; }
     function ctxLista(ej, soloVer) {
-        return { yo: ej, asignaciones: S.asignaciones, ultimas: S.ultimas, gestiones: S.ultimas, guiones: S.guiones,
+        return { yo: ej, avance: S.avance || (window.COM_vivo && COM_vivo.avance) || null, asignaciones: S.asignaciones, ultimas: S.ultimas, gestiones: S.ultimas, guiones: S.guiones,
             tareas: soloVer ? [] : S.tareas.filter(function (t) { return !t.key_ejecutiva || t.key_ejecutiva === ej.key; }),
             comisiones: soloVer ? (S.comRecientes || []).filter(function (x) { return x.key_ejecutiva === ej.key; }) : S.comisiones,
             llamar: llamar, avisar: avisar, soloVer: soloVer, gestionar: soloVer ? gestionLista() : null, recargar: function () { return cargar({ ligero: true }); } };
@@ -687,13 +701,13 @@
             var seg = mia.filter(function (x) { return x.crm.seguimiento_estado; });
             var meta = num(S.yo.meta_mensual);
             c.appendChild(el("h2", { class: "co-h2", text: "Hola, " + String(S.yo.nombre).split(" ")[0] }));
-            c.appendChild(el("p", { class: "co-muted", text: "Tus sucursales: " + ((S.yo.sucursales || []).join(", ") || "ninguna asignada todavía") + ". Comisión: " + bs(5) + " por cada cliente que vuelve a comprar dentro de los 15 días de tu contacto." }));
+            c.appendChild(el("p", { class: "co-muted", text: "Tus sucursales: " + ((S.yo.sucursales || []).join(", ") || "ninguna asignada todavía") + "." + (REGLA ? "" : " Comisión: " + bs(COM_ATC) + " por cada cliente que vuelve a comprar dentro de los 15 días de tu contacto.") }));
             c.appendChild(kpis([
                 ["Mis clientes por recuperar", mia.length.toLocaleString("es-BO"), mia.filter(function (x) { return x.crm.clave === "sin_contactar"; }).length + " sin contactar"],
                 ["Seguimientos para hoy", String(seg.length), seg.filter(function (x) { return x.crm.seguimiento_estado === "vencido"; }).length + " atrasados", seg.length ? "warn" : null],
                 ["Contactados este mes", String(contactadosMes)],
                 ["Clientes recuperados", String(tot.ventas), meta ? "Meta del mes: " + meta + " (" + Math.round(tot.ventas / meta * 100) + "%)" : "Este mes", tot.ventas ? "ok" : null],
-                ["Mi comisión del mes", bs(tot.comision), bs(COM_ATC) + " por cliente recuperado", tot.comision ? "ok" : null]
+                ["Mi comisión del mes", bs(tot.comision), REGLA ? "Según el tipo de venta" : bs(COM_ATC) + " por cliente recuperado", tot.comision ? "ok" : null]
             ]));
             var pend = S.tareas.filter(function (t) { return !t.hecha; });
             if (pend.length) {
@@ -789,7 +803,7 @@
             { t: "Paquete", v: function (x) { return x.paquete; } },
             { t: "Sucursal", v: function (x) { return x.sucursal; } },
             { t: "Monto", num: 1, v: function (x) { return bs(x.monto); } },
-            { t: "Contacto", v: function (x) { return fecha(x.fecha_contacto) + " · " + (L.CANALES[x.canal] || x.canal || ""); } }
+            { t: "Tipo", v: function (x) { return x.tipo && window.ATC_regla ? ATC_regla.TIPOS[x.tipo] : x.fecha_contacto ? "Contactado " + fecha(x.fecha_contacto) + " · " + (L.CANALES[x.canal] || x.canal || "") : "—"; } }
         ];
         if (conAcciones) cols.splice(1, 0, { t: "ATC", v: function (x) { return x.ejecutiva; } });
         cols.push({ t: "Comisión", num: 1, v: function (x) { return x.anulada ? el("span", {}, [chip("muted", "Anulada"), el("div", { class: "co-muted", text: x.motivo_anulacion || "" })]) : bs(x.comision); } });
@@ -865,7 +879,7 @@
                 ["Contactados en el período", contactados.toLocaleString("es-BO"), todos.length ? Math.round(contactados / todos.length * 100) + "% de la cartera" : ""],
                 ["Seguimientos atrasados", String(todos.filter(function (x) { return x.crm.seguimiento_estado === "vencido"; }).length), "Clientes con seguimiento vencido", null],
                 ["Clientes recuperados", String(totalVentas), "Ventas atribuidas a un ATC", totalVentas ? "ok" : null],
-                ["Comisiones a pagar", bs(totalCom), bs(COM_ATC) + " por cliente recuperado"]
+                ["Comisiones a pagar", bs(totalCom), REGLA ? "Según el tipo de venta" : bs(COM_ATC) + " por cliente recuperado"]
             ]));
             if (pendienteMaster(c)) return;
             c.appendChild(el("div", { class: "co-card" }, [el("h3", { class: "co-h3", text: "Ranking del equipo" }), tablaEquipo(false)]));
@@ -932,7 +946,7 @@
         comisiones: function (c) {
             c.appendChild(el("h2", { class: "co-h2", text: "Comisiones · " + fecha(S.periodo.desde) + " al " + fecha(S.periodo.hasta) }));
             if (pendienteMaster(c)) return;
-            c.appendChild(el("p", { class: "co-muted", text: "Una venta es del ATC que hizo el último contacto con ese cliente dentro de los 15 días anteriores a la compra. Si una comisión no corresponde, anúlala con el motivo." }));
+            c.appendChild(el("p", { class: "co-muted", text: (REGLA ? "Desde el " + fecha(REGLA.desde) + " la venta es de la ATC que la cobró en su caja. Antes de esa fecha: de la que hizo el último contacto en los 15 días previos. Si una" : "Una venta es del ATC que hizo el último contacto con ese cliente dentro de los 15 días anteriores a la compra. Si una") + " comisión no corresponde, anúlala con el motivo." }));
             var t = L.totalesComision(S.comisiones);
             c.appendChild(el("div", { class: "co-card" }, [el("h3", { class: "co-h3", text: "A pagar por ATC" }), tabla([
                 { t: "ATC", v: function (f) { return f.ejecutiva; } },
@@ -1095,10 +1109,10 @@
     function arrancar() {
     /* La ATC ve sus comisiones del período de pago (del 26 al 25), no del mes calendario. */
     if (!MASTER && window.ATC_milista && ATC_milista.periodoPago) { var pp = ATC_milista.periodoPago(); S.periodo = { desde: pp.desde, hasta: hoy() < pp.hasta ? hoy() : pp.hasta }; }
-    $("#co-titulo").textContent = MASTER ? "Jefe de ATC" : "Mi lista de clientes";
+    $("#co-titulo").textContent = MASTER ? "Jefe de ATC" : "Mi tablero comercial";
     $("#co-sub").textContent = MASTER
         ? "Asigna las listas y campañas a cada ATC, sigue cómo vende cada una, lo que gana y lo que se paga en comisiones."
-        : "Tus clientes para llamar y escribir, tus seguimientos y lo que vas ganando.";
+        : "Lo que vas ganando, tus ventas y tus clientes para llamar y escribir.";
     var ceja = raiz.querySelector(".co-eyebrow"); if (ceja) ceja.textContent = "Calistenia Company · " + (MASTER ? "Jefe de ATC" : "Atención al Cliente (ATC)");
     var mes = $("#co-mes");
     mes.value = S.periodo.desde.slice(0, 7); mes.max = hoy().slice(0, 7);

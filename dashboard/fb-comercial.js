@@ -1,7 +1,8 @@
 /* Herramientas comercial_* sobre Firestore (mismas reglas que el componente "comercial" del servidor).
    - Cada ATC se identifica por su usuario del ERP (id del documento en com_ejecutiva = key del usuario).
      La primera vez que un ATC entra queda registrado solo; Jefe de ATC le asigna sucursales y meta.
-   - Comisión: Bs 5 por venta (monto > 0) de un cliente cuyo último contacto registrado por una ejecutiva fue
+   - Comisión desde el 26/12/2026 (Bolivia): por cada venta cobrada en la caja de la ATC, según atc-regla.js.
+   - Comisión anterior (y Paraguay hasta confirmar montos): Bs 5 por venta (monto > 0) de un cliente cuyo último contacto registrado por una ejecutiva fue
      dentro de los 15 días anteriores a la compra. Las ventas salen de listar_ventas (MCP); el cliente se
      reconoce por su clave si la venta la trae, o por su nombre. */
 (function () {
@@ -86,7 +87,9 @@
             return window.CM.llamar("listar_ventas", { desde: desde, hasta: hasta, limite: 200, offset: off }).then(function (r) {
                 if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } }
                 if (r && r.result && !r.filas) r = r.result;
-                acc = acc.concat((r && r.filas) || []);
+                /* Una respuesta sin filas es una falla del ERP, no «cero ventas»: con plata de por medio, se avisa. */
+                if (!r || !Array.isArray(r.filas)) throw U.err("El ERP no devolvió las ventas" + (r && typeof r.error === "string" ? ": " + r.error : "") + ". Tocá «Actualizar».");
+                acc = acc.concat(r.filas);
                 return r && r.siguiente_offset != null && n < 14 ? pag(r.siguiente_offset, n + 1) : acc;
             });
         }
@@ -108,7 +111,133 @@
         var d = new Date(f + (window.CM_PAIS === "paraguay" ? "-03:00" : "-04:00"));
         return isNaN(d) ? f : d.toISOString();
     }
+    /* ---------- Regla nueva: gana por cada venta que cobra en su caja (atc-regla.js) ----------
+       Las ventas anteriores al inicio de la regla se calculan como siempre; las posteriores, solo con la nueva. */
+    function regla() { return (window.ATC_regla && ATC_regla.regla()) || { desde: null }; }
     function comisiones(desde, hasta, keyEj) {
+        var r = regla();
+        if (!r.desde || hasta < r.desde) return comisionesContacto(desde, hasta, keyEj);
+        return Promise.all([desde < r.desde ? comisionesContacto(desde, menosDias(r.desde, 1), keyEj) : [], comisionesCaja(desde < r.desde ? r.desde : desde, hasta, keyEj)])
+            .then(function (x) { var l = x[1].concat(x[0]); l.sin_vincular = x[1].sin_vincular; return l; });
+    }
+    var MESES = {};
+    /* Un mes de ventas completo, en tandas de 3 páginas. Lo comparten los pedidos que llegan juntos. */
+    function ventasMes(mes) {
+        var c = MESES[mes], ttl = mes >= hoy().slice(0, 7) ? 90000 : 900000;
+        if (c && Date.now() - c.t < ttl) return c.p;
+        var pag = function (off) {
+            return window.CM.llamar("listar_ventas", { desde: mes + "-01", hasta: PROMO_LOGICA.finDeMes(mes), limite: 200, offset: off }).then(function (r) {
+                if (typeof r === "string") r = JSON.parse(r);
+                if (r && r.result && !r.filas) r = r.result;
+                if (!r || !Array.isArray(r.filas)) throw U.err("No se pudieron leer las ventas de " + mes + ".");
+                return r;
+            });
+        };
+        var p = pag(0).then(function (r) {
+            var acc = r.filas, sig = r.siguiente_offset;
+            function tanda(off) {
+                return Promise.all([pag(off), pag(off + 200), pag(off + 400)]).then(function (l) {
+                    l.forEach(function (x) { acc = acc.concat(x.filas); });
+                    return l.every(function (x) { return x.siguiente_offset != null; }) && off < 20000 ? tanda(off + 600) : acc;
+                });
+            }
+            return sig != null ? tanda(sig) : acc;
+        });
+        MESES[mes] = { t: Date.now(), p: p };
+        p.catch(function () { if (MESES[mes] && MESES[mes].p === p) delete MESES[mes]; });
+        return p;
+    }
+    /* Meses ya cerrados: quedan guardados en este equipo (la misma memoria que usa Rendimiento de promociones), sin nombres. */
+    var BD = null;
+    function bd() {
+        return BD || (BD = new Promise(function (ok) {
+            try { var q = indexedDB.open("cm_promociones", 1); q.onupgradeneeded = function () { q.result.createObjectStore("meses"); }; q.onsuccess = function () { ok(q.result); }; q.onerror = function () { ok(null); }; } catch (e) { ok(null); }
+        }));
+    }
+    function guardado(k) { return bd().then(function (d) { return d && new Promise(function (ok) { var q = d.transaction("meses").objectStore("meses").get(k); q.onsuccess = function () { ok(q.result || null); }; q.onerror = function () { ok(null); }; }); }); }
+    function compacta(v) {
+        return { key_paquete_venta: v.key_paquete_venta || "", fecha: String(v.fecha || "").slice(0, 10), paquete: String(v.paquete || "").trim(), sucursal: String(v.sucursal || "").trim(), precio: Number(v.precio) || 0, clientes: clientesDeVenta(v).claves };
+    }
+    function historiaMes(mes) {
+        var k = (window.CM_PAIS || "bolivia") + "|" + mes, ant = ATC_regla.mesMenos(hoy().slice(0, 7), 1);
+        return guardado(k).then(function (g) {
+            if (g && (mes < ant || Date.now() - g.t < 86400000)) return g.filas;
+            return ventasMes(mes).then(function (l) {
+                var f = l.map(compacta);
+                bd().then(function (d) { if (d) d.transaction("meses", "readwrite").objectStore("meses").put({ t: Date.now(), filas: f }, k); }).catch(function () {});
+                return f;
+            });
+        });
+    }
+    /* Todo lo que hace falta para calcular desde el período de «ini»: ventas de esos meses y los 12 meses anteriores. */
+    function baseCaja(ini) {
+        return memo("caja:" + ini, function () {
+            var m0 = ini.slice(0, 7), mh = hoy().slice(0, 7), vivos = [], viejos = [], hist = {};
+            for (var m = m0; m <= mh; m = ATC_regla.mesMenos(m, -1)) vivos.push(m);
+            for (var i = 12; i >= 1; i--) viejos.push(ATC_regla.mesMenos(m0, i));
+            var j = 0;
+            function hilo() { if (j >= viejos.length) return Promise.resolve(); var q = viejos[j++]; return historiaMes(q).then(function (f) { hist[q] = f; }).then(hilo); }
+            return Promise.all([Promise.all(vivos.map(ventasMes)), window.CM.llamar("listar_paquetes", {}).then(function (r) {
+                if (typeof r === "string") r = JSON.parse(r);
+                if (r && r.result && !r.filas) r = r.result;
+                return (r && r.filas) || (Array.isArray(r) ? r : []);
+            }, function () { return []; }), hilo(), hilo()]).then(function (x) {
+                var act = [].concat.apply([], x[0]);
+                return { ventas: act, paquetes: x[1], historia: [].concat.apply([], viejos.map(function (q) { return hist[q]; })).concat(act.map(function (v) { return Object.assign(compacta(v), { fecha: String(v.fecha || "") }); })) };
+            });
+        }, 60000);
+    }
+    function comisionesCaja(desde, hasta, keyEj) {
+        var R = window.ATC_regla, r = regla(), ini = R.periodoDe(desde).desde, inicio = Date.now();
+        return Promise.all([baseCaja(ini), equipo(), memo("anuladas", function () { return U.docs(col("com_comision_anulada")); }), gestionesDesde(menosDias(ini, VENTANA_DIAS))]).then(function (a) {
+            var anul = {}, porCli = {}, todas = [], sin = {}, avance = {};
+            a[2].forEach(function (x) { if (Number(x.estado == null ? 1 : x.estado) > 0) anul[x.key] = x; });
+            a[3].forEach(function (g) { (porCli[g.key_cliente] = porCli[g.key_cliente] || []).push(g); });
+            for (var per = R.periodoDe(ini); per.desde <= hasta; per = R.periodoDe(menosDias(per.hasta, -1))) {
+                var c = R.comisionesPeriodo({ ventas: a[0].ventas, historia: a[0].historia, paquetes: a[0].paquetes, equipo: a[1], regla: r, periodo: per });
+                todas = todas.concat(c.filas); avance = { desde: per.desde, sucursales: c.avance };
+                c.sin_vincular.forEach(function (s) { var o = sin[s.cajero] || (sin[s.cajero] = { cajero: s.cajero, ventas: 0, monto: 0 }); o.ventas += s.ventas; o.monto += s.monto; });
+            }
+            var out = todas.filter(function (c) { var f = c.fecha_venta.slice(0, 10); return f >= desde && f <= hasta; }).map(function (c) {
+                var an = anul[c.key_paquete_venta_usuario], fv = enUTC(c.fecha_venta), lim = menosDias(c.fecha_venta, VENTANA_DIAS);
+                var g = c.key_cliente && (porCli[c.key_cliente] || []).filter(function (x) { return x.key_ejecutiva === c.key_ejecutiva && x.fecha_on <= fv && x.fecha_on.slice(0, 10) >= lim; })[0];
+                return Object.assign(c, { fecha_contacto: g ? g.fecha_on : null, canal: g ? g.canal : null, resultado: g ? g.resultado : null, anulada: !!an, motivo_anulacion: an ? an.motivo : null, comision: an ? 0 : c.comision });
+            });
+            if (!keyEj) { sincronizar(out, desde); retirarAnuladas(out, desde, hasta, inicio); publicarAvance(avance); }
+            if (keyEj) out = out.filter(function (c) { return c.key_ejecutiva === keyEj; });
+            out.sort(function (x, y) { return String(y.fecha_venta).localeCompare(String(x.fecha_venta)); });
+            out.sin_vincular = Object.keys(sin).map(function (k) { return sin[k]; }).sort(function (x, y) { return y.ventas - x.ventas; });
+            return out;
+        });
+    }
+    /* Una venta que se anuló en caja deja de venir del ERP: su comisión guardada pasa a cero. */
+    function retirarAnuladas(lista, desde, hasta, inicio) {
+        if (!(CMFB.tieneRolPais("jefe_atc") || CMFB.tieneRolPais("administracion"))) return;
+        var hay = {}; lista.forEach(function (c) { hay[idConf(c.key_paquete_venta_usuario)] = 1; });
+        U.docs(col("com_comision_conf").where("fecha_venta", ">=", desde)).then(function (ya) {
+            var fuera = ya.filter(function (d) { return Number(d.regla) === 2 && !d.anulada && !hay[d.key] && String(d.fecha_venta).slice(0, 10) <= hasta && Date.parse(d.fecha_confirmacion) < inicio - 600000; });
+            if (!fuera.length) return;
+            var lote = U.db().batch();
+            fuera.slice(0, 400).forEach(function (d) { lote.update(col("com_comision_conf").doc(d.key), { anulada: true, comision: 0, motivo_anulacion: d.tipo === "bono" ? "La sucursal ya no supera su promedio." : "La venta ya no figura en caja.", fecha_confirmacion: U.ahora() }); });
+            return lote.commit();
+        }).catch(function () {});
+    }
+    /* Cuánto va cada sucursal de su promedio (solo el porcentaje, sin montos), para que lo vea cada ATC sin conexión al ERP. */
+    var AVANCE = "";
+    function publicarAvance(av) {
+        if (av.desde !== ATC_regla.periodoDe(hoy()).desde) return;
+        var s = {}; Object.keys(av.sucursales).sort().forEach(function (k) { s[k] = av.sucursales[k].pct; });
+        window.COM_vivo.avance = { desde: av.desde, sucursales: s };
+        if (!CMFB.tieneRolPais("jefe_atc")) return;
+        var t = JSON.stringify([av.desde, s]); if (t === AVANCE) return;
+        AVANCE = t;
+        col("com_config").doc("atc_bono").set({ desde: av.desde, sucursales: s, fecha: U.ahora() }).catch(function () { AVANCE = ""; });
+    }
+    /* Las comisiones de una ATC en el momento en que se confirman (sin recargar). */
+    window.COM_vivo = { mias: function (key, alCambiar) {
+        return col("com_comision_conf").where("key_ejecutiva", "==", key).onSnapshot(function (q) { alCambiar(q.docs.map(function (d) { return Object.assign({ key: d.id }, d.data()); })); }, function () {});
+    } };
+    function comisionesContacto(desde, hasta, keyEj) {
         return Promise.all([ventas(desde, hasta), gestionesDesde(menosDias(desde, VENTANA_DIAS)), equipo(), memo("anuladas", function () { return U.docs(col("com_comision_anulada")); })]).then(function (a) {
             var gest = a[1], nom = nombresEquipo(a[2]), anul = {};
             a[3].forEach(function (x) { if (Number(x.estado == null ? 1 : x.estado) > 0) anul[x.key] = x; });
@@ -146,7 +275,7 @@
     /* ---------- Comisiones confirmadas, guardadas para que cada ATC las vea sin conexión al ERP ----------
        Quien tiene las ventas del ERP (Jefe de ATC o Administración) deja confirmadas en com_comision_conf las
        comisiones que calculó; cada ATC lee solo las suyas desde ahí (aviso «¡Se cerró!» y «Confirmadas»). */
-    var CAMPOS_CONF = ["fecha_venta", "key_cliente", "cliente", "paquete", "sucursal", "monto", "key_ejecutiva", "ejecutiva", "fecha_contacto", "canal", "anulada", "motivo_anulacion", "comision", "cajero"];
+    var CAMPOS_CONF = ["fecha_venta", "key_cliente", "cliente", "paquete", "sucursal", "monto", "key_ejecutiva", "ejecutiva", "fecha_contacto", "canal", "anulada", "motivo_anulacion", "comision", "cajero", "tipo", "regla"];
     function idConf(k) { return String(k).replace(/\//g, "-").slice(0, 300); }
     function sincronizar(lista, desde, sinValido) {
         sinValido = sinValido || [];
@@ -162,7 +291,7 @@
             }
             var cambios = lista.filter(function (c) {
                 var p = previo[idConf(c.key_paquete_venta_usuario)];
-                return !p || p.anulada !== c.anulada || p.comision !== c.comision || p.key_ejecutiva !== c.key_ejecutiva || (c.cajero && p.cajero !== c.cajero);
+                return !p || p.anulada !== c.anulada || p.comision !== c.comision || p.key_ejecutiva !== c.key_ejecutiva || (c.tipo && p.tipo !== c.tipo) || (c.cajero && p.cajero !== c.cajero);
             });
             for (var i = 0; i < cambios.length; i += 400) {
                 var lote = U.db().batch();
@@ -204,7 +333,7 @@
         });
     });
     CMFB.registrar("comercial_guiones", function () { return guiones().then(function (l) { return { filas: l }; }); });
-    CMFB.registrar("comercial_comisiones", function (a) { var r = rango(a); return comisiones(r.desde, r.hasta, a.key_ejecutiva).then(function (l) { return { filas: l, comision_por_venta: COMISION_BS, ventana_dias: VENTANA_DIAS }; }); });
+    CMFB.registrar("comercial_comisiones", function (a) { var r = rango(a); return comisiones(r.desde, r.hasta, a.key_ejecutiva).then(function (l) { return { filas: l, sin_vincular: l.sin_vincular || [], comision_por_venta: COMISION_BS, ventana_dias: VENTANA_DIAS }; }); });
     CMFB.registrar("comercial_resumen", function (a) {
         var r = rango(a), h = hoy();
         return Promise.all([equipo(), gestionesDesde(menosDias(h, 366)), tareas(""), comisiones(r.desde, r.hasta)]).then(function (x) {
@@ -219,8 +348,8 @@
                     no_contesta: g.filter(function (y) { return y.resultado === "no_contesta"; }).length,
                     seguimientos_vencidos: ult.filter(function (u) { return u.key_ejecutiva === e.key && u.proximo_seguimiento && u.proximo_seguimiento < h; }).length,
                     tareas_pendientes: ts.filter(function (t) { return !t.hecha && (!t.key_ejecutiva || t.key_ejecutiva === e.key); }).length,
-                    ventas: c.filter(function (y) { return !y.anulada; }).length, comision: c.reduce(function (s, y) { return s + y.comision; }, 0), comisiones_anuladas: c.filter(function (y) { return y.anulada; }).length };
-            }), comision_por_venta: COMISION_BS, ventana_dias: VENTANA_DIAS };
+                    ventas: c.filter(function (y) { return !y.anulada && y.tipo !== "bono"; }).length, bono: c.reduce(function (s, y) { return s + (y.tipo === "bono" ? y.comision : 0); }, 0), comision: c.reduce(function (s, y) { return s + y.comision; }, 0), comisiones_anuladas: c.filter(function (y) { return y.anulada; }).length };
+            }), sin_vincular: com.sin_vincular || [], regla: regla().desde && r.hasta >= regla().desde ? regla() : null, comision_por_venta: COMISION_BS, ventana_dias: VENTANA_DIAS };
         });
     });
     CMFB.registrar("comercial_mi_trabajo", function (a) {
@@ -229,14 +358,15 @@
             /* Las comisiones de la ATC salen de las confirmadas (las deja el tablero del Jefe de ATC con las ventas
                del ERP): la ATC no necesita conexión con Calistenia. */
             var com = comisionesConfirmadas(e.key, r.desde, r.hasta).catch(function () { return null; });
-            return Promise.all([equipo(), asignaciones(e.key), gestionesDesde(menosDias(hoy(), 366)), tareas(e.key), guiones(), com]).then(function (x) {
+            return Promise.all([equipo(), asignaciones(e.key), gestionesDesde(menosDias(hoy(), 366)), tareas(e.key), guiones(), com,
+                col("com_config").doc("atc_bono").get().then(function (d) { return d.exists ? d.data() : null; }, function () { return null; })]).then(function (x) {
                 var nom = nombresEquipo(x[0]), todas = x[5];
                 var mias = todas ? todas.filter(function (c) { return c.key_ejecutiva === e.key; }) : null;
                 var ranking = null;   // el puesto en el equipo ya no se muestra a la ATC
                 x[5] = mias;
                 return { data: { ejecutiva: e, ranking: ranking, equipo: x[0], asignaciones: x[1].filter(function (a) { return a.key_ejecutiva === e.key; }), ultimas_gestiones: ultimas(x[2], nom),
                     tareas: x[3].map(function (t) { return Object.assign({}, t, { ejecutiva: t.key_ejecutiva ? nom[t.key_ejecutiva] : null }); }),
-                    guiones: x[4], comisiones: x[5] || [], comisiones_sin_datos: x[5] === null, comision_por_venta: COMISION_BS, ventana_dias: VENTANA_DIAS } };
+                    guiones: x[4], avance_bono: x[6], comisiones: x[5] || [], comisiones_sin_datos: x[5] === null, comision_por_venta: COMISION_BS, ventana_dias: VENTANA_DIAS } };
             });
         });
     });
