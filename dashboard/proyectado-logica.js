@@ -44,7 +44,7 @@
             var usd = l.moneda === "USD", f = usd ? (tc > 0 ? tc : 0) : 1, t = Number(l.tasa) > 0 ? Number(l.tasa) : null, g = norm(l.grupo); if (t != null && t <= 1) t *= 100;
             if (!((l.saldo || 0) + (l.atrasos || 0) > 0)) return;
             if (!f) { sinTC += Math.max(l.saldo || 0, l.atrasos || 0); return; }
-            var o = { id: l.id, acreedor: l.acreedor, grupo: l.grupo || "", moneda: l.moneda, tasa: t, saldo: r2((l.saldo || 0) * f), atrasos: r2((l.atrasos || 0) * f), cuotas: {}, enPE: /banco|cooperativa/.test(g) || /^prestamos?$/.test(g) };
+            var o = { id: l.id, acreedor: l.acreedor, grupo: l.grupo || "", moneda: l.moneda, tasa: t, capital: r2(l.saldo || 0), saldo: r2((l.saldo || 0) * f), atrasos: r2((l.atrasos || 0) * f), cuotas: {}, enPE: /banco|cooperativa/.test(g) || /^prestamos?$/.test(g) };
             Object.keys(l.cuotas || {}).forEach(function (k) { o.cuotas[k] = r2(l.cuotas[k] * f); });
             o.capitalVencido = o.saldo > 0 && o.atrasos >= o.saldo * 0.8;
             o.deuda = o.capitalVencido ? Math.max(o.saldo, o.atrasos) : r2(o.saldo + o.atrasos);
@@ -61,13 +61,13 @@
         if (!(tc > 0)) (prest || []).forEach(function (l) { if (l.moneda === "USD" && l.tasa > 0) sin += l.saldo * (l.tasa <= 1 ? l.tasa * 100 : l.tasa) / 100; });
         return { mes: r2(tot), anual: r2(tot * 12), sinTipoCambioUSD: r2(sin), detalle: Object.keys(g).map(function (k) { return { t: k, anual: r2(g[k]) }; }) };
     }
-    /* Con lo que entra por la venta se pagan préstamos del crowdfunding, del modo que más baja el egreso por mes:
-       primero los que más interés por mes sacan por cada peso pagado; a igualdad, los que tienen atrasos y los más chicos.
+    /* Con lo que entra por la venta se pagan préstamos del crowdfunding: primero los de tasa más alta (pedido de Dirección);
+       con la misma tasa, los que más interés por mes sacan por cada peso pagado y después los más chicos.
        Al final, lo que no genera interés acá (bancos y préstamos que ya están en el punto de equilibrio). */
     function pagoDeuda(prest, monto, tc, interesMes) {
         var X = deudas(prest, tc, interesMes), L = X.lista;
         L.forEach(function (l) { l.rinde = l.deuda ? l.interesMes / l.deuda : 0; });
-        L.sort(function (a, b) { return a.enPE - b.enPE || b.rinde - a.rinde || (b.atrasos > 0) - (a.atrasos > 0) || a.deuda - b.deuda; });
+        L.sort(function (a, b) { return a.enPE - b.enPE || (b.tasa || 0) - (a.tasa || 0) || b.rinde - a.rinde || (b.atrasos > 0) - (a.atrasos > 0) || a.deuda - b.deuda; });
         var queda = Math.max(0, monto || 0), antes = 0, ahorro = 0, pagado = 0, enPE = 0, vencido = 0;
         L.forEach(function (l) {
             antes += l.deuda; var p = Math.min(queda, l.deuda); queda -= p; pagado += p; l.paga = r2(p); l.completo = p >= l.deuda - 0.5; l.resta = r2(l.deuda - p);
@@ -77,8 +77,18 @@
         });
         var tot = L.reduce(function (s, l) { return s + l.interesMes; }, 0);
         /* si las tasas dan más interés que el que usa la proyección, el ahorro se escala a ese */
-        if (interesMes > 0 && tot > interesMes) { var k = interesMes / tot; ahorro = 0; L.forEach(function (l) { l.ahorroMes = r2(l.ahorroMes * k); ahorro += l.ahorroMes; }); }
+        if (interesMes > 0 && tot > interesMes) { var k = interesMes / tot; ahorro = 0; L.forEach(function (l) { l.ahorroMes = r2(l.ahorroMes * k); l.interesMes = r2(l.interesMes * k); ahorro += l.ahorroMes; }); }
+        L.forEach(function (l) { l.saldoQueda = r2(Math.min(l.saldo, l.resta)); l.interesQueda = r2(Math.max(0, l.interesMes - l.ahorroMes)); });
         return { lista: L, deudaAntes: r2(antes), pagado: r2(pagado), deudaDespues: r2(antes - pagado), sobra: r2(queda), ahorroMes: r2(ahorro), conTasa: X.conTasa, sinTC: X.sinTC, enPE: r2(enPE), vencidoQueda: r2(vencido) };
+    }
+    /* La deuda por grupo de la planilla, antes y después de pagar (lista de pagoDeuda). */
+    function porGrupo(lista) {
+        var o = {}, ks = [];
+        lista.forEach(function (l) {
+            var k = l.grupo || "Crowdfunding", g = o[k]; if (!g) { g = o[k] = { grupo: k, enPE: l.enPE, n: 0, capital: 0, usd: 0, local: 0, vencido: 0, interes: 0, paga: 0, queda: 0, interesQueda: 0 }; ks.push(k); }
+            g.n++; g.capital += l.saldo; g[l.moneda === "USD" ? "usd" : "local"] += l.capital; g.vencido += l.deuda - l.saldo; g.interes += l.interesMes; g.paga += l.paga; g.queda += l.resta; g.interesQueda += l.interesQueda;
+        });
+        return ks.map(function (k) { return o[k]; }).sort(function (a, b) { return a.enPE - b.enPE || b.interes - a.interes || b.capital - a.capital; });
     }
     /* Capital que vence en los 12 meses desde «desde» de lo que no se pagó (una cuota del tamaño del saldo es capital). */
     function vencimientos(D, desde) {
@@ -392,7 +402,7 @@
         return mejor;
     }
 
-    var API = { pagoDeuda: pagoDeuda, deudas: deudas, interesPrest: interesPrest, metas: metas, vencimientos: vencimientos, migracion: migracion, migracionCfg: migracionCfg, MIGRACION: MIGRACION, renglones: renglones, mismaLista: mismaLista, respaldo: respaldo, FUERA: FUERA, ESCENARIOS: ESCENARIOS, AJUSTES: AJUSTES, norm: norm, monto: monto, mesDe: mesDe, leerResumen: leerResumen, egresos: egresos, interesMes: interesMes, ajustes: ajustes, unirHistorial: unirHistorial, baseIngresos: baseIngresos, baseEgresos: baseEgresos, proyectar: proyectar, tendencia: tendencia, sumarMes: sumarMes };
+    var API = { pagoDeuda: pagoDeuda, porGrupo: porGrupo, deudas: deudas, interesPrest: interesPrest, metas: metas, vencimientos: vencimientos, migracion: migracion, migracionCfg: migracionCfg, MIGRACION: MIGRACION, renglones: renglones, mismaLista: mismaLista, respaldo: respaldo, FUERA: FUERA, ESCENARIOS: ESCENARIOS, AJUSTES: AJUSTES, norm: norm, monto: monto, mesDe: mesDe, leerResumen: leerResumen, egresos: egresos, interesMes: interesMes, ajustes: ajustes, unirHistorial: unirHistorial, baseIngresos: baseIngresos, baseEgresos: baseEgresos, proyectar: proyectar, tendencia: tendencia, sumarMes: sumarMes };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     raiz.PROYECTADO = API;
 })(typeof window !== "undefined" ? window : globalThis);
