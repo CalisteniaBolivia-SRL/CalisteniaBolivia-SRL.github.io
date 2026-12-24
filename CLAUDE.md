@@ -18,6 +18,10 @@ Pedido del director: los roles del ERP se traen solos al centro de mando y Direc
   (`usuarioRol getAllByUsuarios`), y guarda `cm_roles/<pais>` y `cm_usuario/<uid>` (permisos del ERP + sus roles).
 - Dirección elige en `dashboard/roles.html` los módulos de cada rol (`cm_rol_cfg/<key_rol>`: modulos + tableros que
   necesitan). Se suman a los permisos de /centro_mando; si un rol suyo está configurado, el portal muestra solo esos.
+- **Regla del director (24/12/2026): en el ERP se da a cada usuario «Centro de mando» con «ver todo», solo para que entre.**
+  Si su rol del ERP está configurado en roles.html, **manda el rol** (las áreas del ERP no suman: `sesionDe` en
+  functions/index.js y `conRol` en acceso.js). Rol sin configurar = vale lo del ERP (roles.html avisa quién ve todo por eso).
+  El dueño (Dirección General) conserva todo siempre. «Control de las ATC» en roles.html dice quién ve su lista y por qué no.
 - `cmRenovar` rehace la sesión sin contraseña cada vez que se abre el portal, así el cambio se ve enseguida.
 - Todo módulo nuevo aparece solo en roles.html (sale de `modulos.js`). El acceso sigue siendo con usuario del ERP.
 

@@ -207,7 +207,9 @@
         if (!ses.erp_tableros) { ses.erp_tableros = (ses.tableros || []).slice(); ses.erp_tableros_py = (ses.tableros_py || []).slice(); }
         var r = porRol();
         /* El ERP manda: sin /centro_mando vigente (ni áreas ni acceso base) los roles no suman nada. */
-        var deBase = function (erp, base, rolTab, cfg) { return (erp || []).length ? unir(erp, rolTab) : base ? (cfg ? (rolTab || []) : []) : []; };
+        /* Rol configurado en Roles = manda el rol, aunque el ERP dé «ver todo» (el ERP solo deja entrar). El dueño conserva todo. */
+        var dueno = !!(window.HOLD && ses.key_usuario && HOLD.esDueno(ses.key_usuario));
+        var deBase = function (erp, base, rolTab, cfg) { if (!(erp || []).length && !base) return []; if (cfg && !dueno) return (rolTab || []).slice(); return unir(erp, rolTab); };
         var cfgBo = !!(r && r.modulos && Array.isArray(r.modulos.bolivia)), cfgPy = !!(r && r.modulos && Array.isArray(r.modulos.paraguay));
         ses.tableros = deBase(ses.erp_tableros, ses.base_bo, r && r.tableros, cfgBo);
         ses.tableros_py = deBase(ses.erp_tableros_py, ses.base_py, r && r.tableros_py, cfgPy);
