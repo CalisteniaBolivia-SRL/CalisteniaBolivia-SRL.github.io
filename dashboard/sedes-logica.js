@@ -100,14 +100,28 @@
         return !(a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a === 127 || (a === 100 && b >= 64 && b <= 127));
     }
     /* Convenios: ventas, ingresos, cuántos renuevan y las empresas que más compran. */
+    /* El convenio de cada venta (la empresa o institución) está en la OBSERVACIÓN de la venta (ej. «RED UNO»). La
+       «empresa» del reporte es a nombre de quién sale la factura: muchas veces «SIN REGISTRO», «SIN FACTURA» o el
+       propio cliente; solo se usa si la observación está vacía y no es uno de esos genéricos. */
+    var GENERICO = /^\s*$|sin\s*registro|sin\s*factura|ninguna?|^\s*s\s*\/?\s*n\s*$|sin\s*nombre|^\s*0+\s*$|^\s*x+\s*$|consumidor final/i;
+    function motivoConvenio(f) {
+        var o = String(f.observacion || "").replace(/\s+/g, " ").trim();
+        if (o && !GENERICO.test(o)) return o.toUpperCase();
+        return "Sin motivo cargado";
+    }
     function convenios(filas) {
-        var r = { ventas: 0, ingresos: 0, renuevan: 0, porEmpresa: {}, porSede: {} };
+        var r = { ventas: 0, ingresos: 0, renuevan: 0, porEmpresa: {}, porSede: {}, lista: [], sinMotivo: 0 };
         (filas || []).forEach(function (f) {
             r.ventas++; r.ingresos += Number(f.monto) || 0; if (Number(f.recarga) > 1) r.renuevan++;
-            var e = String(f.empresa || f.razon_social || "Sin empresa").trim(), s = String(f.sucursal || "").trim();
-            var x = r.porEmpresa[e] || (r.porEmpresa[e] = { empresa: e, ventas: 0, ingresos: 0 }); x.ventas++; x.ingresos += Number(f.monto) || 0;
+            var e = motivoConvenio(f), s = String(f.sucursal || "").trim();
+            if (e === "Sin motivo cargado") r.sinMotivo++;
+            var x = r.porEmpresa[e] || (r.porEmpresa[e] = { empresa: e, ventas: 0, ingresos: 0, sedes: {} }); x.ventas++; x.ingresos += Number(f.monto) || 0; if (s) x.sedes[s] = 1;
             r.porSede[s] = (r.porSede[s] || 0) + 1;
+            var fac = String(f.razon_social || f.empresa || "").trim();
+            r.lista.push({ fecha: String(f.fecha_on || f.fecha_inicio || "").slice(0, 10), cliente: f.cliente || "", sucursal: s, convenio: e, factura: GENERICO.test(fac) ? (fac || "—") : fac, monto: Number(f.monto) || 0, cajero: f.cajero || "", recarga: Number(f.recarga) || 0 });
         });
+        Object.keys(r.porEmpresa).forEach(function (k) { r.porEmpresa[k].sedes = Object.keys(r.porEmpresa[k].sedes).sort(); });
+        r.lista.sort(function (a, b) { return a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0; });
         r.pctRenuevan = r.ventas ? Math.round(r.renuevan / r.ventas * 100) : null;
         r.top = Object.keys(r.porEmpresa).map(function (k) { return r.porEmpresa[k]; }).sort(function (a, b) { return b.ventas - a.ventas || b.ingresos - a.ingresos; });
         return r;
@@ -121,6 +135,6 @@
         Object.keys(o).forEach(function (k) { o[k].prom = Math.round(o[k].suma / o[k].n); });
         return o;
     }
-    var API = { promedio12: promedio12, norm: norm, TIPOS: TIPOS, tipoPaquete: tipoPaquete, mezcla: mezcla, kpis: kpis, aperturas: aperturas, cohortes: cohortes, alertas: alertas, equilibrio: equilibrio, pct: pct, cancelacion: cancelacion, costoTotal: costoTotal, margen: margen, ipPublica: ipPublica, convenios: convenios };
+    var API = { promedio12: promedio12, norm: norm, TIPOS: TIPOS, tipoPaquete: tipoPaquete, mezcla: mezcla, kpis: kpis, aperturas: aperturas, cohortes: cohortes, alertas: alertas, equilibrio: equilibrio, pct: pct, cancelacion: cancelacion, costoTotal: costoTotal, margen: margen, ipPublica: ipPublica, convenios: convenios, motivoConvenio: motivoConvenio };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.SEDES = API;
 })(this);
