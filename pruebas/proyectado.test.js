@@ -154,18 +154,20 @@ test("migración a franquicia: desde el mes elegido cobra regalía + fee y deja 
   assert.strictEqual(E.migracionCfg({}, { regalia: 12, cuota: 30000 }).regalia, 12);
 });
 
-test("migración: la venta paga primero lo que más interés saca por cada peso; el ahorro de intereses baja los egresos", () => {
+test("migración: la venta paga primero la tasa más alta; el ahorro de intereses baja los egresos", () => {
   const prest = [
     { id: "a", acreedor: "Inversor A", moneda: "LOCAL", saldo: 1000, atrasos: 0, tasa: 10, cuotas: {} },
     { id: "b", acreedor: "Inversor B", moneda: "LOCAL", saldo: 1000, atrasos: 0, tasa: 24, cuotas: {} },
     { id: "c", acreedor: "Inversor C", moneda: "USD", saldo: 100, atrasos: 50, tasa: 12, cuotas: {} }
   ];
   const D = E.pagoDeuda(prest, 2500, 7, 1000);
-  assert.deepStrictEqual(D.lista.map((l) => l.id), ["b", "a", "c"]);   // 24 %, 10 % y último el 12 % con mitad de atrasos (rinde menos por peso)
-  assert.strictEqual(D.lista[0].completo, true); assert.strictEqual(D.lista[1].paga, 1000);
-  assert.strictEqual(D.lista[2].paga, 500); assert.strictEqual(D.sobra, 0);
+  assert.deepStrictEqual(D.lista.map((l) => l.id), ["b", "c", "a"]);   // 24 %, 12 %, 10 %
+  assert.strictEqual(D.lista[0].completo, true); assert.strictEqual(D.lista[1].paga, 1050);
+  assert.strictEqual(D.lista[2].paga, 450); assert.strictEqual(D.sobra, 0);
   assert.strictEqual(D.deudaDespues, 550);
-  assert.strictEqual(D.ahorroMes, r(20 + 8.33 + r(7 * 150 / 700)));   // del último: 350 de atrasos y 150 de capital
+  assert.strictEqual(D.ahorroMes, r(20 + 7 + r(8.33 * 0.45)));
+  assert.strictEqual(D.lista[2].interesQueda, r(8.33 - r(8.33 * 0.45))); assert.strictEqual(D.lista[2].saldoQueda, 550);
+  const g = E.porGrupo(D.lista); assert.strictEqual(g.length, 1); assert.strictEqual(g[0].capital, 2700); assert.strictEqual(g[0].usd, 100); assert.strictEqual(g[0].queda, 550);
   const meses = ["2026-12", "2027-01", "2027-02"];
   const C = { mesHoy: "2026-12", ajustes: {}, baseIng: { texto: "x" }, extraMes: 50, meses: meses.map((k) => ({ mes: k, ingresos: 1000, egresos: 950, extra: 50, fuenteIng: "proy", fuenteGas: "proy" })) };
   const L = { meses: meses.map((k) => ({ mes: k, egresos: 600 })) };
