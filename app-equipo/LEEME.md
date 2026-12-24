@@ -14,4 +14,4 @@ Sirve igual para Bolivia y Paraguay (el país lo dice la página).
 - Todo cambio de la página llega solo. Solo se rearma si cambia el comportamiento de la app: subir `versionCode` y
   `versionName` en `AndroidManifest.xml`, correr `armar.sh` y subir `dashboard/app/capitalcorp-equipo.apk`.
 - No usar clases anónimas en el código (misma regla que `app-pantalla`).
-- La clave de firma NO está en el repositorio. Si se pierde, una versión nueva obliga a desinstalar y volver a instalar.
+- La clave de firma NO está en el repositorio: está en el Drive del director («Firma app Capitalcorp Equipo (NO COMPARTIR).zip», con su contraseña y un LEEME). Si se pierde, una versión nueva obliga a desinstalar y volver a instalar.
