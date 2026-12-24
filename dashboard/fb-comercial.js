@@ -87,7 +87,9 @@
             return window.CM.llamar("listar_ventas", { desde: desde, hasta: hasta, limite: 200, offset: off }).then(function (r) {
                 if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } }
                 if (r && r.result && !r.filas) r = r.result;
-                acc = acc.concat((r && r.filas) || []);
+                /* Una respuesta sin filas es una falla del ERP, no «cero ventas»: con plata de por medio, se avisa. */
+                if (!r || !Array.isArray(r.filas)) throw U.err("El ERP no devolvió las ventas" + (r && typeof r.error === "string" ? ": " + r.error : "") + ". Tocá «Actualizar».");
+                acc = acc.concat(r.filas);
                 return r && r.siguiente_offset != null && n < 14 ? pag(r.siguiente_offset, n + 1) : acc;
             });
         }
