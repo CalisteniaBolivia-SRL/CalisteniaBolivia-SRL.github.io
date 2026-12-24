@@ -91,7 +91,8 @@
             var k = c.key_ejecutiva || "?";
             var f = t[k] || (t[k] = { key_ejecutiva: k, ejecutiva: c.ejecutiva, ventas: 0, comision: 0, anuladas: 0, monto_vendido: 0 });
             if (c.anulada) { f.anuladas++; return; }
-            f.ventas++; f.comision += Number(c.comision) || 0; f.monto_vendido += Number(c.monto) || 0;
+            if (c.tipo !== "bono") f.ventas++;   // el bono de sucursal suma plata, no es una venta
+            f.comision += Number(c.comision) || 0; f.monto_vendido += Number(c.monto) || 0;
         });
         return t;
     }
