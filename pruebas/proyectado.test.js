@@ -72,8 +72,8 @@ test("ajustes inválidos vuelven a los de inicio", () => {
   assert.strictEqual(E.ajustes({ base_ing: "tres", v: 3 }).base_ing, "tres");          // elegido después, se respeta
 });
 
-test("nombres de las tres versiones (pedido de Dirección)", () => {
-  assert.deepStrictEqual(E.ESCENARIOS.map((e) => e.nombre), ["Punto de equilibrio de sucursal", "Punto de equilibrio + responsabilidades", "Punto de equilibrio + responsabilidades + crowdfunding"]);
+test("nombres de las versiones (pedido de Dirección; la cuarta es la simulación «Migración a franquicia»)", () => {
+  assert.deepStrictEqual(E.ESCENARIOS.map((e) => e.nombre), ["Punto de equilibrio de sucursal", "Punto de equilibrio + responsabilidades", "Punto de equilibrio + responsabilidades + crowdfunding", "Migración a franquicia"]);
 });
 test("proyección con el histórico: mismo mes del año pasado × tendencia; los meses vacíos de la planilla no son egreso 0", () => {
   const ing = {}; for (let i = 0; i < 24; i++) ing[E.sumarMes("2024-12", i)] = i < 12 ? 100 : 110;   // dic 2024 … nov 2026
@@ -138,4 +138,18 @@ test("respaldo: un subtotal escrito como renglón no se suma dos veces", () => {
   const g = [["Fecha de pago", "Detalle del Credito", "Diciembre (2026)"], ["", "COOPERATIVAS", "200,00"], ["5", "Coop 1", "140,00"], ["9", "Coop 2", "60,00"], ["9", "Banco", "30,00"], ["", "TOTAL", "230,00"]];
   const r = E.respaldo(P, [{ g }], "2026-12", 230, HOY);
   assert.deepStrictEqual(r.filas.map((x) => x.n), ["Coop 1", "Coop 2", "Banco"]); assert.strictEqual(r.sinRespaldo, 0);
+});
+
+test("migración a franquicia: desde el mes elegido cobra regalía + fee y deja los costos de las sucursales", () => {
+  const meses = ["2026-12", "2027-01", "2027-02"];
+  const C = { mesHoy: "2026-12", ajustes: {}, baseIng: { texto: "x" }, extraMes: 50, meses: meses.map((k) => ({ mes: k, ingresos: 1000, egresos: 900, fuenteIng: k === "2026-12" ? "curso" : "proy", fuenteGas: "proy" })) };
+  const L = { meses: meses.map((k) => ({ mes: k, egresos: 600 })) };
+  const cfg = E.migracionCfg({ mes: "2027-01", sedes: 2, regalia: 10, backoffice: 5, backoffice_on: true, cuota_usd: 100, precio_usd: 50, central_usd: 10, tc: 7 });
+  const m = E.migracion(L, C, cfg);
+  assert.strictEqual(m.meses[0].ingresos, 1000);                 // antes de migrar: igual que hoy
+  assert.strictEqual(m.meses[1].ingresos, 150 + 2 * 150 * 7);    // 15 % de 1000 + venta y cuota de 2 sedes
+  assert.strictEqual(m.meses[1].egresos, 300 + 2 * 10 * 7);      // sin los 600 de sucursales + central
+  assert.strictEqual(m.equilibrio.ingresoMes, 150);              // mes tipo: sin la entrada por la venta
+  assert.strictEqual(m.equilibrio.egresoMes, 440);
+  assert.strictEqual(E.migracionCfg({}, { regalia: 12, cuota: 30000 }).regalia, 12);
 });

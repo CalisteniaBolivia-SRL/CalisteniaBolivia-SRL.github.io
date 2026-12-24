@@ -17,8 +17,66 @@
     var ESCENARIOS = [
         { id: "limpio", nombre: "Punto de equilibrio de sucursal", ayuda: "Lo que cuesta tener abiertas las sucursales: alquileres, servicios básicos, sueldos y proveedores fijos (sin proveedores temporales, dietas o remuneración, créditos bancarios, préstamos por pagar ni finiquitos)." },
         { id: "normal", nombre: "Punto de equilibrio + responsabilidades", ayuda: "Lo de sucursal más las responsabilidades que no son de una sucursal: proveedores temporales, dietas o remuneración, créditos bancarios, préstamos por pagar y finiquitos." },
-        { id: "crowdfunding", nombre: "Punto de equilibrio + responsabilidades + crowdfunding", ayuda: "Todo lo anterior más los intereses del crowdfunding." }
+        { id: "crowdfunding", nombre: "Punto de equilibrio + responsabilidades + crowdfunding", ayuda: "Todo lo anterior más los intereses del crowdfunding." },
+        { id: "migracion", nombre: "Migración a franquicia", ayuda: "Simulación: vendemos todas las sucursales y pasan a ser franquicias. Desde el mes de la migración dejamos de cobrar las ventas y de pagar los costos de las sucursales; cobramos regalía y fee de administración sobre lo que venden, más el precio de venta y la cuota de entrada de cada una ese mes. Quedan nuestras responsabilidades, los intereses del crowdfunding y el costo de la central." }
     ];
+    /* Valores por defecto de la migración (los del modelo de Franquicias; Dirección los cambia en la pestaña). */
+    var MIGRACION = { mes: "", sedes: 0, regalia: 10, backoffice: 5.5, backoffice_on: true, cuota_usd: 25000, precio_usd: 0, central_usd: 500, tc: 0 };
+    function migracionCfg(c, modeloFr) {
+        c = c || {}; var m = modeloFr || {}, o = {};
+        var def = { regalia: m.regalia, backoffice: m.backoffice, backoffice_on: m.backoffice_on, cuota_usd: m.cuota, central_usd: m.proy_costo };
+        Object.keys(MIGRACION).forEach(function (k) {
+            var v = c[k] != null && c[k] !== "" ? c[k] : (def[k] != null ? def[k] : MIGRACION[k]);
+            if (k === "mes") o[k] = /^\d{4}-\d{2}$/.test(String(v)) ? String(v) : "";
+            else if (k === "backoffice_on") o[k] = !!v;
+            else { var n = Number(v); o[k] = isFinite(n) && n >= 0 ? n : MIGRACION[k]; }
+        });
+        return o;
+    }
+    /* Arma la proyección de la migración sobre las otras dos ya calculadas (mismos meses):
+       L = «limpio» (costos de las sucursales), C = «crowdfunding» (todo). Desde cfg.mes:
+       ingresos = ventas de la red × (regalía + fee) % (+ precio y cuota × sedes el mes de la migración);
+       egresos = todo − costos de las sucursales + costo de la central × sedes. Antes de cfg.mes, igual que C. */
+    function migracion(L, C, cfg) {
+        var tc = cfg.tc > 0 ? cfg.tc : 0, pct = (cfg.regalia + (cfg.backoffice_on ? cfg.backoffice : 0)) / 100;
+        var desde = cfg.mes && cfg.mes >= C.mesHoy ? cfg.mes : sumarMes(C.mesHoy, 1), n = cfg.sedes;
+        var entra = n * (cfg.cuota_usd + cfg.precio_usd) * tc, central = n * cfg.central_usd * tc;
+        var meses = [], anios = [], acum = 0, porAnio = {};
+        C.meses.forEach(function (c0, i) {
+            var l0 = L.meses[i] || {}, o = Object.assign({}, c0);
+            if (c0.mes >= desde) {
+                o.red = c0.ingresos; o.cobro = c0.ingresos * pct; o.entra = c0.mes === desde ? entra : 0;
+                o.ingresos = o.cobro + o.entra; o.fuenteIng = "sim";
+                if (c0.egresos != null) {
+                    o.sucursales = l0.egresos || 0; o.central = central;
+                    o.egresos = Math.max(0, c0.egresos - o.sucursales) + central; o.fuenteGas = "sim"; o.resultado = o.ingresos - o.egresos;
+                }
+                o.migrado = true;
+            }
+            meses.push(o);
+            var y = +o.mes.slice(0, 4), Y = porAnio[y] || (porAnio[y] = { anio: y, ingresos: 0, egresos: null, realIng: 0, realGas: 0, sim: 0 });
+            Y.ingresos += o.ingresos;
+            if (o.egresos != null) { Y.egresos = (Y.egresos || 0) + o.egresos; Y.ingConGas = (Y.ingConGas || 0) + o.ingresos; }
+            if (o.fuenteIng === "real") Y.realIng++; else if (o.fuenteIng === "curso") Y.curso = true;
+            if (o.fuenteGas === "real" || (o.fuenteGas === "sin" && o.mes < C.mesHoy)) Y.realGas++;
+            if (o.migrado) Y.sim++;
+        });
+        Object.keys(porAnio).sort().forEach(function (y) {
+            var Y = porAnio[y];
+            Y.resultado = Y.egresos == null ? null : Y.ingConGas - Y.egresos; if (Y.resultado != null) acum += Y.resultado; Y.acumulado = Y.resultado == null ? null : acum;
+            Y.margen = Y.resultado != null && Y.ingConGas ? Y.resultado / Y.ingConGas : null;
+            Y.fuente = Y.realIng === 12 && Y.realGas === 12 ? "real" : Y.realIng || Y.realGas || Y.curso ? "mixto" : "proy";
+            anios.push(Y);
+        });
+        /* el mes tipo: el primero completo después de la migración (sin la entrada por la venta) */
+        var tipo = meses.filter(function (o) { return o.migrado && o.mes > desde && o.egresos != null; })[0] || meses.filter(function (o) { return o.migrado; })[0] || {};
+        var gMes = tipo.egresos || 0, iMes = tipo.cobro || 0;
+        return { ajustes: C.ajustes, cfg: cfg, desde: desde, entra: entra, central: central, pct: pct * 100, sinTC: !(tc > 0),
+            baseIng: { valor: iMes, texto: "regalía " + cfg.regalia + " %" + (cfg.backoffice_on ? " + fee de administración " + cfg.backoffice + " %" : "") + " de lo que venden las sucursales (" + C.baseIng.texto + ")" },
+            baseGas: { valor: gMes, texto: "nuestros egresos sin los de las sucursales (responsabilidades, intereses del crowdfunding y la central)" },
+            cuotaMes: 0, extraMes: C.extraMes, meses: meses, anios: anios, mesHoy: C.mesHoy, estimadoHoy: C.estimadoHoy, realHoy: C.realHoy, ventasRed: tipo.red || 0, sucursalesMes: tipo.sucursales || 0,
+            equilibrio: { egresoMes: gMes, ingresoMes: iMes, cobertura: gMes ? iMes / gMes : null, margenMes: iMes - gMes } };
+    }
     var AJUSTES = { crec_ing: 5, crec_gas: 5, base_ing: "doce", base_gas: "alto", anios: 12, tipo_cambio: 0, interes_mes: 0 };
 
     function norm(s) { return String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
@@ -267,7 +325,7 @@
         return mejor;
     }
 
-    var API = { renglones: renglones, mismaLista: mismaLista, respaldo: respaldo, FUERA: FUERA, ESCENARIOS: ESCENARIOS, AJUSTES: AJUSTES, norm: norm, monto: monto, mesDe: mesDe, leerResumen: leerResumen, egresos: egresos, interesMes: interesMes, ajustes: ajustes, unirHistorial: unirHistorial, baseIngresos: baseIngresos, baseEgresos: baseEgresos, proyectar: proyectar, tendencia: tendencia, sumarMes: sumarMes };
+    var API = { migracion: migracion, migracionCfg: migracionCfg, MIGRACION: MIGRACION, renglones: renglones, mismaLista: mismaLista, respaldo: respaldo, FUERA: FUERA, ESCENARIOS: ESCENARIOS, AJUSTES: AJUSTES, norm: norm, monto: monto, mesDe: mesDe, leerResumen: leerResumen, egresos: egresos, interesMes: interesMes, ajustes: ajustes, unirHistorial: unirHistorial, baseIngresos: baseIngresos, baseEgresos: baseEgresos, proyectar: proyectar, tendencia: tendencia, sumarMes: sumarMes };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     raiz.PROYECTADO = API;
 })(typeof window !== "undefined" ? window : globalThis);
