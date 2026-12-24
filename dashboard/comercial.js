@@ -296,6 +296,15 @@
         marco.addEventListener("load", ajustarMarco);
         cont.appendChild(marco);
     }
+    /* ATC: debajo de su lista, el tablero del CRM de ventas (quién trabaja, qué lista y qué canal venden más). Se arma al abrirlo, una sola vez. */
+    var crmListo = false;
+    function mostrarCrm() {
+        var d = $("#co-crm"); if (!d) return;
+        d.hidden = MASTER || !window.CRM_tablero;
+        if (d.hidden || d.dataset.ok) return;
+        d.dataset.ok = "1";
+        d.addEventListener("toggle", function () { if (d.open && !crmListo) { crmListo = true; window.CRM_tablero.montar(d.querySelector(".crm")); } });
+    }
     /* Referidos (Jefe de ATC): el tablero de referidos adentro, con su resumen, la gestión de contactos y los cambios. */
     var marcoRef = null;
     function mostrarReferidos(visible) {
@@ -375,6 +384,7 @@
             if (enResto) sel.options[0].remove();
             nav.appendChild(sel);
         }
+        mostrarCrm();
         var c = $("#co-contenido"); c.textContent = "";
         var enAtencion = S.tab === TAB_ATENCION[0], enReferidos = S.tab === "referidos";
         c.hidden = enAtencion || enReferidos;
