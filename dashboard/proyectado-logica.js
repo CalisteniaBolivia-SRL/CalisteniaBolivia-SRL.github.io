@@ -146,15 +146,22 @@
         });
         /* el mes tipo: el primero completo después de la migración (sin la entrada por la venta) */
         var tipo = meses.filter(function (o) { return o.migrado && o.mes > desde && o.egresos != null; })[0] || meses.filter(function (o) { return o.migrado; })[0] || {};
+        /* el mes tipo va sin lo que se termina de pagar; esos meses sí están sumados en el año por año */
+        var hastaDe = function (c) { var l = meses.filter(function (o) { return o.migrado && o[c] > 0; }); return l.length ? { hasta: l[l.length - 1].mes, total: r2(l.reduce(function (s, o) { return s + o[c]; }, 0)) } : null; };
+        var terminan = { cuotas: hastaDe("cuotas"), temporales: hastaDe("temporales") };
+        if (tipo.egresos != null) { tipo = Object.assign({}, tipo); tipo.egresos = Math.max(central + (tipo.extra || 0), tipo.egresos - (tipo.cuotas || 0) - (tipo.temporales || 0)); tipo.resultado = tipo.cobro - tipo.egresos; }
         var gMes = tipo.egresos || 0, iMes = tipo.cobro || 0;
         var mt = D ? metas(prest, { base: gMes + (tipo.menosInteres || 0), ingreso: iMes, interes: (tipo.hoy || {}).extra || 0, red: tipo.red || 0, pct: pct, sedes: n, tc: tc }) : null;
-        return { ajustes: C.ajustes, cfg: cfg, desde: desde, entra: entra, caja: caja, deuda: D, tipo: tipo, metas: mt, vencen: D ? vencimientos(D, desde) : [], ahorroInteres: Math.min(C.extraMes || 0, ahorro), central: central, pct: pct * 100, sinTC: !(tc > 0),
+        return { ajustes: C.ajustes, cfg: cfg, desde: desde, entra: entra, caja: caja, deuda: D, tipo: tipo, terminan: terminan, metas: mt, vencen: D ? vencimientos(D, desde) : [], ahorroInteres: Math.min(C.extraMes || 0, ahorro), central: central, pct: pct * 100, sinTC: !(tc > 0),
             baseIng: { valor: iMes, texto: "regalía " + cfg.regalia + " %" + (cfg.backoffice_on ? " + fee de administración " + cfg.backoffice + " %" : "") + " de lo que venden las sucursales (" + C.baseIng.texto + ")" },
-            baseGas: { valor: gMes, texto: "nuestros egresos sin los de las sucursales (responsabilidades, intereses del crowdfunding que quedan y la central)" },
+            baseGas: { valor: gMes, texto: "nuestros egresos sin los de las sucursales (créditos bancarios, dieta o remuneración, intereses del crowdfunding que quedan y la central; ya sin préstamos por pagar ni proveedores temporales)" },
             cuotaMes: 0, extraMes: Math.max(0, (C.extraMes || 0) - ahorro), meses: meses, anios: anios, mesHoy: C.mesHoy, estimadoHoy: C.estimadoHoy, realHoy: C.realHoy, ventasRed: tipo.red || 0, sucursalesMes: tipo.sucursales || 0,
             equilibrio: { egresoMes: gMes, ingresoMes: iMes, cobertura: gMes ? iMes / gMes : null, margenMes: iMes - gMes } };
     }
-    var AJUSTES = { crec_ing: 5, crec_gas: 5, base_ing: "doce", base_gas: "alto", anios: 12, tipo_cambio: 0, interes_mes: 0 };
+    var AJUSTES = { crec_ing: 5, crec_gas: 5, base_ing: "doce", base_gas: "alto", anios: 12, tipo_cambio: 0, interes_mes: 0, fin_temp: "2027-12" };
+    /* Rubros que terminan (Dirección, 24/12/2026): préstamos por pagar y finiquitos, con las cuotas de la planilla; proveedores
+       temporales, hasta el mes de los ajustes (fin_temp). Quedan los créditos bancarios, la dieta y el crowdfunding. */
+    var TERMINA = /prestamo|finiquito|temporal/;
 
     function norm(s) { return String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
     function pad(n) { return (n < 10 ? "0" : "") + n; }
@@ -226,6 +233,7 @@
         /* Antes de la versión 4 los egresos partían del último mes de la planilla, que es un mes futuro cargado a medias
            (solo alquileres): lo guardado antes pasa a «alto»; lo que se elija después se respeta. */
         if (!(a && a.v >= 4)) o.base_gas = AJUSTES.base_gas;
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(o.fin_temp))) o.fin_temp = AJUSTES.fin_temp;
         o.v = 4;
         if (["alto", "tres", "ultimo"].indexOf(o.base_gas) < 0) o.base_gas = AJUSTES.base_gas;
         o.anios = Math.max(1, Math.min(20, Math.round(Number(o.anios) || 12)));
@@ -291,14 +299,18 @@
 
     /* Proyección mes a mes y por año. d = { ingresos, egresos (de la versión), cuotas, extraMes (intereses), hoy, ajustes }
        cuotas = { mes: monto }: lo que está dentro de egresos pero termina (préstamos por pagar y finiquitos). No se repite
-       para siempre: en los meses que vienen vale lo que la planilla trae de cada mes, sin crecimiento. */
+       para siempre: en los meses que vienen vale lo que la planilla trae de cada mes, sin crecimiento.
+       temporales = { mes: monto }: proveedores temporales. Se paga lo mismo que en el mes de partida (o lo que la planilla
+       ya traiga de ese mes) hasta ajustes.fin_temp y después nada. */
     function proyectar(d) {
         var A = ajustes(d.ajustes), hoy = d.hoy, mesHoy = hoy.slice(0, 7), y0 = +hoy.slice(0, 4);
         var diasMes = new Date(Date.UTC(y0, +hoy.slice(5, 7), 0)).getUTCDate(), dia = +hoy.slice(8, 10);
-        var ing = d.ingresos || {}, gas = d.egresos || {}, cuo = d.cuotas || {}, extra = d.extraMes || 0;
-        var fijo = {}; Object.keys(gas).forEach(function (k) { fijo[k] = Math.max(0, gas[k] - (cuo[k] || 0)); });
+        var ing = d.ingresos || {}, gas = d.egresos || {}, cuo = d.cuotas || {}, tmp = d.temporales || {}, extra = d.extraMes || 0;
+        var fijo = {}; Object.keys(gas).forEach(function (k) { fijo[k] = Math.max(0, gas[k] - (cuo[k] || 0) - (tmp[k] || 0)); });
         var realHoy = ing[mesHoy] || 0, estHoy = dia > 0 ? realHoy / dia * diasMes : realHoy;
         var bi = baseIngresos(ing, mesHoy, estHoy, A.base_ing), bg = baseEgresos(fijo, A.base_gas, mesHoy);
+        var mt = Object.keys(tmp).filter(function (k) { return k <= mesHoy && tmp[k] > 0; }).sort().pop(), bt = bg.mes && tmp[bg.mes] > 0 ? tmp[bg.mes] : mt && mt >= sumarMes(mesHoy, -2) ? tmp[mt] : 0;
+        var temp = function (k) { return k <= mesHoy ? tmp[k] || 0 : k > A.fin_temp ? 0 : tmp[k] > 0 ? tmp[k] : bt; };
         var desde = Object.keys(ing).concat(Object.keys(gas)).filter(function (k) { return k < mesHoy; }).sort()[0], yIni = desde ? Math.min(y0, +desde.slice(0, 4)) : y0;
         var primerGas = Object.keys(gas).filter(function (k) { return gas[k] > 0; }).sort()[0];
         var meses = [], anios = [], acum = 0, val = {}, prom3 = bi.valor || 0;
@@ -325,10 +337,11 @@
                 if (k === mesHoy) { o.fuenteIng = "curso"; o.realHasta = realHoy; }
                 val[k] = o.ingresos;
                 /* lo que la planilla trae del mes (los que vienen, solo si tiene monto y no es menos que la base) */
-                if (k in gas && (k <= mesHoy || fijo[k] >= bg.valor * fg)) { o.egresos = gas[k]; o.fuenteGas = k <= mesHoy ? "real" : "plan"; }
+                if (k in gas && (k <= mesHoy || fijo[k] >= bg.valor * fg)) { o.egresos = k <= mesHoy ? gas[k] : fijo[k] + (cuo[k] || 0) + temp(k); o.fuenteGas = k <= mesHoy ? "real" : "plan"; }
                 else if (k < mesHoy && (!primerGas || k < primerGas)) { o.egresos = null; o.fuenteGas = "sin"; }   // antes de la planilla: sin dato (no se inventa)
                 else if (!(bg.valor > 0) && !extra) { o.egresos = null; o.fuenteGas = "sin"; }   // sin planilla: no hay egreso que proyectar
-                else { o.egresos = bg.valor * fg + (cuo[k] || 0); o.fuenteGas = "proy"; }
+                else { o.egresos = bg.valor * fg + (cuo[k] || 0) + temp(k); o.fuenteGas = "proy"; }
+                o.cuotas = o.egresos != null ? cuo[k] || 0 : 0; o.temporales = o.egresos != null ? temp(k) : 0;
                 if (o.egresos != null) { o.egresos += extra; o.extra = extra; o.resultado = o.ingresos - o.egresos; } else { o.extra = 0; o.resultado = null; }
                 meses.push(o);
                 Y.ingresos += o.ingresos;
@@ -342,10 +355,10 @@
             Y.fuente = Y.realIng === 12 && Y.realGas === 12 ? "real" : Y.realIng || Y.realGas || Y.curso ? "mixto" : "proy";
             anios.push(Y);
         }
-        var cuotaHoy = cuo[mesHoy] || 0, gMes = bg.valor + cuotaHoy + extra;
+        var cuotaHoy = cuo[mesHoy] || 0, tempHoy = tmp[mesHoy] || 0, gMes = bg.valor + cuotaHoy + tempHoy + extra;
         /* con el histórico, el ingreso por mes de partida es el promedio de los próximos 12 meses proyectados */
         if (bi.tendencia != null) { var p12 = meses.filter(function (o) { return o.mes > mesHoy; }).slice(0, 12); bi.valor = prom(p12.map(function (o) { return o.ingresos; })); }
-        return { ajustes: A, baseIng: bi, baseGas: bg, cuotaMes: cuotaHoy, extraMes: extra, meses: meses, anios: anios, mesHoy: mesHoy, estimadoHoy: estHoy, realHoy: realHoy,
+        return { ajustes: A, baseIng: bi, baseGas: bg, cuotaMes: cuotaHoy, tempMes: tempHoy, extraMes: extra, meses: meses, anios: anios, mesHoy: mesHoy, estimadoHoy: estHoy, realHoy: realHoy,
             equilibrio: { egresoMes: gMes, ingresoMes: bi.valor, cobertura: gMes ? bi.valor / gMes : null, margenMes: bi.valor - gMes } };
     }
 
@@ -402,7 +415,7 @@
         return mejor;
     }
 
-    var API = { pagoDeuda: pagoDeuda, porGrupo: porGrupo, deudas: deudas, interesPrest: interesPrest, metas: metas, vencimientos: vencimientos, migracion: migracion, migracionCfg: migracionCfg, MIGRACION: MIGRACION, renglones: renglones, mismaLista: mismaLista, respaldo: respaldo, FUERA: FUERA, ESCENARIOS: ESCENARIOS, AJUSTES: AJUSTES, norm: norm, monto: monto, mesDe: mesDe, leerResumen: leerResumen, egresos: egresos, interesMes: interesMes, ajustes: ajustes, unirHistorial: unirHistorial, baseIngresos: baseIngresos, baseEgresos: baseEgresos, proyectar: proyectar, tendencia: tendencia, sumarMes: sumarMes };
+    var API = { pagoDeuda: pagoDeuda, porGrupo: porGrupo, deudas: deudas, interesPrest: interesPrest, metas: metas, vencimientos: vencimientos, migracion: migracion, migracionCfg: migracionCfg, MIGRACION: MIGRACION, renglones: renglones, mismaLista: mismaLista, respaldo: respaldo, FUERA: FUERA, TERMINA: TERMINA, ESCENARIOS: ESCENARIOS, AJUSTES: AJUSTES, norm: norm, monto: monto, mesDe: mesDe, leerResumen: leerResumen, egresos: egresos, interesMes: interesMes, ajustes: ajustes, unirHistorial: unirHistorial, baseIngresos: baseIngresos, baseEgresos: baseEgresos, proyectar: proyectar, tendencia: tendencia, sumarMes: sumarMes };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     raiz.PROYECTADO = API;
 })(typeof window !== "undefined" ? window : globalThis);
