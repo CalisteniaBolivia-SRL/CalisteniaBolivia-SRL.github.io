@@ -200,3 +200,31 @@ test("crowdfunding: no suma dos veces subtotales ni el TOTAL; la moneda la dice 
   assert.strictEqual(k("Interés al año · Inversion (Bs)").n, 1000);   // 3.000 × 20 % + 2.000 × 20 %
   assert.strictEqual(P.monedaDe("Inversion (Bs)", "$5.000,00", "Bs"), "Bs");
 });
+
+test("crowdfunding: la planilla de inversionistas sale como lista de préstamos (grupo, moneda y tasa)", () => {
+  const cab = ["N°", "Motivo", "Nombre y Apellido de Inversionista", " Inversion (USD)", " Inversion (Bs)", "Interes Anual", "Interes Trimestral", "Interes Mensual"];
+  const g = [["", "", "", "", "", "", "", ""], cab,
+    ["", "Interes Fijos", "", "$1.000,00 ", "Bs5.000,00", "17%", "", ""],
+    ["1", "", "Persona Uno", "$1.000,00 ", "", "10,00%", "2,5%", "0,83%"],
+    ["2", "", "Persona Dos", "", "  2.500,00 ", "20,00%", "5%", "1,67%"],
+    ["3", "", "Persona Dos", "", "  2.500,00 ", "20,00%", "5%", "1,67%"],
+    ["4", "", "Persona Sin Monto", "", "  -   ", "", "", "1,5%"],
+    ["", "Interes por devolucion", "", "$0,00", "4.000,00", "36%", "#DIV/0!", ""],
+    ["1", "", "Persona Tres", "", "3.000,00", "36%", "", ""],
+    ["2", "", "Persona Cuatro", "", "1.000,00", "", "", "2,00%"],
+    ["", "", "TOTAL (INTERES FIJOS Y DEVOLUCION)", "$1.000,00", "9.000,00", "22%", "#ERROR!", ""],
+    ["N°", "Fecha", "Nombre y Apellido de Inversionista", "Invercion (USD)", "Inversion (Bs)", "Interes Anual", "", ""],
+    ["1", "", "Persona Tres", "", "3.000,00", "36%", "", ""]];
+  const l = P.inversionistas(g);
+  assert.deepEqual(l.map((x) => [x.grupo, x.acreedor, x.moneda, x.saldo, x.tasa]), [
+    ["Interes Fijos", "Persona Uno", "USD", 1000, 10], ["Interes Fijos", "Persona Dos", "LOCAL", 2500, 20], ["Interes Fijos", "Persona Dos", "LOCAL", 2500, 20],
+    ["Interes por devolucion", "Persona Tres", "LOCAL", 3000, 36], ["Interes por devolucion", "Persona Cuatro", "LOCAL", 1000, 24]]);
+  /* la pestaña de detalle repite a los mismos y trae el saldo aparte: no se cuenta dos veces */
+  const det = P.inversionistas([["Fecha de inicio", "Nombre y Apellido", "Inversion ($u$)", "Inversion (Bs)", "Interes Anual", "Saldo Capital 31/12/2025"],
+    ["1/1/2024", "Persona Tres", "", "3.000,00", "36%", "3.500,00"], ["1/1/2024", "Persona Cinco", "", "700,00", "18%", "700,00"], ["", "Total", "", "3.700,00", "", "4.200,00"]]);
+  assert.deepEqual(det.map((x) => [x.acreedor, x.saldo]), [["Persona Tres", 3000], ["Persona Cinco", 700]]);
+  const u = P.unirInversionistas([det, l]);
+  assert.equal(u.length, 6); assert.equal(new Set(u.map((x) => x.id)).size, 6);
+  assert.equal(u.filter((x) => x.acreedor === "Persona Dos").length, 2);
+  assert.deepEqual(P.inversionistas([["Concepto", "Monto"], ["Alquiler", "100"]]), []);
+});
