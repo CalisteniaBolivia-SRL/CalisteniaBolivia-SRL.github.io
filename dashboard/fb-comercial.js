@@ -247,7 +247,10 @@
     /* Ventas confirmadas (comisiones) desde una fecha: para el tablero del CRM (muro, Dirección, Jefe de ATC). */
     CMFB.registrar("comercial_confirmadas", function (a) {
         var d = String(a.desde || menosDias(hoy(), 30)).slice(0, 10);
-        return U.docs(col("com_comision_conf").where("fecha_venta", ">=", d)).then(function (l) { return { filas: l }; });
+        /* La ATC solo puede leer las suyas: si la consulta de todo el equipo no se deja, se leen las propias. */
+        return U.docs(col("com_comision_conf").where("fecha_venta", ">=", d)).catch(function () {
+            return U.docs(col("com_comision_conf").where("key_ejecutiva", "==", CMFB.usuarioKey())).then(function (l) { return l.filter(function (c) { return String(c.fecha_venta || "") >= d; }); });
+        }).then(function (l) { return { filas: l }; });
     });
     CMFB.registrar("comercial_roster", function () {
         return col("com_config").doc("atc_sucursales").get().then(function (x) { return { filas: (x.exists && x.data().filas) || [] }; });

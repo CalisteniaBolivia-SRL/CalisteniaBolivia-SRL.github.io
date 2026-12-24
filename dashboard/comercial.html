@@ -22,7 +22,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=20"></script>
-<script src="fb-comercial.js?v=35"></script>
+<script src="fb-comercial.js?v=36"></script>
 <script>
 /* Dos roles separados, dos vistas: ?vista=jefe (permiso "jefe_atc" = Jefe de ATC) y ?vista=atc (permiso "atencion" o "atc" = Atención al Cliente).
    Quien tiene los dos permisos (por ejemplo Dirección con "todo") entra a la vista que eligió en el portal. */
@@ -51,6 +51,8 @@
   #co-aviso.is-bad:not(:empty) { border-color: #C76A62; }
 </style>
 <link rel="stylesheet" href="tema.css?v=6">
+<link rel="stylesheet" href="crm-tablero.css?v=1">
+<style>.co-crm { margin: 18px 0 0; border: 1px solid var(--kl-2B2E33); background: var(--kb-0F1012); } .co-crm > summary { cursor: pointer; padding: 12px 14px; font-weight: 700; color: var(--kt-E6E7E9); } .co-crm > .crm { padding: 0 14px 14px; }</style>
 <script src="tema.js?v=7"></script>
 </head>
 <body>
@@ -76,6 +78,11 @@
   <!-- Pestaña «Atención y retención»: el tablero de Atención al Cliente, embebido. Vive fuera de
        #co-contenido para que no se recargue cada vez que se repintan las otras pestañas. -->
   <section id="co-atencion" role="tabpanel" aria-label="Atención y retención" hidden></section>
+  <!-- ATC: el tablero del CRM de ventas (el mismo de la pantalla «Ventas ATC» del muro), con los datos que su permiso deja leer. -->
+  <details id="co-crm" class="co-crm" hidden>
+    <summary>Cómo nos va con las listas · CRM de ventas</summary>
+    <div class="crm" id="co-crm-tablero"></div>
+  </details>
 
   <details class="co-foot">
     <summary>Cómo funciona</summary>
@@ -98,7 +105,8 @@
 <script src="panel-jefe.js?v=5"></script>
 <script src="fidelizacion.js?v=10"></script>
 <script src="manychat-envio.js?v=1"></script>
-<script src="comercial.js?v=34"></script>
+<script src="crm-tablero.js?v=2"></script>
+<script src="comercial.js?v=35"></script>
 <script>
 /* WhatsApp automático (ManyChat): el recordatorio de los que vencen pronto sale una vez por día al abrir el CRM del Jefe de ATC. */
 (function () {
