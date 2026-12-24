@@ -2037,39 +2037,22 @@ service cloud.firestore {
       allow create: if xnSup() && xnNum('monto') && request.resource.data.concepto is string && request.resource.data.concepto.size() <= 120;
       allow update, delete: if xnAdmin();
     }
-    // ---------- Clases en línea (Bolivia, Paraguay e Hybrid): la función claseOnline atiende la app ----------
-    // ol_clase y ol_clase_priv las escribe solo la función (Admin SDK). Desde el portal: Dirección y Supervisión ven las
-    // clases (sin la clave de transmisión, que vive en ol_clase_priv y nadie la lee), habilitan entrenadores y eligen
-    // el texto del paquete del ERP que cuenta como abono.
-    // ol_config/cloudflare: la cuenta de video (una sola para todos los países). Nadie la lee (solo la función);
-    // Dirección la carga entera desde el portal (el token se escribe, nunca se muestra).
-    function olVe(p) { return (p == 'bolivia' && (permiso('direccion') || permiso('supervision')))
-      || (p == 'paraguay' && (permisoPY('direccion') || permisoPY('supervision'))) || (p == 'hybrid' && permisoHY('direccion')); }
-    function olEntrenadorOk(key) { return key.matches('^[A-Za-z0-9_-]{6,64}$') && soloCampos(['nombre', 'habilitado', 'fecha', 'por'])
-      && request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 && request.resource.data.nombre.size() <= 80
-      && request.resource.data.habilitado is bool && request.resource.data.por == yo() && texto('fecha', 40); }
-    function olConfigOk() { return soloCampos(['texto_paquete', 'por', 'fecha']) && request.resource.data.texto_paquete is string
-      && request.resource.data.texto_paquete.size() >= 2 && request.resource.data.texto_paquete.size() <= 40 && request.resource.data.por == yo() && texto('fecha', 40); }
-    function olCloudflareOk() { return soloCampos(['cuenta', 'token', 'dominio', 'por', 'fecha'])
-      && request.resource.data.cuenta is string && request.resource.data.cuenta.matches('^[a-f0-9]{32}$')
-      && request.resource.data.token is string && request.resource.data.token.size() >= 20 && request.resource.data.token.size() <= 200
-      && request.resource.data.dominio is string && request.resource.data.dominio.matches('^customer-[a-z0-9]+[.]cloudflarestream[.]com$')
-      && request.resource.data.por == yo() && texto('fecha', 40); }
-    match /ol_clase/{id} { allow read: if olVe('bolivia'); allow write: if false; }
-    match /ol_clase_priv/{id} { allow read, write: if false; }
-    match /ol_entrenador/{key} { allow read, delete: if olVe('bolivia'); allow create, update: if olVe('bolivia') && olEntrenadorOk(key); }
-    match /ol_config/{id} {
-      allow read: if id == 'general' && olVe('bolivia');
-      allow create, update: if (id == 'general' && olVe('bolivia') && olConfigOk()) || (id == 'cloudflare' && permiso('direccion') && olCloudflareOk());
-      allow delete: if false;
+    // ---------- Clases personalizadas en línea (videollamada 1 a 1, función profeVivo) ----------
+    // La sesión la da la función y solo sirve para una sala (claim pv) hasta que termina la clase. No abre nada más.
+    // pv_config (TURN) y pv_codigo no tienen regla a propósito: los usa solo la función.
+    function pvSala(s) { return request.auth != null && request.auth.token.pv == s && request.auth.token.pv_vence > request.time.toMillis(); }
+    match /pv_sala/{s}/gente/{id} {
+      allow read: if pvSala(s);
+      allow create, update: if pvSala(s) && soloCampos(['rol', 'cam', 'mic', 'video', 'visto']) && request.resource.data.rol == request.auth.token.pv_rol
+        && (resource == null || resource.data.rol == request.auth.token.pv_rol) && request.resource.data.cam is bool
+        && request.resource.data.mic is bool && request.resource.data.video is bool && request.resource.data.visto == request.time;
+      allow delete: if pvSala(s) && resource.data.rol == request.auth.token.pv_rol;
     }
-    match /py_ol_clase/{id} { allow read: if olVe('paraguay'); allow write: if false; }
-    match /py_ol_clase_priv/{id} { allow read, write: if false; }
-    match /py_ol_entrenador/{key} { allow read, delete: if olVe('paraguay'); allow create, update: if olVe('paraguay') && olEntrenadorOk(key); }
-    match /py_ol_config/{id} { allow read: if olVe('paraguay'); allow create, update: if olVe('paraguay') && id == 'general' && olConfigOk(); allow delete: if false; }
-    match /hy_ol_clase/{id} { allow read: if olVe('hybrid'); allow write: if false; }
-    match /hy_ol_clase_priv/{id} { allow read, write: if false; }
-    match /hy_ol_entrenador/{key} { allow read, delete: if olVe('hybrid'); allow create, update: if olVe('hybrid') && olEntrenadorOk(key); }
-    match /hy_ol_config/{id} { allow read: if olVe('hybrid'); allow create, update: if olVe('hybrid') && id == 'general' && olConfigOk(); allow delete: if false; }
+    match /pv_sala/{s}/senal/{id} {
+      allow read, delete: if pvSala(s);
+      allow create: if pvSala(s) && soloCampos(['de', 'para', 'n', 'm']) && request.resource.data.de is string && request.resource.data.de.size() <= 40
+        && request.resource.data.para is string && request.resource.data.para.size() <= 40 && request.resource.data.n is int
+        && request.resource.data.m is string && request.resource.data.m.size() <= 40000;
+    }
   }
 }

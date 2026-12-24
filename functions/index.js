@@ -388,5 +388,5 @@ exports.cambioDia = require("./cambio").cambioDia;
 exports.pagos = require("./pagos").pagos;
 exports.pagosAviso = require("./pagos").pagosAviso;
 
-// Clases en línea: catálogo, abono (solo lectura del ERP) y transmisión con Cloudflare Stream. La primera vez se publica a mano.
-exports.claseOnline = require("./clase-online").claseOnline;
+// Clases personalizadas en línea: entrada a la videollamada 1 a 1 (página /clase/). La primera vez se publica a mano.
+exports.profeVivo = require("./profe-vivo").profeVivo;

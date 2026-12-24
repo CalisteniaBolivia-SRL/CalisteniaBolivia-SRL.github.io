@@ -2,16 +2,6 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
-## Clases en línea (22/12/2026) · `dashboard/clases-online.html` + `functions/clase-online.js` + `functions/cf-stream.js`
-Hecho: función `claseOnline` (catálogo, abono, programar, transmitir con Larix, ver con enlace firmado) y el módulo del portal. Bolivia: el abono se consulta con `ver_cliente` del MCP del servidor. Paraguay e Hybrid: funciona todo menos verificar el abono (la app avisa «Avisá a Dirección»).
-Falta para ponerlo en marcha:
-1. Cuenta de Cloudflare con Stream. Dirección carga Account ID, dominio (customer-xxxx.cloudflarestream.com) y token de API (Stream:Edit) en el módulo → Configuración (queda en `ol_config/cloudflare`, que nadie puede leer salvo la función). La función se publica sin esos datos y se pone en marcha sola cuando se cargan.
-2. Paquete «Online» en el S-ERP publicado en la tienda web (el nombre tiene que contener el texto de Configuración).
-3. Publicar la función a mano la primera vez (no pide ningún parámetro): `firebase deploy --only functions:claseOnline --project centro-de-comando-a57cf`.
-4. Paraguay e Hybrid: conectar la consulta de paquetes vigentes de un cliente en su ERP (`abonoDe` en `functions/clase-online.js`).
-5. Riesgo conocido: la app manda `key_usuario` y se confía en él (igual que el resto del sistema de la app).
-
-
 ## Rendimiento por persona (22/12/2026) · `dashboard/rendimiento.html` + `rendimiento.js` + `rendimiento-logica.js`
 - ✓ Medidor 1–100 por persona y del equipo. Cajeros (ventas del mes proporcional a los días, % sin NIT) y entrenadores (alumnos por turno). Metas en Firestore `config/rendimiento_<pais>` (las cambia Dirección; iniciales 60 ventas, 20 % sin NIT, 15 por turno).
 - Falta: ATC (ventas del CRM) y el resto del personal sin indicador en el ERP; Paraguay sin NIT por venta ni turnos de entrenadores. Ponderaciones: hoy todos los indicadores pesan igual (decide el director si cambia).
