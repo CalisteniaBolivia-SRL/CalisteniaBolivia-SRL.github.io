@@ -3,7 +3,9 @@
    - Cada supervisor ve SUS sucursales (las asigna Dirección en la Hoja de ruta → Configurar) y todo lo de ellas:
      ingresos contra su promedio de 12 meses, entrenadores calificados, mantenimiento, fallas y reemplazos.
    - La barra de medición (0 a 100) sale de zona-logica.js. Dirección y Administración ven a todos y los comparan.
-   - Solo lee: no escribe nada. Las colecciones son las de cada módulo (sup_*, mant_*), con prefijo py_ en Paraguay.
+   - Metas de ingreso por sucursal con un velocímetro (cuánto de la meta va, dónde tendría que estar hoy y cuánto acelerar).
+     Dirección las cambia acá (sup_config/general.metas_ingreso); sin meta, la sugerida (promedio de 12 meses + 10 %).
+   - Lo demás solo se lee. Las colecciones son las de cada módulo (sup_*, mant_*), con prefijo py_ en Paraguay.
    ===================================================================================================== */
 (function () {
     "use strict";
@@ -102,7 +104,7 @@
 
     function medir(sup) {
         var zona = Z.zonaDe(S.cfg.sucursales, S.cfg.asignacion || {}, sup.key);
-        return Object.assign({ sup: sup, zona: zona }, Z.medir(Object.assign({ hoy: S.hoy, keySup: sup.key, zona: zona, idx: Z.indice(S.cfg.sucursales), ingresos: S.ing }, S.datos)));
+        return Object.assign({ sup: sup, zona: zona }, Z.medir(Object.assign({ hoy: S.hoy, keySup: sup.key, zona: zona, idx: Z.indice(S.cfg.sucursales), ingresos: S.ing, metas: S.cfg.metas_ingreso || {} }, S.datos)));
     }
 
     /* ---------- pantalla ---------- */
@@ -130,7 +132,7 @@
             el("div", { class: "zn-sup-cab" }, [el("h2", { text: (S.esSup && m.sup.key === S.yo ? "Mi zona" : "Zona de " + m.sup.nombre) + " · " + m.zona.length + " sucursales" }), el("strong", { class: "zn-n is-grande is-" + Z.nivel(m.puntaje), text: m.puntaje == null ? "—" : m.puntaje + " / 100" })]),
             barra(m.puntaje, true),
             el("div", { class: "zn-partes" }, m.partes.map(function (p) {
-                var det = p.id === "ingresos" ? (p.valor == null ? S.ingTxt || "Sin datos" : pct(p.valor) + " del promedio a esta altura del mes") : p.valor == null ? "Sin datos todavía" : pct(p.valor) + " de lo pedido";
+                var det = p.id === "ingresos" ? (p.valor == null ? S.ingTxt || "Sin datos" : pct(p.valor) + " de lo que pide la meta a esta altura del mes") : p.valor == null ? "Sin datos todavía" : pct(p.valor) + " de lo pedido";
                 return el("div", { class: "zn-parte", title: p.ayuda }, [el("div", { class: "zn-parte-cab" }, [el("span", { text: p.nombre + " · " + p.peso + " pts" }), el("b", { class: "is-" + Z.nivel(p.puntos), text: p.puntos == null ? "—" : String(p.puntos) })]), barra(p.puntos), el("small", { text: det })]);
             }))]);
         w.appendChild(cab);
@@ -138,17 +140,17 @@
         var notas = m.sucursales.filter(function (r) { return r.nota != null; }), nota = notas.length ? notas.reduce(function (t, r) { return t + r.nota; }, 0) / notas.length : null;
         var reemp = m.sucursales.reduce(function (t, r) { return t + r.reemp; }, 0), sinAv = m.sucursales.reduce(function (t, r) { return t + r.sinAviso; }, 0);
         w.appendChild(el("div", { class: "op-kpis" }, [
-            el("div", { class: "op-kpi " + (m.ritmo == null ? "" : m.ritmo >= 1 ? "is-ok" : m.ritmo >= 0.9 ? "is-warn" : "is-bad") }, [el("span", { text: "Cobrado en el mes" }), el("b", { text: plata(m.cobrado || null) }), el("small", { text: m.ritmo == null ? (S.ingTxt || "Sin datos") : "Esperado a hoy " + plata(m.esperado) + " (" + pct(m.ritmo) + ")" })]),
             el("div", { class: "op-kpi " + (m.urgentes ? "is-bad" : m.fallasAbiertas ? "is-warn" : "is-ok") }, [el("span", { text: "Fallas abiertas" }), el("b", { text: String(m.fallasAbiertas) }), el("small", { text: m.urgentes + " urgentes" })]),
             el("div", { class: "op-kpi" + (nota == null ? "" : nota >= 4.5 ? " is-ok" : nota >= 4 ? " is-warn" : " is-bad") }, [el("span", { text: "Nota de los entrenadores" }), el("b", { text: nota == null ? "—" : nota.toFixed(1) + " / 5" }), el("small", { text: m.sucursales.reduce(function (t, r) { return t + r.calif; }, 0) + " clases calificadas en 4 semanas" })]),
             el("div", { class: "op-kpi" + (sinAv ? " is-bad" : "") }, [el("span", { text: "Reemplazos (4 semanas)" }), el("b", { text: String(reemp) }), el("small", { text: sinAv + " sin aviso" })])
         ]));
-        var th = ["Sucursal", "Promedio 12 meses", "Cobrado en el mes", "Ritmo", "Presencia (4 semanas)", "Clases calificadas", "Último checklist", "Fallas abiertas", "Reemplazos"];
+        w.insertBefore(vistaMetas(m), w.lastChild);
+        var th = ["Sucursal", "Promedio 12 meses", "Meta del mes", "Cobrado en el mes", "Ritmo", "Presencia (4 semanas)", "Clases calificadas", "Último checklist", "Fallas abiertas", "Reemplazos"];
         var filas = m.sucursales.slice().sort(function (a, b) { return (b.prom || 0) - (a.prom || 0); }).map(function (r) {
             var sem = r.semanas.slice().reverse();   // de la más vieja a la de hoy
             return el("tr", {}, [
                 el("td", {}, [el("b", { text: r.nombre }), r.ultVisita ? el("small", { class: "op-muted", text: "Último registro suyo: " + corta(r.ultVisita) }) : el("small", { class: "zn-mal", text: "Sin registros suyos en 4 semanas" })]),
-                el("td", { text: plata(r.prom) }), el("td", { text: r.cobrado == null ? "—" : plata(r.cobrado) }),
+                el("td", { text: plata(r.prom) }), el("td", { text: plata(r.meta), title: r.metaSugerida ? "Meta sugerida: promedio de 12 meses + 10 %" : "Meta puesta por Dirección" }), el("td", { text: r.cobrado == null ? "—" : plata(r.cobrado) }),
                 el("td", { class: r.ritmo == null ? "" : r.ritmo >= 1 ? "pos" : r.ritmo < 0.9 ? "neg" : "", text: pct(r.ritmo) }),
                 el("td", { title: "Cada cuadrito es una semana (la última, a la derecha)" }, sem.map(function (x) { return el("i", { class: "zn-sem" + (x ? " is-on" : "") }); })),
                 el("td", { text: r.calif + (r.nota != null ? " · nota " + r.nota.toFixed(1) : "") }),
@@ -158,8 +160,66 @@
         });
         w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Sucursal por sucursal" }),
             el("div", { class: "zn-scroll" }, [el("table", { class: "op-tabla zn-tabla" }, [el("thead", {}, [el("tr", {}, th.map(function (t) { return el("th", { text: t }); }))]), el("tbody", {}, filas)])]),
-            el("p", { class: "op-muted", text: (S.ing ? "Promedio de " + S.ingDesde + " a " + S.ingHasta + ". " : "") + "Ritmo: lo cobrado en el mes contra lo que se cobra en promedio hasta este día (100 % = va como siempre). Checklist en rojo: más de 2 semanas sin revisión." })]));
+            el("p", { class: "op-muted", text: (S.ing ? "Promedio de " + S.ingDesde + " a " + S.ingHasta + ". " : "") + "Ritmo: lo cobrado en el mes contra lo que pide la meta hasta este día (100 % = va justo para cumplirla). Checklist en rojo: más de 2 semanas sin revisión." })]));
         return w;
+    }
+    /* ---------- metas y velocímetro ---------- */
+    var NS = "http://www.w3.org/2000/svg";
+    function sv(tag, a) { var e = document.createElementNS(NS, tag); Object.keys(a || {}).forEach(function (k) { e.setAttribute(k, a[k]); }); return e; }
+    function punto(f, r) { var a = Math.PI * (1 - Math.max(0, Math.min(1, f))); return [100 + r * Math.cos(a), 100 - r * Math.sin(a)]; }
+    function arco(f0, f1, r) { var p = punto(f0, r), q = punto(f1, r); return "M" + p[0].toFixed(1) + " " + p[1].toFixed(1) + " A" + r + " " + r + " 0 0 1 " + q[0].toFixed(1) + " " + q[1].toFixed(1); }
+    /* Velocímetro de 0 a 100 % de la meta: arco con lo que va, raya blanca donde tendría que estar hoy y aguja. */
+    function velocimetro(v, grande) {
+        var nv = !v ? "sin" : v.cumplida || v.avance >= v.deberia ? "bien" : v.avance >= v.deberia * 0.9 ? "medio" : "mal";
+        var col = { bien: "#6FBF95", medio: "#D9AE5B", mal: "#E5736B", sin: "#5A5E66" }[nv], f = v ? Math.min(1, v.avance) : 0;
+        var s = sv("svg", { viewBox: "0 0 200 146", class: "zn-vel" + (grande ? " is-grande" : ""), role: "img", "aria-label": v ? "Va el " + Math.round(v.avance * 100) + " % de la meta; hoy tendría que ir en " + Math.round(v.deberia * 100) + " %" : "Sin meta" });
+        s.appendChild(sv("path", { d: arco(0, 1, 80), fill: "none", stroke: "var(--kb-25272B, #25272B)", "stroke-width": "16" }));
+        if (f > 0) s.appendChild(sv("path", { d: arco(0, f, 80), fill: "none", stroke: col, "stroke-width": "16" }));
+        [0, 0.25, 0.5, 0.75, 1].forEach(function (t) { var a = punto(t, 92), b = punto(t, 98); s.appendChild(sv("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: "var(--kt-5A5E66, #5A5E66)", "stroke-width": "1.5" })); });
+        if (v) { var d1 = punto(v.deberia, 68), d2 = punto(v.deberia, 96); s.appendChild(sv("line", { x1: d1[0], y1: d1[1], x2: d2[0], y2: d2[1], stroke: "var(--kt-FFFFFF, #FFFFFF)", "stroke-width": "3" })); }
+        var ag = punto(f, 70); s.appendChild(sv("line", { x1: 100, y1: 100, x2: ag[0], y2: ag[1], stroke: "var(--kt-F3F4F5, #F3F4F5)", "stroke-width": "3", "stroke-linecap": "square" }));
+        s.appendChild(sv("circle", { cx: 100, cy: 100, r: 6, fill: "var(--kt-F3F4F5, #F3F4F5)" }));
+        var tx = sv("text", { x: 100, y: 140, "text-anchor": "middle", fill: col, "font-size": "26", "font-weight": "700" }); tx.textContent = v ? Math.round(v.avance * 100) + " %" : "—"; s.appendChild(tx);
+        var t0 = sv("text", { x: 14, y: 116, "text-anchor": "middle", fill: "var(--kt-8D9299, #8D9299)", "font-size": "10" }); t0.textContent = "0"; s.appendChild(t0);
+        var t1 = sv("text", { x: 186, y: 116, "text-anchor": "middle", fill: "var(--kt-8D9299, #8D9299)", "font-size": "10" }); t1.textContent = "100 %"; s.appendChild(t1);
+        return s;
+    }
+    function textoVel(v) {
+        if (!v) return [el("small", { text: "Sin meta: falta el promedio de 12 meses o la meta de Dirección." })];
+        var out = [el("small", { text: "Hoy tendría que ir en " + pct(v.deberia) + " (la raya blanca)." })];
+        if (v.cumplida) out.push(el("b", { class: "is-bien", text: "¡Meta cumplida!" }));
+        else {
+            out.push(el("small", { text: "Faltan " + plata(v.falta) + " en " + v.restan + (v.restan === 1 ? " día" : " días") + ": " + plata(v.porDia) + " por día (hoy va a " + plata(v.ritmoDia) + " por día)." }));
+            out.push(v.acelerar == null ? el("b", { class: "is-mal", text: "Todavía no cobró nada este mes." }) : v.acelerar > 0.005 ? el("b", { class: v.acelerar > 0.1 ? "is-mal" : "is-medio", text: "Acelerá " + Math.round(v.acelerar * 100) + " %: vender " + plata(v.porDia - v.ritmoDia) + " más por día." }) : el("b", { class: "is-bien", text: "Va bien: a este ritmo cumple la meta." }));
+        }
+        return out;
+    }
+    function vistaMetas(m) {
+        var c = el("section", { class: "op-card" }, [el("div", { class: "zn-sup-cab" }, [el("h2", { text: "Metas del mes · ingresos" }),
+            S.puedeMetas ? el("button", { type: "button", class: "op-btn", text: S.editMetas ? "Cerrar" : "Cambiar metas", onclick: function () { S.editMetas = !S.editMetas; pintar(); } }) : null])]);
+        if (!S.ing) { c.appendChild(el("p", { class: "op-muted", text: S.ingTxt || "Leyendo los ingresos…" })); return c; }
+        c.appendChild(el("div", { class: "zn-vel-total" }, [velocimetro(m.vel, true), el("div", { class: "zn-vel-txt" }, [el("b", { text: "Toda la zona: " + plata(m.cobrado) + " de " + plata(m.meta) }), el("small", { text: "Cobrado del 1 hasta hoy contra la suma de las metas de sus sucursales." })].concat(textoVel(m.vel)))]));
+        c.appendChild(el("div", { class: "zn-vels" }, m.sucursales.slice().sort(function (a, b) { return (a.vel ? a.vel.avance - a.vel.deberia : 9) - (b.vel ? b.vel.avance - b.vel.deberia : 9); }).map(function (r) {
+            return el("div", { class: "zn-vel-caja" }, [el("b", { text: r.nombre }), velocimetro(r.vel), el("small", { text: plata(r.cobrado) + " de " + plata(r.meta) + (r.metaSugerida ? " (sugerida)" : "") })].concat(textoVel(r.vel)));
+        })));
+        if (S.puedeMetas && S.editMetas) c.appendChild(editorMetas(m));
+        c.appendChild(el("p", { class: "op-muted", text: "Meta sugerida: el promedio de los últimos 12 meses cerrados + " + Z.CREC_META + " %. Dirección puede poner otra por sucursal con «Cambiar metas». Las sucursales que más tienen que acelerar van primero." }));
+        return c;
+    }
+    function editorMetas(m) {
+        var ent = {}, f = el("div", { class: "zn-metas-ed" }, m.sucursales.map(function (r) {
+            var i = el("input", { type: "number", min: "0", step: "1000", value: r.metaSugerida ? "" : String(r.meta), placeholder: r.meta ? "Sugerida " + fmt(r.meta) : "" }); ent[r.key] = i;
+            return el("label", {}, [r.nombre, i]);
+        }));
+        var g = el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar metas", onclick: function () {
+            var o = Object.assign({}, S.cfg.metas_ingreso || {});
+            Object.keys(ent).forEach(function (k) { var v = Math.round(Number(ent[k].value)); if (v > 0) o[k] = v; else delete o[k]; });
+            g.disabled = true; msg("Guardando las metas…");
+            col("sup_config").doc("general").set({ metas_ingreso: o, fecha_mod: new Date().toISOString(), por: S.nombre }, { merge: true }).then(function () {
+                S.cfg.metas_ingreso = o; S.editMetas = false; msg("Metas guardadas.", "ok"); pintar();
+            }, function (e) { g.disabled = false; msg(errTxt(e), "bad"); });
+        } });
+        return el("div", { class: "zn-metas" }, [el("p", { class: "op-muted", text: "Meta de ingresos del mes de cada sucursal (" + MON + "). Vacío = la sugerida." }), f, g]);
     }
     var HERR = [
         ["ruta.html", "Hoja de ruta", "Visitas de la semana, con «Cómo llegar» y el registro de cada visita"],
@@ -200,7 +260,7 @@
         if (!CMFB.sesionVigente()) { msg("Salí del centro de mando y volvé a entrar con tu usuario del ERP.", "bad"); return; }
         var r = function (x) { return CMFB.tieneRolPais(x); };
         S.yo = CMFB.usuarioKey(); S.nombre = (window.CM_USUARIO && CM_USUARIO.nombre) || CMFB.nombre() || "";
-        S.esDir = r("direccion") || r("administracion"); S.esSup = r("supervision");
+        S.esDir = r("direccion") || r("administracion"); S.esSup = r("supervision"); S.puedeMetas = r("direccion");
         msg("Cargando…");
         return Promise.all([cargarConfig(), cargarSupervisores(), cargarRegistros()]).then(function () { msg("Leyendo los ingresos de cada sucursal…"); pintar(); return cargarIngresos(); })
             .then(function () { msg(""); pintar(); }, function (e) { msg(errTxt(e), "bad"); });
