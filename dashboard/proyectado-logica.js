@@ -214,7 +214,60 @@
             equilibrio: { egresoMes: gMes, ingresoMes: bi.valor, cobertura: gMes ? bi.valor / gMes : null, margenMes: bi.valor - gMes } };
     }
 
-    var API = { FUERA: FUERA, ESCENARIOS: ESCENARIOS, AJUSTES: AJUSTES, norm: norm, monto: monto, mesDe: mesDe, leerResumen: leerResumen, egresos: egresos, interesMes: interesMes, ajustes: ajustes, unirHistorial: unirHistorial, baseIngresos: baseIngresos, baseEgresos: baseEgresos, proyectar: proyectar, tendencia: tendencia, sumarMes: sumarMes };
+    /* ---------- respaldo de los egresos: qué renglones de la planilla suman cada rubro en un mes ---------- */
+    /* Renglones de una pestaña (o de su «Historial») con monto en el mes k: [{ n, monto }]. Sin totales ni subtotales de
+       grupo; en Servicios, el grupo (Agua, Luz, Internet) va adelante. P = PUNTOS (lectura de la planilla).
+       conCeros: también los que están en 0 (para saber si dos hojas son la misma lista). */
+    function renglones(P, g, k, hoy, conCeros) {
+        var h = P.ordenar(g || []); if (!h.filas.length) return [];
+        var d = P.fija(h.cab), col = -1;
+        P.columnasFecha(h.cab, hoy || new Date(), d > 0 ? d : undefined, h.titulo).forEach(function (c) { if (!c.f.d && mesK(c.f.y, c.f.m) === k) col = c.j; });
+        if (col < 0) { if (!conCeros) return []; }
+        var filas = h.filas.filter(function (f) { return !P.esFilaTotal(f, h.num); });
+        var txt = h.cab.map(function (c, j) { return j; }).filter(function (j) { return !(j && h.num[j]) && !/fecha|gesti[oó]n/i.test(h.cab[j]); });
+        /* una columna que dice siempre lo mismo («Planilla de Sueldo», «Creditos Bancarios») no distingue nada: fuera */
+        var utiles = txt.filter(function (j) { var v = {}; filas.forEach(function (f) { if (f[j]) v[norm(f[j])] = 1; }); return Object.keys(v).length > 1; });
+        if (utiles.length) txt = utiles;
+        var textos = function (f) { return txt.filter(function (j) { return f[j] && !/^\d+$/.test(f[j]); }); };
+        var cu = filas.map(function (f) { return textos(f).length; }).filter(function (n) { return n; }).sort(function (a, b) { return a - b; }), tip = cu.length ? cu[Math.floor(cu.length / 2)] : 1;
+        var grupo = "", out = [];
+        filas.forEach(function (f) {
+            var t = textos(f).map(function (j) { return f[j]; }); if (!t.length) return;
+            if (tip > 1 && t.length === 1 && !/oficina|corporativ/i.test(t[0])) { grupo = t[0]; return; }
+            var x = col < 0 ? null : P.numero(f[col]), n = x && !x.pct && x.n > 0 ? r2(x.n) : 0;
+            if (n || conCeros) out.push({ n: (grupo ? grupo + " · " : "") + t.join(" · "), monto: n });
+        });
+        return out;
+    }
+    /* ¿El «Historial» es de esta pestaña? Un enlace mal puesto (Sueldos apuntaba al de Proveedores Fijos) no cuenta:
+       tiene que compartir por lo menos la mitad de los renglones. */
+    function mismaLista(P, tab, otra, k, hoy) {
+        var a = {}, b = {}; renglones(P, tab, k, hoy, true).forEach(function (r) { a[norm(r.n)] = 1; }); renglones(P, otra, k, hoy, true).forEach(function (r) { b[norm(r.n)] = 1; });
+        var ka = Object.keys(a), kb = Object.keys(b); if (!ka.length || !kb.length) return !ka.length;
+        return ka.filter(function (x) { return b[x]; }).length >= Math.min(ka.length, kb.length) / 2;
+    }
+    /* Subtotales escritos como un renglón más («CREDITOS CON COOPERATIVAS» = la suma de los que siguen): fuera, pero solo
+       si así la lista da justo el TOTAL de la hoja. */
+    function sinSubtotales(l, total) {
+        var suma = function (x) { return x.reduce(function (a, r) { return a + r.monto; }, 0); };
+        if (!(total > 0) || suma(l) - total < 1) return l;
+        var out = l.filter(function (r, i) { var s = 0; for (var j = i + 1; j < l.length; j++) { s += l[j].monto; if (Math.abs(s - r.monto) < 0.02) return false; if (s > r.monto) break; } return true; });
+        return Math.abs(suma(out) - total) < 1 ? out : l;
+    }
+    /* El respaldo de un rubro en un mes: la hoja que más suma (la pestaña o su Historial), y lo que falta para llegar al
+       costo que usa el proyectado (monto que figuró antes y hoy ya no está en la planilla). fuentes: [{ hist, g }] */
+    function respaldo(P, fuentes, k, costo, hoy) {
+        var mejor = { filas: [], suma: 0, hist: false };
+        (fuentes || []).forEach(function (f) {
+            var l = sinSubtotales(renglones(P, f.g, k, hoy), P.costosTab(f.g, hoy || new Date())[k]), s = r2(l.reduce(function (a, x) { return a + x.monto; }, 0));
+            if (s > mejor.suma) mejor = { filas: l, suma: s, hist: !!f.hist };
+        });
+        mejor.filas.sort(function (a, b) { return b.monto - a.monto; });
+        var dif = r2((costo || 0) - mejor.suma); mejor.sinRespaldo = Math.abs(dif) >= 1 ? dif : 0;
+        return mejor;
+    }
+
+    var API = { renglones: renglones, mismaLista: mismaLista, respaldo: respaldo, FUERA: FUERA, ESCENARIOS: ESCENARIOS, AJUSTES: AJUSTES, norm: norm, monto: monto, mesDe: mesDe, leerResumen: leerResumen, egresos: egresos, interesMes: interesMes, ajustes: ajustes, unirHistorial: unirHistorial, baseIngresos: baseIngresos, baseEgresos: baseEgresos, proyectar: proyectar, tendencia: tendencia, sumarMes: sumarMes };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     raiz.PROYECTADO = API;
 })(typeof window !== "undefined" ? window : globalThis);
