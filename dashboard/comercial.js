@@ -229,7 +229,7 @@
     function cargarMasterPesado(ligero) {
         if (S.sinHerramientas) return Promise.resolve();
         var p = S.periodo, nada = function () {};
-        var l = [llamar(T.comisiones, { desde: hace(70), hasta: hoy() }).then(function (r) { S.comRecientes = filas(r); S.sinVincular = (r && r.sin_vincular) || []; }, nada)];
+        var l = [llamar(T.comisiones, { desde: hace(70), hasta: hoy() }).then(function (r) { S.comRecientes = filas(r); S.sinVincular = (r && r.sin_vincular) || []; S.comLeidas = true; S.comError = null; if (S.tab === "panel" && puedeRepintar()) pintar(); }, function (e) { S.comError = textoError(e); if (S.tab === "panel" && puedeRepintar()) pintar(); })];
         if (!ligero) l.push(
             llamar(T.comisiones, p).then(function (r) { S.comisiones = filas(r); }, nada),
             llamar(T.gestiones, { desde: p.desde, hasta: p.hasta }).then(function (r) { S.gestiones = filas(r); }, nada),
@@ -405,7 +405,7 @@
         }
         if (!MASTER) { if (yoListo(c)) window.ATC_milista.montar(c, ctxLista(S.yo, false)); return; }
         if (S.tab === "panel" && window.ATC_panel && !S.sinHerramientas) {
-            window.ATC_panel.montar(c, { equipo: S.equipo, asignaciones: S.asignaciones, gestiones: S.gestSemana || [], sinVincular: S.sinVincular || [], comisiones: S.comRecientes || [], pagos: S.pagos || [],
+            window.ATC_panel.montar(c, { equipo: S.equipo, asignaciones: S.asignaciones, gestiones: S.gestSemana || [], sinVincular: S.sinVincular || [], comEstado: S.comLeidas ? null : S.comError ? "No se pudieron leer las ventas: " + S.comError : "Leyendo las ventas de caja…", comisiones: S.comRecientes || [], pagos: S.pagos || [],
                 ultimoContacto: ultimoPorChica(), llamar: llamar, avisar: avisar, recargar: cargar,
                 verLista: function (k) { S.verKey = k; ir("verlista"); }, irAPlan: window.ATC_plan ? function () { ir(TAB_PLAN[0]); } : null });
             return;
