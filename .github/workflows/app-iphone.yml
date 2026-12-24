@@ -1,0 +1,24 @@
+name: App iPhone (compilar)
+# Compila la app «Capitalcorp Equipo» para iPhone (app-iphone/) en una Mac de GitHub, sin firmar, para comprobar que está
+# bien. La firma y la subida a TestFlight se agregan cuando esté la cuenta de Apple Developer (ver app-iphone/LEEME.md).
+on:
+  push:
+    paths: ["app-iphone/**", ".github/workflows/app-iphone.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compilar:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generar el proyecto de Xcode
+        run: brew install xcodegen && cd app-iphone && xcodegen generate
+      - name: Compilar (simulador, sin firma)
+        run: |
+          cd app-iphone
+          set -o pipefail
+          xcodebuild -project CapitalcorpEquipo.xcodeproj -scheme CapitalcorpEquipo -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -40

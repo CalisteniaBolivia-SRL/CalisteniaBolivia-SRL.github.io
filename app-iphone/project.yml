@@ -1,0 +1,39 @@
+# Proyecto de Xcode (se genera con XcodeGen: `xcodegen generate`). Ver LEEME.md.
+name: CapitalcorpEquipo
+options:
+  bundleIdPrefix: com.capitalcorp
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+targets:
+  CapitalcorpEquipo:
+    type: application
+    platform: iOS
+    sources: [Fuentes, Recursos]
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Capitalcorp Equipo
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIBackgroundModes: [location]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIRequiresFullScreen: false
+        ITSAppUsesNonExemptEncryption: false
+        NSLocationWhenInUseUsageDescription: "Para registrar tu ingreso y que Dirección vea dónde estás mientras dura tu jornada."
+        NSLocationAlwaysAndWhenInUseUsageDescription: "Para que tu ubicación se siga enviando a Dirección con el celular bloqueado mientras dura tu jornada. Se corta al terminarla."
+        NSCameraUsageDescription: "Para sacar fotos desde el centro de mando (comprobantes, visitas, documentos)."
+        NSPhotoLibraryUsageDescription: "Para elegir fotos y documentos que subís al centro de mando."
+        NSMicrophoneUsageDescription: "Para grabar videos desde el centro de mando."
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.capitalcorp.equipo
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: NO
