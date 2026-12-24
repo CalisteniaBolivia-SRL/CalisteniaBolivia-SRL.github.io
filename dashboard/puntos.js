@@ -253,7 +253,18 @@
                 izq += c.getBoundingClientRect().width;
             }
         });
-        return el("div", { class: "pe-scroll" }, [t]);
+        var sc = el("div", { class: "pe-scroll" }, [t]);
+        /* La tabla arranca en el mes en curso: las columnas de meses empiezan donde termina lo fijo (nombre, tasa…) con el
+           mes de hoy. Para ver los meses anteriores se corre la tabla hacia la izquierda. */
+        var alMes = function (n) {
+            var c = t.querySelector("thead th.is-hoy");
+            if (!c) return;
+            if (!sc.isConnected || !sc.clientWidth) { if (n < 40) requestAnimationFrame(function () { alMes(n + 1); }); return; }
+            var fijo = 0; t.querySelectorAll("thead th.is-fija").forEach(function (x) { fijo += x.getBoundingClientRect().width; });
+            sc.scrollLeft = Math.max(0, c.offsetLeft - fijo);
+        };
+        requestAnimationFrame(function () { requestAnimationFrame(function () { alMes(0); }); });
+        return sc;
     }
     /* ---------- filtros del crowdfunding: buscar por nombre, ordenar (tasa, monto, nombre, fecha), tipo de pago y moneda ----------
        Se aplican sobre las filas de cada inversionista (las de subtotales y el TOTAL de la planilla salen mientras se
