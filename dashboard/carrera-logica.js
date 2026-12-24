@@ -156,6 +156,33 @@
         return METRICAS[tipo].filter(function (me) { return c[me.id] && !c[me.id].ok; }).map(function (me) { var d = c[me.id]; return { id: me.id, nombre: me.nombre, unidad: me.unidad, meta: d.meta, valor: d.valor, falta: me.id === "promedio" ? Math.round(d.falta * 10) / 10 : Math.ceil(d.falta) }; });
     }
 
-    var API = { NIVELES: NIVELES, FALTAS: FALTAS, PUNTOS: PUNTOS, TIPOS: TIPOS, VENTANA_DIAS: VENTANA_DIAS, niveles: niveles, nivel: nivel, vecino: vecino, siguientePaso: siguientePaso, cotizacion: cotizacion, tendencia: tendencia, ancho: ancho, mediana: mediana, carta: carta, norm: norm, dias: dias, METRICAS: METRICAS, METAS: METAS, ESCALONES_META: ESCALONES_META, tipoPersona: tipoPersona, percentil: percentil, metasDesde: metasDesde, porNumeros: porNumeros, faltaPara: faltaPara, cumple: cumple };
+    /* ---------- Entrenadores: cinco niveles con pago por hora ----------
+       Los montos no están acá (el repositorio es público): Dirección los carga en Configurar (car_cfg/general, campo «hora»). */
+    var NIVELES_HORA = ["base", "profesional", "destacado", "referente", "administrador"];
+    function valorHora(cfg, id) { var v = Number(cfg && cfg.hora && cfg.hora[id]); return v > 0 ? v : null; }
+    /* Puntaje de 0 a 100 hacia un nivel: promedio de sus metas (cada una llega como mucho a 100). 100 = cumple todas. */
+    function puntaje(valor, cfg, nivelId) {
+        var m = ((cfg && cfg.metas && cfg.metas.entrenador) || METAS.entrenador)[nivelId] || {};
+        var ind = METRICAS.entrenador.filter(function (me) { return m[me.id] != null; }).map(function (me) {
+            var meta = Number(m[me.id]), v = valor && valor[me.id] != null && isFinite(valor[me.id]) ? Number(valor[me.id]) : null, ok = v != null && v >= meta;
+            /* Crecimiento: cada punto por debajo de la meta resta 3. Lo demás, proporcional a la meta. */
+            var p = v == null ? null : ok ? 100 : Math.max(0, Math.min(99, Math.floor(me.id === "crecimiento" ? 100 - (meta - v) * 3 : meta > 0 ? v / meta * 100 : 0)));
+            return { id: me.id, nombre: me.nombre, valor: v, meta: meta, ok: ok, puntos: p };
+        });
+        if (!valor || !ind.length || ind.every(function (x) { return x.valor == null; })) return { puntaje: null, indicadores: ind };
+        return { puntaje: Math.floor(ind.reduce(function (s, x) { return s + (x.puntos || 0); }, 0) / ind.length), indicadores: ind };
+    }
+    /* Todo lo que muestra la pantalla del entrenador. persona null = todavía no lo ubicaron: se muestra desde la base. */
+    function tableroEntrenador(persona, cfg) {
+        var n = nivel(cfg, (persona && persona.nivel) || "base"), enMejora = n.orden < 0, i = NIVELES_HORA.indexOf(n.id);
+        var sigId = enMejora ? "base" : i >= 0 ? NIVELES_HORA[i + 1] : null, sig = sigId ? nivel(cfg, sigId) : null, valor = (persona && persona.num) || null;
+        var esc = NIVELES_HORA.map(function (id, k) {
+            return { id: id, nivel: nivel(cfg, id), hora: valorHora(cfg, id), estado: enMejora ? (k === 0 ? "sigue" : "lejos") : k === i ? "actual" : k < i ? "logrado" : k === i + 1 ? "sigue" : "lejos" };
+        }).reverse();
+        return { nivel: n, enMejora: enMejora, siguiente: sig, hora: valorHora(cfg, enMejora ? "base" : n.id), horaSiguiente: sig ? valorHora(cfg, sig.id) : null, valor: valor,
+            puntaje: sig ? puntaje(valor, cfg, sig.id).puntaje : null, escalera: esc };
+    }
+
+    var API = { NIVELES_HORA: NIVELES_HORA, valorHora: valorHora, puntaje: puntaje, tableroEntrenador: tableroEntrenador, NIVELES: NIVELES, FALTAS: FALTAS, PUNTOS: PUNTOS, TIPOS: TIPOS, VENTANA_DIAS: VENTANA_DIAS, niveles: niveles, nivel: nivel, vecino: vecino, siguientePaso: siguientePaso, cotizacion: cotizacion, tendencia: tendencia, ancho: ancho, mediana: mediana, carta: carta, norm: norm, dias: dias, METRICAS: METRICAS, METAS: METAS, ESCALONES_META: ESCALONES_META, tipoPersona: tipoPersona, percentil: percentil, metasDesde: metasDesde, porNumeros: porNumeros, faltaPara: faltaPara, cumple: cumple };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.CARRERA = API;
 })(this);

@@ -52,3 +52,6 @@
   .at-corte { font-size: .9em; } .at-hoy { padding-left: 12px; } .at-hoy b { font-size: 1.6em; }
 }
 @media (prefers-reduced-motion: reduce) { .at-barra i, .at-monto { transition: none; } }
+.at-suma { display: flex; flex-direction: column; gap: 6px; }
+.at-suma > div { display: flex; justify-content: space-between; gap: 12px; color: var(--kt-D6D8DC); }
+.at-suma b { white-space: nowrap; color: var(--kt-FFFFFF); } .at-suma b.at-mas { color: var(--kt-6FBF95); }

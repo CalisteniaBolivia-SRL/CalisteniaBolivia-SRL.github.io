@@ -170,7 +170,7 @@
             var aca = personas.filter(function (p) { return C.nivel(M.cfg, p.nivel || "base").id === n.id; });
             var cls = "cr-fila " + (n.orden > 0 ? "is-arriba" : n.orden < 0 ? "is-abajo" : "is-base") + (yoId && aca.some(function (p) { return p.id === yoId; }) ? " is-yo" : "");
             var fila = el("div", { class: cls, role: "listitem", style: "width:" + C.ancho(n.orden, maxA, maxB) + "%" }, [
-                el("h3", {}, [n.nombre, el("small", { text: (yoId ? "" : aca.length + (aca.length === 1 ? " persona" : " personas") + " · ") + n.pago })])
+                el("h3", {}, [n.nombre, el("small", { text: (yoId ? "" : aca.length + (aca.length === 1 ? " persona" : " personas") + " · ") + n.pago + (!yoId && C.valorHora(M.cfg, n.id) ? " · entrenadores " + (window.CM_MONEDA || "Bs") + " " + C.valorHora(M.cfg, n.id).toLocaleString("es-BO") + " por hora" : "") })])
             ]);
             if (yoId) { if (aca.some(function (p) { return p.id === yoId; })) fila.appendChild(el("span", { class: "cr-aca", text: "Estás acá" })); }
             else if (aca.length) fila.appendChild(el("div", { class: "cr-nombres" }, aca.map(function (p) {
@@ -217,6 +217,7 @@
             met ? kpi("Alumnos por turno", String(met.promedio), "promedio del trimestre") : null,
             nu && nu.tipo === "venta" ? kpi("Inscripciones vendidas (90 días)", String(nu.valor.ventas), nu.valor.crecimiento != null ? fmtMet("crecimiento", nu.valor.crecimiento) + " contra los 90 días anteriores" : "", nu.valor.crecimiento != null && nu.valor.crecimiento >= 0 ? "ok" : "warn") : null
         ]));
+        if (C.tipoPersona(p) === "entrenador") w.appendChild(tableroHora(p));
         w.appendChild(tarjetaNumeros(p, nu));
         w.appendChild(el("div", { class: "op-fila" }, [
             el("div", { class: "op-card" }, [el("h2", { text: "Cotización en el tiempo" }), grafico(evs)]),
@@ -327,11 +328,35 @@
         return card;
     }
 
+    /* La pirámide con el pago por hora: la misma pantalla que el entrenador ve en Embajadores. */
+    function tableroHora(p, mia) {
+        var suf = PY ? "?pais=paraguay" : "";
+        return NIVEL_ENT.armar({ persona: Object.assign({}, p, { num: valorDe(p) }), cfg: M.cfg, sinDatos: PY ? "En Paraguay la asistencia por entrenador todavía no está en el ERP: por ahora se mide con méritos y capacitación." : "",
+            enlaces: mia ? [{ texto: "Mi código de embajador", href: "embajadores.html" + suf }, { texto: "Mi clase de hoy", href: "entrenador.html" + suf }] : [] });
+    }
+    function editorHora() {
+        var campos = {}, card = el("div", { class: "op-card" }, [el("h2", { text: "Pago por hora de los entrenadores" }),
+            el("p", { class: "op-muted", text: "Lo que paga la hora en cada nivel, en " + (window.CM_MONEDA || "Bs") + ". Cada entrenador lo ve en su pirámide, con lo que ganaría si sube. Vacío = no se muestra." }),
+            el("div", { class: "cr-form" }, C.NIVELES_HORA.map(function (id) { var v = C.valorHora(M.cfg, id), i = campos[id] = el("input", { type: "number", min: "0", step: "1", value: v == null ? "" : String(v) }); return el("label", { class: "op-campo" }, [C.nivel(M.cfg, id).nombre, i]); }))]);
+        var g = el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar pago por hora", onclick: function () {
+            var h = {}, ant = 0, mal = false; C.NIVELES_HORA.forEach(function (id) { var v = Number(campos[id].value) || 0; h[id] = v; if (v && v < ant) mal = true; if (v) ant = v; });
+            if (mal) { msg("Cada nivel tiene que pagar igual o más que el de abajo.", "warn"); return; }
+            g.disabled = true;
+            col("car_cfg").doc("general").set({ hora: h, por: M.nombre, fecha_mod: ahora() }, { merge: true }).then(function () { M.cfg = Object.assign({}, M.cfg || {}, { hora: h }); msg("Pago por hora guardado.", "ok"); pintar(); }, function (er) { msg(errTxt(er), "bad"); g.disabled = false; });
+        } });
+        card.appendChild(el("div", { class: "op-acc" }, [g]));
+        card.appendChild(el("p", { class: "op-muted" , text: "Así lo ve un entrenador (persona inventada):" }));
+        card.appendChild(NIVEL_ENT.armar({ persona: NIVEL_ENT.EJEMPLO, cfg: M.cfg }));
+        return card;
+    }
+
     /* ---------- mi carrera ---------- */
     function vistaMia() {
         var p = M.personas.filter(function (x) { return x.uid === M.yo && x.activo !== false; })[0];
         if (!p) return el("div", { class: "op-card" }, [el("h2", { text: "Mi carrera" }), el("p", { class: "op-muted", text: "Todavía no estás en el diamante. Pedile a RRHH que te agregue con tu usuario del ERP." })]);
         var evs = eventosDe(p.id), n = C.nivel(M.cfg, p.nivel || "base"), arriba = C.vecino(M.cfg, n.id, 1), cot = C.cotizacion(evs);
+        if (C.tipoPersona(p) === "entrenador") return el("div", { style: "display:flex;flex-direction:column;gap:12px" }, [tableroHora(p, true),
+            el("div", { class: "op-card" }, [el("h2", { text: "Tu cotización" }), grafico(evs)]), el("div", { class: "op-card" }, [el("h2", { text: "Tu historial" }), historial(evs)])]);
         var faltan = requisitos(arriba);
         var w = el("div", { style: "display:flex;flex-direction:column;gap:12px" }, [
             el("div", { class: "op-kpis" }, [kpi("Tu escalón", n.nombre, n.pago), kpi("Tu cotización", String(cot.valor), "arrancaste en 100", cot.valor >= 100 ? "ok" : "bad"),
@@ -374,6 +399,7 @@
             }))])]));
         w.appendChild(card);
         /* Escalones */
+        if (M.config) w.appendChild(editorHora());
         if (M.config) w.appendChild(editorMetas());
         if (M.config) {
             var niv = C.niveles(M.cfg).map(function (n) { return Object.assign({}, n); });

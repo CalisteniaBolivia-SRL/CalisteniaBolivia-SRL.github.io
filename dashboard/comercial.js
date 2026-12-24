@@ -241,7 +241,7 @@
             var d = datos(r) || {};
             S.yo = d.ejecutiva || null; S.equipo = d.equipo || []; S.asignaciones = d.asignaciones || [];
             S.ultimas = d.ultimas_gestiones || []; S.tareas = d.tareas || []; S.guiones = d.guiones || []; S.comisiones = d.comisiones || [];
-            S.avance = d.avance_bono || null; S.ranking = d.ranking || null; S.comSinDatos = !!d.comisiones_sin_datos;
+            S.avance = d.avance_bono || null; S.fijo = d.fijo || 0; S.ranking = d.ranking || null; S.comSinDatos = !!d.comisiones_sin_datos;
             celebrarNuevas();
             S.sinHerramientas = false; S.errorYo = null;
             escucharMias();
@@ -528,7 +528,7 @@
 
     function ultimoPorChica() { var u = {}; (S.ultimas || []).forEach(function (g) { if (g.key_ejecutiva && (!u[g.key_ejecutiva] || g.fecha_on > u[g.key_ejecutiva])) u[g.key_ejecutiva] = g.fecha_on; }); return u; }
     function ctxLista(ej, soloVer) {
-        return { yo: ej, avance: S.avance || (window.COM_vivo && COM_vivo.avance) || null, asignaciones: S.asignaciones, ultimas: S.ultimas, gestiones: S.ultimas, guiones: S.guiones,
+        return { yo: ej, avance: S.avance || (window.COM_vivo && COM_vivo.avance) || null, fijo: S.fijo || 0, asignaciones: S.asignaciones, ultimas: S.ultimas, gestiones: S.ultimas, guiones: S.guiones,
             tareas: soloVer ? [] : S.tareas.filter(function (t) { return !t.key_ejecutiva || t.key_ejecutiva === ej.key; }),
             comisiones: soloVer ? (S.comRecientes || []).filter(function (x) { return x.key_ejecutiva === ej.key; }) : S.comisiones,
             llamar: llamar, avisar: avisar, soloVer: soloVer, gestionar: soloVer ? gestionLista() : null, recargar: function () { return cargar({ ligero: true }); } };

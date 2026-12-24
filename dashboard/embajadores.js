@@ -316,6 +316,22 @@
     }
 
 
+    /* ---------- entrenador: mi nivel y cuánto gano ---------- */
+    /* Es entrenador si está en el diamante como tal, o si su rol del ERP trae «Mi entrenamiento». */
+    function cargarNivel() {
+        return Promise.all([col("car_persona").where("uid", "==", M.yo).get().then(function (q) { return q.docs.map(function (x) { return Object.assign({ id: x.id }, x.data()); }).filter(function (p) { return p.activo !== false; })[0] || null; }),
+            col("car_cfg").doc("general").get().then(function (x) { return x.exists ? x.data() : null; })]).then(function (a) {
+            var cl = (CMFB.estado && CMFB.estado.claims) || {}, rol = ((PY ? cl.tableros_py : cl.tableros) || []).indexOf("mi_entrenamiento") >= 0;
+            M.nivel = a[0] ? (window.CARRERA.tipoPersona(a[0]) === "entrenador" ? { persona: a[0], cfg: a[1] } : null) : rol && !M.admin ? { persona: null, cfg: a[1] } : null;
+        }).catch(function () { M.nivel = null; });
+    }
+    function vistaNivel() {
+        var suf = PY ? "?pais=paraguay" : "", ir = function (v) { return function () { M.vista = v; msg(""); pintar(); }; };
+        return NIVEL_ENT.armar({ persona: M.nivel.persona, cfg: M.nivel.cfg, embajador: M.emb ? E.historial(M.comisiones, M.ventas, M.prospectos, M.cfg, hoy()).esteMes : 0,
+            sinDatos: PY ? "En Paraguay la asistencia por entrenador todavía no está en el ERP: por ahora se mide con méritos y capacitación." : "",
+            enlaces: [M.emb ? { texto: "Mis ganancias con mi código", alTocar: ir("ganancias") } : { texto: "Sumarme como embajador", alTocar: ir("contrato") }, { texto: "Premios del trabajador del mes", href: "entrenador.html" + suf + "#premios" }, { texto: "Mi clase de hoy", href: "entrenador.html" + suf }] });
+    }
+
     /* ---------- embajador: mis ganancias, metas y «cómo ganás plata» ---------- */
     var MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
     function mesTxt(k) { return MESES[+k.slice(5, 7) - 1] + " " + k.slice(0, 4); }
@@ -418,6 +434,7 @@
     function tabs() {
         var t = $("em-tabs"); t.textContent = "";
         var mias = M.emb ? [["ganancias", "Mis ganancias"], ["semana", "Mi semana"], ["foto", "Mi foto con QR"], ["productos", "Vender productos"], ["franquicia", "Vender franquicias"], ["contrato", "Contrato"]] : [["contrato", "Contrato"]];
+        if (M.nivel) mias.unshift(["nivel", "Mi nivel y cuánto gano"]);
         var adm = M.admin ? [["revisar", "Revisar capturas", M.A ? M.A.pruebas.filter(function (p) { return p.estado === "revision"; }).length : 0], ["equipo", "Embajadores"], ["admref", "Comisiones y referidos"], ["config", "Configuración"]] : [];
         mias.concat(adm).forEach(function (x) {
             var b = el("button", { type: "button", role: "tab", class: M.vista === x[0] ? "is-on" : "", "aria-selected": M.vista === x[0] ? "true" : "false" }, [x[1], x[2] ? el("b", { text: String(x[2]) }) : null]);
@@ -428,7 +445,8 @@
         if (!M.emb && ["ganancias", "semana", "foto", "premios", "productos", "franquicia"].indexOf(M.vista) >= 0) M.vista = "contrato";
         tabs(); var v = $("em-vista"); v.textContent = "";
         if (M.sinReglas) v.appendChild(el("p", { class: "op-msg is-warn", text: "Este módulo todavía no está habilitado para guardar datos (falta publicar las reglas del sistema). Se puede recorrer, pero no guarda." }));
-        v.appendChild(M.vista === "admref" ? vistaReferidos() : M.vista === "referidos" ? vistaGanancias(true) : M.vista === "ganancias" ? vistaGanancias(false) : M.vista === "foto" ? vistaFoto() : M.vista === "premios" ? vistaPremios() : M.vista === "productos" ? vistaProductos() : M.vista === "franquicia" ? vistaFranquicia() : M.vista === "revisar" ? vistaRevisar() : M.vista === "equipo" ? vistaEquipo()
+        if (M.vista === "nivel" && !M.nivel) M.vista = M.emb ? "ganancias" : "contrato";
+        v.appendChild(M.vista === "nivel" ? vistaNivel() : M.vista === "admref" ? vistaReferidos() : M.vista === "referidos" ? vistaGanancias(true) : M.vista === "ganancias" ? vistaGanancias(false) : M.vista === "foto" ? vistaFoto() : M.vista === "premios" ? vistaPremios() : M.vista === "productos" ? vistaProductos() : M.vista === "franquicia" ? vistaFranquicia() : M.vista === "revisar" ? vistaRevisar() : M.vista === "equipo" ? vistaEquipo()
             : M.vista === "config" ? vistaConfig() : M.vista === "semana" ? vistaSemana() : vistaContrato());
     }
 
@@ -437,7 +455,11 @@
     $("cm-salir").onclick = function () { if (window.CM) CM.cerrarSesion(); if (window.CMFB) CMFB.salir(); try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
     if (DEMO) {
         $("em-eyebrow").textContent = "VISTA DE EJEMPLO · así ve su panel un embajador (datos inventados)";
-        datosDemo(); M.vista = "ganancias"; msg(""); pintar(); return;
+        datosDemo(); M.vista = "ganancias"; msg("");
+        /* Los montos por hora salen de la base: sin sesión, el ejemplo se ve sin montos. */
+        var verNivel = function (cfg) { M.nivel = { persona: NIVEL_ENT.EJEMPLO, cfg: cfg }; if (/#nivel/.test(location.hash)) M.vista = "nivel"; pintar(); };
+        CMFB.listo.then(function () { return col("car_cfg").doc("general").get(); }).then(function (x) { verNivel(x.exists ? x.data() : null); }, function () { verNivel(null); });
+        return;
     }
     /* Antes de decidir si es administrador se rehacen los permisos (el token puede traer los del último ingreso, hasta 30 días). */
     CMFB.listo.then(function () { return CMFB.renovar ? CMFB.renovar() : null; }).then(function () {
@@ -450,8 +472,8 @@
         M.yo = CMFB.usuarioKey(); M.nombre = (window.CM_USUARIO && CM_USUARIO.nombre) || CMFB.nombre() || cl.nombre || "";
         M.admin = CMFB.sesionVigente() && (CMFB.tieneRolPais("direccion") || CMFB.tieneRolPais("administracion") || CMFB.tieneRolPais("marketing"));
         msg("Cargando…");
-        return Promise.all([cargar(), M.admin ? cargarAdmin() : null]).then(function () {
-            M.vista = /#referidos/.test(location.hash) ? "referidos" : M.emb ? "ganancias" : M.admin ? "equipo" : "contrato"; msg(""); pintar();
+        return Promise.all([cargar(), M.admin ? cargarAdmin() : null, cargarNivel()]).then(function () {
+            M.vista = /#referidos/.test(location.hash) ? "referidos" : M.nivel ? "nivel" : M.emb ? "ganancias" : M.admin ? "equipo" : "contrato"; msg(""); pintar();
         }, function (e) { msg(errTxt(e), "bad"); pintar(); });
     });
 })();
