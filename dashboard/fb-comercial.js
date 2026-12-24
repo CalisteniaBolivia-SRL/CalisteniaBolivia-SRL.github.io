@@ -352,6 +352,8 @@
             }), sin_vincular: com.sin_vincular || [], regla: regla().desde && r.hasta >= regla().desde ? regla() : null, comision_por_venta: COMISION_BS, ventana_dias: VENTANA_DIAS };
         });
     });
+    /* Honorario fijo mensual de las ATC (com_config/atc_fijo). El monto lo carga la Jefa o Dirección en «Cómo gano»; no va en el código. */
+    function honorario() { return col("com_config").doc("atc_fijo").get().then(function (d) { return (d.exists && Number(d.data().monto)) || 0; }, function () { return 0; }); }
     CMFB.registrar("comercial_mi_trabajo", function (a) {
         var r = rango(a);
         return yo().then(function (e) {
@@ -359,14 +361,14 @@
                del ERP): la ATC no necesita conexión con Calistenia. */
             var com = comisionesConfirmadas(e.key, r.desde, r.hasta).catch(function () { return null; });
             return Promise.all([equipo(), asignaciones(e.key), gestionesDesde(menosDias(hoy(), 366)), tareas(e.key), guiones(), com,
-                col("com_config").doc("atc_bono").get().then(function (d) { return d.exists ? d.data() : null; }, function () { return null; })]).then(function (x) {
+                col("com_config").doc("atc_bono").get().then(function (d) { return d.exists ? d.data() : null; }, function () { return null; }), honorario()]).then(function (x) {
                 var nom = nombresEquipo(x[0]), todas = x[5];
                 var mias = todas ? todas.filter(function (c) { return c.key_ejecutiva === e.key; }) : null;
                 var ranking = null;   // el puesto en el equipo ya no se muestra a la ATC
                 x[5] = mias;
                 return { data: { ejecutiva: e, ranking: ranking, equipo: x[0], asignaciones: x[1].filter(function (a) { return a.key_ejecutiva === e.key; }), ultimas_gestiones: ultimas(x[2], nom),
                     tareas: x[3].map(function (t) { return Object.assign({}, t, { ejecutiva: t.key_ejecutiva ? nom[t.key_ejecutiva] : null }); }),
-                    guiones: x[4], avance_bono: x[6], comisiones: x[5] || [], comisiones_sin_datos: x[5] === null, comision_por_venta: COMISION_BS, ventana_dias: VENTANA_DIAS } };
+                    guiones: x[4], avance_bono: x[6], fijo: x[7], comisiones: x[5] || [], comisiones_sin_datos: x[5] === null, comision_por_venta: COMISION_BS, ventana_dias: VENTANA_DIAS } };
             });
         });
     });

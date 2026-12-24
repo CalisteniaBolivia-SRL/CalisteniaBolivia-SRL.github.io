@@ -1,0 +1,37 @@
+/* Nivel y ganancia del entrenador (nivel-entrenador.js). Esquinas rectas, fichas de tema.css. */
+.ne { display: flex; flex-direction: column; background: var(--kb-16181B); border: 1px solid var(--kl-2B2E33); border-top: 3px solid #E30613; font-variant-numeric: tabular-nums; container-type: inline-size; }
+.ne > * { padding: 16px 18px; border-bottom: 1px solid var(--kl-2B2E33); margin: 0; }
+.ne > :last-child { border-bottom: 0; }
+.ne h2, .ne h3 { margin: 0; color: var(--kt-FFFFFF); }
+.ne p { margin: 0; color: var(--kt-D6D8DC); line-height: 1.5; }
+.ne-lbl { display: block; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; font-weight: 600; color: var(--kt-A4A8AF); }
+.ne-num { display: block; font: 700 clamp(46px, 12cqi, 84px)/1 "Barlow Condensed", "Arial Narrow", Arial, sans-serif; color: var(--kt-FFFFFF); }
+.ne-num small { font-size: .32em; color: var(--kt-A4A8AF); font-weight: 600; }
+.ne-cab { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 18px; align-items: center; }
+.ne-cab > div { display: flex; flex-direction: column; gap: 6px; }
+.ne-sube { color: var(--kt-6FBF95); font-weight: 600; }
+.ne-vel { align-items: center; text-align: center; }
+.ne-vel svg { width: 100%; max-width: 220px; display: block; }
+.ne-vel .pista { stroke: var(--kb-2B2E33); } .ne-vel .aguja { stroke: var(--kt-FFFFFF); } .ne-vel .eje, .ne-vel .num { fill: var(--kt-FFFFFF); } .ne-vel .num { font-weight: 700; }
+.ne-pir { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.ne-esc { box-sizing: border-box; min-height: 52px; padding: 8px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font: inherit; text-align: left; color: var(--kt-FFFFFF); background: var(--kb-121316); border: 1px solid var(--kl-3A3E44); border-radius: 0; cursor: pointer; }
+.ne-esc:hover { border-color: var(--kl-FFFFFF); }
+.ne-esc:focus-visible { outline: 2px solid var(--kt-FFFFFF); outline-offset: 2px; }
+.ne-esc small { display: block; font-size: 12px; color: var(--kt-A4A8AF); }
+.ne-esc b { font: 700 1.5em/1 "Barlow Condensed", "Arial Narrow", Arial, sans-serif; white-space: nowrap; }
+.ne-esc.is-logrado { border-color: #3B5A47; background: var(--kb-111A15); }
+.ne-esc.is-actual { background: #E30613; border-color: #E30613; color: #FFFFFF; }
+.ne-esc.is-actual small { color: #FFFFFF; font-weight: 700; }
+.ne-esc[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--kt-FFFFFF); }
+.ne-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.ne-ind { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 8px 0; color: var(--kt-D6D8DC); font-size: 14px; }
+.ne-ind b { color: var(--kt-FFFFFF); } .ne-ind.is-ok b { color: var(--kt-6FBF95); }
+.ne-ind i { grid-column: 1 / -1; display: block; height: 8px; background: var(--kb-2B2E33); }
+.ne-ind i > s { display: block; height: 100%; background: #E30613; } .ne-ind.is-ok i > s { background: #6FBF95; }
+.ne ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.6; color: var(--kt-D6D8DC); font-size: 14px; }
+.ne-cta { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px; align-items: center; }
+.ne-cta label { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; color: var(--kt-FFFFFF); }
+.ne-cta input { grid-column: 1 / -1; width: 100%; accent-color: #E30613; }
+.ne-cta .ne-num { font-size: 46px; color: var(--kt-6FBF95); }
+.ne-mas { display: flex; flex-wrap: wrap; gap: 8px; }
+@container (max-width: 560px) { .ne-cab, .ne-dos, .ne-cta { grid-template-columns: 1fr; } .ne-esc { min-width: 58%; } }

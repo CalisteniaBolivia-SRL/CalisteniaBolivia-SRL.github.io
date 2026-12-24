@@ -49,3 +49,26 @@ test("metas desde los datos: percentiles del equipo", () => {
   const m = C.metasDesde("venta", { ventas: [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110] });
   assert.equal(m.destacado.ventas, 60); assert.equal(m.destacado.crecimiento, 0); assert.equal(m.administrador.crecimiento, 10);
 });
+
+/* ---------- entrenadores: pago por hora (montos inventados) ---------- */
+const HORA = { hora: { base: 10, profesional: 20, destacado: 30, referente: 40, administrador: 50 } };
+test("la pirámide marca el nivel actual, los superados y el que sigue", () => {
+  const t = C.tableroEntrenador({ nivel: "destacado" }, HORA);
+  assert.deepEqual(t.escalera.map((x) => x.estado), ["lejos", "sigue", "actual", "logrado", "logrado"]);
+  assert.equal(t.hora, 30); assert.equal(t.horaSiguiente, 40);
+});
+test("sin ubicar arranca en la base; en el más alto no hay siguiente; sin montos no inventa", () => {
+  assert.equal(C.tableroEntrenador(null, HORA).hora, 10);
+  assert.equal(C.tableroEntrenador(null, HORA).puntaje, null);
+  assert.equal(C.tableroEntrenador({ nivel: "administrador" }, HORA).siguiente, null);
+  assert.equal(C.tableroEntrenador({ nivel: "base" }, null).hora, null);
+});
+test("en plan de mejora cobra la base y su próximo paso es volver a la base", () => {
+  const t = C.tableroEntrenador({ nivel: "en_mejora" }, HORA);
+  assert.equal(t.hora, 10); assert.equal(t.siguiente.id, "base"); assert.ok(!t.escalera.some((x) => x.estado === "actual"));
+});
+test("el puntaje llega a 100 solo si cumple todas las metas", () => {
+  assert.equal(C.puntaje({ alumnos: 315, promedio: 12, crecimiento: 0 }, null, "destacado").puntaje, 100);
+  const p = C.puntaje({ alumnos: 900, promedio: 30, crecimiento: -1 }, null, "destacado").puntaje; assert.ok(p < 100 && p >= 98);
+  assert.equal(C.puntaje(null, null, "destacado").puntaje, null);
+});

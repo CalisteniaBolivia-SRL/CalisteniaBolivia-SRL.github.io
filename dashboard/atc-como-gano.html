@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="tablero-base.css?v=1">
 <script src="pais.js?v=55"></script>
 <script>
-/* Presentación para las ATC. Mismo ingreso que Atención al Cliente. No lee datos de nadie: el ejemplo es inventado. */
+/* Presentación para las ATC. Mismo ingreso que Atención al Cliente. El ejemplo es inventado; de la base solo lee el honorario fijo (com_config/atc_fijo). */
 (function () {
     var s = null;
     try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
@@ -22,7 +22,7 @@
 })();
 </script>
 <link rel="stylesheet" href="sobrio.css?v=9">
-<link rel="stylesheet" href="atc-tablero.css?v=1">
+<link rel="stylesheet" href="atc-tablero.css?v=2">
 <link rel="stylesheet" href="tema.css?v=6">
 <script src="tema.js?v=8"></script>
 <style>
@@ -40,18 +40,27 @@
   .cg-sim label.cg-b { display: flex; }
   .cg-tot { text-align: right; min-width: 220px; } .cg-tot b { display: block; font: 700 64px/1 "Barlow Condensed", "Arial Narrow", Arial, sans-serif; color: var(--kt-6FBF95); font-variant-numeric: tabular-nums; }
   .cg ul { margin: 14px 0 0; padding-left: 1.2em; color: var(--kt-D6D8DC); line-height: 1.6; max-width: 70ch; } .cg li b { color: var(--kt-FFFFFF); }
+  .cg-fijo { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; color: var(--kt-D6D8DC); } .cg-fijo input { font: inherit; padding: 10px; width: 160px; background: var(--kb-0E0F11); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); border-radius: 0; } .cg-fijo button { font: inherit; font-weight: 600; padding: 10px 18px; background: #E30613; color: #FFFFFF; border: 0; border-radius: 0; cursor: pointer; }
   @media (max-width: 700px) { .cg-sim { grid-template-columns: 1fr; } .cg-tot { text-align: left; } .cg-sim label { grid-template-columns: 110px 1fr 32px; } .cg .at-tar { grid-template-columns: 1fr 1fr; } }
 </style>
 </head>
 <body>
 <div class="cm-barra"><a href="./">← Centro de mando</a><a id="cg-lista" href="comercial.html?vista=atc">Mi tablero</a><a href="manual.html#atencion">Manual</a><a href="escuela.html">Escuela de ventas</a></div>
 <main class="cg" id="cg"></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=2"></script>
+<script src="cm-firebase.js?v=22"></script>
 <script src="promociones-logica.js?v=1"></script>
 <script src="atc-regla.js?v=2"></script>
-<script src="atc-tablero.js?v=1"></script>
+<script src="atc-tablero.js?v=2"></script>
 <script>
 (function () {
     "use strict";
+    var pre = window.CM_PAIS === "paraguay" ? "py_" : "", docFijo = function () { return firebase.firestore().collection(pre + "com_config").doc("atc_fijo"); };
+    CMFB.listo.then(function () { return docFijo().get(); }).then(function (x) { return (x.exists && Number(x.data().monto)) || 0; }).catch(function () { return 0; }).then(pintar);
+    function pintar(fijo) {
     var R = ATC_regla, r = R.regla(), T = ATC_tablero, bs = T.bs, cont = document.getElementById("cg"), PY = window.CM_PAIS === "paraguay";
     if (PY) document.getElementById("cg-lista").href = "comercial.html?vista=atc&pais=paraguay";
     function h(html) { var d = document.createElement("section"); d.innerHTML = html; cont.appendChild(d); return d; }
@@ -67,11 +76,11 @@
     var per = R.periodoDe(r.desde), P = PROMO_LOGICA, d = function (n) { return P.sumar(per.desde, n); }, com = [], add = function (t, n, i, cli) { com.push({ tipo: t, comision: r[t], fecha_venta: d(n) + "T" + i, cliente: cli || "Cliente", paquete: t === "nuevo" ? "Plan mensual" : t === "recuperado" ? "Reactívate" : "Plan mensual", anulada: false }); };
     for (var i = 0; i < 34; i++) add("renovacion", i % 18, "09:10"); for (i = 0; i < 13; i++) add("nuevo", i % 18, "11:20"); for (i = 0; i < 8; i++) add("recuperado", i % 18, "17:05");
     add("recuperado", 18, "18:42", "Marcos Ejemplo"); add("nuevo", 18, "17:15", "Lucía Ejemplo"); add("renovacion", 18, "12:30", "Pablo Ejemplo"); add("nuevo", 18, "10:05", "Rocío Ejemplo");
-    s.appendChild(T.armar({ yo: { key: "ejemplo", nombre: "Valeria Ejemplo", sucursales: ["Centro"] }, comisiones: com, periodo: per, hoy: d(18), avance: { desde: per.desde, sucursales: { centro: 82 } }, pendientes: 26, porConfirmar: 1, ejemplo: true }));
+    s.appendChild(T.armar({ yo: { key: "ejemplo", nombre: "Valeria Ejemplo", sucursales: ["Centro"] }, comisiones: com, periodo: per, hoy: d(18), fijo: fijo, avance: { desde: per.desde, sucursales: { centro: 82 } }, pendientes: 26, porConfirmar: 1, ejemplo: true }));
 
-    s = h("<h2>Hacé tu cuenta</h2><div class='cg-sim'><div id='cg-c'></div><div class='cg-tot'><span class='at-lbl'>Comisión del período</span><b id='cg-t'></b><span class='at-sub' id='cg-v'></span></div></div>");
+    s = h("<h2>Hacé tu cuenta</h2><div class='cg-sim'><div id='cg-c'></div><div class='cg-tot'><span class='at-lbl'>" + (fijo ? "Tu ganancia del mes" : "Comisión del período") + "</span><b id='cg-t'></b><span class='at-sub' id='cg-v'></span></div></div>");
     var val = { renovacion: 45, nuevo: 18, recuperado: 12 }, bono = false, c = s.querySelector("#cg-c");
-    function total() { var n = 0, m = bono ? r.bono : 0; Object.keys(val).forEach(function (k) { n += val[k]; m += val[k] * r[k]; }); s.querySelector("#cg-t").textContent = bs(m); s.querySelector("#cg-v").textContent = n + " ventas" + (bono ? " + bono" : ""); }
+    function total() { var n = 0, m = fijo + (bono ? r.bono : 0); Object.keys(val).forEach(function (k) { n += val[k]; m += val[k] * r[k]; }); s.querySelector("#cg-t").textContent = bs(m); s.querySelector("#cg-v").textContent = (fijo ? bs(fijo) + " fijo + " : "") + n + " ventas" + (bono ? " + bono" : ""); }
     [["renovacion", "Renovaciones", 150], ["nuevo", "Clientes nuevos", 60], ["recuperado", "Recuperados", 60]].forEach(function (x) {
         var l = document.createElement("label"), i = document.createElement("input"), o = document.createElement("output");
         i.type = "range"; i.min = 0; i.max = x[2]; i.value = val[x[0]]; o.textContent = val[x[0]]; l.append(x[1], i, o); c.appendChild(l);
@@ -80,7 +89,17 @@
     var lb = document.createElement("label"), ck = document.createElement("input"); lb.className = "cg-b"; ck.type = "checkbox"; ck.onchange = function () { bono = ck.checked; total(); }; lb.append(ck, "Mi sucursal superó su promedio (+" + bs(r.bono) + ")"); c.appendChild(lb); total();
 
     h("<h2>Justo para todas las sucursales</h2><p>Donde entra mucha gente hay más renovaciones, que valen " + bs(r.renovacion) + ". Lo que más paga es lo que depende de vos: recuperar a un cliente vale lo mismo que " + Math.round(r.recuperado / r.renovacion) + " renovaciones. Y el bono compara a tu sucursal con ella misma, no con las más grandes.</p>");
-    h("<h2>Reglas claras</h2><ul><li>La venta es de quien la <b>cobra en su caja</b>, con su usuario.</li><li>No suman becas, cortesías, pase diario ni ventas a crédito sin pago. Si una venta se anula, su comisión también.</li><li>Un plan para dos o más personas es <b>una venta</b>: cuenta el tipo que más paga.</li><li>El período va del <b>26 al 25</b>. No hay tope.</li><li>Tu contador sube cuando la venta se confirma con el registro de caja.</li><li>Las ventas anteriores al " + T.dia(r.desde) + " se pagan con la regla anterior.</li></ul>");
+    h("<h2>Reglas claras</h2><ul><li>La venta es de quien la <b>cobra en su caja</b>, con su usuario.</li><li>No suman becas, cortesías, pase diario ni ventas a crédito sin pago. Si una venta se anula, su comisión también.</li><li>Un plan para dos o más personas es <b>una venta</b>: cuenta el tipo que más paga.</li><li>El período va del <b>26 al 25</b>. No hay tope.</li><li>Tu contador sube cuando la venta se confirma con el registro de caja.</li><li>Las ventas anteriores al " + T.dia(r.desde) + " se pagan con la regla anterior.</li>" + (fijo ? "<li>El honorario fijo es mensual, por prestación de servicios. Las comisiones y el bono se suman aparte.</li>" : "") + "</ul>");
+    /* Solo la Jefa de ATC o Dirección: cargar el honorario fijo del país. */
+    if (CMFB.sesionVigente() && CMFB.tieneRolPais("jefe_atc")) {
+        s = h("<h2>Honorario fijo mensual</h2><p class='cg-ej'>Esto lo ven solo la Jefa de ATC y Dirección. Es la base que aparece en el tablero de cada ejecutiva; vacío, no se muestra.</p><div class='cg-fijo'><input type='number' min='0' step='1' aria-label='Honorario fijo mensual'><button type='button'>Guardar</button><span role='status'></span></div>");
+        var inp = s.querySelector("input"), est = s.querySelector("[role=status]"); inp.value = fijo || "";
+        s.querySelector("button").onclick = function () {
+            var v = Math.round(Number(inp.value) || 0); est.textContent = "Guardando…";
+            docFijo().set({ monto: v, fecha: new Date().toISOString(), por: CMFB.usuarioKey() }).then(function () { cont.textContent = ""; pintar(v); }, function (e) { est.textContent = e.code === "permission-denied" ? "Tu usuario no tiene permiso para cambiarlo." : e.message; });
+        };
+    }
+    }
 })();
 </script>
 </body>

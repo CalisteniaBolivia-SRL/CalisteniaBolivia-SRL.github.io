@@ -29,20 +29,21 @@
         }));
     }
 
-    /* d: { yo, comisiones, periodo, hoy, avance {desde, sucursales}, porConfirmar, recuperables, soloVer, ejemplo } */
+    /* d: { yo, comisiones, periodo, hoy, avance {desde, sucursales}, fijo (honorario mensual, 0 = no se muestra), porConfirmar, recuperables, soloVer, ejemplo } */
     function armar(d) {
         var r = d.regla || R.regla(), nueva = R.rige(d.periodo.desde, r), viene = !nueva && !!r.desde, s = R.resumen(d.comisiones, d.periodo, d.hoy);
         var sucs = (d.yo.sucursales || []).map(nombre), ini = nombre(d.yo.nombre).split(" ").slice(0, 2).map(function (x) { return x.charAt(0); }).join("");
-        var monto = el("b", { class: "at-monto" }); contar(monto, s.total, d.yo.key || "x");
+        var monto = el("b", { class: "at-monto" }); var fijo = Number(d.fijo) || 0; contar(monto, fijo + s.total, d.yo.key || "x");
         var caja = el("section", { class: "at", "aria-label": "Tu tablero de ventas" }, [
             el("div", { class: "at-cab" }, [el("span", { class: "at-avatar", "aria-hidden": "true", text: ini }),
                 el("div", { class: "at-quien" }, [el("span", { class: "at-cargo", text: "Ejecutiva/o Comercial" }), el("b", { text: nombre(d.yo.nombre) }), el("span", { text: sucs.length ? "Sucursal " + sucs.join(", ") : "Sin sucursal asignada" })]),
                 el("div", { class: "at-corte" }, [el("span", { text: "Corte del período" }), el("b", { text: dia(d.periodo.hasta) }), el("span", { text: s.faltan === 0 ? "cierra hoy" : s.faltan === 1 ? "falta 1 día" : "faltan " + s.faltan + " días" })])]),
             el("div", { class: "at-grande" }, [
-                el("div", {}, [el("span", { class: "at-lbl", text: d.soloVer ? "Comisión que lleva generada" : "Comisión que llevás generada" }), monto,
-                    el("span", { class: "at-sub", text: s.ventas + (s.ventas === 1 ? " venta cerrada" : " ventas cerradas") + (s.ritmo ? " · a este ritmo cierra en " + bs(s.ritmo) : "") })]),
+                el("div", {}, [el("span", { class: "at-lbl", text: fijo ? "Ganancia de este período" : d.soloVer ? "Comisión que lleva generada" : "Comisión que llevás generada" }), monto,
+                    el("span", { class: "at-sub", text: s.ventas + (s.ventas === 1 ? " venta cerrada" : " ventas cerradas") + (s.ritmo ? " · a este ritmo cierra en " + bs(fijo + s.ritmo) : "") })]),
                 el("div", { class: "at-hoy" + (s.ventasHoy ? " is-on" : "") }, [el("span", { class: "at-lbl", text: "Hoy" }), el("b", { text: "+" + bs(s.hoy) }), el("span", { class: "at-sub", text: s.ventasHoy + (s.ventasHoy === 1 ? " venta" : " ventas") })])])
         ]);
+        if (fijo) caja.appendChild(el("div", { class: "at-suma" }, [el("div", {}, [el("span", { text: "Honorario fijo por prestación de servicios" }), el("b", { text: bs(fijo) })]), el("div", {}, [el("span", { text: "Comisiones y bono" }), el("b", { class: "at-mas", text: "+" + bs(s.total) })])]));
         if (nueva) {
             caja.appendChild(el("div", { class: "at-tipos" }, [["renovacion", "Renovaciones"], ["nuevo", "Clientes nuevos"], ["recuperado", "Recuperados"]].map(function (x) {
                 return el("div", { class: "at-tipo is-" + x[0] }, [el("span", { text: x[1] }), el("b", { text: String(s.por[x[0]].n) }), el("small", { text: bs(s.por[x[0]].total) + " · " + bs(r[x[0]]) + " cada venta" })]);

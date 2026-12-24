@@ -319,7 +319,7 @@
             el("h2", { class: "ml-fecha", text: fechaLarga() }),
             el("div", { class: "ml-segs", "aria-hidden": "true" }, Array.from({ length: Math.min(meta, 60) }, function (_, i) { return el("i", { class: i < Math.round(Math.min(contactosHoy, meta) / meta * Math.min(meta, 60)) ? "is-on" : "" }); })),
             el("div", { class: "ml-cuenta" }, [el("span", {}, [el("b", { text: String(contactosHoy) }), " de " + meta + " contactos hechos hoy"]), el("span", { text: ventasHoy + (ventasHoy === 1 ? " venta hoy" : " ventas hoy") })]),
-            window.ATC_tablero ? ATC_tablero.armar({ yo: ctx.yo, comisiones: (ctx.comisiones || []).filter(function (x) { return x.key_ejecutiva === ctx.yo.key; }), periodo: per, hoy: h, avance: ctx.avance, soloVer: ctx.soloVer, pendientes: pend.length,
+            window.ATC_tablero ? ATC_tablero.armar({ yo: ctx.yo, comisiones: (ctx.comisiones || []).filter(function (x) { return x.key_ejecutiva === ctx.yo.key; }), periodo: per, hoy: h, avance: ctx.avance, fijo: ctx.fijo, soloVer: ctx.soloVer, pendientes: pend.length,
                 porConfirmar: porConfirmar(mias, confirmadas, per) }) : incentivo(ctx, per, reportadas, confirmadas.length, confHoy)
         ]));
 
