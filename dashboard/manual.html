@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Manual de uso · Centro de mando</title>
 <link rel="icon" href="../images/132458707.png">
-<script src="pais.js?v=53"></script>
+<script src="pais.js?v=54"></script>
 <link rel="stylesheet" href="tablero-base.css?v=1">
 <style>
   .mn { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; display: flex; flex-direction: column; gap: 18px; }
@@ -274,6 +274,11 @@
       '<h3>Qué es</h3><p>Estudio de mercado: un <b>mapa de calor</b> de dónde están los clientes que usan la app y una tabla de <b>de dónde a dónde se mueven</b>. <b>Solo Dirección</b>. Cada país ve solo los suyos.</p>' +
       '<h3>De dónde sale</h3><p>La app, <b>solo si el cliente acepta</b> el aviso, manda su posición aproximada (unos 100 metros) al abrirla y cada pocos minutos <b>mientras está abierta</b>; con la app cerrada no se sigue a nadie. No se guarda nombre, teléfono ni correo, y el identificador cambia cada día: se ve por dónde se movió un celular en el día, no se lo puede seguir de un día a otro. Los datos empiezan a juntarse cuando los clientes instalan la versión nueva.</p>' +
       '<h3>Cómo se usa</h3><ul><li>Elegí hoy, 7 o 30 días, y la franja del día (mañana, tarde, noche).</li><li>Las zonas más rojas son donde hay más clientes; los puntos blancos son las sucursales.</li><li>La tabla muestra los cambios de zona más frecuentes, con la sucursal más cercana como referencia.</li></ul>' },
+    { id: "ingresos_anio", titulo: "Ingresos del año por sucursal", rol: "Dirección · Administración · Accionistas", permisos: ["direccion", "administracion", "contabilidad", "accionistas"], html:
+      '<h3>Qué es</h3><p>Cuánto lleva cada sucursal en el año, mes por mes. Igual en Bolivia y en Paraguay (cada país ve solo lo suyo).</p>' +
+      '<h3>Cómo se usa</h3><ul><li><b>Año</b>: elegí el año (el actual cuenta hasta hoy).</li><li><b>Sucursal</b>: todas juntas o una sola. También podés tocar una fila de la tabla para verla sola; otro toque vuelve a todas.</li></ul>' +
+      '<h3>Qué muestra</h3><ul><li>Lo que llevamos en el año, el mes en curso, el promedio de los meses cerrados y el mejor mes, con la comparación contra el año anterior a la misma fecha.</li><li>Un gráfico de los 12 meses: barra roja el año elegido, línea punteada el año anterior.</li><li>La tabla sucursal por mes, con el total del año, cuánto pesa cada sucursal y cómo va contra el año anterior.</li></ul>' +
+      '<h3>De dónde sale</h3><p>De las ventas de paquetes registradas en el sistema (lo mismo que suma el Tablero de sedes). Los meses cerrados se guardan en el navegador para que la próxima vez abra rápido.</p>' },
     { id: "tracker", titulo: "Tracker en vivo · Supervisores", rol: "Dirección · Administración", permisos: ["direccion", "administracion"], html:
       '<h3>Qué es</h3><p>Ver a cada supervisor moverse en el mapa en el momento, en Bolivia y en Paraguay (cada país ve solo a los suyos).</p>' +
       '<h3>Qué muestra</h3><ul><li>Un punto de color por supervisor que se desliza en el mapa apenas llega su posición. Si va en movimiento, el punto late.</li><li>Su <b>recorrido de hoy</b> (la línea de su color). Se puede ocultar con «Recorridos de hoy».</li><li>En la lista: estado (<b>En movimiento</b> con la velocidad, <b>En vivo · quieto</b>, <b>Sin señal</b> o <b>Jornada terminada</b>), hace cuántos segundos llegó el último dato, en qué sucursal está o a cuánto queda, los kilómetros del día y qué módulo está mirando.</li><li>Tocá un nombre (o su punto) para <b>seguirlo</b>: el mapa lo acompaña. «Ver a todos» vuelve a mostrar el grupo.</li></ul>' +
