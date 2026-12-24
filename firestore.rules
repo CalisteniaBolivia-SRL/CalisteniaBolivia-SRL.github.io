@@ -2037,5 +2037,22 @@ service cloud.firestore {
       allow create: if xnSup() && xnNum('monto') && request.resource.data.concepto is string && request.resource.data.concepto.size() <= 120;
       allow update, delete: if xnAdmin();
     }
+    // ---------- Clases personalizadas en línea (videollamada 1 a 1, función profeVivo) ----------
+    // La sesión la da la función y solo sirve para una sala (claim pv) hasta que termina la clase. No abre nada más.
+    // pv_config (TURN) y pv_codigo no tienen regla a propósito: los usa solo la función.
+    function pvSala(s) { return request.auth != null && request.auth.token.pv == s && request.auth.token.pv_vence > request.time.toMillis(); }
+    match /pv_sala/{s}/gente/{id} {
+      allow read: if pvSala(s);
+      allow create, update: if pvSala(s) && soloCampos(['rol', 'cam', 'mic', 'video', 'visto']) && request.resource.data.rol == request.auth.token.pv_rol
+        && (resource == null || resource.data.rol == request.auth.token.pv_rol) && request.resource.data.cam is bool
+        && request.resource.data.mic is bool && request.resource.data.video is bool && request.resource.data.visto == request.time;
+      allow delete: if pvSala(s) && resource.data.rol == request.auth.token.pv_rol;
+    }
+    match /pv_sala/{s}/senal/{id} {
+      allow read, delete: if pvSala(s);
+      allow create: if pvSala(s) && soloCampos(['de', 'para', 'n', 'm']) && request.resource.data.de is string && request.resource.data.de.size() <= 40
+        && request.resource.data.para is string && request.resource.data.para.size() <= 40 && request.resource.data.n is int
+        && request.resource.data.m is string && request.resource.data.m.size() <= 40000;
+    }
   }
 }

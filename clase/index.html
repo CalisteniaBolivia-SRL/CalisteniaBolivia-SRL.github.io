@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; connect-src 'self' https://*.googleapis.com https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net https://www.gstatic.com http://127.0.0.1:*; media-src 'self' blob:; img-src 'self' https://www.google.com/images/cleardot.gif; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'self'">
+<meta name="theme-color" content="#000000">
+<title>Tu clase en vivo · Calistenia</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="sala.css">
+</head>
+<body>
+<main id="inicio" class="centro" hidden>
+  <form id="formCodigo" class="caja">
+    <h1>Tu clase en vivo</h1>
+    <p>En la app, abrí tu clase y tocá <b>Ver en la tele</b>. Escribí acá el código de 6 números.</p>
+    <label for="codigo">Código</label>
+    <input id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000 000" required>
+    <p id="errorCodigo" class="error" role="alert"></p>
+    <button class="principal" type="submit">Entrar</button>
+  </form>
+</main>
+
+<main id="antes" class="centro" hidden>
+  <div class="caja">
+    <h1 id="antesTitulo">Tu clase en vivo</h1>
+    <p id="antesHora"></p>
+    <p id="antesTexto">Apoyá el teléfono a unos 2 metros, donde se te vea el cuerpo entero. La clase no se graba.</p>
+    <p id="errorAntes" class="error" role="alert"></p>
+    <button id="entrarCam" class="principal" type="button">Entrar con cámara y micrófono</button>
+    <button id="entrarVer" class="suave" type="button" hidden>Solo mirar en esta pantalla</button>
+  </div>
+</main>
+
+<main id="sala" hidden>
+  <video id="otro" autoplay playsinline></video>
+  <video id="yo" autoplay playsinline muted></video>
+  <div id="espera" class="espera" role="status"><div class="rueda"></div><p id="esperaTexto"></p></div>
+  <header>
+    <span class="vivo">EN VIVO</span><span id="nombre"></span><span id="reloj"></span>
+  </header>
+  <p id="aviso" role="status"></p>
+  <button id="sonar" class="principal" type="button" hidden>Tocá para escuchar</button>
+  <nav aria-label="Controles de la clase">
+    <button id="bMic" type="button" aria-pressed="false">Silenciar</button>
+    <button id="bCam" type="button" aria-pressed="false">Apagar cámara</button>
+    <button id="bGirar" type="button">Girar cámara</button>
+    <button id="bPantalla" type="button">Ver en la tele</button>
+    <button id="bSalir" class="rojo" type="button">Salir</button>
+  </nav>
+  <div id="hojaCodigo" class="hoja" hidden role="dialog" aria-labelledby="hojaTitulo">
+    <div class="caja">
+      <h2 id="hojaTitulo">Ver en la computadora o la tele</h2>
+      <p>Abrí en el navegador <b id="hojaDir"></b> y escribí:</p>
+      <p id="hojaNum" class="numero"></p>
+      <p class="chico">Dura 10 minutos y sirve una sola vez. Dejá esta pantalla abierta: sigue siendo tu cámara y tu sonido.</p>
+      <button id="hojaCerrar" class="principal" type="button">Listo</button>
+    </div>
+  </div>
+</main>
+
+<main id="final" class="centro" hidden>
+  <div class="caja">
+    <h1 id="finalTitulo"></h1><p id="finalTexto"></p>
+    <button id="volver" class="principal" type="button">Volver a entrar</button>
+  </div>
+</main>
+<script src="sala.js" type="module"></script>
+</body>
+</html>

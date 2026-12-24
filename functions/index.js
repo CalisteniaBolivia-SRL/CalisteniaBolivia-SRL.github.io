@@ -387,3 +387,6 @@ exports.cambioDia = require("./cambio").cambioDia;
 // Pagos y compromisos: lee las planillas de detalle, avisa cada mañana y anota los pagos en Google Sheets.
 exports.pagos = require("./pagos").pagos;
 exports.pagosAviso = require("./pagos").pagosAviso;
+
+// Clases personalizadas en línea: entrada a la videollamada 1 a 1 (página /clase/). La primera vez se publica a mano.
+exports.profeVivo = require("./profe-vivo").profeVivo;
