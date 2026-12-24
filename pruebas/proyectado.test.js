@@ -153,3 +153,28 @@ test("migración a franquicia: desde el mes elegido cobra regalía + fee y deja 
   assert.strictEqual(m.equilibrio.egresoMes, 440);
   assert.strictEqual(E.migracionCfg({}, { regalia: 12, cuota: 30000 }).regalia, 12);
 });
+
+test("migración: la venta paga primero atrasos y la tasa más alta; el ahorro de intereses baja los egresos", () => {
+  const prest = [
+    { id: "a", acreedor: "Inversor A", moneda: "LOCAL", saldo: 1000, atrasos: 0, tasa: 10, cuotas: {} },
+    { id: "b", acreedor: "Inversor B", moneda: "LOCAL", saldo: 1000, atrasos: 0, tasa: 24, cuotas: {} },
+    { id: "c", acreedor: "Inversor C", moneda: "USD", saldo: 100, atrasos: 50, tasa: 12, cuotas: {} }
+  ];
+  const D = E.pagoDeuda(prest, 2500, 7, 1000);
+  assert.deepStrictEqual(D.lista.map((l) => l.id), ["c", "b", "a"]);   // atrasos, luego 24 %, luego 10 %
+  assert.strictEqual(D.lista[0].paga, 1050); assert.strictEqual(D.lista[1].completo, true);
+  assert.strictEqual(D.lista[2].paga, 450); assert.strictEqual(D.sobra, 0);
+  assert.strictEqual(D.deudaDespues, 550);
+  assert.strictEqual(D.ahorroMes, r(7 + 20 + 8.33 * 0.45));
+  const meses = ["2026-12", "2027-01", "2027-02"];
+  const C = { mesHoy: "2026-12", ajustes: {}, baseIng: { texto: "x" }, extraMes: 50, meses: meses.map((k) => ({ mes: k, ingresos: 1000, egresos: 950, extra: 50, fuenteIng: "proy", fuenteGas: "proy" })) };
+  const L = { meses: meses.map((k) => ({ mes: k, egresos: 600 })) };
+  const cfg = E.migracionCfg({ mes: "2027-01", sedes: 1, regalia: 10, backoffice: 0, backoffice_on: false, cuota_usd: 1000, precio_usd: 0, central_usd: 0, tc: 1 });
+  const m = E.migracion(L, C, cfg, [{ id: "x", acreedor: "X", moneda: "LOCAL", saldo: 2000, atrasos: 0, tasa: 12, cuotas: {} }]);
+  assert.strictEqual(m.meses[1].entra, 0);              // los 1000 van todos a la deuda
+  assert.strictEqual(m.meses[1].pagoDeuda, 1000);
+  assert.strictEqual(m.meses[1].menosInteres, 10);      // 1000 × 12 % / 12
+  assert.strictEqual(m.meses[2].egresos, 950 - 600 - 10);
+  assert.strictEqual(m.deuda.deudaDespues, 1000);
+});
+function r(n) { return Math.round(n * 100) / 100; }
