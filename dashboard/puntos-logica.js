@@ -826,13 +826,23 @@
         }
         return out;
     }
+    /* El id no depende de la fila: si agregan inversionistas arriba, lo que ya estaba marcado sigue siendo del mismo préstamo */
+    function idInv(x, vez) { return "v_" + norm(x.acreedor).replace(/[^a-z0-9]+/g, "").slice(0, 40) + "_" + x.moneda + "_" + Math.round(x.saldo * 100) + "_" + vez; }
+    /* Esta planilla no trae un plan de cuotas: por cada mes desde «desde» (AAAA-MM) va el interés, capital × tasa anual ÷ 12 */
+    function cuotasInteres(lista, desde, n) {
+        return (lista || []).map(function (x) {
+            var c = {}, v = Math.round(x.saldo * (x.tasa || 0) / 12) / 100;
+            if (v > 0) for (var i = 0; i < n; i++) c[sumarMes(desde, i)] = v;
+            return Object.assign({}, x, { cuotas: c });
+        });
+    }
     /* Varias pestañas enlazadas repiten a los mismos inversionistas (el resumen y el detalle): cada préstamo va una sola vez.
        Dos préstamos iguales de la misma persona en la misma pestaña sí son dos. */
     function unirInversionistas(listas) {
         var out = [], hay = {};
-        (listas || []).slice().sort(function (a, b) { return b.length - a.length; }).forEach(function (l, t) {
+        (listas || []).slice().sort(function (a, b) { return b.length - a.length; }).forEach(function (l) {
             var va = {};
-            l.forEach(function (x) { var k = norm(x.acreedor) + "|" + x.moneda + "|" + x.saldo; va[k] = (va[k] || 0) + 1; if (va[k] > (hay[k] || 0)) { hay[k] = va[k]; out.push(Object.assign({}, x, { id: t + x.id })); } });
+            l.forEach(function (x) { var k = norm(x.acreedor) + "|" + x.moneda + "|" + x.saldo; va[k] = (va[k] || 0) + 1; if (va[k] > (hay[k] || 0)) { hay[k] = va[k]; out.push(Object.assign({}, x, { id: idInv(x, va[k]) })); } });
         });
         return out;
     }
@@ -858,10 +868,10 @@
             return o;
         }).catch(function () {
             return copia.get().then(function (d) { var o = d.exists ? d.data() : null; return o && o.v > 0 ? { v: o.v, fecha: o.fecha, fuente: o.fuente, moneda: MON } : { moneda: MON }; }, function () { return { moneda: MON }; });
-        }).then(function (o) { P.ponerTc(o); });
+        }).then(function (o) { ponerTc(o); });
     }
     /* gid de las pestañas visibles, leídos de la vista web (htmlview) de la planilla: las ocultas no aparecen ahí */
     function gidsVisibles(html) { var out = [], re = /items\.push\(\{name:\s*"[^"]*"[^}]*?gid:\s*"(\d+)"/g, m; while ((m = re.exec(String(html || "")))) out.push(m[1]); return out; }
-    var API = { inversionistas: inversionistas, unirInversionistas: unirInversionistas, leerTc: leerTc, ponerTc: ponerTc, TC: TC, gidsVisibles: gidsVisibles, detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, sueldosMancomunado: sueldosMancomunado, resumenSueldos: resumenSueldos, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, tabDeFila: tabDeFila, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, esFilaTotal: esFilaTotal, fmt: fmt, fija: fija, fijaTabla: fijaTabla, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas, PISO_SUC: PISO_SUC, costosPorMes: costosPorMes, cuotasPorMes: cuotasPorMes, proyectarIngresos: proyectarIngresos, proyeccionPE: proyeccionPE, ingresosDe: ingresosDe, sumarMes: sumarMes, costosTab: costosTab, unirCostos: unirCostos, pisos: pisos, baseCostos: baseCostos };
+    var API = { inversionistas: inversionistas, unirInversionistas: unirInversionistas, cuotasInteres: cuotasInteres, leerTc: leerTc, ponerTc: ponerTc, TC: TC, gidsVisibles: gidsVisibles, detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, sueldosMancomunado: sueldosMancomunado, resumenSueldos: resumenSueldos, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, tabDeFila: tabDeFila, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, esFilaTotal: esFilaTotal, fmt: fmt, fija: fija, fijaTabla: fijaTabla, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas, PISO_SUC: PISO_SUC, costosPorMes: costosPorMes, cuotasPorMes: cuotasPorMes, proyectarIngresos: proyectarIngresos, proyeccionPE: proyeccionPE, ingresosDe: ingresosDe, sumarMes: sumarMes, costosTab: costosTab, unirCostos: unirCostos, pisos: pisos, baseCostos: baseCostos };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PUNTOS = API;
 })(this);
