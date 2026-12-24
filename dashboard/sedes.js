@@ -84,6 +84,12 @@
                 return keys[k] ? llamar("clientes_vencidos", { dias: 30, limite: 1, key_sucursal: keys[k] }) : Promise.resolve({});
             }));
             var conv = PY ? Promise.resolve([]) : (function pag(off, acc) { return llamar("reporte_convenios", { desde: d30, hasta: h, limite: 200, offset: off }).then(function (r) { acc = acc.concat(r.filas || []); return r.siguiente_offset && acc.length < 1000 ? pag(r.siguiente_offset, acc) : acc; }); })(0, []);
+            /* el convenio de cada venta está en su observación: se lee el recibo de cada una (de a 6 a la vez) */
+            conv = conv.then(function (filas) {
+                var l = filas.slice(0, 300), i = 0;
+                var uno = function () { if (i >= l.length) return Promise.resolve(); var f = l[i++]; return llamar("ver_venta", { key_paquete_venta: f.key_paquete_venta }).then(function (v) { var x = v.venta || {}; f.observacion = x.observacion || ""; var c = (v.clientes || [])[0]; if (c) f.cajero = c.cajero || ""; }).then(uno); };
+                return Promise.all([0, 1, 2, 3, 4, 5].map(uno)).then(function () { return filas; });
+            });
             var mol = PY ? Promise.resolve({}) : llamar("listar_molinetes", {});
             var costos = leerCostos(), planilla = costos.then(function (c) { return leerPlanilla(lista.map(function (k) { return { clave: k, nombre: nombres[k] }; }), c); }).catch(function () { return null; });
             return Promise.all([mezclas, vencidos, conv, mol, costos, planilla, ultimos12(h)]).then(function (x) {
@@ -166,9 +172,19 @@
     function seccionConvenios() {
         var c = D.convenios || { ventas: 0 }, sec = el("section", { class: "op-card" }, [el("h2", { text: "Convenios · últimos 30 días" })]);
         if (!c.ventas) { sec.appendChild(el("p", { class: "op-vacio", text: PY ? "Los convenios de Paraguay todavía no se distinguen en el ERP." : "Sin ventas de convenio en 30 días." })); return sec; }
-        sec.appendChild(el("div", { class: "op-kpis" }, [kpi("Ventas de convenio", num(c.ventas), plata(c.ingresos)), kpi("Renuevan", c.pctRenuevan + " %", "ya habían comprado por convenio antes"), kpi("Empresas / titulares", num(c.top.length), "distintos en 30 días")]));
-        sec.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "sd-tabla" }, [el("thead", {}, [el("tr", {}, ["Empresa o titular", "Ventas", "Ingresos"].map(function (x) { return el("th", { text: x }); }))]),
-            el("tbody", {}, c.top.slice(0, 10).map(function (e) { return el("tr", {}, [el("td", { text: e.empresa }), el("td", { text: num(e.ventas) }), el("td", { text: plata(e.ingresos) })]); }))])]));
+        sec.appendChild(el("div", { class: "op-kpis" }, [kpi("Ventas de convenio", num(c.ventas), plata(c.ingresos)), kpi("Renuevan", c.pctRenuevan + " %", "ya habían comprado por convenio antes"),
+            kpi("Convenios distintos", num(c.top.filter(function (e) { return e.empresa !== "Sin motivo cargado"; }).length), "según la observación de cada venta"),
+            kpi("Sin motivo cargado", num(c.sinMotivo || 0), c.sinMotivo ? "la venta no dice de qué convenio es" : "todas dicen su convenio", c.sinMotivo ? "warn" : "")]));
+        sec.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "sd-tabla" }, [el("thead", {}, [el("tr", {}, ["Convenio (motivo)", "Ventas", "Ingresos", "Sedes"].map(function (x) { return el("th", { text: x }); }))]),
+            el("tbody", {}, c.top.map(function (e) { return el("tr", {}, [el("td", { text: e.empresa, class: e.empresa === "Sin motivo cargado" ? "sd-warn" : "" }), el("td", { text: num(e.ventas) }), el("td", { text: plata(e.ingresos) }), el("td", { text: (e.sedes || []).join(", ") })]); }))])]));
+        /* venta por venta: quién, en qué sede, de qué convenio y a nombre de quién salió la factura */
+        if (c.lista && c.lista.length) {
+            var det = el("details", { class: "sd-conv" }, [el("summary", { text: "Ver venta por venta (" + c.lista.length + ")" })]);
+            det.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "sd-tabla" }, [el("thead", {}, [el("tr", {}, ["Fecha", "Cliente", "Sede", "Convenio (motivo)", "Factura a nombre de", "Monto", "Cajero"].map(function (x) { return el("th", { text: x }); }))]),
+                el("tbody", {}, c.lista.map(function (v) { return el("tr", {}, [el("td", { text: v.fecha.split("-").reverse().join("/") }), el("td", { text: v.cliente }), el("td", { text: v.sucursal }), el("td", { text: v.convenio, class: v.convenio === "Sin motivo cargado" ? "sd-warn" : "" }), el("td", { text: v.factura }), el("td", { text: plata(v.monto) }), el("td", { text: v.cajero })]); }))])]));
+            sec.appendChild(det);
+        }
+        sec.appendChild(el("p", { class: "sd-nota", text: "El convenio sale de la observación que el cajero escribe en la venta (por ejemplo «RED UNO»). «Sin motivo cargado»: la venta no dice de qué convenio es; hay que pedir que se anote. La factura puede ir a nombre de otra persona o «SIN REGISTRO»." }));
         sec.appendChild(el("p", { class: "sd-nota", text: "Las empresas que más compran son las primeras candidatas a un convenio corporativo: la empresa paga el beneficio y sus empleados entrenan en cualquier sede." }));
         return sec;
     }

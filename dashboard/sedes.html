@@ -19,7 +19,7 @@
 <script src="cm-firebase.js?v=20"></script>
 <script src="bo-snacks.js?v=9"></script>
 <script src="puntos-logica.js?v=20"></script>
-<script src="sedes-logica.js?v=3"></script>
+<script src="sedes-logica.js?v=4"></script>
 <script>
 /* Dirección, Administración, Contabilidad y Accionistas. Siempre con el usuario del ERP. */
 (function () {
@@ -56,6 +56,9 @@
   .sd-det .sd-nota { margin-top: 10px; }
   .sd-aviso { border: 1px solid #E30613; border-left-width: 4px; padding: 10px 12px; margin: 0; font-size: 13px; color: var(--kt-E6E6E6); }
   .sd-inp { background: var(--kb-0B0C0D); border: 1px solid var(--kl-3A3E44); color: var(--kt-FFFFFF); padding: 9px 10px; font: inherit; width: 220px; border-radius: 0; }
+  .sd-tabla td.sd-warn { color: var(--kt-E0A84F); font-weight: 600; }
+  .sd-conv { margin-top: 10px; } .sd-conv summary { cursor: pointer; color: var(--kt-D6D8DC); font-size: 13px; padding: 6px 0; }
+  .sd-conv .sd-tabla th { cursor: default; }
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
 <link rel="stylesheet" href="sala.css?v=3">
@@ -77,6 +80,6 @@
   <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
   <div id="sd-vista" style="display:flex;flex-direction:column;gap:14px"></div>
 </main>
-<script src="sedes.js?v=12"></script>
+<script src="sedes.js?v=13"></script>
 </body>
 </html>
