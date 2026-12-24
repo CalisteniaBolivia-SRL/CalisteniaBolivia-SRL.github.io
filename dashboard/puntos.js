@@ -61,30 +61,8 @@
     }
     /* lo que el contador o Administración marcó como pagado (sale de los totales) */
     function leerPagados() { return db().collection((PY ? "py_" : "") + "sede_costo").doc("prioridad_pagos").get().then(function (d) { S.pagados = (d.exists && d.data().pagados) || {}; }, function () {}); }
-    /* Tipo de cambio del día del banco central (BCB en Bolivia, BCP en Paraguay). El servidor lo baja tres veces por día
-       a hold_tc/AAAA-MM (solo lo lee Dirección General); quien lo lee deja una copia en (py_)pe_config/cambio para que
-       Administración vea lo mismo. */
-    function leerTc() {
-        var hoy = new Date(), campo = PY ? "py" : "bo", p2 = function (n) { return ("0" + n).slice(-2); };
-        var mes = function (d) { return d.getFullYear() + "-" + p2(d.getMonth() + 1); }, ant = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
-        var copia = db().collection((PY ? "py_" : "") + "pe_config").doc("cambio");
-        var ultimo = function (docs) {
-            var mejor = null;
-            docs.forEach(function (d) { if (!d || !d.exists) return; var dias = (d.data() || {}).dias || {}; Object.keys(dias).forEach(function (dd) {
-                var x = dias[dd] || {}, v = Number(x[campo]) || (!PY && Number(x.br)) || 0, f = d.id + "-" + p2(dd);
-                if (v > 0 && f <= mes(hoy) + "-" + p2(hoy.getDate()) && (!mejor || f > mejor.fecha)) mejor = { v: v, fecha: f };
-            }); });
-            return mejor;
-        };
-        return Promise.all([mes(hoy), mes(ant)].map(function (k) { return db().collection("hold_tc").doc(k).get(); })).then(function (docs) {
-            var m = ultimo(docs); if (!m) throw new Error("sin dato");
-            var o = { v: m.v, fecha: m.fecha, fuente: PY ? "BCP" : "BCB", moneda: MON };
-            copia.set(o).catch(function () {});
-            return o;
-        }).catch(function () {
-            return copia.get().then(function (d) { var o = d.exists ? d.data() : null; return o && o.v > 0 ? { v: o.v, fecha: o.fecha, fuente: o.fuente, moneda: MON } : { moneda: MON }; }, function () { return { moneda: MON }; });
-        }).then(function (o) { P.ponerTc(o); });
-    }
+    /* tipo de cambio del día del banco central (P.leerTc: el mismo que usa Proyectado) */
+    function leerTc() { return P.leerTc(db(), PY); }
     function leerTodo() { S.det = {}; return Promise.all(ARCH.map(leerArchivo).concat([leerCxp(), leerPagados()])); }
 
     /* ---------- cuentas por pagar del sistema ---------- */

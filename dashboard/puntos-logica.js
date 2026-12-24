@@ -796,8 +796,72 @@
     /* Tipo de cambio del día del banco central (lo pone la página al abrir): { v, fecha, fuente, moneda } */
     var TC = { v: 0, fecha: "", fuente: "", moneda: "Bs" };
     function ponerTc(o) { Object.keys(o || {}).forEach(function (k) { TC[k] = o[k]; }); }
+    /* La lista de inversionistas del crowdfunding («Nombre y Apellido», «Inversion (USD)», «Inversion (Bs)», «Interes Anual»)
+       como préstamos, con el mismo criterio que muestra Puntos de equilibrio: una fila numerada por préstamo, el grupo sale
+       del subtotal de arriba («Interes Fijos»…) y no se suman subtotales ni totales. Si una fila trae las dos monedas, son dos.
+       Mismo formato que FRANQ.prestamos: [{ id, n, grupo, acreedor, moneda, saldo, atrasos, tasa, frecuencia, cuotas }] */
+    function inversionistas(filas) {
+        var h = ordenar(filas), cab = h.cab, out = [], jNom = -1;
+        cab.forEach(function (c, j) { if (jNom < 0 && /nombre|apellido|inversionista|inversor|acreedor|prestamista/i.test(c)) jNom = j; });
+        if (jNom < 0) return out;
+        var caps = []; cab.forEach(function (c, j) { if (j !== jNom && h.num[j] && /capital|monto|pr[eé]stamo|aporte|invers/i.test(c) && !/tasa|%|inter/i.test(c)) caps.push(j); });
+        var sinSaldo = caps.filter(function (j) { return !/saldo/i.test(cab[j]); }); if (sinSaldo.length) caps = sinSaldo;   // el «Saldo Capital» repite lo invertido
+        var tasaCol = function (re) { for (var j = 0; j < cab.length; j++) if (h.num[j] && re.test(cab[j])) return j; return -1; };
+        var tasas = [[tasaCol(/inter[eé]s anual|tasa anual/i), 1], [tasaCol(/inter[eé]s trimestral|tasa trimestral/i), 4], [tasaCol(/inter[eé]s mensual|tasa mensual/i), 12]].filter(function (t) { return t[0] >= 0; });
+        if (!caps.length || !tasas.length) return out;
+        var jTipo = -1; cab.forEach(function (c, j) { if (jTipo < 0 && /detalle\s+(de\s+)?inter|forma de pago|frecuencia|modalidad/i.test(c)) jTipo = j; });
+        var conN = /^\s*n/i.test(cab[0] || ""), grupo = "";
+        for (var i = 0; i < h.filas.length; i++) {
+            var f = h.filas[i], nom = String(f[jNom] || "").trim(), n = String(f[0]).trim();
+            if (/nombre y apellido/i.test(nom)) break;   // otra tabla más abajo (devolución de capital): repite a los mismos
+            if (esFilaTotal(f, h.num)) continue;
+            if (conN && !/^\d+$/.test(n)) { var t = f.filter(function (x, j) { return j && !h.num[j] && x; })[0]; if (t) grupo = t; continue; }
+            if (!nom) continue;
+            var tasa = null; tasas.some(function (x) { var v = numero(f[x[0]]); if (v && v.n > 0) tasa = Math.round(v.n * x[1] * 100) / 100; return tasa != null; });
+            caps.forEach(function (j) {
+                var x = numero(f[j]); if (!x || x.pct || !(x.n > 0)) return;
+                var usd = monedaDe(cab[j], f[j], TC.moneda || "Bs") === "USD";
+                out.push({ id: "i" + i + "_" + j, n: Number(n) || i + 1, grupo: grupo, acreedor: nom.replace(/\s+/g, " "), moneda: usd ? "USD" : "LOCAL", saldo: x.n, atrasos: 0, tasa: tasa, frecuencia: jTipo >= 0 ? f[jTipo] : "", cuotas: {} });
+            });
+        }
+        return out;
+    }
+    /* Varias pestañas enlazadas repiten a los mismos inversionistas (el resumen y el detalle): cada préstamo va una sola vez.
+       Dos préstamos iguales de la misma persona en la misma pestaña sí son dos. */
+    function unirInversionistas(listas) {
+        var out = [], hay = {};
+        (listas || []).slice().sort(function (a, b) { return b.length - a.length; }).forEach(function (l, t) {
+            var va = {};
+            l.forEach(function (x) { var k = norm(x.acreedor) + "|" + x.moneda + "|" + x.saldo; va[k] = (va[k] || 0) + 1; if (va[k] > (hay[k] || 0)) { hay[k] = va[k]; out.push(Object.assign({}, x, { id: t + x.id })); } });
+        });
+        return out;
+    }
+    /* Tipo de cambio del día del banco central (BCB en Bolivia, BCP en Paraguay). El servidor lo baja tres veces por día
+       a hold_tc/AAAA-MM (solo lo lee Dirección General); quien lo lee deja una copia en (py_)pe_config/cambio para que
+       Administración vea lo mismo. */
+    function leerTc(db, PY) {
+        var MON = PY ? "Gs" : "Bs", hoy = new Date(), campo = PY ? "py" : "bo", p2 = function (n) { return ("0" + n).slice(-2); };
+        var mes = function (d) { return d.getFullYear() + "-" + p2(d.getMonth() + 1); }, ant = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
+        var copia = db.collection((PY ? "py_" : "") + "pe_config").doc("cambio");
+        var ultimo = function (docs) {
+            var mejor = null;
+            docs.forEach(function (d) { if (!d || !d.exists) return; var dias = (d.data() || {}).dias || {}; Object.keys(dias).forEach(function (dd) {
+                var x = dias[dd] || {}, v = Number(x[campo]) || (!PY && Number(x.br)) || 0, f = d.id + "-" + p2(dd);
+                if (v > 0 && f <= mes(hoy) + "-" + p2(hoy.getDate()) && (!mejor || f > mejor.fecha)) mejor = { v: v, fecha: f };
+            }); });
+            return mejor;
+        };
+        return Promise.all([mes(hoy), mes(ant)].map(function (k) { return db.collection("hold_tc").doc(k).get(); })).then(function (docs) {
+            var m = ultimo(docs); if (!m) throw new Error("sin dato");
+            var o = { v: m.v, fecha: m.fecha, fuente: PY ? "BCP" : "BCB", moneda: MON };
+            copia.set(o).catch(function () {});
+            return o;
+        }).catch(function () {
+            return copia.get().then(function (d) { var o = d.exists ? d.data() : null; return o && o.v > 0 ? { v: o.v, fecha: o.fecha, fuente: o.fuente, moneda: MON } : { moneda: MON }; }, function () { return { moneda: MON }; });
+        }).then(function (o) { P.ponerTc(o); });
+    }
     /* gid de las pestañas visibles, leídos de la vista web (htmlview) de la planilla: las ocultas no aparecen ahí */
     function gidsVisibles(html) { var out = [], re = /items\.push\(\{name:\s*"[^"]*"[^}]*?gid:\s*"(\d+)"/g, m; while ((m = re.exec(String(html || "")))) out.push(m[1]); return out; }
-    var API = { ponerTc: ponerTc, TC: TC, gidsVisibles: gidsVisibles, detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, sueldosMancomunado: sueldosMancomunado, resumenSueldos: resumenSueldos, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, tabDeFila: tabDeFila, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, esFilaTotal: esFilaTotal, fmt: fmt, fija: fija, fijaTabla: fijaTabla, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas, PISO_SUC: PISO_SUC, costosPorMes: costosPorMes, cuotasPorMes: cuotasPorMes, proyectarIngresos: proyectarIngresos, proyeccionPE: proyeccionPE, ingresosDe: ingresosDe, sumarMes: sumarMes, costosTab: costosTab, unirCostos: unirCostos, pisos: pisos, baseCostos: baseCostos };
+    var API = { inversionistas: inversionistas, unirInversionistas: unirInversionistas, leerTc: leerTc, ponerTc: ponerTc, TC: TC, gidsVisibles: gidsVisibles, detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, sueldosMancomunado: sueldosMancomunado, resumenSueldos: resumenSueldos, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, tabDeFila: tabDeFila, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, esFilaTotal: esFilaTotal, fmt: fmt, fija: fija, fijaTabla: fijaTabla, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas, PISO_SUC: PISO_SUC, costosPorMes: costosPorMes, cuotasPorMes: cuotasPorMes, proyectarIngresos: proyectarIngresos, proyeccionPE: proyeccionPE, ingresosDe: ingresosDe, sumarMes: sumarMes, costosTab: costosTab, unirCostos: unirCostos, pisos: pisos, baseCostos: baseCostos };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PUNTOS = API;
 })(this);

@@ -53,13 +53,15 @@
     function leerCrowd() {
         var l = P.enlaces(S.cfg.crowdfunding || "");
         if (!l.length) { S.cf = []; S.cfErr = "Sin planilla «Crowdfunding» enlazada."; return Promise.resolve(); }
-        var FR = window.FRANQ, vistos = {}; S.prest = []; S.tcPlanilla = null;
+        var FR = window.FRANQ, vistos = {}, inv = []; S.prest = []; S.tcPlanilla = null;
         return Promise.all(l.map(function (u) { return traer(P.urlCsv(u)).then(function (g) {
                 /* la lista de préstamos (una fila por préstamo), para simular qué se paga con la venta de las sucursales */
-                if (FR && FR.prestamos) { var pr = FR.prestamos(g); if (pr.tc && !S.tcPlanilla) S.tcPlanilla = pr.tc; pr.lista.forEach(function (x) { if (!vistos[x.id]) { vistos[x.id] = 1; S.prest.push(x); } }); }
+                if (FR && FR.prestamos) { var pr = FR.prestamos(g); if (pr.tc && !S.tcPlanilla) S.tcPlanilla = pr.tc; pr.lista.forEach(function (x) { if (!vistos[x.id]) { vistos[x.id] = 1; S.prest.push(x); } });
+                    /* la planilla de inversionistas (la misma lista que muestra Puntos de equilibrio) */
+                    if (!pr.lista.length) inv.push(P.inversionistas(g)); }
                 return P.ordenar(g).claves;
             }, function (e) { S.cfErr = e.message; return []; }); }))
-            .then(function (r) { S.cf = [].concat.apply([], r); if (S.cf.length) S.cfErr = null; });
+            .then(function (r) { if (!S.prest.length) S.prest = P.unirInversionistas(inv); S.cf = [].concat.apply([], r); if (S.cf.length) S.cfErr = null; });
     }
     /* Ingresos reales desde que arrancó el sistema: un año por consulta (el sistema no da más de 366 días); los años
        cerrados quedan guardados en este navegador. Bolivia suma snacks y alquileres del ERP (bo_snack_mes); Paraguay ya
@@ -152,7 +154,7 @@
         if (S.suc && S.suc.mes) { var m = S.suc.mes.filter(function (f) { return !/oficina/i.test(f.grupo || "") && Number(f.total) > 0; }).length; if (m) return m; }
         return S.costoSede && S.costoSede.sedes ? Object.keys(S.costoSede.sedes).filter(function (k) { return !/oficina/.test(k); }).length : 0;
     }
-    function tcHoy() { return S.aj.tipo_cambio > 0 ? S.aj.tipo_cambio : S.tcPlanilla > 0 ? S.tcPlanilla : (PY ? 0 : 6.96); }
+    function tcHoy() { return S.aj.tipo_cambio > 0 ? S.aj.tipo_cambio : S.tcPlanilla > 0 ? S.tcPlanilla : P.TC.v > 0 ? P.TC.v : (PY ? 0 : 6.96); }
     function migCfg() {
         var c = E.migracionCfg(S.mig || {}, S.frModelo || {});
         if (!(Number((S.mig || {}).sedes) > 0)) c.sedes = contarSedes();
@@ -353,7 +355,7 @@
     /* Qué préstamos del crowdfunding se pagan con la venta, en el orden más conveniente. */
     function tablaDeuda(p) {
         var D = p.deuda;
-        if (!D) return el("p", { class: "op-msg is-warn", style: "margin-top:10px", text: (S.prest && S.prest.length === 0 && (S.cf || []).length ? "Leí la planilla «Crowdfunding» pero no encontré la lista de préstamos (una fila por préstamo, con «Acreedor» y «Saldo capital»)." : "Sin la planilla «Crowdfunding» enlazada no se puede simular qué deuda se paga con la venta.") + " Por ahora la venta entra completa a la caja." });
+        if (!D) return el("p", { class: "op-msg is-warn", style: "margin-top:10px", text: (S.prest && S.prest.length === 0 && (S.cf || []).length ? "Leí la planilla «Crowdfunding» pero no encontré la lista de préstamos (una fila por préstamo, con el nombre, lo invertido y el interés anual)." : "Sin la planilla «Crowdfunding» enlazada no se puede simular qué deuda se paga con la venta.") + " Por ahora la venta entra completa a la caja." });
         var t = D.lista.reduce(function (a, l) { a.cap += l.saldo; a.i += l.interesMes; a.q += l.interesQueda; return a; }, { cap: 0, i: 0, q: 0 });
         var filas = D.lista.map(function (l) {
             return el("tr", { class: l.completo ? "op-muted" : "" }, [el("td", {}, [l.acreedor, l.grupo ? el("small", { class: "py-nota", text: l.grupo }) : null]), el("td", { text: l.tasa != null ? (Math.round(l.tasa * 100) / 100) + " %" : "—" }),
@@ -383,7 +385,7 @@
         var D = p.deuda, c = p.cfg; if (!D) return null;
         var fila = function (t, v, cls, nota) { return el("tr", { class: cls || "" }, [el("td", {}, [t, nota ? el("small", { class: "py-nota", text: nota }) : null]), el("td", { text: v })]); };
         var hoyInt = (p.tipo.hoy || {}).extra || 0, ven = p.vencen.reduce(function (a, v) { return a + v.monto; }, 0), crowd = D.deudaAntes - D.lista.reduce(function (a, l) { return a + (l.enPE ? l.deuda : 0); }, 0);
-        return el("div", { class: "py-paso" }, [el("h3", { text: "1 · Cuánto debemos, cuánto pagamos por mes y cuánto queda" }), tablaGrupos(p), el("p", { class: "op-muted", text: "Para corroborar: la columna Capital es la suma de «Saldo capital» de la planilla, con el dólar a " + c.tc + ". Los bancos y préstamos sueltos no suman pago por mes acá porque su cuota ya está en el punto de equilibrio." }), tablaDeuda(p), el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla" }, [el("tbody", {}, [
+        return el("div", { class: "py-paso" }, [el("h3", { text: "1 · Cuánto debemos, cuánto pagamos por mes y cuánto queda" }), tablaGrupos(p), el("p", { class: "op-muted", text: "Para corroborar: el Capital tiene que dar igual que el «Total invertido» de Crowdfunding en Puntos de equilibrio, con el dólar a " + c.tc + ". Los bancos y préstamos sueltos no suman pago por mes acá porque su cuota ya está en el punto de equilibrio." }), tablaDeuda(p), el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla" }, [el("tbody", {}, [
             fila("Total de la planilla «Crowdfunding»", fmt(D.deudaAntes), "", D.lista.length + " préstamos, capital + atrasos. " + (crowd < D.deudaAntes - 1 ? "Crowdfunding y préstamos con garantía " + fmt(crowd) + "; bancos y préstamos sueltos " + fmt(D.deudaAntes - crowd) : "")),
             fila("− Lo que paga la venta", "−" + fmt(D.pagado), "", c.sedes + " sucursales × USD " + fmt(c.precio_usd + c.cuota_usd) + " × " + c.tc + (D.sobra ? ". Sobran " + fmt(D.sobra) + " para la caja" : "")),
             fila("= Lo que queda debiendo", fmt(D.deudaDespues), "is-total", D.vencidoQueda >= 1 ? "De esto, " + fmt(D.vencidoQueda) + " ya está vencido" : ""),
@@ -583,7 +585,7 @@
     function cargar() {
         msg("Leyendo…");
         return ref("archivos").get().then(function (d) { S.cfg = d.exists ? d.data() : {}; }, function (e) { msg(errTxt(e), "bad"); })
-            .then(function () { return Promise.all([leerResumen(), leerCrowd(), leerIngresos(), leerGuardado(), leerCostosTab()]); })
+            .then(function () { return Promise.all([leerResumen(), P.leerTc(db(), PY).catch(function () {}).then(leerCrowd), leerIngresos(), leerGuardado(), leerCostosTab()]); })
             .then(function () { S.listo = true; msg(""); pintar(); });
     }
 
