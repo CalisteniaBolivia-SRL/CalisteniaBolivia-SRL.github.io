@@ -121,6 +121,22 @@ test("préstamos y finiquitos: se suman en su mes y no se repiten para siempre",
   assert.strictEqual(p.equilibrio.egresoMes, 640); assert.strictEqual(g("2026-12"), 640);
   assert.strictEqual(g("2027-01"), 590); assert.strictEqual(g("2027-02"), 500); assert.strictEqual(g("2030-02"), 500);
 });
+test("proveedores temporales: hasta el mes de los ajustes y después nada; el mes tipo de la migración va sin lo que termina", () => {
+  const b = { ingresos: { "2026-11": 900 }, hoy: "2026-12-24" }, aj = { crec_gas: 0, anios: 2 };
+  const gas = { "2026-11": 300, "2026-12": 700, "2027-01": 90 }, cuotas = { "2026-12": 140, "2027-01": 90, "2027-02": 40 }, temporales = { "2026-12": 60 };
+  const C = E.proyectar(Object.assign({ egresos: gas, cuotas, temporales, extraMes: 50, ajustes: aj }, b));
+  const g = (p, k) => p.meses.find((m) => m.mes === k).egresos;
+  assert.strictEqual(C.equilibrio.egresoMes, 750); assert.strictEqual(g(C, "2026-12"), 750);
+  assert.strictEqual(g(C, "2027-01"), 500 + 90 + 60 + 50); assert.strictEqual(g(C, "2027-12"), 500 + 60 + 50); assert.strictEqual(g(C, "2028-01"), 550);
+  const c2 = E.proyectar(Object.assign({ egresos: gas, cuotas, temporales, ajustes: Object.assign({ fin_temp: "2027-03" }, aj) }, b));
+  assert.strictEqual(g(c2, "2027-03"), 560); assert.strictEqual(g(c2, "2027-04"), 500);
+  assert.strictEqual(E.ajustes({ fin_temp: "mal" }).fin_temp, "2027-12");
+  const L = E.proyectar(Object.assign({ egresos: { "2026-12": 400 }, ajustes: aj }, b));
+  const m = E.migracion(L, C, E.migracionCfg({ mes: "2027-01", sedes: 1, cuota_usd: 0, central_usd: 0, tc: 1 }));
+  assert.strictEqual(m.tipo.mes, "2027-02"); assert.strictEqual(g(m, "2027-02"), 100 + 40 + 60 + 50);
+  assert.strictEqual(m.equilibrio.egresoMes, 100 + 50); assert.strictEqual(m.tipo.hoy.egresos, 650);
+  assert.deepStrictEqual(m.terminan, { cuotas: { hasta: "2027-02", total: 130 }, temporales: { hasta: "2027-12", total: 720 } });
+});
 
 const P = require("../dashboard/puntos-logica.js");
 const HOY = new Date(2026, 11, 24);

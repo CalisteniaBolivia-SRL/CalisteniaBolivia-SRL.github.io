@@ -136,9 +136,9 @@
         Object.keys(ps).forEach(function (k) { if (k > mk) return; var v = Math.round((ps[k].suc + (modo === "normal" ? ps[k].resp : 0)) * 100) / 100; if (!(m[k] >= v)) m[k] = v; });
         return m;
     }
-    /* Lo que termina (préstamos por pagar y finiquitos), por mes: no se proyecta para siempre. */
-    function cuotasDe() {
-        var m = {}, re = /prestamo|finiquito/;
+    /* Lo que termina (préstamos por pagar y finiquitos; proveedores temporales), por mes: no se proyecta para siempre. */
+    function cuotasDe(re) {
+        var m = {};
         ((S.res && S.res.rubros) || []).forEach(function (r) { if (re.test(E.norm(r.nombre))) Object.keys(r.porMes).forEach(function (k) { m[k] = (m[k] || 0) + r.porMes[k]; }); });
         Object.keys(S.cosTab || {}).forEach(function (k) { var v = 0; Object.keys(S.cosTab[k]).forEach(function (t) { if (re.test(E.norm(t))) v += S.cosTab[k][t]; }); if (v > (m[k] || 0)) m[k] = v; });
         return m;
@@ -171,12 +171,12 @@
         /* si la planilla trae la lista de préstamos, el interés sale de ahí: cada uno con su tasa */
         var ip = E.interesPrest(S.prest || [], tcHoy()); if (ip.mes > 0 || ip.sinTipoCambioUSD > 0) it = ip;
         var extra = S.aj.interes_mes > 0 ? S.aj.interes_mes : it.mes;
-        var cuotas = cuotasDe(), base = { ingresos: u.ingresos, hoy: hoy, ajustes: S.aj };
+        var cuotas = cuotasDe(/prestamo|finiquito/), temporales = cuotasDe(/temporal/), base = { ingresos: u.ingresos, hoy: hoy, ajustes: S.aj };
         var T = {
             interes: it, extra: extra, manual: S.aj.interes_mes > 0,
             limpio: E.proyectar(Object.assign({ egresos: u.egresos.limpio }, base)),
-            normal: E.proyectar(Object.assign({ cuotas: cuotas, egresos: u.egresos.normal }, base)),
-            crowdfunding: E.proyectar(Object.assign({ cuotas: cuotas, egresos: u.egresos.normal, extraMes: extra }, base))
+            normal: E.proyectar(Object.assign({ cuotas: cuotas, temporales: temporales, egresos: u.egresos.normal }, base)),
+            crowdfunding: E.proyectar(Object.assign({ cuotas: cuotas, temporales: temporales, egresos: u.egresos.normal, extraMes: extra }, base))
         };
         T.migracion = E.migracion(T.limpio, T.crowdfunding, migCfg(), S.prest || []);
         return T;
@@ -184,7 +184,9 @@
 
     /* ---------- gráfico por año ---------- */
     /* ---------- detalle de un año al pasar por las barras: de qué es el ingreso y de qué es el egreso ---------- */
-    var RESP = function (t) { return P.PISO_SUC.indexOf(t) < 0; };
+    var SIGUE = function (t) { return !E.TERMINA.test(E.norm(t)); };
+    /* responsabilidades que quedan: créditos bancarios y dieta o remuneración (lo que termina va aparte, con su monto) */
+    var RESP = function (t) { return P.PISO_SUC.indexOf(t) < 0 && SIGUE(t); };
     /* Composición de los egresos de un mes de la planilla (rubro → monto), con el filtro de la versión. */
     function mezcla(k, filtro) { var o = rubrosMes(k), r = {}; Object.keys(o).forEach(function (t) { if (o[t] > 0 && (!filtro || filtro(t))) r[t] = o[t]; }); return r; }
     function sumaObj(o) { return Object.keys(o).reduce(function (s2, k) { return s2 + o[k]; }, 0); }
@@ -197,7 +199,7 @@
     function repartir(dest, mix, monto) { var t = sumaObj(mix); if (!(t > 0) || !(monto > 0)) return false; Object.keys(mix).forEach(function (k) { dest[k] = (dest[k] || 0) + monto * mix[k] / t; }); return true; }
     function desgloseAnio(p, id, a) {
         var ing = {}, gas = {}, filtroBase = id === "limpio" ? function (t) { return P.PISO_SUC.indexOf(t) >= 0; } : null;
-        var molde = moldeDe(p, filtroBase), moldeR = moldeDe(p, RESP), nReal = 0, nProy = 0, nIng = 0;
+        var filtroProy = filtroBase || SIGUE, molde = moldeDe(p, filtroProy), moldeR = moldeDe(p, RESP), nReal = 0, nProy = 0, nIng = 0;
         p.meses.filter(function (m) { return m.mes.slice(0, 4) === String(a.anio); }).forEach(function (m) {
             /* ingresos */
             if (m.migrado) { ing["Regalía y fee de las franquicias"] = (ing["Regalía y fee de las franquicias"] || 0) + (m.cobro || 0); if (m.entra) ing["Lo que sobra de la venta (después de pagar el crowdfunding)"] = (ing["Lo que sobra de la venta (después de pagar el crowdfunding)"] || 0) + m.entra; }
@@ -210,6 +212,10 @@
             /* egresos */
             if (m.egresos == null) return;
             var extra = m.extra || 0, resto = m.egresos - extra;
+            if (m.fuenteGas !== "real") {
+                if (m.cuotas) { gas["Préstamos por pagar y finiquitos (se terminan)"] = (gas["Préstamos por pagar y finiquitos (se terminan)"] || 0) + m.cuotas; resto -= m.cuotas; }
+                if (m.temporales) { gas["Proveedores temporales (se terminan)"] = (gas["Proveedores temporales (se terminan)"] || 0) + m.temporales; resto -= m.temporales; }
+            }
             if (m.migrado) {
                 if (m.central) { gas["Central (atención a las franquicias)"] = (gas["Central (atención a las franquicias)"] || 0) + m.central; resto -= m.central; }
                 if (!repartir(gas, moldeR ? mezcla(moldeR, RESP) : {}, resto)) gas["Responsabilidades"] = (gas["Responsabilidades"] || 0) + resto;
@@ -218,7 +224,7 @@
                 if (!repartir(gas, mezcla(m.mes, filtroBase), resto)) gas["Sin rubro (historial)"] = (gas["Sin rubro (historial)"] || 0) + resto;
                 nReal++;
             } else {
-                if (!repartir(gas, molde ? mezcla(molde, filtroBase) : {}, resto)) gas["Proyectado"] = (gas["Proyectado"] || 0) + resto;
+                if (!repartir(gas, molde ? mezcla(molde, filtroProy) : {}, resto)) gas["Proyectado"] = (gas["Proyectado"] || 0) + resto;
                 nProy++;
             }
             if (extra) gas["Intereses del crowdfunding"] = (gas["Intereses del crowdfunding"] || 0) + extra;
@@ -230,7 +236,7 @@
         var d = desgloseAnio(p, id, a), filas = function (l, tot) { return l.map(function (x) { return el("tr", {}, [el("td", { text: x.n }), el("td", { text: corto(x.v) }), el("td", { class: "op-muted", text: tot ? Math.round(x.v / tot * 100) + " %" : "" })]); }); };
         var gt = a.egresos || 0, nota = [];
         if (d.nIng) nota.push("Ventas proyectadas: " + p.baseIng.texto.split(";")[0] + ".");
-        if (d.nProy && d.molde) nota.push("Egresos proyectados: repartidos con la misma composición que " + mesLargo(d.molde) + " de la planilla, con el crecimiento de los ajustes.");
+        if (d.nProy && d.molde) nota.push("Egresos proyectados: repartidos con la misma composición que " + mesLargo(d.molde) + " de la planilla, con el crecimiento de los ajustes" + (id === "limpio" ? "" : "; préstamos por pagar y proveedores temporales, solo hasta que se terminan") + ".");
         if (a.fuente !== "real") nota.push(a.fuente === "proy" ? "Año proyectado." : "Año con meses reales y proyectados.");
         return el("div", {}, [
             el("b", { class: "py-tip-t", text: a.anio + (a.fuente === "real" ? " · real" : a.fuente === "proy" ? " · proyectado" : " · real + proyectado") }),
@@ -343,10 +349,10 @@
     }
     /* Lo que se abre al tocar un mes de «Año por año». */
     function detalleMes(m, id, p) {
-        if (m.migrado) return el("p", { class: "op-muted", text: "Simulado: venden " + plata(m.red) + " y cobramos " + plata(m.cobro) + (m.pagoDeuda ? ". Con la venta se pagan " + plata(m.pagoDeuda) + " del crowdfunding" : "") + (m.entra ? (m.pagoDeuda ? " y sobran " : " + ") + plata(m.entra) : "") + (m.menosInteres ? ". Intereses del crowdfunding: " + plata(m.menosInteres) + " menos por mes" : "") + ". Egresos: " + (m.egresos == null ? "—" : plata(m.egresos)) + " (sin " + plata(m.sucursales || 0) + " de las sucursales, con " + plata(m.central || 0) + " de la central)." });
+        if (m.migrado) return el("p", { class: "op-muted", text: "Simulado: venden " + plata(m.red) + " y cobramos " + plata(m.cobro) + (m.pagoDeuda ? ". Con la venta se pagan " + plata(m.pagoDeuda) + " del crowdfunding" : "") + (m.entra ? (m.pagoDeuda ? " y sobran " : " + ") + plata(m.entra) : "") + (m.menosInteres ? ". Intereses del crowdfunding: " + plata(m.menosInteres) + " menos por mes" : "") + ". Egresos: " + (m.egresos == null ? "—" : plata(m.egresos)) + " (sin " + plata(m.sucursales || 0) + " de las sucursales, con " + plata(m.central || 0) + " de la central" + (m.cuotas ? ", con " + plata(m.cuotas) + " de préstamos por pagar y finiquitos" : "") + (m.temporales ? ", con " + plata(m.temporales) + " de proveedores temporales" : "") + ")." });
         if (m.fuenteGas === "sin") return el("p", { class: "op-muted", text: "Antes de la planilla: no hay egresos cargados." });
         if (m.fuenteGas === "real") return tablaRubros(m.mes, id, m.egresos, m.extra);
-        return el("p", { class: "op-muted", text: "Mes proyectado: parte de " + plata(p.baseGas.valor) + " (" + p.baseGas.texto + "), sube " + S.aj.crec_gas + " % por año" + (id === "limpio" ? "" : " y suma los préstamos y finiquitos que la planilla ya trae para ese mes") + (m.extra ? ", más " + plata(m.extra) + " de intereses" : "") + "." });
+        return el("p", { class: "op-muted", text: "Mes proyectado: parte de " + plata(p.baseGas.valor) + " (" + p.baseGas.texto + "), sube " + S.aj.crec_gas + " % por año" + (id === "limpio" ? "" : " y suma los préstamos y finiquitos que la planilla ya trae para ese mes" + (m.temporales ? ", más " + plata(m.temporales) + " de proveedores temporales (hasta " + mesLargo(S.aj.fin_temp) + ")" : "")) + (m.extra ? ", más " + plata(m.extra) + " de intereses" : "") + "." });
     }
 
     function tag(f) { return f === "real" ? el("span", { class: "py-tag real", text: "real" }) : f === "mixto" ? el("span", { class: "py-tag mixto", text: "real + proyectado" }) : f === "curso" ? el("span", { class: "py-tag curso", text: "en curso" }) : el("span", { class: "py-tag", text: "proyectado" }); }
@@ -401,14 +407,16 @@
         var add = function (n, hoy, queda, nota) { if (!(Math.abs(hoy) >= 0.5 || Math.abs(queda) >= 0.5)) return; filas.push(el("tr", {}, [el("td", {}, [n, nota ? el("small", { class: "py-nota", text: nota }) : null]), el("td", { text: fmt(hoy) }), el("td", { class: queda < hoy - 0.5 ? "pos" : "", text: Math.abs(queda - hoy) < 0.5 ? "—" : (queda > hoy ? "+" : "−") + fmt(Math.abs(queda - hoy)) }), el("td", { text: fmt(queda) })])); };
         var partes = function (monto, filtro, seVa, otro) { var o = {}, k = moldeDe(p, filtro); if (!(k && repartir(o, mezcla(k, filtro), monto))) o[otro] = monto; Object.keys(o).sort().forEach(function (r) { add(r.replace(/^\d+\.\s*/, ""), o[r], seVa ? 0 : o[r], ""); }); };
         /* si las sucursales costaran más que el total, no puede quedar menos que cero */
-        var suc = Math.min(t.sucursales, h.egresos - h.extra), resp = Math.max(0, h.egresos - h.extra - suc);
+        var suc = Math.min(t.sucursales, h.egresos - h.extra), cuo = t.cuotas || 0, tem = t.temporales || 0, resp = Math.max(0, h.egresos - h.extra - suc - cuo - tem), F = p.terminan || {};
         partes(suc, enSuc, true, "Costos de las sucursales"); partes(resp, RESP, false, "Responsabilidades");
+        add("Préstamos por pagar y finiquitos", cuo, 0, F.cuotas ? "Se terminan: última cuota en " + mesLargo(F.cuotas.hasta) : ""); add("Proveedores temporales", tem, 0, F.temporales ? "Se terminan: último pago en " + mesLargo(F.temporales.hasta) : "");
         add("Intereses del crowdfunding", h.extra, t.extra, "Baja por lo que paga la venta"); add("Central para atender las franquicias", 0, t.central, "USD " + fmt(p.cfg.central_usd) + " × " + p.cfg.sedes + " sucursales");
         var tot = function (n, a, b, cls) { var d = b - a; return el("tr", { class: "is-total" }, [el("td", { text: n }), el("td", { class: cls && a < 0 ? "neg" : "", text: fmt(a) }), el("td", { text: (d >= 0 ? "+" : "−") + fmt(Math.abs(d)) }), el("td", { class: cls ? (b < 0 ? "neg" : "pos") : "", text: fmt(b) })]); };
         var gQ = t.egresos, r0 = h.ingresos - h.egresos, r1 = t.cobro - gQ;
         return el("div", { class: "py-paso" }, [el("h3", { text: "2 · El mes: qué egresos quedan contra lo que cobramos" }), el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla" }, [
             el("thead", {}, [el("tr", {}, [mesLargo(t.mes), "Como hoy", "Cambia", "Como franquicia"].map(function (x) { return el("th", { text: x }); }))]),
             el("tbody", {}, filas.concat([tot("Total de egresos", h.egresos, gQ), tot("Ingresos (" + (Math.round(p.pct * 10) / 10) + " % de " + fmt(t.red) + ")", h.ingresos, t.cobro), tot("Resultado del mes", r0, r1, true)]))])]),
+            F.cuotas || F.temporales ? el("p", { class: "op-msg is-warn", text: "Mientras se liquidan, además hay que pagar " + [F.cuotas ? "préstamos por pagar y finiquitos por " + plata(F.cuotas.total) + " hasta " + mesLargo(F.cuotas.hasta) : "", F.temporales ? "proveedores temporales por " + plata(F.temporales.total) + " hasta " + mesLargo(F.temporales.hasta) : ""].filter(Boolean).join(" y ") + ". Ya está sumado en «Año por año»." }) : null,
             el("p", { class: "op-muted", text: "Los ingresos como franquicia cubren " + pct(gQ ? t.cobro / gQ : null) + " de los egresos que quedan." }),
             el("p", { class: "op-muted", text: "Se supone que se van todos los sueldos de la planilla. Los que sigan con nosotros (oficina, supervisión) tienen que entrar en el costo de la central." })]);
     }
@@ -452,7 +460,7 @@
                 p.deuda ? kp("Intereses por mes", plata((p.tipo.hoy || {}).extra || 0) + " → " + plata(p.tipo.extra || 0), "Hoy → después de eliminar las tasas más altas") : null,
                 kp("Lo que paga la venta", plata(p.deuda ? p.deuda.pagado : p.entra), c.sedes + " sucursales × USD " + fmt(c.precio_usd + c.cuota_usd) + " × " + c.tc),
                 p.deuda ? kp("Queda debiendo", plata(p.deuda.deudaDespues), "Se paga el " + pct(p.deuda.deudaAntes ? p.deuda.pagado / p.deuda.deudaAntes : null) + " de la deuda", p.deuda.deudaDespues ? "" : "is-ok") : null,
-                kp("Egreso por mes que queda", plata(p.equilibrio.egresoMes), "Hoy: " + plata((p.tipo.hoy || {}).egresos || 0)),
+                kp("Egreso por mes que queda", plata(p.equilibrio.egresoMes), "Hoy: " + plata((p.tipo.hoy || {}).egresos || 0) + ". Ya sin préstamos por pagar ni proveedores temporales"),
                 kp("Ingreso por mes como franquicia", plata(p.equilibrio.ingresoMes), (Math.round(p.pct * 10) / 10) + " % de " + plata(p.ventasRed)),
                 kp("Resultado por mes", plata(p.equilibrio.margenMes), "Siguiendo como hoy: " + plata(((p.tipo.hoy || {}).ingresos || 0) - ((p.tipo.hoy || {}).egresos || 0)), "is-fuerte " + (p.equilibrio.margenMes >= 0 ? "is-ok" : "is-bad")),
                 kp("Diferencia en " + S.aj.anios + " años", (d12 >= 0 ? "+" : "") + plata(d12), "Con la migración contra seguir como hoy", d12 >= 0 ? "is-ok" : "is-bad")
@@ -487,7 +495,7 @@
             el("div", { class: "py-kpi" }, [el("span", { text: "Ingreso por mes" }), el("b", { text: plata(eq.ingresoMes) }), el("small", { text: "Base: " + p.baseIng.texto })]),
             el("div", { class: "py-kpi" }, [el("span", { text: "Ingresos " + (anioHoy ? anioHoy.anio : "") }), el("b", { text: anioHoy ? plata(anioHoy.ingresos) : "—" }), el("small", { text: "Lo real del año + lo que falta proyectado" })])])); }
         else s1.appendChild(el("div", { class: "py-kpis", style: "margin-top:12px" }, [
-            el("div", { class: "py-kpi is-fuerte" }, [el("span", { text: "Punto de equilibrio (egreso por mes)" }), el("b", { text: plata(eq.egresoMes) }), el("small", { text: "Base: " + p.baseGas.texto + (p.cuotaMes ? " + préstamos y finiquitos de este mes " + plata(p.cuotaMes) + " (después, solo lo que trae la planilla)" : "") + (p.extraMes ? " + intereses " + plata(p.extraMes) : "") })]),
+            el("div", { class: "py-kpi is-fuerte" }, [el("span", { text: "Punto de equilibrio (egreso por mes)" }), el("b", { text: plata(eq.egresoMes) }), el("small", { text: "Base: " + p.baseGas.texto + (p.cuotaMes ? " + préstamos y finiquitos de este mes " + plata(p.cuotaMes) + " (después, solo lo que trae la planilla)" : "") + (p.tempMes ? " + proveedores temporales " + plata(p.tempMes) + " (hasta " + mesLargo(S.aj.fin_temp) + ")" : "") + (p.extraMes ? " + intereses " + plata(p.extraMes) : "") })]),
             el("div", { class: "py-kpi" }, [el("span", { text: "Ingreso por mes" }), el("b", { text: plata(eq.ingresoMes) }), el("small", { text: "Base: " + p.baseIng.texto })]),
             el("div", { class: "py-kpi " + (eq.margenMes >= 0 ? "is-ok" : "is-bad") }, [el("span", { text: "Resultado por mes" }), el("b", { text: plata(eq.margenMes) }), el("small", { text: "Cubre " + pct(eq.cobertura) + " del equilibrio" })]),
             el("div", { class: "py-kpi " + (anioHoy && anioHoy.resultado >= 0 ? "is-ok" : "is-bad") }, [el("span", { text: "Resultado " + (anioHoy ? anioHoy.anio : "") }), el("b", { text: anioHoy ? plata(anioHoy.resultado) : "—" }), el("small", { text: "Lo real del año + lo que falta proyectado" })]),
@@ -550,6 +558,7 @@
                 campo("crec_gas", "Crecimiento de egresos por año (%)", "Inflación de alquileres, sueldos y servicios."),
                 sel("base_ing", "Cómo se proyectan los ingresos", [["doce", "Promedio de los últimos 12 meses cerrados"], ["historico", "Con el histórico: el mismo mes del año pasado × la tendencia de los últimos 12 meses"], ["tres", "Promedio de los 3 últimos meses cerrados"], ["ultimo", "Último mes cerrado"], ["curso", "Mes en curso estimado a fin de mes"]], "Por defecto, el promedio de los últimos 12 meses cerrados (un año completo, con meses buenos y malos). Con el histórico se respeta la temporada de cada mes (enero, julio y diciembre bajan; septiembre y octubre suben). Las otras parten de un monto fijo y crecen con el % de arriba."),
                 sel("base_gas", "Egreso por mes de partida", [["alto", "El mes más alto de los últimos 3"], ["tres", "Promedio de los 3 últimos meses hasta hoy"], ["ultimo", "Último mes hasta hoy"]], "Desde dónde arrancan los egresos proyectados. Los meses futuros de la planilla no se usan: vienen cargados a medias."),
+                campo("fin_temp", "Último mes de proveedores temporales", "Hasta ese mes se proyectan; después ya no están. Los préstamos por pagar y finiquitos terminan solos, con las cuotas de la planilla.", { type: "month" }),
                 campo("anios", "Años a proyectar", "De 1 a 20.", { step: "1", min: "1", max: "20" }),
                 campo("tipo_cambio", "Tipo de cambio (" + MON + " por dólar)", "Para pasar a " + MON + " los intereses del crowdfunding que están en dólares. 0 = no se suman."),
                 campo("interes_mes", "Interés de crowdfunding por mes (" + MON + ")", "Opcional. Si ponés un número, se usa este en lugar del que sale de la planilla.")
