@@ -121,3 +121,21 @@ test("préstamos y finiquitos: se suman en su mes y no se repiten para siempre",
   assert.strictEqual(p.equilibrio.egresoMes, 640); assert.strictEqual(g("2026-12"), 640);
   assert.strictEqual(g("2027-01"), 590); assert.strictEqual(g("2027-02"), 500); assert.strictEqual(g("2030-02"), 500);
 });
+
+const P = require("../dashboard/puntos-logica.js");
+const HOY = new Date(2026, 11, 24);
+test("respaldo: los renglones del mes, del Historial si suma más; lo que ya no está queda marcado", () => {
+  const tab = [["Fecha de Pago", "Alquiler Sucursales", "Clasificacion de Cuentas", "Noviembre (2026)", "Diciembre (2026)"], ["25", "Sede A", "Dueño A", "100,00", "-"], ["5", "Sede B", "Dueño B", "50,00", "50,00"], ["", "", "TOTAL", "150,00", "50,00"]];
+  const his = [tab[0], ["25", "Sede A", "Dueño A", "100,00", "120,00"], ["5", "Sede B", "Dueño B", "50,00", "50,00"], ["", "", "TOTAL", "150,00", "170,00"]];
+  const r = E.respaldo(P, [{ g: tab }, { g: his, hist: true }], "2026-12", 200, HOY);
+  assert.deepStrictEqual(r.filas, [{ n: "Sede A · Dueño A", monto: 120 }, { n: "Sede B · Dueño B", monto: 50 }]);
+  assert.strictEqual(r.hist, true); assert.strictEqual(r.sinRespaldo, 30);
+  assert.strictEqual(E.mismaLista(P, tab, his, "2026-12", HOY), true);
+  const otra = [["Fecha de Pago", "Clasificacion de Cuentas", "Diciembre (2026)"], ["7", "Sistema", "35,00"], ["1", "Caja chica", "5,00"]];
+  assert.strictEqual(E.mismaLista(P, tab, otra, "2026-12", HOY), false);               // historial de otra pestaña: no cuenta
+});
+test("respaldo: un subtotal escrito como renglón no se suma dos veces", () => {
+  const g = [["Fecha de pago", "Detalle del Credito", "Diciembre (2026)"], ["", "COOPERATIVAS", "200,00"], ["5", "Coop 1", "140,00"], ["9", "Coop 2", "60,00"], ["9", "Banco", "30,00"], ["", "TOTAL", "230,00"]];
+  const r = E.respaldo(P, [{ g }], "2026-12", 230, HOY);
+  assert.deepStrictEqual(r.filas.map((x) => x.n), ["Coop 1", "Coop 2", "Banco"]); assert.strictEqual(r.sinRespaldo, 0);
+});

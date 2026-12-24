@@ -19,7 +19,7 @@
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=22"></script>
 <script src="puntos-logica.js?v=20"></script>
-<script src="proyectado-logica.js?v=5"></script>
+<script src="proyectado-logica.js?v=6"></script>
 <script>
 /* Dirección y Administración, Bolivia o Paraguay. Siempre con el usuario del ERP. */
 (function () {
@@ -62,6 +62,16 @@
   .py-form input, .py-form select { font: inherit; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 6px 8px; border-radius: 0; }
   .py-lista { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; }
   .py-lista li { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--kl-2A2D31); padding: 4px 0; }
+  /* desplegar un egreso: mismo formato que Puntos de equilibrio */
+  .pe-abrir { background: none; border: 0; padding: 0; margin: 0; font: inherit; font-weight: 600; color: var(--kt-FFFFFF); cursor: pointer; text-align: left; }
+  .pe-abrir:focus-visible { outline: 2px solid #E30613; outline-offset: 2px; }
+  .py-kpi .pe-abrir { font-size: 12px; margin-top: 4px; } .py-kpi.is-toca { cursor: pointer; }
+  .pe-sub { display: flex; flex-direction: column; gap: 8px; padding: 6px 4px 10px; border-left: 2px solid #E30613; padding-left: 12px; }
+  .py-tabla tr.is-desp, .py-tabla tr[data-mes] { cursor: pointer; } .py-tabla tr.is-desp:hover > td, .py-tabla tr.is-abierta > td, .py-tabla tr[data-mes]:hover > td { background: var(--kb-1A1C1F); }
+  .py-tabla tr.is-total > td { font-weight: 700; border-top: 1px solid var(--kl-3A3E44); }
+  .py-tabla tr.py-sinresp > td { color: #D9A441; }
+  .py-tabla tr.pe-desp > td { text-align: left; white-space: normal; background: var(--kb-0D0E10); }
+  .py-det td:first-child, .py-rub td:first-child { white-space: normal; }
   .py-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .py-cab h2 { margin: 0; }
   @media (max-width: 1000px) { .py-kpis { grid-template-columns: 1fr 1fr; } }
@@ -87,6 +97,6 @@
   <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
   <div id="py-vista" style="display:flex;flex-direction:column;gap:14px"></div>
 </main>
-<script src="proyectado.js?v=5"></script>
+<script src="proyectado.js?v=6"></script>
 </body>
 </html>

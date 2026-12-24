@@ -28,7 +28,7 @@
     function nomMes(k) { return MESN[+k.slice(5, 7) - 1] + " " + k.slice(0, 4); }
     function hoyISO() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
 
-    var S = { vista: "limpio", cfg: {}, res: null, resErr: null, cf: null, cfErr: null, ing: null, ingErr: null, hist: {}, aj: E.ajustes({}), anio: null, listo: false, paq: {}, snk: {}, suc: null, costoSede: null, cosTab: null };
+    var S = { vista: "limpio", cfg: {}, res: null, resErr: null, cf: null, cfErr: null, ing: null, ingErr: null, hist: {}, aj: E.ajustes({}), anio: null, listo: false, paq: {}, snk: {}, suc: null, costoSede: null, cosTab: null, fuentes: {}, abre: {}, mesA: {} };
 
     /* ---------- leer ---------- */
     function traer(u) {
@@ -108,13 +108,13 @@
     function esResumen(g) { return /^detalle$/i.test(String(((g || [])[0] || [])[0] || "").trim()); }
     function leerCostosTab() {
         var l = P.enlaces(S.cfg.equilibrio || ""); if (!l.length) { S.cosTab = null; return Promise.resolve(); }
-        var hoy = new Date(), mk = hoyISO().slice(0, 7);
+        var hoy = new Date(), mk = hoyISO().slice(0, 7); S.fuentes = {};
         var tabs = Promise.all(P.TABS_PE.map(function (t) {
             return grilla(P.urlTab(l[0], t)).then(function (g) {
                 if (!g.length || esResumen(g)) return [];
-                var out = [{ tab: t, meses: P.costosTab(g, hoy) }], pedidos = [];
+                var out = [{ tab: t, meses: P.costosTab(g, hoy) }], pedidos = [], fu = S.fuentes[t] = [{ g: g }];
                 P.detallesDe(g).forEach(function (u) { P.HIST_PE.forEach(function (h) { pedidos.push(grilla(P.urlTab(u, h))); }); });
-                return Promise.all(pedidos).then(function (gs) { gs.forEach(function (x) { if (x.length && !esResumen(x)) out.push({ tab: t, meses: P.costosTab(x, hoy) }); }); return out; });
+                return Promise.all(pedidos).then(function (gs) { gs.forEach(function (x) { if (x.length && !esResumen(x) && E.mismaLista(P, g, x, mk, hoy)) { out.push({ tab: t, meses: P.costosTab(x, hoy) }); fu.push({ g: x, hist: true }); } }); return out; });
             });
         }));
         return Promise.all([tabs, ref("meses").get().then(function (d) { return d.exists ? (d.data().meses || {}) : {}; }, function () { return {}; })]).then(function (a) {
@@ -210,6 +210,47 @@
     }
 
 
+    /* ---------- respaldo de los egresos: tocar un rubro despliega sus renglones de la planilla (igual que Puntos de equilibrio) ---------- */
+    function fmt2(n) { var s = Math.abs(n).toFixed(2).split("."); return (n < 0 ? "−" : "") + s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + s[1]; }
+    function nomTab(t) { return t.replace(/^\d+\.\s*/, ""); }
+    /* costo de cada rubro en un mes: lo más alto que se vio; si no se leyó la pestaña, lo del resumen */
+    function rubrosMes(k) {
+        var ct = (S.cosTab && S.cosTab[k]) || {}, o = {};
+        ((S.res && S.res.rubros) || []).forEach(function (r) { var t = P.tabDeFila(r.nombre); if (t && r.porMes[k] > 0) o[t] = Math.max(o[t] || 0, r.porMes[k]); });
+        Object.keys(ct).forEach(function (t) { o[t] = Math.max(o[t] || 0, ct[t]); });
+        return o;
+    }
+    function detalleRubro(k, t, costo) {
+        var r = E.respaldo(P, S.fuentes[t], k, costo, new Date()), url = P.enlaces(S.cfg.equilibrio || "")[0];
+        var fs = r.filas.map(function (x) { return el("tr", {}, [el("td", { text: x.n, title: x.n }), el("td", { text: fmt2(x.monto) })]); });
+        if (r.sinRespaldo) fs.push(el("tr", { class: "py-sinresp" }, [el("td", { text: r.sinRespaldo > 0 ? "Figuró antes en la planilla y hoy ya no está (sin respaldo)" : "Diferencia con el TOTAL que trae la planilla" }), el("td", { text: fmt2(r.sinRespaldo) })]));
+        fs.push(el("tr", { class: "is-total" }, [el("td", { text: "Total" }), el("td", { text: fmt2(costo) })]));
+        return el("div", { class: "pe-sub" }, [el("div", { class: "py-cab" }, [el("b", { text: "Detalle · " + nomTab(t) + " · " + mesLargo(k) }), url ? el("a", { href: url, target: "_blank", rel: "noopener", text: "Abrir en Google Sheets ↗" }) : null]),
+            el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla py-det" }, [el("thead", {}, [el("tr", {}, [el("th", { text: "Concepto" }), el("th", { text: MON })])]), el("tbody", {}, fs)])]),
+            r.filas.length ? el("small", { class: "op-muted", text: r.hist ? "Sale del «Historial» de la planilla: el costo completo del mes, también lo que ya se pagó." : "Sale de la pestaña «" + t + "» de la planilla." }) : null]);
+    }
+    /* Tabla de rubros de un mes. total: el egreso del mes en esa versión; extra: intereses del crowdfunding. */
+    function tablaRubros(k, id, total, extra) {
+        var o = rubrosMes(k), tb = el("tbody"), suma = 0;
+        P.TABS_PE.filter(function (t) { return o[t] > 0 && (id !== "limpio" || P.PISO_SUC.indexOf(t) >= 0); }).forEach(function (t) {
+            suma += o[t]; var ka = k + "|" + t, cd = el("td", { colspan: "2" }), fd = el("tr", { class: "pe-desp" }, [cd]);
+            var b = el("button", { type: "button", class: "pe-abrir", title: "Ver el detalle de " + nomTab(t) + ", uno por uno" }), tr = el("tr", { class: "is-desp" }, [el("td", {}, [b]), el("td", { text: fmt2(o[t]) })]);
+            var poner = function () { var ab = !!S.abre[ka]; fd.hidden = !ab; tr.classList.toggle("is-abierta", ab); b.textContent = (ab ? "▾ " : "▸ ") + nomTab(t); b.setAttribute("aria-expanded", ab ? "true" : "false"); if (ab && !cd.firstChild) cd.appendChild(detalleRubro(k, t, o[t])); };
+            tr.addEventListener("click", function () { if (S.abre[ka]) delete S.abre[ka]; else S.abre[ka] = true; poner(); });
+            poner(); tb.appendChild(tr); tb.appendChild(fd);
+        });
+        if (extra) { suma += extra; tb.appendChild(el("tr", {}, [el("td", { text: "Intereses del crowdfunding" }), el("td", { text: fmt2(extra) })])); }
+        var dif = total - suma; if (Math.abs(dif) >= 1) tb.appendChild(el("tr", { class: "py-sinresp" }, [el("td", { text: "Guardado en el historial, sin el rubro" }), el("td", { text: fmt2(dif) })]));
+        tb.appendChild(el("tr", { class: "is-total" }, [el("td", { text: "Total de egresos" }), el("td", { text: fmt2(total) })]));
+        return el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla py-rub" }, [el("thead", {}, [el("tr", {}, [el("th", { text: "Egreso" }), el("th", { text: MON })])]), tb])]);
+    }
+    /* Lo que se abre al tocar un mes de «Año por año». */
+    function detalleMes(m, id, p) {
+        if (m.fuenteGas === "sin") return el("p", { class: "op-muted", text: "Antes de la planilla: no hay egresos cargados." });
+        if (m.fuenteGas === "real") return tablaRubros(m.mes, id, m.egresos, m.extra);
+        return el("p", { class: "op-muted", text: "Mes proyectado: parte de " + plata(p.baseGas.valor) + " (" + p.baseGas.texto + "), sube " + S.aj.crec_gas + " % por año" + (id === "limpio" ? "" : " y suma los préstamos y finiquitos que la planilla ya trae para ese mes") + (m.extra ? ", más " + plata(m.extra) + " de intereses" : "") + "." });
+    }
+
     function tag(f) { return f === "real" ? el("span", { class: "py-tag real", text: "real" }) : f === "mixto" ? el("span", { class: "py-tag mixto", text: "real + proyectado" }) : f === "curso" ? el("span", { class: "py-tag curso", text: "en curso" }) : el("span", { class: "py-tag", text: "proyectado" }); }
 
     function vistaEscenario(id, T) {
@@ -232,6 +273,13 @@
         ]));
         s1.appendChild(grafico(p));
         w.appendChild(s1);
+        /* respaldo: de qué renglones de la planilla sale el egreso por mes */
+        if (!sinGas && p.baseGas.mes && S.aj.base_gas !== "tres") {
+            var kb = p.baseGas.mes, sr = el("section", { class: "op-card", id: "py-respaldo" }, [el("div", { class: "py-cab" }, [el("h2", { text: "De dónde salen los egresos · " + mesLargo(kb) }), el("span", { class: "op-muted", text: "Tocá un egreso para ver su detalle, uno por uno." })])]);
+            var mb = p.meses.filter(function (m) { return m.mes === kb; })[0]; sr.appendChild(tablaRubros(kb, id, mb.egresos, mb.extra)); w.appendChild(sr);
+            var kp = s1.querySelector(".py-kpi.is-fuerte"); kp.classList.add("is-toca"); kp.title = "Ver de dónde sale"; kp.appendChild(el("button", { type: "button", class: "pe-abrir", text: "▸ Ver de dónde sale" }));
+            kp.onclick = function () { sr.scrollIntoView({ behavior: "smooth", block: "start" }); };
+        }
         if (id === "limpio" && S.suc) w.appendChild(vistaSucursales(p.mesHoy));
 
         /* por año: ingresos − egresos = resultado; un toque abre los meses */
@@ -241,26 +289,16 @@
             tr.onclick = function () { S.anio = S.anio === a.anio ? null : a.anio; pintar(); };
             tb.appendChild(tr);
             if (S.anio === a.anio) p.meses.filter(function (m) { return m.mes.slice(0, 4) === String(a.anio); }).forEach(function (m) {
-                tb.appendChild(el("tr", { class: m.mes === p.mesHoy ? "is-hoy" : "" }, [el("td", { style: "padding-left:26px" }, [nomMes(m.mes), tag(m.fuenteIng === "proy" && m.fuenteGas === "proy" ? "proy" : m.fuenteIng === "curso" ? "curso" : m.fuenteIng === "real" && (m.fuenteGas === "real" || m.fuenteGas === "sin") ? "real" : "mixto")]),
+                var ab = !!S.mesA[m.mes], trM = el("tr", { "data-mes": m.mes, class: m.mes === p.mesHoy ? "is-hoy" : "", title: "Ver los egresos de " + nomMes(m.mes) }, [el("td", { style: "padding-left:26px" }, [el("button", { type: "button", class: "pe-abrir", "aria-expanded": ab ? "true" : "false", text: (ab ? "▾ " : "▸ ") + nomMes(m.mes) }), tag(m.fuenteIng === "proy" && m.fuenteGas === "proy" ? "proy" : m.fuenteIng === "curso" ? "curso" : m.fuenteIng === "real" && (m.fuenteGas === "real" || m.fuenteGas === "sin") ? "real" : "mixto")]),
                     el("td", { text: fmt(m.ingresos), title: m.fuenteIng === "curso" ? "Proyectado (" + p.baseIng.texto + "). Cobrado hasta hoy: " + plata(m.realHasta) + "; lo real entra cuando cierra el mes" : m.fuenteIng === "real" ? "Ingreso real del sistema" : "Proyectado" }),
-                    el("td", { text: fmtN(m.egresos), title: m.fuenteGas === "sin" ? "Antes de la planilla: sin egresos" : (m.fuenteGas === "real" ? "Egreso de la planilla" : "Proyectado") + (m.extra ? " + intereses " + plata(m.extra) : "") }), celdaRes(m.resultado), el("td", { text: m.ingresos ? pct(m.resultado / m.ingresos) : "—" }), el("td", { text: "" })]));
+                    el("td", { text: fmtN(m.egresos), title: m.fuenteGas === "sin" ? "Antes de la planilla: sin egresos" : (m.fuenteGas === "real" ? "Egreso de la planilla" : "Proyectado") + (m.extra ? " + intereses " + plata(m.extra) : "") }), celdaRes(m.resultado), el("td", { text: m.ingresos && m.resultado != null ? pct(m.resultado / m.ingresos) : "—" }), el("td", { text: "" })]);
+                trM.onclick = function () { if (S.mesA[m.mes]) delete S.mesA[m.mes]; else S.mesA[m.mes] = true; pintar(); };
+                tb.appendChild(trM); if (ab) tb.appendChild(el("tr", { class: "pe-desp" }, [el("td", { colspan: "6" }, [detalleMes(m, id, p)])]));
             });
         });
-        w.appendChild(el("section", { class: "op-card" }, [el("div", { class: "py-cab" }, [el("h2", { text: "Año por año" }), el("span", { class: "op-muted", text: "Ingresos − egresos = resultado. Tocá un año para ver sus meses." })]),
+        w.appendChild(el("section", { class: "op-card" }, [el("div", { class: "py-cab" }, [el("h2", { text: "Año por año" }), el("span", { class: "op-muted", text: "Ingresos − egresos = resultado. Tocá un año para ver sus meses y un mes para ver sus egresos." })]),
             el("div", { class: "py-scroll", style: "margin-top:10px" }, [el("table", { class: "py-tabla" }, [el("thead", {}, [el("tr", {}, ["Año", "Ingresos", "Egresos", "Resultado", "Margen", "Acumulado"].map(function (t) { return el("th", { text: t }); }))]), tb])])]));
 
-        /* lo que cambia en cada versión */
-        if (S.res && id !== "crowdfunding") {
-            /* los mismos montos que suman el punto de equilibrio: lo más alto que se vio de cada rubro (no lo que falta pagar hoy) */
-            var ultMes = p.baseGas.mes || p.mesHoy, ct = S.cosTab && S.cosTab[ultMes], rubs = S.res.rubros;
-            if (ct) rubs = P.TABS_PE.map(function (t) { var o = {}; o[ultMes] = ct[t] || 0; return { nombre: t.replace(/^\d+\.\s*/, ""), fuera: P.PISO_SUC.indexOf(t) < 0, porMes: o }; });
-            var fuera = rubs.filter(function (r) { return r.fuera; }), dentro = rubs.filter(function (r) { return !r.fuera; });
-            var lista = function (rs) { return el("ul", { class: "py-lista" }, rs.map(function (r) { return el("li", {}, [el("span", { text: r.nombre }), el("b", { text: plata(r.porMes[ultMes]) })]); })); };
-            w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: id === "limpio" ? "Qué entra y qué se quitó · " + nomMes(ultMes) : "Egresos que entran · " + nomMes(ultMes) }),
-                el("div", { style: "display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px" }, [
-                    el("div", {}, [el("b", { text: "Entran" }), lista(id === "limpio" ? dentro : rubs)]),
-                    id === "limpio" ? el("div", {}, [el("b", { text: "Se quitaron" }), lista(fuera)]) : null])]));
-        }
         if (id === "crowdfunding") {
             var it = T.interes, s3 = el("section", { class: "op-card" }, [el("h2", { text: "Intereses del crowdfunding" })]);
             if (T.manual) s3.appendChild(el("p", { text: "Se usa el interés por mes cargado a mano en Ajustes: " + plata(T.extra) + "." }));
