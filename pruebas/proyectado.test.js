@@ -39,7 +39,7 @@ test("intereses del crowdfunding: al mes, con dólares al tipo de cambio", () =>
 test("proyección: lo real manda, el resto crece y suma los intereses", () => {
   const ing = { "2026-09": 500000, "2026-10": 520000, "2026-11": 480000, "2026-12": 200000 };
   const gas = { "2026-10": 100, "2026-11": 200, "2026-12": 300000 };
-  const p = E.proyectar({ ingresos: ing, egresos: gas, extraMes: 1000, hoy: "2026-12-20", ajustes: { crec_ing: 10, crec_gas: 0, base_gas: "ultimo" } });
+  const p = E.proyectar({ ingresos: ing, egresos: gas, extraMes: 1000, hoy: "2026-12-20", ajustes: { crec_ing: 10, crec_gas: 0, base_gas: "ultimo", v: 4 } });
   assert.strictEqual(p.anios[0].anio, 2026);
   assert.strictEqual(p.anios.length, 13);
   const dic = p.meses.find((m) => m.mes === "2026-12");
@@ -79,7 +79,7 @@ test("proyección con el histórico: mismo mes del año pasado × tendencia; los
   const ing = {}; for (let i = 0; i < 24; i++) ing[E.sumarMes("2024-12", i)] = i < 12 ? 100 : 110;   // dic 2024 … nov 2026
   ing["2026-12"] = 50;
   const gas = { "2026-12": 80, "2027-01": 0 };
-  const p = E.proyectar({ ingresos: ing, egresos: gas, hoy: "2026-12-15", ajustes: { crec_gas: 0, base_gas: "ultimo", base_ing: "historico", v: 3 } });
+  const p = E.proyectar({ ingresos: ing, egresos: gas, hoy: "2026-12-15", ajustes: { crec_gas: 0, base_gas: "ultimo", base_ing: "historico", v: 4 } });
   assert.strictEqual(p.baseIng.tendencia, 1.1);
   const ene = p.meses.find((m) => m.mes === "2027-01");
   assert.strictEqual(Math.round(ene.ingresos), 121);                                    // ene 2026 (110) × 1,1
@@ -103,4 +103,21 @@ test("proyección por defecto: promedio de los últimos 12 meses cerrados; desde
   assert.strictEqual(p.meses.find((m) => m.mes === "2026-12").ingresos, 150);                        // el mes en curso: el promedio (no los 40 cobrados)
   assert.strictEqual(p.meses.find((m) => m.mes === "2027-11").ingresos, 150);
   assert.strictEqual(Math.round(p.meses.find((m) => m.mes === "2028-01").ingresos), 158);            // 150 × 1,05
+});
+
+test("punto de equilibrio: no sale de un mes futuro cargado a medias, sino del más alto de los últimos 3", () => {
+  const ing = { "2026-10": 500, "2026-11": 500 };
+  const gas = { "2026-08": 900, "2026-10": 230, "2026-11": 300, "2026-12": 420, "2027-01": 165, "2027-12": 161 };
+  const p = E.proyectar({ ingresos: ing, egresos: gas, hoy: "2026-12-24", ajustes: { crec_gas: 0, base_gas: "ultimo", v: 3 } });   // lo guardado antes pasa a «alto»
+  assert.strictEqual(p.equilibrio.egresoMes, 420); assert.strictEqual(p.baseGas.mes, "2026-12");
+  assert.strictEqual(p.meses.find((m) => m.mes === "2027-12").egresos, 420);
+  const e = E.proyectar({ ingresos: ing, egresos: Object.assign({}, gas, { "2027-01": 5 }), hoy: "2027-01-02", ajustes: { crec_gas: 0 } });
+  assert.strictEqual(e.equilibrio.egresoMes, 420);                                       // mes nuevo todavía sin cargar: manda el alto
+  assert.strictEqual(E.ajustes({ base_gas: "tres", v: 4 }).base_gas, "tres");           // elegido después, se respeta
+});
+test("préstamos y finiquitos: se suman en su mes y no se repiten para siempre", () => {
+  const p = E.proyectar({ ingresos: { "2026-11": 900 }, egresos: { "2026-11": 300, "2026-12": 640, "2027-01": 255 }, cuotas: { "2026-12": 140, "2027-01": 90 }, hoy: "2026-12-24", ajustes: { crec_gas: 0 } });
+  const g = (k) => p.meses.find((m) => m.mes === k).egresos;
+  assert.strictEqual(p.equilibrio.egresoMes, 640); assert.strictEqual(g("2026-12"), 640);
+  assert.strictEqual(g("2027-01"), 590); assert.strictEqual(g("2027-02"), 500); assert.strictEqual(g("2030-02"), 500);
 });
