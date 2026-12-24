@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Cómo gano · Ejecutiva Comercial · Calistenia Company</title>
+<link rel="icon" href="../images/132458707.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tablero-base.css?v=1">
+<script src="pais.js?v=55"></script>
+<script>
+/* Presentación para las ATC. Mismo ingreso que Atención al Cliente. No lee datos de nadie: el ejemplo es inventado. */
+(function () {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+    if (!s || !(s.vence > Date.now()) || !Array.isArray(s.tableros)) { location.replace("./"); return; }
+    var t = s.tableros.concat(s.tableros_py || []);
+    if (!["atencion", "atc", "jefe_atc", "administracion", "direccion"].some(function (x) { return t.indexOf(x) >= 0; })) location.replace("./?sin=atencion");
+})();
+</script>
+<link rel="stylesheet" href="sobrio.css?v=9">
+<link rel="stylesheet" href="atc-tablero.css?v=1">
+<link rel="stylesheet" href="tema.css?v=6">
+<script src="tema.js?v=8"></script>
+<style>
+  body { font-family: Barlow, Arial, sans-serif; }
+  .cg { max-width: 1080px; margin: 0 auto; padding: 28px 18px 60px; display: flex; flex-direction: column; gap: 44px; }
+  .cg h1, .cg h2 { font-family: "Barlow Condensed", "Arial Narrow", Arial, sans-serif; font-weight: 700; color: var(--kt-FFFFFF); margin: 0; line-height: 1; text-wrap: balance; }
+  .cg h1 { font-size: clamp(42px, 7vw, 78px); } .cg h2 { font-size: clamp(28px, 4vw, 40px); }
+  .cg p { max-width: 62ch; color: var(--kt-D6D8DC); font-size: 1.08em; line-height: 1.5; margin: 12px 0 0; }
+  .cg section > .at, .cg section > .at-tar { margin-top: 18px; }
+  .cg .at-tar-i b { font-size: 2.6em; } .cg .at-tar-i span { font-size: 1em; color: var(--kt-FFFFFF); } .cg .at-tar-i small { color: var(--kt-A4A8AF); line-height: 1.35; }
+  .cg-ej { color: var(--kt-A4A8AF); font-size: .9em; }
+  .cg-sim { display: grid; grid-template-columns: 1fr auto; gap: 28px; align-items: center; margin-top: 18px; padding: 20px; border: 1px solid var(--kl-2B2E33); background: var(--kb-16181B); }
+  .cg-sim label { display: grid; grid-template-columns: 150px 1fr 40px; gap: 12px; align-items: center; padding: 8px 0; color: var(--kt-FFFFFF); }
+  .cg-sim input[type=range] { accent-color: #E30613; width: 100%; } .cg-sim output { text-align: right; font-variant-numeric: tabular-nums; }
+  .cg-sim label.cg-b { display: flex; }
+  .cg-tot { text-align: right; min-width: 220px; } .cg-tot b { display: block; font: 700 64px/1 "Barlow Condensed", "Arial Narrow", Arial, sans-serif; color: var(--kt-6FBF95); font-variant-numeric: tabular-nums; }
+  .cg ul { margin: 14px 0 0; padding-left: 1.2em; color: var(--kt-D6D8DC); line-height: 1.6; max-width: 70ch; } .cg li b { color: var(--kt-FFFFFF); }
+  @media (max-width: 700px) { .cg-sim { grid-template-columns: 1fr; } .cg-tot { text-align: left; } .cg-sim label { grid-template-columns: 110px 1fr 32px; } .cg .at-tar { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<div class="cm-barra"><a href="./">← Centro de mando</a><a id="cg-lista" href="comercial.html?vista=atc">Mi tablero</a><a href="manual.html#atencion">Manual</a><a href="escuela.html">Escuela de ventas</a></div>
+<main class="cg" id="cg"></main>
+<script src="promociones-logica.js?v=1"></script>
+<script src="atc-regla.js?v=1"></script>
+<script src="atc-tablero.js?v=1"></script>
+<script>
+(function () {
+    "use strict";
+    var R = ATC_regla, r = R.regla(), T = ATC_tablero, bs = T.bs, cont = document.getElementById("cg"), PY = window.CM_PAIS === "paraguay";
+    if (PY) document.getElementById("cg-lista").href = "comercial.html?vista=atc&pais=paraguay";
+    function h(html) { var d = document.createElement("section"); d.innerHTML = html; cont.appendChild(d); return d; }
+    if (!r.desde) {
+        h("<h1>Tu trabajo es vender.</h1><p>Hoy ganás <b>" + bs(window.CM_COMISION) + "</b> por cada cliente que compra dentro de los 15 días de tu contacto. La comisión por tipo de venta y el bono de sucursal todavía no tienen montos confirmados para Paraguay.</p>");
+        return;
+    }
+    h("<h1>Cada venta que cerrás en tu caja es tuya.</h1><p>Sos ejecutiva comercial de tu sucursal: recibís, asesorás, cerrás y hacés que vuelvan. Desde el " + T.dia(r.desde) + ", cada venta suma a tu comisión y la ves crecer en tu tablero.</p>");
+    var s = h("<h2>Cuánto vale cada venta</h2>"), tar = T.tarifas(r); s.appendChild(tar);
+    ["Tiene plan vigente o venció hace 30 días o menos.", "No compró nada en los últimos 12 meses.", "Su plan venció hace más de 30 días.", "Una vez por período, si tu sucursal supera su propio promedio."].forEach(function (t, i) { var x = document.createElement("small"); x.textContent = t; tar.children[i].appendChild(x); });
+
+    s = h("<h2>Así se ve tu tablero</h2><p class='cg-ej'>Ejemplo con datos inventados.</p>");
+    var per = R.periodoDe(r.desde), P = PROMO_LOGICA, d = function (n) { return P.sumar(per.desde, n); }, com = [], add = function (t, n, i, cli) { com.push({ tipo: t, comision: r[t], fecha_venta: d(n) + "T" + i, cliente: cli || "Cliente", paquete: t === "nuevo" ? "Plan mensual" : t === "recuperado" ? "Reactívate" : "Plan mensual", anulada: false }); };
+    for (var i = 0; i < 34; i++) add("renovacion", i % 18, "09:10"); for (i = 0; i < 13; i++) add("nuevo", i % 18, "11:20"); for (i = 0; i < 8; i++) add("recuperado", i % 18, "17:05");
+    add("recuperado", 18, "18:42", "Marcos Ejemplo"); add("nuevo", 18, "17:15", "Lucía Ejemplo"); add("renovacion", 18, "12:30", "Pablo Ejemplo"); add("nuevo", 18, "10:05", "Rocío Ejemplo");
+    s.appendChild(T.armar({ yo: { key: "ejemplo", nombre: "Valeria Ejemplo", sucursales: ["Centro"] }, comisiones: com, periodo: per, hoy: d(18), avance: { desde: per.desde, sucursales: { centro: 82 } }, pendientes: 26, porConfirmar: 1, ejemplo: true }));
+
+    s = h("<h2>Hacé tu cuenta</h2><div class='cg-sim'><div id='cg-c'></div><div class='cg-tot'><span class='at-lbl'>Comisión del período</span><b id='cg-t'></b><span class='at-sub' id='cg-v'></span></div></div>");
+    var val = { renovacion: 45, nuevo: 18, recuperado: 12 }, bono = false, c = s.querySelector("#cg-c");
+    function total() { var n = 0, m = bono ? r.bono : 0; Object.keys(val).forEach(function (k) { n += val[k]; m += val[k] * r[k]; }); s.querySelector("#cg-t").textContent = bs(m); s.querySelector("#cg-v").textContent = n + " ventas" + (bono ? " + bono" : ""); }
+    [["renovacion", "Renovaciones", 150], ["nuevo", "Clientes nuevos", 60], ["recuperado", "Recuperados", 60]].forEach(function (x) {
+        var l = document.createElement("label"), i = document.createElement("input"), o = document.createElement("output");
+        i.type = "range"; i.min = 0; i.max = x[2]; i.value = val[x[0]]; o.textContent = val[x[0]]; l.append(x[1], i, o); c.appendChild(l);
+        i.oninput = function () { val[x[0]] = +i.value; o.textContent = i.value; total(); };
+    });
+    var lb = document.createElement("label"), ck = document.createElement("input"); lb.className = "cg-b"; ck.type = "checkbox"; ck.onchange = function () { bono = ck.checked; total(); }; lb.append(ck, "Mi sucursal superó su promedio (+" + bs(r.bono) + ")"); c.appendChild(lb); total();
+
+    h("<h2>Justo para todas las sucursales</h2><p>Donde entra mucha gente hay más renovaciones, que valen " + bs(r.renovacion) + ". Lo que más paga es lo que depende de vos: recuperar a un cliente vale lo mismo que " + Math.round(r.recuperado / r.renovacion) + " renovaciones. Y el bono compara a tu sucursal con ella misma, no con las más grandes.</p>");
+    h("<h2>Reglas claras</h2><ul><li>La venta es de quien la <b>cobra en su caja</b>, con su usuario.</li><li>No suman becas, cortesías, pase diario ni ventas a crédito sin pago. Si una venta se anula, su comisión también.</li><li>Un plan para dos o más personas es <b>una venta</b>: cuenta el tipo que más paga.</li><li>El período va del <b>26 al 25</b>. No hay tope.</li><li>Tu contador sube cuando la venta se confirma con el registro de caja.</li><li>Las ventas anteriores al " + T.dia(r.desde) + " se pagan con la regla anterior.</li></ul>");
+})();
+</script>
+</body>
+</html>

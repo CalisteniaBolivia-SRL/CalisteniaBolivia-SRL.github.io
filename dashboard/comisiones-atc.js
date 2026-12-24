@@ -6,7 +6,7 @@
     if (!raiz || !window.CM) return;
     var $ = function (s) { return raiz.querySelector(s); };
     var num = function (v) { var n = Number(v); return isFinite(n) ? n : 0; };
-    var bs = function (v) { return "Bs " + Math.round(num(v)).toLocaleString("es-BO"); };
+    var bs = function (v) { return (window.CM_MONEDA || "Bs") + " " + Math.round(num(v)).toLocaleString("es-BO"); };
     var iso = function (d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
     function texto(n, t) { var e = document.createElement(n); e.textContent = t; return e; }
     /* Cortes: «se pagó todo hasta tal día» y se vuelve a empezar de cero. Se guardan en com_corte (py_com_corte en Paraguay). */
@@ -27,7 +27,7 @@
             var det = document.createElement("details"); det.style.margin = "6px 0";
             var sm = texto("summary", "Pagado " + String(c.fecha_on || "").slice(0, 10).split("-").reverse().join("/") + " · del " + fmt(c.desde) + " al " + fmt(c.hasta) + " · " + bs(c.total) + " · " + num(c.ventas) + " ventas" + (c.nombre_por ? " · " + c.nombre_por : ""));
             det.appendChild(sm);
-            var t = document.createElement("table"); t.className = "cb-table"; t.innerHTML = "<thead><tr><th>ATC</th><th class='cb-num'>Volvieron</th><th class='cb-num'>Pagado</th></tr></thead>";
+            var t = document.createElement("table"); t.className = "cb-table"; t.innerHTML = "<thead><tr><th>ATC</th><th class='cb-num'>Ventas</th><th class='cb-num'>Pagado</th></tr></thead>";
             var tb = document.createElement("tbody");
             (c.filas || []).forEach(function (f) { var tr = document.createElement("tr"); [f.nombre, String(num(f.ventas)), bs(f.comision)].forEach(function (v, i) { var td = texto("td", v); if (i) td.className = "cb-num"; tr.appendChild(td); }); tb.appendChild(tr); });
             t.appendChild(tb); var w = document.createElement("div"); w.className = "cb-tablewrap"; w.appendChild(t); det.appendChild(w); box.appendChild(det);
@@ -71,7 +71,7 @@
                 tot.contactados += num(f.contactados); tot.ventas += num(f.ventas); tot.comision += num(f.comision);
                 var tr = document.createElement("tr");
                 [f.nombre, (f.sucursales || []).join(", ") || "—", num(f.contactados).toLocaleString("es-BO"), String(num(f.ventas)),
-                    num(f.contactados) ? Math.round(num(f.ventas) / num(f.contactados) * 100) + "%" : "—",
+                    !r.regla && num(f.contactados) ? Math.round(num(f.ventas) / num(f.contactados) * 100) + "%" : "—",
                     f.meta_mensual ? num(f.ventas) + " de " + f.meta_mensual : "—", bs(f.comision)].forEach(function (v, i) {
                     var td = texto("td", v); if (i >= 2) td.className = "cb-num"; if (i === 6) td.style.fontWeight = "700"; tr.appendChild(td);
                 });
@@ -82,9 +82,10 @@
                 filas: filas.filter(function (f) { return num(f.comision) > 0; }).map(function (f) { return { nombre: String(f.nombre || "").slice(0, 80), ventas: num(f.ventas), contactados: num(f.contactados), comision: num(f.comision) }; }) };
             $("#com-k-total").textContent = bs(tot.comision);
             $("#com-k-ventas").textContent = String(tot.ventas);
-            $("#com-k-conv").textContent = tot.contactados ? Math.round(tot.ventas / tot.contactados * 100) + "%" : "—";
+            $("#com-k-conv").textContent = !r.regla && tot.contactados ? Math.round(tot.ventas / tot.contactados * 100) + "%" : "—";
             $("#com-k-cont").textContent = tot.contactados.toLocaleString("es-BO");
-            $("#com-estado").textContent = "Del " + desde.split("-").reverse().join("/") + " al " + hasta.split("-").reverse().join("/") + ". Bs " + (r.comision_por_venta || 5) + " por cliente que vuelve a comprar dentro de los " + (r.ventana_dias || 15) + " días del contacto del ATC.";
+            $("#com-estado").textContent = "Del " + desde.split("-").reverse().join("/") + " al " + hasta.split("-").reverse().join("/") + ". " + (r.regla ? "Desde el " + fmt(r.regla.desde) + ", por cada venta cobrada en su caja: renovación " + bs(r.regla.renovacion) + ", cliente nuevo " + bs(r.regla.nuevo) + ", recuperado " + bs(r.regla.recuperado) + ", y bono de " + bs(r.regla.bono) + " si la sucursal supera su promedio." : bs(r.comision_por_venta || 5) + " por cliente que vuelve a comprar dentro de los " + (r.ventana_dias || 15) + " días del contacto del ATC.")
+                + (r.sin_vincular && r.sin_vincular.length ? " Cajas que no suman a nadie (sin sucursal asignada en Jefe de ATC → Equipo): " + r.sin_vincular.map(function (s) { return s.cajero + " (" + s.ventas + ")"; }).join(", ") + "." : "");
             return window.CM.llamar("comercial_campanas", { desde: desde, hasta: hasta }).then(function (c) {
                 var al = (c && c.alertas) || [], box = $("#com-control"); box.textContent = "";
                 var h = texto("h3", al.length ? "⚠ Control de caja: " + al.length + (al.length === 1 ? " venta" : " ventas") + " de paquetes exclusivos a personas fuera de la lista" : "Control de caja: ningún paquete exclusivo vendido fuera de su lista");
