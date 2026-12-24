@@ -118,7 +118,9 @@
         /* Comisiones por pagar */
         var cp = el("section", { class: "pj-sec" }, [el("h3", { class: "pj-h3", text: "Comisiones por pagar" })]);
         cp.appendChild(el("p", { class: "pj-muted", text: "Corte el 25. Período en curso (del " + diaCorto(d.actual) + " al " + diaCorto(finPeriodo(d.actual)) + "): " + d.enCurso.ventas + (d.enCurso.ventas === 1 ? " venta confirmada, " : " ventas confirmadas, ") + bs(d.enCurso.monto) + ". Se paga después del corte." }));
-        if (!d.porPagar.length) cp.appendChild(el("p", { class: "pj-muted", text: "No hay períodos cerrados con comisiones pendientes de pago." }));
+        /* Mientras no llegan las ventas no se muestra un «0» que parezca real. */
+        if (ctx.comEstado) { cp.lastChild.textContent = ctx.comEstado; }
+        else if (!d.porPagar.length) cp.appendChild(el("p", { class: "pj-muted", text: "No hay períodos cerrados con comisiones pendientes de pago." }));
         else {
             var total = d.porPagar.reduce(function (s, x) { return s + x.monto; }, 0);
             cp.appendChild(el("p", { class: "pj-muted", text: "Confirmadas con el registro de ventas, de períodos ya cerrados. Total: " + bs(total) + "." }));
