@@ -23,6 +23,22 @@
     function rol() { return V.rolDe(function (r) { return CMFB.tieneRolPais(r); }); }
     /* Supervisores: tracker en vivo (posición cada 10-30 s y recorrido del día). El resto, como siempre (cada ~2 min). */
     function vivo() { try { return !!(V.enVivo && V.enVivo(rol().id)); } catch (e) { return false; } }
+    /* App «Capitalcorp Equipo» (Android): la jornada sigue con la pantalla apagada. La app recibe la sesión de la persona
+       y manda la ubicación sola (ver app-equipo/). En el navegador común no existe window.CMApp y no cambia nada. */
+    function enApp() { return !!(window.CMApp && typeof window.CMApp.empezar === "function"); }
+    function appEmpezar() {
+        if (!enApp() || !S.activa) return;
+        try {
+            var u = firebase.auth().currentUser; if (!u || !u.refreshToken) return;
+            u.getIdTokenResult().then(function (t) {
+                var r = rol(), o = firebase.app().options;
+                var cfg = { uid: uid(), nombre: String(nombre()).slice(0, 80), rol: r.id, rol_nombre: r.nombre, py: PY, inicio: S.inicio, acepto: S.acepto,
+                    apiKey: o.apiKey, proyecto: o.projectId, refresh: u.refreshToken, vence: Number(t.claims.vence) || 0 };
+                S.app = !!window.CMApp.empezar(JSON.stringify(cfg)); avisar();
+            }, function () {});
+        } catch (e) {}
+    }
+    function appTerminar() { if (enApp()) try { window.CMApp.terminar(); } catch (e) {} S.app = false; }
     function clave() { return "cm_jornada_" + (PY ? "py" : "bo") + "_" + uid(); }
     function hoy() { return V.diaLocal(Date.now(), PY); }
     function hora(iso) { try { return new Intl.DateTimeFormat("es", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso)); } catch (e) { return ""; } }
@@ -118,12 +134,13 @@
             if (!pos) S.error = motivo === "sin-senal" ? "Sin señal de ubicación: se manda apenas el celular la consiga." : "El celular no dio la ubicación todavía: se manda apenas la consiga.";
             seguir();
             registrarIngreso(pos, pos ? "" : motivo).then(function () { return pos ? enviar(pos, true) : null; }).then(avisar, avisar);
+            appEmpezar();
             avisar();
             if (alTerminar) alTerminar(true, motivo);
         });
     }
     function terminar(auto, sinEsperar) {
-        parar(); var pos = S.ultPos, estaba = S.activa; S.activa = false; guardarLocal();
+        appTerminar(); parar(); var pos = S.ultPos, estaba = S.activa; S.activa = false; guardarLocal();
         var fin = !estaba ? Promise.resolve() : pos ? enviar(pos, false) : col("ub_vivo").doc(uid()).set({ key_usuario: uid(), nombre: String(nombre()).slice(0, 80), rol: rol().id, rol_nombre: rol().nombre, lat: 0.00001, lon: 0.00001, prec: null, fecha: new Date().toISOString(), activo: false, inicio: S.inicio, acepto: S.acepto }).catch(function () {});
         S.terminoAuto = !!auto; avisar();
         return sinEsperar ? Promise.resolve() : Promise.resolve(fin).then(avisar);
@@ -134,6 +151,7 @@
         var g = leerLocal();
         if (!g || V.jornadaVencida(g.inicio, Date.now()) || V.diaLocal(Date.parse(g.inicio), PY) !== hoy()) { try { localStorage.removeItem(clave()); } catch (e) {} return; }
         S.activa = true; S.inicio = g.inicio; S.acepto = g.acepto || g.inicio; S.ult = g.ult || null; seguir(); avisar();
+        if (window.CMFB && CMFB.listo) CMFB.listo.then(appEmpezar, function () {}); else appEmpezar();
     }
 
     /* ---------- piezas de pantalla (franja y aviso de ingreso) ---------- */
@@ -152,10 +170,10 @@
         if (!elFranja) { elFranja = document.createElement("div"); elFranja.className = "jg-franja"; elFranja.setAttribute("role", "status"); document.body.appendChild(elFranja); }
         elFranja.textContent = "";
         var b = document.createElement("b"); b.textContent = "● Jornada en curso"; elFranja.appendChild(b);
-        var t = document.createElement("span"); t.textContent = "desde las " + hora(S.inicio) + (S.error && S.error !== "denegado" && S.error !== "sin-api" ? " · " + S.error : ""); elFranja.appendChild(t);
+        var t = document.createElement("span"); t.textContent = (S.app ? "sigue con la pantalla apagada · " : "") + "desde las " + hora(S.inicio) + (S.error && S.error !== "denegado" && S.error !== "sin-api" ? " · " + S.error : ""); elFranja.appendChild(t);
         var x = document.createElement("button"); x.type = "button"; x.textContent = "Terminar"; x.onclick = function () { if (confirm("¿Terminar tu jornada? Dejás de mandar tu ubicación.")) terminar(false); }; elFranja.appendChild(x);
     }
-    var UA = navigator.userAgent || "", APP_INTERNA = /FBAN|FBAV|FB_IAB|Instagram|TikTok|musical_ly|Line\/|Snapchat|; wv\)/i.test(UA);
+    var UA = navigator.userAgent || "", APP_INTERNA = !/CapitalcorpEquipo/.test(UA) && /FBAN|FBAV|FB_IAB|Instagram|TikTok|musical_ly|Line\/|Snapchat|; wv\)/i.test(UA);
     var IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1), ANDROID = /Android/i.test(UA);
     function ayuda(motivo) {
         if (APP_INTERNA) return "Estás dentro de otra app (Instagram, Facebook, TikTok…), que no deja dar la ubicación. Tocá «Copiar enlace» y abrilo en Chrome o Safari.";

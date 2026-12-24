@@ -127,7 +127,7 @@
     function equipo(ua) {
         ua = String(ua || "");
         var so = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? ((/;\s*([^;)]+?)\s+Build\//.exec(ua) || [])[1] || "Android") : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "Otro";
-        var nav = /Instagram/.test(ua) ? "dentro de Instagram" : /FBAN|FBAV|FB_IAB/.test(ua) ? "dentro de Facebook" : /TikTok|musical_ly/.test(ua) ? "dentro de TikTok" : /; wv\)/.test(ua) ? "dentro de otra app"
+        var nav = /CapitalcorpEquipo/.test(ua) ? "app Capitalcorp Equipo" : /Instagram/.test(ua) ? "dentro de Instagram" : /FBAN|FBAV|FB_IAB/.test(ua) ? "dentro de Facebook" : /TikTok|musical_ly/.test(ua) ? "dentro de TikTok" : /; wv\)/.test(ua) ? "dentro de otra app"
             : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /EdgA?\//.test(ua) ? "Edge" : /OPR\/|Opera/.test(ua) ? "Opera" : /Firefox|FxiOS/.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "otro navegador";
         return so + " · " + nav;
     }

@@ -46,7 +46,7 @@
         var mio = ++G.intento; G.probando = true;
         leer(function (ok, motivo) { if (mio !== G.intento && !ok) return; G.probando = false; var cambio = ok !== G.ok || motivo !== G.motivo; G.ok = ok; G.motivo = motivo; if (luego) luego(); else if (cambio) pintar(); }, 60000);
     }
-    var UA = navigator.userAgent || "", APP_INTERNA = /FBAN|FBAV|FB_IAB|Instagram|TikTok|musical_ly|Line\/|Snapchat|; wv\)/i.test(UA);
+    var UA = navigator.userAgent || "", APP_INTERNA = !/CapitalcorpEquipo/.test(UA) && /FBAN|FBAV|FB_IAB|Instagram|TikTok|musical_ly|Line\/|Snapchat|; wv\)/i.test(UA);
     var IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     function ayuda(m) {
         if (APP_INTERNA) return "Estás dentro de otra app (Instagram, Facebook, TikTok…), que no deja dar la ubicación. Copiá el enlace y abrilo en Chrome o Safari.";
