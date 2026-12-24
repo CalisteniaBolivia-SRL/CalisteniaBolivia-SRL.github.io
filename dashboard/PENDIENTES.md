@@ -3,6 +3,7 @@
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
 ## Clases en línea (22/12/2026) · `dashboard/clases-online.html` + `functions/clase-online.js` + `functions/cf-stream.js`
+**Descartado el 24/12/2026 por Dirección:** se reemplaza por el profe en vivo 1 a 1 (app y servidor). El módulo sale del menú; la función, las reglas y la página quedan sin uso.
 Hecho: función `claseOnline` (catálogo, abono, programar, transmitir con Larix, ver con enlace firmado) y el módulo del portal. Bolivia: el abono se consulta con `ver_cliente` del MCP del servidor. Paraguay e Hybrid: funciona todo menos verificar el abono (la app avisa «Avisá a Dirección»).
 Falta para ponerlo en marcha:
 1. Cuenta de Cloudflare con Stream. Dirección carga Account ID, dominio (customer-xxxx.cloudflarestream.com) y token de API (Stream:Edit) en el módulo → Configuración (queda en `ol_config/cloudflare`, que nadie puede leer salvo la función). La función se publica sin esos datos y se pone en marcha sola cuando se cargan.
