@@ -104,10 +104,16 @@
        «empresa» del reporte es a nombre de quién sale la factura: muchas veces «SIN REGISTRO», «SIN FACTURA» o el
        propio cliente; solo se usa si la observación está vacía y no es uno de esos genéricos. */
     var GENERICO = /^\s*$|sin\s*registro|sin\s*factura|ninguna?|^\s*s\s*\/?\s*n\s*$|sin\s*nombre|^\s*0+\s*$|^\s*x+\s*$|consumidor final/i;
+    /* Siglas conocidas: «CONVENIO UAGRM», «UAGRM» y «uagrm » son el mismo convenio; «Domingo Savio» es la UPDS. */
+    var SIGLAS = [["UAGRM", /\buagrm\b|gabriel\s+rene\s+moreno/], ["UPDS", /\bupds\b|domingo\s+savio/], ["UTEPSA", /\butepsa\b/], ["NUR", /\bnur\b/],
+        ["UNIVALLE", /\bunivalle\b/], ["UPSA", /\bupsa\b/], ["UCB", /\bucb\b|catolica/], ["UDABOL", /\budabol\b/], ["UNIFRANZ", /\bunifranz\b/], ["UEB", /\bueb\b/]];
     function motivoConvenio(f) {
-        var o = String(f.observacion || "").replace(/\s+/g, " ").trim();
-        if (o && !GENERICO.test(o)) return o.toUpperCase();
-        return "Sin motivo cargado";
+        var o = String(f.observacion || "").replace(/\s+/g, " ").trim(), b = o.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        for (var i = 0; i < SIGLAS.length; i++) if (SIGLAS[i][1].test(b)) return SIGLAS[i][0];
+        /* se saca «convenio» (y sus errores de tipeo) y «universitaria»: lo que queda es el nombre */
+        var r = b.replace(/\b(convenio|convio|conv|convenios|universitari[oa]s?|universidad)\b\.?/g, " ").replace(/\s+/g, " ").trim();
+        if (!r || GENERICO.test(r)) return "Sin motivo cargado";
+        return r.toUpperCase();
     }
     function convenios(filas) {
         var r = { ventas: 0, ingresos: 0, renuevan: 0, porEmpresa: {}, porSede: {}, lista: [], sinMotivo: 0 };
