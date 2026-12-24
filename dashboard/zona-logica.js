@@ -8,7 +8,8 @@
    - Entrenadores calificados (20): una calificación de clase por sucursal por semana (4 en la ventana).
    - Mantenimiento (20): un checklist por sucursal por semana (4 en la ventana).
    - Fallas resueltas (15): de las fallas de sus sucursales de los últimos 90 días, cuántas ya se arreglaron.
-   - Ingresos (25): lo cobrado en el mes contra el promedio de los últimos 12 meses, a la misma altura del mes.
+   - Ingresos (25): lo cobrado en el mes contra la META de cada sucursal, a la misma altura del mes. La meta la pone
+     Dirección (sup_config/general.metas_ingreso); si no hay, la sugerida: promedio de los últimos 12 meses + 10 %.
    Una parte sin datos no cuenta y las demás se reparten su peso.
    ===================================================================================================== */
 (function (raiz) {
@@ -18,9 +19,20 @@
         { id: "calif", nombre: "Entrenadores calificados", peso: 20, ayuda: "Una clase calificada por sucursal por semana." },
         { id: "mant", nombre: "Mantenimiento al día", peso: 20, ayuda: "Un checklist de mantenimiento por sucursal por semana." },
         { id: "fallas", nombre: "Fallas resueltas", peso: 15, ayuda: "De las fallas de sus sucursales de los últimos 90 días, las que ya se arreglaron." },
-        { id: "ingresos", nombre: "Ingresos de su zona", peso: 25, ayuda: "Lo cobrado en el mes contra el promedio de los últimos 12 meses, a la misma altura del mes." }
+        { id: "ingresos", nombre: "Ingresos contra la meta", peso: 25, ayuda: "Lo cobrado en el mes contra la meta de cada sucursal, a la misma altura del mes." }
     ];
-    var SEMANAS = 4, POR_SEMANA = 1;
+    var SEMANAS = 4, POR_SEMANA = 1, CREC_META = 10;
+    /* Meta sugerida de una sucursal: el promedio de los últimos 12 meses + 10 %, redondeada a mil. */
+    function metaSugerida(prom, crec) { return prom > 0 ? Math.round(prom * (1 + (crec == null ? CREC_META : crec) / 100) / 1000) * 1000 : null; }
+    /* Velocímetro del mes: cuánto de la meta va (0 a 100 %), dónde tendría que estar hoy y cuánto acelerar.
+       dia = día de hoy (lo cobrado ya incluye parte de hoy, así que hoy todavía cuenta como día para vender). */
+    function velocimetro(cobrado, meta, dia, dm) {
+        if (!(meta > 0)) return null;
+        var c = Number(cobrado) || 0, restan = Math.max(1, dm - dia + 1), ritmoDia = dia > 0 ? c / dia : 0, falta = Math.max(0, meta - c);
+        var porDia = falta / restan, deberia = dia / dm;
+        return { avance: c / meta, deberia: deberia, falta: falta, restan: restan, porDia: porDia, ritmoDia: ritmoDia,
+            acelerar: falta <= 0 ? 0 : ritmoDia > 0 ? porDia / ritmoDia - 1 : null, cierre: ritmoDia * dm, cumplida: falta <= 0 };
+    }
 
     function norm(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/^sucursal\s+/, "").replace(/\s+/g, " ").trim(); }
     function sumarDias(iso, n) { var d = new Date(String(iso).slice(0, 10) + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
@@ -39,7 +51,7 @@
     /* Medición de un supervisor.
        d = { hoy, keySup, zona: [{key,nombre}], idx (indice), calif:[{fecha,sucursal,registrado_por,promedio}], rev:[{fecha,sucursal,registrado_por}],
              fallas:[{fecha,sucursal,estado,urgencia}], reemp:[{fecha,sucursal,registrado_por}], visitas:[{fecha,key_sucursal,sucursal,key_supervisor}],
-             ingresos: { mes: {norm: cobrado}, prom: {norm: promedio12} } | null } */
+             ingresos: { mes: {norm: cobrado}, prom: {norm: promedio12} } | null, metas: {key_sucursal: meta} } */
     function medir(d) {
         var hoy = d.hoy, zona = d.zona || [], idx = d.idx || {}, keys = {}, N = zona.length;
         zona.forEach(function (s) { keys[s.key] = 1; });
@@ -56,12 +68,13 @@
             if (x.estado === "abierta") { s.fallasAb++; if (x.urgencia === "urgente") s.urgentes++; }
             if (String(x.fecha || "").slice(0, 10) >= desde90) { s.fallasTot++; if (x.estado === "resuelta") s.fallasRes++; }
         });
-        var ing = d.ingresos, dia = +hoy.slice(8, 10), dm = diasMes(hoy.slice(0, 7)), cob = 0, esp = 0;
+        var ing = d.ingresos, dia = +hoy.slice(8, 10), dm = diasMes(hoy.slice(0, 7)), cob = 0, esp = 0, metaTot = 0, metas = d.metas || {};
         if (ing) zona.forEach(function (s) {
             var n = norm(s.nombre_erp || s.nombre), c = (ing.mes || {})[n], p = (ing.prom || {})[n], r = suc[s.key];
             if (c == null && n !== norm(s.nombre)) { c = (ing.mes || {})[norm(s.nombre)]; p = (ing.prom || {})[norm(s.nombre)]; }
             r.cobrado = c == null ? 0 : c; r.prom = p == null ? null : p;
-            if (p > 0) { r.ritmo = r.cobrado / (p * dia / dm); cob += r.cobrado; esp += p * dia / dm; }
+            r.meta = Number(metas[s.key]) > 0 ? Number(metas[s.key]) : metaSugerida(p); r.metaSugerida = !(Number(metas[s.key]) > 0);
+            if (r.meta > 0) { r.ritmo = r.cobrado / (r.meta * dia / dm); r.vel = velocimetro(r.cobrado, r.meta, dia, dm); cob += r.cobrado; esp += r.meta * dia / dm; metaTot += r.meta; }
         });
         var lista = zona.map(function (s) { var r = suc[s.key]; r.nota = r.notas.length ? r.notas.reduce(function (a, b) { return a + b; }, 0) / r.notas.length : null; delete r.notas; return r; });
         var cap = function (n, m) { return Math.min(n, m); };
@@ -74,7 +87,7 @@
         val.fallas = fTot ? fRes / fTot : null;
         val.ingresos = esp > 0 ? cob / esp : null;
         var partes = PARTES.map(function (p) { var v = val[p.id]; return Object.assign({}, p, { valor: v, puntos: v == null ? null : Math.round(Math.min(1, v) * 100) }); });
-        return { sucursales: lista, partes: partes, puntaje: puntaje(partes), ritmo: val.ingresos, cobrado: cob, esperado: esp,
+        return { sucursales: lista, partes: partes, puntaje: puntaje(partes), ritmo: val.ingresos, cobrado: cob, esperado: esp, meta: metaTot || null, vel: velocimetro(cob, metaTot, dia, dm),
             fallasAbiertas: lista.reduce(function (t, r) { return t + r.fallasAb; }, 0), urgentes: lista.reduce(function (t, r) { return t + r.urgentes; }, 0) };
     }
     /* Puntaje 0–100: promedio ponderado de las partes con datos. */
@@ -84,7 +97,7 @@
     }
     function nivel(n) { return n == null ? "sin" : n >= 80 ? "bien" : n >= 60 ? "medio" : "mal"; }
 
-    var API = { PARTES: PARTES, SEMANAS: SEMANAS, norm: norm, zonaDe: zonaDe, indice: indice, medir: medir, puntaje: puntaje, nivel: nivel, sumarDias: sumarDias, diasMes: diasMes };
+    var API = { metaSugerida: metaSugerida, velocimetro: velocimetro, CREC_META: CREC_META, PARTES: PARTES, SEMANAS: SEMANAS, norm: norm, zonaDe: zonaDe, indice: indice, medir: medir, puntaje: puntaje, nivel: nivel, sumarDias: sumarDias, diasMes: diasMes };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     raiz.ZONA_LOGICA = API;
 })(typeof window !== "undefined" ? window : this);

@@ -31,12 +31,35 @@ test("medición: presencia, calificaciones, mantenimiento, fallas e ingresos", (
   assert.strictEqual(p.mant, 13);                                     // 1 / 8
   assert.strictEqual(p.fallas, 50);                                   // de los últimos 90 días: 1 de 2
   assert.strictEqual(cristo.urgentes, 1);
-  assert.strictEqual(Math.round(m.ritmo * 100), 86);                  // 85000 / ((77500 + 62000) × 22/31)
-  assert.strictEqual(m.puntaje, Math.round((38 * 20 + 38 * 20 + 13 * 20 + 50 * 15 + 86 * 25) / 100));
+  assert.strictEqual(cristo.meta, 85000); assert.strictEqual(cristo.metaSugerida, true);           // 77500 + 10 %, redondeado a mil
+  assert.strictEqual(cusis.meta, 68000);
+  assert.strictEqual(Math.round(m.ritmo * 100), 78);                  // 85000 / ((85000 + 68000) × 22/31)
+  assert.strictEqual(m.meta, 153000);
+  assert.strictEqual(m.puntaje, Math.round((38 * 20 + 38 * 20 + 13 * 20 + 50 * 15 + 78 * 25) / 100));
 });
 
 test("puntaje: una parte sin datos no cuenta", () => {
   assert.strictEqual(Z.puntaje([{ peso: 20, puntos: 100 }, { peso: 25, puntos: null }, { peso: 20, puntos: 50 }]), 75);
   assert.strictEqual(Z.puntaje([{ peso: 20, puntos: null }]), null);
   assert.strictEqual(Z.nivel(85), "bien"); assert.strictEqual(Z.nivel(65), "medio"); assert.strictEqual(Z.nivel(10), "mal");
+});
+
+test("metas: la que pone Dirección manda sobre la sugerida", () => {
+  const zona = Z.zonaDe(sucs, asig, "marco");
+  const m = Z.medir({ hoy: "2026-12-10", keySup: "marco", zona, idx: Z.indice(sucs), metas: { a: 100000 }, ingresos: { mes: { cristo: 30000 }, prom: { cristo: 77500, cusis: 62000 } } });
+  const cristo = m.sucursales.find((s) => s.key === "a");
+  assert.strictEqual(cristo.meta, 100000); assert.strictEqual(cristo.metaSugerida, false);
+});
+
+test("velocímetro: avance, dónde tendría que estar y cuánto acelerar", () => {
+  const v = Z.velocimetro(30000, 100000, 10, 31);                     // día 10 de 31
+  assert.strictEqual(Math.round(v.avance * 100), 30);
+  assert.strictEqual(Math.round(v.deberia * 100), 32);
+  assert.strictEqual(v.restan, 22);                                   // del 10 al 31, hoy incluido
+  assert.strictEqual(Math.round(v.porDia), 3182);                     // 70000 / 22
+  assert.strictEqual(v.ritmoDia, 3000);
+  assert.strictEqual(Math.round(v.acelerar * 100), 6);                // hay que vender 6 % más por día
+  assert.strictEqual(Z.velocimetro(120, 100, 5, 30).acelerar, 0);
+  assert.strictEqual(Z.velocimetro(120, 100, 5, 30).cumplida, true);
+  assert.strictEqual(Z.velocimetro(10, 0, 5, 30), null);
 });

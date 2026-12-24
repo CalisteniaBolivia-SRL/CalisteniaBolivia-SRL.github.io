@@ -80,20 +80,32 @@
     <div>
       <span class="op-eyebrow" id="as-eyebrow">Calistenia Company · Bolivia · Control de clases</span>
       <h1 class="op-titulo">Quién entrena</h1>
-      <p class="op-muted">Todas las sucursales en vivo. Tocá una para ver sus horas: la hora actual está marcada en rojo. Tocá la hora y salen los alumnos con nombre y foto, para verificar que son los que están pasando la clase. Se actualiza solo cada 8 segundos.</p>
+      <p class="op-muted" id="as-sub">Todas las sucursales en vivo. Tocá una para ver sus horas: la hora actual está marcada en rojo. Tocá la hora y salen los alumnos con nombre y foto, para verificar que son los que están pasando la clase. Se actualiza solo cada 8 segundos.</p>
     </div>
   </header>
   <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
   <div id="as-vista"></div>
 </main>
-<script src="alumnos-sede.js?v=3"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=2"></script>
+<script src="cm-firebase.js?v=20"></script>
+<script src="zona-sucursales.js?v=1"></script>
+<script src="alumnos-sede.js?v=4"></script>
 <script>
 (function () {
     var PY = window.CM_PAIS === "paraguay", $ = function (id) { return document.getElementById(id); };
     if (PY) $("as-eyebrow").textContent = "Calistenia Company · Paraguay · Control de clases";
     var qn = $("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
     $("cm-salir").onclick = function () { if (window.CM) CM.cerrarSesion(); try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
-    ALUMNOS_SEDE.montar($("as-vista"), { pais: PY ? "paraguay" : "bolivia" });
+    /* Cada supervisor ve solo sus sucursales (Hoja de ruta → Configurar); Dirección y Administración, todas. */
+    var Z = window.CM_ZONA;
+    (Z ? Z.listo : Promise.resolve(null)).then(function (l) {
+        if (Z && Z.esSup && l) $("as-sub").textContent = l.length ? "Tus sucursales en vivo. Tocá una para ver sus horas: la hora actual está marcada en rojo. Tocá la hora y salen los alumnos con nombre y foto. Se actualiza solo cada 8 segundos." : "Todavía no tenés sucursales asignadas: las asigna Dirección en Hoja de ruta → Configurar.";
+        if (Z && Z.esSup && l && !l.length) return;
+        ALUMNOS_SEDE.montar($("as-vista"), { pais: PY ? "paraguay" : "bolivia", filtro: Z && Z.esSup && l ? Z.filtra : null });
+    });
 })();
 </script>
 </body>

@@ -29,6 +29,21 @@
     if (!window.CM.conSesion()) { window.CM.iniciarSesion(location.pathname.split("/").pop() + location.hash); }
 })();
 </script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=2"></script>
+<script src="cm-firebase.js?v=20"></script>
+<script src="zona-sucursales.js?v=1"></script>
+<script>
+/* Cada supervisor ve solo sus sucursales: mientras se leen, la página no muestra las de otros. */
+if (window.CM_ZONA && CM_ZONA.esSup) {
+    document.documentElement.classList.add("zn-espera");
+    CM_ZONA.listo.then(function () { if (!CM_ZONA.esSup) document.documentElement.classList.remove("zn-espera"); });
+    setTimeout(function () { document.documentElement.classList.remove("zn-espera"); }, 15000);
+}
+</script>
+<style>html.zn-espera .cb-page { visibility: hidden; } .cb-zona-aviso { margin: 0 0 6px; font-size: 13px; color: var(--kt-A4A8AF); }</style>
 <script>window.CM_PAGINA = {"datasets": {"activos": {"tool": "listar_clientes_activos", "args": {"limite": 1, "key_sucursal": "{{key_suc}}"}}, "asis_suc_30": {"tool": "reporte_asistencia", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}", "agrupar_por": "sucursal", "key_sucursal": "{{key_suc}}"}}, "ocupacion": {"tool": "ocupacion_por_horario", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}", "key_sucursal": "{{key_suc}}"}}, "por_vencer": {"tool": "clientes_por_vencer", "args": {"dias": 7, "limite": 200, "key_sucursal": "{{key_suc}}"}}, "vencidos": {"tool": "clientes_vencidos", "args": {"dias": 30, "limite": 200, "key_sucursal": "{{key_suc}}"}}, "ventas_12m": {"tool": "reporte_ventas", "args": {"desde": "{{ini_12m}}", "hasta": "{{hoy}}", "agrupar_por": "mes", "key_sucursal": "{{key_suc}}"}}, "ventas_cajero": {"tool": "reporte_ventas", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "agrupar_por": "cajero", "key_sucursal": "{{key_suc}}"}}, "ventas_hoy_suc": {"tool": "reporte_ventas", "args": {"desde": "{{hoy}}", "hasta": "{{hoy}}", "agrupar_por": "sucursal", "key_sucursal": "{{key_suc}}"}}, "ventas_mesant_suc": {"tool": "reporte_ventas", "args": {"desde": "{{ant_ini}}", "hasta": "{{ant_fin}}", "agrupar_por": "sucursal", "key_sucursal": "{{key_suc}}"}}, "ventas_mes_suc": {"tool": "reporte_ventas", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "agrupar_por": "sucursal", "key_sucursal": "{{key_suc}}"}}, "ventas_paquete": {"tool": "reporte_ventas", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "agrupar_por": "paquete", "key_sucursal": "{{key_suc}}"}}, "ventas_paquete_ant": {"tool": "reporte_ventas", "args": {"desde": "{{ant_ini}}", "hasta": "{{ant_fin}}", "agrupar_por": "paquete", "key_sucursal": "{{key_suc}}"}}, "banco": {"tool": "movimientos_banco", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "limite": 1}}, "facturas": {"tool": "listar_facturas", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "limite": 1}}, "movs_caja": {"tool": "reporte_movimientos_caja", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "agrupar_por": "tipo_movimiento"}}, "prorrogas": {"tool": "listar_prorrogas", "args": {"desde": "{{ini_90}}", "hasta": "{{hoy}}", "limite": 200}}, "ventas_det": {"tool": "listar_ventas", "args": {"desde": "{{ini_mes}}", "hasta": "{{hoy}}", "limite": 200}}, "cajas": {"tool": "cajas_abiertas", "args": {}}, "comparar": {"tool": "comparar_asistencia", "args": {"a_desde": "{{ini_mes}}", "a_hasta": "{{hoy}}", "b_desde": "{{ant_ini}}", "b_hasta": "{{ant_fin}}", "key_sucursal": "{{key_suc}}"}}, "instructores": {"tool": "asistencia_por_instructor", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}", "key_sucursal": "{{key_suc}}"}}, "molinetes": {"tool": "estado_molinetes", "args": {"horas": 2}}, "sin_asistir": {"tool": "clientes_sin_asistir", "args": {"dias": 14, "limite": 200, "key_sucursal": "{{key_suc}}"}}, "asis_30d": {"tool": "reporte_asistencia", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}", "agrupar_por": "dia", "key_sucursal": "{{key_suc}}"}}, "asis_hoy": {"tool": "asistencia_del_dia", "args": {"fecha": "{{hoy}}", "key_sucursal": "{{key_suc}}"}}, "frecuencia": {"tool": "frecuencia_asistencia", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}", "top": 0, "key_sucursal": "{{key_suc}}"}}, "ventas_dia": {"tool": "reporte_ventas", "args": {"desde": "{{ini_30}}", "hasta": "{{hoy}}", "agrupar_por": "dia", "key_sucursal": "{{key_suc}}"}}, "sucursales": {"tool": "listar_sucursales", "args": {}}, "horarios_suc": {"tool": "ver_horarios", "args": {"key_sucursal": "{{key_suc}}"}}}, "params": {"hoy": "2026-11-10", "ini_mes": "2026-11-01", "ini_30": "2026-10-12", "ini_12m": "2025-12-01", "ant_ini": "2026-10-01", "ant_fin": "2026-10-10", "ini_90": "2026-08-13"}};</script>
 <script src="dash-motor.js?v=5"></script>
 <script src="periodo.js?v=2"></script>
@@ -644,7 +659,23 @@ dash.calc('c_acceso_tot', {
     let opts = filas.filter((r) => r.key && r.tipo_tienda !== true && r.estado_app !== 0 && !/oficina/i.test(r.descripcion || '')).map((r) => ({ n: String(r.descripcion || '').trim(), k: r.key }));
     if (!opts.length) opts = [...new Set(filas.map((r) => String(r.sucursal || '').trim()).filter(Boolean))].map((n) => ({ n, k: null }));
     opts.sort((a, b) => a.n.localeCompare(b.n));
-    const cur = CB.suc();
+    let cur = CB.suc();
+    /* Supervisor: solo sus sucursales (Hoja de ruta → Configurar); sin «Todas», arranca en la primera de las suyas. */
+    const Z = window.CM_ZONA;
+    if (Z && Z.esSup) {
+      if (!Z.nombres) { sel.replaceChildren(new Option('Cargando tus sucursales…', '')); sel.disabled = true; Z.listo.then(() => CB.selectorSuc(sel, src)); return; }
+      sel.disabled = false;
+      opts = opts.filter((o) => Z.filtra(o.n));
+      const txt0 = document.getElementById('f-suc-txt');
+      if (!opts.length) { sel.replaceChildren(new Option('Sin sucursales asignadas', '')); sel.disabled = true; if (txt0) txt0.textContent = 'Todavía no tenés sucursales asignadas: las asigna Dirección en Hoja de ruta → Configurar.'; return; }
+      sel.replaceChildren(...opts.map((o) => new Option(o.n, o.n)));
+      sel.onchange = () => { const o = opts.find((x) => x.n === sel.value); dash.setParams({ suc: sel.value || null, key_suc: (o && o.k) || null }); };
+      if (!opts.some((o) => o.n === cur)) { sel.value = opts[0].n; sel.onchange(); return; }
+      sel.value = cur; document.documentElement.classList.remove('zn-espera');
+      const caja0 = sel.closest('.cb-suc-top'); if (caja0) caja0.classList.add('is-on');
+      if (txt0) txt0.textContent = 'Tus sucursales: ' + opts.map((o) => o.n).join(', ') + '. Viendo ' + sel.value + '.';
+      return;
+    }
     sel.replaceChildren(new Option('Todas las sucursales', ''), ...opts.map((o) => new Option(o.n, o.n)));
     sel.value = opts.some((o) => o.n === cur) ? cur : '';
     const caja = sel.closest('.cb-suc-top'); if (caja) caja.classList.toggle('is-on', !!sel.value);

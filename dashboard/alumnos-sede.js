@@ -167,7 +167,7 @@
             return alumnosHora(s, E.hora).then(function (l) { if (n === pedido) { E.alumnos = l; dibujar(); } }, function (e) { if (n === pedido && !E.alumnos) { E.alumnos = []; info.textContent = "No se pudieron leer los alumnos: " + ((e && e.message) || e); } });
         }
         function cargarTodo() {
-            return resumen().then(function (l) { E.sucs = l; E.error = ""; dibujar(); }, function (e) { E.error = "No se pudo leer la asistencia: " + ((e && e.message) || e) + ". Revisá que tu usuario de Calistenia pueda ver clientes."; if (!E.sucs) dibujar(); })
+            return resumen().then(function (l) { if (o.filtro) l = l.filter(function (s) { return o.filtro(s.nombre); }); E.sucs = l; E.error = ""; dibujar(); }, function (e) { E.error = "No se pudo leer la asistencia: " + ((e && e.message) || e) + ". Revisá que tu usuario de Calistenia pueda ver clientes."; if (!E.sucs) dibujar(); })
                 .then(cargarHora);
         }
         var ultimaHora = ahoraBO().hora;
