@@ -61,7 +61,7 @@
         });
     }
     var UA = navigator.userAgent || "";
-    var APP_INTERNA = /FBAN|FBAV|FB_IAB|Instagram|TikTok|musical_ly|Line\/|Snapchat|; wv\)/i.test(UA);
+    var APP_INTERNA = !/CapitalcorpEquipo/.test(UA) && /FBAN|FBAV|FB_IAB|Instagram|TikTok|musical_ly|Line\/|Snapchat|; wv\)/i.test(UA);
     var IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     var ANDROID = /Android/i.test(UA);
     function ayudaBloqueado() {

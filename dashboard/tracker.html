@@ -14,9 +14,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
-<script src="cm-firebase.js?v=21"></script>
+<script src="cm-firebase.js?v=22"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="ruta-vivo-logica.js?v=6"></script>
+<script src="ruta-vivo-logica.js?v=7"></script>
 <script>
 /* Tracker en vivo de supervisores: lo ven Dirección y Administración, con su usuario del ERP. */
 (function () {
@@ -56,7 +56,7 @@
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
 <link rel="stylesheet" href="tema.css?v=6">
-<script src="tema.js?v=7"></script>
+<script src="tema.js?v=8"></script>
 </head>
 <body>
 <div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#tracker">Manual</a><span class="cm-quien" id="cm-quien"></span></div>
@@ -76,7 +76,7 @@
       <ul id="tk-lista"></ul>
     </aside>
   </div>
-  <p class="tk-nota">El celular del supervisor manda su posición cada 10 segundos cuando se mueve y cada 30 segundos quieto, mientras su jornada está empezada y el centro de mando abierto. Con el celular bloqueado o la página cerrada, el navegador no deja seguirla: ahí sale «Sin señal».</p>
+  <p class="tk-nota">El celular del supervisor manda su posición cada 10 segundos cuando se mueve y cada 30 segundos quieto, mientras su jornada está empezada y el centro de mando abierto. Para que siga con el celular bloqueado, el supervisor tiene que usar la app <a href="app/" style="color:inherit">Capitalcorp Equipo</a> (Android); en el navegador, con la pantalla apagada sale «Sin señal».</p>
 </main>
 <script src="tracker.js?v=1"></script>
 </body>

@@ -35,7 +35,7 @@
 <link rel="stylesheet" href="sobrio.css?v=9">
 <link rel="stylesheet" href="sala.css?v=3">
 <link rel="stylesheet" href="tema.css?v=6">
-<script src="tema.js?v=7"></script>
+<script src="tema.js?v=8"></script>
 </head>
 <body>
 <div class="cm-barra"><a href="./">← Centro de mando</a><span class="cm-quien" id="cm-quien"></span><button type="button" onclick="window.print()">Imprimir</button></div>
@@ -277,7 +277,7 @@
     { id: "tracker", titulo: "Tracker en vivo · Supervisores", rol: "Dirección · Administración", permisos: ["direccion", "administracion"], html:
       '<h3>Qué es</h3><p>Ver a cada supervisor moverse en el mapa en el momento, en Bolivia y en Paraguay (cada país ve solo a los suyos).</p>' +
       '<h3>Qué muestra</h3><ul><li>Un punto de color por supervisor que se desliza en el mapa apenas llega su posición. Si va en movimiento, el punto late.</li><li>Su <b>recorrido de hoy</b> (la línea de su color). Se puede ocultar con «Recorridos de hoy».</li><li>En la lista: estado (<b>En movimiento</b> con la velocidad, <b>En vivo · quieto</b>, <b>Sin señal</b> o <b>Jornada terminada</b>), hace cuántos segundos llegó el último dato, en qué sucursal está o a cuánto queda, los kilómetros del día y qué módulo está mirando.</li><li>Tocá un nombre (o su punto) para <b>seguirlo</b>: el mapa lo acompaña. «Ver a todos» vuelve a mostrar el grupo.</li></ul>' +
-      '<h3>Cómo funciona</h3><p>El supervisor empieza su jornada en el celular (como siempre). Desde ahí su celular manda la posición <b>cada 10 segundos si se mueve y cada 30 si está quieto</b>, y la termina él o se corta sola a las 14 horas. Con el celular bloqueado o el centro de mando cerrado el navegador no deja seguir la ubicación: ahí aparece «Sin señal» después de un minuto y medio.</p>' +
+      '<h3>Cómo funciona</h3><p>El supervisor empieza su jornada en el celular (como siempre). Desde ahí su celular manda la posición <b>cada 10 segundos si se mueve y cada 30 si está quieto</b>, y la termina él o se corta sola a las 14 horas. En el navegador, con el celular bloqueado no se puede seguir la ubicación (sale «Sin señal» al minuto y medio). Por eso los supervisores usan la app <b>Capitalcorp Equipo</b> (Android, se baja en la página de la app): con ella la ubicación sigue con la pantalla apagada y queda un aviso fijo «Jornada en curso» en el celular.</p>' +
       '<h3>Quién lo ve</h3><p>Dirección y Administración. Se puede dar a otro rol desde Roles.</p>'
     },
     { id: "ubicacion", titulo: "Ubicación del equipo", rol: "Todo el equipo · Dirección", permisos: ["todo"], html:
