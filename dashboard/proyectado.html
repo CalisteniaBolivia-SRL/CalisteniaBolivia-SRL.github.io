@@ -53,6 +53,16 @@
   .py-graf { width: 100%; height: 300px; display: block; }
   .py-graf .eje text { fill: var(--kt-8D9299); font-size: 11px; } .py-graf .eje line, .py-graf .eje path { stroke: var(--kl-2A2D31); }
   .py-graf .ing { fill: #6FBF95; } .py-graf .gas { fill: var(--kt-8D9299); } .py-graf .acu { stroke: #E30613; fill: none; stroke-width: 2.5; }
+  .py-graf .zona { fill: transparent; cursor: pointer; } .py-graf .zona.is-on { fill: var(--kb-17181B); fill-opacity: .55; }
+  .py-tip { position: absolute; z-index: 5; width: 330px; max-width: calc(100% - 8px); background: var(--kb-0F1012); border: 1px solid var(--kl-3A3E44); padding: 10px 12px; font-size: 12px; color: var(--kt-FFFFFF); box-shadow: 0 6px 20px rgba(0,0,0,.35); pointer-events: none; }
+  .py-tip[hidden] { display: none; }
+  .py-tip-t { display: block; font-size: 13px; margin-bottom: 6px; }
+  .py-tip table { width: 100%; border-collapse: collapse; }
+  .py-tip td { padding: 2px 0; vertical-align: top; } .py-tip td:nth-child(2), .py-tip td:nth-child(3) { text-align: right; white-space: nowrap; padding-left: 8px; }
+  .py-tip td:nth-child(1) { padding-left: 10px; color: var(--kt-A4A8AF); }
+  .py-tip .py-tip-h td { padding-top: 7px; font-weight: 700; color: var(--kt-FFFFFF); border-top: 1px solid var(--kl-3A3E44); } .py-tip .py-tip-h td:nth-child(1) { padding-left: 0; }
+  .py-tip .neg { color: var(--kt-E5736B); } .py-tip .pos { color: var(--kt-6FBF95); }
+  .py-tip small { display: block; margin-top: 7px; line-height: 1.35; }
   .py-graf .proy { opacity: .5; } .py-graf .cero { stroke: var(--kl-3A3E44); stroke-dasharray: 3 3; }
   .py-ley { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--kt-A4A8AF); margin-top: 6px; }
   .py-ley i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; }
@@ -97,6 +107,6 @@
   <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
   <div id="py-vista" style="display:flex;flex-direction:column;gap:14px"></div>
 </main>
-<script src="proyectado.js?v=7"></script>
+<script src="proyectado.js?v=8"></script>
 </body>
 </html>

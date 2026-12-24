@@ -173,8 +173,66 @@
     }
 
     /* ---------- gráfico por año ---------- */
-    function grafico(p) {
-        var svg = d3.create("svg").attr("class", "py-graf"), cont = el("div");
+    /* ---------- detalle de un año al pasar por las barras: de qué es el ingreso y de qué es el egreso ---------- */
+    var RESP = function (t) { return P.PISO_SUC.indexOf(t) < 0; };
+    /* Composición de los egresos de un mes de la planilla (rubro → monto), con el filtro de la versión. */
+    function mezcla(k, filtro) { var o = rubrosMes(k), r = {}; Object.keys(o).forEach(function (t) { if (o[t] > 0 && (!filtro || filtro(t))) r[t] = o[t]; }); return r; }
+    function sumaObj(o) { return Object.keys(o).reduce(function (s2, k) { return s2 + o[k]; }, 0); }
+    /* El mes de la planilla que se usa de molde para repartir lo proyectado: el de partida, o el último con rubros. */
+    function moldeDe(p, filtro) {
+        var cand = [p.baseGas && p.baseGas.mes].concat(Object.keys(S.cosTab || {}).concat((S.res && S.res.meses) || []).filter(function (k) { return k <= p.mesHoy; }).sort().reverse()).filter(Boolean);
+        for (var i = 0; i < cand.length; i++) if (sumaObj(mezcla(cand[i], filtro)) > 0) return cand[i];
+        return null;
+    }
+    function repartir(dest, mix, monto) { var t = sumaObj(mix); if (!(t > 0) || !(monto > 0)) return false; Object.keys(mix).forEach(function (k) { dest[k] = (dest[k] || 0) + monto * mix[k] / t; }); return true; }
+    function desgloseAnio(p, id, a) {
+        var ing = {}, gas = {}, filtroBase = id === "limpio" ? function (t) { return P.PISO_SUC.indexOf(t) >= 0; } : null;
+        var molde = moldeDe(p, filtroBase), moldeR = moldeDe(p, RESP), nReal = 0, nProy = 0, nIng = 0;
+        p.meses.filter(function (m) { return m.mes.slice(0, 4) === String(a.anio); }).forEach(function (m) {
+            /* ingresos */
+            if (m.migrado) { ing["Regalía y fee de las franquicias"] = (ing["Regalía y fee de las franquicias"] || 0) + (m.cobro || 0); if (m.entra) ing["Venta de las sucursales y cuota de entrada"] = (ing["Venta de las sucursales y cuota de entrada"] || 0) + m.entra; }
+            else if (m.fuenteIng === "real") {
+                var sn = PY ? 0 : ((S.snk || {})[m.mes] || 0), pq = Math.max(0, m.ingresos - sn);
+                ing[PY ? "Ventas (paquetes, snacks y alquileres)" : "Paquetes"] = (ing[PY ? "Ventas (paquetes, snacks y alquileres)" : "Paquetes"] || 0) + pq;
+                if (sn) ing["Snacks y alquileres"] = (ing["Snacks y alquileres"] || 0) + sn;
+            } else if (m.fuenteIng === "curso") ing["Este mes (estimado al cierre)"] = (ing["Este mes (estimado al cierre)"] || 0) + m.ingresos;
+            else { ing["Ventas proyectadas"] = (ing["Ventas proyectadas"] || 0) + m.ingresos; nIng++; }
+            /* egresos */
+            if (m.egresos == null) return;
+            var extra = m.extra || 0, resto = m.egresos - extra;
+            if (m.migrado) {
+                if (m.central) { gas["Central (atención a las franquicias)"] = (gas["Central (atención a las franquicias)"] || 0) + m.central; resto -= m.central; }
+                if (!repartir(gas, moldeR ? mezcla(moldeR, RESP) : {}, resto)) gas["Responsabilidades"] = (gas["Responsabilidades"] || 0) + resto;
+                nProy++;
+            } else if (m.fuenteGas === "real") {
+                if (!repartir(gas, mezcla(m.mes, filtroBase), resto)) gas["Sin rubro (historial)"] = (gas["Sin rubro (historial)"] || 0) + resto;
+                nReal++;
+            } else {
+                if (!repartir(gas, molde ? mezcla(molde, filtroBase) : {}, resto)) gas["Proyectado"] = (gas["Proyectado"] || 0) + resto;
+                nProy++;
+            }
+            if (extra) gas["Intereses del crowdfunding"] = (gas["Intereses del crowdfunding"] || 0) + extra;
+        });
+        var lista = function (o) { return Object.keys(o).map(function (k) { return { n: /^\d\./.test(k) ? nomTab(k) : k, v: o[k] }; }).filter(function (x) { return Math.round(x.v); }).sort(function (x, y) { return y.v - x.v; }); };
+        return { ing: lista(ing), gas: lista(gas), nReal: nReal, nProy: nProy, nIng: nIng, molde: molde || moldeR };
+    }
+    function tarjetaAnio(p, id, a) {
+        var d = desgloseAnio(p, id, a), filas = function (l, tot) { return l.map(function (x) { return el("tr", {}, [el("td", { text: x.n }), el("td", { text: corto(x.v) }), el("td", { class: "op-muted", text: tot ? Math.round(x.v / tot * 100) + " %" : "" })]); }); };
+        var gt = a.egresos || 0, nota = [];
+        if (d.nIng) nota.push("Ventas proyectadas: " + p.baseIng.texto.split(";")[0] + ".");
+        if (d.nProy && d.molde) nota.push("Egresos proyectados: repartidos con la misma composición que " + mesLargo(d.molde) + " de la planilla, con el crecimiento de los ajustes.");
+        if (a.fuente !== "real") nota.push(a.fuente === "proy" ? "Año proyectado." : "Año con meses reales y proyectados.");
+        return el("div", {}, [
+            el("b", { class: "py-tip-t", text: a.anio + (a.fuente === "real" ? " · real" : a.fuente === "proy" ? " · proyectado" : " · real + proyectado") }),
+            el("table", {}, [el("tbody", {}, [el("tr", { class: "py-tip-h" }, [el("td", { text: "Ingresos" }), el("td", { text: corto(a.ingresos) }), el("td")])].concat(filas(d.ing, a.ingresos))
+                .concat(a.egresos != null ? [el("tr", { class: "py-tip-h" }, [el("td", { text: "Egresos" }), el("td", { text: corto(gt) }), el("td")])].concat(filas(d.gas, gt)) : [el("tr", {}, [el("td", { colspan: "3", class: "op-muted", text: "Sin egresos: antes de la planilla" })])])
+                .concat(a.resultado != null ? [el("tr", { class: "py-tip-h" }, [el("td", { text: "Resultado" }), el("td", { class: a.resultado < 0 ? "neg" : "pos", text: corto(a.resultado) }), el("td")])] : []))]),
+            nota.length ? el("small", { class: "op-muted", text: nota.join(" ") }) : null]);
+    }
+
+    function grafico(p, id) {
+        var svg = d3.create("svg").attr("class", "py-graf"), cont = el("div", { style: "position:relative" });
+        var tip = el("div", { class: "py-tip", hidden: "" }); cont.appendChild(tip);
         cont.appendChild(svg.node());
         requestAnimationFrame(function () {
             var W = cont.clientWidth || 800, H = 300, m = { t: 14, r: 12, b: 26, l: 62 };
@@ -188,9 +246,20 @@
             var bw = x.bandwidth() / 2;
             A.forEach(function (a) {
                 var c = a.fuente === "proy" ? " proy" : "";
-                svg.append("rect").attr("class", "ing" + c).attr("x", x(a.anio)).attr("width", bw).attr("y", y(Math.max(0, a.ingresos))).attr("height", Math.abs(y(a.ingresos) - y(0))).append("title").text(a.anio + " · ingresos " + plata(a.ingresos));
+                svg.append("rect").attr("class", "ing" + c).attr("x", x(a.anio)).attr("width", bw).attr("y", y(Math.max(0, a.ingresos))).attr("height", Math.abs(y(a.ingresos) - y(0)));
                 if (a.egresos != null) svg.append("rect").attr("class", "gas" + c).attr("x", x(a.anio) + bw).attr("width", bw).attr("y", y(Math.max(0, a.egresos))).attr("height", Math.abs(y(a.egresos) - y(0))).append("title").text(a.anio + " · egresos " + plata(a.egresos));
             });
+            /* una franja invisible por año: al pasar (o tocar) muestra el detalle */
+            A.forEach(function (a) {
+                svg.append("rect").attr("class", "zona").attr("x", x(a.anio) - x.step() * x.paddingInner() / 2).attr("width", x.step()).attr("y", m.t).attr("height", H - m.t - m.b)
+                    .on("mouseenter click", function (ev) {
+                        tip.innerHTML = ""; tip.appendChild(tarjetaAnio(p, id, a)); tip.hidden = false;
+                        svg.selectAll(".zona").classed("is-on", false); d3.select(this).classed("is-on", true);
+                        var r = cont.getBoundingClientRect(), bx = (x(a.anio) + x.bandwidth() / 2) / W * r.width, tw = tip.offsetWidth || 300;
+                        tip.style.left = Math.max(0, Math.min(r.width - tw, bx + 14 > r.width - tw ? bx - tw - 14 : bx + 14)) + "px"; tip.style.top = "8px";
+                    });
+            });
+            svg.on("mouseleave", function () { tip.hidden = true; svg.selectAll(".zona").classed("is-on", false); });
             svg.append("path").attr("class", "acu").attr("d", d3.line().defined(function (a) { return a.acumulado != null; }).x(function (a) { return x(a.anio) + x.bandwidth() / 2; }).y(function (a) { return y(a.acumulado); })(A));
         });
         cont.appendChild(el("div", { class: "py-ley" }, [el("span", {}, [el("i", { style: "background:#6FBF95" }), "Ingresos"]), el("span", {}, [el("i", { style: "background:var(--kt-8D9299)" }), "Egresos"]), el("span", {}, [el("i", { style: "background:#E30613;height:3px" }), "Resultado acumulado"]), el("span", {}, ["Más claro: proyectado"])]));
@@ -332,7 +401,7 @@
             el("div", { class: "py-kpi " + (anioHoy && anioHoy.resultado >= 0 ? "is-ok" : "is-bad") }, [el("span", { text: "Resultado " + (anioHoy ? anioHoy.anio : "") }), el("b", { text: anioHoy ? plata(anioHoy.resultado) : "—" }), el("small", { text: "Lo real del año + lo que falta proyectado" })]),
             el("div", { class: "py-kpi " + (doce >= 0 ? "is-ok" : "is-bad") }, [el("span", { text: "Resultado próximos " + S.aj.anios + " años" }), el("b", { text: plata(doce) }), el("small", { text: "Acumulado a " + ult.anio + ": " + plata(ult.acumulado) })])
         ]));
-        s1.appendChild(grafico(p));
+        s1.appendChild(grafico(p, id));
         w.appendChild(s1);
         /* respaldo: de qué renglones de la planilla sale el egreso por mes */
         if (!sinGas && p.baseGas.mes && S.aj.base_gas !== "tres") {
