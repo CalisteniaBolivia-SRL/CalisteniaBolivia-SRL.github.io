@@ -1,11 +1,31 @@
 {
-  "fecha": "2026-12-22T16:48:09.428Z",
+  "fecha": "2026-12-24T22:53:58.070Z",
   "version": "2.0.72",
   "rama": "prueba-apk",
-  "commit": "5db548a",
+  "commit": "2f80262",
   "demo": true,
-  "mensaje": "Notificaciones: pedir el permiso en Android 13 o más",
+  "mensaje": "Comentario: la videollamada está en el centro de mando",
   "cambios": [
+    {
+      "fecha": "2026-12-24T18:29:54-04:00",
+      "texto": "Comentario: la videollamada está en el centro de mando"
+    },
+    {
+      "fecha": "2026-12-24T18:29:16-04:00",
+      "texto": "Videollamada en Google: función profeVivo y página /clase/ del centro de mando"
+    },
+    {
+      "fecha": "2026-12-24T17:41:17-04:00",
+      "texto": "Clases personalizadas en línea: solo un cuadradito en Explorar"
+    },
+    {
+      "fecha": "2026-12-24T17:28:01-04:00",
+      "texto": "Profe en vivo: personalizado 1 a 1 por videollamada"
+    },
+    {
+      "fecha": "2026-12-24T17:12:31-04:00",
+      "texto": "Sesión: guardar token_sesion del login y mandarlo al conectarse"
+    },
     {
       "fecha": "2026-12-22T12:45:27-04:00",
       "texto": "Notificaciones: pedir el permiso en Android 13 o más"
@@ -45,27 +65,7 @@
     {
       "fecha": "2026-12-21T11:43:05-04:00",
       "texto": "Tu sorpresa: sin sesión también muestra las reglas de la campaña"
-    },
-    {
-      "fecha": "2026-12-21T11:36:20-04:00",
-      "texto": "Ruleta: textos según las reglas de la campaña (giro diario)"
-    },
-    {
-      "fecha": "2026-12-21T09:56:49-04:00",
-      "texto": "Ejercicios: nivel, categoría y progresión desde el sistema interno"
-    },
-    {
-      "fecha": "2026-12-21T08:20:32-04:00",
-      "texto": "Tienda: presentación de los planes desde el sistema interno"
-    },
-    {
-      "fecha": "2026-12-20T19:48:04Z",
-      "texto": "Avisos y comunidad: el aviso de «completá tu CI» ya no le sale a quien ya lo cargó, y quitar un like se confirma bien"
-    },
-    {
-      "fecha": "2026-12-19T11:01:34-04:00",
-      "texto": "Vista previa: cupones de aliados simulados (marcas de ejemplo, un uso por mes)"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · 5db548a"
+  "resumen": "2.0.72 · prueba-apk · 2f80262"
 }
