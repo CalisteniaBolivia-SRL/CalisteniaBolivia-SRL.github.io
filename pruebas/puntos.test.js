@@ -228,3 +228,25 @@ test("crowdfunding: la planilla de inversionistas sale como lista de préstamos 
   assert.equal(u.filter((x) => x.acreedor === "Persona Dos").length, 2);
   assert.deepEqual(P.inversionistas([["Concepto", "Monto"], ["Alquiler", "100"]]), []);
 });
+
+test("crowdfunding: el id del préstamo no cambia si agregan filas, y el interés va por mes", () => {
+  const h = ["N°", "Nombre y Apellido", "Inversion (USD)", "Inversion (Bs)", "Interes Anual"];
+  const a = ["1", "Persona Uno", "", "1.200,00", "10%"], b = ["2", "Persona Dos", "$600,00", "", "24%"], c = ["3", "Persona Nueva", "", "900,00", "12%"];
+  const ids = (g) => P.unirInversionistas([P.inversionistas(g)]).filter((x) => x.acreedor !== "Persona Nueva").map((x) => x.id);
+  assert.deepEqual(ids([h, a, b, ["3", "Persona Tres", "", "5,00", "1%"]]).slice(0, 2), ids([h, c, a, b]));
+  const q = P.cuotasInteres(P.inversionistas([h, a, b, c]), "2026-12", 3);
+  assert.deepEqual(q[0].cuotas, { "2026-12": 10, "2027-01": 10, "2027-02": 10 });
+  assert.equal(q[1].cuotas["2027-01"], 12);
+});
+
+test("tipo de cambio del día: sale del banco central y, si no hay permiso, de la copia", async () => {
+  const hoy = new Date(), k = hoy.getFullYear() + "-" + String(hoy.getMonth() + 1).padStart(2, "0");
+  const base = (docs, falla) => ({ collection: (c) => ({ doc: (d) => ({
+    get: () => falla && c === "hold_tc" ? Promise.reject(new Error("permiso")) : Promise.resolve({ id: d, exists: !!docs[c + "/" + d], data: () => docs[c + "/" + d] }),
+    set: (o) => { docs[c + "/" + d] = o; return Promise.resolve(); } }) }) });
+  const D = { ["hold_tc/" + k]: { dias: { 1: { bo: 9.5, py: 6100 } } } };
+  await P.leerTc(base(D), false); assert.equal(P.TC.v, 9.5); assert.equal(D["pe_config/cambio"].v, 9.5);
+  P.ponerTc({ v: 0 });
+  await P.leerTc(base({ "py_pe_config/cambio": { v: 6200, fecha: "2026-01-01", fuente: "BCP" } }, true), true); assert.equal(P.TC.v, 6200); assert.equal(P.TC.moneda, "Gs");
+  P.ponerTc({ v: 0, fecha: "", fuente: "", moneda: "Bs" });
+});
