@@ -35,8 +35,25 @@
        Bolivia: paquetes del sistema de Calistenia; snacks y alquileres del ERP (desde abril de 2026), que el servidor
        guarda por mes en snk_bo/AAAA-MM con la sucursal de cada venta. */
     var SNK_INI = "2026-04";
+    /* De a 3 pedidos a la vez y con reintentos: si se piden los 24 meses juntos (año + año anterior), el sistema
+       rechaza algunos y esos meses quedaban en cero, sin comparación. */
+    var activos = 0, cola = [];
+    function enTurno(fn) {
+        return new Promise(function (ok) {
+            var correr = function () { activos++; fn().then(function (d) { activos--; var sig = cola.shift(); if (sig) sig(); ok(d); }); };
+            if (activos < 3) correr(); else cola.push(correr);
+        });
+    }
+    function espera(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+    function pedirMes(k, hasta, intento) {
+        return enTurno(function () { return llamar("reporte_ventas", { desde: k + "-01", hasta: hasta, agrupar_por: "sucursal" }); }).then(function (r) {
+            if (r && r.filas) return r;
+            if ((intento || 0) >= 5) return {};
+            return espera(1500 * ((intento || 0) + 1)).then(function () { return pedirMes(k, hasta, (intento || 0) + 1); });
+        });
+    }
     function mesPaquetes(k, hasta) {
-        return llamar("reporte_ventas", { desde: k + "-01", hasta: hasta, agrupar_por: "sucursal" }).then(function (r) {
+        return pedirMes(k, hasta).then(function (r) {
             if (!r.filas) return null;
             var o = {};
             r.filas.forEach(function (f) {
@@ -130,6 +147,7 @@
         var v = $("ia-vista"); v.innerHTML = "";
         var h = E.h, y = E.anio, actual = y === +h.slice(0, 4), mesHoy = actual ? +h.slice(5, 7) : 12;
         var meses = E.datos, ant = E.ant || [];
+        var faltanAnt = (ant || []).filter(function (x) { return x === null; }).length;
         var faltan = meses.filter(function (x) { return x === null; }).length, faltaSnk = meses.some(function (x) { return x && x.__faltaSnk; });
         var nm = nombres(meses.concat(ant)), suc = E.suc;
 
@@ -153,14 +171,15 @@
         var totAnt = porMesAnt.reduce(function (s, x) { return s + x; }, 0);
         var cerrados = actual ? mesHoy - 1 : 12;
         var prom = cerrados > 0 ? porMes.slice(0, cerrados).reduce(function (s, x) { return s + x; }, 0) / cerrados : 0;
+        var mejorAnt = -1; porMesAnt.forEach(function (x, i) { if (x > 0 && (mejorAnt < 0 || x > porMesAnt[mejorAnt])) mejorAnt = i; });
         var mejor = -1; porMes.forEach(function (x, i) { if (x > 0 && (mejor < 0 || x > porMes[mejor])) mejor = i; });
         function varia(a2, b2) { if (!b2) return null; var p = (a2 - b2) / b2 * 100; return el("span", { class: p >= 0 ? "ia-sube" : "ia-baja", text: (p >= 0 ? "▲ " : "▼ ") + Math.abs(p).toFixed(1) + "% vs " + (y - 1) + (actual ? " a la misma fecha" : "") }); }
         function kpi(t, n, extra) { return el("div", { class: "ia-kpi" }, [el("small", { text: t }), el("b", { text: n }), extra || null]); }
         v.appendChild(el("div", { class: "ia-kpis" }, [
             kpi((actual ? "Llevamos en " : "Total de ") + y, plata(total), varia(total, actual ? mismoAnt : totAnt)),
             actual ? kpi("Este mes (" + MESES[mesHoy - 1] + ")", plata(porMes[mesHoy - 1]), varia(porMes[mesHoy - 1], 0)) : (y - 1 >= INICIO ? kpi("Total de " + (y - 1), plata(totAnt)) : null),
-            kpi("Promedio por mes cerrado", cerrados ? plata(prom) : "—"),
-            kpi("Mejor mes", mejor >= 0 ? MESES[mejor] : "—", mejor >= 0 ? el("span", { text: plata(porMes[mejor]) }) : null),
+            kpi("Promedio por mes cerrado", cerrados ? plata(prom) : "—", cerrados && porMesAnt.length ? varia(prom, porMesAnt.slice(0, cerrados).reduce(function (s2, x) { return s2 + x; }, 0) / cerrados) : null),
+            kpi("Mejor mes", mejor >= 0 ? MESES[mejor] : "—", mejor >= 0 ? el("span", { text: plata(porMes[mejor]) + (mejorAnt >= 0 ? " · en " + (y - 1) + ": " + MESES[mejorAnt] + " " + plata(porMesAnt[mejorAnt]) : "") }) : null),
             actual && y - 1 >= INICIO ? kpi("Año " + (y - 1) + " completo", plata(totAnt)) : null
         ]));
 
@@ -210,7 +229,7 @@
         v.appendChild(el("div", { class: "ia-wrap" }, [el("table", { class: "ia-tabla" }, [el("thead", {}, [thead]), tb, tf])]));
         v.appendChild(el("p", { class: "ia-nota", text: "Montos en " + MON + ". " + (PY ? "Paquetes, snacks y alquileres salen del ERP de Calistenia Paraguay." : "Paquetes: sistema de Calistenia (lo mismo que suma el Tablero de sedes). Snacks y alquileres: ERP, desde abril de 2026 (antes no se registraban ahí).") + " Los meses en la tabla van abreviados (mil / M); el total va completo. «vs " + (y - 1) + "» compara con el mismo período del año anterior." + (actual ? " El mes en curso cuenta hasta hoy." : "") }));
         if (!filas.length) v.appendChild(el("p", { class: "op-muted", text: "No hay ingresos registrados para " + y + (PY ? " en Paraguay." : ".") }));
-        msg(faltan ? "Faltan " + faltan + " mes(es): el sistema no respondió. Recargá en un rato." : faltaSnk ? "No se pudieron leer los snacks y alquileres de algún mes. Recargá en un rato." : "", faltan || faltaSnk ? "warn" : "");
+        msg(faltan ? "Faltan " + faltan + " mes(es): el sistema no respondió. Recargá en un rato." : faltanAnt ? "No se pudieron leer " + faltanAnt + " mes(es) de " + (y - 1) + ": la comparación queda incompleta. Recargá en un rato." : faltaSnk ? "No se pudieron leer los snacks y alquileres de algún mes. Recargá en un rato." : "", faltan || faltanAnt || faltaSnk ? "warn" : "");
     }
 
     function cargar() {
