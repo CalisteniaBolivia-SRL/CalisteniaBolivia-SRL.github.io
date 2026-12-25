@@ -28,7 +28,7 @@
     function nomMes(k) { return MESN[+k.slice(5, 7) - 1] + " " + k.slice(0, 4); }
     function hoyISO() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
 
-    var S = { vista: "limpio", cfg: {}, res: null, resErr: null, cf: null, cfErr: null, ing: null, ingErr: null, hist: {}, aj: E.ajustes({}), anio: null, listo: false, paq: {}, snk: {}, suc: null, costoSede: null, cosTab: null, fuentes: {}, abre: {}, mesA: {} };
+    var S = { vista: "limpio", cfg: {}, res: null, resErr: null, cf: null, cfErr: null, ing: null, ingErr: null, hist: {}, aj: E.ajustes({}), anio: null, listo: false, paq: {}, snk: {}, suc: null, costoSede: null, cosTab: null, fuentes: {}, abre: {}, mesA: {}, planA: {} };
 
     /* ---------- leer ---------- */
     function traer(u) {
@@ -159,9 +159,20 @@
         return Promise.all([fr, ref("proyectado").get().then(function (d) { var x = d.exists ? d.data() : {}; S.hist = x.historial || {}; S.aj = E.ajustes(x.ajustes || {}); S.mig = x.migracion || {}; S.tempG = x.temporales || []; }, function () {})]);
     }
     /* Cuántas sucursales pasan a franquicia: las que venden (sin la oficina). */
+    /* La planilla de egresos para administrar las franquicias: los renglones salen solos de la planilla «Punto de equilibrio»
+       (E.central); lo que Dirección cambia (aj) y lo que agrega (extra) se guarda con la simulación. */
+    var SUGERIDOS = ["Supervisión y visitas a las sucursales", "Contador y abogado", "Marketing de la marca", "Movilidad"];
+    function planillaCentral() {
+        var g = S.mig || {}, aj = {}, num = function (v) { v = Number(v); return isFinite(v) && v > 0 ? v : 0; }; (g.planilla_aj || []).forEach(function (x) { aj[x.k] = num(x.m); });
+        var auto = E.central(P, S.fuentes, hoyISO().slice(0, 7), new Date()).map(function (x) { return Object.assign({}, x, { de: x.m, m: aj[x.k] != null ? aj[x.k] : x.m }); });
+        var extra = (g.planilla_extra || SUGERIDOS.map(function (c) { return { c: c, m: 0 }; })).map(function (x) { return { c: String(x.c || ""), m: num(x.m) }; });
+        return { auto: auto, extra: extra, total: Math.round(auto.concat(extra).reduce(function (s, x) { return s + x.m; }, 0) * 100) / 100 };
+    }
     function contarSedes() {
         var p12 = S.suc && S.suc.p12 && S.suc.p12.prom;
-        if (p12) { var n = Object.keys(p12).filter(function (k) { return !/oficina/.test(k) && p12[k].prom > 0; }).length; if (n) return n; }
+        /* solo las que siguen vendiendo (este mes o el anterior): una sucursal cerrada no se vende */
+        var act = {}; ((S.suc && S.suc.mes) || []).concat((S.suc && S.suc.ant) || []).forEach(function (f) { if (Number(f.total) > 0) act[P.norm(f.grupo)] = 1; });
+        if (p12) { var n = Object.keys(p12).filter(function (k) { return !/oficina/.test(k) && p12[k].prom > 0 && (act[k] || !Object.keys(act).length); }).length; if (n) return n; }
         if (S.suc && S.suc.mes) { var m = S.suc.mes.filter(function (f) { return !/oficina/i.test(f.grupo || "") && Number(f.total) > 0; }).length; if (m) return m; }
         return S.costoSede && S.costoSede.sedes ? Object.keys(S.costoSede.sedes).filter(function (k) { return !/oficina/.test(k); }).length : 0;
     }
@@ -170,7 +181,7 @@
     function migCfg() {
         var c = E.migracionCfg(S.mig || {}, S.frModelo || {});
         if (!(Number((S.mig || {}).sedes) > 0)) c.sedes = contarSedes();
-        c.tc = tcHoy();
+        c.tc = tcHoy(); c.central_mes = planillaCentral().total;
         return c;
     }
 
@@ -236,6 +247,7 @@
                 if (m.temporales) { gas["Proveedores temporales (se terminan)"] = (gas["Proveedores temporales (se terminan)"] || 0) + m.temporales; resto -= m.temporales; }
             }
             if (m.migrado) {
+                if (m.capital) { gas["Capital del crowdfunding"] = (gas["Capital del crowdfunding"] || 0) + m.capital; resto -= m.capital; }
                 if (m.central) { gas["Central (atención a las franquicias)"] = (gas["Central (atención a las franquicias)"] || 0) + m.central; resto -= m.central; }
                 if (!repartir(gas, moldeR ? mezcla(moldeR, RESP) : {}, resto)) gas["Responsabilidades"] = (gas["Responsabilidades"] || 0) + resto;
                 nProy++;
@@ -368,7 +380,20 @@
     }
     /* Lo que se abre al tocar un mes de «Año por año». */
     function detalleMes(m, id, p) {
-        if (m.migrado) return el("p", { class: "op-muted", text: "Simulado: venden " + plata(m.red) + " y cobramos " + plata(m.cobro) + (m.pagoDeuda ? ". Con la venta se pagan " + plata(m.pagoDeuda) + " del crowdfunding" : "") + (m.entra ? (m.pagoDeuda ? " y sobran " : " + ") + plata(m.entra) : "") + (m.menosInteres ? ". Intereses del crowdfunding: " + plata(m.menosInteres) + " menos por mes" : "") + ". Egresos: " + (m.egresos == null ? "—" : plata(m.egresos)) + " (sin " + plata(m.sucursales || 0) + " de las sucursales, con " + plata(m.central || 0) + " de la central" + (m.cuotas ? ", con " + plata(m.cuotas) + " de préstamos por pagar y finiquitos" : "") + (m.temporales ? ", con " + plata(m.temporales) + " de proveedores temporales" : "") + ")." });
+        if (m.migrado) {
+            var tb = el("tbody"), F = function (n, v, nota, cls) { if (!(Math.abs(v) >= 0.5) && !cls) return; tb.appendChild(el("tr", { class: cls || "" }, [el("td", {}, [n, nota ? el("small", { class: "py-nota", text: nota }) : null]), el("td", { text: fmt(v) })])); };
+            F("Regalía y fee de las franquicias", m.cobro || 0, (Math.round(p.pct * 10) / 10) + " % de " + plata(m.red) + " que venden"); F("Lo que sobra de la venta", m.entra || 0, "Después de pagar el crowdfunding");
+            F("Total de ingresos", m.ingresos, "", "is-total");
+            if (m.egresos == null) return el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla py-det" }, [tb])]);
+            F("Administrar las franquicias", m.central || 0, p.cfg.central_mes > 0 ? "Mi planilla de egresos (punto 4)" : "USD " + fmt(p.cfg.central_usd) + " por sucursal");
+            var o = {}, k = moldeDe(p, RESP), resto = Math.max(0, m.egresos - (m.central || 0) - (m.extra || 0) - (m.capital || 0) - (m.cuotas || 0) - (m.temporales || 0));
+            if (!(k && repartir(o, mezcla(k, RESP), resto))) o["Responsabilidades"] = resto;
+            Object.keys(o).sort().forEach(function (r) { F(r.replace(/^\d+\.\s*/, ""), o[r]); });
+            F("Préstamos por pagar y finiquitos", m.cuotas || 0, "Se terminan"); F("Proveedores temporales", m.temporales || 0, "Se terminan");
+            F("Intereses del crowdfunding", m.extra || 0, m.deudaCrowd != null ? "Sobre " + plata(m.deudaCrowd + (m.capital || 0)) + " que se debían" : ""); F("Capital del crowdfunding", m.capital || 0, "Queda debiendo " + plata(m.deudaCrowd || 0));
+            F("Total de egresos", m.egresos, "", "is-total"); F("Resultado del mes", m.resultado, "", "is-total");
+            return el("div", { class: "pe-sub" }, [m.pagoDeuda ? el("p", { class: "op-muted", text: "Este mes entra la venta y se pagan " + plata(m.pagoDeuda) + " de deuda." }) : null, el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla py-det" }, [el("thead", {}, [el("tr", {}, [el("th", { text: mesLargo(m.mes) }), el("th", { text: MON })])]), tb])])]);
+        }
         if (m.fuenteGas === "sin") return el("p", { class: "op-muted", text: "Antes de la planilla: no hay egresos cargados." });
         if (m.fuenteGas === "real") return tablaRubros(m.mes, id, m.egresos, m.extra);
         return el("p", { class: "op-muted", text: "Mes proyectado: parte de " + plata(p.baseGas.valor) + " (" + p.baseGas.texto + "), sube " + S.aj.crec_gas + " % por año" + (id === "limpio" ? "" : " y suma los préstamos y finiquitos que la planilla ya trae para ese mes" + (m.temporales ? ", más " + plata(m.temporales) + " de proveedores temporales" : "")) + (m.extra ? ", más " + plata(m.extra) + " de intereses" : "") + "." });
@@ -399,18 +424,21 @@
 
     /* ---------- ajustes de la simulación: arriba de la pestaña y también en «Ajustes» ----------
        vivo: al cambiar un dato se recalcula al instante; queda guardado recién con el botón. */
+    function guardarMig(m, b) {
+        b.disabled = true; msg("Guardando…");
+        ref("proyectado").set({ migracion: m, fecha_mig: new Date().toISOString(), por: (window.CM_USUARIO && CM_USUARIO.nombre) || "" }, { merge: true })
+            .then(function () { S.mig = m; S.migSucio = false; msg("Simulación guardada para este país.", "ok"); var y = window.scrollY; pintar(); window.scrollTo(0, y); }, function (e) { msg(errTxt(e), "bad"); b.disabled = false; });
+    }
     function formMigracion(vivo) {
         var c = migCfg(), ent = {}, mk = hoyISO().slice(0, 7), desde = c.mes && c.mes >= mk ? c.mes : P.sumarMes(mk, 1);
-        var leer = function () { var m = {}; Object.keys(ent).forEach(function (k) { m[k] = k === "backoffice_on" ? ent[k].checked : ent[k].value; }); return m; };
+        var leer = function () { var m = Object.assign({}, S.mig || {}); Object.keys(ent).forEach(function (k) { m[k] = k === "backoffice_on" ? ent[k].checked : ent[k].value; }); return m; };
         var cambio = function (ev) { if (!vivo) return; S.mig = leer(); S.migSucio = true; var id = ev.target.id, y = window.scrollY; pintar(); window.scrollTo(0, y); var i = $(id); if (i) i.focus({ preventScroll: true }); };
         var campo = function (k, txt, ayuda, attrs) { var i = el("input", Object.assign({ type: "number", step: "any", min: "0", value: c[k], id: "mig-" + k }, attrs || {})); i.addEventListener("change", cambio); ent[k] = i; return el("label", {}, [el("span", { text: txt }), i, ayuda ? el("small", { text: ayuda }) : null]); };
         var meses = []; for (var n = 1; n <= 24; n++) meses.push(P.sumarMes(mk, n)); if (meses.indexOf(desde) < 0) meses.unshift(desde);
         var sel = el("select", { id: "mig-mes" }, meses.map(function (k) { var o = el("option", { value: k, text: mesLargo(k) }); if (k === desde) o.selected = true; return o; })); sel.addEventListener("change", cambio); ent.mes = sel;
         var chk = el("input", { type: "checkbox", id: "mig-backoffice_on" }); chk.checked = !!c.backoffice_on; chk.addEventListener("change", cambio); ent.backoffice_on = chk;
         var g = el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar ajustes de la simulación", onclick: function () {
-            var m = leer(); g.disabled = true; msg("Guardando…");
-            ref("proyectado").set({ migracion: m, fecha_mig: new Date().toISOString(), por: (window.CM_USUARIO && CM_USUARIO.nombre) || "" }, { merge: true })
-                .then(function () { S.mig = m; S.migSucio = false; msg("Simulación guardada para este país.", "ok"); if (vivo) pintar(); else g.disabled = false; }, function (e) { msg(errTxt(e), "bad"); g.disabled = false; });
+            guardarMig(leer(), g);
         } });
         var grupo = function (t, l) { return el("fieldset", { class: "py-grupo" }, [el("legend", { text: t })].concat(l)); };
         return bloque("Ajustes de la simulación", vivo ? "Cambiá un dato y todo lo de abajo se recalcula al instante." : "Los mismos que están arriba de «Migración a franquicia».", [
@@ -424,8 +452,10 @@
                     campo("regalia", "Regalía (% de sus ventas)", ""),
                     campo("backoffice", "Fee de administración (%)", ""),
                     el("label", { class: "py-chk" }, [chk, el("span", { text: "Cobrar el fee (las administramos nosotros)" })])]),
-                grupo("Lo que nos cuesta y el dólar", [
-                    campo("central_usd", "Central, por sucursal y por mes (USD)", "Oficina, supervisión y sistema."),
+                grupo("La deuda y la central", [
+                    campo("anios_deuda", "Años para terminar de pagar el crowdfunding", "Lo que queda después de la venta, en cuotas iguales de capital. 0 = pagar solo intereses.", { max: "30" }),
+                    c.central_mes > 0 ? el("div", { class: "py-fijo" }, [el("span", { text: "Administrar las franquicias, por mes" }), el("b", { text: plata(c.central_mes) }), el("small", { text: "Sale de «Mi planilla de egresos», más abajo en Migración a franquicia." })])
+                        : campo("central_usd", "Central, por sucursal y por mes (USD)", "Hasta que cargues «Mi planilla de egresos», más abajo."),
                     el("div", { class: "py-fijo" }, [el("span", { text: "Tipo de cambio" }), el("b", { text: tcTexto() }), el("small", { text: "El mismo que usa Crowdfunding en Puntos de equilibrio. Se actualiza solo." })])])]),
             el("div", { class: "op-acc" }, [g, S.migSucio && vivo ? el("span", { class: "op-msg is-warn", text: "Hay cambios sin guardar" }) : null])]);
     }
@@ -445,6 +475,52 @@
             el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla" }, [th(["Grupo", PY ? "En guaraníes" : "En bolivianos", "En dólares", "Total en " + MON].concat(ven ? ["Atrasos aparte"] : []).concat(["Tasa anual", "Interés por mes"])), el("tbody", {}, f)])])]);
     }
     /* 2 · Cómo se liquida: hoy − lo que paga la venta = lo que queda, para la deuda y para el interés. */
+    /* Lo que queda, año por año, hasta terminar. */
+    function planCrowd(p) {
+        if (!p.plan.length) return p.crowdDespues >= 1 ? el("p", { class: "op-msg is-warn", text: "Con 0 años se pagan solo intereses: los " + plata(p.crowdDespues) + " se siguen debiendo siempre." }) : null;
+        var o = {}, ks = []; p.plan.forEach(function (x, i) { var y = P.sumarMes(p.desde, i + 1).slice(0, 4), a = o[y]; if (!a) { a = o[y] = { c: 0, i: 0, n: 0, l: [] }; ks.push(y); } a.l.push({ k: P.sumarMes(p.desde, i + 1), c: x.capital, i: x.interes, q: x.queda }); a.c += x.capital; a.i += x.interes; a.n++; a.q = x.queda; });
+        var tc = p.plan.reduce(function (s, x) { return s + x.capital; }, 0), ti = p.plan.reduce(function (s, x) { return s + x.interes; }, 0), x0 = p.plan[0];
+        return el("div", {}, [el("h3", { class: "py-h3", text: "Cómo termino de pagar lo que queda" }), el("p", { class: "op-muted", text: "Capital de " + plata(x0.capital) + " por mes más el interés, que va bajando. Primera cuota: " + plata(x0.capital + x0.interes) + ". Última: " + mesLargo(p.finPlan) + ". Tocá un año para verlo mes a mes." }),
+            el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla" }, [th(["Año", "Capital", "Intereses", "Total del año", "Queda debiendo"]), el("tbody", {}, [].concat.apply([], ks.map(function (y) {
+                    var a = o[y], ab = !!S.planA[y], tr = el("tr", { class: "is-desp" + (ab ? " is-abierta" : ""), "data-plan": y, title: "Ver los meses de " + y }, [el("td", {}, [el("button", { type: "button", class: "pe-abrir", id: "plan-" + y, "aria-expanded": ab ? "true" : "false", text: (ab ? "▾ " : "▸ ") + y }), a.n < 12 ? el("small", { class: "py-nota", text: a.n + (a.n === 1 ? " mes" : " meses") }) : null]), el("td", { text: fmt(a.c) }), el("td", { text: fmt(a.i) }), el("td", { text: fmt(a.c + a.i) }), el("td", { class: a.q < 1 ? "pos" : "", text: fmt(a.q) })]);
+                    tr.onclick = function () { S.planA[y] = !ab; var y0 = window.scrollY; pintar(); window.scrollTo(0, y0); var b = $("plan-" + y); if (b) b.focus({ preventScroll: true }); };
+                    return [tr].concat(ab ? a.l.map(function (m) { return el("tr", { class: "py-mes" }, [el("td", { text: nomMes(m.k) }), el("td", { text: fmt(m.c) }), el("td", { text: fmt(m.i) }), el("td", { text: fmt(m.c + m.i) }), el("td", { class: m.q < 1 ? "pos" : "", text: fmt(m.q) })]); }) : []);
+                }))
+                .concat([el("tr", { class: "is-total" }, [el("td", { text: "Total" }), el("td", { text: fmt(tc) }), el("td", { text: fmt(ti) }), el("td", { text: fmt(tc + ti) }), el("td", { text: "0" })])]))])])]);
+    }
+    /* La planilla de egresos de la franquiciante: qué tengo que pagar por mes para administrar las franquicias. */
+    function pasoPlanilla(p) {
+        var Q = planillaCentral(), t = p.tipo, tb = el("tbody"), y = p.desde.slice(0, 4);
+        var cambiar = function (f) { var m = Object.assign({}, S.mig || {}); f(m); S.mig = m; S.migSucio = true; var y0 = window.scrollY, id = document.activeElement && document.activeElement.id; pintar(); window.scrollTo(0, y0); var e = id && $(id); if (e) e.focus({ preventScroll: true }); };
+        var extras = function () { return Q.extra.map(function (x) { return { c: x.c, m: x.m }; }); };
+        var tit = function (x) { tb.appendChild(el("tr", { class: "is-total" }, [el("td", { colspan: "3", text: x })])); };
+        var monto = function (id, v, et, f) { var i = el("input", { type: "number", min: "0", step: "any", id: id, value: v, class: "py-monto", "aria-label": et }); i.addEventListener("change", function () { f(Number(i.value) || 0); }); return i; };
+        var fila = function (n, de, v, cls) { tb.appendChild(el("tr", { class: cls || "" }, [el("td", {}, [n]), el("td", { class: "py-de", text: de || "" }), el("td", {}, [typeof v === "number" ? fmt(v) : v])])); };
+        tit("Administrar las franquicias");
+        Q.auto.forEach(function (x, i) { fila((x.tab[0] === "3" ? "Sueldos · " : x.tab[0] === "1" ? "Alquiler · " : "") + x.c, x.m === x.de ? "De tu planilla · " + nomTab(x.tab) : "Cambiado a mano (tu planilla: " + fmt(x.de) + ")",
+            monto("pl-a" + i, x.m, x.c, function (v) { cambiar(function (m) { m.planilla_aj = (m.planilla_aj || []).filter(function (z) { return z.k !== x.k; }); if (v !== x.de) m.planilla_aj.push({ k: x.k, m: v }); }); })); });
+        Q.extra.forEach(function (x, i) {
+            var n = el("input", { type: "text", maxlength: "80", value: x.c, id: "pl-n" + i, class: "py-nom", "aria-label": "Nombre del gasto", placeholder: "Nombre del gasto" }); n.addEventListener("change", function () { cambiar(function (m) { var l = extras(); l[i].c = n.value; m.planilla_extra = l; }); });
+            var del = el("button", { type: "button", class: "op-link", text: "Quitar", "aria-label": "Quitar " + (x.c || "gasto"), onclick: function () { cambiar(function (m) { var l = extras(); l.splice(i, 1); m.planilla_extra = l; }); } });
+            tb.appendChild(el("tr", {}, [el("td", {}, [n]), el("td", { class: "py-de" }, [x.m ? "" : "A completar · ", del]), el("td", {}, [monto("pl-e" + i, x.m, x.c || "Gasto nuevo", function (v) { cambiar(function (m) { var l = extras(); l[i].m = v; m.planilla_extra = l; }); })])]));
+        });
+        fila("Total de administrar las franquicias", "", Q.total, "is-total");
+        if (!Q.total) fila("Mientras tanto se usa", "USD " + fmt(p.cfg.central_usd) + " por sucursal", t.central || 0); else if (Math.abs((t.central || 0) - Q.total) >= 1) fila("Aumento previsto para " + y, S.aj.crec_gas + " % por año, de Ajustes", t.central - Q.total);
+        tit("Mis compromisos");
+        var resto = Math.max(0, (t.egresos || 0) - (t.central || 0) - (t.extra || 0) - (t.capital || 0)), o = {}, k = moldeDe(p, RESP);
+        if (!(k && repartir(o, mezcla(k, RESP), resto))) o["Responsabilidades"] = resto;
+        Object.keys(o).sort().forEach(function (r) { if (o[r] >= 0.5) fila(r.replace(/^\d+\.\s*/, ""), "De tu planilla, a " + y, o[r]); });
+        if (t.extra) fila("Intereses del crowdfunding", "Bajan cada mes", t.extra); if (t.capital) fila("Capital del crowdfunding", "Hasta " + mesLargo(p.finPlan), t.capital);
+        fila("Total de egresos por mes", "", t.egresos || 0, "is-total py-gran");
+        fila("Lo que cobramos a las franquicias", (Math.round(p.pct * 10) / 10) + " % de sus ventas", t.cobro || 0);
+        var res = (t.cobro || 0) - (t.egresos || 0); tb.appendChild(el("tr", { class: "is-total" }, [el("td", { text: "Resultado del mes" }), el("td"), celdaRes(res)]));
+        var g = el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar mi planilla", onclick: function () { guardarMig(Object.assign({}, S.mig || {}), g); } });
+        return bloque("4 · Mi planilla de egresos como franquiciante", "Lo que tengo que pagar por mes para administrar las franquicias. Cambiá un monto, agregá o quitá gastos: se recalcula todo.", [
+            Q.auto.length ? null : el("p", { class: "op-msg is-warn", text: "La planilla «Punto de equilibrio» de este país no trae gastos de oficina: cargalos acá a mano." }),
+            el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla py-plan" }, [th(["Gasto", "De dónde sale", MON + " por mes"]), tb])]),
+            el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "+ Agregar un gasto", onclick: function () { cambiar(function (m) { m.planilla_extra = extras().concat([{ c: "", m: 0 }]); }); var e = $("pl-n" + Q.extra.length); if (e) e.focus(); } }), g, S.migSucio ? el("span", { class: "op-msg is-warn", text: "Hay cambios sin guardar" }) : null]),
+            t.extra || t.capital ? el("p", { class: "op-muted", text: "Cuando termines el crowdfunding" + (p.finPlan ? " (" + mesLargo(p.finPlan) + ")" : "") + ", tus egresos bajan a " + plata(t.egresos - (t.extra || 0) - (t.capital || 0)) + " y el resultado queda en " + plata(res + (t.extra || 0) + (t.capital || 0)) + " por mes, a valores de " + y + "." }) : null]);
+    }
     function pasoLiquida(p) {
         var D = p.deuda, c = p.cfg, t = p.tipo; if (!D) return null;
         var u = c.sedes * (c.precio_usd + c.cuota_usd), d0 = p.crowdAntes, d1 = p.crowdDespues, i0 = (t.hoy || {}).extra || 0, i1 = t.extra || 0, usd = function (n) { return fmt(n / c.tc); };
@@ -458,7 +534,7 @@
             otros >= 1 ? el("p", { class: "op-muted", text: "Con lo que sobra se pagan además " + plata(otros) + " de bancos y préstamos sueltos." }) : null,
             D.sinTC ? el("p", { class: "op-msg is-warn", text: "Hay USD " + fmt(D.sinTC) + " de deuda en dólares sin sumar: falta el tipo de cambio." }) : null,
             ven ? el("p", { class: "op-msg is-warn", text: "En los 12 meses desde " + mesLargo(p.desde) + " vence capital por " + plata(ven) + " de lo que queda. No está en el egreso por mes: hay que pagarlo o renegociarlo." }) : null,
-            tablaDeuda(p)]);
+            tablaDeuda(p), planCrowd(p)]);
     }
     /* 3 · Todos los egresos del mes, uno por uno: hoy, lo que se va y lo que queda; contra lo que cobramos como franquicia. */
     function pasoMes(p) {
@@ -470,23 +546,23 @@
         var suc = Math.min(t.sucursales, h.egresos - h.extra), cuo = t.cuotas || 0, tem = t.temporales || 0, resp = Math.max(0, h.egresos - h.extra - suc - cuo - tem), F = p.terminan || {};
         partes(suc, enSuc, true, "Costos de las sucursales"); partes(resp, RESP, false, "Responsabilidades");
         add("Préstamos por pagar y finiquitos", cuo, 0, F.cuotas ? "Se terminan: última cuota en " + mesLargo(F.cuotas.hasta) : ""); add("Proveedores temporales", tem, 0, F.temporales ? "Se terminan: último pago en " + mesLargo(F.temporales.hasta) : "");
-        add("Intereses del crowdfunding", h.extra, t.extra, p.crowdDespues == null ? "" : p.crowdDespues < 1 ? "La venta paga toda la deuda: no queda interés" : "Por los " + plata(p.crowdDespues) + " que se siguen debiendo"); add("Central para atender las franquicias", 0, t.central, "USD " + fmt(p.cfg.central_usd) + " × " + p.cfg.sedes + " sucursales");
+        add("Intereses del crowdfunding", h.extra, t.extra, p.crowdDespues == null ? "" : p.crowdDespues < 1 ? "La venta paga toda la deuda: no queda interés" : "Por los " + plata(p.crowdDespues) + " que se siguen debiendo"); if (t.capital) add("Capital del crowdfunding", 0, t.capital, "Se termina de pagar en " + mesLargo(p.finPlan)); add("Administrar las franquicias", 0, t.central, p.cfg.central_mes > 0 ? "Detalle en el punto 4, «Mi planilla de egresos»" : "USD " + fmt(p.cfg.central_usd) + " × " + p.cfg.sedes + " sucursales");
         var tot = function (n, a, b, cls) { var d = b - a; return el("tr", { class: "is-total" }, [el("td", { text: n }), el("td", { class: cls && a < 0 ? "neg" : "", text: fmt(a) }), el("td", { text: (d >= 0 ? "+" : "−") + fmt(Math.abs(d)) }), el("td", { class: cls ? (b < 0 ? "neg" : "pos") : "", text: fmt(b) })]); };
         var gQ = t.egresos, r0 = h.ingresos - h.egresos, r1 = t.cobro - gQ;
         return bloque("3 · Cada mes: antes y después", "Un mes ya como franquicia, sin lo que se termina de pagar. Lo que cobramos cubre el " + pct(gQ ? t.cobro / gQ : null) + " de los egresos que quedan.", [el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla" }, [
             el("thead", {}, [el("tr", {}, [mesLargo(t.mes), "Como hoy", "Cambia", "Como franquicia"].map(function (x) { return el("th", { text: x }); }))]),
             el("tbody", {}, filas.concat([tot("Total de egresos", h.egresos, gQ), tot("Ingresos (" + (Math.round(p.pct * 10) / 10) + " % de " + fmt(t.red) + ")", h.ingresos, t.cobro), tot("Resultado del mes", r0, r1, true)]))])]),
             F.cuotas || F.temporales ? el("p", { class: "op-msg is-warn", text: "Mientras se liquidan, además hay que pagar " + [F.cuotas ? "préstamos por pagar y finiquitos por " + plata(F.cuotas.total) + " hasta " + mesLargo(F.cuotas.hasta) : "", F.temporales ? "proveedores temporales por " + plata(F.temporales.total) + " hasta " + mesLargo(F.temporales.hasta) : ""].filter(Boolean).join(" y ") + ". Ya está sumado en «Año por año»." }) : null,
-            el("p", { class: "op-muted", text: "Se supone que se van todos los sueldos de la planilla. Los que sigan con nosotros (oficina, supervisión) tienen que entrar en el costo de la central. El fondo de marketing (2 %) no se cuenta: entra y se gasta en publicidad." })]);
+            el("p", { class: "op-muted", text: "Se supone que se van todos los sueldos de la planilla. Los que sigan con nosotros (oficina, supervisión) tienen que estar en «Mi planilla de egresos». El fondo de marketing (2 %) no se cuenta: entra y se gasta en publicidad." })]);
     }
-    /* 4 · Qué tendría que pasar para que cierre: a qué precio, con cuánto porcentaje o con cuántas ventas. */
+    /* 5 · Qué tendría que pasar para que cierre: a qué precio, con cuánto porcentaje o con cuántas ventas. */
     function pasoMetas(p) {
         var m = p.metas, c = p.cfg, t = p.tipo; if (!m || !(c.sedes > 0 && c.tc > 0)) return null;
         var act = c.precio_usd + c.cuota_usd, red = function (v) { return Math.ceil(v / 100) * 100; }, l = [act, 25000, 50000, 75000, 100000, 150000];
         if (m.usdEquilibrio > 0) l.push(red(m.usdEquilibrio)); if (m.usdTodo > 0) l.push(red(m.usdTodo));
         l = l.filter(function (v, i) { return v > 0 && l.indexOf(v) === i; }).sort(function (a, b) { return a - b; });
         var li = function (a, b) { return el("li", {}, [el("span", { text: a }), el("b", { text: b })]); };
-        return bloque("4 · A cuánto hay que vender", "Con " + c.sedes + " sucursales. Precio + cuota de entrada, por cada una.", [el("ul", { class: "py-lista" }, [
+        return bloque("5 · A cuánto hay que vender", "Con " + c.sedes + " sucursales. Precio + cuota de entrada, por cada una." + (p.plan.length ? " El egreso incluye terminar el crowdfunding en " + c.anios_deuda + (c.anios_deuda === 1 ? " año." : " años.") : ""), [el("ul", { class: "py-lista" }, [
             li("Cobrar por sucursal (precio + cuota) para no perder por mes", m.usdEquilibrio == null ? "No alcanza ni sin deuda" : m.usdEquilibrio === 0 ? "Ya cierra" : "USD " + fmt(red(m.usdEquilibrio))),
             li("Cobrar por sucursal para terminar todo el crowdfunding (sin los bancos)", m.usdTodo ? "USD " + fmt(red(m.usdTodo)) : "—"),
             li("Resultado por mes sin ninguna deuda de crowdfunding", plata(m.sinDeuda)),
@@ -501,35 +577,35 @@
         return bloque("Resultado", c.sedes + " sucursales pasan a franquicia en " + mesLargo(p.desde) + ".", [el("div", { class: "py-kpis" }, [
             kp("Deuda de crowdfunding hoy", p.deuda ? plata(p.crowdAntes) : "—", p.deuda ? "USD " + fmt(p.crowdAntes / c.tc) : ""),
             kp("Entra por la venta", plata(p.entra), "USD " + fmt(p.entra / c.tc)),
-            kp("Deuda que queda", p.deuda ? plata(p.crowdDespues) : "—", p.deuda ? "Interés por mes: " + plata(t.extra || 0) : "", p.deuda ? (p.crowdDespues < 1 ? "is-ok" : "is-bad") : ""),
+            kp("Deuda que queda", p.deuda ? plata(p.crowdDespues) : "—", p.deuda ? (t.capital ? "Se termina en " + mesLargo(p.finPlan) + ": " + plata(t.capital + t.extra) + " por mes al empezar" : "Interés por mes: " + plata(t.extra || 0)) : "", p.deuda ? (p.crowdDespues < 1 ? "is-ok" : "is-bad") : ""),
             kp("Resultado por mes hoy", plata((h.ingresos || 0) - (h.egresos || 0)), "Siguiendo como estamos", (h.ingresos || 0) >= (h.egresos || 0) ? "is-ok" : "is-bad"),
             kp("Resultado por mes como franquicia", plata(eq.margenMes), "Cobramos " + plata(eq.ingresoMes) + ", gastamos " + plata(eq.egresoMes), "is-fuerte " + (eq.margenMes >= 0 ? "is-ok" : "is-bad"))])]);
     }
     /* Toda la pestaña, en orden: ajustes, resultado, deuda, cómo se liquida, el mes, a cuánto vender y los años. */
     function vistaMigracion(p, T) {
         var suma = function (q) { return q.anios.filter(function (a) { return a.anio > +q.mesHoy.slice(0, 4); }).reduce(function (s2, a) { return s2 + (a.resultado || 0); }, 0); }, a = suma(p), b = suma(T.crowdfunding);
-        return [formMigracion(true), resumenMigracion(p), pasoTotal(p), pasoLiquida(p), pasoMes(p), pasoMetas(p),
-            bloque("5 · Los próximos " + S.aj.anios + " años", "Con la migración: " + plata(a) + ". Siguiendo como hoy: " + plata(b) + ". Diferencia: " + (a >= b ? "+" : "") + plata(a - b) + ".", [grafico(p, "migracion")])].filter(Boolean);
+        return [formMigracion(true), resumenMigracion(p), pasoTotal(p), pasoLiquida(p), pasoMes(p), pasoPlanilla(p), pasoMetas(p),
+            bloque("6 · Los próximos " + S.aj.anios + " años", "Con la migración: " + plata(a) + ". Siguiendo como hoy: " + plata(b) + ". Diferencia: " + (a >= b ? "+" : "") + plata(a - b) + "." + (p.crowdAntes ? " Al final, con la migración debés " + plata(p.anios[p.anios.length - 1].deudaCrowd || 0) + " de crowdfunding; siguiendo como hoy, " + plata(p.crowdAntes) + ", porque hoy solo se pagan intereses." : ""), [grafico(p, "migracion")])].filter(Boolean);
     }
 
     function anioPorAnio(p, id, w) {
         /* por año: ingresos − egresos = resultado; un toque abre los meses */
         var tb = el("tbody");
-        var conD = p.anios.some(function (a) { return a.deudaCrowd != null; }), celD = function (x) { return conD ? [el("td", { text: x.extra ? fmt(x.extra) : x.deudaCrowd != null ? "0" : "—" }), el("td", { class: x.deudaCrowd === 0 ? "pos" : "", text: x.deudaCrowd == null ? "—" : fmt(x.deudaCrowd) })] : []; };
+        var conD = p.anios.some(function (a) { return a.deudaCrowd != null; }), conK = p.anios.some(function (a) { return a.capital > 0; }), celD = function (x) { return conD ? (conK ? [el("td", { text: x.capital ? fmt(x.capital) : x.deudaCrowd != null ? "0" : "—" })] : []).concat([el("td", { text: x.extra ? fmt(x.extra) : x.deudaCrowd != null ? "0" : "—" }), el("td", { class: x.deudaCrowd === 0 ? "pos" : "", text: x.deudaCrowd == null ? "—" : fmt(x.deudaCrowd) })]) : []; };
         p.anios.forEach(function (a) {
             var tr = el("tr", { "data-anio": a.anio, class: a.anio === +p.mesHoy.slice(0, 4) ? "is-hoy" : "", title: "Ver los meses de " + a.anio }, [el("td", {}, [(S.anio === a.anio ? "▾ " : "▸ ") + a.anio, tag(a.fuente)]), el("td", { text: fmt(a.ingresos) }), el("td", { text: fmtN(a.egresos), title: a.egresos != null && a.ingConGas !== a.ingresos ? "Egresos de los meses que tiene la planilla; el resultado cuenta solo esos meses." : null }), celdaRes(a.resultado), el("td", { text: pct(a.margen) }), celdaRes(a.acumulado)].concat(celD(a)));
             tr.onclick = function () { S.anio = S.anio === a.anio ? null : a.anio; pintar(); };
             tb.appendChild(tr);
             if (S.anio === a.anio) p.meses.filter(function (m) { return m.mes.slice(0, 4) === String(a.anio); }).forEach(function (m) {
-                var ab = !!S.mesA[m.mes], trM = el("tr", { "data-mes": m.mes, class: m.mes === p.mesHoy ? "is-hoy" : "", title: "Ver los egresos de " + nomMes(m.mes) }, [el("td", { style: "padding-left:26px" }, [el("button", { type: "button", class: "pe-abrir", "aria-expanded": ab ? "true" : "false", text: (ab ? "▾ " : "▸ ") + nomMes(m.mes) }), tag(m.fuenteIng === "proy" && m.fuenteGas === "proy" ? "proy" : m.fuenteIng === "curso" ? "curso" : m.fuenteIng === "real" && (m.fuenteGas === "real" || m.fuenteGas === "sin") ? "real" : "mixto")]),
+                var ab = !!S.mesA[m.mes], trM = el("tr", { "data-mes": m.mes, class: m.mes === p.mesHoy ? "is-hoy" : "", title: "Ver los egresos de " + nomMes(m.mes) }, [el("td", { style: "padding-left:26px" }, [el("button", { type: "button", class: "pe-abrir", "aria-expanded": ab ? "true" : "false", text: (ab ? "▾ " : "▸ ") + nomMes(m.mes) }), tag(m.migrado || (m.fuenteIng === "proy" && m.fuenteGas === "proy") ? "proy" : m.fuenteIng === "curso" ? "curso" : m.fuenteIng === "real" && (m.fuenteGas === "real" || m.fuenteGas === "sin") ? "real" : "mixto")]),
                     el("td", { text: fmt(m.ingresos), title: m.fuenteIng === "curso" ? "Proyectado (" + p.baseIng.texto + "). Cobrado hasta hoy: " + plata(m.realHasta) + "; lo real entra cuando cierra el mes" : m.fuenteIng === "real" ? "Ingreso real del sistema" : "Proyectado" }),
                     el("td", { text: fmtN(m.egresos), title: m.fuenteGas === "sin" ? "Antes de la planilla: sin egresos" : (m.fuenteGas === "real" ? "Egreso de la planilla" : "Proyectado") + (m.extra ? " + intereses " + plata(m.extra) : "") }), celdaRes(m.resultado), el("td", { text: m.ingresos && m.resultado != null ? pct(m.resultado / m.ingresos) : "—" }), el("td", { text: "" })].concat(celD(m)));
                 trM.onclick = function () { if (S.mesA[m.mes]) delete S.mesA[m.mes]; else S.mesA[m.mes] = true; pintar(); };
-                tb.appendChild(trM); if (ab) tb.appendChild(el("tr", { class: "pe-desp" }, [el("td", { colspan: conD ? "8" : "6" }, [detalleMes(m, id, p)])]));
+                tb.appendChild(trM); if (ab) tb.appendChild(el("tr", { class: "pe-desp" }, [el("td", { colspan: String(6 + (conD ? 2 : 0) + (conK ? 1 : 0)) }, [detalleMes(m, id, p)])]));
             });
         });
         w.appendChild(el("section", { class: "op-card" }, [el("div", { class: "py-cab" }, [el("h2", { text: "Año por año" }), el("span", { class: "op-muted", text: "Ingresos − egresos = resultado. Tocá un año para ver sus meses y un mes para ver sus egresos." + (conD ? " Deuda de crowdfunding: lo que se debe al cerrar cada año; mientras haya deuda se pagan intereses" + (id === "migracion" && p.crowdDespues < 1 ? ", y con la venta queda en cero." : ".") : "") })]),
-            el("div", { class: "py-scroll", style: "margin-top:10px" }, [el("table", { class: "py-tabla" }, [el("thead", {}, [el("tr", {}, ["Año", "Ingresos", "Egresos", "Resultado", "Margen", "Acumulado"].concat(conD ? ["Intereses de crowdfunding", "Deuda de crowdfunding que queda"] : []).map(function (t) { return el("th", { text: t }); }))]), tb])])]));
+            el("div", { class: "py-scroll", style: "margin-top:10px" }, [el("table", { class: "py-tabla" }, [el("thead", {}, [el("tr", {}, ["Año", "Ingresos", "Egresos", "Resultado", "Margen", "Acumulado"].concat(conK ? ["Capital de crowdfunding que se paga"] : []).concat(conD ? ["Intereses de crowdfunding", "Deuda de crowdfunding que queda"] : []).map(function (t) { return el("th", { text: t }); }))]), tb])])]));
     }
     function vistaEscenario(id, T) {
         var p = T[id], esc = E.ESCENARIOS.filter(function (e) { return e.id === id; })[0], w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
