@@ -52,6 +52,40 @@
             X.el("p", { class: "op-muted", text: "Después de venderla, cada mes nos paga la regalía: " + pc(s.regalia) + " de lo que vende." + (s.venta_mes ? " Con el promedio de las sucursales de hoy son " + usd(R.regaliaMes) + " por mes (" + enLocal(R.regaliaMes) + ")." : "") })]));
     }
 
+    /* ---------- cuántas por año, con la plata que vuelve ---------- */
+    function vistaRitmo(w) {
+        var s = sup(), g = D.sup, def = { pr_caja: 0, pr_tope: Math.round(s.costo * s.crowd_pct / 100), pr_max: 2, pr_reinv: 100, pr_gasto: 0, pr_anios: 10 };
+        var v = function (k) { return g[k] == null ? def[k] : Number(g[k]); };
+        var con = function (o, q) { var z = Object.assign({}, s, o); return C.ritmo(z, Object.assign({ caja: v("pr_caja"), tope: g.pr_tope == null ? Math.ceil(z.costo * z.crowd_pct / 100) : v("pr_tope"), max: v("pr_max"), reinv: v("pr_reinv"), gasto: v("pr_gasto"), anios: v("pr_anios") }, q)); };
+        var R = con(), n1 = R.anios[0].empieza, N = R.anios.length, una = C.cuenta(s), cuantas = function (n) { return n + (n === 1 ? " sucursal" : " sucursales"); };
+        var campo = function (k, t, ayuda, attrs) { return rotulo(t, entrada("cv-" + k, v(k), Object.assign({ type: "number", min: "0", step: "any" }, attrs || {}), function (x) { g[k] = n0(x); var p = {}; p[k] = g[k]; guardar({ sup: p }); X.repintar(); }), ayuda); };
+        var grupo = function (t, l) { return X.el("fieldset", { class: "py-grupo" }, [X.el("legend", { text: t })].concat(l)); };
+        w.appendChild(X.bloque("Cuántas podemos construir", "Con la plata que vuelve de cada venta, en " + N + (N === 1 ? " año." : " años."), [
+            !s.precio ? X.el("p", { class: "op-msg is-warn", text: "Falta el precio de venta: cargalo en «Migración a franquicia»." }) : null,
+            una.gana <= 0 ? X.el("p", { class: "op-msg is-bad", text: "Con estos números cada sucursal pierde plata: construir más agranda la pérdida." }) : null,
+            !R.construidas ? X.el("p", { class: "op-msg is-warn", text: "No alcanza para empezar la primera: cuesta " + usd(s.costo) + "." }) : null,
+            X.el("div", { class: "py-kpis" }, [
+                kpi("Construimos en " + N + (N === 1 ? " año" : " años"), cuantas(R.construidas), "El primer año, " + n1 + ". En promedio, " + String(R.porAnio).replace(".", ",") + " por año", "is-fuerte"),
+                kpi("Ganamos en total", usd(R.ganado), usd(R.ganaVentas) + " de ventas y " + usd(R.regalias) + " de regalía", R.ganado >= 0 ? "is-ok" : "is-bad"),
+                kpi("Regalía por mes al final", usd(R.regaliaMes), "De " + cuantas(R.vendidas) + " ya vendidas")]),
+            R.construidas ? X.el("p", { class: "op-muted", text: (R.freno === "plata" ? "Lo que más frena es la plata: con más capital o vendiendo más rápido se construyen más." : "Lo que más frena es el equipo: hay plata para más obras a la vez de las " + v("pr_max") + " que pusiste.") + (R.segundaMes > 1 ? " Recién desde el mes " + R.segundaMes + " alcanza para tener dos en marcha a la vez." : "") }) : null]));
+        w.appendChild(X.bloque("Con qué arrancamos", "Cambiá un dato y se recalcula y se guarda solo. El costo, el precio, los plazos y el interés son los de «Una sucursal tipo».", [X.el("div", { class: "py-grupos" }, [
+            grupo("La plata", [campo("pr_caja", "Plata propia para arrancar (USD)", X.libre >= 1 ? "Si vendés las sucursales de hoy, en «Migración a franquicia» te quedan libres " + usd(X.libre) + "." : ""), campo("pr_tope", "Crowdfunding que podemos deber a la vez (USD)", g.pr_tope == null ? "Lo justo para una sucursal, hasta que pongas el tuyo." : "Puesto a mano. Borralo para volver al automático.")]),
+            grupo("El equipo", [campo("pr_max", "Obras al mismo tiempo, como máximo", "Cuántas puede llevar tu gente a la vez.", { min: "1", step: "1" }), campo("pr_anios", "Años que se miran", "De 1 a 15.", { min: "1", max: "15", step: "1" })]),
+            grupo("Lo que ganamos", [campo("pr_reinv", "Cuánto se vuelve a invertir (%)", "El resto se retira.", { max: "100" }), campo("pr_gasto", "Gasto nuestro por cada franquicia, por mes (USD)", "Lo que cuesta atenderla después de vendida. Se resta de la regalía.")])])]));
+        w.appendChild(X.bloque("Año por año", "En dólares, a precios de hoy.", [tabla(["Año", "Se empiezan", "Se venden", "Ya pagan regalía", "Ganancia de ventas", "Regalía"].concat(R.retirado >= 1 ? ["Se retira"] : [], ["Plata en caja", "Se debe"]), R.anios.map(function (a) {
+            return X.el("tr", {}, [X.el("td", { text: "Año " + a.anio }), X.el("td", { text: X.fmt(a.empieza) }), X.el("td", { text: X.fmt(a.vende) }), X.el("td", { text: X.fmt(a.vendidas) }), X.el("td", { class: a.ganaVentas < 0 ? "neg" : "", text: X.fmt(a.ganaVentas) }), X.el("td", { class: a.regalia < 0 ? "neg" : "", text: X.fmt(a.regalia) })]
+                .concat(R.retirado >= 1 ? [X.el("td", { text: X.fmt(a.retira) })] : [], [X.el("td", { class: a.caja < 0 ? "neg" : "", text: X.fmt(a.caja) }), X.el("td", { text: X.fmt(a.debe) })]));
+        }))]));
+        var fl = function (t, r, b) { return X.el("tr", { class: b ? "is-hoy" : "" }, [X.el("td", { text: t }), X.el("td", { text: X.fmt(r.anios[0].empieza) }), X.el("td", { text: X.fmt(r.construidas) }), X.el("td", { class: r.ganado < 0 ? "neg" : "pos", text: X.fmt(r.ganado) }), X.el("td", { text: X.fmt(r.regaliaMes) })]); };
+        w.appendChild(X.bloque("Qué pasa si…", "Se cambia una sola cosa por vez.", [tabla(["", "Primer año", "En " + N + (N === 1 ? " año" : " años"), "Ganamos en total (USD)", "Regalía por mes al final (USD)"], [
+            fl("Lo de hoy", R, true),
+            fl("Tardamos 3 meses más en vender cada una", con({ meses_venta: s.meses_venta + 3 })), fl("Tardamos 9 meses más en vender cada una", con({ meses_venta: s.meses_venta + 9 })),
+            fl("Construir cuesta 10 % más", con({ costo: s.costo * 1.1 })), fl("Vendemos 10 % más barato", con({ precio: s.precio * 0.9 })),
+            fl("Conseguimos crowdfunding para una más", con(null, { tope: v("pr_tope") + Math.ceil(s.costo * s.crowd_pct / 100) })), fl("Podemos llevar una obra más a la vez", con(null, { max: v("pr_max") + 1 }))])]));
+        w.appendChild(X.el("p", { class: "op-muted", text: "Se supone que todas se venden en " + s.meses_venta + " meses después de abrir y que ninguna cierra. La obra se paga entera al empezar y el crowdfunding se devuelve, con intereses, el mes de la venta. Las últimas pueden quedar sin vender al terminar el plazo. No cuenta impuestos, comisiones ni los gastos y deudas de hoy de la empresa: esos están en Proyectado." }));
+    }
+
     /* ---------- las sucursales de verdad ---------- */
     function vistaObras(w) {
         var s = sup(), ids = Object.keys(D.obras);
@@ -116,11 +150,11 @@
         w.appendChild(X.el("div", { class: "op-acc" }, [b]));
     }
     window.CONSTRUIR_UI = {
-        TABS: [["cv_tipo", "Una sucursal tipo"], ["cv_obras", "Mis sucursales"]], cargar: cargar,
+        TABS: [["cv_tipo", "Una sucursal tipo"], ["cv_ritmo", "Cuántas por año"], ["cv_obras", "Mis sucursales"]], cargar: cargar,
         vista: function (cual, ctx) {
             X = ctx; var w = X.el("div", { style: "display:flex;flex-direction:column;gap:14px" });
             if (err) { w.appendChild(X.el("p", { class: "op-msg is-bad", text: err })); return w; }
-            if (cual === "cv_obras") vistaObras(w); else vistaTipo(w);
+            if (cual === "cv_obras") vistaObras(w); else if (cual === "cv_ritmo") vistaRitmo(w); else vistaTipo(w);
             return w;
         }
     };

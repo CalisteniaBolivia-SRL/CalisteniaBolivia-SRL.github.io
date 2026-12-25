@@ -75,11 +75,52 @@
         ["costo", "gastado", "falta", "devolver", "esperado", "ganado", "porCobrar"].forEach(function (k) { t[k] = r2(t[k]); });
         return t;
     }
+    /* Cuántas se pueden construir con la plata que vuelve de cada venta, mes a mes. s = la sucursal tipo; p = {
+         caja: plata propia para arrancar, tope: crowdfunding que se puede deber a la vez, max: obras al mismo tiempo,
+         reinv: % de lo ganado que se vuelve a invertir, gasto: lo nuestro por mes y por cada franquicia vendida, anios }.
+       Cada mes: 1) entran las ventas y se devuelve su crowdfunding con intereses; 2) entra la regalía de las vendidas y lo que dejan
+       las abiertas; 3) se empiezan todas las que la plata y el equipo permiten. La obra se paga entera al empezar (lo más prudente).
+       Precios de hoy: sin inflación. Se supone que todas se venden en el plazo de la sucursal tipo. */
+    function ritmo(s, p) {
+        var N = Math.max(1, Math.min(15, Math.round(num(p.anios, 10)))), max = Math.max(1, Math.round(num(p.max, 1))), re = Math.min(100, num(p.reinv, 100)) / 100, gasto = num(p.gasto, 0), tope = num(p.tope, 0);
+        var obra = Math.round(s.meses_obra), dura = Math.max(1, obra + Math.round(s.meses_venta)), caja = num(p.caja, 0), debe = 0, L = [], anios = [], vendidas = 0, retirado = 0, ventas = 0, regalias = 0, frenaPlata = 0, frenaEquipo = 0, primeraDos = null;
+        var neta = r2(s.venta_mes * s.regalia / 100 - gasto);
+        for (var y = 1; y <= N; y++) {
+            var A = { anio: y, empieza: 0, vende: 0, ganaVentas: 0, regalia: 0, retira: 0 };
+            for (var k = 1; k <= 12; k++) {
+                var t = (y - 1) * 12 + k;
+                L.forEach(function (o) {
+                    if (o.fin === t) {   // se vende: entra la plata, se devuelve lo prestado
+                        var g = s.precio + s.cuota + o.dejo - s.costo - o.interes, ret = Math.max(0, g) * (1 - re);
+                        caja += s.precio + s.cuota - o.crowd - o.interes - ret; debe -= o.crowd; o.vendida = true; vendidas++; A.vende++; A.ganaVentas += g; A.retira += ret;
+                    } else if (!o.vendida && t > o.ini + obra) { caja += s.deja; o.dejo += s.deja; }
+                    else if (o.vendida && t > o.fin) { var q = Math.max(0, neta) * (1 - re); caja += neta - q; A.regalia += neta; A.retira += q; }
+                });
+                if (!(s.costo > 0)) continue;
+                for (;;) {
+                    var enObra = L.filter(function (o) { return t < o.ini + obra; }).length;
+                    if (enObra >= max) { frenaEquipo++; break; }
+                    if (obra === 0 && L.filter(function (o) { return o.ini === t; }).length >= max) { frenaEquipo++; break; }
+                    var cr = Math.max(0, Math.min(s.costo * s.crowd_pct / 100, tope - debe)), pone = s.costo - cr;
+                    if (pone > caja + 0.005) { frenaPlata++; break; }
+                    caja -= pone; debe += cr; A.empieza++;
+                    L.push({ ini: t, fin: t + dura, crowd: cr, interes: cr * s.tasa / 1200 * dura, dejo: 0, vendida: false });
+                    if (primeraDos == null && L.filter(function (o) { return !o.vendida; }).length > 1) primeraDos = t;
+                }
+            }
+            ventas += A.ganaVentas; regalias += A.regalia; retirado += A.retira;
+            A.vendidas = vendidas; A.regaliaMes = r2(vendidas * neta); A.caja = r2(caja); A.debe = r2(Math.max(0, debe));
+            ["ganaVentas", "regalia", "retira"].forEach(function (q) { A[q] = r2(A[q]); }); anios.push(A);
+        }
+        var n = L.length;
+        return { anios: anios, construidas: n, vendidas: vendidas, porAnio: Math.round(n / N * 10) / 10, ganaVentas: r2(ventas), regalias: r2(regalias), ganado: r2(ventas + regalias), retirado: r2(retirado),
+            caja: r2(caja), regaliaMes: r2(vendidas * neta), segundaMes: primeraDos, freno: !n ? "nada" : frenaPlata >= frenaEquipo ? "plata" : "equipo" };
+    }
     /* Tasa promedio de lo que hoy se debe (según el saldo de cada préstamo); sin tasas en la planilla, null. */
     function tasaMedia(l) {
         var a = 0, b = 0; (l || []).forEach(function (x) { if (!x.enPE && x.tasa > 0 && x.saldo > 0) { a += x.saldo; b += x.saldo * x.tasa; } });
         return a ? Math.round(b / a * 10) / 10 : null;
     }
-    var API = { ETAPAS: ETAPAS, ITEMS: ITEMS, supuestos: supuestos, cuenta: cuenta, obra: obra, total: total, tasaMedia: tasaMedia, sumar: sumar, entre: entre, esMes: esMes };
+    var API = { ETAPAS: ETAPAS, ITEMS: ITEMS, supuestos: supuestos, cuenta: cuenta, ritmo: ritmo, obra: obra, total: total, tasaMedia: tasaMedia, sumar: sumar, entre: entre, esMes: esMes };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.CONSTRUIR = API;
 })(typeof window !== "undefined" ? window : this);
