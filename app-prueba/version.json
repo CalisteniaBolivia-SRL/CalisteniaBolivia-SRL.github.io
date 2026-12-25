@@ -1,11 +1,15 @@
 {
-  "fecha": "2026-12-24T22:53:58.070Z",
-  "version": "2.0.72",
+  "fecha": "2026-12-25T01:24:57.709Z",
+  "version": "2.1.5",
   "rama": "prueba-apk",
-  "commit": "2f80262",
+  "commit": "94968d3",
   "demo": true,
-  "mensaje": "Comentario: la videollamada está en el centro de mando",
+  "mensaje": "Tienda: pestaña Productos con datos reales",
   "cambios": [
+    {
+      "fecha": "2026-12-24T21:21:01-04:00",
+      "texto": "Tienda: pestaña Productos con datos reales"
+    },
     {
       "fecha": "2026-12-24T18:29:54-04:00",
       "texto": "Comentario: la videollamada está en el centro de mando"
@@ -27,6 +31,22 @@
       "texto": "Sesión: guardar token_sesion del login y mandarlo al conectarse"
     },
     {
+      "fecha": "2026-12-22T22:56:32-04:00",
+      "texto": "Pase: versión 2.1.5"
+    },
+    {
+      "fecha": "2026-12-22T22:39:50-04:00",
+      "texto": "Armado en GitHub: usar aapt2 de Android 36 de Linux"
+    },
+    {
+      "fecha": "2026-12-22T22:34:47-04:00",
+      "texto": "Pase: usar el archivo de claves de main"
+    },
+    {
+      "fecha": "2026-12-23T01:50:01Z",
+      "texto": "Versión 2.1.4 (código 20104): el código 20103 ya se usó en Play"
+    },
+    {
       "fecha": "2026-12-22T12:45:27-04:00",
       "texto": "Notificaciones: pedir el permiso en Android 13 o más"
     },
@@ -45,27 +65,7 @@
     {
       "fecha": "2026-12-22T02:01:22-04:00",
       "texto": "Clases en línea: abono mensual, clases en vivo y grabadas, y módulo del entrenador"
-    },
-    {
-      "fecha": "2026-12-22T01:53:23-04:00",
-      "texto": "Clase en pantalla: manos libres con la TV conectada"
-    },
-    {
-      "fecha": "2026-12-22T01:47:06-04:00",
-      "texto": "Clase en pantalla: mandar el país (bolivia) a claseTv"
-    },
-    {
-      "fecha": "2026-12-22T01:45:59-04:00",
-      "texto": "Clase en pantalla: temporizador de intervalos del entrenador + TV de la sala"
-    },
-    {
-      "fecha": "2026-12-22T01:10:24-04:00",
-      "texto": "Entrenador personalizado a nivel pro: rutinas, progreso, agenda, cobros"
-    },
-    {
-      "fecha": "2026-12-21T11:43:05-04:00",
-      "texto": "Tu sorpresa: sin sesión también muestra las reglas de la campaña"
     }
   ],
-  "resumen": "2.0.72 · prueba-apk · 2f80262"
+  "resumen": "2.1.5 · prueba-apk · 94968d3"
 }
