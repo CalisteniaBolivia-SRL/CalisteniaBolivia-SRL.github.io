@@ -144,6 +144,15 @@ test("proveedores temporales: cada uno hasta su último mes; el mes tipo de la m
   assert.strictEqual(m.equilibrio.egresoMes, 150); assert.strictEqual(m.tipo.hoy.egresos, 650);
   assert.deepStrictEqual(m.terminan, { cuotas: { hasta: "2027-02", total: 130 }, temporales: { hasta: "2027-04", total: 240 } });
 });
+test("migración: sin deuda no queda interés, aunque el interés venga de otro tipo de cambio o de Ajustes", () => {
+  const prest = [{ id: "u", acreedor: "U", moneda: "USD", saldo: 100, atrasos: 0, tasa: 12, cuotas: {} }, { id: "l", acreedor: "L", moneda: "LOCAL", saldo: 1200, atrasos: 0, tasa: 10, cuotas: {} }];
+  const ks = ["2026-12", "2027-01", "2027-02"];
+  const C = { mesHoy: "2026-12", ajustes: {}, baseIng: { texto: "x" }, extraMes: 90, meses: ks.map((k) => ({ mes: k, ingresos: 1000, egresos: 990, extra: 90, fuenteIng: "proy", fuenteGas: "proy" })) };
+  const L = { meses: ks.map((k) => ({ mes: k, egresos: 600 })) };
+  const mig = (usd) => E.migracion(L, C, E.migracionCfg({ mes: "2027-01", sedes: 1, regalia: 10, backoffice_on: false, cuota_usd: usd, precio_usd: 0, central_usd: 0, tc: 7 }), prest);
+  const t = mig(1000); assert.strictEqual(t.crowdDespues, 0); assert.ok(t.tipo.extra < 0.01); assert.strictEqual(t.anios[1].deudaCrowd, 0); assert.strictEqual(t.anios[0].deudaCrowd, 1900);
+  const q = mig(100); assert.strictEqual(q.crowdDespues, 1200); assert.ok(q.tipo.extra > 0); assert.strictEqual(q.meses[2].deudaCrowd, 1200);
+});
 
 const P = require("../dashboard/puntos-logica.js");
 const HOY = new Date(2026, 11, 24);
@@ -183,7 +192,7 @@ test("migración: la venta paga primero la tasa más alta; el ahorro de interese
     { id: "b", acreedor: "Inversor B", moneda: "LOCAL", saldo: 1000, atrasos: 0, tasa: 24, cuotas: {} },
     { id: "c", acreedor: "Inversor C", moneda: "USD", saldo: 100, atrasos: 50, tasa: 12, cuotas: {} }
   ];
-  const D = E.pagoDeuda(prest, 2500, 7, 1000);
+  const D = E.pagoDeuda(prest, 2500, 7, 0);
   assert.deepStrictEqual(D.lista.map((l) => l.id), ["b", "c", "a"]);   // 24 %, 12 %, 10 %
   assert.strictEqual(D.lista[0].completo, true); assert.strictEqual(D.lista[1].paga, 1050);
   assert.strictEqual(D.lista[2].paga, 450); assert.strictEqual(D.sobra, 0);
@@ -198,8 +207,8 @@ test("migración: la venta paga primero la tasa más alta; el ahorro de interese
   const m = E.migracion(L, C, cfg, [{ id: "x", acreedor: "X", moneda: "LOCAL", saldo: 2000, atrasos: 0, tasa: 12, cuotas: {} }]);
   assert.strictEqual(m.meses[1].entra, 0);              // los 1000 van todos a la deuda
   assert.strictEqual(m.meses[1].pagoDeuda, 1000);
-  assert.strictEqual(m.meses[1].menosInteres, 10);      // 1000 × 12 % / 12
-  assert.strictEqual(m.meses[2].egresos, 950 - 600 - 10);
+  assert.strictEqual(m.meses[1].menosInteres, 25);      // se paga la mitad de la deuda: la mitad de los 50 de interés
+  assert.strictEqual(m.meses[2].egresos, 950 - 600 - 25);
   assert.strictEqual(m.deuda.deudaDespues, 1000);
 });
 test("deudas: el capital vencido no se cuenta dos veces y los bancos no suman interés (ya están en el equilibrio)", () => {

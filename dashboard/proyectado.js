@@ -167,7 +167,8 @@
     function migCfg() {
         var c = E.migracionCfg(S.mig || {}, S.frModelo || {});
         if (!(Number((S.mig || {}).sedes) > 0)) c.sedes = contarSedes();
-        if (!(Number((S.mig || {}).tc) > 0)) c.tc = tcHoy();
+        /* el dólar de la simulación es el del día, el mismo que usa el interés, salvo que se haya cambiado a propósito */
+        if (!((S.mig || {}).tc_fijo && Number(S.mig.tc) > 0)) c.tc = tcHoy();
         return c;
     }
 
@@ -187,6 +188,12 @@
             normal: E.proyectar(Object.assign({ cuotas: cuotas, temporales: temporales, egresos: u.egresos.normal }, base)),
             crowdfunding: E.proyectar(Object.assign({ cuotas: cuotas, temporales: temporales, egresos: u.egresos.normal, extraMes: extra }, base))
         };
+        /* siguiendo como hoy solo se pagan intereses: la deuda no baja */
+        if ((S.prest || []).length) {
+            var dh = E.pagoDeuda(S.prest, 0, tcHoy(), extra).lista.reduce(function (s, l) { return s + (l.enPE ? 0 : l.deuda); }, 0), mh = T.crowdfunding.mesHoy;
+            T.crowdfunding.meses.forEach(function (m) { if (m.mes >= mh) m.deudaCrowd = dh; });
+            T.crowdfunding.anios.forEach(function (a) { if (a.anio >= +mh.slice(0, 4)) a.deudaCrowd = dh; a.extra = T.crowdfunding.meses.reduce(function (s, m) { return s + (m.mes.slice(0, 4) === String(a.anio) ? m.extra || 0 : 0); }, 0); });
+        }
         T.migracion = E.migracion(T.limpio, T.crowdfunding, migCfg(), S.prest || []);
         return T;
     }
@@ -419,7 +426,7 @@
         var suc = Math.min(t.sucursales, h.egresos - h.extra), cuo = t.cuotas || 0, tem = t.temporales || 0, resp = Math.max(0, h.egresos - h.extra - suc - cuo - tem), F = p.terminan || {};
         partes(suc, enSuc, true, "Costos de las sucursales"); partes(resp, RESP, false, "Responsabilidades");
         add("Préstamos por pagar y finiquitos", cuo, 0, F.cuotas ? "Se terminan: última cuota en " + mesLargo(F.cuotas.hasta) : ""); add("Proveedores temporales", tem, 0, F.temporales ? "Se terminan: último pago en " + mesLargo(F.temporales.hasta) : "");
-        add("Intereses del crowdfunding", h.extra, t.extra, "Baja por lo que paga la venta"); add("Central para atender las franquicias", 0, t.central, "USD " + fmt(p.cfg.central_usd) + " × " + p.cfg.sedes + " sucursales");
+        add("Intereses del crowdfunding", h.extra, t.extra, p.crowdDespues == null ? "" : p.crowdDespues < 1 ? "La venta paga toda la deuda: no queda interés" : "Por los " + plata(p.crowdDespues) + " que se siguen debiendo"); add("Central para atender las franquicias", 0, t.central, "USD " + fmt(p.cfg.central_usd) + " × " + p.cfg.sedes + " sucursales");
         var tot = function (n, a, b, cls) { var d = b - a; return el("tr", { class: "is-total" }, [el("td", { text: n }), el("td", { class: cls && a < 0 ? "neg" : "", text: fmt(a) }), el("td", { text: (d >= 0 ? "+" : "−") + fmt(Math.abs(d)) }), el("td", { class: cls ? (b < 0 ? "neg" : "pos") : "", text: fmt(b) })]); };
         var gQ = t.egresos, r0 = h.ingresos - h.egresos, r1 = t.cobro - gQ;
         return el("div", { class: "py-paso" }, [el("h3", { text: "2 · El mes: qué egresos quedan contra lo que cobramos" }), el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla" }, [
@@ -454,6 +461,7 @@
         var chk = el("input", { type: "checkbox", checked: c.backoffice_on }); ent.backoffice_on = chk;
         var g = el("button", { type: "button", class: "op-btn is-fuerte", text: "Recalcular y guardar", onclick: function () {
             var m = {}; Object.keys(ent).forEach(function (k) { m[k] = k === "backoffice_on" ? ent[k].checked : ent[k].value; });
+            m.tc_fijo = Number(m.tc) > 0 && Math.abs(Number(m.tc) - tcHoy()) > 0.001;
             g.disabled = true; msg("Guardando…");
             ref("proyectado").set({ migracion: m, fecha_mig: new Date().toISOString(), por: (window.CM_USUARIO && CM_USUARIO.nombre) || "" }, { merge: true })
                 .then(function () { S.mig = m; msg("Simulación guardada para este país.", "ok"); pintar(); }, function (e) { msg(errTxt(e), "bad"); g.disabled = false; });
@@ -524,20 +532,21 @@
 
         /* por año: ingresos − egresos = resultado; un toque abre los meses */
         var tb = el("tbody");
+        var conD = p.anios.some(function (a) { return a.deudaCrowd != null; }), celD = function (x) { return conD ? [el("td", { text: x.extra ? fmt(x.extra) : x.deudaCrowd != null ? "0" : "—" }), el("td", { class: x.deudaCrowd === 0 ? "pos" : "", text: x.deudaCrowd == null ? "—" : fmt(x.deudaCrowd) })] : []; };
         p.anios.forEach(function (a) {
-            var tr = el("tr", { "data-anio": a.anio, class: a.anio === +p.mesHoy.slice(0, 4) ? "is-hoy" : "", title: "Ver los meses de " + a.anio }, [el("td", {}, [(S.anio === a.anio ? "▾ " : "▸ ") + a.anio, tag(a.fuente)]), el("td", { text: fmt(a.ingresos) }), el("td", { text: fmtN(a.egresos), title: a.egresos != null && a.ingConGas !== a.ingresos ? "Egresos de los meses que tiene la planilla; el resultado cuenta solo esos meses." : null }), celdaRes(a.resultado), el("td", { text: pct(a.margen) }), celdaRes(a.acumulado)]);
+            var tr = el("tr", { "data-anio": a.anio, class: a.anio === +p.mesHoy.slice(0, 4) ? "is-hoy" : "", title: "Ver los meses de " + a.anio }, [el("td", {}, [(S.anio === a.anio ? "▾ " : "▸ ") + a.anio, tag(a.fuente)]), el("td", { text: fmt(a.ingresos) }), el("td", { text: fmtN(a.egresos), title: a.egresos != null && a.ingConGas !== a.ingresos ? "Egresos de los meses que tiene la planilla; el resultado cuenta solo esos meses." : null }), celdaRes(a.resultado), el("td", { text: pct(a.margen) }), celdaRes(a.acumulado)].concat(celD(a)));
             tr.onclick = function () { S.anio = S.anio === a.anio ? null : a.anio; pintar(); };
             tb.appendChild(tr);
             if (S.anio === a.anio) p.meses.filter(function (m) { return m.mes.slice(0, 4) === String(a.anio); }).forEach(function (m) {
                 var ab = !!S.mesA[m.mes], trM = el("tr", { "data-mes": m.mes, class: m.mes === p.mesHoy ? "is-hoy" : "", title: "Ver los egresos de " + nomMes(m.mes) }, [el("td", { style: "padding-left:26px" }, [el("button", { type: "button", class: "pe-abrir", "aria-expanded": ab ? "true" : "false", text: (ab ? "▾ " : "▸ ") + nomMes(m.mes) }), tag(m.fuenteIng === "proy" && m.fuenteGas === "proy" ? "proy" : m.fuenteIng === "curso" ? "curso" : m.fuenteIng === "real" && (m.fuenteGas === "real" || m.fuenteGas === "sin") ? "real" : "mixto")]),
                     el("td", { text: fmt(m.ingresos), title: m.fuenteIng === "curso" ? "Proyectado (" + p.baseIng.texto + "). Cobrado hasta hoy: " + plata(m.realHasta) + "; lo real entra cuando cierra el mes" : m.fuenteIng === "real" ? "Ingreso real del sistema" : "Proyectado" }),
-                    el("td", { text: fmtN(m.egresos), title: m.fuenteGas === "sin" ? "Antes de la planilla: sin egresos" : (m.fuenteGas === "real" ? "Egreso de la planilla" : "Proyectado") + (m.extra ? " + intereses " + plata(m.extra) : "") }), celdaRes(m.resultado), el("td", { text: m.ingresos && m.resultado != null ? pct(m.resultado / m.ingresos) : "—" }), el("td", { text: "" })]);
+                    el("td", { text: fmtN(m.egresos), title: m.fuenteGas === "sin" ? "Antes de la planilla: sin egresos" : (m.fuenteGas === "real" ? "Egreso de la planilla" : "Proyectado") + (m.extra ? " + intereses " + plata(m.extra) : "") }), celdaRes(m.resultado), el("td", { text: m.ingresos && m.resultado != null ? pct(m.resultado / m.ingresos) : "—" }), el("td", { text: "" })].concat(celD(m)));
                 trM.onclick = function () { if (S.mesA[m.mes]) delete S.mesA[m.mes]; else S.mesA[m.mes] = true; pintar(); };
-                tb.appendChild(trM); if (ab) tb.appendChild(el("tr", { class: "pe-desp" }, [el("td", { colspan: "6" }, [detalleMes(m, id, p)])]));
+                tb.appendChild(trM); if (ab) tb.appendChild(el("tr", { class: "pe-desp" }, [el("td", { colspan: conD ? "8" : "6" }, [detalleMes(m, id, p)])]));
             });
         });
-        w.appendChild(el("section", { class: "op-card" }, [el("div", { class: "py-cab" }, [el("h2", { text: "Año por año" }), el("span", { class: "op-muted", text: "Ingresos − egresos = resultado. Tocá un año para ver sus meses y un mes para ver sus egresos." })]),
-            el("div", { class: "py-scroll", style: "margin-top:10px" }, [el("table", { class: "py-tabla" }, [el("thead", {}, [el("tr", {}, ["Año", "Ingresos", "Egresos", "Resultado", "Margen", "Acumulado"].map(function (t) { return el("th", { text: t }); }))]), tb])])]));
+        w.appendChild(el("section", { class: "op-card" }, [el("div", { class: "py-cab" }, [el("h2", { text: "Año por año" }), el("span", { class: "op-muted", text: "Ingresos − egresos = resultado. Tocá un año para ver sus meses y un mes para ver sus egresos." + (conD ? " Deuda de crowdfunding: lo que se debe al cerrar cada año; mientras haya deuda se pagan intereses" + (id === "migracion" && p.crowdDespues < 1 ? ", y con la venta queda en cero." : ".") : "") })]),
+            el("div", { class: "py-scroll", style: "margin-top:10px" }, [el("table", { class: "py-tabla" }, [el("thead", {}, [el("tr", {}, ["Año", "Ingresos", "Egresos", "Resultado", "Margen", "Acumulado"].concat(conD ? ["Intereses de crowdfunding", "Deuda de crowdfunding que queda"] : []).map(function (t) { return el("th", { text: t }); }))]), tb])])]));
 
         if (id === "crowdfunding") {
             var it = T.interes, s3 = el("section", { class: "op-card" }, [el("h2", { text: "Intereses del crowdfunding" })]);

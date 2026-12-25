@@ -76,8 +76,9 @@
             if (l.enPE) enPE += l.resta; vencido += Math.max(0, Math.min(l.atrasos, l.deuda) - p);
         });
         var tot = L.reduce(function (s, l) { return s + l.interesMes; }, 0);
-        /* si las tasas dan más interés que el que usa la proyección, el ahorro se escala a ese */
-        if (interesMes > 0 && tot > interesMes) { var k = interesMes / tot; ahorro = 0; L.forEach(function (l) { l.ahorroMes = r2(l.ahorroMes * k); l.interesMes = r2(l.interesMes * k); ahorro += l.ahorroMes; }); }
+        /* el interés que usa la proyección es el de ESTA deuda: se reparte entre los préstamos en proporción (para arriba o para
+           abajo). Así, sin deuda no queda interés, aunque el interés venga de Ajustes o de otro tipo de cambio. */
+        if (interesMes > 0 && tot > 0 && Math.abs(tot - interesMes) >= 0.01) { var k = interesMes / tot; ahorro = 0; L.forEach(function (l) { l.ahorroMes = r2(l.ahorroMes * k); l.interesMes = r2(l.interesMes * k); ahorro += l.ahorroMes; }); }
         L.forEach(function (l) { l.saldoQueda = r2(Math.min(l.saldo, l.resta)); l.interesQueda = r2(Math.max(0, l.interesMes - l.ahorroMes)); });
         return { lista: L, deudaAntes: r2(antes), pagado: r2(pagado), deudaDespues: r2(antes - pagado), sobra: r2(queda), ahorroMes: r2(ahorro), conTasa: X.conTasa, sinTC: X.sinTC, enPE: r2(enPE), vencidoQueda: r2(vencido) };
     }
@@ -116,6 +117,9 @@
         var entra = n * (cfg.cuota_usd + cfg.precio_usd) * tc, central = n * cfg.central_usd * tc;
         /* lo que entra por la venta paga el crowdfunding; a la caja va solo lo que sobra */
         var D = prest && prest.length ? pagoDeuda(prest, entra, tc, C.extraMes) : null, caja = D ? D.sobra : entra, ahorro = D ? D.ahorroMes : 0;
+        /* deuda de crowdfunding (sin bancos, que ya están en el equilibrio) antes y después de la venta */
+        var deu = function (c) { return D ? r2(D.lista.reduce(function (s, l) { return s + (l.enPE ? 0 : l[c]); }, 0)) : null; }, d0 = deu("deuda"), d1 = deu("resta");
+        if (D && d1 < 1) ahorro = Math.max(ahorro, C.extraMes || 0);
         var meses = [], anios = [], acum = 0, porAnio = {};
         C.meses.forEach(function (c0, i) {
             var l0 = L.meses[i] || {}, o = Object.assign({}, c0);
@@ -129,6 +133,7 @@
                 }
                 o.migrado = true; o.hoy = { ingresos: c0.ingresos, egresos: c0.egresos, extra: c0.extra || 0 };
             }
+            if (D && c0.mes >= C.mesHoy) o.deudaCrowd = c0.mes >= desde ? d1 : d0;
             meses.push(o);
             var y = +o.mes.slice(0, 4), Y = porAnio[y] || (porAnio[y] = { anio: y, ingresos: 0, egresos: null, realIng: 0, realGas: 0, sim: 0 });
             Y.ingresos += o.ingresos;
@@ -136,6 +141,7 @@
             if (o.fuenteIng === "real") Y.realIng++; else if (o.fuenteIng === "curso") Y.curso = true;
             if (o.fuenteGas === "real" || (o.fuenteGas === "sin" && o.mes < C.mesHoy)) Y.realGas++;
             if (o.migrado) Y.sim++;
+            Y.extra = (Y.extra || 0) + (o.extra || 0); if (o.deudaCrowd != null) Y.deudaCrowd = o.deudaCrowd;
         });
         Object.keys(porAnio).sort().forEach(function (y) {
             var Y = porAnio[y];
@@ -152,7 +158,7 @@
         if (tipo.egresos != null) { tipo = Object.assign({}, tipo); tipo.egresos = Math.max(central + (tipo.extra || 0), tipo.egresos - (tipo.cuotas || 0) - (tipo.temporales || 0)); tipo.resultado = tipo.cobro - tipo.egresos; }
         var gMes = tipo.egresos || 0, iMes = tipo.cobro || 0;
         var mt = D ? metas(prest, { base: gMes + (tipo.menosInteres || 0), ingreso: iMes, interes: (tipo.hoy || {}).extra || 0, red: tipo.red || 0, pct: pct, sedes: n, tc: tc }) : null;
-        return { ajustes: C.ajustes, cfg: cfg, desde: desde, entra: entra, caja: caja, deuda: D, tipo: tipo, terminan: terminan, metas: mt, vencen: D ? vencimientos(D, desde) : [], ahorroInteres: Math.min(C.extraMes || 0, ahorro), central: central, pct: pct * 100, sinTC: !(tc > 0),
+        return { ajustes: C.ajustes, cfg: cfg, desde: desde, entra: entra, caja: caja, deuda: D, crowdAntes: d0, crowdDespues: d1, tipo: tipo, terminan: terminan, metas: mt, vencen: D ? vencimientos(D, desde) : [], ahorroInteres: Math.min(C.extraMes || 0, ahorro), central: central, pct: pct * 100, sinTC: !(tc > 0),
             baseIng: { valor: iMes, texto: "regalía " + cfg.regalia + " %" + (cfg.backoffice_on ? " + fee de administración " + cfg.backoffice + " %" : "") + " de lo que venden las sucursales (" + C.baseIng.texto + ")" },
             baseGas: { valor: gMes, texto: "nuestros egresos sin los de las sucursales (créditos bancarios, dieta o remuneración, intereses del crowdfunding que quedan y la central; ya sin préstamos por pagar ni proveedores temporales)" },
             cuotaMes: 0, extraMes: Math.max(0, (C.extraMes || 0) - ahorro), meses: meses, anios: anios, mesHoy: C.mesHoy, estimadoHoy: C.estimadoHoy, realHoy: C.realHoy, ventasRed: tipo.red || 0, sucursalesMes: tipo.sucursales || 0,
