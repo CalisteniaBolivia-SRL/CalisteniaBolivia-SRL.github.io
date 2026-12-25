@@ -153,6 +153,31 @@
         ["deuda", "pagado", "banco", "tercero", "menosBanco"].forEach(function (k) { R[k] = r2(R[k]); }); R.sinBancos = L.some(function (x) { return x.tipo === "banco"; }) && L.every(function (x) { return x.tipo !== "banco" || x.completo; }); R.parteBanco = R.sinBancos ? 1 : R.cuotas ? Math.min(1, R.menosBanco / R.cuotas) : 0; R.lista = L; R.libre = r2(q); R.queda = r2(R.deuda - R.pagado);
         return R;
     }
+    /* La red a varios años, con aperturas que se aceleran: cada año se abre «ritmo» % de las que ya están abiertas (interés compuesto; lo que no
+       llega a una entera se guarda para el año siguiente). mano = { año: cuántas } pisa ese año, y los que siguen crecen desde ahí.
+       base = lo que dejan las de hoy por mes: [{ mes, red, cobro, gasto, deuda }]. Las nuevas: venta, pct (0-1), cuota (una vez), costo por mes de cada una,
+       sube (meses hasta llegar a la venta). Las aperturas de un año se reparten parejas entre sus meses. */
+    function expansion(x) {
+        var y0 = +x.desde.slice(0, 4), red = x.sedes, resto = 0, acum = 0, nuevas = [], L = [], B = {}, mano = x.mano || {}, C = ["ventas", "cobro", "cuotas", "gasto", "deuda", "vNuevas", "cNuevas", "gNuevas"];
+        (x.base || []).forEach(function (b) { B[b.mes] = b; });
+        for (var y = y0; y < y0 + x.anios; y++) {
+            var ms = [], m; for (m = 1; m <= 12; m++) if (mesK(y, m) >= x.desde) ms.push(mesK(y, m));
+            var puede = ms.filter(function (k) { return k > x.desde; }), ini = red, sug = 0, abre, e = y - y0;
+            if (puede.length) { resto += red * (x.ritmo || 0) / 100; sug = Math.floor(resto + 1e-9); resto -= sug; }
+            var hayMano = mano[y] != null && mano[y] !== "" && isFinite(Number(mano[y])); abre = puede.length ? hayMano ? Math.min(500, Math.max(0, Math.round(Number(mano[y])))) : Math.min(500, sug) : 0;
+            var en = {}; for (var i = 0; i < abre; i++) { var k0 = puede[Math.floor((i + 0.5) * puede.length / abre)]; en[k0] = (en[k0] || 0) + 1; nuevas.push(k0); }
+            var A = { anio: y, inicio: ini, sugerido: sug, manual: !!hayMano, abre: abre, meses: [] }; C.forEach(function (c) { A[c] = 0; });
+            ms.forEach(function (k) {
+                var b = B[k] || {}, v = x.venta * Math.pow(1 + (x.crec_ing || 0) / 100, e), vn = 0, abiertas = 0;
+                nuevas.forEach(function (z) { if (z > k) return; abiertas++; var j = (+k.slice(0, 4) - +z.slice(0, 4)) * 12 + (+k.slice(5, 7) - +z.slice(5, 7)); vn += v * Math.min(1, x.sube > 0 ? (j + 1) / x.sube : 1); });
+                var M = { mes: k, abre: en[k] || 0, abiertas: x.sedes + abiertas, vNuevas: vn, cNuevas: vn * x.pct, gNuevas: abiertas * x.costo * Math.pow(1 + (x.crec_gas || 0) / 100, e), cuotas: (en[k] || 0) * x.cuota, deuda: b.deuda || 0 };
+                M.ventas = (b.red || 0) + M.vNuevas; M.cobro = (b.cobro || 0) + M.cNuevas; M.gasto = (b.gasto || 0) + M.gNuevas;
+                C.forEach(function (c) { A[c] += M[c]; M[c] = r2(M[c]); }); M.gana = r2(M.cobro + M.cuotas - M.gasto - M.deuda); acum += M.gana; M.acum = r2(acum); A.meses.push(M);
+            });
+            red += abre; A.abiertas = red; C.forEach(function (c) { A[c] = r2(A[c]); }); A.gana = r2(A.cobro + A.cuotas - A.gasto - A.deuda); A.acum = r2(acum); L.push(A);
+        }
+        return { anios: L, abiertas: red, nuevas: nuevas.length, total: r2(acum), ultimo: L[L.length - 1] };
+    }
     /* Promedios de venta por mes de las sucursales de hoy: lista = [{ n, prom, meses }] -> ordenada, con promedio, medio, más y menos. */
     function promedios(lista) {
         var l = (lista || []).filter(function (x) { return x.prom > 0; }).sort(function (a, b) { return b.prom - a.prom; }), n = l.length; if (!n) return null;
@@ -548,7 +573,7 @@
         return mejor;
     }
 
-    var API = { pagoDeuda: pagoDeuda, planDeuda: planDeuda, promedios: promedios, nuevas: nuevas, saldoDe: saldoDe, originalDe: originalDe, otrasDeudas: otrasDeudas, pagarOtras: pagarOtras, esPE: esPE, central: central, porGrupo: porGrupo, deudas: deudas, interesPrest: interesPrest, metas: metas, vencimientos: vencimientos, migracion: migracion, migracionCfg: migracionCfg, MIGRACION: MIGRACION, renglones: renglones, mismaLista: mismaLista, respaldo: respaldo, FUERA: FUERA, TERMINA: TERMINA, finProv: finProv, listaTemporales: listaTemporales, planTemporales: planTemporales, ESCENARIOS: ESCENARIOS, AJUSTES: AJUSTES, norm: norm, monto: monto, mesDe: mesDe, leerResumen: leerResumen, egresos: egresos, interesMes: interesMes, ajustes: ajustes, unirHistorial: unirHistorial, baseIngresos: baseIngresos, baseEgresos: baseEgresos, proyectar: proyectar, tendencia: tendencia, sumarMes: sumarMes };
+    var API = { pagoDeuda: pagoDeuda, planDeuda: planDeuda, expansion: expansion, promedios: promedios, nuevas: nuevas, saldoDe: saldoDe, originalDe: originalDe, otrasDeudas: otrasDeudas, pagarOtras: pagarOtras, esPE: esPE, central: central, porGrupo: porGrupo, deudas: deudas, interesPrest: interesPrest, metas: metas, vencimientos: vencimientos, migracion: migracion, migracionCfg: migracionCfg, MIGRACION: MIGRACION, renglones: renglones, mismaLista: mismaLista, respaldo: respaldo, FUERA: FUERA, TERMINA: TERMINA, finProv: finProv, listaTemporales: listaTemporales, planTemporales: planTemporales, ESCENARIOS: ESCENARIOS, AJUSTES: AJUSTES, norm: norm, monto: monto, mesDe: mesDe, leerResumen: leerResumen, egresos: egresos, interesMes: interesMes, ajustes: ajustes, unirHistorial: unirHistorial, baseIngresos: baseIngresos, baseEgresos: baseEgresos, proyectar: proyectar, tendencia: tendencia, sumarMes: sumarMes };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     raiz.PROYECTADO = API;
 })(typeof window !== "undefined" ? window : globalThis);
