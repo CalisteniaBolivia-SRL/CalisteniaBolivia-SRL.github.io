@@ -321,3 +321,10 @@ test("crecimiento: las aperturas se aceleran, lo puesto a mano manda y los años
   const uno = E.expansion(Object.assign({}, x, { ritmo: 0, anios: 1, mano: { 2027: 1 } })).anios[0], n = uno.meses.filter((k) => k.abiertas === 11).length;
   assert.strictEqual(uno.gana, 120 * 4 - 120 + 50 + n * 8); assert.strictEqual(uno.cuotas, 50);
 });
+test("elegir qué deudas se pagan: lo que no se marca se sigue debiendo y su cuota sigue", () => {
+  const l = [{ k: "b", tipo: "banco", n: "Banco A", saldo: 300, cuota: 30 }, { k: "t1", tipo: "tercero", n: "Uno", saldo: 100, rub: "cuotas", porMes: { "2027-01": 50, "2027-02": 50 } }, { k: "t2", tipo: "tercero", n: "Dos", saldo: 80, rub: "cuotas", porMes: { "2027-01": 80 } }];
+  const todo = E.pagarOtras(l, 1000); assert.deepStrictEqual([todo.banco, todo.tercero, todo.libre, todo.queda, todo.dejada], [300, 180, 520, 0, 0]);
+  const x = E.pagarOtras(l.map((z) => Object.assign({}, z, { no: z.k === "t1" })), 1000);
+  assert.deepStrictEqual([x.tercero, x.libre, x.queda, x.dejada], [80, 620, 100, 100]); assert.deepStrictEqual(x.quita.cuotas, { "2027-01": 80 });
+  const b = E.pagarOtras(l.map((z) => Object.assign({}, z, { no: z.k === "b" })), 1000); assert.deepStrictEqual([b.banco, b.menosBanco, b.parteBanco, b.sinBancos], [0, 0, 0, false]);
+});

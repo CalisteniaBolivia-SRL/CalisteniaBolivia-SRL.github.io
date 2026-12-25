@@ -140,17 +140,18 @@
         return bs.map(function (k) { return B[k]; }).concat(ts.map(function (k) { var o = T[k]; o.saldo = r2(Object.keys(o.porMes).reduce(function (s, m) { return s + o.porMes[m]; }, 0)); return o; }));
     }
     /* Lo que sobra de la venta paga directo primero los bancos (antes el que más cuota libera por peso) y después los terceros. */
+    /* x.no = Dirección eligió no pagarla con la venta: se sigue debiendo y su cuota sigue. */
     function pagarOtras(lista, monto) {
-        var q = Math.max(0, monto || 0), R = { deuda: 0, pagado: 0, banco: 0, tercero: 0, menosBanco: 0, cuotas: 0, sinSaldo: 0, quita: { cuotas: {}, temporales: {} } };
+        var q = Math.max(0, monto || 0), R = { deuda: 0, pagado: 0, banco: 0, tercero: 0, menosBanco: 0, cuotas: 0, sinSaldo: 0, dejada: 0, quita: { cuotas: {}, temporales: {} } };
         var L = (lista || []).map(function (x) { return Object.assign({}, x); }); L.sort(function (a, b) { return (a.tipo !== "banco") - (b.tipo !== "banco") || (a.tipo === "banco" ? (b.saldo ? b.cuota / b.saldo : 0) - (a.saldo ? a.cuota / a.saldo : 0) : 0); });
         L.forEach(function (x) {
             if (x.tipo === "banco") { R.cuotas += x.cuota || 0; }
             if (x.saldo == null) { x.paga = 0; x.resta = null; R.sinSaldo++; return; }
-            var p = Math.min(q, x.saldo); q -= p; x.paga = r2(p); x.resta = r2(x.saldo - p); x.completo = x.resta < 0.5; R.deuda += x.saldo; R.pagado += p; R[x.tipo] += p;
+            var p = x.no ? 0 : Math.min(q, x.saldo); q -= p; if (x.no) R.dejada += x.saldo; x.paga = r2(p); x.resta = r2(x.saldo - p); x.completo = x.resta < 0.5; R.deuda += x.saldo; R.pagado += p; R[x.tipo] += p;
             if (x.tipo === "banco" && x.completo) R.menosBanco += x.cuota || 0;
             if (x.rub) Object.keys(x.porMes).sort().forEach(function (m) { var z = Math.min(p, x.porMes[m]); p -= z; if (z > 0) R.quita[x.rub][m] = r2((R.quita[x.rub][m] || 0) + z); });
         });
-        ["deuda", "pagado", "banco", "tercero", "menosBanco"].forEach(function (k) { R[k] = r2(R[k]); }); R.sinBancos = L.some(function (x) { return x.tipo === "banco"; }) && L.every(function (x) { return x.tipo !== "banco" || x.completo; }); R.parteBanco = R.sinBancos ? 1 : R.cuotas ? Math.min(1, R.menosBanco / R.cuotas) : 0; R.lista = L; R.libre = r2(q); R.queda = r2(R.deuda - R.pagado);
+        ["deuda", "pagado", "banco", "tercero", "menosBanco", "dejada"].forEach(function (k) { R[k] = r2(R[k]); }); R.sinBancos = L.some(function (x) { return x.tipo === "banco"; }) && L.every(function (x) { return x.tipo !== "banco" || x.completo; }); R.parteBanco = R.sinBancos ? 1 : R.cuotas ? Math.min(1, R.menosBanco / R.cuotas) : 0; R.lista = L; R.libre = r2(q); R.queda = r2(R.deuda - R.pagado);
         return R;
     }
     /* La red a varios años, con aperturas que se aceleran: cada año se abre «ritmo» % de las que ya están abiertas (interés compuesto; lo que no
@@ -223,7 +224,7 @@
         /* lo que la venta de m baja del egreso por mes: interés y cuota de capital */
         var baja = function (D) { return Math.min(x.interes, D.ahorroMes) - cap(D) + (x.otras ? x.menos(x.otras(D.sobra)) : 0); }, ahorro = function (m) { return baja(pagoDeuda(prest, m, x.tc, x.interes)); }, T = pagoDeuda(prest, 0, x.tc, x.interes);
         var crowd = T.lista.reduce(function (s, l) { return s + (l.enPE ? 0 : l.deuda); }, 0), usd = function (m) { return x.sedes > 0 && x.tc > 0 ? m / x.sedes / x.tc : null; };
-        var falta = x.base - x.ingreso, max = ahorro(crowd), eq = null, tope = crowd + (x.otras ? x.otras(0).deuda : 0), maxT = ahorro(tope);
+        var falta = x.base - x.ingreso, max = ahorro(crowd), eq = null, o0 = x.otras ? x.otras(0) : null, tope = crowd + (o0 ? o0.deuda - o0.dejada : 0), maxT = ahorro(tope);
         if (falta <= 0) eq = 0; else if (maxT >= falta) { var lo = 0, hi = tope; for (var i = 0; i < 50; i++) { var md = (lo + hi) / 2; if (ahorro(md) >= falta) hi = md; else lo = md; } eq = hi; }
         var fila = function (p) { var m = p * x.sedes * x.tc, d = pagoDeuda(prest, m, x.tc, x.interes), eg = x.base - baja(d); return { usd: p, entra: r2(m), queda: d.deudaDespues, egreso: r2(eg), ingreso: r2(x.ingreso), resultado: r2(x.ingreso - eg), sobra: d.sobra, libre: x.otras ? x.otras(d.sobra).libre : d.sobra }; };
         return { crowd: r2(crowd), usdEquilibrio: eq == null ? null : usd(eq), usdTodo: usd(crowd), usdLibre: x.otras ? usd(tope) : null, sinDeuda: r2(x.ingreso - (x.base - max)), fila: fila };
