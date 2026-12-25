@@ -2,6 +2,13 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Tesorería a 13 semanas y resultado por sede (24/12/2026) · `tesoreria-logica.js` + `puntos.js` + `sedes.js`
+Hecho en los dos países. Tesorería es una pestaña de Puntos de equilibrio; el resultado por sede está en Tablero de sedes › Costos mensuales por sede.
+Falta:
+1. Administración confirma qué saldos atrasados se deben de verdad (la planilla muestra como pendiente lo que se pagó y no se anotó).
+2. Cargar cada lunes la caja y bancos (`(py_)pe_config/tesoreria`). Más adelante, sacarla de Conciliación bancaria.
+3. Fecha real de pago de los intereses de inversionistas y calendario de devolución de capital: hoy los intereses van a fin de mes y el capital no se incluye.
+
 ## Rendimiento por persona (22/12/2026) · `dashboard/rendimiento.html` + `rendimiento.js` + `rendimiento-logica.js`
 - ✓ Medidor 1–100 por persona y del equipo. Cajeros (ventas del mes proporcional a los días, % sin NIT) y entrenadores (alumnos por turno). Metas en Firestore `config/rendimiento_<pais>` (las cambia Dirección; iniciales 60 ventas, 20 % sin NIT, 15 por turno).
 - Falta: ATC (ventas del CRM) y el resto del personal sin indicador en el ERP; Paraguay sin NIT por venta ni turnos de entrenadores. Ponderaciones: hoy todos los indicadores pesan igual (decide el director si cambia).

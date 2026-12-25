@@ -5,6 +5,7 @@
    - Los datos se leen de la planilla al abrir, cada 5 minutos y al volver a la pestaña: lo que se cambia en la
      planilla se ve acá, ordenado (encabezados, totales y cifras clave).
    - «Cuentas por pagar»: lo cargado en el sistema (pendiente, vencido, próximos 30 días, fijo y variable).
+   - «Tesorería»: la caja semana a semana por 13 semanas (cuentas en tesoreria-logica.js).
    ===================================================================================================== */
 (function () {
     "use strict";
@@ -43,7 +44,7 @@
             return fetch(P.urlCsv(u) + "&_=" + Date.now(), { cache: "no-store" }).then(function (r) {
                 if (!r.ok) throw new Error("La planilla respondió " + r.status);
                 var tipo = r.headers.get("content-type") || "";
-                return r.text().then(function (t) { if (/html/i.test(tipo) || /^\s*<(!doctype|html)/i.test(t)) throw new Error("privada"); return { url: u, hoja: P.ordenar(P.csv(t)) }; });
+                return r.text().then(function (t) { if (/html/i.test(tipo) || /^\s*<(!doctype|html)/i.test(t)) throw new Error("privada"); var g = P.csv(t); return { url: u, hoja: P.ordenar(g), filas: g }; });
             }).catch(function (e) { return { url: u, error: /privada|Failed to fetch|NetworkError|Load failed/i.test(e.message) ? "No se pudo leer: la planilla no está compartida como «Cualquier persona con el enlace · Lector»." : e.message }; });
         })); }).then(function (r) { S.hojas[a.id] = r; S.leyendo[a.id] = false; S.ultima = new Date(); });
     }
@@ -404,6 +405,107 @@
         return w;
     }
 
+    /* ---------- tesorería a 13 semanas ----------
+       Entra: las ventas proyectadas con el histórico (P.proyectarIngresos). Sale: los compromisos con vencimiento que lee
+       el servidor, lo que la planilla tiene de más, lo habitual de los meses que vienen y los intereses. La caja de hoy
+       la carga una persona: queda en (py_)pe_config/tesoreria. */
+    var T = window.TESORERIA, MESN = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+    var TES = { listo: false, leyendo: false, comp: null, compErr: null, base: null, saldo: null, ing: null, ingErr: null, factor: 1, abre: {} };
+    function hoyISO() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+    function diaMes(iso) { return +iso.slice(8) + " " + MESN[+iso.slice(5, 7) - 1]; }
+    function peCfg(id) { return db().collection((PY ? "py_" : "") + "pe_config").doc(id); }
+    function leerVentasMes() {
+        if (!window.CM || !CM.llamar) { TES.ingErr = "No hay conexión con el sistema."; return Promise.resolve(); }
+        if (!PY && CM.conSesion && !CM.conSesion()) { TES.ingErr = "Falta conectar Calistenia en este navegador: entrá una vez a Calistenia Company › Bolivia desde el portal."; return Promise.resolve(); }
+        var hoy = hoyISO(), y = +hoy.slice(0, 4), ini = PY ? ((window.PY_VENTAS && PY_VENTAS.INICIO) || "2026-04-01") : "2021-08-01", pedidos = [];
+        /* tres años: hacen falta los 24 meses cerrados para medir la tendencia (el sistema no da más de 366 días por pedido) */
+        for (var a = y - 2; a <= y; a++) { var d = a + "-01-01", h = a === y ? hoy : a + "-12-31"; if (h < ini) continue; pedidos.push(CM.llamar("reporte_ventas", { desde: d < ini ? ini : d, hasta: h, agrupar_por: "mes" }).then(P.ingresosDe)); }
+        var snk = PY ? Promise.resolve({}) : db().collection("bo_snack_mes").get().then(function (q) { var o = {}; q.forEach(function (d) { var x = d.data() || {}; o[d.id] = (Number(x.snacks) || 0) + (Number(x.alquileres) || 0); }); return o; }, function () { return {}; });
+        return Promise.all([Promise.all(pedidos), snk]).then(function (r) {
+            var m = {}; r[0].forEach(function (o) { Object.keys(o).forEach(function (k) { m[k] = (m[k] || 0) + o[k]; }); });
+            Object.keys(r[1]).forEach(function (k) { if (m[k]) m[k] += r[1][k]; });
+            TES.ing = Object.keys(m).length ? m : null; TES.ingErr = TES.ing ? null : "El sistema no devolvió ventas.";
+        }, function (e) { TES.ing = null; TES.ingErr = errTxt(e); });
+    }
+    function leerTes() {
+        TES.leyendo = true;
+        return Promise.all([
+            db().collection((PY ? "py_" : "") + "pago_compromiso").doc("actual").get().then(function (d) { TES.comp = d.exists ? d.data() : null; TES.compErr = null; }, function (e) { TES.comp = null; TES.compErr = errTxt(e); }),
+            peCfg("meses").get().then(function (d) { TES.base = P.baseCostos(d.exists ? d.data().meses : null, hoyISO().slice(0, 7)); }, function () { TES.base = null; }),
+            peCfg("tesoreria").get().then(function (d) { TES.saldo = d.exists ? d.data() : null; }, function () {}),
+            leerVentasMes()
+        ]).then(function () { TES.listo = true; TES.leyendo = false; });
+    }
+    function interesCf() {
+        var l = P.unirInversionistas((S.hojas.crowdfunding || []).map(function (r) { return r.filas ? P.inversionistas(r.filas) : []; }));
+        return T.interesMensual(l, P.TC.v);
+    }
+    function kpi(t, v, nota, cls) { return el("div", { class: "pe-kpi" + (cls ? " " + cls : "") }, [el("span", { text: t }), el("b", { text: v }), nota ? el("small", { text: nota }) : null]); }
+    function vistaTesoreria() {
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+        if (!TES.listo) {
+            if (!TES.leyendo) leerTes().then(function () { if (S.vista === "tesoreria") pintar(); });
+            w.appendChild(el("p", { class: "op-muted", text: "Leyendo ventas, compromisos y caja…" })); return w;
+        }
+        var hoy = hoyISO(), pry = P.proyectarIngresos(TES.ing || {}, hoy, 4), intr = interesCf(), hs = S.hojas.equilibrio || [];
+        var caja = TES.saldo && TES.saldo.monto != null ? Number(TES.saldo.monto) : null;
+        var r = T.calcular({ hoy: hoy, ingresos: pry.filas, lista: (TES.comp && TES.comp.lista) || [], portada: T.unirPortadas(hs.map(function (h) { return h.hoja ? P.costosPorMes(h.hoja) : null; })), base: TES.base, interes: intr.mensual, tc: P.TC.v, saldo: caja, factor: TES.factor });
+        var hayEgr = r.egresos > 0 || r.atrasado > 0;
+
+        /* caja de hoy y escenario */
+        var ent = el("input", { type: "text", inputmode: "decimal", id: "tes-caja", placeholder: "Ej.: " + (PY ? "25.000.000" : "80.000"), value: caja == null ? "" : P.fmt(caja) });
+        var guardar = el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar", onclick: function () {
+            var x = P.numero(ent.value); if (!x || x.pct) { msg("Escribí cuánto hay hoy, solo el número.", "warn"); return; }
+            var d = { monto: x.n, fecha: hoy, por: S.nombre }; guardar.disabled = true;
+            peCfg("tesoreria").set(d).then(function () { TES.saldo = d; msg("Caja guardada.", "ok"); pintar(); }, function (e) { guardar.disabled = false; msg(errTxt(e), "bad"); });
+        } });
+        var esc = el("select", { id: "tes-esc" }, [[1, "Lo proyectado"], [0.9, "10 % menos"], [0.8, "20 % menos"], [0.7, "30 % menos"]].map(function (o) { return el("option", { value: o[0], text: o[1], selected: TES.factor === o[0] }); }));
+        esc.addEventListener("change", function () { TES.factor = Number(esc.value); pintar(); });
+        var vieja = caja != null && TES.saldo.fecha < T.mas(hoy, -6);
+        var sec = el("section", { class: "op-card", style: "display:flex;flex-direction:column;gap:12px" }, [el("h2", { text: "Tesorería: las próximas 13 semanas" }),
+            el("p", { class: "op-muted", style: "margin:0", text: "Cuánto entra, cuánto sale y si la caja alcanza, del " + diaMes(r.desde) + " al " + diaMes(r.hasta) + "." }),
+            el("div", { class: "pe-fil" }, [el("label", { for: "tes-caja", text: "Caja y bancos hoy (" + MON + ")" }), ent, guardar, el("label", { for: "tes-esc", text: "Si se vende" }), esc]),
+            caja == null ? el("p", { class: "op-msg is-warn", text: "Falta cargar cuánto hay hoy en caja y bancos. Mientras tanto la cuenta arranca en cero." })
+                : el("p", { class: vieja ? "op-msg is-warn" : "op-muted", style: vieja ? null : "margin:0", text: "Cargado el " + diaMes(TES.saldo.fecha) + (TES.saldo.por ? " por " + TES.saldo.por : "") + "." + (vieja ? " Ya pasó una semana: actualizalo para que la cuenta sirva." : "") })]);
+        if (TES.ingErr) sec.appendChild(el("p", { class: "op-msg is-bad", text: "No pude leer las ventas: " + TES.ingErr + " Las semanas salen sin ingresos." }));
+        if (TES.compErr) sec.appendChild(el("p", { class: "op-msg is-bad", text: "No pude leer los compromisos con fecha: " + TES.compErr }));
+        if (!hayEgr) sec.appendChild(el("p", { class: "op-msg is-warn", text: "No hay ningún pago leído. Revisá que las planillas estén en «Enlazar planillas» y compartidas." }));
+        /* sin ventas o sin pagos no se saca ninguna conclusión: sería falsa */
+        var completo = !TES.ingErr && hayEgr, sem = function (i) { return i < 0 ? "Ninguna" : "Semana del " + diaMes(r.semanas[i].desde); };
+        sec.appendChild(el("div", { class: "pe-kpis" }, [
+            completo && r.conSaldo ? kpi("Primera semana en rojo", sem(r.roja), r.atrasado ? "Pagando también lo atrasado: " + sem(r.rojaAtr).toLowerCase() : null, "is-fuerte " + (r.roja < 0 ? "is-ok" : "is-bad")) : null,
+            completo ? kpi("Caja que hace falta hoy", plata(r.necesita), "para no quedar en rojo · con lo atrasado, " + plata(r.necesitaAtr), "is-fuerte") : null,
+            TES.ingErr ? null : kpi("Entra en 13 semanas", plata(r.ingresos)), kpi("Sale en 13 semanas", plata(r.egresos), r.sinFecha ? plata(r.sinFecha) + " sin fecha exacta o estimado" : null),
+            kpi("Atrasado", plata(r.atrasado), r.atrasados.length + (r.atrasados.length === 1 ? " cuenta ya vencida" : " cuentas ya vencidas"), r.atrasado ? "is-bad" : "")
+        ]));
+        w.appendChild(sec);
+
+        /* semana a semana */
+        var TIPO = { fecha: "", planilla: "sin fecha", estimado: "estimado", interes: "estimado" };
+        var detalle = function (its) { return el("table", { class: "pe-tabla" }, [el("tbody", {}, its.map(function (x) { return el("tr", {}, [el("td", { text: diaMes(x.vence) + " " + x.vence.slice(0, 4) }), el("td", { style: "max-width:none", text: x.concepto + (x.rubro && x.tipo === "fecha" && x.rubro !== x.concepto ? " · " + x.rubro : "") }), el("td", { text: TIPO[x.tipo] }), el("td", { class: "is-num", text: plata(x.monto) })]); }))]); };
+        var fila = function (id, celdas, its, cls) {
+            var ab = !!TES.abre[id], b = el("button", { type: "button", class: "pe-abrir", "aria-expanded": ab ? "true" : "false", text: (ab ? "▾ " : "▸ ") + celdas[0], onclick: function () { TES.abre[id] = !ab; pintar(); } });
+            var tr = el("tr", { class: cls || "" }, celdas.map(function (c, i) { return el("td", { class: i ? "is-num" + (c < 0 ? " is-neg" : "") : "" }, [i ? (c == null ? "" : plata(c)) : its.length ? b : celdas[0]]); }));
+            return ab && its.length ? [tr, el("tr", { class: "pe-desp" }, [el("td", { colspan: "6" }, [detalle(its)])])] : [tr];
+        };
+        var cab = ["Semana", "Entra", "Sale", "Diferencia", r.conSaldo ? "Caja al cierre" : "Acumulado", "Pagando lo atrasado"];
+        w.appendChild(el("section", { class: "op-card", style: "display:flex;flex-direction:column;gap:10px" }, [el("h2", { text: "Semana a semana" }), el("p", { class: "op-muted", style: "margin:0", text: "Tocá una semana para ver qué se paga." }),
+            el("div", { class: "pe-scroll", style: "max-height:none" }, [el("table", { class: "pe-tabla" }, [el("thead", {}, [el("tr", {}, cab.map(function (c, i) { return el("th", { class: i ? "is-num" : "", style: "max-width:none", text: c }); }))]),
+                el("tbody", {}, [].concat.apply(r.atrasados.length ? fila("atr", ["Ya vencido", null, r.atrasado, null, null, null], r.atrasados, "is-grupo") : [], r.semanas.map(function (s) { return fila(s.desde, [diaMes(s.desde) + " al " + diaMes(s.hasta), s.ing, s.eg, s.neto, s.saldo, s.saldoAtr], s.items); })))])])]));
+
+        /* de dónde sale y qué falta */
+        var li = [];
+        if (!TES.ingErr) li.push("Entra: ventas de paquetes" + (PY ? "" : ", snacks y alquileres del sistema") + ", " + (pry.metodo === "anual" ? "el mismo mes del año pasado con la tendencia de los últimos 12 meses (" + P.fmt(Math.round((pry.tendencia - 1) * 100)) + " %)" : "con el promedio de los últimos 3 meses") + ", repartidas parejas por día. Este mes sigue el ritmo que lleva.");
+        li.push("Sale: pagos con su vencimiento, leídos de las planillas" + (TES.comp && TES.comp.fecha ? " el " + diaMes(String(TES.comp.fecha).slice(0, 10)) : "") + ". Lo que la planilla no fecha va a fin de mes.");
+        li.push(TES.base ? "Los meses que vienen se completan con lo habitual de cada rubro (lo más alto de los últimos 3 meses), porque la planilla todavía no los trae enteros. Temporales, finiquitos y préstamos no se estiman." : "Falta el costo habitual de cada rubro: abrí una vez «Proyectado» y queda guardado. Hasta entonces, los meses que vienen pueden mostrar menos gasto del real.");
+        if (r.interesAparte) li.push("Intereses de inversionistas: " + plata(intr.mensual) + " por mes según sus tasas, a fin de mes. No incluye devolución de capital.");
+        if (r.sinTc || intr.sinTc) li.push("Falta el tipo de cambio: hay pagos en dólares que no están sumados.");
+        ((TES.comp && TES.comp.errores) || []).forEach(function (e) { li.push("Sin leer · " + e); });
+        w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "De dónde sale cada número" }), el("ul", { class: "pe-pasos" }, li.map(function (t) { return el("li", { text: t }); })),
+            el("p", { class: "op-muted", text: "«Atrasado» es lo que la planilla muestra sin pagar. Si algo ya se pagó y no se anotó, sigue figurando: Administración tiene que confirmarlo." })]));
+        return w;
+    }
+
     /* ---------- enlazar planillas ---------- */
     function vistaConfig() {
         var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" }), ent = {};
@@ -437,18 +539,18 @@
 
     function tabs() {
         var t = $("pe-tabs"); t.textContent = "";
-        var l = [["resumen", "Resumen"]].concat(ARCH.map(function (a) { return [a.id, nombreDe(a)]; }), [], S.admin ? [["config", "Enlazar planillas"]] : []);
+        var l = [["resumen", "Resumen"]].concat(ARCH.map(function (a) { return [a.id, nombreDe(a)]; }), [["tesoreria", "Tesorería"]], S.admin ? [["config", "Enlazar planillas"]] : []);
         l.forEach(function (x) {
             var b = el("button", { type: "button", role: "tab", class: S.vista === x[0] ? "is-on" : "", "aria-selected": S.vista === x[0] ? "true" : "false", text: x[1] });
             b.onclick = function () { S.vista = x[0]; pintar(); if (x[0] !== "cxp" && x[0] !== "config") leerPagados().then(pintar); }; t.appendChild(b);
         });
-        var r = el("button", { type: "button", class: "op-link", style: "margin-left:auto", text: "↻ Actualizar ahora", onclick: function () { msg("Leyendo las planillas…"); leerTodo().then(function () { msg("Actualizado " + hora(S.ultima) + ".", "ok"); pintar(); }); } });
+        var r = el("button", { type: "button", class: "op-link", style: "margin-left:auto", text: "↻ Actualizar ahora", onclick: function () { msg("Leyendo las planillas…"); Promise.all([leerTodo(), TES.listo ? leerTes() : null]).then(function () { msg("Actualizado " + hora(S.ultima) + ".", "ok"); pintar(); }); } });
         t.appendChild(r);
     }
     function pintar() {
         tabs(); var v = $("pe-vista"); v.textContent = "";
         var a = ARCH.filter(function (x) { return x.id === S.vista; })[0];
-        v.appendChild(S.vista === "config" ? vistaConfig() : a ? vistaArchivo(a) : vistaResumen());
+        v.appendChild(S.vista === "config" ? vistaConfig() : S.vista === "tesoreria" ? vistaTesoreria() : a ? vistaArchivo(a) : vistaResumen());
     }
 
     if (PY) $("pe-eyebrow").textContent = "Calistenia Company · Paraguay · Dirección";
@@ -464,7 +566,9 @@
             .then(function () { msg(""); if (!ARCH.some(function (a) { return enlacesDe(a).length; })) S.vista = "config"; pintar(); return leerTc().then(leerTodo); })
             .then(function () { pintar(); });
         /* Lo que se cambia en la planilla se ve acá: se vuelve a leer cada 5 minutos y al volver a esta pestaña. */
-        setInterval(function () { if (!document.hidden && S.vista !== "config") leerTodo().then(pintar); }, CADA);
-        document.addEventListener("visibilitychange", function () { if (!document.hidden && S.ultima && Date.now() - S.ultima > 60000 && S.vista !== "config") leerTodo().then(pintar); });
+        /* mientras alguien escribe la caja no se vuelve a dibujar: se borraría lo escrito */
+        var repintar = function () { if (!(document.activeElement && document.activeElement.id === "tes-caja")) pintar(); };
+        setInterval(function () { if (!document.hidden && S.vista !== "config") leerTodo().then(repintar); }, CADA);
+        document.addEventListener("visibilitychange", function () { if (!document.hidden && S.ultima && Date.now() - S.ultima > 60000 && S.vista !== "config") leerTodo().then(repintar); });
     });
 })();
