@@ -31,3 +31,4 @@
   .em-dos, .em-det { grid-template-columns: 1fr; }
   .em-pais > button { grid-template-columns: 28px 1fr auto; } .em-nota { grid-column: 2 / -1; grid-row: 2; } .em-ver { grid-column: 3; grid-row: 1; } .em-plata { grid-column: 2 / -1; grid-row: 3; }
 }
+.em-sede .is-n { text-align: right; white-space: nowrap; }

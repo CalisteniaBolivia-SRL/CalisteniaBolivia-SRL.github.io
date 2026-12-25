@@ -5,8 +5,8 @@
      su  abrir una sucursal propia,
      mo  aprovechar el cambio (dónde rinde más un dólar).
    Cada objetivo es una nota de 0 a 100 hecha con las partes de PESOS. El negocio por país es una ESTIMACIÓN: parte de
-   la sede tipo del módulo Franquicias (en dólares, a precios de Bolivia) y la lleva a cada país con su nivel de precios
-   y de sueldos. No reemplaza un estudio en el lugar.
+   la sede tipo (el promedio real de las sucursales de Bolivia, sedeReal; lo comercial sale de Franquicias) y la lleva a
+   cada país con su nivel de precios y de sueldos. No reemplaza un estudio en el lugar.
    ===================================================================================================== */
 "use strict";
 /* c: ISO2, i: ISO3, m: moneda, r: región (S sur, C centro, N norte, K Caribe), en: nombre en la fuente de riesgo.
@@ -101,7 +101,7 @@ function negocio(p, base, precio, sueldo, venta) {
     const T = (v) => 1 - (v === null || v === undefined ? SIN_TASA : v) / 100;
     const ing = base.ingresos * (venta || precio), cos = base.costos * (0.5 * sueldo + 0.5 * precio), adm = base.admin_propia * sueldo, inv = base.inversion * (0.6 + 0.4 * precio);
     const fee = (base.regalia + (base.backoffice_on ? base.backoffice : 0)) / 100, mk = base.marketing / 100;
-    const queda = ing * (1 - fee - mk) - cos - adm, porMes = ing * fee * T(p.reg), cuota = base.cuota * T(p.reg);
+    const queda = ing * (1 - fee - mk) - cos - (base.backoffice_on ? 0 : adm), porMes = ing * fee * T(p.reg), cuota = base.cuota * T(p.reg);
     const util = (ing * (1 - mk) - cos - adm), limpio = util > 0 ? util * T(p.cit) * T(p.div) : util;
     const rec = (x, g) => (g > 0 ? Math.min(999, x / g) : 999);
     return {
@@ -111,11 +111,13 @@ function negocio(p, base, precio, sueldo, venta) {
     };
 }
 const suma = (partes, pesos) => { let t = 0; Object.keys(pesos).forEach((k) => { t += (partes[k] || 0) * pesos[k] / 100; }); return t; };
-const veredicto = (n, freno) => (freno ? "no" : n >= 66 ? "ya" : n >= 52 ? "preparar" : n >= 40 ? "mirar" : "no");
+/* rec: meses en recuperar lo invertido. Más de 5 años no se recomienda, por buena que sea la nota del país. */
+const LENTO = 60;
+const veredicto = (n, freno, rec) => (freno ? "no" : rec > LENTO && n >= 40 ? "mirar" : n >= 66 ? "ya" : n >= 52 ? "preparar" : n >= 40 ? "mirar" : "no");
 
 /* crudo: { wb: { IND: { ISO3: { v, a } } }, inf: { ISO3: { "2026": 3.2 } }, fx: { ISO2: [{ f, v }] }, par: { ISO2: { v, of } }, riesgo: { ISO2: { nivel, fecha } } } */
 function calcular(crudo, baseIn, fecha) {
-    const base = Object.assign({}, BASE); Object.keys(BASE).forEach((k) => { const v = (baseIn || {})[k]; if (typeof BASE[k] === "boolean") { if (typeof v === "boolean") base[k] = v; } else if (num(v) !== null && num(v) >= 0) base[k] = num(v); });
+    const base = modelo(baseIn);
     const wb = (k, p) => { const x = ((crudo.wb || {})[k] || {})[p.i]; return x && num(x.v) !== null ? x : null; };
     const usa = (crudo.inf || {}).USA, L = PAISES.map((p) => {
         const serie = p.m === "USD" ? [{ f: fecha.toISOString().slice(0, 10), v: 1 }] : ((crudo.fx || {})[p.c] || []);
@@ -162,7 +164,7 @@ function calcular(crudo, baseIn, fecha) {
         const red = (o) => { const q = {}; Object.keys(o).forEach((k) => { q[k] = r0(o[k]); }); return q; };
         const P = {
             c: p.c, n: p.n, r: p.r, m: p.m, ya: !!p.ya, freno: freno || null, estimado, faltan, aviso: p.nota || null, seg: !!p.seg,
-            nota: nt, ver: { fr: veredicto(nt.fr, freno), su: veredicto(nt.su, freno), mo: veredicto(nt.mo, freno) },
+            nota: nt, ver: { fr: veredicto(nt.fr, freno, N.fr.recupera), su: veredicto(nt.su, freno, N.su.recupera), mo: veredicto(nt.mo, freno) },
             partes: { fr: red(fr), su: red(su), mo: red(mo) }, neg: N,
             cambio: { hoy: m.hoy, d1: r1(m.d1), d30: r1(m.d30), d365: r1(m.d365), vol: r1(m.vol), brecha: r1(x.brecha), serie: p.m === "USD" ? [] : x.serie },
             eco: { pob: r0(pob), urb: r0(urb), ingreso: r0(ing), infl: r1(inflHoy), inflProx: r1(infl), nivel: r0(nivel * 100), precio: r1(precio * 100) , caro: r0(caro), real: r1(real), sedes: Math.max(1, Math.round(urb / HAB_POR_SEDE)), chico },
@@ -198,7 +200,8 @@ function razones(P, buenas) {
         ad(P.idioma !== "es", P.idioma === "pt" ? "Hay que pasar todo al portugués." : "No se habla español: hay que traducir marca, contratos y manuales.");
         ad(e.urb < 1e6, e.chico ? "Mercado muy chico: entran 1 o 2 sedes. Por eso su nota tiene un tope." : "Mercado chico: entran pocas sedes.");
         ad(e.caro !== null && e.caro >= 15, "Está " + e.caro + " % más caro de lo normal para su ingreso.");
-        ad(P.neg.su.recupera > 48 && !P.freno, P.neg.su.recupera >= 999 ? "Con la sede tipo de Bolivia, una sucursal propia no daría ganancia." : "Una sucursal propia tardaría " + Math.round(P.neg.su.recupera) + " meses en pagarse.");
+        ad(P.neg.su.recupera > 48 && !P.freno, P.neg.su.recupera >= 999 ? "Con la sede tipo de Bolivia, una sucursal propia no daría ganancia." : "Una sucursal propia tardaría " + plazo(P.neg.su.recupera) + " en pagarse.");
+        ad(P.neg.fr.recupera > LENTO && !P.freno, "Quien compre la franquicia tardaría " + plazo(P.neg.fr.recupera) + " en recuperar lo que puso.");
         ad(P.faltan.length, "Faltan datos: " + P.faltan.join(", ") + ".");
     }
     return o.slice(0, 5);
@@ -229,13 +232,63 @@ function novedades(L, ant) {
     L.forEach((x) => { if (x.m !== "USD" && x.cambio.d30 !== null && Math.abs(x.cambio.d30) >= 3) ad(30 + Math.min(20, Math.abs(x.cambio.d30)), x.cambio.d30 < 0 ? "mal" : "bien", x.c, x.n + ": en 30 días la moneda " + (x.cambio.d30 < 0 ? "perdió" : "ganó") + " " + es(Math.abs(x.cambio.d30)) + " % contra el dólar."); });
     return o.sort((a, b) => b.peso - a.peso).slice(0, 12).map((x) => ({ tipo: x.tipo, c: x.c, t: x.t }));
 }
+const plazo = (v) => (v > 120 ? "más de 10 años" : Math.round(v) + " meses");
 function resumen(L) {
     const a = orden(L, "fr", true), b = orden(L, "su", true), c = orden(L, "mo", true), tres = (l) => l.slice(0, 3).map((x) => x.n + " (" + Math.round(x.nota[l === a ? "fr" : l === b ? "su" : "mo"]) + ")").join(", ");
     const A = a[0], B = b[0], C = c[0];
     return [
-        "Para vender franquicias, primero " + A.n + ": cada una nos dejaría unos " + usd(A.neg.fr.anio1) + " el primer año, ya descontada la retención. Le siguen " + a.slice(1, 3).map((x) => x.n).join(" y ") + ".",
-        "Para una sucursal propia, primero " + B.n + ": dejaría unos " + usd(B.neg.su.mes) + " por mes, limpios de impuestos, y se pagaría en unos " + Math.round(B.neg.su.recupera) + " meses. Le siguen " + b.slice(1, 3).map((x) => x.n).join(" y ") + ".",
+        "Para vender franquicias, primero " + A.n + ": cada una nos dejaría unos " + usd(A.neg.fr.anio1) + " el primer año, ya descontada la retención. " + (A.neg.fr.recupera > LENTO ? "Pero quien la compra tardaría " + plazo(A.neg.fr.recupera) + " en recuperar lo que puso: así es difícil de vender. " : "Quien la compra recuperaría lo que puso en unos " + plazo(A.neg.fr.recupera) + ". ") + "Le siguen " + a.slice(1, 3).map((x) => x.n).join(" y ") + ".",
+        "Para una sucursal propia, primero " + B.n + (B.neg.su.mes > 0 ? ": dejaría unos " + usd(B.neg.su.mes) + " por mes, limpios de impuestos, y se pagaría en " + plazo(B.neg.su.recupera) + "." : ", pero con nuestros números de hoy no daría ganancia.") + (B.neg.su.recupera > LENTO ? " Es demasiado lento: antes de abrir afuera hay que bajar la inversión o vender más por sede." : "") + " Le siguen " + b.slice(1, 3).map((x) => x.n).join(" y ") + ".",
         "Donde más rinde hoy un dólar: " + tres(c) + "." + (C.eco.caro !== null && C.eco.caro < 0 ? " " + C.n + " está " + Math.abs(C.eco.caro) + " % más barato de lo normal para su ingreso." : "")
     ];
 }
-module.exports = { PAISES, PESOS, BASE, HAB_POR_SEDE, calcular, novedades, resumen, foto, orden, moneda, subaPrecios, negocio, recta };
+/* ---------- La sede tipo real: el promedio de las sucursales de Bolivia ----------
+   ventas: [{ mes, filas: [{ grupo, total }] }] de los meses cerrados, del más viejo al último (en Bs).
+   planilla: sede_costo/planilla. tc: Bs por dólar. modelo: fr_franquicia/_modelo ya completado con BASE.
+   previo: lo último bueno ({ venta, costo }) por si hoy falta una parte. Devuelve { base, origen, guardar }. */
+const normS = (s) => String(s === null || s === undefined ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const mediana = (l) => { const s = l.slice().sort((a, b) => a - b), n = s.length; return n ? (s[(n - 1) >> 1] + s[n >> 1]) / 2 : 0; };
+function ventaPorSede(ventas) {
+    const de = {}, n = (ventas || []).length; if (n < 3) return null;
+    ventas.forEach((v, i) => (v.filas || []).forEach((f) => {
+        const k = normS(f.grupo), t = num(f.total); if (!k || /oficina|alto las palmas/.test(k) || !(t > 0)) return;
+        const x = de[k] = de[k] || { desde: i, total: 0, ultimo: 0 }; x.total += t; if (i === n - 1) x.ultimo = t;
+    }));
+    /* cuenta la que vendió en el último mes cerrado; una sede nueva se promedia desde que abrió */
+    let l = Object.keys(de).filter((k) => de[k].ultimo > 0).map((k) => ({ k, mes: de[k].total / (n - de[k].desde) }));
+    const med = mediana(l.map((x) => x.mes)); l = l.filter((x) => x.mes >= med * 0.2);
+    return l.length ? { sedes: l, prom: l.reduce((a, x) => a + x.mes, 0) / l.length, desde: ventas[0].mes, hasta: ventas[n - 1].mes } : null;
+}
+function costoPorSede(planilla, V) {
+    const S = (planilla || {}).sedes || {}, tiene = (s, rb) => (s.lineas || []).some((x) => x.rubro === rb && x.monto > 0);
+    /* solo sedes con alquiler y sueldos leídos: con una parte sola el costo saldría más bajo de lo que es */
+    const l = V.sedes.filter((x) => S[x.k] && S[x.k].directo > 0 && tiene(S[x.k], "Alquiler") && tiene(S[x.k], "Sueldos"));
+    if (l.length < Math.max(1, Math.ceil(V.sedes.length / 3))) return null;
+    const t = (f) => l.reduce((a, x) => a + f(x), 0);
+    return { parte: t((x) => S[x.k].directo) / t((x) => x.mes), comun: t((x) => num(S[x.k].repartido) || 0) / l.length, n: l.length, mes: planilla.mes || null };
+}
+function sedeReal(o) {
+    const m = o.modelo, prev = o.previo || {}, base = Object.assign({}, m), V = ventaPorSede(o.ventas);
+    const venta = V ? { bs: V.prom, n: V.sedes.length, desde: V.desde, hasta: V.hasta } : prev.venta || null;
+    if (!venta || !(o.tc > 0)) return { base, origen: { venta: null, costo: null }, guardar: null };
+    const hoyC = V ? costoPorSede(o.planilla, V) : null, costo = hoyC || prev.costo || null;
+    base.ingresos = venta.bs / o.tc;
+    /* sin costos completos se mantiene la proporción de Franquicias: mezclar ventas reales con costos de otra sede daría cualquier cosa */
+    base.costos = base.ingresos * (costo ? costo.parte : m.ingresos > 0 ? m.costos / m.ingresos : 0.5);
+    base.admin_propia = m.ingresos > 0 ? base.ingresos * m.admin_propia / m.ingresos : m.admin_propia;
+    ["ingresos", "costos", "admin_propia"].forEach((k) => { base[k] = Math.round(base[k]); });
+    return {
+        base, guardar: { venta, costo },
+        origen: {
+            venta: { n: venta.n, desde: venta.desde, hasta: venta.hasta, viejo: !V }, tc: r1(o.tc * 10) / 10,
+            costo: costo ? { n: costo.n, mes: costo.mes, comun: r0(costo.comun / o.tc), viejo: !hoyC } : null
+        }
+    };
+}
+/* Lo que Franquicias tiene cargado, completado con lo de fábrica. */
+function modelo(m) {
+    const base = Object.assign({}, BASE);
+    Object.keys(BASE).forEach((k) => { const v = (m || {})[k]; if (typeof BASE[k] === "boolean") { if (typeof v === "boolean") base[k] = v; } else if (num(v) !== null && num(v) >= 0) base[k] = num(v); });
+    return base;
+}
+module.exports = { modelo, sedeReal, normS, PAISES, PESOS, BASE, HAB_POR_SEDE, calcular, novedades, resumen, foto, orden, moneda, subaPrecios, negocio, recta };

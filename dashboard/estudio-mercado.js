@@ -91,7 +91,7 @@
         return [el("div", { class: "em-dos" }, [
             tarjeta("Análisis del " + fecha(D.dia), [el("ul", { class: "em-lista" }, D.resumen.map(function (t) { return el("li", { text: t }); }))], " is-rojo"),
             tarjeta(D.contra ? "Qué cambió desde el " + fecha(D.contra) : "Qué cambió", [D.nov.length ? novedades(D.nov.slice(0, 6)) : el("p", { class: "em-chico", text: D.contra ? "Sin movimientos importantes." : "Este es el primer análisis. Desde mañana se ve acá qué cambió." })])]),
-            filtros(), ranking(k), el("p", { class: "em-chico", text: "Los montos son estimaciones en dólares, a partir de la sede tipo del módulo Franquicias. Sirven para elegir qué países estudiar primero, no para firmar." })];
+            filtros(), ranking(k), el("p", { class: "em-chico", text: "Los montos son estimaciones en dólares, a partir de " + (real().venta ? "lo que venden de verdad nuestras sucursales de Bolivia" + (real().costo ? "" : " (los costos todavía son estimados)") + ". Montar una sede se toma en " + usd(D.sede.inversion) + ", el dato de Franquicias" : "la sede tipo del módulo Franquicias") + ". Sirven para elegir qué países estudiar primero, no para firmar." })];
     }
     function vMonedas() {
         var f = function (v) { return el("td", { class: "is-n" }, [el("span", { class: !hay(v) || Math.abs(v) < 0.05 ? "" : v > 0 ? "em-bien" : "em-mal", text: por(v, true) })]); }, L = D.paises.filter(function (P) { return !S.reg || P.r === S.reg; }).sort(function (a, b) { return (hay(a.cambio.d365) ? a.cambio.d365 : 0) - (hay(b.cambio.d365) ? b.cambio.d365 : 0); });
@@ -103,10 +103,32 @@
         var l = H.slice().reverse();
         return l.length ? l.map(function (h) { return tarjeta(fecha(h.f), [el("ul", { class: "em-lista" }, (h.resumen || []).map(function (t) { return el("li", { text: t }); })), (h.nov || []).length ? novedades(h.nov) : null]); }) : [el("p", { class: "op-muted", text: "Todavía no hay días anteriores." })];
     }
+    function real() { return D.origen || {}; }
+    var MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+    var mesTxt = function (m) { return m ? MES[+m.slice(5) - 1] + " de " + m.slice(0, 4) : "sin fecha"; };
+    /* La sede tipo, número por número, con su origen a la vista */
+    function sedeTipo() {
+        var s = D.sede, o = real(), V = o.venta, C = o.costo, K = D.control, F = "Franquicias (dato cargado, no medido)", q = [];
+        var fila = function (t, v, de) { return el("tr", {}, [el("td", { text: t }), el("td", { class: "is-n", text: v }), el("td", { text: de })]); };
+        q.push(el("div", { class: "op-scroll" }, [el("table", { class: "op-tabla em-sede" }, [
+            el("thead", {}, [el("tr", {}, [el("th", { scope: "col", text: "Dato" }), el("th", { class: "is-n", scope: "col", text: "Sede tipo" }), el("th", { scope: "col", text: "De dónde sale" })])]),
+            el("tbody", {}, [
+                fila("Vende por mes", usd(s.ingresos), V ? "Real: promedio de " + V.n + " sucursales de Bolivia, " + mesTxt(V.desde) + " a " + mesTxt(V.hasta) + ", a Bs " + miles(o.tc, 2) + " por dólar" + (V.viejo ? ". Hoy el ERP no respondió: es lo último guardado" : "") : F),
+                fila("Gasta por mes", usd(s.costos), C ? "Real: costo propio de " + C.n + (C.n === 1 ? " sucursal" : " sucursales") + " con alquiler y sueldos leídos, " + mesTxt(C.mes) + (C.viejo ? " (lo último completo)" : "") : V ? "Estimado: la misma proporción que en Franquicias, porque faltan costos completos en el Tablero de sedes" : F),
+                fila("Administración propia por mes", usd(s.admin_propia), V ? "Estimado: la misma proporción que en Franquicias" : F),
+                fila("Cuesta montarla", usd(s.inversion), F),
+                fila("Cuota de entrada", usd(s.cuota), "Franquicias"),
+                fila("Regalía" + (s.backoffice_on ? " y paquete administrativo" : ""), s.regalia + " %" + (s.backoffice_on ? " + " + miles(s.backoffice, 1) + " %" : ""), "Franquicias")
+            ])])]));
+        if (C && C.comun > 0) q.push(el("p", { class: "op-muted", text: "Aparte, a cada sede le tocan hoy " + usd(C.comun) + " por mes de gastos comunes de la empresa (oficina, créditos, préstamos). No se suman, porque ya existen aunque no se abra en otro país." }));
+        if (K) q.push(el("p", { class: "op-muted", text: "Control con Paraguay: el estudio le estima " + usd(K.estima) + " por mes a una sede y la nuestra vende de verdad " + usd(K.real) + " (promedio de " + K.meses + " meses, hasta " + mesTxt(K.hasta) + "). " + (Math.abs(K.real / K.estima - 1) < 0.1 ? "El cálculo le acierta." : "El cálculo se queda " + (K.real > K.estima ? "corto" : "largo") + ": la realidad es " + miles(Math.abs(K.real / K.estima - 1) * 100) + " % " + (K.real > K.estima ? "mayor" : "menor") + ". Es una sola sede, así que no se corrige a los demás países con eso.") }));
+        q.push(el("p", { class: "op-muted", text: "Se toman como los números de Bolivia y se ajustan a los precios, los sueldos y lo que puede pagar la gente de cada país. Si la inversión tarda más de 5 años en volver, el país queda como mucho en «Seguir mirando». Los países con menos de 600.000 personas en ciudades tienen un tope de 45 puntos: entran una o dos sedes." }));
+        return tarjeta("La sede tipo", q);
+    }
     function vComo() {
-        var s = D.sede, a = function (t, u) { return el("a", { href: u, target: "_blank", rel: "noopener", style: "color:inherit", text: t }); }, li = function (h) { return el("li", {}, h); };
+        var a = function (t, u) { return el("a", { href: u, target: "_blank", rel: "noopener", style: "color:inherit", text: t }); }, li = function (h) { return el("li", {}, h); };
         return [tarjeta("Cuánto pesa cada parte", [el("div", { class: "op-scroll" }, [el("table", { class: "op-tabla" }, [el("thead", {}, [el("tr", {}, [el("th", { text: "Objetivo" }), el("th", { text: "Partes de la nota" })])]), el("tbody", {}, Object.keys(OBJ).map(function (k) { return el("tr", {}, [el("td", { text: OBJ[k] }), el("td", { text: Object.keys(D.pesos[k]).sort(function (x, y) { return D.pesos[k][y] - D.pesos[k][x]; }).map(function (q) { return PARTE[q] + " " + D.pesos[k][q] + " %"; }).join(" · ") })]); }))])])]),
-            tarjeta("La sede tipo", [el("p", { class: "op-muted", text: "Vende " + usd(s.ingresos) + " por mes, gasta " + usd(s.costos) + " más " + usd(s.admin_propia) + " de administración y cuesta " + usd(s.inversion) + " montarla. La cuota es " + usd(s.cuota) + " y la regalía " + s.regalia + " %" + (s.backoffice_on ? ", más " + s.backoffice + " % de administración" : "") + ". Se cambia en Franquicias y este estudio lo toma a la mañana siguiente." }), el("p", { class: "op-muted", text: "Esos números se toman como los de Bolivia y se ajustan a los precios, los sueldos y lo que puede pagar la gente de cada país. Los países con menos de 600.000 personas en ciudades tienen un tope de 45 puntos: entran una o dos sedes." })]),
+            sedeTipo(),
             tarjeta("De dónde salen los datos", [el("ul", { class: "em-lista" }, [
                 li(["Monedas, cada día: ", a("Rates By Exchange Rate API", "https://www.exchangerate-api.com"), "; historia de 12 meses: ", a("currency-api", "https://github.com/fawazahmed0/exchange-api"), "."]),
                 li(["Dólar de la calle, cada día: ", a("DolarApi", "https://dolarapi.com"), " (Argentina, Bolivia y Venezuela; en los demás no hay dato)."]),
@@ -137,6 +159,7 @@
                 H = [].concat.apply([], r).slice(-90);
                 var dias = Math.floor((Date.now() - Date.parse(D.actualizado)) / 864e5), av = [];
                 if (dias >= 2) av.push("El último análisis es del " + fecha(D.dia) + ": hace " + dias + " días que no se renueva.");
+                if (!real().venta) av.push("Todavía sin ventas reales de las sucursales: se usa la sede tipo de Franquicias.");
                 if (D.fallas.length) av.push("Fuentes que no respondieron: " + D.fallas.join(" · ") + ".");
                 msg(av.join(" "), av.length ? "warn" : ""); pintar();
             });
