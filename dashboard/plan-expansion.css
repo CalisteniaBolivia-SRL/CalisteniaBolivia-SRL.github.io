@@ -12,3 +12,4 @@
 .py-tabla td.pl-donde { white-space: normal; }
 @media (max-width: 980px) { .pl-pasos { grid-template-columns: 1fr; } .pl-paso { flex-direction: row; } .pl-paso i { flex: none; } }
 @media (max-width: 600px) { .pl-punto { flex-direction: column; align-items: flex-start; gap: 6px; } }
+input.pl-obra { width: 104px; padding: 6px 8px; text-align: right; font: inherit; background: var(--kb-0B0C0D); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); border-radius: 0; }
