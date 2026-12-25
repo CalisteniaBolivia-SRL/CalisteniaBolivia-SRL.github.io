@@ -425,7 +425,9 @@
             });
         }, function () { E.avisos.push("No se pudo leer el enlace de la planilla «Crowdfunding»."); });
         var cfg = col("fr_franquicia").doc("_escenario").get().then(function (d) { E.cfg = d.exists ? d.data() : {}; }, function () { E.cfg = {}; });
-        return Promise.all([ventas, costos, prest, cfg]).then(function () { migrarEscenario(); E.estado = "listo"; });
+        /* un solo precio de venta: el de «Migración a franquicia» */
+        var pv = col("pe_config").doc("proyectado").get().then(function (d) { E.precio = Number(((d.exists && d.data().migracion) || {}).precio_usd) || 0; }, function () { E.precio = 0; });
+        return Promise.all([ventas, costos, prest, cfg, pv]).then(function () { migrarEscenario(); E.estado = "listo"; });
     }
     function guardarEscenario() {
         clearTimeout(escT);
@@ -443,7 +445,7 @@
         var sd = E.sedes.filter(function (x) { return x.clave === c.sede; })[0] || { clave: c.sede, nombre: "la sede", ingresos: 0 };
         /* lo automático (ERP y planilla) y lo que Dirección escribió encima */
         var TCs = tcv(), auto = { ingSede: sd.ingresos / TCs, cosSede: ((plS[sd.clave] && plS[sd.clave].directo) || 0) / TCs, otrosSede: 0, ingEmp: E.sedes.reduce(function (a, x) { return a + x.ingresos; }, 0) / TCs, cosEmp: ((E.pl && E.pl.total) || 0) / TCs,
-            precio: 0, cuota: m.cuota, regalia: m.regalia, fee: m.backoffice };
+            precio: E.precio || 0, cuota: m.cuota, regalia: m.regalia, fee: m.backoffice };
         auto.ingFranq = null; auto.cosFranq = null; auto.descuento = 12; auto.anios = F.ANIOS; auto.crec = m.proy_crec;
         var porSede = (c.porSede && c.porSede[sd.clave]) || {};
         var deriv = function (k) { return k === "ingFranq" ? val("ingSede") : k === "cosFranq" ? val("cosSede") + val("otrosSede") : auto[k]; };
@@ -479,7 +481,7 @@
             campo("ingFranq", "Ingresos esperados de la franquicia", MON, "Sobre esto se cobra la regalía. Si no escribís nada, lo mismo que vende hoy.", true),
             campo("regalia", "Regalía (royalty)", "% de los ingresos", "Lo que paga la franquicia cada mes sobre sus ingresos. Por defecto, la del modelo: " + pct(m.regalia) + "."),
             campo("fee", "Fee de administración", "% de los ingresos", "Se cobra solo si la franquicia lo toma (casilla de abajo). Por defecto, el del modelo: " + pct(m.backoffice) + "."),
-            campo("precio", "Precio de venta de la sede", "USD", "Lo que paga el comprador por la sede armada."),
+            campo("precio", "Precio de venta de la sede", "USD", "Lo que paga el comprador por la sede armada. Por defecto, el de «Migración a franquicia»."),
             campo("cuota", "Cuota de entrada de la franquicia", "USD", "Se suma al precio. Por defecto, la del modelo."),
             campo("ingEmp", "Ingresos de toda la empresa por mes", MON, "Suma de todas las sedes."),
             campo("cosEmp", "Costos de toda la empresa por mes", MON, "Total de la planilla de punto de equilibrio, sin préstamos."),

@@ -657,4 +657,5 @@ Pedido del director: en sucursales sin molinete, el cliente pone la huella en un
 
 ## Carpeta «Expansión y franquicias» (25/12/2026)
 - Hecho: primera carpeta del portal, en Bolivia y Paraguay, con Proyectado (salió del Pulso ejecutivo), Migración a franquicia (salió de Proyectado; `migracion-franquicia.html`), Franquicias y Vender franquicias nuevas. Mismos cálculos y mismos datos guardados.
-- Falta (a definir con el director): el módulo que siga cada sucursal desde que se construye hasta que se vende (costo de obra, de dónde salió la plata, apertura, venta como franquicia y devolución del crowdfunding), y unir los cálculos repetidos (proyección a 10 años y venta de una sede están en dos lugares).
+- Hecho: «Construir y vender» (`construir-vender.html`, `construir.js`, `construir-logica.js`): una sucursal tipo y la ficha de cada sucursal, de la obra a la venta. Se guarda en `(py_)pe_config/construir`. El precio de venta es uno solo, el de Migración a franquicia; «Vender una sede» lo toma de ahí.
+- Falta: confirmar el costo real de construir; una sola proyección de cuántas sucursales se pueden construir por año con la plata que vuelve de cada venta; unir los cálculos repetidos (la proyección a 10 años y la venta de una sede están en dos lugares).
