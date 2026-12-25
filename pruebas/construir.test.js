@@ -76,3 +76,16 @@ test("ritmo: casos raros terminan (plazos en 0, costo 0)", () => {
   assert.ok(C.ritmo(Object.assign({}, S, { meses_obra: 0, meses_venta: 0 }), { caja: 1e5, tope: 0, max: 2, anios: 2 }).construidas > 0);
   assert.strictEqual(C.ritmo(Object.assign({}, S, { costo: 0 }), P).construidas, 0);
 });
+test("kit y obra civil: cada parte se cambia sola y sin obra civil no hay costo", () => {
+  assert.deepStrictEqual(C.partes({ costo: 100, kit: 40 }), { kit: 40, civil: 60, total: 100 });
+  assert.deepStrictEqual(C.cambiarParte({ costo: 100 }, "kit", 0), { kit: 0, costo: 100 });
+  assert.deepStrictEqual(C.cambiarParte({ costo: 100, kit: 40 }, "kit", 50), { kit: 50, costo: 110 });
+  assert.deepStrictEqual(C.cambiarParte({ costo: 100, kit: 40 }, "civil", 20), { kit: 40, costo: 60 });
+  assert.deepStrictEqual(C.cambiarParte({}, "kit", 40), { kit: 40, costo: null });
+  assert.deepStrictEqual(C.cambiarParte({ costo: 60, kit: 40 }, "civil", null), { kit: 40, costo: null });
+});
+test("una sucursal nueva arranca con el kit y la obra civil; sin obra civil avisa", () => {
+  const s = C.supuestos({ costo: 100, kit: 40 }, {}), a = C.obra({ items: C.rubros({ costo: 100, kit: 40 }) }, s, "2030-01-10");
+  assert.strictEqual(a.costo, 100); assert.ok(!a.avisos.some((x) => /obra civil/.test(x)));
+  const b = C.obra({ items: C.rubros({ kit: 40 }) }, s, "2030-01-10"); assert.ok(b.avisos.some((x) => /obra civil/.test(x)));
+});

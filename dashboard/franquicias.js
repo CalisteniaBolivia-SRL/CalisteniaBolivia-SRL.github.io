@@ -156,7 +156,7 @@
             var f = F.franquiciado(m); res.textContent = ""; verReal();
             var pb = f.paybackMeses, u = f.anios[f.anios.length - 1];
             res.appendChild(el("div", { class: "fr-tars" }, [
-                tarjeta("Payback: recupera su inversión en", pb ? pb + " meses" : "No recupera", pb ? "≈ " + String(Math.round(pb / 12 * 10) / 10).replace(".", ",") + " años · inversión total " + usd(f.inversionTotal) : "Con estos números pierde plata cada mes", "Cuota de entrada " + usd(m.cuota) + " + inversión " + usd(m.inversion) + " · con sus ingresos creciendo " + pct(m.crec_fq) + " por año", pb ? (pb <= 36 ? "fuerte" : "fuerte is-warn") : "fuerte is-bad"),
+                tarjeta("Payback: recupera su inversión en", pb ? pb + " meses" : "No recupera", pb ? "≈ " + String(Math.round(pb / 12 * 10) / 10).replace(".", ",") + " años · inversión total " + usd(f.inversionTotal) : "Con estos números pierde plata cada mes", "Cuota de entrada " + usd(m.cuota) + " + " + (m.kit > 0 && m.kit < m.inversion ? "kit de gimnasio " + usd(m.kit) + " + obra civil " + usd(m.inversion - m.kit) + " (depende del punto)" : "inversión " + usd(m.inversion)) + " · con sus ingresos creciendo " + pct(m.crec_fq) + " por año", pb ? (pb <= 36 ? "fuerte" : "fuerte is-warn") : "fuerte is-bad"),
                 tarjeta("Le queda por mes (año 1)", usd(f.utilidadMes), usd(f.utilidadAnio) + " por año", null, f.utilidadMes > 0 ? "ok" : "bad"),
                 tarjeta("Margen neto", p1(f.margen), "de lo que factura"),
                 tarjeta("Retorno anual (ROI)", p1(f.roiAnual), "utilidad del año 1 / inversión total"),

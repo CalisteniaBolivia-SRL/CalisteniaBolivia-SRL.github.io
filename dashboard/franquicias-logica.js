@@ -6,7 +6,7 @@
    ===================================================================================================== */
 (function (raiz) {
     "use strict";
-    var MODELO = { cuota: 25000, regalia: 10, backoffice: 5.5, backoffice_on: true, marketing: 2, ingresos: 10000, inversion: 60000, costos: 5000, admin_propia: 1000, software: 0,
+    var MODELO = { cuota: 25000, regalia: 10, backoffice: 5.5, backoffice_on: true, marketing: 2, ingresos: 10000, inversion: 60000, kit: 0, costos: 5000, admin_propia: 1000, software: 0,
         /* Inmueble: el inmueble lo compramos nosotros y le cobramos al franquiciado un alquiler que fijamos (inm_cobro, por mes). */
         inm_precio: 150000, inm_obra: 20000, inm_financiado: 70, inm_tasa: 9, inm_plazo: 15, inm_gastos: 1.5,
         inm_compra: false, inm_renta_base: 10, inm_renta_pct: 12, inm_alquiler: 1500, inm_cobro: 1500, inm_plusvalia: 3, inm_contrato: 20,

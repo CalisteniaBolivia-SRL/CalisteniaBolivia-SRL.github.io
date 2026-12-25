@@ -31,9 +31,10 @@
         var s = sup(), R = C.cuenta(s), g = D.sup;
         var campo = function (k, t, ayuda, max) { return rotulo(t, entrada("cv-" + k, s[k], { type: "number", min: "0", step: "any", max: max }, function (v) { D.sup[k] = n0(v); var p = {}; p[k] = D.sup[k]; guardar({ sup: p }); X.repintar(); }), ayuda); };
         var de = function (k, t) { return g[k] == null ? t : "Puesto a mano. Borralo para volver al automático."; };
+        var pt = C.partes(g), parte = function (q, t, ayuda) { return rotulo(t, entrada("cv-" + q, q === "kit" ? pt.kit || "" : pt.civil, { type: "number", min: "0", step: "any" }, function (v) { var p = C.cambiarParte(g, q, n0(v)); g.kit = p.kit; g.costo = p.costo; guardar({ sup: p }); X.repintar(); }), ayuda); };
         var fijo = function (t, v, ayuda) { return X.el("div", { class: "py-fijo" }, [X.el("span", { text: t }), X.el("b", { text: v }), X.el("small", { text: ayuda })]); };
         var grupo = function (t, l) { return X.el("fieldset", { class: "py-grupo" }, [X.el("legend", { text: t })].concat(l)); };
-        if (!(s.costo > 0)) w.appendChild(X.el("p", { class: "op-msg is-warn", text: "Falta el costo real de construir una sucursal. Cuando lo escribas acá abajo aparece el resultado." }));
+        if (!(s.costo > 0)) w.appendChild(X.el("p", { class: "op-msg is-warn", text: "Falta la obra civil. Cuando la escribas acá abajo aparece el resultado." }));
         else w.appendChild(X.bloque("Resultado de una sucursal", "Construirla, abrirla y venderla como franquicia, en " + R.meses + " meses.", [
             !s.precio ? X.el("p", { class: "op-msg is-warn", text: "Falta el precio de venta: cargalo en Plan › «Los números»." }) : null,
             X.el("div", { class: "py-kpis" }, [
@@ -41,11 +42,11 @@
                 kpi("En mano después de devolver el crowdfunding", usd(R.libre), "Incluye los " + usd(R.propio) + " que pusimos nosotros"),
                 kpi("Precio mínimo para no perder", usd(R.minimo), "Más la cuota de entrada")])]));
         w.appendChild(X.bloque("Con qué números se calcula", "Cambiá un dato y se recalcula y se guarda solo.", [X.el("div", { class: "py-grupos" }, [
-            grupo("Construir", [campo("costo", "Costo de construir una sucursal (USD)", s.costo > 0 ? "Obra, equipos, garantía y apertura." : "Falta: escribí lo que te cuesta de verdad."), campo("meses_obra", "Meses de obra", "")]),
+            grupo("Construir", [parte("kit", "Kit de gimnasio (USD)", "Siempre el mismo."), parte("civil", "Obra civil (USD)", "Cambia según el punto. En «Mis sucursales» cada una lleva la suya."), fijo("Costo de construirla", s.costo > 0 ? usd(s.costo) : "Falta la obra civil", "Kit más obra civil."), campo("meses_obra", "Meses de obra", "")]),
             grupo("La plata", [campo("crowd_pct", "Cuánto se pone con crowdfunding (%)", "El resto, con ingresos propios.", "100"), campo("tasa", "Interés del crowdfunding (% por año)", de("tasa", X.tasaReal ? "Promedio de lo que se paga hoy, de la planilla Crowdfunding." : "La planilla no trae la tasa: escribila."))]),
             grupo("Vender", [fijo("Precio de venta", usd(s.precio), "Se cambia en Plan › «Los números»."), fijo("Cuota de entrada", usd(s.cuota), "Se cambia en Plan › «Los números»."), campo("meses_venta", "Meses abierta hasta venderla", ""), campo("deja", "Lo que deja por mes mientras es nuestra (USD)", "Lo que vende menos sus costos. En 0 no se cuenta.")])])]));
         if (s.costo > 0) w.appendChild(X.bloque("La cuenta, paso a paso", "", [tabla(["", "Dólares", X.MON], [
-            fila("Construirla", -s.costo, usd(R.crowd) + " de crowdfunding y " + usd(R.propio) + " nuestros"),
+            fila("Construirla", -s.costo, (pt.kit ? "Kit " + usd(pt.kit) + " y obra civil " + usd(pt.civil) + ". " : "") + usd(R.crowd) + " de crowdfunding y " + usd(R.propio) + " nuestros"),
             fila("Intereses del crowdfunding", -R.interes, pc(s.tasa) + " por año durante " + R.meses + " meses"),
             fila("Lo que deja mientras es nuestra", R.opera, s.meses_venta + " meses"),
             fila("Precio de venta", s.precio), fila("Cuota de entrada", s.cuota),
@@ -100,7 +101,7 @@
         var crear = function () {
             var n = nombre.value.trim(); if (!n) { nombre.focus(); return; }
             var id = "s" + Date.now().toString(36);
-            D.obras[id] = { nombre: n, etapa: "plan", inicio: X.hoy.slice(0, 7), items: C.ITEMS.map(function (c) { return { c: c, plan: null, real: null }; }), fondos: [] };
+            D.obras[id] = { nombre: n, etapa: "plan", inicio: X.hoy.slice(0, 7), items: C.rubros(D.sup), fondos: [] };
             abierta = id; guardarObra(id);
         };
         nombre.addEventListener("keydown", function (e) { if (e.key === "Enter") crear(); });
