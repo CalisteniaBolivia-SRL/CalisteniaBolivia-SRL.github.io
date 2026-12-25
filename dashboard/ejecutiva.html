@@ -23,12 +23,13 @@
     var t = py ? (s.tableros_py || []).concat(dir ? ["direccion"] : []) : s.tableros;
     function tiene(l) { return l.some(function (x) { return t.indexOf(x) >= 0; }); }
     var q = py ? "&pais=paraguay" : "";
+    /* Proyectado se mudó a la carpeta «Expansión y franquicias»: el enlace viejo sigue llevando ahí. */
+    if (location.hash === "#proyectado" && tiene(["direccion", "administracion"])) { location.replace("proyectado.html" + (py ? "?pais=paraguay" : "")); return; }
     var tabs = [];
     if (!py && tiene(["direccion"])) tabs.push({ id: "semaforo", nombre: "Semáforo de áreas", src: "direccion.html?embebido=1" });
     if (tiene(["direccion", "accionistas"])) tabs.push({ id: "ingresos", nombre: "Ingresos en vivo", src: "../accionistas-py/?embebido=1" + (py ? "" : "&pais=bolivia") });
     if (tiene(["direccion", "administracion", "contabilidad", "accionistas"])) tabs.push({ id: "sedes", nombre: "Sedes", src: "sedes.html?embebido=1" + q });
     if (tiene(["direccion", "administracion"])) tabs.push({ id: "equilibrio", nombre: "Puntos de equilibrio", src: "puntos.html?embebido=1" + q });
-    if (tiene(["direccion", "administracion"])) tabs.push({ id: "proyectado", nombre: "Proyectado", src: "proyectado.html?embebido=1" + q });
     if (!tabs.length) { location.replace("./?sin=direccion"); return; }
     window.CM_USUARIO = s; window.EJ_TABS = tabs;
     /* Bolivia lee los datos de Calistenia: la sesión se pide acá, una vez, y sirve para todas las pestañas. */
