@@ -28,7 +28,7 @@
     function nomMes(k) { return MESN[+k.slice(5, 7) - 1] + " " + k.slice(0, 4); }
     function hoyISO() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
 
-    var S = { vista: "limpio", cfg: {}, res: null, resErr: null, cf: null, cfErr: null, ing: null, ingErr: null, hist: {}, aj: E.ajustes({}), anio: null, detA: {}, cxA: {}, listo: false, paq: {}, snk: {}, suc: null, costoSede: null, cosTab: null, fuentes: {}, abre: {}, mesA: {}, planA: {} };
+    var S = { vista: "limpio", cfg: {}, res: null, resErr: null, cf: null, cfErr: null, ing: null, ingErr: null, hist: {}, aj: E.ajustes({}), anio: null, detA: {}, cxA: {}, grA: {}, listo: false, paq: {}, snk: {}, suc: null, costoSede: null, cosTab: null, fuentes: {}, abre: {}, mesA: {}, planA: {} };
 
     /* ---------- leer ---------- */
     function traer(u) {
@@ -184,8 +184,9 @@
         var l = E.otrasDeudas(P, S.fuentes, mk, desde, new Date(), S.temps, S.aj.fin_prov);
         /* si la planilla de equilibrio no trae bancos, los que figuren en la de crowdfunding */
         if (!l.some(function (x) { return x.tipo === "banco"; })) E.pagoDeuda(S.prest || [], 0, c.tc, 0).lista.forEach(function (x) { if (x.enPE) l.unshift({ k: "c_" + E.norm(x.acreedor), tipo: "banco", n: x.acreedor, saldo: x.deuda, fecha: "", cuota: 0 }); });
-        l.forEach(function (x) { x.de = x.saldo; if (x.tipo === "banco" && aj[x.k] != null) x.saldo = aj[x.k]; });
-        return l.concat((g.otras_extra || []).map(function (x, i) { return { k: "x" + i, i: i, tipo: "tercero", extra: true, n: String(x.c || ""), saldo: Number(x.m) > 0 ? Number(x.m) : 0 }; }));
+        var no = g.otras_no || [];
+        l.forEach(function (x) { x.no = no.indexOf(x.k) >= 0; x.de = x.saldo; if (x.tipo === "banco" && aj[x.k] != null) x.saldo = aj[x.k]; });
+        return l.concat((g.otras_extra || []).map(function (x, i) { return { k: "x" + i, i: i, tipo: "tercero", extra: true, no: !!x.no, n: String(x.c || ""), saldo: Number(x.m) > 0 ? Number(x.m) : 0 }; }));
     }
     function migCfg() {
         var c = E.migracionCfg(S.mig || {}, S.frModelo || {});
@@ -512,37 +513,49 @@
         var X = p.otras, D = p.deuda, c = p.cfg; if (!X || !D) return null;
         var usd = function (n) { return "USD " + fmt(n / c.tc); }, crowd = p.crowdAntes - p.crowdDespues, falta = p.crowdDespues + X.queda, porSuc = p.metas && p.metas.usdLibre, ori = X.lista.filter(function (x) { return x.original && x.saldo === x.de; }).length;
         var fila = function (n, v, cls, nota) { return el("tr", { class: cls || "" }, [el("td", {}, [n, nota ? el("small", { class: "py-nota", text: nota }) : null]), el("td", { text: v < 0 ? "−" + fmt(-v) : fmt(v) }), el("td", { class: "py-de", text: usd(Math.abs(v)) })]); };
+        /* elegir qué se paga: una por una o todo el grupo */
+        var elegir = function (l, si) { cambiar(function (m) {
+            var ks = l.filter(function (x) { return !x.extra; }).map(function (x) { return x.k; }), ix = l.filter(function (x) { return x.extra; }).map(function (x) { return x.i; });
+            m.otras_no = (m.otras_no || []).filter(function (k) { return ks.indexOf(k) < 0; }).concat(si ? [] : ks);
+            if (ix.length) m.otras_extra = (m.otras_extra || []).map(function (z, j) { return ix.indexOf(j) >= 0 ? Object.assign({}, z, { no: !si }) : z; }); }); };
+        var marca = function (id, on, txt, f) { var i = el("input", { type: "checkbox", id: id, "aria-label": txt }); i.checked = on; i.addEventListener("click", function (ev) { ev.stopPropagation(); }); i.addEventListener("change", function () { f(i.checked); }); return i; };
+        var abrirGr = function (t, si) { S.grA[t] = si; var y = window.scrollY; pintar(); window.scrollTo(0, y); var e = $("gr-" + t); if (e) e.focus({ preventScroll: true }); };
         var tb = el("tbody"), tipo = function (t, tit) {
-            var l = X.lista.filter(function (x) { return x.tipo === t; }); if (!l.length) return; var s0 = 0, s1 = 0, s2 = 0;
+            var l = X.lista.filter(function (x) { return x.tipo === t; }); if (!l.length) return; var s0 = 0, s1 = 0, s2 = 0, ab = !!S.grA[t], van = l.filter(function (x) { return !x.no; }).length;
+            var todos = marca("grm-" + t, van === l.length, "Pagar todos: " + tit, function (si) { elegir(l, si); }); todos.indeterminate = van > 0 && van < l.length;
+            l.forEach(function (x) { s0 += x.saldo || 0; s1 += x.paga || 0; s2 += x.resta || 0; });
+            var cab = el("tr", { class: "is-total py-gr" + (ab ? " is-abierta" : "") }, [el("td", {}, [el("div", { class: "py-elige" }, [todos, el("div", {}, [el("button", { type: "button", class: "pe-abrir", id: "gr-" + t, "aria-expanded": ab ? "true" : "false", text: (ab ? "▾ " : "▸ ") + tit }), el("small", { class: "py-nota", text: van + " de " + l.length + " elegidos para pagar" + (ab ? "" : ". Tocá para escoger") })])])]), el("td", { text: fmt(s0) }), el("td", { text: s1 ? fmt(s1) : "—" }), el("td", { class: s2 < 1 && s0 ? "pos" : "", text: s2 < 1 && s0 ? "Eliminado" : fmt(s2) })]);
+            cab.onclick = function () { abrirGr(t, !ab); }; tb.appendChild(cab); if (!ab) return;
             l.forEach(function (x, i) {
-                var saldo, n = x.n.replace(/\s+/g, " "), corto = n.length > 72 ? n.slice(0, 70) + "…" : n, nota = "", nom = corto; s0 += x.saldo || 0; s1 += x.paga || 0; s2 += x.resta || 0;
+                var saldo, n = x.n.replace(/\s+/g, " "), corto = n.length > 72 ? n.slice(0, 70) + "…" : n, nota = "", nom = corto;
                 if (x.tipo === "banco" || x.extra) {
                     var id = "ot-" + x.k; saldo = el("input", { type: "number", min: "0", step: "any", id: id, value: x.saldo == null ? "" : x.saldo, placeholder: "Falta", class: "py-monto", "aria-label": "Saldo de " + corto });
                     saldo.addEventListener("change", function () { var v = saldo.value === "" ? null : Math.max(0, Number(saldo.value) || 0); cambiar(function (m) {
-                        if (x.extra) { m.otras_extra = (m.otras_extra || []).map(function (z, j) { return j === x.i ? { c: z.c, m: v || 0 } : z; }); return; }
+                        if (x.extra) { m.otras_extra = (m.otras_extra || []).map(function (z, j) { return j === x.i ? Object.assign({}, z, { m: v || 0 }) : z; }); return; }
                         m.otras_aj = (m.otras_aj || []).filter(function (z) { return z.k !== x.k; }); if (v != null && v !== x.de) m.otras_aj.push({ k: x.k, m: v }); }); });
                 } else saldo = fmt(x.saldo);
-                if (x.extra) { nom = el("input", { type: "text", maxlength: "80", id: "otn-" + x.i, class: "py-nom", value: x.n, placeholder: "A quién se le debe", "aria-label": "A quién se le debe" }); nom.addEventListener("change", function () { cambiar(function (m) { m.otras_extra = (m.otras_extra || []).map(function (z, j) { return j === x.i ? { c: nom.value, m: z.m } : z; }); }); });
+                if (x.extra) { nom = el("input", { type: "text", maxlength: "80", id: "otn-" + x.i, class: "py-nom", value: x.n, placeholder: "A quién se le debe", "aria-label": "A quién se le debe" }); nom.addEventListener("change", function () { cambiar(function (m) { m.otras_extra = (m.otras_extra || []).map(function (z, j) { return j === x.i ? Object.assign({}, z, { c: nom.value }) : z; }); }); });
                     nota = el("button", { type: "button", class: "op-link", text: "Quitar", "aria-label": "Quitar " + (x.n || "deuda"), onclick: function () { cambiar(function (m) { m.otras_extra = (m.otras_extra || []).filter(function (z, j) { return j !== x.i; }); }); } }); }
-                else nota = x.saldo == null ? "Falta el saldo: la planilla no lo dice" : x.original && x.saldo === x.de ? "Es el monto original: hoy debés menos. Poné el saldo" : x.saldo !== x.de ? "Puesto a mano" + (x.de != null ? " (planilla: " + fmt(x.de) + ")" : "") : x.tipo === "banco" ? "Saldo de la planilla" + (x.fecha ? ", al " + x.fecha : "") : "Cuotas que faltan hasta " + mesLargo(Object.keys(x.porMes).sort().pop());
-                tb.appendChild(el("tr", {}, [el("td", { title: n }, [nom, typeof nota === "string" ? el("small", { class: "py-nota" + (x.saldo == null || (x.original && x.saldo === x.de) ? " py-ojo" : ""), text: nota }) : nota]), el("td", {}, [saldo]), el("td", { text: x.paga ? fmt(x.paga) : "—" }), el("td", { class: x.completo && x.saldo ? "pos" : "", text: x.resta == null ? "?" : x.completo && x.saldo ? "Eliminado" : fmt(x.resta) })]));
+                else nota = x.no ? "No se paga con la venta: se sigue debiendo" : x.saldo == null ? "Falta el saldo: la planilla no lo dice" : x.original && x.saldo === x.de ? "Es el monto original: hoy debés menos. Poné el saldo" : x.saldo !== x.de ? "Puesto a mano" + (x.de != null ? " (planilla: " + fmt(x.de) + ")" : "") : x.tipo === "banco" ? "Saldo de la planilla" + (x.fecha ? ", al " + x.fecha : "") : "Cuotas que faltan hasta " + mesLargo(Object.keys(x.porMes).sort().pop());
+                tb.appendChild(el("tr", { class: x.no ? "py-no" : "" }, [el("td", { title: n }, [el("div", { class: "py-elige py-hijo" }, [marca("no-" + x.k, !x.no, "Pagar " + (corto || "esta deuda") + " con la venta", function (si) { elegir([x], si); }), el("div", {}, [nom, typeof nota === "string" ? el("small", { class: "py-nota" + (!x.no && (x.saldo == null || (x.original && x.saldo === x.de)) ? " py-ojo" : ""), text: nota }) : nota])])]), el("td", {}, [saldo]), el("td", { text: x.paga ? fmt(x.paga) : "—" }), el("td", { class: x.completo && x.saldo ? "pos" : "", text: x.resta == null ? "?" : x.completo && x.saldo ? "Eliminado" : fmt(x.resta) })]));
             });
-            tb.appendChild(el("tr", { class: "is-total" }, [el("td", { text: tit }), el("td", { text: fmt(s0) }), el("td", { text: fmt(s1) }), el("td", { text: fmt(s2) })]));
         };
+        /* el renglón de arriba dice cuántos se pagan y cuánto queda */
+        var res = function (t) { var l = X.lista.filter(function (x) { return x.tipo === t; }), q = l.reduce(function (a, x) { return a + (x.resta || 0); }, 0); return !l.length ? "No hay ninguno cargado" : q < 1 ? "Quedan todos pagados (" + l.length + ")" : "Se siguen debiendo " + plata(q); };
         tipo("banco", "Total de bancos"); tipo("tercero", "Total de terceros");
         var g = el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar mis deudas", onclick: function () { guardarMig(Object.assign({}, S.mig || {}), g); } }), n = ((S.mig || {}).otras_extra || []).length;
         return bloque("3 · Cuánto me queda después de vender", "Lo que entra paga primero el crowdfunding. Lo que sobra va directo a los bancos y después a las deudas con terceros.", [
             el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla py-grande py-libre" }, [el("tbody", {}, [
                 fila("Entra por la venta", p.entra), fila("Se paga de crowdfunding", -crowd, "", p.crowdDespues >= 1 ? "Quedan debiendo " + plata(p.crowdDespues) : "Queda pagado todo"), fila("Sobra de la venta", D.sobra, "is-total"),
-                fila("Se paga a los bancos", -X.banco), fila("Se paga a terceros", -X.tercero), fila("Me queda libre", X.libre, "is-total py-gran"), fila("Deuda que queda en total", falta, "", "Crowdfunding, bancos y terceros")])])]),
-            el("p", { class: "op-msg " + (falta < 1 && !X.sinSaldo ? "is-ok" : "is-warn"), text: falta < 1 ? "Con esta venta quedás sin deudas" + (X.sinSaldo || !X.lista.some(function (x) { return x.tipo === "banco"; }) ? " de las que están cargadas" : "") + " y te quedan libres " + plata(X.libre) + "."
+                fila("Se paga a bancos", -X.banco, "", res("banco")), fila("Se paga a terceros", -X.tercero, "", res("tercero")), fila("Me queda libre", X.libre, "is-total py-gran"), fila("Deuda que queda en total", falta, "", "Crowdfunding, bancos y terceros")])])]),
+            el("p", { class: "op-msg " + (falta < 1 && !X.sinSaldo ? "is-ok" : "is-warn"), text: X.dejada >= 1 && falta - X.dejada < 1 ? "Pagás todo lo que elegiste y te quedan libres " + plata(X.libre) + ". Siguen debiéndose " + plata(X.dejada) + " que dejaste sin marcar." : falta < 1 ? "Con esta venta quedás sin deudas" + (X.sinSaldo || !X.lista.some(function (x) { return x.tipo === "banco"; }) ? " de las que están cargadas" : "") + " y te quedan libres " + plata(X.libre) + "."
                 : (D.sobra < 1 ? "Con este precio no sobra nada: " : "No alcanza para todo: ") + "quedan debiendo " + plata(falta) + (p.crowdDespues >= 1 ? " (" + plata(p.crowdDespues) + " de crowdfunding y " + plata(X.queda) + " de bancos y terceros)" : " de bancos y terceros") + "." + (porSuc ? " Para quedar sin deudas hay que cobrar USD " + fmt(Math.ceil(porSuc / 100) * 100) + " por sucursal; lo que pase de ahí te queda libre." : "") }),
             X.sinSaldo ? el("p", { class: "op-msg is-warn", text: X.sinSaldo === 1 ? "A 1 crédito le falta el saldo y no está descontado: cargalo abajo." : "A " + X.sinSaldo + " créditos les falta el saldo y no están descontados: cargalos abajo." }) : null,
             ori ? el("p", { class: "op-msg is-warn", text: (ori === 1 ? "De 1 crédito" : "De " + ori + " créditos") + " la planilla no dice el saldo: se descuenta el monto original del préstamo, que es lo máximo. Con el saldo real te queda más libre." }) : null,
             !X.lista.some(function (x) { return x.tipo === "banco"; }) ? el("p", { class: "op-msg is-warn", text: "No hay ningún banco cargado en la planilla de este país: si se debe alguno, agregalo abajo para que se descuente." }) : null,
-            el("h3", { class: "py-h3", text: "Bancos y deudas con terceros" }),
+            el("h3", { class: "py-h3", text: "Elegí qué se paga con la venta" }), el("p", { class: "op-muted", text: "Abrí bancos o terceros y marcá los que querés eliminar. Lo que dejes sin marcar se sigue debiendo y pagando por mes." }),
             X.lista.length ? el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla py-otras" }, [th(["A quién", "Se debe", "Se paga con la venta", "Queda debiendo"]), tb])]) : el("p", { class: "op-muted", text: "La planilla de este país no trae créditos bancarios ni préstamos por pagar. Agregalos acá." }),
-            el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "+ Agregar una deuda", onclick: function () { cambiar(function (m) { m.otras_extra = (m.otras_extra || []).concat([{ c: "", m: 0 }]); }); var e = $("otn-" + n); if (e) e.focus(); } }), g, S.migSucio ? el("span", { class: "op-msg is-warn", text: "Hay cambios sin guardar" }) : null]),
+            el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "+ Agregar una deuda", onclick: function () { S.grA.tercero = true; cambiar(function (m) { m.otras_extra = (m.otras_extra || []).concat([{ c: "", m: 0 }]); }); var e = $("otn-" + n); if (e) e.focus(); } }), g, S.migSucio ? el("span", { class: "op-msg is-warn", text: "Hay cambios sin guardar" }) : null]),
             p.tipo.menosBanco ? el("p", { class: "op-muted", text: (X.sinBancos ? "Sin bancos dejás" : "Al eliminar créditos dejás") + " de pagar " + plata(p.tipo.menosBanco) + " por mes de cuotas. Ya está descontado en los puntos que siguen." }) : null]);
     }
     function pasoPlanilla(p) {
