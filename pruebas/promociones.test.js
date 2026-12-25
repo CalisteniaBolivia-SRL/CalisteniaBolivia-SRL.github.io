@@ -107,3 +107,37 @@ test("meses que hay que leer: 12 meses antes del período hasta hoy", () => {
   assert.strictEqual(m.length, 16);
   assert.strictEqual(P.finDeMes("2026-02"), "2026-02-28");
 });
+
+/* ---------- Qué se vende hoy en caja ---------- */
+const caja = (descripcion, precio, dias, participantes, mas) => Object.assign({ descripcion, precio, dias, participantes, vendible_en_caja: true }, mas || {});
+
+test("en caja: precio por persona y mes, descuento y gente que tiene que traer", () => {
+  const E = P.enCaja([caja("PLAN MENSUAL", 200, 30, 1), caja("COMBO 2 PERSONAS", 300, 30, 2), caja("PLAN DIARIO", 20, 1, 1)], [], { hoy: "2026-12-24" });
+  assert.strictEqual(E.precioNormal, 200);
+  const c = E.filas[0];
+  assert.strictEqual(c.paquete, "COMBO 2 PERSONAS"); assert.strictEqual(c.ppm, 150);
+  assert.strictEqual(c.descuento, 0.25); assert.ok(Math.abs(c.necesita - 1 / 3) < 1e-9);
+  assert.strictEqual(E.promos, 1); assert.strictEqual(E.sinMensual, false);
+  const d = E.filas[2]; assert.strictEqual(d.corto, true); assert.strictEqual(d.promo, false);
+});
+
+test("en caja: solo lo vendible, sin becas ni repetir la misma fila", () => {
+  const E = P.enCaja([caja("Plan A", 180, 30, 1), caja("Plan  A ", 180, 30, 1), caja("BECA 10 dias", 0, 10, 1), caja("Web", 180, 30, 1, { vendible_en_caja: false }), caja("Viejo", 180, 30, 1, { vendible_en_caja: null })], [], { hoy: "2026-12-24", precioNormal: 200 });
+  assert.deepStrictEqual(E.filas.map((f) => f.paquete), ["Plan A"]);
+  assert.strictEqual(E.sinMensual, true);
+  assert.strictEqual(P.enCaja([], [], { hoy: "2026-12-24" }).sinMensual, false);
+});
+
+test("en caja: casi iguales y fuera de fecha", () => {
+  const pq = [caja("PROMO NAVIDEÑA", 199, 30, 1), caja("PROMO NAVIDEÑO", 200, 30, 1), caja("OTRO", 220, 30, 1), caja("DOS MESES", 398, 60, 1)];
+  const dic = P.enCaja(pq, [], { hoy: "2026-12-31", precioNormal: 250 }), ene = P.enCaja(pq, [], { hoy: "2027-01-01", precioNormal: 250 });
+  assert.deepStrictEqual(dic.repetidos, [["PROMO NAVIDEÑA", "PROMO NAVIDEÑO"]]);
+  assert.deepStrictEqual(dic.vencidas, []);
+  assert.deepStrictEqual(ene.vencidas, ["PROMO NAVIDEÑA", "PROMO NAVIDEÑO"]);
+});
+
+test("en caja: ventas de los últimos 30 días y última venta", () => {
+  const vs = [v("2026-11-24", "Plan A", 180, "a"), v("2026-11-25", "plan a ", 180, "b"), v("2026-12-20", "PLAN A", 180, "c"), v("2026-12-30", "Plan A", 180, "d")];
+  const f = P.enCaja([caja("Plan A", 180, 30, 1)], vs, { hoy: "2026-12-24", precioNormal: 200 }).filas[0];
+  assert.strictEqual(f.ventas30, 2); assert.strictEqual(f.ultima, "2026-12-20");
+});
