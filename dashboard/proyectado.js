@@ -901,7 +901,9 @@
     var APRETADO = false; window.addEventListener("pointerdown", function () { APRETADO = true; }, true); ["pointerup", "pointercancel"].forEach(function (e) { window.addEventListener(e, function () { APRETADO = false; }, true); });
     function ctxConstruir() {
         var c = migCfg(), R = promSedes(), t = window.CONSTRUIR.tasaMedia(E.pagoDeuda(S.prest || [], 0, c.tc, 0).lista), fr = window.FRANQ.modelo(S.frModelo || {});
-        return { el: el, fmt: fmt, plata: plata, msg: msg, errTxt: errTxt, ref: ref, bloque: bloque, nomMes: nomMes, MON: MON, tc: c.tc, hoy: hoyISO(), tasaReal: t != null,
+        /* lo que queda libre si se venden las de hoy (Migración a franquicia), como dato para arrancar */
+        var libre = 0; try { libre = c.precio_usd > 0 && c.tc > 0 ? Math.round((armar().migracion.caja || 0) / c.tc) : 0; } catch (e) {}
+        return { libre: libre, el: el, fmt: fmt, plata: plata, msg: msg, errTxt: errTxt, ref: ref, bloque: bloque, nomMes: nomMes, MON: MON, tc: c.tc, hoy: hoyISO(), tasaReal: t != null,
             def: { costo: Math.round(fr.inversion), crowd_pct: 100, tasa: t, meses_obra: 3, meses_venta: 3, deja: 0, precio: c.precio_usd, cuota: c.cuota_usd, regalia: c.regalia, venta_mes: R ? Math.round(R.promedio / c.tc) : 0 },
             repintar: function (arriba) { var y = window.scrollY, a = document.activeElement && document.activeElement.id, hacer = function () { var f = document.activeElement && document.activeElement.id || a; pintar(); window.scrollTo(0, arriba ? 0 : y); var i = f && $(f); if (i && !arriba) i.focus({ preventScroll: true }); }; /* si el cambio vino de tocar un botón, primero se deja terminar el toque */ if (APRETADO) window.addEventListener("pointerup", function () { setTimeout(hacer, 30); }, { once: true }); else setTimeout(hacer, 0); } };
     }

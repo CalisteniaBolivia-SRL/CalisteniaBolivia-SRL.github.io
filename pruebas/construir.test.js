@@ -42,3 +42,37 @@ test("tasa media por saldo, sin bancos; sin tasas, null", () => {
 test("datos raros no rompen", () => {
   const r = C.obra({ etapa: "x", items: "no", fondos: null, inicio: "ayer", precio: "abc" }, S, HOY); assert.strictEqual(r.etapa, "plan"); assert.ok(isFinite(r.gana));
 });
+
+/* ---------- cuántas por año ---------- */
+const P = { caja: 0, tope: 1000, max: 1, reinv: 100, gasto: 0, anios: 1 }, T = Object.assign({}, S, { crowd_pct: 100, tasa: 12, deja: 0, venta_mes: 0 });
+test("ritmo: con plata para una sola, se empieza la siguiente el mes en que se vende la anterior", () => {
+  const r = C.ritmo(T, P);   // dura 5 meses: empieza en 1, 6 y 11; se venden 2
+  assert.deepStrictEqual([r.construidas, r.vendidas, r.anios[0].debe], [3, 2, 1000]);
+  assert.strictEqual(r.ganaVentas, 2 * C.cuenta(T).gana); assert.strictEqual(r.caja, r.ganado);
+});
+test("ritmo: la plata siempre cierra (caja = inicial + ganado − retirado − puesto en obras sin vender)", () => {
+  for (const [s, p] of [[S, { caja: 900, tope: 2000, max: 3, reinv: 70, gasto: 5, anios: 6 }], [S, { caja: 5000, tope: 0, max: 9, reinv: 100, gasto: 0, anios: 10 }], [T, { caja: 100, tope: 1500, max: 2, reinv: 0, gasto: 0, anios: 4 }]]) {
+    const r = C.ritmo(s, p), u = r.anios[r.anios.length - 1], sinVender = r.construidas - r.vendidas;
+    const resto = p.caja + r.ganado - r.retirado - (sinVender * s.costo - u.debe);
+    assert.ok(r.caja - resto >= -0.1 && r.caja - resto <= sinVender * s.deja * s.meses_venta + 0.1, r.caja + " / " + resto);
+    r.anios.forEach((a) => { assert.ok(a.caja >= -0.01); assert.ok(a.debe <= p.tope + 0.01); });
+  }
+});
+test("ritmo: sin plata no empieza ninguna; más plata o más equipo nunca dan menos; tardar más no da más", () => {
+  assert.strictEqual(C.ritmo(T, Object.assign({}, P, { tope: 0 })).construidas, 0); assert.strictEqual(C.ritmo(T, Object.assign({}, P, { tope: 0 })).freno, "nada");
+  const b = Object.assign({}, P, { max: 2, anios: 5 }), n = (s, p) => C.ritmo(Object.assign({}, S, s), Object.assign({}, b, p)).construidas, hoy = n();
+  assert.ok(n({}, { tope: 3000 }) >= hoy); assert.ok(n({}, { max: 5 }) >= hoy); assert.ok(n({ meses_venta: 9 }) <= hoy);
+});
+test("ritmo: respeta el máximo de obras a la vez y dice qué frena", () => {
+  const r = C.ritmo(S, { caja: 1e6, tope: 0, max: 2, reinv: 100, anios: 1 });
+  assert.strictEqual(r.construidas, 12); assert.strictEqual(r.freno, "equipo");   // 2 cada 2 meses
+  assert.strictEqual(C.ritmo(T, P).freno, "plata");
+});
+test("ritmo: la regalía empieza después de vender y se le resta el gasto", () => {
+  const r = C.ritmo(Object.assign({}, S, { crowd_pct: 100 }), Object.assign({}, P, { gasto: 15 }));   // se venden en 6 y 11: 6 + 1 meses
+  assert.strictEqual(r.regaliaMes, 50); assert.strictEqual(r.regalias, 7 * 25);
+});
+test("ritmo: casos raros terminan (plazos en 0, costo 0)", () => {
+  assert.ok(C.ritmo(Object.assign({}, S, { meses_obra: 0, meses_venta: 0 }), { caja: 1e5, tope: 0, max: 2, anios: 2 }).construidas > 0);
+  assert.strictEqual(C.ritmo(Object.assign({}, S, { costo: 0 }), P).construidas, 0);
+});
