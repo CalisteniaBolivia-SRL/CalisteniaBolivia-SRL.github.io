@@ -64,3 +64,9 @@ test("qué punto conviene: a más obra civil, más precio y más ventas; coincid
   const y = P.sede({ venta: l[2].venta + 0.01, costo: 100 }, Object.assign({}, K, { precio: l[2].pide, cuota: 0 })); assert.ok(y.cumple);
   assert.strictEqual(P.puntos(5000, null, s, K, null)[0].civil, 1000);
 });
+test("las que ya están abiertas: obra escrita o estimada, contra lo que paga el comprador en la meta", () => {
+  const v = P.valor([{ n: "A", venta: 300, costo: 100 }, { n: "B", venta: 150, costo: 100 }, { n: "C", venta: 90, costo: null }], K).lista, a = P.abiertas(v, 500, 700, { B: 0 }, K);
+  assert.deepStrictEqual(a.map((x) => [x.n, x.civil, x.hecha, x.inversion, x.vale, x.paga, x.dif]), [["A", 700, null, 1200, 1700, 1200, 500], ["B", 0, 0, 500, 350, 0, -150], ["C", 700, null, 1200, null, null, null]]);
+  assert.strictEqual(P.sede({ venta: a[1].necesita, costo: 100 }, K).vale, a[1].inversion);
+  assert.deepStrictEqual([P.abiertas(v, 500, null, {}, K)[0].inversion, P.META], [null, 48]);
+});

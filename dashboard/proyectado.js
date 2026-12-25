@@ -662,7 +662,7 @@
     function avisoPrecio(c) {
         var L = window.PLANEXP; if (!L || !(c.precio_usd > 0)) return null;
         var v = L.valor(sedesUSD(c.tc), { precio: c.precio_usd, cuota: c.cuota_usd, regalia: c.regalia, marketing: window.FRANQ.modelo(S.frModelo || {}).marketing }); if (!v.promedio || v.promedio.cumple) return null;
-        return el("p", { class: "op-msg is-warn" }, ["Ojo con el precio: con lo que ganan hoy, " + (v.cumplen ? "solo " + v.cumplen + " de " : "ninguna de ") + v.conCosto + " sucursales le devuelve su plata al comprador en 3 años. ", el("a", { href: "plan-expansion.html" + (PY ? "?pais=paraguay" : "") + "#pl_valor", text: "Ver cuánto vale cada una" })]);
+        return el("p", { class: "op-msg is-warn" }, ["Ojo con el precio: con lo que ganan hoy, " + (v.cumplen ? "solo " + v.cumplen + " de " : "ninguna de ") + v.conCosto + " sucursales le devuelve su plata al comprador en " + L.META / 12 + " años. ", el("a", { href: "plan-expansion.html" + (PY ? "?pais=paraguay" : "") + "#pl_valor", text: "Ver cuánto vale cada una" })]);
     }
     /* Vender franquicias nuevas, una por una: cuánto venderían (el promedio de hoy u otro) y cuánto nos dejan. */
     function pasoNuevas(p) {

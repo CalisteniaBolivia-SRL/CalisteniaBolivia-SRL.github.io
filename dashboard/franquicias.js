@@ -156,7 +156,7 @@
             var f = F.franquiciado(m); res.textContent = ""; verReal();
             var pb = f.paybackMeses, u = f.anios[f.anios.length - 1];
             res.appendChild(el("div", { class: "fr-tars" }, [
-                tarjeta("Payback: recupera su inversión en", pb ? pb + " meses" : "No recupera", pb ? "≈ " + String(Math.round(pb / 12 * 10) / 10).replace(".", ",") + " años · inversión total " + usd(f.inversionTotal) : "Con estos números pierde plata cada mes", "Cuota de entrada " + usd(m.cuota) + " + " + (m.kit > 0 && m.kit < m.inversion ? "kit de gimnasio " + usd(m.kit) + " + obra civil " + usd(m.inversion - m.kit) + " (depende del punto)" : "inversión " + usd(m.inversion)) + " · con sus ingresos creciendo " + pct(m.crec_fq) + " por año", pb ? (pb <= 36 ? "fuerte" : "fuerte is-warn") : "fuerte is-bad"),
+                tarjeta("Payback: recupera su inversión en", pb ? pb + " meses" : "No recupera", pb ? "≈ " + String(Math.round(pb / 12 * 10) / 10).replace(".", ",") + " años · inversión total " + usd(f.inversionTotal) : "Con estos números pierde plata cada mes", "Cuota de entrada " + usd(m.cuota) + " + " + (m.kit > 0 && m.kit < m.inversion ? "kit de gimnasio " + usd(m.kit) + " + obra civil " + usd(m.inversion - m.kit) + " (depende del punto)" : "inversión " + usd(m.inversion)) + " · con sus ingresos creciendo " + pct(m.crec_fq) + " por año", pb ? (pb <= F.META ? "fuerte" : "fuerte is-warn") : "fuerte is-bad"),
                 tarjeta("Le queda por mes (año 1)", usd(f.utilidadMes), usd(f.utilidadAnio) + " por año", null, f.utilidadMes > 0 ? "ok" : "bad"),
                 tarjeta("Margen neto", p1(f.margen), "de lo que factura"),
                 tarjeta("Retorno anual (ROI)", p1(f.roiAnual), "utilidad del año 1 / inversión total"),
@@ -167,7 +167,7 @@
             filas.push(["Le queda", f.utilidadMes]);
             res.appendChild(el("div", { class: "fr-dos" }, [
                 el("div", {}, [el("h3", { class: "fr-h3", text: "Un mes típico (año 1)" }), el("table", { class: "fr-tabla" }, [el("tbody", {}, filas.map(function (x, n) { return el("tr", { class: n === filas.length - 1 ? "fr-tot" : "" }, [el("td", { text: x[0] }), el("td", { class: x[1] < 0 ? "fr-mal" : "", text: usd(x[1]) })]); }))])]),
-                el("div", {}, [el("h3", { class: "fr-h3", text: "Punto de equilibrio" }), el("p", { style: "font-size:24px;font-weight:700;margin:4px 0", text: f.equilibrio == null ? "—" : usd(f.equilibrio) }), el("p", { class: "op-muted", text: "Ingresos por mes para no perder. Para recuperar todo en 2 años tiene que facturar " + usd(f.ingresosPara(24)) + " por mes; en 3 años, " + usd(f.ingresosPara(36)) + " (sin contar el crecimiento)." })])
+                el("div", {}, [el("h3", { class: "fr-h3", text: "Punto de equilibrio" }), el("p", { style: "font-size:24px;font-weight:700;margin:4px 0", text: f.equilibrio == null ? "—" : usd(f.equilibrio) }), el("p", { class: "op-muted", text: "Ingresos por mes para no perder. Para recuperar todo en " + F.META / 12 + " años tiene que facturar " + usd(f.ingresosPara(F.META)) + " por mes (sin contar el crecimiento)." })])
             ]));
             res.appendChild(el("h3", { class: "fr-h3", style: "margin-top:16px", text: "Proyección financiera a 10 años" }));
             res.appendChild(tabla10([["Ingresos del año", "ingresos", 1], ["Paga a Calistenia Company", "paga", -1], ["Costos", "gastos", -1], ["LE QUEDA EN EL AÑO", "utilidad", 2], ["Acumulado (arranca debiendo la inversión)", "acumulado", 1]], f.anios, { acumulado: 1 }));

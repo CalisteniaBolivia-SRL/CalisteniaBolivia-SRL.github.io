@@ -5,7 +5,7 @@
    ===================================================================================================== */
 (function (raiz) {
     "use strict";
-    var META = 36;   // meses en que el comprador debería recuperar su plata, si Dirección no pone otro
+    var META = 48;   // 4 años (Dirección, 25/12/2026): meses en que el comprador debería recuperar su plata, si no se pone otro
     function r2(n) { return Math.round(n * 100) / 100; }
     function num(v, d) { if (v == null || v === "" || typeof v === "boolean") return d; var n = Number(v); return isFinite(n) && n >= 0 ? n : d; }
 
@@ -43,6 +43,16 @@
         var i = num(s.crowd_pct, 0) / 100 * num(s.tasa, 0) / 1200 * (num(s.meses_obra, 0) + num(s.meses_venta, 0)), pct = (num(k.regalia, 0) + num(k.marketing, 0)) / 100;
         for (var n = 1; n <= 6; n++) { var c = paso * n, t = kit + c, pide = r2(t * (1 + GANAR / 100 + i)); l.push({ civil: c, total: t, pide: pide, venta: base != null && pct < 1 ? r2((pide / (num(k.meta, META) || META) + base) / (1 - pct)) : null }); }
         return l;
+    }
+    /* Las que ya están abiertas: cuánto vale lo que se invirtió (kit más obra civil) contra lo que un comprador puede pagar recuperando en la meta.
+       hecha = { sucursal: obra civil escrita por Dirección }; sin escribir se usa la de la sucursal tipo (estimada). */
+    function abiertas(lista, kit, tipo, hecha, k) {
+        var pct = (num(k.regalia, 0) + num(k.marketing, 0)) / 100, meta = num(k.meta, META) || META;
+        return (lista || []).map(function (x) {   // sin los costos de la sucursal se sabe lo invertido, pero no lo que paga un comprador
+            var ok = x.costo != null, h = num((hecha || {})[x.n], null), civil = h == null ? num(tipo, null) : h, inv = civil == null ? null : r2(kit + civil);
+            return { n: x.n, venta: x.venta, hecha: h, civil: civil, inversion: inv, vale: x.vale, paga: ok ? r2(Math.max(0, x.vale - kit)) : null, dif: inv == null || !ok ? null : r2(x.vale - inv),
+                necesita: ok && inv != null && pct < 1 ? r2((inv / meta + x.costo) / (1 - pct)) : null };
+        });
     }
     /* El mismo dato escrito en varios lugares. l = [{ donde, v }]; v null = usa el que manda. Se perdona 1 % por el redondeo del dólar. */
     function igual(manda, l) {
@@ -105,6 +115,6 @@
         if (!(d.gastoFranq > 0)) mas("pulir", "atender", "Atender una franquicia figura gratis", "En «Cuántas por año» el gasto por franquicia está en 0. Poné lo que cuestan las visitas y el soporte.", "construir");
         return L;
     }
-    var API = { META: META, GANAR: GANAR, obraMax: obraMax, puntos: puntos, BASES: BASES, sede: sede, valor: valor, igual: igual, revision: revision, r2: r2, num: num };
+    var API = { META: META, GANAR: GANAR, obraMax: obraMax, puntos: puntos, abiertas: abiertas, BASES: BASES, sede: sede, valor: valor, igual: igual, revision: revision, r2: r2, num: num };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PLANEXP = API;
 })(typeof window !== "undefined" ? window : this);
