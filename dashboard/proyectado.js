@@ -30,7 +30,8 @@
 
     var NUEVAS = window.PY_SOLO === "nuevas";   // el módulo «Vender franquicias nuevas» usa esta misma base
     var MIGRA = window.PY_SOLO === "migracion";   // y también el módulo «Migración a franquicia»
-    var S = { vista: NUEVAS ? "crecer" : MIGRA ? "migracion" : "limpio", cfg: {}, res: null, resErr: null, cf: null, cfErr: null, ing: null, ingErr: null, hist: {}, aj: E.ajustes({}), anio: null, detA: {}, cxA: {}, grA: {}, listo: false, paq: {}, snk: {}, suc: null, costoSede: null, cosTab: null, fuentes: {}, abre: {}, mesA: {}, planA: {} };
+    var CONSTR = window.PY_SOLO === "construir" && window.CONSTRUIR_UI;   // y «Construir y vender» (construir.js)
+    var S = { vista: CONSTR ? "cv_tipo" : NUEVAS ? "crecer" : MIGRA ? "migracion" : "limpio", cfg: {}, res: null, resErr: null, cf: null, cfErr: null, ing: null, ingErr: null, hist: {}, aj: E.ajustes({}), anio: null, detA: {}, cxA: {}, grA: {}, listo: false, paq: {}, snk: {}, suc: null, costoSede: null, cosTab: null, fuentes: {}, abre: {}, mesA: {}, planA: {} };
 
     /* ---------- leer ---------- */
     function traer(u) {
@@ -864,7 +865,7 @@
 
     function tabs() {
         var t = $("py-tabs"); t.textContent = "";
-        (NUEVAS ? [["crecer", "Proyección a 10 años"], ["unauna", "Una por una"]] : MIGRA ? [] : E.ESCENARIOS.filter(function (e) { return e.id !== "migracion"; }).map(function (e) { return [e.id, e.nombre]; }).concat([["ajustes", "Ajustes"]])).forEach(function (x) {
+        (CONSTR ? CONSTR.TABS : NUEVAS ? [["crecer", "Proyección a 10 años"], ["unauna", "Una por una"]] : MIGRA ? [] : E.ESCENARIOS.filter(function (e) { return e.id !== "migracion"; }).map(function (e) { return [e.id, e.nombre]; }).concat([["ajustes", "Ajustes"]])).forEach(function (x) {
             var b = el("button", { type: "button", role: "tab", class: S.vista === x[0] ? "is-on" : "", "aria-selected": S.vista === x[0] ? "true" : "false", text: x[1] });
             b.onclick = function () { S.vista = x[0]; pintar(); }; t.appendChild(b);
         });
@@ -887,7 +888,7 @@
             h.textContent = ""; h.appendChild(b); c.classList.add("py-pliega"); c.setAttribute("data-pliega", k);
             /* el título queda siempre a la vista; el resto se esconde al cerrar */
             var cab = h; while (cab.parentNode !== c) cab = cab.parentNode; cab.classList.add("py-pcab");
-            abrir(c, abiertos[k] != null ? !!abiertos[k] : S.vista === "migracion" ? /^Resultado/.test(t) : S.vista === "ajustes" || i === 0 || (S.vista === "crecer" && i === 1));
+            abrir(c, abiertos[k] != null ? !!abiertos[k] : S.vista === "migracion" ? /^Resultado/.test(t) : S.vista === "ajustes" || !!CONSTR || i === 0 || (S.vista === "crecer" && i === 1));
             b.onclick = function () { abrir(c, c.classList.contains("is-cerrado"), true); rot(); };
             /* las listas de adentro («Ver una por una») también siguen abiertas cuando se recalcula */
             [].slice.call(c.querySelectorAll("details")).forEach(function (d, j) { var kd = k + "|" + j; if (S.detA[kd]) d.open = true; d.addEventListener("toggle", function () { S.detA[kd] = d.open; }); });
@@ -896,10 +897,19 @@
         rot(); v.insertBefore(el("div", { class: "py-todo" }, [el("span", { class: "op-muted", text: "Tocá un título para abrirlo o achicarlo." }), todo]), v.firstChild);
     }
     function pintar() { pintarVista(); plegar($("py-vista")); }
+    /* Lo que «Construir y vender» necesita de acá: los mismos supuestos y datos que usan los otros módulos. */
+    var APRETADO = false; window.addEventListener("pointerdown", function () { APRETADO = true; }, true); ["pointerup", "pointercancel"].forEach(function (e) { window.addEventListener(e, function () { APRETADO = false; }, true); });
+    function ctxConstruir() {
+        var c = migCfg(), R = promSedes(), t = window.CONSTRUIR.tasaMedia(E.pagoDeuda(S.prest || [], 0, c.tc, 0).lista), fr = window.FRANQ.modelo(S.frModelo || {});
+        return { el: el, fmt: fmt, plata: plata, msg: msg, errTxt: errTxt, ref: ref, bloque: bloque, nomMes: nomMes, MON: MON, tc: c.tc, hoy: hoyISO(), tasaReal: t != null,
+            def: { costo: Math.round(fr.inversion), crowd_pct: 100, tasa: t, meses_obra: 3, meses_venta: 3, deja: 0, precio: c.precio_usd, cuota: c.cuota_usd, regalia: c.regalia, venta_mes: R ? Math.round(R.promedio / c.tc) : 0 },
+            repintar: function (arriba) { var y = window.scrollY, a = document.activeElement && document.activeElement.id, hacer = function () { var f = document.activeElement && document.activeElement.id || a; pintar(); window.scrollTo(0, arriba ? 0 : y); var i = f && $(f); if (i && !arriba) i.focus({ preventScroll: true }); }; /* si el cambio vino de tocar un botón, primero se deja terminar el toque */ if (APRETADO) window.addEventListener("pointerup", function () { setTimeout(hacer, 30); }, { once: true }); else setTimeout(hacer, 0); } };
+    }
     function pintarVista() {
         tabs(); var v = $("py-vista"); v.textContent = "";
         if (S.vista === "ajustes") { v.appendChild(vistaAjustes()); return; }
         if (!S.listo) { v.appendChild(el("p", { class: "op-muted", text: "Leyendo la planilla y los ingresos del sistema…" })); return; }
+        if (CONSTR) { v.appendChild(CONSTR.vista(S.vista, ctxConstruir())); return; }
         if (!S.res && !Object.keys(S.hist).length && !Object.keys(S.ing || {}).length) { avisos().forEach(function (a) { v.appendChild(a); }); return; }
         /* el crecimiento mira 10 años desde la migración, aunque en Ajustes se proyecten menos */
         var aj0 = S.aj, T; if (S.vista === "crecer") S.aj = Object.assign({}, aj0, { anios: Math.max(aj0.anios, CX + 2) }); try { T = armar(); } finally { S.aj = aj0; }
@@ -912,7 +922,7 @@
     function cargar() {
         msg("Leyendo…");
         return ref("archivos").get().then(function (d) { S.cfg = d.exists ? d.data() : {}; }, function (e) { msg(errTxt(e), "bad"); })
-            .then(function () { return Promise.all([leerResumen(), P.leerTc(db(), PY).catch(function () {}).then(leerCrowd), leerIngresos(), leerGuardado(), leerCostosTab()]); })
+            .then(function () { return Promise.all([leerResumen(), P.leerTc(db(), PY).catch(function () {}).then(leerCrowd), leerIngresos(), leerGuardado(), leerCostosTab(), CONSTR ? CONSTR.cargar(ref) : null]); })
             .then(function () { S.listo = true; msg(""); pintar(); });
     }
 
