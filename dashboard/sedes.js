@@ -92,8 +92,8 @@
             });
             var mol = PY ? Promise.resolve({}) : llamar("listar_molinetes", {});
             var costos = leerCostos(), planilla = costos.then(function (c) { return leerPlanilla(lista.map(function (k) { return { clave: k, nombre: nombres[k] }; }), c); }).catch(function () { return null; });
-            return Promise.all([mezclas, vencidos, conv, mol, costos, planilla, ultimos12(h)]).then(function (x) {
-                var mz = x[0], ven = x[1]; D_extra = { convenios: S.convenios(x[2]), molinetes: x[3].molinetes || [], costos: x[4], planilla: x[5], prom12: x[6] };
+            return Promise.all([mezclas, vencidos, conv, mol, costos, planilla, ultimos12(h), leerInteres()]).then(function (x) {
+                var mz = x[0], ven = x[1]; D_extra = { convenios: S.convenios(x[2]), molinetes: x[3].molinetes || [], costos: x[4], planilla: x[5], prom12: x[6], interes: x[7] };
                 var sedes = lista.map(function (k, i) {
                     var v = v30[k] || {}, as = asis[k] || {};
                     return { nombre: nombres[k], k: S.kpis({ alumnos: act[k] || 0, ingresos: Number(v.total) || 0, inscripciones: Number(v.ventas) || 0, ingresosAnt: ant[k] ? Number(ant[k].total) : null,
@@ -317,6 +317,18 @@
     }
 
     /* ---------- costos mensuales por sede (para el margen) ---------- */
+    /* Interés de inversionistas por mes, de toda la empresa. La planilla la lee solo Dirección y Administración (reglas de
+       pe_config); para los demás queda null y la columna no sale. Nada de esto se guarda. */
+    function leerInteres() {
+        if (!window.TESORERIA || !window.PUNTOS || !window.firebase || !firebase.apps.length || !firebase.auth().currentUser) return Promise.resolve(null);
+        var P = window.PUNTOS, db = firebase.firestore();
+        return db.collection((PY ? "py_" : "") + "pe_config").doc("archivos").get().then(function (d) {
+            var l = P.enlaces((d.exists && d.data().crowdfunding) || ""); if (!l.length) return null;
+            return P.leerTc(db, PY).then(function () {
+                return Promise.all(l.map(function (u) { return fetch(P.urlCsv(u) + "&_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) { return /^\s*<(!doctype|html)/i.test(t) ? [] : P.inversionistas(P.csv(t)); }, function () { return []; }); }));
+            }).then(function (ls) { var r = TESORERIA.interesMensual(P.unirInversionistas(ls), P.TC.v); return r.n ? r : null; });
+        }).catch(function () { return null; });
+    }
     function seccionCostos(sedes) {
         var sec = el("section", { class: "op-card" }, [el("h2", { text: "Costos mensuales por sede" }), el("p", { class: "sd-nota", text: "Lo que cuesta cada sede por mes (" + MON + "), leído de la planilla de punto de equilibrio. Con eso el tablero calcula el margen y cuántos alumnos necesita cada una para cubrir sus costos." })]);
         var pl = D.planilla, ps = (pl && pl.sedes) || {}, con = sedes.filter(function (s) { return ps[s.clave]; });
@@ -328,9 +340,12 @@
             SUELDOS_MAL = porTabs && (pl.pendientes || []).some(function (t) { return /sueldo/i.test(t); });
             if (SUELDOS_MAL) { var su = 0; (pl.comunes || []).forEach(function (c) { if (/^planilla/i.test(c.concepto)) su += c.monto; });
                 sec.appendChild(el("p", { class: "sd-aviso", role: "alert" }, [el("strong", { text: "Sueldos: dato en corrección. " }), "La planilla de sueldos todavía no tiene su Historial por sucursal, así que el tablero toma lo que figura pendiente" + (su ? " (" + plata(su) + " este mes)" : "") + " y lo reparte en partes iguales entre las sedes. Ese número puede no ser el costo real. Alquiler, servicios y el resto se siguen sumando normal. El tablero ya busca el Historial en todos los enlaces que la pestaña de sueldos trae arriba (detalle, oficina, atención al cliente, entrenadores, limpieza): cuando Administración comparta esos archivos con «cualquiera con el enlace», se corrige solo y este aviso desaparece."])); }
-            var cab = porTabs ? ["Sede", "Propio de la sede", "Ingreso promedio (12 meses)", "Promedio − propio", "Parte de lo común", "Costo del mes"] : ["Sede", "Egresos del mes", "Ingreso promedio (12 meses)", "Promedio − egresos", "De dónde salió"];
+            var cab = porTabs ? ["Sede", "Propio de la sede", "Ingreso promedio (12 meses)", "Promedio − propio", "Parte de lo común", "Costo del mes", "Resultado"].concat(D.interes ? ["Después de intereses"] : []) : ["Sede", "Egresos del mes", "Ingreso promedio (12 meses)", "Promedio − egresos", "De dónde salió"];
             /* al lado de lo propio: el ingreso promedio de los últimos 12 meses cerrados y lo que queda (promedio − propio) */
             var P12 = (D.prom12 && D.prom12.prom) || {};
+            var R = window.TESORERIA ? TESORERIA.resultadoSedes(con, ps, P12, D.interes ? D.interes.mensual : null) : { sedes: {}, sinIngreso: [], total: { n: 0 } };
+            var signo = function (n) { return n == null ? el("td", { text: "—" }) : el("td", { class: n >= 0 ? "sd-ok" : "sd-mal" }, [el("b", { text: (n > 0 ? "+" : "") + plata(n) })]); };
+            var finales = function (s) { var y = R.sedes[s.clave] || {}; return [signo(y.resultado)].concat(D.interes ? [signo(y.final)] : []); };
             var prom = function (s) { var p = P12[s.clave]; return el("td", { text: p ? plata(p.prom) : "—", title: p ? "Promedio de " + p.n + (p.n === 1 ? " mes" : " meses") + " con ventas (" + plata(p.suma) + " en total)" : "Sin ventas en los últimos 12 meses" }); };
             var dif = function (s, gasto) { var p = P12[s.clave]; if (!p) return el("td", { text: "—" }); var r = p.prom - gasto; return el("td", { class: r >= 0 ? "sd-ok" : "sd-mal", text: (r > 0 ? "+" : "") + plata(r) }); };
             sec.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "sd-tabla" }, [el("thead", {}, [el("tr", {}, cab.map(function (x) { return el("th", { text: x }); }))]),
@@ -338,9 +353,10 @@
                     var x = ps[s.clave]; if (!porTabs) return [el("tr", {}, [el("td", { text: s.nombre }), el("td", { text: plata(x.monto) }), prom(s), dif(s, x.monto), el("td", { text: x.de || "" })])];
                     var abierta = SEDE_ABIERTA === s.clave, sinAlq = !(x.lineas || []).some(function (l) { return l.rubro === "Alquiler" && l.monto > 0; });
                     var bot = el("button", { type: "button", class: "sd-ver", "aria-expanded": abierta ? "true" : "false", text: (abierta ? "▾ " : "▸ ") + s.nombre, title: "Ver qué costos se toman de esta sede", onclick: function () { SEDE_ABIERTA = abierta ? null : s.clave; pintar(); var d = document.getElementById("sd-det-" + (SEDE_ABIERTA || "")); if (d && d.scrollIntoView) d.scrollIntoView({ block: "nearest", behavior: "smooth" }); } });
-                    var fila = el("tr", {}, [el("td", {}, [bot]), el("td", {}, [plata(x.directo), sinAlq ? el("span", { class: "sd-mal", text: " · sin alquiler" }) : null]), prom(s), dif(s, x.directo), el("td", { text: plata(x.repartido) }), el("td", { text: plata(x.monto) })]);
-                    return abierta ? [fila, el("tr", { id: "sd-det-" + s.clave }, [el("td", { colspan: "6", class: "sd-det" }, [detalleSede(s, x, pl, rubrosEsperados(ps))])])] : [fila];
-                })))])]));
+                    var fila = el("tr", {}, [el("td", {}, [bot]), el("td", {}, [plata(x.directo), sinAlq ? el("span", { class: "sd-mal", text: " · sin alquiler" }) : null]), prom(s), dif(s, x.directo), el("td", { text: plata(x.repartido) }), el("td", { text: plata(x.monto) })].concat(finales(s)));
+                    return abierta ? [fila, el("tr", { id: "sd-det-" + s.clave }, [el("td", { colspan: String(cab.length), class: "sd-det" }, [detalleSede(s, x, pl, rubrosEsperados(ps))])])] : [fila];
+                })).concat(porTabs && R.total.n ? [el("tr", { class: "sd-total" }, [el("td", { text: "Total" + (R.sinIngreso.length ? " (" + R.total.n + " sedes)" : "") }), el("td", {}), el("td", { text: plata(R.total.ingreso) }), el("td", {}), el("td", {}), el("td", { text: plata(R.total.costo) }), signo(R.total.resultado)].concat(D.interes ? [signo(R.total.final)] : []))] : []))])]));
+            if (porTabs && R.total.n) sec.appendChild(el("p", { class: "sd-nota", text: "Resultado: ingreso promedio − costo del mes (lo propio más su parte de lo común). " + (D.interes ? "Después de intereses: además se resta la parte de cada sede en los intereses de inversionistas (" + plata(D.interes.mensual) + " por mes, " + plata(R.parteInteres) + " por sede, en partes iguales). No incluye devolución de capital." + (D.interes.sinTc ? " Falta el tipo de cambio: hay intereses en dólares sin sumar." : "") + " " : "") + "Es una guía de gestión, no el cierre contable: compara un promedio de 12 meses con el costo de este mes." + (pl.pendientes && pl.pendientes.length ? " Ojo: puede salir mejor de lo que es, porque de " + pl.pendientes.join(", ") + " solo se lee lo que falta pagar." : "") + (R.sinIngreso.length ? " Fuera del total por no tener ventas en 12 meses: " + R.sinIngreso.join(", ") + "." : "") }));
             if (D.prom12) sec.appendChild(el("p", { class: "sd-nota", text: "Ingreso promedio (12 meses): lo cobrado por mes de " + MESN[+D.prom12.desde.slice(5) - 1] + " " + D.prom12.desde.slice(0, 4) + " a " + MESN[+D.prom12.hasta.slice(5) - 1] + " " + D.prom12.hasta.slice(0, 4) + " (los últimos 12 meses cerrados; se actualiza solo cada mes). Una sede con menos de un año se promedia con los meses en que vendió. Promedio − propio: lo que le queda a la sede después de pagar lo suyo, antes de su parte de lo común." + (D.prom12.faltan ? " Ojo: " + D.prom12.faltan + " de los 12 meses no respondieron; se reintenta la próxima vez." : "") }));
             if (porTabs) sec.appendChild(el("p", { class: "sd-nota", text: "Tocá el nombre de una sede para ver, renglón por renglón, qué costos se le están tomando." }));
             if (porTabs && pl.comunes.length) {
