@@ -20,7 +20,7 @@
 <script src="cm-firebase.js?v=22"></script>
 <script src="puntos-logica.js?v=22"></script>
 <script src="franquicias-logica.js?v=16"></script>
-<script src="proyectado-logica.js?v=13"></script>
+<script src="proyectado-logica.js?v=14"></script>
 <script>
 /* Dirección y Administración, Bolivia o Paraguay. Siempre con el usuario del ERP. */
 (function () {
@@ -47,8 +47,11 @@
   .py-copia span { flex-basis: 100%; font-size: 13px; color: var(--kt-A4A8AF); } .py-copia b { font-size: 30px; line-height: 1.15; } .py-copia .py-usd { font-size: 19px; color: var(--kt-A4A8AF); } .py-copia small { flex-basis: 100%; font-size: 13px; }
   .py-copia .pos { color: var(--kt-6FBF95); } .py-copia .py-ojo { color: var(--kt-D9AE5B); }
   .py-bloque .py-grande { font-size: 16px; } .py-grande .py-queda { font-weight: 700; } .py-mas summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+  .py-tabla tr.py-mes td { color: var(--kt-A4A8AF); background: var(--kb-0D0E10); } .py-tabla tr.py-mes td:first-child { padding-left: 26px; }
+  .py-h3 { margin: 4px 0 5px; font-size: 14px; } .py-plan td:nth-child(2), .py-plan th:nth-child(2) { text-align: left; color: var(--kt-8D9299); font-size: 12px; } .py-plan td:first-child { white-space: normal; }
+  .py-plan input { font: inherit; box-sizing: border-box; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 6px 8px; border-radius: 0; } .py-plan .py-monto { width: 120px; text-align: right; } .py-plan .py-nom { width: 100%; min-width: 150px; } .py-plan .py-gran td { font-size: 16px; }
   @media (max-width: 860px) { .py-grupos { grid-template-columns: 1fr; } }
-  @media (max-width: 600px) { .py-bloque { padding: 14px 10px; } .py-bloque .py-tabla, .py-bloque .py-grande { font-size: 12px; } .py-bloque .py-tabla th, .py-bloque .py-tabla td { padding: 8px 4px; } .py-bloque .py-tabla th { font-size: 11px; white-space: normal; vertical-align: bottom; } .py-bloque .py-tabla td:first-child { white-space: normal; } .py-bloque .py-kpi { padding: 8px 4px; } .py-bloque .py-kpi b { font-size: 17px; } }
+  @media (max-width: 600px) { .py-bloque { padding: 14px 10px; } .py-bloque .py-tabla, .py-bloque .py-grande { font-size: 12px; } .py-bloque .py-tabla th, .py-bloque .py-tabla td { padding: 8px 4px; } .py-bloque .py-tabla th { font-size: 11px; white-space: normal; vertical-align: bottom; } .py-bloque .py-tabla td:first-child { white-space: normal; } .py-bloque .py-kpi { padding: 8px 4px; } .py-bloque .py-kpi b { font-size: 17px; } .py-plan td:nth-child(2) { white-space: normal; } .py-plan .py-monto { width: 84px; padding: 6px 4px; } .py-plan .py-nom { min-width: 120px; } }
   .py-alto { max-height: 460px; overflow: auto; } .py-paso h3 { margin: 0 0 6px; font-size: 15px; } .py-nota { display: block; white-space: normal; color: var(--kt-8D9299); font-size: 11px; font-weight: 400; }
   .py-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
   .py-kpi { padding: 12px; border: 1px solid var(--kl-2A2D31); background: var(--kb-131416); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -123,6 +126,6 @@
   <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
   <div id="py-vista" style="display:flex;flex-direction:column;gap:14px"></div>
 </main>
-<script src="proyectado.js?v=16"></script>
+<script src="proyectado.js?v=17"></script>
 </body>
 </html>

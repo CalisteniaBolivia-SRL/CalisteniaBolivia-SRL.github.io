@@ -149,7 +149,7 @@ test("migración: sin deuda no queda interés, aunque el interés venga de otro 
   const ks = ["2026-12", "2027-01", "2027-02"];
   const C = { mesHoy: "2026-12", ajustes: {}, baseIng: { texto: "x" }, extraMes: 90, meses: ks.map((k) => ({ mes: k, ingresos: 1000, egresos: 990, extra: 90, fuenteIng: "proy", fuenteGas: "proy" })) };
   const L = { meses: ks.map((k) => ({ mes: k, egresos: 600 })) };
-  const mig = (usd) => E.migracion(L, C, E.migracionCfg({ mes: "2027-01", sedes: 1, regalia: 10, backoffice_on: false, cuota_usd: usd, precio_usd: 0, central_usd: 0, tc: 7 }), prest);
+  const mig = (usd) => E.migracion(L, C, E.migracionCfg({ mes: "2027-01", sedes: 1, regalia: 10, backoffice_on: false, cuota_usd: usd, precio_usd: 0, central_usd: 0, anios_deuda: 0, tc: 7 }), prest);
   const t = mig(1000); assert.strictEqual(t.crowdDespues, 0); assert.ok(t.tipo.extra < 0.01); assert.strictEqual(t.anios[1].deudaCrowd, 0); assert.strictEqual(t.anios[0].deudaCrowd, 1900);
   const q = mig(100); assert.strictEqual(q.crowdDespues, 1200); assert.ok(q.tipo.extra > 0); assert.strictEqual(q.meses[2].deudaCrowd, 1200);
 });
@@ -203,7 +203,7 @@ test("migración: la venta paga primero la tasa más alta; el ahorro de interese
   const meses = ["2026-12", "2027-01", "2027-02"];
   const C = { mesHoy: "2026-12", ajustes: {}, baseIng: { texto: "x" }, extraMes: 50, meses: meses.map((k) => ({ mes: k, ingresos: 1000, egresos: 950, extra: 50, fuenteIng: "proy", fuenteGas: "proy" })) };
   const L = { meses: meses.map((k) => ({ mes: k, egresos: 600 })) };
-  const cfg = E.migracionCfg({ mes: "2027-01", sedes: 1, regalia: 10, backoffice: 0, backoffice_on: false, cuota_usd: 1000, precio_usd: 0, central_usd: 0, tc: 1 });
+  const cfg = E.migracionCfg({ mes: "2027-01", sedes: 1, regalia: 10, backoffice: 0, backoffice_on: false, cuota_usd: 1000, precio_usd: 0, central_usd: 0, anios_deuda: 0, tc: 1 });
   const m = E.migracion(L, C, cfg, [{ id: "x", acreedor: "X", moneda: "LOCAL", saldo: 2000, atrasos: 0, tasa: 12, cuotas: {} }]);
   assert.strictEqual(m.meses[1].entra, 0);              // los 1000 van todos a la deuda
   assert.strictEqual(m.meses[1].pagoDeuda, 1000);
@@ -234,3 +234,33 @@ test("metas: cuánto hay que cobrar por sucursal para cubrir el mes y para termi
   assert.strictEqual(E.metas(prest, Object.assign({}, x, { base: 400 })).usdEquilibrio, null);   // ni sin deuda alcanza
 });
 function r(n) { return Math.round(n * 100) / 100; }
+
+test("migración: lo que queda del crowdfunding se termina de pagar en los años elegidos", () => {
+  const meses = []; for (let i = 0; i < 40; i++) meses.push(P.sumarMes("2026-12", i));
+  const C = { mesHoy: "2026-12", ajustes: { crec_gas: 0 }, baseIng: { texto: "x" }, extraMes: 40, meses: meses.map((k) => ({ mes: k, ingresos: 1000, egresos: 940, extra: 40, fuenteIng: "proy", fuenteGas: "proy" })) };
+  const L = { meses: meses.map((k) => ({ mes: k, egresos: 600 })) };
+  const prest = [{ id: "a", acreedor: "A", moneda: "LOCAL", saldo: 1200, tasa: 24, cuotas: {} }, { id: "b", acreedor: "B", moneda: "LOCAL", saldo: 1600, tasa: 12, cuotas: {} }];
+  const mig = (o) => E.migracion(L, C, Object.assign(E.migracionCfg(Object.assign({ mes: "2027-01", sedes: 1, regalia: 10, backoffice_on: false, cuota_usd: 400, precio_usd: 0, central_usd: 0, tc: 1 }, o)), o), prest);
+  const m = mig({ anios_deuda: 2 });
+  assert.strictEqual(m.crowdDespues, 2400); assert.strictEqual(m.plan.length, 24); assert.strictEqual(m.finPlan, "2029-01");
+  const de = (k) => m.meses.find((x) => x.mes === k);
+  assert.strictEqual(de("2027-01").capital, 0); assert.strictEqual(de("2027-01").deudaCrowd, 2400);
+  assert.strictEqual(de("2027-02").capital, 100); assert.strictEqual(de("2027-02").extra, 32); assert.strictEqual(de("2027-02").egresos, 940 - 600 - 40 + 32 + 100);
+  assert.strictEqual(de("2027-03").extra, 30);                                    // baja primero la del 24 %: 100 × 2 %
+  assert.strictEqual(de("2029-01").deudaCrowd, 0); assert.strictEqual(de("2029-02").extra, 0); assert.strictEqual(de("2029-02").egresos, 300);
+  assert.strictEqual(Math.round(m.meses.reduce((s, x) => s + (x.capital || 0), 0)), 2400);
+  /* la fila del precio simulado da lo mismo que el mes tipo */
+  assert.ok(Math.abs(m.metas.fila(400).resultado - m.tipo.resultado) < 0.05);
+  const z = mig({ anios_deuda: 0 }); assert.strictEqual(z.plan.length, 0); assert.strictEqual(z.meses[39].deudaCrowd, 2400); assert.strictEqual(z.meses[39].extra, 32);
+  const c = mig({ anios_deuda: 0, central_mes: 50 }); assert.strictEqual(c.tipo.central, 50); assert.strictEqual(c.tipo.egresos, 940 - 600 - 8 + 50);
+});
+test("central: de la planilla quedan la oficina y los proveedores fijos, con lo más alto de 3 meses", () => {
+  const cab = '"","Detalle","Octubre (2026)","Noviembre (2026)","Diciembre (2026)"\n';
+  const f = {
+    "3.Planilla Sueldo": [{ g: P.csv(cab + '"25","Oficina","900,00","1.000,00","-"\n"25","Entrenadores","500,00","500,00","500,00"\n"","TOTAL","1.400,00","1.500,00","500,00"') }],
+    "4.Proveedores Fijos": [{ g: P.csv(cab + '"7","Sistema","300,00","300,00","300,00"\n"","TOTAL","300,00","300,00","300,00"') }],
+    "7.Creditos Bancarios": [{ g: P.csv(cab + '"7","Oficina banco","300,00","300,00","300,00"') }]
+  };
+  const l = E.central(P, f, "2026-12", new Date(2026, 11, 20));
+  assert.deepStrictEqual(l.map((x) => [x.c, x.m]), [["Oficina", 1000], ["Sistema", 300]]);
+});
