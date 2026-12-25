@@ -109,3 +109,13 @@ test("de punta a punta: guarda el origen, lo último bueno y el control de Parag
   await M.analizar(new Date("2026-12-25T12:00:00Z"), cae, db, cae);
   const w = db.D["merc_estado/ultimo"]; assert.equal(w.sede.ingresos, 200); assert.ok(w.origen.venta.viejo); assert.ok(w.fallas.some((f) => /Ventas por sucursal/.test(f)));
 });
+test("Dirección ve el módulo aunque su rol esté configurado sin él; el resto, solo si su rol lo tiene marcado", () => {
+  const vm = require("node:vm"), fs = require("node:fs"), path = require("node:path");
+  const c = { localStorage: { getItem: () => null, setItem() {} }, document: {} }; c.window = c;
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../dashboard/modulos.js"), "utf8"), c);
+  const ve = (pais, permisos, modulos) => c.CM_MODULOS.filtrar({ pais, permisos, modulos: modulos, cfg: {} }).tabs.some((m) => m.id === "estudio_mercado");
+  ["bolivia", "paraguay"].forEach((p) => {
+    assert.ok(ve(p, ["direccion"], ["ejecutiva"])); assert.ok(ve(p, ["direccion"], null)); assert.ok(ve(p, ["administracion"], ["estudio_mercado"]));
+    assert.ok(!ve(p, ["administracion"], ["ejecutiva"])); assert.ok(!ve(p, ["atc"], ["atc"]));
+  });
+});

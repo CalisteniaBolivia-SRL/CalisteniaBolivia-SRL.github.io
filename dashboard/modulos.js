@@ -176,7 +176,7 @@
         /* «tambien»: módulo nuevo que acompaña a otros: lo ve el rol que ya ve cualquiera de ellos (sin reconfigurar roles). */
         var esDir = perms.indexOf("direccion") >= 0 || perms.indexOf("todo") >= 0;
         /* Lo exclusivo de Dirección (Ubicación, Clientes de la app) no se esconde por la configuración de roles: si es Dirección, lo ve. */
-        var deRol = function (m) { return !porRol || (esDir && (m.id === "ubicacion" || m.id === "clientes_app" || m.id === "computadoras" || m.id === "muro_pcs" || m.id === "camaras_sucursales" || m.id === "robos" || m.id === "huellero" || m.id === "debito" || m.id === "promociones")) || (m.todos && !m.elegible) || porRol.indexOf(m.id) >= 0 || (m.alias && porRol.indexOf(m.alias) >= 0) || (m.tambien || []).some(function (t) { return porRol.indexOf(t) >= 0; }); };
+        var deRol = function (m) { return !porRol || (esDir && (m.id === "ubicacion" || m.id === "clientes_app" || m.id === "computadoras" || m.id === "muro_pcs" || m.id === "camaras_sucursales" || m.id === "robos" || m.id === "huellero" || m.id === "debito" || m.id === "promociones" || m.id === "estudio_mercado")) || (m.todos && !m.elegible) || porRol.indexOf(m.id) >= 0 || (m.alias && porRol.indexOf(m.alias) >= 0) || (m.tambien || []).some(function (t) { return porRol.indexOf(t) >= 0; }); };
         var pant = MODULOS.filter(function (m) { return m.tipo === "pantalla" && tieneAlguno(m, perms) && visible(m, pais, cfg) && deRol(m); });
         var tabs = MODULOS.concat(pais === "hybrid" ? PROPIOS_HYBRID : []).filter(function (m) { return m.tipo === "tablero" && tieneAlguno(m, perms) && visible(m, pais, cfg) && deRol(m); });
         return { pais: pais, perms: perms, pant: pant, tabs: tabs };
