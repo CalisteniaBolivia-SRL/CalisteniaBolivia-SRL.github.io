@@ -384,6 +384,9 @@ exports.appPreviaAviso = require("./app-previa-aviso").appPreviaAviso;
 /* Tipos de cambio de cada día (banco central de Bolivia y de Paraguay) para la Vista del grupo. */
 exports.cambioDia = require("./cambio").cambioDia;
 
+/* Estudio de mercado: cada mañana analiza los 35 países de América (monedas, economía, impuestos, riesgo). */
+exports.mercadoDia = require("./mercado").mercadoDia;
+
 // Pagos y compromisos: lee las planillas de detalle, avisa cada mañana y anota los pagos en Google Sheets.
 exports.pagos = require("./pagos").pagos;
 exports.pagosAviso = require("./pagos").pagosAviso;

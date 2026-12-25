@@ -78,6 +78,10 @@ service cloud.firestore {
         && request.resource.data.cambio.BOB is number && request.resource.data.cambio.BOB > 0
         && request.resource.data.cambio.PYG is number && request.resource.data.cambio.PYG > 0 && texto('por', 120);
     }
+    // Estudio de mercado (estudio-mercado.html): lo escribe solo el servidor (función mercadoDia). Dirección y Administración, los dos países.
+    function veMercado() { return permiso('direccion') || permiso('administracion') || permisoPY('direccion') || permisoPY('administracion'); }
+    match /merc_estado/{d} { allow read: if d == 'ultimo' && veMercado(); allow write: if false; }
+    match /merc_hist/{mes} { allow read: if veMercado(); allow write: if false; }
     // Tipos de cambio de cada día (banco central de cada país): los escribe solo el servidor.
     match /hold_tc/{mes} { allow read: if dueno(); allow write: if false; }
 
