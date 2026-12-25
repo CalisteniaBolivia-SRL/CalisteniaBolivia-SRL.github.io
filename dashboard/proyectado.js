@@ -143,9 +143,18 @@
         Object.keys(S.cosTab || {}).forEach(function (k) { var v = 0; Object.keys(S.cosTab[k]).forEach(function (t) { if (re.test(E.norm(t))) v += S.cosTab[k][t]; }); if (v > (m[k] || 0)) m[k] = v; });
         return m;
     }
+    /* Proveedores temporales: lo que trae la planilla de cada mes y, en los que vienen, cada proveedor hasta su último mes. */
+    function temporalesDe(mk) {
+        var m = cuotasDe(/temporal/), t = P.TABS_PE.filter(function (x) { return /temporal/i.test(x); })[0], fu = (S.fuentes && S.fuentes[t]) || [], ms = [];
+        fu.forEach(function (f) { for (var i = 0; i < 3; i++) ms.push(E.renglones(P, f.g, P.sumarMes(mk, -i), new Date())); });
+        S.temps = E.listaTemporales(ms, S.tempG, S.aj.fin_prov, mk);
+        if (fu.length && JSON.stringify(S.temps) !== JSON.stringify(S.tempG || [])) { S.tempG = S.temps; ref("proyectado").set({ temporales: S.temps }, { merge: true }).catch(function () {}); }
+        var plan = E.planTemporales(S.temps, S.aj.fin_prov, mk); Object.keys(plan).forEach(function (k) { if (!(m[k] >= plan[k])) m[k] = plan[k]; });
+        return m;
+    }
     function leerGuardado() {
         var fr = db().collection((PY ? "py_" : "") + "fr_franquicia").doc("_modelo").get().then(function (d) { S.frModelo = d.exists ? d.data() : null; }, function () { S.frModelo = null; });
-        return Promise.all([fr, ref("proyectado").get().then(function (d) { var x = d.exists ? d.data() : {}; S.hist = x.historial || {}; S.aj = E.ajustes(x.ajustes || {}); S.mig = x.migracion || {}; }, function () {})]);
+        return Promise.all([fr, ref("proyectado").get().then(function (d) { var x = d.exists ? d.data() : {}; S.hist = x.historial || {}; S.aj = E.ajustes(x.ajustes || {}); S.mig = x.migracion || {}; S.tempG = x.temporales || []; }, function () {})]);
     }
     /* Cuántas sucursales pasan a franquicia: las que venden (sin la oficina). */
     function contarSedes() {
@@ -171,7 +180,7 @@
         /* si la planilla trae la lista de préstamos, el interés sale de ahí: cada uno con su tasa */
         var ip = E.interesPrest(S.prest || [], tcHoy()); if (ip.mes > 0 || ip.sinTipoCambioUSD > 0) it = ip;
         var extra = S.aj.interes_mes > 0 ? S.aj.interes_mes : it.mes;
-        var cuotas = cuotasDe(/prestamo|finiquito/), temporales = cuotasDe(/temporal/), base = { ingresos: u.ingresos, hoy: hoy, ajustes: S.aj };
+        var cuotas = cuotasDe(/prestamo|finiquito/), temporales = temporalesDe(hoy.slice(0, 7)), base = { ingresos: u.ingresos, hoy: hoy, ajustes: S.aj };
         var T = {
             interes: it, extra: extra, manual: S.aj.interes_mes > 0,
             limpio: E.proyectar(Object.assign({ egresos: u.egresos.limpio }, base)),
@@ -352,7 +361,7 @@
         if (m.migrado) return el("p", { class: "op-muted", text: "Simulado: venden " + plata(m.red) + " y cobramos " + plata(m.cobro) + (m.pagoDeuda ? ". Con la venta se pagan " + plata(m.pagoDeuda) + " del crowdfunding" : "") + (m.entra ? (m.pagoDeuda ? " y sobran " : " + ") + plata(m.entra) : "") + (m.menosInteres ? ". Intereses del crowdfunding: " + plata(m.menosInteres) + " menos por mes" : "") + ". Egresos: " + (m.egresos == null ? "—" : plata(m.egresos)) + " (sin " + plata(m.sucursales || 0) + " de las sucursales, con " + plata(m.central || 0) + " de la central" + (m.cuotas ? ", con " + plata(m.cuotas) + " de préstamos por pagar y finiquitos" : "") + (m.temporales ? ", con " + plata(m.temporales) + " de proveedores temporales" : "") + ")." });
         if (m.fuenteGas === "sin") return el("p", { class: "op-muted", text: "Antes de la planilla: no hay egresos cargados." });
         if (m.fuenteGas === "real") return tablaRubros(m.mes, id, m.egresos, m.extra);
-        return el("p", { class: "op-muted", text: "Mes proyectado: parte de " + plata(p.baseGas.valor) + " (" + p.baseGas.texto + "), sube " + S.aj.crec_gas + " % por año" + (id === "limpio" ? "" : " y suma los préstamos y finiquitos que la planilla ya trae para ese mes" + (m.temporales ? ", más " + plata(m.temporales) + " de proveedores temporales (hasta " + mesLargo(S.aj.fin_temp) + ")" : "")) + (m.extra ? ", más " + plata(m.extra) + " de intereses" : "") + "." });
+        return el("p", { class: "op-muted", text: "Mes proyectado: parte de " + plata(p.baseGas.valor) + " (" + p.baseGas.texto + "), sube " + S.aj.crec_gas + " % por año" + (id === "limpio" ? "" : " y suma los préstamos y finiquitos que la planilla ya trae para ese mes" + (m.temporales ? ", más " + plata(m.temporales) + " de proveedores temporales" : "")) + (m.extra ? ", más " + plata(m.extra) + " de intereses" : "") + "." });
     }
 
     function tag(f) { return f === "real" ? el("span", { class: "py-tag real", text: "real" }) : f === "mixto" ? el("span", { class: "py-tag mixto", text: "real + proyectado" }) : f === "curso" ? el("span", { class: "py-tag curso", text: "en curso" }) : el("span", { class: "py-tag", text: "proyectado" }); }
@@ -495,7 +504,7 @@
             el("div", { class: "py-kpi" }, [el("span", { text: "Ingreso por mes" }), el("b", { text: plata(eq.ingresoMes) }), el("small", { text: "Base: " + p.baseIng.texto })]),
             el("div", { class: "py-kpi" }, [el("span", { text: "Ingresos " + (anioHoy ? anioHoy.anio : "") }), el("b", { text: anioHoy ? plata(anioHoy.ingresos) : "—" }), el("small", { text: "Lo real del año + lo que falta proyectado" })])])); }
         else s1.appendChild(el("div", { class: "py-kpis", style: "margin-top:12px" }, [
-            el("div", { class: "py-kpi is-fuerte" }, [el("span", { text: "Punto de equilibrio (egreso por mes)" }), el("b", { text: plata(eq.egresoMes) }), el("small", { text: "Base: " + p.baseGas.texto + (p.cuotaMes ? " + préstamos y finiquitos de este mes " + plata(p.cuotaMes) + " (después, solo lo que trae la planilla)" : "") + (p.tempMes ? " + proveedores temporales " + plata(p.tempMes) + " (hasta " + mesLargo(S.aj.fin_temp) + ")" : "") + (p.extraMes ? " + intereses " + plata(p.extraMes) : "") })]),
+            el("div", { class: "py-kpi is-fuerte" }, [el("span", { text: "Punto de equilibrio (egreso por mes)" }), el("b", { text: plata(eq.egresoMes) }), el("small", { text: "Base: " + p.baseGas.texto + (p.cuotaMes ? " + préstamos y finiquitos de este mes " + plata(p.cuotaMes) + " (después, solo lo que trae la planilla)" : "") + (p.tempMes ? " + proveedores temporales " + plata(p.tempMes) + " (cada uno hasta su último mes)" : "") + (p.extraMes ? " + intereses " + plata(p.extraMes) : "") })]),
             el("div", { class: "py-kpi" }, [el("span", { text: "Ingreso por mes" }), el("b", { text: plata(eq.ingresoMes) }), el("small", { text: "Base: " + p.baseIng.texto })]),
             el("div", { class: "py-kpi " + (eq.margenMes >= 0 ? "is-ok" : "is-bad") }, [el("span", { text: "Resultado por mes" }), el("b", { text: plata(eq.margenMes) }), el("small", { text: "Cubre " + pct(eq.cobertura) + " del equilibrio" })]),
             el("div", { class: "py-kpi " + (anioHoy && anioHoy.resultado >= 0 ? "is-ok" : "is-bad") }, [el("span", { text: "Resultado " + (anioHoy ? anioHoy.anio : "") }), el("b", { text: anioHoy ? plata(anioHoy.resultado) : "—" }), el("small", { text: "Lo real del año + lo que falta proyectado" })]),
@@ -543,11 +552,11 @@
 
     /* ---------- ajustes ---------- */
     function vistaAjustes() {
-        var A = S.aj, ent = {};
+        var A = S.aj, ent = {}, prov = {};
         function campo(k, txt, ayuda, attrs) { var i = el("input", Object.assign({ type: "number", step: "any", value: A[k] }, attrs || {})); ent[k] = i; return el("label", {}, [txt, i, el("small", { text: ayuda })]); }
         function sel(k, txt, ops, ayuda) { var s = el("select", {}, ops.map(function (o) { var op = el("option", { value: o[0], text: o[1] }); if (A[k] === o[0]) op.selected = true; return op; })); ent[k] = s; return el("label", {}, [txt, s, el("small", { text: ayuda })]); }
         var g = el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar ajustes", onclick: function () {
-            var a = { v: 4 }; Object.keys(ent).forEach(function (k) { a[k] = ent[k].value; }); a = E.ajustes(a);
+            var a = { v: 4 }; Object.keys(ent).forEach(function (k) { a[k] = ent[k].value; }); a.fin_prov = Object.assign({}, A.fin_prov); Object.keys(prov).forEach(function (k) { a.fin_prov[k] = prov[k].value; }); a = E.ajustes(a);
             g.disabled = true; msg("Guardando…");
             ref("proyectado").set({ ajustes: a, fecha_aj: new Date().toISOString(), por: (window.CM_USUARIO && CM_USUARIO.nombre) || "" }, { merge: true })
                 .then(function () { S.aj = a; msg("Ajustes guardados para este país.", "ok"); S.vista = "limpio"; pintar(); }, function (e) { msg(errTxt(e), "bad"); g.disabled = false; });
@@ -558,11 +567,13 @@
                 campo("crec_gas", "Crecimiento de egresos por año (%)", "Inflación de alquileres, sueldos y servicios."),
                 sel("base_ing", "Cómo se proyectan los ingresos", [["doce", "Promedio de los últimos 12 meses cerrados"], ["historico", "Con el histórico: el mismo mes del año pasado × la tendencia de los últimos 12 meses"], ["tres", "Promedio de los 3 últimos meses cerrados"], ["ultimo", "Último mes cerrado"], ["curso", "Mes en curso estimado a fin de mes"]], "Por defecto, el promedio de los últimos 12 meses cerrados (un año completo, con meses buenos y malos). Con el histórico se respeta la temporada de cada mes (enero, julio y diciembre bajan; septiembre y octubre suben). Las otras parten de un monto fijo y crecen con el % de arriba."),
                 sel("base_gas", "Egreso por mes de partida", [["alto", "El mes más alto de los últimos 3"], ["tres", "Promedio de los 3 últimos meses hasta hoy"], ["ultimo", "Último mes hasta hoy"]], "Desde dónde arrancan los egresos proyectados. Los meses futuros de la planilla no se usan: vienen cargados a medias."),
-                campo("fin_temp", "Último mes de proveedores temporales", "Hasta ese mes se proyectan; después ya no están. Los préstamos por pagar y finiquitos terminan solos, con las cuotas de la planilla.", { type: "month" }),
                 campo("anios", "Años a proyectar", "De 1 a 20.", { step: "1", min: "1", max: "20" }),
                 campo("tipo_cambio", "Tipo de cambio (" + MON + " por dólar)", "Para pasar a " + MON + " los intereses del crowdfunding que están en dólares. 0 = no se suman."),
                 campo("interes_mes", "Interés de crowdfunding por mes (" + MON + ")", "Opcional. Si ponés un número, se usa este en lugar del que sale de la planilla.")
-            ]), el("div", { class: "op-acc", style: "margin-top:12px" }, [g])]);
+            ]),
+            (S.temps || []).length ? el("div", { style: "margin-top:14px" }, [el("h3", { text: "Proveedores temporales: último mes de cada uno" }), el("p", { class: "op-muted", text: "Vacío: termina con lo que trae la planilla. Los préstamos por pagar y finiquitos terminan solos, con sus cuotas." }),
+                el("div", { class: "py-form" }, S.temps.map(function (x) { var i = el("input", { type: "month", value: E.finProv(x.n, A.fin_prov) }); prov[E.norm(x.n)] = i; return el("label", {}, [x.n, i, el("small", { text: plata(x.monto) + " por mes" })]); }))]) : null,
+            el("div", { class: "op-acc", style: "margin-top:12px" }, [g])]);
     }
 
     function avisos() {

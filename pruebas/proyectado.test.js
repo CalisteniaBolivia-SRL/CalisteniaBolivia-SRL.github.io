@@ -121,21 +121,28 @@ test("préstamos y finiquitos: se suman en su mes y no se repiten para siempre",
   assert.strictEqual(p.equilibrio.egresoMes, 640); assert.strictEqual(g("2026-12"), 640);
   assert.strictEqual(g("2027-01"), 590); assert.strictEqual(g("2027-02"), 500); assert.strictEqual(g("2030-02"), 500);
 });
-test("proveedores temporales: hasta el mes de los ajustes y después nada; el mes tipo de la migración va sin lo que termina", () => {
+test("proveedores temporales: cada uno hasta su último mes; el mes tipo de la migración va sin lo que termina", () => {
+  const meses = [[{ n: "Máquina X", monto: 60 }, { n: "Camión", monto: 10 }], [{ n: "Máquina X", monto: 20 }]];
+  const cfg = E.ajustes({ fin_prov: { "maquina x": "2027-04", roto: "mal" } }).fin_prov;
+  assert.deepStrictEqual(cfg, { "maquina x": "2027-04", roto: "" });
+  const lista = E.listaTemporales(meses, [], cfg, "2026-12"); assert.strictEqual(lista.length, 2);
+  assert.deepStrictEqual(E.planTemporales(lista, cfg, "2026-12"), { "2027-01": 60, "2027-02": 60, "2027-03": 60, "2027-04": 60 });
+  // la planilla lo puso en 0 al pagarlo: vale lo guardado mientras el plan siga; el que ya terminó no vuelve
+  assert.deepStrictEqual(E.listaTemporales([[]], lista, cfg, "2027-02"), [{ n: "Máquina X", monto: 60 }]);
+  assert.deepStrictEqual(E.listaTemporales([[]], lista, cfg, "2027-05"), []);
+  assert.strictEqual(E.finProv("Equipo Hyrox", {}), "2027-04"); assert.strictEqual(E.finProv("Equipo Hyrox", { "equipo hyrox": "" }), ""); assert.strictEqual(E.finProv("Camión", {}), "");
   const b = { ingresos: { "2026-11": 900 }, hoy: "2026-12-24" }, aj = { crec_gas: 0, anios: 2 };
-  const gas = { "2026-11": 300, "2026-12": 700, "2027-01": 90 }, cuotas = { "2026-12": 140, "2027-01": 90, "2027-02": 40 }, temporales = { "2026-12": 60 };
+  const gas = { "2026-11": 300, "2026-12": 710, "2027-01": 90 }, cuotas = { "2026-12": 140, "2027-01": 90, "2027-02": 40 };
+  const temporales = Object.assign({ "2026-12": 70 }, E.planTemporales(lista, cfg, "2026-12"));
   const C = E.proyectar(Object.assign({ egresos: gas, cuotas, temporales, extraMes: 50, ajustes: aj }, b));
   const g = (p, k) => p.meses.find((m) => m.mes === k).egresos;
-  assert.strictEqual(C.equilibrio.egresoMes, 750); assert.strictEqual(g(C, "2026-12"), 750);
-  assert.strictEqual(g(C, "2027-01"), 500 + 90 + 60 + 50); assert.strictEqual(g(C, "2027-12"), 500 + 60 + 50); assert.strictEqual(g(C, "2028-01"), 550);
-  const c2 = E.proyectar(Object.assign({ egresos: gas, cuotas, temporales, ajustes: Object.assign({ fin_temp: "2027-03" }, aj) }, b));
-  assert.strictEqual(g(c2, "2027-03"), 560); assert.strictEqual(g(c2, "2027-04"), 500);
-  assert.strictEqual(E.ajustes({ fin_temp: "mal" }).fin_temp, "2027-12");
+  assert.strictEqual(C.equilibrio.egresoMes, 760); assert.strictEqual(g(C, "2027-01"), 500 + 90 + 60 + 50);
+  assert.strictEqual(g(C, "2027-04"), 610); assert.strictEqual(g(C, "2027-05"), 550);
   const L = E.proyectar(Object.assign({ egresos: { "2026-12": 400 }, ajustes: aj }, b));
   const m = E.migracion(L, C, E.migracionCfg({ mes: "2027-01", sedes: 1, cuota_usd: 0, central_usd: 0, tc: 1 }));
   assert.strictEqual(m.tipo.mes, "2027-02"); assert.strictEqual(g(m, "2027-02"), 100 + 40 + 60 + 50);
-  assert.strictEqual(m.equilibrio.egresoMes, 100 + 50); assert.strictEqual(m.tipo.hoy.egresos, 650);
-  assert.deepStrictEqual(m.terminan, { cuotas: { hasta: "2027-02", total: 130 }, temporales: { hasta: "2027-12", total: 720 } });
+  assert.strictEqual(m.equilibrio.egresoMes, 150); assert.strictEqual(m.tipo.hoy.egresos, 650);
+  assert.deepStrictEqual(m.terminan, { cuotas: { hasta: "2027-02", total: 130 }, temporales: { hasta: "2027-04", total: 240 } });
 });
 
 const P = require("../dashboard/puntos-logica.js");
