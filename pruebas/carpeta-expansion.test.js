@@ -2,7 +2,7 @@
 const test = require("node:test"), assert = require("node:assert"), fs = require("node:fs"), path = require("node:path"), vm = require("node:vm");
 const D = path.join(__dirname, "..", "dashboard"), leer = (f) => fs.readFileSync(path.join(D, f), "utf8");
 const ctx = { window: {}, localStorage: { getItem: () => null, setItem() {} } }; vm.runInNewContext(leer("modulos.js"), ctx);
-const M = ctx.window.CM_MODULOS, MODS = ["construir_vender", "proyectado", "migracion_franquicia", "franquicias", "vender_franquicias"];
+const M = ctx.window.CM_MODULOS, MODS = ["plan_expansion", "proyectado", "migracion_franquicia", "construir_vender", "vender_franquicias", "franquicias"];
 const ve = (pais, permisos, modulos) => M.filtrar({ pais, permisos, modulos, cfg: {} }).tabs.map((m) => m.id);
 
 test("es la primera carpeta y tiene sus módulos, en orden", () => {
@@ -25,5 +25,6 @@ test("cada página existe, está lista para Paraguay y tiene manual; el enlace v
     const f = M.lista.find((m) => m.id === id).href("bolivia");
     assert.ok(fs.existsSync(path.join(D, f)), f); assert.ok(leer("pais.js").includes('"' + f + '"'), f); assert.ok(leer("manual.html").includes('{ id: "' + id + '"'), id);
   });
+  MODS.forEach((id) => assert.ok(leer(M.lista.find((m) => m.id === id).href("bolivia")).includes("expansion-barra.js"), id));
   assert.match(leer("ejecutiva.html"), /#proyectado/); assert.doesNotMatch(leer("ejecutiva.html"), /id: "proyectado"/);
 });
