@@ -20,7 +20,7 @@
         { id: "crowdfunding", nombre: "Punto de equilibrio + responsabilidades + crowdfunding", ayuda: "Todo lo anterior más los intereses del crowdfunding." },
         { id: "migracion", nombre: "Migración a franquicia", ayuda: "Simulación: vendemos todas las sucursales y pasan a ser franquicias. Desde el mes de la migración dejamos de cobrar las ventas y de pagar los costos de las sucursales; cobramos regalía y fee de administración sobre lo que venden, más el precio de venta y la cuota de entrada de cada una ese mes. Quedan nuestras responsabilidades, los intereses del crowdfunding y el costo de la central." }
     ];
-    /* Valores por defecto de la migración (los del modelo de Franquicias; Dirección los cambia en la pestaña). */
+    /* Valores por defecto de la migración (los del modelo de Franquicias; Dirección los cambia en su módulo). */
     var MIGRACION = { mes: "", sedes: 0, regalia: 10, backoffice: 5.5, backoffice_on: true, cuota_usd: 25000, precio_usd: 0, central_usd: 500, anios_deuda: 5, tc: 0 };
     function migracionCfg(c, modeloFr) {
         c = c || {}; var m = modeloFr || {}, o = {};

@@ -654,3 +654,7 @@ Pedido del director: en sucursales sin molinete, el cliente pone la huella en un
 - Servidor: `functions/publicidad.js` (adsSync cada hora: **falta su primera publicación a mano**, el flujo no publica funciones nuevas; mientras tanto el tablero trae de Meta al abrirse si pasó más de una hora; «Traer ahora» por igConectar accion publicidad_sync). Conexión: igConectar con `publicar: "publicidad"` pide además ads_read, leads_retrieval, pages_manage_ads.
 - **Falta (Dirección, una vez por país):** tocar «Conectar publicidad de Meta» y entrar con el Facebook que administra la página y la cuenta publicitaria. Si Facebook responde «Invalid Scopes», hay que habilitar en la app de Meta (developers.facebook.com) los casos de uso de Marketing API (ads_read) y de leads (leads_retrieval).
 - Después: llevar los leads sin compra a la cola de ATC (comercial) para que los llamen.
+
+## Carpeta «Expansión y franquicias» (25/12/2026)
+- Hecho: primera carpeta del portal, en Bolivia y Paraguay, con Proyectado (salió del Pulso ejecutivo), Migración a franquicia (salió de Proyectado; `migracion-franquicia.html`), Franquicias y Vender franquicias nuevas. Mismos cálculos y mismos datos guardados.
+- Falta (a definir con el director): el módulo que siga cada sucursal desde que se construye hasta que se vende (costo de obra, de dónde salió la plata, apertura, venta como franquicia y devolución del crowdfunding), y unir los cálculos repetidos (proyección a 10 años y venta de una sede están en dos lugares).
