@@ -17,7 +17,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=22"></script>
-<script src="promociones-logica.js?v=1"></script>
+<script src="promociones-logica.js?v=2"></script>
 <script>
 /* Marketing, Dirección y Administración (Bolivia o Paraguay). Siempre con el usuario del ERP. */
 (function () {
@@ -40,6 +40,7 @@
   .pr-barra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 6px 0 4px; }
   .pr-barra select { font: inherit; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 6px 8px; }
   .pr-barra label { display: flex; gap: 6px; align-items: center; }
+  .pr-avisos { margin: 6px 0 10px; padding: 8px 12px 8px 28px; border-left: 3px solid #D9A441; }
   .pr-aviso { border-left: 3px solid #D9A441; }
   details.op-card summary { cursor: pointer; font-weight: 600; }
   @media (max-width: 1000px) { .pr-kpis { grid-template-columns: 1fr 1fr; } }
@@ -72,6 +73,6 @@
   <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
   <div id="pr-contenido"></div>
 </main>
-<script src="promociones.js?v=1"></script>
+<script src="promociones.js?v=2"></script>
 </body>
 </html>

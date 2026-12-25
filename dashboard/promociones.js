@@ -109,6 +109,28 @@
     var COLOR = { verde: "is-ok", amarillo: "is-warn", rojo: "is-bad", gris: "is-gris" };
     function kpi(t, v, s, c) { return el("article", { class: "op-card pr-kpi " + (c || "") }, [el("h2", { text: t }), el("p", { class: "pr-v", text: v }), el("p", { class: "op-muted", text: s })]); }
 
+    /* Control de precios: lo que hoy se puede vender en caja. No depende del período ni de la sucursal elegida. */
+    function seccionCaja(ref) {
+        var sec = el("section", { class: "op-card" }, [el("h2", { text: "Qué se vende hoy en caja" })]);
+        if (!(CACHE.paquetes || []).length) { sec.appendChild(el("p", { class: "op-muted", text: "No se pudo leer la lista de paquetes. Volvé a abrir la página en un momento." })); return sec; }
+        var E = L.enCaja(CACHE.paquetes, CACHE.ventas, { hoy: hoy(), precioNormal: ref }), av = [];
+        if (E.sinMensual) av.push("El plan mensual a precio normal (" + plata(E.precioNormal) + ") no está entre los paquetes que se pueden vender en caja.");
+        E.repetidos.forEach(function (g) { av.push("Casi iguales (mismos días, mismas personas, precio parecido): " + g.join(" · ") + "."); });
+        if (E.vencidas.length) av.push("Fuera de fecha: " + E.vencidas.join(" · ") + ".");
+        sec.appendChild(el("p", { class: "op-muted", text: E.filas.length + " paquetes a la venta, " + E.promos + " por debajo del precio normal. Todas las sucursales." }));
+        if (av.length) sec.appendChild(el("ul", { class: "pr-avisos" }, av.map(function (x) { return el("li", { text: x }); })));
+        var cab = ["Paquete", "Precio", "Días", "Personas", MON + " por persona y mes", "Descuento", "Tiene que traer", "Ventas 30 días", "Última venta"];
+        sec.appendChild(el("div", { class: "pr-wrap" }, [el("table", { class: "op-tabla" }, [
+            el("thead", {}, [el("tr", {}, cab.map(function (x, i) { return el("th", { class: i ? "is-n" : "", text: x }); }))]),
+            el("tbody", {}, E.filas.map(function (f) {
+                return el("tr", {}, [f.paquete, plata(f.precio), f.dias, f.personas, f.corto ? "pase corto" : plata(f.ppm), f.promo ? pct(f.descuento) : "—", f.promo ? "+" + pct(f.necesita) + " de gente" : "—", f.ventas30, f.ultima ? fecha(f.ultima) : "sin ventas en el último año"]
+                    .map(function (x, i) { return el("td", { class: i ? "is-n" : "pr-paq", text: String(x) }); }));
+            }))
+        ])]));
+        sec.appendChild(el("p", { class: "op-muted", text: "«Tiene que traer»: cuánta gente más tiene que comprar a ese precio para juntar lo mismo que vendiendo a precio normal. Los precios y qué se vende en caja se cambian en el ERP." }));
+        return sec;
+    }
+
     function pintar() {
         var p = periodo(), suc = $("pr-sucursal").value;
         var R = L.analizar(CACHE.ventas, CACHE.paquetes, { desde: p.desde, hasta: p.hasta, hoy: hoy(), sucursal: suc });
@@ -119,7 +141,7 @@
 
         var c = $("pr-contenido"); c.textContent = "";
         var t = R.totales;
-        if (!R.filas.length) { c.appendChild(el("section", { class: "op-card pr-aviso" }, [el("h2", { text: "No hay ventas en " + p.txt }), el("p", { class: "op-muted", text: "Probá con otro período o sucursal." })])); return; }
+        if (!R.filas.length) { c.appendChild(el("section", { class: "op-card pr-aviso" }, [el("h2", { text: "No hay ventas en " + p.txt }), el("p", { class: "op-muted", text: "Probá con otro período o sucursal." })])); c.appendChild(seccionCaja(R.precioNormal)); return; }
 
         var traen = t.personasPromo ? (t.nuevo + t.recuperado) / t.personasPromo : null;
         var renPromo = t.promo.medibles ? t.promo.renovo / t.promo.medibles : null, renNormal = t.normal.medibles ? t.normal.renovo / t.normal.medibles : null;
@@ -149,6 +171,8 @@
                     return el("tr", {}, celdas.map(function (x, i) { return el("td", { class: (num.indexOf(i) >= 0 ? "is-n " : "") + (x[1] || ""), text: String(x[0]) }); }));
                 }))
             ])]) : el("p", { class: "op-muted", text: "No se vendieron promociones en este período." })]));
+
+        c.appendChild(seccionCaja(R.precioNormal));
 
         var RG = L.REGLAS;
         c.appendChild(el("details", { class: "op-card" }, [el("summary", { text: "Cómo se calcula" }), el("ul", {}, [

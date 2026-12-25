@@ -17,6 +17,7 @@ Falta:
 Pedido del director: después del módulo de rendimiento por persona (medidor 1 a 100 con aguja, meta fija, todo el personal con usuario), crear otro módulo que mida el rendimiento **por equipo**. Mismo estilo de medidor, pero el número sale del conjunto de cada equipo, no de cada persona. Pendiente: definir qué es un equipo (por sucursal, por rol o por supervisor) y sus metas, con el director.
 
 ## Rendimiento de promociones (19/12/2026) · `dashboard/promociones.html` + `promociones.js` + `promociones-logica.js`
+24/12/2026: se sumó «Qué se vende hoy en caja» (`enCaja` en la lógica): precio por persona y mes, gente que tiene que traer y avisos. Los meses de cada promo están en `TEMPORADAS`.
 Hecho en los dos países (Bolivia: MCP de Calistenia; Paraguay: su ERP por `py-datos.js`). Lee 12 meses de ventas; los meses cerrados quedan en el navegador (IndexedDB `cm_promociones`, solo claves de cliente).
 Falta:
 1. Revisar con Marketing las reglas del semáforo (`REGLAS` en `promociones-logica.js`) después del primer mes de uso.

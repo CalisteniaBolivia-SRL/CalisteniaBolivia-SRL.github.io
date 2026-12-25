@@ -166,6 +166,48 @@
         return t;
     }
 
+    /* ---------- Qué se vende hoy en caja (control de precios) ---------- */
+    /* Promos de una fecha: meses del año en los que tiene sentido venderlas. */
+    var TEMPORADAS = [[/navid/, [11, 12]], [/carnaval/, [1, 2, 3]], [/halloween/, [10]], [/black friday/, [11]], [/dia del? (la )?madre/, [5]], [/dia del? padre/, [3, 6]],
+        [/dia de la mujer/, [3, 10]], [/patria/, [8]], [/primavera/, [9, 10]], [/verano/, [12, 1, 2, 3]]];
+    function fueraDeFecha(nombre, hoy) {
+        var n = sinTildes(nombre), m = Number(dia(hoy).slice(5, 7));
+        return TEMPORADAS.some(function (t) { return t[0].test(n) && t[1].indexOf(m) < 0; });
+    }
+    function esMensual(nombre) { return /^(plan|paquete) mensual$|^mensual(idad)?$/.test(sinTildes(nombre)); }
+    /* Lista de lo vendible en caja con su precio por persona y mes, y los avisos. opciones: { hoy, precioNormal }.
+       «necesita» = cuánta gente más tiene que comprar a ese precio para juntar lo mismo que a precio normal. */
+    function enCaja(paquetes, ventas, op) {
+        op = op || {};
+        var hoy = op.hoy || new Date().toISOString().slice(0, 10), ref = op.precioNormal || precioNormal(ventas, paquetes), hace30 = sumar(hoy, -29), v30 = {}, ult = {};
+        (ventas || []).forEach(function (v) {
+            var k = sinTildes(v.paquete), f = dia(v.fecha); if (!f || f > hoy) return;
+            if (f >= hace30) v30[k] = (v30[k] || 0) + 1;
+            if (!ult[k] || f > ult[k]) ult[k] = f;
+        });
+        var vistos = {}, filas = [];
+        (paquetes || []).forEach(function (p) {
+            if (!p || p.vendible_en_caja !== true || !p.descripcion || esBeca(p.descripcion, p.precio)) return;
+            var k = sinTildes(p.descripcion), id = k + "|" + Number(p.precio); if (vistos[id]) return; vistos[id] = 1;
+            var d = Number(p.dias) || duracion(p.descripcion), pe = Number(p.participantes) || personas(p.descripcion), ppm = precioPersonaMes(p.precio, d, pe);
+            var corto = d < 25, promo = !corto && !!ref && ppm < ref * NORMAL;
+            filas.push({ paquete: String(p.descripcion).replace(/\s+/g, " ").trim(), precio: Number(p.precio), dias: d, personas: pe, ppm: ppm, corto: corto, promo: promo,
+                mensual: esMensual(p.descripcion), descuento: promo ? 1 - ppm / ref : 0, necesita: promo ? ref / ppm - 1 : 0, ventas30: v30[k] || 0, ultima: ult[k] || "",
+                fueraDeFecha: fueraDeFecha(p.descripcion, hoy) });
+        });
+        filas.sort(function (a, b) { return a.corto !== b.corto ? (a.corto ? 1 : -1) : a.ppm - b.ppm || (a.paquete < b.paquete ? -1 : 1); });
+        /* Casi iguales: mismos días y personas, y hasta 3 % de diferencia con el más barato del grupo. */
+        var grupos = [];
+        filas.forEach(function (f) {
+            if (f.corto) return;
+            var g = grupos.filter(function (x) { return x[0].dias === f.dias && x[0].personas === f.personas && f.precio <= x[0].precio * 1.03; })[0];
+            if (g) g.push(f); else grupos.push([f]);
+        });
+        return { precioNormal: ref, filas: filas, promos: filas.filter(function (f) { return f.promo; }).length, sinMensual: filas.length > 0 && !filas.some(function (f) { return f.mensual; }),
+            repetidos: grupos.filter(function (g) { return g.length > 1; }).map(function (g) { return g.map(function (f) { return f.paquete; }); }),
+            vencidas: filas.filter(function (f) { return f.fueraDeFecha; }).map(function (f) { return f.paquete; }) };
+    }
+
     /* Meses (AAAA-MM) que hay que leer para un período: desde 12 meses antes del inicio hasta el mes de hoy. */
     function mesesNecesarios(desde, hoy) {
         var a = sumar(desde, -HISTORIA).slice(0, 7), b = dia(hoy).slice(0, 7), out = [];
@@ -177,7 +219,7 @@
 
     var API = { GRACIA: GRACIA, HISTORIA: HISTORIA, NORMAL: NORMAL, MINIMO: MINIMO, REGLAS: REGLAS, sinTildes: sinTildes, sumar: sumar, entreDias: entreDias,
         duracion: duracion, personas: personas, esBeca: esBeca, catalogo: catalogo, precioPersonaMes: precioPersonaMes, precioNormal: precioNormal,
-        compras: compras, tipoComprador: tipoComprador, renovacion: renovacion, analizar: analizar, semaforo: semaforo, mesesNecesarios: mesesNecesarios, finDeMes: finDeMes };
+        compras: compras, tipoComprador: tipoComprador, renovacion: renovacion, analizar: analizar, semaforo: semaforo, mesesNecesarios: mesesNecesarios, finDeMes: finDeMes, enCaja: enCaja, fueraDeFecha: fueraDeFecha };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     raiz.PROMO_LOGICA = API;
 })(typeof window !== "undefined" ? window : this);
