@@ -8,7 +8,9 @@
      · seguridad: Departamento de Estado de EE. UU.
    Guarda merc_estado/ultimo (el análisis completo), merc_estado/crudo (los datos tal como llegaron) y
    merc_hist/AAAA-MM → { dias: { DD: { foto, resumen, nov } } }. Si una fuente no responde, usa lo último guardado
-   y lo avisa en pantalla. La sede tipo sale de fr_franquicia/_modelo (módulo Franquicias).
+   y lo avisa en pantalla. La sede tipo es el promedio real de las sucursales de Bolivia: ventas del ERP (12 meses
+   cerrados) y costos de sede_costo/planilla (Tablero de sedes). Cuota, regalías e inversión: fr_franquicia/_modelo.
+   Paraguay (snk_py) sirve de control: lo que el estudio estima contra lo que vende de verdad.
    ===================================================================================================== */
 const admin = require("firebase-admin");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
@@ -98,23 +100,56 @@ async function juntar(ahora, previo, fetchFn) {
 }
 
 const hoyEn = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/La_Paz", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
-async function analizar(ahora, fetchFn, db) {
+/* Los n meses cerrados antes de «mes», del más viejo al último. */
+function mesesAntes(mes, n) { const o = []; for (let i = n; i >= 1; i--) o.push(new Date(Date.UTC(+mes.slice(0, 4), +mes.slice(5) - 1 - i, 1)).toISOString().slice(0, 7)); return o; }
+const finMes = (m) => m + "-" + String(new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 0)).getUTCDate()).padStart(2, "0");
+/* Ventas por sucursal de Bolivia, mes por mes. De a tres pedidos, para no cargar el ERP. */
+async function ventasBolivia(mes, llamar) {
+    if (!llamar) { const c = require("./auto")._internos.clienteMcp(); llamar = c.llamar; }
+    const ms = mesesAntes(mes, 12), o = [], uno = async (m) => { const r = await llamar("reporte_ventas", { desde: m + "-01", hasta: finMes(m), agrupar_por: "sucursal" }); if (!r || !Array.isArray(r.filas)) throw new Error("sin datos de " + m); return { mes: m, filas: r.filas }; };
+    o.push(await uno(ms[0])); for (let i = 1; i < ms.length; i += 3) o.push(...await Promise.all(ms.slice(i, i + 3).map(uno)));
+    while (o.length && !o[0].filas.length) o.shift();
+    return o;
+}
+/* Venta real por sucursal y por mes en Paraguay (guaraníes): últimos 6 meses cerrados que el centro de mando ya guarda. */
+async function ventaParaguay(mes, db) {
+    const lineas = require("./snacks-sync")._internos.lineas, ms = mesesAntes(mes, 6), docs = await Promise.all(ms.map((m) => db.collection("snk_py").doc(m).get()));
+    let total = 0, n = 0; const suc = {};
+    docs.forEach((d) => { const vs = (d.exists && d.data().ventas) || {}; let t = 0; Object.keys(vs).forEach((k) => { const v = vs[k]; if (v.a) return; let x = 0; lineas(v.it).forEach((l) => { x += l[1] * l[2]; }); t += x; if (v.s) suc[v.s] = (suc[v.s] || 0) + x; }); if (t > 0) { total += t; n++; } });
+    if (n < 3) return null;
+    const sedes = Math.max(1, Object.keys(suc).filter((k) => suc[k] >= total * 0.05).length);
+    return { gs: total / n / sedes, meses: n, sedes, hasta: ms[5] };
+}
+const conTope = (p, ms, que) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error(que + " tardó demasiado")), ms); })]).finally(() => clearTimeout(t)); };
+
+async function analizar(ahora, fetchFn, db, llamar) {
     db = db || admin.firestore();
     const dia = hoyEn(ahora), mes = dia.slice(0, 7), ay = new Date(Date.UTC(+mes.slice(0, 4), +mes.slice(5) - 2, 1)).toISOString().slice(0, 7);
     const est = db.collection("merc_estado"), his = db.collection("merc_hist"), dat = (d) => (d.exists ? d.data() : null);
-    const [cr, mo, h1, h0] = await Promise.all([est.doc("crudo").get(), db.collection("fr_franquicia").doc("_modelo").get(), his.doc(mes).get(), his.doc(ay).get()]);
-    const { crudo, fallas } = await juntar(ahora, dat(cr), fetchFn);
+    const [cr, mo, h1, h0, pl, sr] = await Promise.all([est.doc("crudo").get(), db.collection("fr_franquicia").doc("_modelo").get(), his.doc(mes).get(), his.doc(ay).get(), db.collection("sede_costo").doc("planilla").get(), est.doc("sede").get()]);
+    let fallaBo = null, fallaPy = null;
+    const [{ crudo, fallas }, ventas, py] = await Promise.all([
+        juntar(ahora, dat(cr), fetchFn),
+        conTope(ventasBolivia(mes, llamar), 90000, "el ERP").catch((e) => { fallaBo = (e && e.message) || String(e); return null; }),
+        ventaParaguay(mes, db).catch((e) => { fallaPy = (e && e.message) || String(e); return null; })
+    ]);
+    if (fallaBo) fallas.push("Ventas por sucursal, Bolivia: " + fallaBo + (dat(sr) ? " (se usó el último dato guardado)" : ""));
+    if (fallaPy) fallas.push("Ventas de Paraguay: " + fallaPy);
     /* Sin precios o sin monedas no hay análisis: se deja el anterior y falla a la vista (Google reintenta). */
     const conFx = Object.keys(crudo.fx).filter((c) => crudo.fx[c].length).length;
     if (!crudo.wb["PA.NUS.PPP"] || !crudo.wb["SP.URB.TOTL"] || conFx < 15) throw new Error("mercadoDia sin datos suficientes: " + fallas.join(" · "));
-    const base = dat(mo) || {}, lista = L.calcular(crudo, base, ahora);
+    /* bolivianos y guaraníes a dólares: el de la calle si vale más que el oficial, como en el resto del estudio */
+    const cambio = (c) => { const f = crudo.fx[c] || [], p = crudo.par[c]; return p && p.v > p.of ? p.v : f.length ? f[f.length - 1].v : null; };
+    const real = L.sedeReal({ ventas, planilla: dat(pl), tc: cambio("BO"), modelo: L.modelo(dat(mo)), previo: dat(sr) }), sede = real.base;
+    const lista = L.calcular(crudo, sede, ahora), tcPy = cambio("PY");
+    const control = py && tcPy && real.origen.venta ? { real: Math.round(py.gs / tcPy), estima: lista.find((x) => x.c === "PY").neg.ingresos, meses: py.meses, sedes: py.sedes, hasta: py.hasta } : null;
     const previas = []; [[ay, dat(h0)], [mes, dat(h1)]].forEach(([m, d]) => { Object.keys((d || {}).dias || {}).sort().forEach((x) => previas.push([m + "-" + x, d.dias[x]])); });
     const ant = previas.filter((x) => x[0] < dia).pop();
-    const nov = L.novedades(lista, ant ? ant[1].foto : null), res = L.resumen(lista), sede = {};
-    Object.keys(L.BASE).forEach((k) => { sede[k] = base[k] === undefined ? L.BASE[k] : base[k]; });
+    const nov = L.novedades(lista, ant ? ant[1].foto : null), res = L.resumen(lista);
     await Promise.all([
         est.doc("crudo").set(Object.assign({ actualizado: ahora.toISOString() }, crudo)),
-        est.doc("ultimo").set({ dia, actualizado: ahora.toISOString(), contra: ant ? ant[0] : null, resumen: res, nov, paises: lista, pesos: L.PESOS, sede, fallas }),
+        est.doc("ultimo").set({ dia, actualizado: ahora.toISOString(), contra: ant ? ant[0] : null, resumen: res, nov, paises: lista, pesos: L.PESOS, sede, origen: real.origen, control, fallas }),
+        real.guardar ? est.doc("sede").set(real.guardar) : null,
         his.doc(mes).set({ dias: { [dia.slice(8)]: { foto: L.foto(lista), resumen: res, nov } } }, { merge: true })
     ]);
     if (fallas.length) console.warn("mercadoDia", fallas.join(" · "));
@@ -123,4 +158,4 @@ async function analizar(ahora, fetchFn, db) {
 }
 
 exports.mercadoDia = onSchedule({ schedule: "40 6 * * *", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 240, memory: "256MiB", retryCount: 2, maxInstances: 1 }, async () => { await analizar(new Date()); });
-exports._internos = { juntar, analizar, leerWB, leerFMI, leerRiesgo, leerCalle };
+exports._internos = { ventasBolivia, ventaParaguay, mesesAntes, juntar, analizar, leerWB, leerFMI, leerRiesgo, leerCalle };
