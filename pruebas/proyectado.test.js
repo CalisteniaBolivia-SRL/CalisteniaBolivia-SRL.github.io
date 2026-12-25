@@ -287,3 +287,15 @@ test("lo que sobra de la venta paga bancos y después terceros; queda lo libre",
   assert.strictEqual(m.tipo.egresos, 30); assert.ok(Math.abs(m.metas.fila(2000).resultado - m.tipo.resultado) < 0.05); assert.strictEqual(m.metas.fila(2000).libre, 265);
   const z = mig(1000); assert.strictEqual(z.otras.libre, 0); assert.strictEqual(z.otras.pagado, 0); assert.strictEqual(z.meses[1].cuotas, 25);
 });
+test("franquicias nuevas: promedios de las sucursales y lo que deja cada una, una por una", () => {
+  const R = E.promedios([{ n: "A", prom: 100 }, { n: "B", prom: 300 }, { n: "C", prom: 0 }, { n: "D", prom: 140 }, { n: "F", prom: 200 }]);
+  assert.deepStrictEqual([R.promedio, R.medio, R.mas, R.menos, R.lista.length], [185, 170, 300, 100, 4]);
+  assert.strictEqual(E.promedios([]), null);
+  const x = E.nuevas({ n: 2, cada: 6, venta: 1000, pct: 0.1, cuota: 500, costo: 20, sube: 0, desde: "2027-07", hasta: 2028, crec_ing: 10, crec_gas: 0 });
+  assert.strictEqual(x.porMes, 80); assert.deepStrictEqual(x.lista.map((z) => z.abre), ["2027-07", "2028-01"]); assert.strictEqual(x.lista[1].mesTodas, 160);
+  assert.strictEqual(x.lista[0].ventas1, 6 * 1000 + 6 * 1100); assert.strictEqual(x.lista[0].gana1, 1260 - 240 + 500);
+  assert.deepStrictEqual(x.anios.map((a) => [a.anio, a.abiertas, a.ventas, a.cuotas, a.gana]), [[2027, 1, 6000, 500, 980], [2028, 2, 26400, 500, 2660]]);
+  assert.strictEqual(x.total, 3640);
+  const s = E.nuevas({ n: 1, cada: 1, venta: 1200, pct: 0.1, cuota: 0, costo: 0, sube: 4, desde: "2027-01", hasta: 2027, crec_ing: 0, crec_gas: 0 });
+  assert.strictEqual(s.lista[0].ventas1, 300 + 600 + 900 + 1200 * 9);
+});

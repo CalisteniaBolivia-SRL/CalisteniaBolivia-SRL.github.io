@@ -147,6 +147,29 @@
         ["deuda", "pagado", "banco", "tercero", "menosBanco"].forEach(function (k) { R[k] = r2(R[k]); }); R.lista = L; R.libre = r2(q); R.queda = r2(R.deuda - R.pagado);
         return R;
     }
+    /* Promedios de venta por mes de las sucursales de hoy: lista = [{ n, prom, meses }] -> ordenada, con promedio, medio, más y menos. */
+    function promedios(lista) {
+        var l = (lista || []).filter(function (x) { return x.prom > 0; }).sort(function (a, b) { return b.prom - a.prom; }), n = l.length; if (!n) return null;
+        return { lista: l, promedio: Math.round(l.reduce(function (s, x) { return s + x.prom; }, 0) / n), medio: Math.round((l[Math.floor((n - 1) / 2)].prom + l[Math.ceil((n - 1) / 2)].prom) / 2), mas: l[0].prom, menos: l[n - 1].prom };
+    }
+    /* Franquicias nuevas, una por una. x = { n, cada (meses entre una y otra), venta (por mes, ya madura), pct (0-1), cuota (entrada, una vez),
+       costo (nuestro, por mes y por cada una), sube (meses hasta llegar a la venta), desde (mes en que abre la primera), hasta (año), crec_ing, crec_gas }.
+       La venta y el costo valen para el año de la primera y crecen desde el siguiente. */
+    function nuevas(x) {
+        var y0 = +x.desde.slice(0, 4), porMes = r2(x.venta * x.pct - x.costo), lista = [], anios = {};
+        for (var y = y0; y <= x.hasta; y++) anios[y] = { anio: y, abiertas: 0, ventas: 0, cobro: 0, cuotas: 0, costo: 0, gana: 0 };
+        for (var i = 0; i < x.n; i++) {
+            var ab = sumarMes(x.desde, i * Math.max(0, x.cada)), a1 = { ventas: 0, cobro: 0, costo: 0 };
+            for (var j = 0, k = ab; j < 12 || +k.slice(0, 4) <= x.hasta; j++, k = sumarMes(ab, j)) {
+                var e = +k.slice(0, 4) - y0, v = x.venta * Math.min(1, x.sube > 0 ? (j + 1) / x.sube : 1) * Math.pow(1 + (x.crec_ing || 0) / 100, e), c = x.costo * Math.pow(1 + (x.crec_gas || 0) / 100, e), A = anios[k.slice(0, 4)];
+                if (j < 12) { a1.ventas += v; a1.cobro += v * x.pct; a1.costo += c; }
+                if (A) { A.ventas += v; A.cobro += v * x.pct; A.costo += c; if (!j) A.cuotas += x.cuota; }
+            }
+            lista.push({ i: i + 1, abre: ab, ventas1: r2(a1.ventas), cobro1: r2(a1.cobro), costo1: r2(a1.costo), gana1: r2(a1.cobro - a1.costo + x.cuota), mesTodas: r2(porMes * (i + 1)) });
+        }
+        var L = Object.keys(anios).sort().map(function (k) { var A = anios[k]; A.abiertas = lista.filter(function (z) { return +z.abre.slice(0, 4) <= +k; }).length; ["ventas", "cobro", "costo", "cuotas"].forEach(function (c) { A[c] = r2(A[c]); }); A.gana = r2(A.cobro + A.cuotas - A.costo); return A; });
+        return { porMes: porMes, cobroMes: r2(x.venta * x.pct), lista: lista, anios: L, total: r2(L.reduce(function (s, A) { return s + A.gana; }, 0)) };
+    }
     /* La deuda por grupo de la planilla, antes y después de pagar (lista de pagoDeuda). */
     function porGrupo(lista) {
         var o = {}, ks = [];
@@ -517,7 +540,7 @@
         return mejor;
     }
 
-    var API = { pagoDeuda: pagoDeuda, planDeuda: planDeuda, saldoDe: saldoDe, otrasDeudas: otrasDeudas, pagarOtras: pagarOtras, esPE: esPE, central: central, porGrupo: porGrupo, deudas: deudas, interesPrest: interesPrest, metas: metas, vencimientos: vencimientos, migracion: migracion, migracionCfg: migracionCfg, MIGRACION: MIGRACION, renglones: renglones, mismaLista: mismaLista, respaldo: respaldo, FUERA: FUERA, TERMINA: TERMINA, finProv: finProv, listaTemporales: listaTemporales, planTemporales: planTemporales, ESCENARIOS: ESCENARIOS, AJUSTES: AJUSTES, norm: norm, monto: monto, mesDe: mesDe, leerResumen: leerResumen, egresos: egresos, interesMes: interesMes, ajustes: ajustes, unirHistorial: unirHistorial, baseIngresos: baseIngresos, baseEgresos: baseEgresos, proyectar: proyectar, tendencia: tendencia, sumarMes: sumarMes };
+    var API = { pagoDeuda: pagoDeuda, planDeuda: planDeuda, promedios: promedios, nuevas: nuevas, saldoDe: saldoDe, otrasDeudas: otrasDeudas, pagarOtras: pagarOtras, esPE: esPE, central: central, porGrupo: porGrupo, deudas: deudas, interesPrest: interesPrest, metas: metas, vencimientos: vencimientos, migracion: migracion, migracionCfg: migracionCfg, MIGRACION: MIGRACION, renglones: renglones, mismaLista: mismaLista, respaldo: respaldo, FUERA: FUERA, TERMINA: TERMINA, finProv: finProv, listaTemporales: listaTemporales, planTemporales: planTemporales, ESCENARIOS: ESCENARIOS, AJUSTES: AJUSTES, norm: norm, monto: monto, mesDe: mesDe, leerResumen: leerResumen, egresos: egresos, interesMes: interesMes, ajustes: ajustes, unirHistorial: unirHistorial, baseIngresos: baseIngresos, baseEgresos: baseEgresos, proyectar: proyectar, tendencia: tendencia, sumarMes: sumarMes };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     raiz.PROYECTADO = API;
 })(typeof window !== "undefined" ? window : globalThis);
