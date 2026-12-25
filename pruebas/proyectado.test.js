@@ -310,3 +310,14 @@ test("un crédito sin saldo escrito usa el monto original; sin bancos desaparece
   const u = mig(1100); assert.strictEqual(u.otras.sinBancos, false); assert.strictEqual(u.tipo.menosBanco, 60); assert.strictEqual(u.tipo.egresos, 40);
   assert.ok(Math.abs(u.metas.fila(1500).resultado - t.tipo.resultado) < 0.05);
 });
+test("crecimiento: las aperturas se aceleran, lo puesto a mano manda y los años cierran con sus meses", () => {
+  const base = []; for (let y = 2027; y < 2037; y++) for (let m = 1; m <= 12; m++) base.push({ mes: y + "-" + String(m).padStart(2, "0"), red: 1000, cobro: 100, gasto: 60, deuda: y === 2027 ? 10 : 0 });
+  const x = { base, sedes: 10, desde: "2027-01", anios: 10, ritmo: 20, venta: 100, pct: 0.1, cuota: 50, costo: 2, sube: 0, crec_ing: 0, crec_gas: 0 };
+  const r = E.expansion(x), ab = r.anios.map((a) => a.abre);
+  assert.strictEqual(r.anios.length, 10); assert.deepStrictEqual(ab.slice(0, 5), [2, 2, 3, 3, 4]); assert.ok(ab.every((n, i) => !i || n >= ab[i - 1])); assert.strictEqual(r.abiertas, 10 + ab.reduce((s, n) => s + n, 0));
+  r.anios.forEach((a) => { assert.ok(Math.abs(a.gana - a.meses.reduce((s, m) => s + m.gana, 0)) < 0.05); assert.strictEqual(a.meses[a.meses.length - 1].abiertas, a.abiertas); });
+  const cero = E.expansion(Object.assign({}, x, { ritmo: 0 })); assert.strictEqual(cero.total, 120 * 40 - 120); assert.strictEqual(cero.nuevas, 0);
+  const m = E.expansion(Object.assign({}, x, { mano: { 2028: 10 } })); assert.deepStrictEqual([m.anios[0].abre, m.anios[1].abre, m.anios[1].manual, m.anios[2].inicio], [2, 10, true, 22]); assert.ok(m.anios[2].abre > r.anios[2].abre);
+  const uno = E.expansion(Object.assign({}, x, { ritmo: 0, anios: 1, mano: { 2027: 1 } })).anios[0], n = uno.meses.filter((k) => k.abiertas === 11).length;
+  assert.strictEqual(uno.gana, 120 * 4 - 120 + 50 + n * 8); assert.strictEqual(uno.cuotas, 50);
+});

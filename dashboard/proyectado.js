@@ -28,7 +28,7 @@
     function nomMes(k) { return MESN[+k.slice(5, 7) - 1] + " " + k.slice(0, 4); }
     function hoyISO() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
 
-    var S = { vista: "limpio", cfg: {}, res: null, resErr: null, cf: null, cfErr: null, ing: null, ingErr: null, hist: {}, aj: E.ajustes({}), anio: null, detA: {}, listo: false, paq: {}, snk: {}, suc: null, costoSede: null, cosTab: null, fuentes: {}, abre: {}, mesA: {}, planA: {} };
+    var S = { vista: "limpio", cfg: {}, res: null, resErr: null, cf: null, cfErr: null, ing: null, ingErr: null, hist: {}, aj: E.ajustes({}), anio: null, detA: {}, cxA: {}, listo: false, paq: {}, snk: {}, suc: null, costoSede: null, cosTab: null, fuentes: {}, abre: {}, mesA: {}, planA: {} };
 
     /* ---------- leer ---------- */
     function traer(u) {
@@ -437,7 +437,7 @@
        vivo: al cambiar un dato se recalcula al instante; queda guardado recién con el botón. */
     function guardarMig(m, b) {
         b.disabled = true; msg("Guardando…");
-        ref("proyectado").set({ migracion: m, fecha_mig: new Date().toISOString(), por: (window.CM_USUARIO && CM_USUARIO.nombre) || "" }, { merge: true })
+        ref("proyectado").set({ migracion: m, fecha_mig: new Date().toISOString(), por: (window.CM_USUARIO && CM_USUARIO.nombre) || "" }, { mergeFields: ["migracion", "fecha_mig", "por"] })
             .then(function () { S.mig = m; S.migSucio = false; msg("Simulación guardada para este país.", "ok"); var y = window.scrollY; pintar(); window.scrollTo(0, y); }, function (e) { msg(errTxt(e), "bad"); b.disabled = false; });
     }
     function formMigracion(vivo) {
@@ -743,6 +743,71 @@
         return w;
     }
 
+    /* ---------- crecimiento a 10 años: las de hoy como franquicia más las que se van abriendo, cada año más rápido ---------- */
+    var RITMOS = [["Tranquilo", 10], ["Medio", 20], ["Rápido", 35]], CX = 10;
+    function graficoCrecer(X) {
+        var svg = d3.create("svg").attr("class", "py-graf"), cont = el("div", { style: "position:relative" }, [svg.node()]);
+        requestAnimationFrame(function dibujar() {
+            if (cont.isConnected && !cont.clientWidth && window.ResizeObserver) { var ro = new ResizeObserver(function () { if (cont.clientWidth) { ro.disconnect(); dibujar(); } }); ro.observe(cont); return; }
+            var W = cont.clientWidth || 800, H = 300, m = { t: 26, r: 12, b: 26, l: 62 }, A = X.anios, x = d3.scaleBand().domain(A.map(function (a) { return a.anio; })).range([m.l, W - m.r]).padding(0.25), y = d3.scaleLinear().domain(d3.extent([0].concat(A.map(function (a) { return a.gana; })))).nice().range([H - m.b, m.t]);
+            svg.attr("viewBox", "0 0 " + W + " " + H).attr("role", "img").attr("aria-label", "Lo que ganamos por año y cuántas franquicias hay abiertas");
+            svg.append("g").attr("class", "eje").attr("transform", "translate(0," + (H - m.b) + ")").call(d3.axisBottom(x).tickSizeOuter(0).tickFormat(function (d) { return W > 560 ? d : "’" + String(d).slice(2); }));
+            svg.append("g").attr("class", "eje").attr("transform", "translate(" + m.l + ",0)").call(d3.axisLeft(y).ticks(5).tickFormat(corto));
+            svg.append("line").attr("class", "cero").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(0)).attr("y2", y(0));
+            A.forEach(function (a) {
+                svg.append("rect").attr("class", a.gana >= 0 ? "ing" : "gas").attr("x", x(a.anio)).attr("width", x.bandwidth()).attr("y", y(Math.max(0, a.gana))).attr("height", Math.abs(y(a.gana) - y(0))).append("title").text(a.anio + " · ganamos " + plata(a.gana) + " · " + a.abiertas + " abiertas");
+                svg.append("text").attr("class", "py-cx-n").attr("text-anchor", "middle").attr("x", x(a.anio) + x.bandwidth() / 2).attr("y", y(Math.max(0, a.gana)) - 6).text(a.abiertas + (W > 760 ? " abiertas" : ""));
+            });
+        });
+        cont.appendChild(el("p", { class: "op-muted", style: "margin:6px 0 0", text: "La barra es lo que ganamos ese año; el número de arriba, cuántas franquicias hay abiertas al terminarlo." }));
+        return cont;
+    }
+    function vistaCrecer(p) {
+        var c = p.cfg, g = S.mig || {}, R = promSedes(), num = function (k, d, max) { var v = g[k]; v = v == null || v === "" ? d : Number(v); return isFinite(v) && v >= 0 ? Math.min(v, max || Infinity) : d; };
+        var auto = R ? R.promedio : c.sedes ? Math.round((p.tipo.red || 0) / c.sedes) : 0, venta = num("nv_venta", auto), sube = Math.round(num("nv_sube", 6)), cuota = num("nv_cuota", c.cuota_usd), ritmo = num("cx_ritmo", 20, 100);
+        /* si no se cargó: un cuarto de lo que hoy cuesta la oficina por sucursal; sin planilla de oficina, los USD por sucursal de Franquicias */
+        var cAuto = c.central_mes > 0 && c.sedes ? Math.round(c.central_mes / c.sedes / 4) : Math.round((c.central_usd || 0) * c.tc), costo = num("cx_costo", cAuto), sinGas = !(p.tipo.egresos != null), mano = g.cx_mano || {}, hayMano = Object.keys(mano).length > 0;
+        var base = p.meses.filter(function (m) { return m.migrado; }).map(function (m) { var d = (m.extra || 0) + (m.capital || 0); return { mes: m.mes, red: m.red || 0, cobro: m.cobro || 0, deuda: d, gasto: Math.max(0, (m.egresos || 0) - d) }; });
+        var calc = function (rt, mn) { return E.expansion({ base: base, sedes: c.sedes, desde: p.desde, anios: CX, ritmo: rt, mano: mn, venta: venta, pct: p.pct / 100, cuota: cuota * c.tc, costo: costo, sube: sube, crec_ing: S.aj.crec_ing, crec_gas: S.aj.crec_gas }); };
+        var X = calc(ritmo, mano), X0 = calc(0, null), u = X.ultimo, conD = X.anios.some(function (a) { return a.deuda >= 1; });
+        var campo = function (k, txt, v, ayuda, at) { var i = el("input", Object.assign({ type: "number", min: "0", step: "any", id: "cx-" + k, value: v }, at || {})); i.addEventListener("change", function () { cambiar(function (m) { if (i.value === "") delete m[k]; else m[k] = Math.max(0, Number(i.value) || 0); }); }); return el("label", {}, [el("span", { text: txt }), i, el("small", { text: ayuda })]); };
+        var kp = function (a, b, s2, cls) { return el("div", { class: "py-kpi " + (cls || "") }, [el("span", { text: a }), el("b", { text: b }), el("small", { text: s2 })]); };
+        var guardar = function () { var b = el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar mi plan", onclick: function () { guardarMig(Object.assign({}, S.mig || {}), b); } }); return b; }, sucio = function () { return S.migSucio ? el("span", { class: "op-msg is-warn", text: "Hay cambios sin guardar" }) : null; };
+        var botones = el("div", { class: "op-acc" }, RITMOS.map(function (q) { var on = !hayMano && ritmo === q[1]; return el("button", { type: "button", id: "cx-r" + q[1], class: "op-btn" + (on ? " is-fuerte" : ""), "aria-pressed": on ? "true" : "false", text: q[0] + " · " + q[1] + " % por año", onclick: function () { cambiar(function (m) { m.cx_ritmo = q[1]; delete m.cx_mano; }); } }); })
+            .concat(hayMano ? [el("button", { type: "button", id: "cx-auto", class: "op-btn", text: "Borrar lo puesto a mano", onclick: function () { cambiar(function (m) { delete m.cx_mano; }); } })] : []));
+        /* la tabla: un renglón por año (se toca y salen los meses); «Abrimos» se escribe ahí mismo */
+        var tb = el("tbody"), cel = function (v) { return el("td", { text: fmt(v) }); };
+        var fila = function (z) { return [cel(z.ventas), cel(z.cobro), cel(z.cuotas), cel(z.gasto)].concat(conD ? [cel(z.deuda)] : []).concat([celdaRes(z.gana), celdaRes(z.acum)]); };
+        X.anios.forEach(function (a) {
+            var ab = !!S.cxA[a.anio], i = el("input", { type: "number", min: "0", max: "500", step: "1", id: "cx-n" + a.anio, class: "py-cx-in" + (a.manual ? " is-mano" : ""), value: a.abre, "aria-label": "Cuántas abrimos en " + a.anio });
+            i.addEventListener("click", function (ev) { ev.stopPropagation(); });
+            i.addEventListener("change", function () { cambiar(function (m) { var o = Object.assign({}, m.cx_mano || {}); if (i.value === "") delete o[a.anio]; else o[a.anio] = Math.min(500, Math.max(0, Math.round(Number(i.value) || 0))); if (Object.keys(o).length) m.cx_mano = o; else delete m.cx_mano; }); });
+            var tr = el("tr", { "data-cx": String(a.anio), class: ab ? "is-abierta" : "" }, [el("td", {}, [el("button", { type: "button", class: "pe-abrir", id: "cx-a" + a.anio, "aria-expanded": ab ? "true" : "false", text: (ab ? "▾ " : "▸ ") + a.anio })]), el("td", {}, [i]), el("td", { text: fmt(a.abiertas) })].concat(fila(a)));
+            tr.onclick = function () { if (ab) delete S.cxA[a.anio]; else S.cxA[a.anio] = true; var y = window.scrollY; pintar(); window.scrollTo(0, y); var e = $("cx-a" + a.anio); if (e) e.focus({ preventScroll: true }); };
+            tb.appendChild(tr); if (!ab) return;
+            var parte = function (n, v, co, cu, ga, de) { var gn = co + cu - ga - de; return el("tr", { class: "py-mes" }, [el("td", { text: n }), el("td"), el("td")].concat([cel(v), cel(co), cel(cu), cel(ga)]).concat(conD ? [cel(de)] : []).concat([celdaRes(gn), el("td")])); };
+            tb.appendChild(parte("Las " + c.sedes + " de hoy", a.ventas - a.vNuevas, a.cobro - a.cNuevas, 0, a.gasto - a.gNuevas, a.deuda)); tb.appendChild(parte("Las nuevas", a.vNuevas, a.cNuevas, a.cuotas, a.gNuevas, 0));
+            a.meses.forEach(function (m) { tb.appendChild(el("tr", { class: "py-mes" }, [el("td", { text: nomMes(m.mes) }), el("td", { text: m.abre ? "+" + m.abre : "—" }), el("td", { text: fmt(m.abiertas) })].concat(fila(m)))); });
+        });
+        tb.appendChild(el("tr", { class: "is-total" }, [el("td", { text: "En " + CX + " años" }), el("td", { text: "+" + X.nuevas }), el("td", { text: fmt(X.abiertas) })].concat(["ventas", "cobro", "cuotas", "gasto"].concat(conD ? ["deuda"] : []).map(function (k) { return cel(X.anios.reduce(function (s2, a) { return s2 + a[k]; }, 0)); })).concat([celdaRes(X.total), el("td")])));
+        var comp = [["Sin abrir ninguna", X0]].concat(RITMOS.map(function (q) { return [q[0] + " (" + q[1] + " % por año)", calc(q[1], null)]; })).concat(hayMano || !RITMOS.some(function (q) { return q[1] === ritmo; }) ? [["Tu plan", X]] : []);
+        return el("div", { style: "display:flex;flex-direction:column;gap:14px" }, [
+            bloque("Resultado a " + CX + " años", "Las " + c.sedes + " de hoy como franquicia desde " + mesLargo(p.desde) + ", más las que se van abriendo.", [
+                sinGas ? el("p", { class: "op-msg is-warn", text: "Falta enlazar la planilla «Punto de equilibrio» de este país: no están descontados nuestros gastos de hoy." }) : null,
+                el("div", { class: "py-kpis" }, [
+                    kp("Ganamos en " + CX + " años", plata(X.total), "Ya descontados nuestros gastos y el crowdfunding", "is-fuerte " + (X.total >= 0 ? "is-ok" : "is-bad")), kp("Ganamos en " + u.anio, plata(u.gana), plata(u.gana / u.meses.length) + " por mes", u.gana >= 0 ? "is-ok" : "is-bad"), kp("Franquicias abiertas en " + u.anio, fmt(X.abiertas), "Las " + c.sedes + " de hoy + " + X.nuevas + " nuevas"),
+                    kp("Si no abrimos ninguna", plata(X0.total), "En los mismos " + CX + " años", X0.total >= 0 ? "is-ok" : "is-bad"), kp("Lo que suma abrir", plata(X.total - X0.total), "Tu plan menos no abrir ninguna", X.total >= X0.total ? "is-ok" : "is-bad"), kp("Cuotas de entrada", plata(X.anios.reduce(function (s2, a) { return s2 + a.cuotas; }, 0)), X.nuevas + " × USD " + fmt(cuota) + ". Ya están sumadas")]),
+                p.caja >= 1 ? el("p", { class: "op-muted", text: "Aparte, y sin sumarlo acá, te quedan libres " + plata(p.caja) + " de vender las " + c.sedes + " de hoy («Migración a franquicia», punto 3)." }) : null]),
+            bloque("1 · Cuántas abrimos cada año y cuánto ganamos", "Cada año se abre un porcentaje de las que ya están abiertas: mientras más hay, más se abren. Elegí un ritmo o escribí en «Abrimos» el número de cada año; los años que siguen se recalculan solos. Tocá un año para ver sus meses.", [
+                botones, el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla py-cx" }, [th(["Año", "Abrimos", "Total abiertas", "Venden entre todas", "Cobramos (" + (Math.round(p.pct * 10) / 10) + " %)", "Cuotas de entrada", "Gastamos"].concat(conD ? ["Pagamos de crowdfunding"] : []).concat(["Ganamos", "Acumulado"])), tb])]), el("div", { class: "op-acc" }, [guardar(), sucio()])]),
+            bloque("2 · Lo que ganamos por año", "", [graficoCrecer(X)]),
+            bloque("3 · Qué pasa si aceleramos", "El mismo negocio con distintos ritmos de apertura.", [el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla" }, [th(["Ritmo", "Nuevas", "Abiertas en " + u.anio, "Ganamos en " + u.anio, "Ganamos en " + CX + " años"]), el("tbody", {}, comp.map(function (q) { return el("tr", { class: q[1].total === X.total && q[1].nuevas === X.nuevas ? "is-hoy" : "" }, [el("td", { text: q[0] }), el("td", { text: fmt(q[1].nuevas) }), el("td", { text: fmt(q[1].abiertas) }), celdaRes(q[1].ultimo.gana), celdaRes(q[1].total)]); }))])])]),
+            bloque("4 · Con qué números se calcula", "Cambiá uno y se recalcula todo.", [el("div", { class: "py-form" }, [
+                campo("cx_ritmo", "Ritmo: cuánto crece la red por año (%)", ritmo, "20 % = una nueva por año cada 5 abiertas.", { max: "100" }), campo("nv_venta", "Venta por mes de cada nueva (" + MON + ")", venta, R ? "El promedio de hoy es " + fmt(R.promedio) + ". Es el mismo dato del punto 7 de la migración." : "El total de la red dividido entre las sucursales."),
+                campo("nv_sube", "Meses hasta llegar a esa venta", sube, "Arranca de a poco."), campo("nv_cuota", "Cuota de entrada (USD)", cuota, "Se cobra una sola vez, al abrir."), campo("cx_costo", "Gasto nuestro por cada nueva, por mes (" + MON + ")", costo, "Más franquicias piden más gente nuestra. " + (c.central_mes > 0 ? "Puesto de entrada: un cuarto de lo que hoy cuesta la oficina por sucursal." : "Puesto de entrada: USD " + fmt(c.central_usd) + ", como en Franquicias."))]),
+                el("p", { class: "op-muted", text: "Las ventas suben " + S.aj.crec_ing + " % y los gastos " + S.aj.crec_gas + " % por año (pestaña Ajustes). La cuota de entrada y el dólar quedan fijos. Se supone que ninguna cierra." }), el("div", { class: "op-acc" }, [guardar(), sucio()])])]);
+    }
+
     /* ---------- ajustes ---------- */
     function vistaAjustes() {
         var A = S.aj, ent = {}, prov = {};
@@ -780,7 +845,7 @@
 
     function tabs() {
         var t = $("py-tabs"); t.textContent = "";
-        E.ESCENARIOS.map(function (e) { return [e.id, e.nombre]; }).concat([["ajustes", "Ajustes"]]).forEach(function (x) {
+        E.ESCENARIOS.map(function (e) { return [e.id, e.nombre]; }).concat([["crecer", "Crecimiento a 10 años"], ["ajustes", "Ajustes"]]).forEach(function (x) {
             var b = el("button", { type: "button", role: "tab", class: S.vista === x[0] ? "is-on" : "", "aria-selected": S.vista === x[0] ? "true" : "false", text: x[1] });
             b.onclick = function () { S.vista = x[0]; pintar(); }; t.appendChild(b);
         });
@@ -803,7 +868,7 @@
             h.textContent = ""; h.appendChild(b); c.classList.add("py-pliega"); c.setAttribute("data-pliega", k);
             /* el título queda siempre a la vista; el resto se esconde al cerrar */
             var cab = h; while (cab.parentNode !== c) cab = cab.parentNode; cab.classList.add("py-pcab");
-            abrir(c, abiertos[k] != null ? !!abiertos[k] : S.vista === "migracion" ? /^Resultado/.test(t) : S.vista === "ajustes" || i === 0);
+            abrir(c, abiertos[k] != null ? !!abiertos[k] : S.vista === "migracion" ? /^Resultado/.test(t) : S.vista === "ajustes" || i === 0 || (S.vista === "crecer" && i === 1));
             b.onclick = function () { abrir(c, c.classList.contains("is-cerrado"), true); rot(); };
             /* las listas de adentro («Ver una por una») también siguen abiertas cuando se recalcula */
             [].slice.call(c.querySelectorAll("details")).forEach(function (d, j) { var kd = k + "|" + j; if (S.detA[kd]) d.open = true; d.addEventListener("toggle", function () { S.detA[kd] = d.open; }); });
@@ -817,11 +882,13 @@
         if (S.vista === "ajustes") { v.appendChild(vistaAjustes()); return; }
         if (!S.listo) { v.appendChild(el("p", { class: "op-muted", text: "Leyendo la planilla y los ingresos del sistema…" })); return; }
         if (!S.res && !Object.keys(S.hist).length && !Object.keys(S.ing || {}).length) { avisos().forEach(function (a) { v.appendChild(a); }); return; }
-        var T = armar();
+        /* el crecimiento mira 10 años desde la migración, aunque en Ajustes se proyecten menos */
+        var aj0 = S.aj, T; if (S.vista === "crecer") S.aj = Object.assign({}, aj0, { anios: Math.max(aj0.anios, CX + 2) }); try { T = armar(); } finally { S.aj = aj0; }
         /* lo que falta va arriba; de dónde salen los datos, al pie */
         var av = avisos(), pie = av.pop(); av.forEach(function (a) { v.appendChild(a); });
-        v.appendChild(vistaEscenario(S.vista, T)); pie.style.marginTop = "14px"; v.appendChild(pie);
+        v.appendChild(S.vista === "crecer" ? vistaCrecer(T.migracion) : vistaEscenario(S.vista, T)); pie.style.marginTop = "14px"; v.appendChild(pie);
     }
+    if (/[?&]ver=crecer\b/.test(location.search)) S.vista = "crecer";
     function cargar() {
         msg("Leyendo…");
         return ref("archivos").get().then(function (d) { S.cfg = d.exists ? d.data() : {}; }, function (e) { msg(errTxt(e), "bad"); })
