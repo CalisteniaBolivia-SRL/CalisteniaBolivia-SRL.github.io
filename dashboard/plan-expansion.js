@@ -25,7 +25,7 @@
     /* ---------- todo lo que hace falta, junto ---------- */
     function datos() {
         var m = X.modelo, s = C.supuestos(D.sup, X.def), k = { precio: s.precio, cuota: s.cuota, regalia: s.regalia, marketing: m.marketing, meta: Number(D.plan.meta) > 0 ? Number(D.plan.meta) : L.META };
-        var valor = L.valor(X.sedes, k), P = valor.promedio, venta = P ? P.venta : s.venta_mes, e = function (q) { var v = D.esc[q]; return v == null || v === "" ? null : Number(v); };
+        var valor = L.valor(X.sedes, k), elegida = valor.lista.filter(function (x) { return x.n === D.plan.modelo; })[0] || null, P = valor.promedio, venta = P ? P.venta : s.venta_mes, e = function (q) { var v = D.esc[q]; return v == null || v === "" ? null : Number(v); };
         var N = [
             { id: "precio", nombre: "Precio de venta", v: k.precio, f: usd, l: [{ donde: "Franquicias › Su negocio (inversión)", v: m.inversion }, { donde: "Franquicias › Vender una sede", v: e("precio") }] },
             { id: "cuota", nombre: "Cuota de entrada", v: k.cuota, f: usd, l: [{ donde: "Franquicias › Lo que nos paga", v: m.cuota }, { donde: "Franquicias › Vender una sede", v: e("cuota") }].concat(D.prog && D.prog.cuota_franquicia != null ? [{ donde: "Embajadores", v: Number(D.prog.cuota_franquicia) }] : []) },
@@ -33,8 +33,8 @@
         if (venta > 0) N.push({ id: "venta", nombre: "Lo que vende una sucursal por mes", v: venta, f: usd, real: "Promedio real de los últimos 12 meses", l: [{ donde: "Franquicias › Su negocio", v: m.ingresos }] });
         if (P) N.push({ id: "costos", nombre: "Lo que cuesta una sucursal por mes", v: P.costo, f: usd, real: "Promedio real, de la planilla", l: [{ donde: "Franquicias › Su negocio", v: m.costos }] });
         N.forEach(function (n) { if (!(n.v > 0)) { n.ok = true; n.mal = []; return; } var r = L.igual(n.v, n.l); n.ok = r.ok; n.mal = r.mal; });
-        var tipo = C.cuenta(s), rev = L.revision({ k: k, valor: valor, tipo: tipo, s: s, venta: venta, reciente: X.reciente, modelo: m, numeros: N, hoy: X.hoyEmp, migra: X.migra, gastoFranq: Number(D.sup.pr_gasto) || 0, vacios: X.vacios }, usd);
-        return { k: k, s: s, valor: valor, N: N, tipo: tipo, rev: rev, venta: venta };
+        var tipo = C.cuenta(s), rev = L.revision({ k: k, valor: valor, elegida: elegida, tipo: tipo, s: s, venta: venta, reciente: X.reciente, modelo: m, numeros: N, hoy: X.hoyEmp, migra: X.migra, gastoFranq: Number(D.sup.pr_gasto) || 0, vacios: X.vacios }, usd);
+        return { k: k, s: s, elegida: elegida, valor: valor, N: N, tipo: tipo, rev: rev, venta: venta };
     }
     function pct(n) { return String(Math.round(n * 10) / 10).replace(".", ",") + " %"; }
     function ir(d) { return X.el("button", { type: "button", class: "op-link", text: NOM[d] + " →", onclick: function () { if (PAG[d]) location.href = PAG[d] + Q; else X.irA("pl_" + d); } }); }
@@ -70,6 +70,15 @@
             kpi("Tendría que vender por mes", P.pide > 0 ? usd(P.necesita) : "—", "Para pagar lo que pedimos. Hoy vende " + usd(P.venta)),
             kpi("Sucursales que aguantan el precio", v.cumplen + " de " + v.conCosto, "Entre todas valen " + usd(v.vale) + "; pedimos " + usd(v.pide))])]));
         else w.appendChild(X.bloque("Cuánto puede pagar un comprador", "", [X.el("p", { class: "op-msg is-warn", text: "Faltan los costos por sucursal: enlazá la planilla «Punto de equilibrio» y abrí una vez el tablero «Sedes»." })]));
+        var M = d.elegida, sel = X.el("select", { id: "pl-modelo" }, [X.el("option", { value: "", text: "Elegí una" })].concat(v.lista.map(function (x) { return X.el("option", { value: x.n, text: x.n, selected: !!M && x.n === M.n }); })));
+        sel.addEventListener("change", function () { D.plan.modelo = sel.value; listo(X.ref("plan").set({ modelo: sel.value }, { merge: true })).catch(function () {}); X.repintar(); });
+        w.appendChild(X.bloque("Sucursal modelo" + (M ? " · " + M.n : ""), "La que copiamos para construir las nuevas y la que se le muestra al que compra.", [
+            X.el("div", { class: "py-form" }, [X.el("label", {}, [X.el("span", { text: "Cuál es" }), sel])]),
+            !M ? null : M.costo == null ? X.el("p", { class: "op-msg is-warn", text: "Faltan los costos de " + M.n + " para saber qué precio aguanta." }) : X.el("div", { class: "py-kpis" }, [
+                kpi("Vende por mes", usd(M.venta), "Le quedan " + usd(M.queda) + " al que la compra"),
+                kpi("Precio más cuota, como máximo", usd(M.vale), M.pide > 0 ? "Hoy pedimos " + usd(M.pide) : "Falta el precio", M.cumple ? "is-ok" : "is-bad"),
+                kpi("La obra no puede costar más de", usd(L.obraMax(M.vale, d.s)), "Vendiendo una igual a ese precio, para que nos quede el " + L.GANAR + " %" + (d.s.costo > 0 ? ". Hoy cuesta " + usd(d.s.costo) : ""), d.s.costo > 0 ? (d.s.costo <= L.obraMax(M.vale, d.s) ? "is-ok" : "is-bad") : "")]),
+            M && M.costo != null ? X.el("p", { class: "op-muted", text: "Vale para una sucursal nueva solo si vende y gasta como " + M.n + ". Con las ventas del promedio, el precio que aguanta es mucho menor." }) : null]));
         w.appendChild(X.bloque("Una por una", "En dólares.", [tabla(["Sucursal", "Vende por mes", "Nos paga", "Le cuesta", "Le queda por mes", "Recupera su plata en", "Lo máximo que puede pagar"], v.lista.concat(P ? [Object.assign({ tot: true }, P)] : []).map(function (x) {
             return X.el("tr", { class: x.tot ? "is-total" : "" }, [X.el("td", {}, [x.n, x.meses12 > 0 && x.meses12 < 12 ? X.el("small", { class: "py-nota", text: "Nueva: promedio de " + x.meses12 + " meses, con los de apertura" }) : null]), X.el("td", { text: X.fmt(x.venta) }), X.el("td", { text: X.fmt(x.paga) }), X.el("td", { text: x.costo == null ? "—" : X.fmt(x.costo) }), X.el("td", { class: x.queda == null ? "" : x.queda < 0 ? "neg" : "pos", text: x.queda == null ? "—" : (x.queda < 0 ? "−" : "") + X.fmt(Math.abs(x.queda)) }), X.el("td", { class: x.cumple == null ? "" : x.cumple ? "pos" : "neg", text: x.costo == null || !(x.pide > 0) ? "—" : tiempo(x.meses) }), X.el("td", { text: x.vale == null ? "—" : X.fmt(x.vale) })]);
         })), X.el("p", { class: "op-muted", text: "Vende: el promedio de los últimos 12 meses. Nos paga: regalía " + pct(k.regalia) + " y publicidad " + pct(k.marketing) + ". Le cuesta: alquiler, servicios y sueldos de esa sucursal, de la planilla. No cuenta crecimiento, impuestos ni un sueldo para el dueño." })]));
