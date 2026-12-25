@@ -57,3 +57,10 @@ test("sucursal modelo en la revisión: bien si aguanta el precio, pulir si no", 
   assert.strictEqual(niv(P.revision(base({ elegida: P.sede({ n: "A", venta: 150, costo: 100 }, K) }), plata), "elegida"), "pulir");
   assert.strictEqual(niv(P.revision(base(), plata), "elegida"), undefined);
 });
+test("qué punto conviene: a más obra civil, más precio y más ventas; coincide con el tope de la obra", () => {
+  const s = { crowd_pct: 100, tasa: 20, meses_obra: 3, meses_venta: 0 }, l = P.puntos(5000, 10000, s, K, 100);
+  assert.deepStrictEqual(l.map((x) => x.civil), [2000, 4000, 6000, 8000, 10000, 12000]); assert.strictEqual(l[0].total, 7000);
+  l.forEach((x, i) => { assert.ok(Math.abs(P.obraMax(x.pide, s) - x.total) < 0.02); if (i) assert.ok(x.venta > l[i - 1].venta); });
+  const y = P.sede({ venta: l[2].venta + 0.01, costo: 100 }, Object.assign({}, K, { precio: l[2].pide, cuota: 0 })); assert.ok(y.cumple);
+  assert.strictEqual(P.puntos(5000, null, s, K, null)[0].civil, 1000);
+});

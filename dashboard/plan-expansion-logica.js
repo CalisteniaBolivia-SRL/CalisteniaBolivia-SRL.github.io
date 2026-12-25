@@ -36,6 +36,14 @@
         var i = num(s.crowd_pct, 0) / 100 * num(s.tasa, 0) / 1200 * (num(s.meses_obra, 0) + num(s.meses_venta, 0));
         return r2(num(vale, 0) / (1 + GANAR / 100 + i));
     }
+    /* Qué punto conviene: para cada obra civil, a cuánto hay que vender para ganar GANAR % y cuánto tiene que vender por mes esa sucursal
+       para que el comprador recupere su plata en la meta. base = lo que cuesta por mes la sucursal modelo. */
+    function puntos(kit, civil, s, k, base) {
+        var paso = Math.max(1000, Math.round((civil > 0 ? civil : kit) / 5 / 1000) * 1000), l = [];
+        var i = num(s.crowd_pct, 0) / 100 * num(s.tasa, 0) / 1200 * (num(s.meses_obra, 0) + num(s.meses_venta, 0)), pct = (num(k.regalia, 0) + num(k.marketing, 0)) / 100;
+        for (var n = 1; n <= 6; n++) { var c = paso * n, t = kit + c, pide = r2(t * (1 + GANAR / 100 + i)); l.push({ civil: c, total: t, pide: pide, venta: base != null && pct < 1 ? r2((pide / (num(k.meta, META) || META) + base) / (1 - pct)) : null }); }
+        return l;
+    }
     /* El mismo dato escrito en varios lugares. l = [{ donde, v }]; v null = usa el que manda. Se perdona 1 % por el redondeo del dólar. */
     function igual(manda, l) {
         var mal = (l || []).filter(function (x) { return x.v != null && Math.abs(x.v - manda) > Math.max(0.01, manda * 0.01); });
@@ -97,6 +105,6 @@
         if (!(d.gastoFranq > 0)) mas("pulir", "atender", "Atender una franquicia figura gratis", "En «Cuántas por año» el gasto por franquicia está en 0. Poné lo que cuestan las visitas y el soporte.", "construir");
         return L;
     }
-    var API = { META: META, GANAR: GANAR, obraMax: obraMax, BASES: BASES, sede: sede, valor: valor, igual: igual, revision: revision, r2: r2, num: num };
+    var API = { META: META, GANAR: GANAR, obraMax: obraMax, puntos: puntos, BASES: BASES, sede: sede, valor: valor, igual: igual, revision: revision, r2: r2, num: num };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PLANEXP = API;
 })(typeof window !== "undefined" ? window : this);
