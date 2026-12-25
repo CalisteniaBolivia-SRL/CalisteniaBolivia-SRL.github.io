@@ -34,89 +34,7 @@
     if (!py && window.CM && !window.CM.conSesion()) window.CM.iniciarSesion("proyectado.html" + location.search);
 })();
 </script>
-<style>
-  .py-bloque { gap: 14px; padding: 18px; } .py-bloque h2 { font-size: 15px; letter-spacing: .04em; } .py-bloque h2 + .op-muted { margin-top: 5px; }
-  .py-bloque .py-tabla { font-size: 14px; } .py-bloque .py-tabla th, .py-bloque .py-tabla td { padding: 9px 10px; }
-  .py-grupos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-  .py-grupo { margin: 0; padding: 12px 14px 14px; border: 1px solid var(--kl-3A3E44); display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  .py-grupo legend { padding: 0 6px; font-weight: 700; font-size: 13px; }
-  .py-grupo label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; } .py-grupo small { color: var(--kt-8D9299); font-size: 12px; }
-  .py-grupo input[type=number], .py-grupo select { font: inherit; font-size: 16px; width: 100%; box-sizing: border-box; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 8px 10px; border-radius: 0; }
-  .py-grupo .py-chk { flex-direction: row; align-items: center; } .py-fijo { display: flex; flex-direction: column; gap: 4px; font-size: 13px; } .py-fijo b { font-size: 15px; }
-  .py-copia { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 18px; border-left: 3px solid #E30613; padding: 4px 0 4px 14px; font-variant-numeric: tabular-nums; }
-  .py-copia span { flex-basis: 100%; font-size: 13px; color: var(--kt-A4A8AF); } .py-copia b { font-size: 30px; line-height: 1.15; } .py-copia .py-usd { font-size: 19px; color: var(--kt-A4A8AF); } .py-copia small { flex-basis: 100%; font-size: 13px; }
-  .py-copia .pos { color: var(--kt-6FBF95); } .py-copia .py-ojo { color: var(--kt-D9AE5B); }
-  .py-bloque .py-grande { font-size: 16px; } .py-grande .py-queda { font-weight: 700; } .py-mas summary { cursor: pointer; font-size: 13px; font-weight: 600; }
-  .py-tabla tr.py-mes td { color: var(--kt-A4A8AF); background: var(--kb-0D0E10); } .py-tabla tr.py-mes td:first-child { padding-left: 26px; }
-  .py-otras input { font: inherit; box-sizing: border-box; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 6px 8px; border-radius: 0; } .py-otras .py-monto { width: 130px; text-align: right; } .py-otras .py-nom { width: 100%; min-width: 130px; } .py-otras td:first-child { white-space: normal; } .py-otras input[type=checkbox] { width: 18px; height: 18px; margin: 1px 0 0; padding: 0; flex: none; accent-color: #E30613; cursor: pointer; } .py-elige { display: flex; align-items: flex-start; gap: 10px; } .py-elige > div { flex: 1; min-width: 0; } .py-hijo { padding-left: 18px; } .py-gr { cursor: pointer; } .py-gr:hover td, .py-gr.is-abierta td { background: var(--kb-1A1C1F); } .py-no td { color: var(--kt-8D9299); } .py-libre .py-de { color: var(--kt-8D9299); font-size: 13px; }
-  @media (max-width: 600px) { .py-hijo { padding-left: 0; } .py-elige { gap: 6px; } .py-otras .py-monto { width: 78px; padding: 6px 4px; } .py-otras .py-nom { min-width: 90px; } .py-otras td { font-size: 11px; } }
-  .py-h3 { margin: 4px 0 5px; font-size: 14px; } .py-plan td:nth-child(2), .py-plan th:nth-child(2) { text-align: left; color: var(--kt-8D9299); font-size: 12px; } .py-plan td:first-child { white-space: normal; }
-  .py-plan input { font: inherit; box-sizing: border-box; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 6px 8px; border-radius: 0; } .py-plan .py-monto { width: 120px; text-align: right; } .py-plan .py-nom { width: 100%; min-width: 150px; } .py-plan .py-gran td { font-size: 16px; }
-  @media (max-width: 860px) { .py-grupos { grid-template-columns: 1fr; } }
-  @media (max-width: 600px) { .py-bloque { padding: 14px 10px; } .py-bloque .py-tabla, .py-bloque .py-grande { font-size: 12px; } .py-bloque .py-tabla th, .py-bloque .py-tabla td { padding: 8px 4px; } .py-bloque .py-tabla th { font-size: 11px; white-space: normal; vertical-align: bottom; } .py-bloque .py-tabla td:first-child { white-space: normal; } .py-bloque .py-kpi { padding: 8px 4px; } .py-bloque .py-kpi b { font-size: 17px; } .py-plan td:nth-child(2) { white-space: normal; } .py-plan .py-monto { width: 84px; padding: 6px 4px; } .py-plan .py-nom { min-width: 120px; } }
-  .py-alto { max-height: 460px; overflow: auto; } .py-paso h3 { margin: 0 0 6px; font-size: 15px; } .py-nota { display: block; white-space: normal; color: var(--kt-8D9299); font-size: 11px; font-weight: 400; }
-  .py-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-  .py-kpi { padding: 12px; border: 1px solid var(--kl-2A2D31); background: var(--kb-131416); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .py-kpi span { font-size: 12px; color: var(--kt-A4A8AF); }
-  .py-kpi b { font-size: 21px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-  .py-kpi small { color: var(--kt-8D9299); font-size: 11px; }
-  .py-kpi.is-ok b { color: var(--kt-6FBF95); } .py-kpi.is-bad b { color: var(--kt-E5736B); } .py-kpi.is-fuerte { border-top: 2px solid #E30613; }
-  .py-scroll { overflow-x: auto; }
-  .py-tabla { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-  .py-tabla th, .py-tabla td { padding: 6px 8px; border-bottom: 1px solid var(--kl-2A2D31); text-align: right; white-space: nowrap; }
-  .py-tabla th:first-child, .py-tabla td:first-child { text-align: left; }
-  .py-tabla th { color: var(--kt-A4A8AF); font-weight: 600; font-size: 12px; }
-  .py-tabla tr.is-hoy td { background: var(--kb-1A1C1F); }
-  .py-tabla td.neg { color: var(--kt-E5736B); } .py-tabla td.pos { color: var(--kt-6FBF95); }
-  .py-tabla tr[data-anio] { cursor: pointer; } .py-tabla tr[data-anio]:hover td { background: var(--kb-1A1C1F); }
-  .py-tag { display: inline-block; font-size: 10px; padding: 1px 6px; border: 1px solid var(--kl-3A3E44); color: var(--kt-A4A8AF); margin-left: 6px; }
-  .py-tag.real { border-color: #6FBF95; color: var(--kt-6FBF95); } .py-tag.mixto, .py-tag.curso { border-color: #D9A441; color: #D9A441; }
-  .py-graf { width: 100%; height: 300px; display: block; }
-  .py-graf .eje text { fill: var(--kt-8D9299); font-size: 11px; } .py-graf .eje line, .py-graf .eje path { stroke: var(--kl-2A2D31); }
-  .py-graf .ing { fill: #6FBF95; } .py-graf .gas { fill: var(--kt-8D9299); } .py-graf .acu { stroke: #E30613; fill: none; stroke-width: 2.5; }
-  .py-graf .zona { fill: transparent; cursor: pointer; } .py-graf .zona.is-on { fill: var(--kb-17181B); fill-opacity: .55; }
-  .py-tip { position: absolute; z-index: 5; width: 330px; max-width: calc(100% - 8px); background: var(--kb-0F1012); border: 1px solid var(--kl-3A3E44); padding: 10px 12px; font-size: 12px; color: var(--kt-FFFFFF); box-shadow: 0 6px 20px rgba(0,0,0,.35); pointer-events: none; }
-  .py-tip[hidden] { display: none; }
-  .py-tip-t { display: block; font-size: 13px; margin-bottom: 6px; }
-  .py-tip table { width: 100%; border-collapse: collapse; }
-  .py-tip td { padding: 2px 0; vertical-align: top; } .py-tip td:nth-child(2), .py-tip td:nth-child(3) { text-align: right; white-space: nowrap; padding-left: 8px; }
-  .py-tip td:nth-child(1) { padding-left: 10px; color: var(--kt-A4A8AF); }
-  .py-tip .py-tip-h td { padding-top: 7px; font-weight: 700; color: var(--kt-FFFFFF); border-top: 1px solid var(--kl-3A3E44); } .py-tip .py-tip-h td:nth-child(1) { padding-left: 0; }
-  .py-tip .neg { color: var(--kt-E5736B); } .py-tip .pos { color: var(--kt-6FBF95); }
-  .py-tip small { display: block; margin-top: 7px; line-height: 1.35; }
-  .py-graf .proy { opacity: .5; } .py-graf .cero { stroke: var(--kl-3A3E44); stroke-dasharray: 3 3; }
-  .py-ley { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--kt-A4A8AF); margin-top: 6px; }
-  .py-ley i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; }
-  .py-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
-  .py-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-  .py-form small { color: var(--kt-8D9299); font-size: 11px; }
-  .py-form input, .py-form select { font: inherit; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 6px 8px; border-radius: 0; }
-  .py-lista { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; }
-  .py-lista li { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--kl-2A2D31); padding: 4px 0; }
-  /* desplegar un egreso: mismo formato que Puntos de equilibrio */
-  .pe-abrir { background: none; border: 0; padding: 0; margin: 0; font: inherit; font-weight: 600; color: var(--kt-FFFFFF); cursor: pointer; text-align: left; }
-  .pe-abrir:focus-visible { outline: 2px solid #E30613; outline-offset: 2px; }
-  .py-kpi .pe-abrir { font-size: 12px; margin-top: 4px; } .py-kpi.is-toca { cursor: pointer; }
-  .pe-sub { display: flex; flex-direction: column; gap: 8px; padding: 6px 4px 10px; border-left: 2px solid #E30613; padding-left: 12px; }
-  .py-tabla tr.is-desp, .py-tabla tr[data-mes] { cursor: pointer; } .py-tabla tr.is-desp:hover > td, .py-tabla tr.is-abierta > td, .py-tabla tr[data-mes]:hover > td { background: var(--kb-1A1C1F); }
-  .py-tabla tr.is-total > td { font-weight: 700; border-top: 1px solid var(--kl-3A3E44); }
-  .py-tabla tr.py-sinresp > td { color: #D9A441; }
-  .py-tabla tr.pe-desp > td { text-align: left; white-space: normal; background: var(--kb-0D0E10); }
-  .py-det td:first-child, .py-rub td:first-child { white-space: normal; }
-  .py-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-  .py-cab h2 { margin: 0; }
-  @media (max-width: 1000px) { .py-kpis { grid-template-columns: 1fr 1fr; } }
-  .py-cx-in { font: inherit; width: 68px; box-sizing: border-box; text-align: right; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 5px 6px; border-radius: 0; } .py-cx-in.is-mano { border-color: #E30613; } .py-cx tr[data-cx] { cursor: pointer; } .py-cx tr[data-cx]:hover td, .py-cx tr.is-abierta td { background: var(--kb-1A1C1F); } .py-cx th { white-space: normal; vertical-align: bottom; }
-  .py-graf .py-cx-n { fill: var(--kt-FFFFFF); font-size: 11px; font-weight: 600; }
-  .py-todo { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; } .py-todo:empty { display: none; }
-  .py-plegar { display: flex; align-items: baseline; gap: 10px; width: 100%; min-height: 32px; background: none; border: 0; padding: 4px 0; margin: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--kt-FFFFFF); cursor: pointer; text-align: left; }
-  .py-plegar::before { content: "▾"; flex: none; width: 14px; } .is-cerrado .py-plegar::before { content: "▸"; }
-  .py-plegar span { flex: 1; min-width: 0; } .py-plegar em { display: none; font-style: normal; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; color: var(--kt-A4A8AF); text-align: right; } .is-cerrado .py-plegar em { display: block; }
-  .py-plegar:hover span { text-decoration: underline; } .py-plegar:focus-visible { outline: 2px solid #E30613; outline-offset: 2px; }
-  @media (max-width: 600px) { .py-plegar { flex-wrap: wrap; gap: 2px 8px; } .py-plegar span { flex: 1 1 calc(100% - 22px); } .py-plegar em { flex-basis: 100%; padding-left: 22px; text-align: left; font-size: 13px; } }
-  .py-pliega .py-pcab h2, .py-pliega h2.py-pcab { width: 100%; }
-  .py-pliega.is-cerrado { padding-top: 8px; padding-bottom: 8px; } .py-pliega.is-cerrado > :not(.py-pcab), .py-pliega.is-cerrado > .py-pcab > :not(h2):not(.py-plegar) { display: none !important; }
-</style>
+<link rel="stylesheet" href="proyectado.css?v=1">
 <link rel="stylesheet" href="sobrio.css?v=9">
 <link rel="stylesheet" href="sala.css?v=3">
 <script>if (/[?&]embebido=1\b/.test(location.search) && window.top !== window.self) document.documentElement.classList.add("embebido");</script>
@@ -138,6 +56,6 @@
   <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
   <div id="py-vista" style="display:flex;flex-direction:column;gap:14px"></div>
 </main>
-<script src="proyectado.js?v=23"></script>
+<script src="proyectado.js?v=24"></script>
 </body>
 </html>
