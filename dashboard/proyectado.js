@@ -28,7 +28,8 @@
     function nomMes(k) { return MESN[+k.slice(5, 7) - 1] + " " + k.slice(0, 4); }
     function hoyISO() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
 
-    var S = { vista: "limpio", cfg: {}, res: null, resErr: null, cf: null, cfErr: null, ing: null, ingErr: null, hist: {}, aj: E.ajustes({}), anio: null, detA: {}, cxA: {}, grA: {}, listo: false, paq: {}, snk: {}, suc: null, costoSede: null, cosTab: null, fuentes: {}, abre: {}, mesA: {}, planA: {} };
+    var NUEVAS = window.PY_SOLO === "nuevas";   // el módulo «Vender franquicias nuevas» usa esta misma base
+    var S = { vista: NUEVAS ? "crecer" : "limpio", cfg: {}, res: null, resErr: null, cf: null, cfErr: null, ing: null, ingErr: null, hist: {}, aj: E.ajustes({}), anio: null, detA: {}, cxA: {}, grA: {}, listo: false, paq: {}, snk: {}, suc: null, costoSede: null, cosTab: null, fuentes: {}, abre: {}, mesA: {}, planA: {} };
 
     /* ---------- leer ---------- */
     function traer(u) {
@@ -156,7 +157,7 @@
     }
     function leerGuardado() {
         var fr = db().collection((PY ? "py_" : "") + "fr_franquicia").doc("_modelo").get().then(function (d) { S.frModelo = d.exists ? d.data() : null; }, function () { S.frModelo = null; });
-        return Promise.all([fr, ref("proyectado").get().then(function (d) { var x = d.exists ? d.data() : {}; S.hist = x.historial || {}; S.aj = E.ajustes(x.ajustes || {}); S.mig = x.migracion || {}; S.tempG = x.temporales || []; }, function () {})]);
+        return Promise.all([fr, ref("proyectado").get().then(function (d) { var x = d.exists ? d.data() : {}; S.hist = x.historial || {}; S.aj = E.ajustes(x.ajustes || {}); S.mig = conNuevas(x.migracion || {}, x.nuevas); S.tempG = x.temporales || []; }, function () {})]);
     }
     /* Cuántas sucursales pasan a franquicia: las que venden (sin la oficina). */
     /* La planilla de egresos para administrar las franquicias: los renglones salen solos de la planilla «Punto de equilibrio»
@@ -436,9 +437,13 @@
 
     /* ---------- ajustes de la simulación: arriba de la pestaña y también en «Ajustes» ----------
        vivo: al cambiar un dato se recalcula al instante; queda guardado recién con el botón. */
+    /* lo de las franquicias nuevas (nv_ y cx_) se guarda aparte, en «nuevas»: así ese módulo y Proyectado no se pisan */
+    function deNuevas(m) { var o = {}; Object.keys(m || {}).forEach(function (k) { if (/^(nv|cx)_/.test(k)) o[k] = m[k]; }); return o; }
+    function conNuevas(m, nv) { if (!nv) return m; var o = {}; Object.keys(m).forEach(function (k) { if (!/^(nv|cx)_/.test(k)) o[k] = m[k]; }); return Object.assign(o, deNuevas(nv)); }
     function guardarMig(m, b) {
         b.disabled = true; msg("Guardando…");
-        ref("proyectado").set({ migracion: m, fecha_mig: new Date().toISOString(), por: (window.CM_USUARIO && CM_USUARIO.nombre) || "" }, { mergeFields: ["migracion", "fecha_mig", "por"] })
+        var campo = NUEVAS ? "nuevas" : "migracion", d = { fecha_mig: new Date().toISOString(), por: (window.CM_USUARIO && CM_USUARIO.nombre) || "" }; d[campo] = NUEVAS ? deNuevas(m) : m;
+        ref("proyectado").set(d, { mergeFields: [campo, "fecha_mig", "por"] })
             .then(function () { S.mig = m; S.migSucio = false; msg("Simulación guardada para este país.", "ok"); var y = window.scrollY; pintar(); window.scrollTo(0, y); }, function (e) { msg(errTxt(e), "bad"); b.disabled = false; });
     }
     function formMigracion(vivo) {
@@ -645,7 +650,7 @@
         ((S.suc.mes) || []).concat(S.suc.ant || []).forEach(function (f) { if (Number(f.total) > 0) act[P.norm(f.grupo)] = 1; });
         return E.promedios(Object.keys(o).filter(function (k) { return !/oficina/.test(k) && (act[k] || !Object.keys(act).length); }).map(function (k) { return { n: o[k].nombre || k, prom: o[k].prom, meses: o[k].n }; }));
     }
-    /* 7 · Vender franquicias nuevas, una por una: cuánto venderían (el promedio de hoy u otro) y cuánto nos dejan. */
+    /* Vender franquicias nuevas, una por una: cuánto venderían (el promedio de hoy u otro) y cuánto nos dejan. */
     function pasoNuevas(p) {
         var c = p.cfg, t = p.tipo, g = S.mig || {}, R = promSedes(), num = function (k, d) { var v = g[k]; v = v == null || v === "" ? d : Number(v); return isFinite(v) && v >= 0 ? v : d; };
         var auto = R ? R.promedio : c.sedes ? Math.round((t.red || 0) / c.sedes) : 0, venta = num("nv_venta", auto), n = Math.min(60, Math.round(num("nv_n", 5))), cada = Math.round(num("nv_cada", 3)), sube = Math.round(num("nv_sube", 6)), costo = num("nv_costo", 0), cuota = num("nv_cuota", c.cuota_usd);
@@ -655,7 +660,7 @@
         var base = (t.cobro || 0) - (t.egresos || 0), sinC = base + (t.extra || 0) + (t.capital || 0), hacen = function (r) { return r >= 0 ? "Ya cierra sin sumar ninguna" : X.porMes > 0 ? Math.ceil(-r / X.porMes) + (Math.ceil(-r / X.porMes) === 1 ? " franquicia nueva" : " franquicias nuevas") : "No alcanza: cada una cuesta más de lo que deja"; };
         var li = function (a, b) { return el("li", {}, [el("span", { text: a }), el("b", { text: b })]); }, conC = (t.extra || 0) + (t.capital || 0) >= 1;
         var guardar = el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar esta simulación", onclick: function () { guardarMig(Object.assign({}, S.mig || {}), guardar); } });
-        return bloque("7 · Si vendemos una franquicia más", "Franquicias nuevas, además de las " + c.sedes + " de hoy, una por una. Es una cuenta aparte: no está sumada en los otros puntos.", [
+        return bloque("Franquicias nuevas, una por una", "Además de las " + c.sedes + " de hoy: cuánto vendería cada una y cuánto nos deja.", [
             el("h3", { class: "py-h3", text: "Cuánto vende por mes cada sucursal de hoy" }),
             R ? el("details", { class: "py-mas" }, [el("summary", { text: "Promedio " + plata(R.promedio) + " · la que más, " + fmt(R.mas) + " · la que menos, " + fmt(R.menos) + ". Ver una por una" }), el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla py-proms" }, [th(["Sucursal", "Vende por mes", "Nos pagaría por mes", "Nos pagaría por año"]), el("tbody", {}, R.lista.map(function (x) { return el("tr", {}, [el("td", {}, [x.n, x.meses < 12 ? el("small", { class: "py-nota", text: "Con " + x.meses + (x.meses === 1 ? " mes" : " meses") + " de ventas" }) : null]), el("td", { text: fmt(x.prom) }), el("td", { text: fmt(x.prom * p.pct / 100) }), el("td", { text: fmt(x.prom * p.pct / 100 * 12) })]); })
                 .concat([el("tr", { class: "is-total" }, [el("td", { text: "Promedio" }), el("td", { text: fmt(R.promedio) }), el("td", { text: fmt(R.promedio * p.pct / 100) }), el("td", { text: fmt(R.promedio * p.pct / 100 * 12) })])]))])]), el("small", { class: "op-muted", text: "Lo cobrado por sucursal en el sistema, de los últimos 12 meses cerrados. No incluye snacks ni alquileres que se cargan aparte." })])
@@ -689,8 +694,8 @@
         /* el dato principal de cada punto, para leerlo sin abrirlo */
         var t = p.tipo, con = function (b, x) { if (b && x) b.setAttribute("data-res", x); return b; };
         return [formMigracion(true), resumenMigracion(p), con(pasoTotal(p), p.deuda ? plata(p.crowdAntes) : ""), con(pasoLiquida(p), !p.deuda ? "" : p.crowdDespues < 1 ? "Queda pagado todo" : "Quedan debiendo " + plata(p.crowdDespues)), con(pasoLibre(p), p.otras ? "Te quedan " + plata(p.otras.libre) : ""),
-            con(pasoMes(p), "Resultado " + plata(t.cobro - t.egresos)), con(pasoPlanilla(p), "Gastás " + plata(t.egresos)), pasoMetas(p), pasoNuevas(p),
-            bloque("8 · Los próximos " + S.aj.anios + " años", "Con la migración: " + plata(a) + ". Siguiendo como hoy: " + plata(b) + ". Diferencia: " + (a >= b ? "+" : "") + plata(a - b) + "." + (p.crowdAntes ? " Al final, con la migración debés " + plata(p.anios[p.anios.length - 1].deudaCrowd || 0) + " de crowdfunding; siguiendo como hoy, " + plata(p.crowdAntes) + ", porque hoy solo se pagan intereses." : ""), [grafico(p, "migracion")])].filter(Boolean);
+            con(pasoMes(p), "Resultado " + plata(t.cobro - t.egresos)), con(pasoPlanilla(p), "Gastás " + plata(t.egresos)), pasoMetas(p),
+            bloque("7 · Los próximos " + S.aj.anios + " años", "Con la migración: " + plata(a) + ". Siguiendo como hoy: " + plata(b) + ". Diferencia: " + (a >= b ? "+" : "") + plata(a - b) + "." + (p.crowdAntes ? " Al final, con la migración debés " + plata(p.anios[p.anios.length - 1].deudaCrowd || 0) + " de crowdfunding; siguiendo como hoy, " + plata(p.crowdAntes) + ", porque hoy solo se pagan intereses." : ""), [grafico(p, "migracion")])].filter(Boolean);
     }
 
     function anioPorAnio(p, id, w) {
@@ -810,15 +815,15 @@
                 el("div", { class: "py-kpis" }, [
                     kp("Ganamos en " + CX + " años", plata(X.total), "Ya descontados nuestros gastos y el crowdfunding", "is-fuerte " + (X.total >= 0 ? "is-ok" : "is-bad")), kp("Ganamos en " + u.anio, plata(u.gana), plata(u.gana / u.meses.length) + " por mes", u.gana >= 0 ? "is-ok" : "is-bad"), kp("Franquicias abiertas en " + u.anio, fmt(X.abiertas), "Las " + c.sedes + " de hoy + " + X.nuevas + " nuevas"),
                     kp("Si no abrimos ninguna", plata(X0.total), "En los mismos " + CX + " años", X0.total >= 0 ? "is-ok" : "is-bad"), kp("Lo que suma abrir", plata(X.total - X0.total), "Tu plan menos no abrir ninguna", X.total >= X0.total ? "is-ok" : "is-bad"), kp("Cuotas de entrada", plata(X.anios.reduce(function (s2, a) { return s2 + a.cuotas; }, 0)), X.nuevas + " × USD " + fmt(cuota) + ". Ya están sumadas")]),
-                p.caja >= 1 ? el("p", { class: "op-muted", text: "Aparte, y sin sumarlo acá, te quedan libres " + plata(p.caja) + " de vender las " + c.sedes + " de hoy («Migración a franquicia», punto 3)." }) : null]),
+                p.caja >= 1 ? el("p", { class: "op-muted", text: "Aparte, y sin sumarlo acá, te quedan libres " + plata(p.caja) + " de vender las " + c.sedes + " de hoy (Proyectado, «Migración a franquicia», punto 3)." }) : null]),
             bloque("1 · Cuántas abrimos cada año y cuánto ganamos", "Cada año se abre un porcentaje de las que ya están abiertas: mientras más hay, más se abren. Elegí un ritmo o escribí en «Abrimos» el número de cada año; los años que siguen se recalculan solos. Tocá un año para ver sus meses.", [
                 botones, el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla py-cx" }, [th(["Año", "Abrimos", "Total abiertas", "Venden entre todas", "Cobramos (" + (Math.round(p.pct * 10) / 10) + " %)", "Cuotas de entrada", "Gastamos"].concat(conD ? ["Pagamos de crowdfunding"] : []).concat(["Ganamos", "Acumulado"])), tb])]), el("div", { class: "op-acc" }, [guardar(), sucio()])]),
             bloque("2 · Lo que ganamos por año", "", [graficoCrecer(X)]),
             bloque("3 · Qué pasa si aceleramos", "El mismo negocio con distintos ritmos de apertura.", [el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla" }, [th(["Ritmo", "Nuevas", "Abiertas en " + u.anio, "Ganamos en " + u.anio, "Ganamos en " + CX + " años"]), el("tbody", {}, comp.map(function (q) { return el("tr", { class: q[1].total === X.total && q[1].nuevas === X.nuevas ? "is-hoy" : "" }, [el("td", { text: q[0] }), el("td", { text: fmt(q[1].nuevas) }), el("td", { text: fmt(q[1].abiertas) }), celdaRes(q[1].ultimo.gana), celdaRes(q[1].total)]); }))])])]),
             bloque("4 · Con qué números se calcula", "Cambiá uno y se recalcula todo.", [el("div", { class: "py-form" }, [
-                campo("cx_ritmo", "Ritmo: cuánto crece la red por año (%)", ritmo, "20 % = una nueva por año cada 5 abiertas.", { max: "100" }), campo("nv_venta", "Venta por mes de cada nueva (" + MON + ")", venta, R ? "El promedio de hoy es " + fmt(R.promedio) + ". Es el mismo dato del punto 7 de la migración." : "El total de la red dividido entre las sucursales."),
+                campo("cx_ritmo", "Ritmo: cuánto crece la red por año (%)", ritmo, "20 % = una nueva por año cada 5 abiertas.", { max: "100" }), campo("nv_venta", "Venta por mes de cada nueva (" + MON + ")", venta, R ? "El promedio de hoy es " + fmt(R.promedio) + ". Es el mismo dato de «Una por una»." : "El total de la red dividido entre las sucursales."),
                 campo("nv_sube", "Meses hasta llegar a esa venta", sube, "Arranca de a poco."), campo("nv_cuota", "Cuota de entrada (USD)", cuota, "Se cobra una sola vez, al abrir."), campo("cx_costo", "Gasto nuestro por cada nueva, por mes (" + MON + ")", costo, "Más franquicias piden más gente nuestra. " + (c.central_mes > 0 ? "Puesto de entrada: un cuarto de lo que hoy cuesta la oficina por sucursal." : "Puesto de entrada: USD " + fmt(c.central_usd) + ", como en Franquicias."))]),
-                el("p", { class: "op-muted", text: "Las ventas suben " + S.aj.crec_ing + " % y los gastos " + S.aj.crec_gas + " % por año (pestaña Ajustes). La cuota de entrada y el dólar quedan fijos. Se supone que ninguna cierra." }), el("div", { class: "op-acc" }, [guardar(), sucio()])])]);
+                el("p", { class: "op-muted", text: "Las ventas suben " + S.aj.crec_ing + " % y los gastos " + S.aj.crec_gas + " % por año, y las de hoy pasan a franquicia en " + mesLargo(p.desde) + " (se cambia en Proyectado). La cuota de entrada y el dólar quedan fijos. Se supone que ninguna cierra." }), el("div", { class: "op-acc" }, [guardar(), sucio()])])]);
     }
 
     /* ---------- ajustes ---------- */
@@ -858,7 +863,7 @@
 
     function tabs() {
         var t = $("py-tabs"); t.textContent = "";
-        E.ESCENARIOS.map(function (e) { return [e.id, e.nombre]; }).concat([["crecer", "Crecimiento a 10 años"], ["ajustes", "Ajustes"]]).forEach(function (x) {
+        (NUEVAS ? [["crecer", "Proyección a 10 años"], ["unauna", "Una por una"]] : E.ESCENARIOS.map(function (e) { return [e.id, e.nombre]; }).concat([["ajustes", "Ajustes"]])).forEach(function (x) {
             var b = el("button", { type: "button", role: "tab", class: S.vista === x[0] ? "is-on" : "", "aria-selected": S.vista === x[0] ? "true" : "false", text: x[1] });
             b.onclick = function () { S.vista = x[0]; pintar(); }; t.appendChild(b);
         });
@@ -899,9 +904,10 @@
         var aj0 = S.aj, T; if (S.vista === "crecer") S.aj = Object.assign({}, aj0, { anios: Math.max(aj0.anios, CX + 2) }); try { T = armar(); } finally { S.aj = aj0; }
         /* lo que falta va arriba; de dónde salen los datos, al pie */
         var av = avisos(), pie = av.pop(); av.forEach(function (a) { v.appendChild(a); });
-        v.appendChild(S.vista === "crecer" ? vistaCrecer(T.migracion) : vistaEscenario(S.vista, T)); pie.style.marginTop = "14px"; v.appendChild(pie);
+        v.appendChild(S.vista === "crecer" ? vistaCrecer(T.migracion) : S.vista === "unauna" ? pasoNuevas(T.migracion) : vistaEscenario(S.vista, T)); pie.style.marginTop = "14px"; v.appendChild(pie);
     }
-    if (/[?&]ver=crecer\b/.test(location.search)) S.vista = "crecer";
+    /* el enlace viejo a esta proyección lleva al módulo nuevo */
+    if (!NUEVAS && /[?&]ver=crecer\b/.test(location.search)) { location.replace("vender-franquicias.html" + (PY ? "?pais=paraguay" : "")); return; }
     function cargar() {
         msg("Leyendo…");
         return ref("archivos").get().then(function (d) { S.cfg = d.exists ? d.data() : {}; }, function (e) { msg(errTxt(e), "bad"); })
