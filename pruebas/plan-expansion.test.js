@@ -47,3 +47,13 @@ test("las ventas infladas se avisan aunque falten los costos", () => {
 test("una sucursal nueva que viene subiendo no cuenta como venta inflada", () => {
   const l = P.revision(base({ venta: 100, reciente: 190, modelo: { ingresos: 200 } }), plata); assert.strictEqual(niv(l, "promesa"), undefined);
 });
+test("sucursal modelo: el tope de la obra deja la ganancia y paga los intereses", () => {
+  const C = require("../dashboard/construir-logica.js"), s = { crowd_pct: 100, tasa: 20, meses_obra: 3, meses_venta: 3, deja: 0 }, o = P.obraMax(1000, s);
+  const r = C.cuenta(Object.assign({ costo: o, precio: 1000, cuota: 0, regalia: 0, venta_mes: 0 }, s)); assert.ok(Math.abs(r.pct - P.GANAR) < 0.01, r.pct);
+  assert.strictEqual(P.obraMax(0, s), 0);
+});
+test("sucursal modelo en la revisión: bien si aguanta el precio, pulir si no", () => {
+  assert.strictEqual(niv(P.revision(base({ elegida: P.sede({ n: "A", venta: 300, costo: 100 }, K) }), plata), "elegida"), "bien");
+  assert.strictEqual(niv(P.revision(base({ elegida: P.sede({ n: "A", venta: 150, costo: 100 }, K) }), plata), "elegida"), "pulir");
+  assert.strictEqual(niv(P.revision(base(), plata), "elegida"), undefined);
+});

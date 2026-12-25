@@ -29,6 +29,13 @@
         return { lista: L, conCosto: c.length, cumplen: c.filter(function (x) { return x.cumple; }).length, vale: r2(s("vale")), pide: c.length ? r2(c[0].pide * c.length) : 0,
             promedio: c.length ? sede({ n: "Promedio", venta: s("venta") / c.length, costo: s("costo") / c.length }, k) : null };
     }
+    /* La sucursal modelo: hasta cuánto puede costar la obra para vender una igual, al precio que aguanta, y que nos quede GANAR % de lo que costó.
+       s = los supuestos de la sucursal tipo: los intereses también salen de ahí. */
+    var GANAR = 15;
+    function obraMax(vale, s) {
+        var i = num(s.crowd_pct, 0) / 100 * num(s.tasa, 0) / 1200 * (num(s.meses_obra, 0) + num(s.meses_venta, 0));
+        return r2(num(vale, 0) / (1 + GANAR / 100 + i));
+    }
     /* El mismo dato escrito en varios lugares. l = [{ donde, v }]; v null = usa el que manda. Se perdona 1 % por el redondeo del dólar. */
     function igual(manda, l) {
         var mal = (l || []).filter(function (x) { return x.v != null && Math.abs(x.v - manda) > Math.max(0.01, manda * 0.01); });
@@ -61,6 +68,8 @@
             else mas("mal", "comprador", "Al que compra no le cierra el precio", (P.meses ? "Con lo que vende la sucursal promedio, tarda " + anios(P.meses) + " en recuperar " + plata(P.pide) + "." : "Con lo que vende la sucursal promedio, nunca recupera " + plata(P.pide) + ".") + " Para lograrlo en " + anios(k.meta) + " tiene que vender " + plata(P.necesita) + " por mes; hoy vende " + plata(P.venta) + ".", "valor");
             if (!P.cumple && d.valor.cumplen) mas("bien", "algunas", d.valor.cumplen + " de " + d.valor.conCosto + " sucursales sí aguantan el precio", "Empezá a vender por esas.", "valor");
         } else mas("pulir", "costos", "Faltan los costos por sucursal", "Sin ellos no se sabe en cuánto recupera su plata el que compra. Tiene que estar enlazada la planilla «Punto de equilibrio»; después se abre una vez el tablero «Sedes».", "valor");
+        var M = d.elegida;
+        if (M && M.costo != null && k.precio > 0) mas(M.cumple ? "bien" : "pulir", "elegida", "La sucursal modelo es " + M.n, M.cumple ? "Al precio de hoy le cierra al que la compra." : "Todavía no aguanta el precio: puede pagar hasta " + plata(M.vale) + " y pedimos " + plata(M.pide) + ". O baja el precio, o " + M.n + " vende " + plata(M.necesita) + " por mes; hoy vende " + plata(M.venta) + ".", "valor");
         if (!(d.s.costo > 0)) mas("mal", "costo", "Falta el costo real de construir", "Mientras falte, no se puede decir si construir y vender deja ganancia.", "numeros");
         else if (k.precio > 0) {
             var p = d.tipo.pct;
@@ -88,6 +97,6 @@
         if (!(d.gastoFranq > 0)) mas("pulir", "atender", "Atender una franquicia figura gratis", "En «Cuántas por año» el gasto por franquicia está en 0. Poné lo que cuestan las visitas y el soporte.", "construir");
         return L;
     }
-    var API = { META: META, BASES: BASES, sede: sede, valor: valor, igual: igual, revision: revision, r2: r2, num: num };
+    var API = { META: META, GANAR: GANAR, obraMax: obraMax, BASES: BASES, sede: sede, valor: valor, igual: igual, revision: revision, r2: r2, num: num };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PLANEXP = API;
 })(typeof window !== "undefined" ? window : this);
