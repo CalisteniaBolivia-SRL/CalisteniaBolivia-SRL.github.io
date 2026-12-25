@@ -521,6 +521,12 @@
             equilibrio: { egresoMes: gMes, ingresoMes: bi.valor, cobertura: gMes ? bi.valor / gMes : null, margenMes: bi.valor - gMes } };
     }
 
+    /* Cuántos meses cerrados del año en curso tienen menos de la mitad de los egresos de un mes normal: la planilla pone en 0 lo ya pagado. */
+    function egresosIncompletos(p) {
+        var b = p.baseGas && p.baseGas.valor, y = p.mesHoy.slice(0, 4); if (!(b > 0)) return 0;
+        return p.meses.filter(function (m) { return m.mes.slice(0, 4) === y && m.mes < p.mesHoy && m.egresos != null && m.egresos - (m.extra || 0) < b / 2; }).length;
+    }
+
     /* ---------- respaldo de los egresos: qué renglones de la planilla suman cada rubro en un mes ---------- */
     /* Renglones de una pestaña (o de su «Historial») con monto en el mes k: [{ n, monto }]. Sin totales ni subtotales de
        grupo; en Servicios, el grupo (Agua, Luz, Internet) va adelante. P = PUNTOS (lectura de la planilla).
@@ -574,7 +580,7 @@
         return mejor;
     }
 
-    var API = { pagoDeuda: pagoDeuda, planDeuda: planDeuda, expansion: expansion, promedios: promedios, nuevas: nuevas, saldoDe: saldoDe, originalDe: originalDe, otrasDeudas: otrasDeudas, pagarOtras: pagarOtras, esPE: esPE, central: central, porGrupo: porGrupo, deudas: deudas, interesPrest: interesPrest, metas: metas, vencimientos: vencimientos, migracion: migracion, migracionCfg: migracionCfg, MIGRACION: MIGRACION, renglones: renglones, mismaLista: mismaLista, respaldo: respaldo, FUERA: FUERA, TERMINA: TERMINA, finProv: finProv, listaTemporales: listaTemporales, planTemporales: planTemporales, ESCENARIOS: ESCENARIOS, AJUSTES: AJUSTES, norm: norm, monto: monto, mesDe: mesDe, leerResumen: leerResumen, egresos: egresos, interesMes: interesMes, ajustes: ajustes, unirHistorial: unirHistorial, baseIngresos: baseIngresos, baseEgresos: baseEgresos, proyectar: proyectar, tendencia: tendencia, sumarMes: sumarMes };
+    var API = { pagoDeuda: pagoDeuda, planDeuda: planDeuda, expansion: expansion, promedios: promedios, nuevas: nuevas, saldoDe: saldoDe, originalDe: originalDe, otrasDeudas: otrasDeudas, pagarOtras: pagarOtras, esPE: esPE, central: central, porGrupo: porGrupo, deudas: deudas, interesPrest: interesPrest, metas: metas, vencimientos: vencimientos, migracion: migracion, migracionCfg: migracionCfg, MIGRACION: MIGRACION, renglones: renglones, mismaLista: mismaLista, respaldo: respaldo, FUERA: FUERA, TERMINA: TERMINA, finProv: finProv, listaTemporales: listaTemporales, planTemporales: planTemporales, ESCENARIOS: ESCENARIOS, AJUSTES: AJUSTES, norm: norm, monto: monto, mesDe: mesDe, leerResumen: leerResumen, egresos: egresos, interesMes: interesMes, ajustes: ajustes, unirHistorial: unirHistorial, baseIngresos: baseIngresos, baseEgresos: baseEgresos, proyectar: proyectar, egresosIncompletos: egresosIncompletos, tendencia: tendencia, sumarMes: sumarMes };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     raiz.PROYECTADO = API;
 })(typeof window !== "undefined" ? window : globalThis);

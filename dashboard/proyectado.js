@@ -30,8 +30,9 @@
 
     var NUEVAS = window.PY_SOLO === "nuevas";   // el módulo «Vender franquicias nuevas» usa esta misma base
     var MIGRA = window.PY_SOLO === "migracion";   // y también el módulo «Migración a franquicia»
-    var CONSTR = window.PY_SOLO === "construir" && window.CONSTRUIR_UI;   // y «Construir y vender» (construir.js)
-    var S = { vista: CONSTR ? "cv_tipo" : NUEVAS ? "crecer" : MIGRA ? "migracion" : "limpio", cfg: {}, res: null, resErr: null, cf: null, cfErr: null, ing: null, ingErr: null, hist: {}, aj: E.ajustes({}), anio: null, detA: {}, cxA: {}, grA: {}, listo: false, paq: {}, snk: {}, suc: null, costoSede: null, cosTab: null, fuentes: {}, abre: {}, mesA: {}, planA: {} };
+    var CONSTR = (window.PY_SOLO === "construir" || window.PY_SOLO === "plan") && window.CONSTRUIR_UI;   // y «Construir y vender» (construir.js) y «Plan de expansión» (plan-expansion.js)
+    var VER = (location.hash || "").slice(1);   // construir-vender.html#cv_ritmo abre esa pestaña
+    var S = { vista: CONSTR ? (CONSTR.TABS.filter(function (x) { return x[0] === VER; })[0] || CONSTR.TABS[0])[0] : NUEVAS ? "crecer" : MIGRA ? "migracion" : "limpio", cfg: {}, res: null, resErr: null, cf: null, cfErr: null, ing: null, ingErr: null, hist: {}, aj: E.ajustes({}), anio: null, detA: {}, cxA: {}, grA: {}, listo: false, paq: {}, snk: {}, suc: null, costoSede: null, cosTab: null, fuentes: {}, abre: {}, mesA: {}, planA: {} };
 
     /* ---------- leer ---------- */
     function traer(u) {
@@ -650,7 +651,18 @@
     function promSedes() {
         var o = S.suc && S.suc.p12 && S.suc.p12.prom, act = {}; if (!o) return null;
         ((S.suc.mes) || []).concat(S.suc.ant || []).forEach(function (f) { if (Number(f.total) > 0) act[P.norm(f.grupo)] = 1; });
-        return E.promedios(Object.keys(o).filter(function (k) { return !/oficina/.test(k) && (act[k] || !Object.keys(act).length); }).map(function (k) { return { n: o[k].nombre || k, prom: o[k].prom, meses: o[k].n }; }));
+        return E.promedios(Object.keys(o).filter(function (k) { return !/oficina/.test(k) && (act[k] || !Object.keys(act).length); }).map(function (k) { return { k: k, n: o[k].nombre || k, prom: o[k].prom, meses: o[k].n }; }));
+    }
+    /* Cada sucursal en dólares por mes: lo que vende (12 meses) y lo que cuesta (la planilla). Sin costo leído, null. */
+    function sedesUSD(tc) {
+        var R = promSedes(), cs = (S.costoSede && S.costoSede.sedes) || {};
+        return R && tc > 0 ? R.lista.map(function (s) { var d = cs[s.k] && Number(cs[s.k].directo); return { n: s.n, meses12: s.meses, venta: s.prom / tc, costo: d > 0 ? d / tc : null }; }) : [];
+    }
+    /* ¿Un comprador puede pagar ese precio con lo que las sucursales ganan hoy? Si no, se avisa arriba de la simulación. */
+    function avisoPrecio(c) {
+        var L = window.PLANEXP; if (!L || !(c.precio_usd > 0)) return null;
+        var v = L.valor(sedesUSD(c.tc), { precio: c.precio_usd, cuota: c.cuota_usd, regalia: c.regalia, marketing: window.FRANQ.modelo(S.frModelo || {}).marketing }); if (!v.promedio || v.promedio.cumple) return null;
+        return el("p", { class: "op-msg is-warn" }, ["Ojo con el precio: con lo que ganan hoy, " + (v.cumplen ? "solo " + v.cumplen + " de " : "ninguna de ") + v.conCosto + " sucursales le devuelve su plata al comprador en 3 años. ", el("a", { href: "plan-expansion.html" + (PY ? "?pais=paraguay" : "") + "#pl_valor", text: "Ver cuánto vale cada una" })]);
     }
     /* Vender franquicias nuevas, una por una: cuánto venderían (el promedio de hoy u otro) y cuánto nos dejan. */
     function pasoNuevas(p) {
@@ -695,7 +707,7 @@
         var suma = function (q) { return q.anios.filter(function (a) { return a.anio > +q.mesHoy.slice(0, 4); }).reduce(function (s2, a) { return s2 + (a.resultado || 0); }, 0); }, a = suma(p), b = suma(T.crowdfunding);
         /* el dato principal de cada punto, para leerlo sin abrirlo */
         var t = p.tipo, con = function (b, x) { if (b && x) b.setAttribute("data-res", x); return b; };
-        return [formMigracion(true), resumenMigracion(p), con(pasoTotal(p), p.deuda ? plata(p.crowdAntes) : ""), con(pasoLiquida(p), !p.deuda ? "" : p.crowdDespues < 1 ? "Queda pagado todo" : "Quedan debiendo " + plata(p.crowdDespues)), con(pasoLibre(p), p.otras ? "Te quedan " + plata(p.otras.libre) : ""),
+        return [avisoPrecio(p.cfg), formMigracion(true), resumenMigracion(p), con(pasoTotal(p), p.deuda ? plata(p.crowdAntes) : ""), con(pasoLiquida(p), !p.deuda ? "" : p.crowdDespues < 1 ? "Queda pagado todo" : "Quedan debiendo " + plata(p.crowdDespues)), con(pasoLibre(p), p.otras ? "Te quedan " + plata(p.otras.libre) : ""),
             con(pasoMes(p), "Resultado " + plata(t.cobro - t.egresos)), con(pasoPlanilla(p), "Gastás " + plata(t.egresos)), pasoMetas(p),
             bloque("7 · Los próximos " + S.aj.anios + " años", "Con la migración: " + plata(a) + ". Siguiendo como hoy: " + plata(b) + ". Diferencia: " + (a >= b ? "+" : "") + plata(a - b) + "." + (p.crowdAntes ? " Al final, con la migración debés " + plata(p.anios[p.anios.length - 1].deudaCrowd || 0) + " de crowdfunding; siguiendo como hoy, " + plata(p.crowdAntes) + ", porque hoy solo se pagan intereses." : ""), [grafico(p, "migracion")])].filter(Boolean);
     }
@@ -724,6 +736,8 @@
         if (id === "migracion") { vistaMigracion(p, T).forEach(function (x) { w.appendChild(x); }); anioPorAnio(p, id, w); return w; }
         var eq = p.equilibrio, ult = p.anios[p.anios.length - 1], doce = p.anios.filter(function (a) { return a.anio > +p.mesHoy.slice(0, 4); }).reduce(function (s, a) { return s + a.resultado; }, 0);
         var anioHoy = p.anios.filter(function (a) { return a.anio === +p.mesHoy.slice(0, 4); })[0];
+        /* meses ya cerrados de este año en los que la planilla guarda muchos menos egresos que un mes normal: el resultado sale inflado */
+        var flojos = E.egresosIncompletos(p);
         var s1 = el("section", { class: "op-card" }, [el("div", { class: "py-cab" }, [el("h2", { text: esc.nombre }), el("span", { class: "op-muted", text: esc.ayuda })])]);
         /* sin planilla (ni historial) no hay egresos: no se muestra un resultado como si costara 0 */
         var sinGas = !(eq.egresoMes > 0), falta = "Falta enlazar la planilla «Punto de equilibrio» de este país";
@@ -735,8 +749,9 @@
             el("div", { class: "py-kpi is-fuerte" }, [el("span", { text: "Punto de equilibrio (egreso por mes)" }), el("b", { text: plata(eq.egresoMes) }), el("small", { text: "Base: " + p.baseGas.texto + (p.cuotaMes ? " + préstamos y finiquitos de este mes " + plata(p.cuotaMes) + " (después, solo lo que trae la planilla)" : "") + (p.tempMes ? " + proveedores temporales " + plata(p.tempMes) + " (cada uno hasta su último mes)" : "") + (p.extraMes ? " + intereses " + plata(p.extraMes) : "") })]),
             el("div", { class: "py-kpi" }, [el("span", { text: "Ingreso por mes" }), el("b", { text: plata(eq.ingresoMes) }), el("small", { text: "Base: " + p.baseIng.texto })]),
             el("div", { class: "py-kpi " + (eq.margenMes >= 0 ? "is-ok" : "is-bad") }, [el("span", { text: "Resultado por mes" }), el("b", { text: plata(eq.margenMes) }), el("small", { text: "Cubre " + pct(eq.cobertura) + " del equilibrio" })]),
-            el("div", { class: "py-kpi " + (anioHoy && anioHoy.resultado >= 0 ? "is-ok" : "is-bad") }, [el("span", { text: "Resultado " + (anioHoy ? anioHoy.anio : "") }), el("b", { text: anioHoy ? plata(anioHoy.resultado) : "—" }), el("small", { text: "Lo real del año + lo que falta proyectado" })]),
-            el("div", { class: "py-kpi " + (doce >= 0 ? "is-ok" : "is-bad") }, [el("span", { text: "Resultado próximos " + S.aj.anios + " años" }), el("b", { text: plata(doce) }), el("small", { text: "Acumulado a " + ult.anio + ": " + plata(ult.acumulado) })])
+            flojos ? el("div", { class: "py-kpi" }, [el("span", { text: "Resultado " + anioHoy.anio }), el("b", { text: "Incompleto" }), el("small", { text: "En " + flojos + (flojos === 1 ? " mes" : " meses") + " de este año la planilla no guardó todos los egresos. Con lo que hay daría " + plata(anioHoy.resultado) + ", pero está inflado." })])
+                : el("div", { class: "py-kpi " + (anioHoy && anioHoy.resultado >= 0 ? "is-ok" : "is-bad") }, [el("span", { text: "Resultado " + (anioHoy ? anioHoy.anio : "") }), el("b", { text: anioHoy ? plata(anioHoy.resultado) : "—" }), el("small", { text: "Lo real del año + lo que falta proyectado" })]),
+            el("div", { class: "py-kpi " + (doce >= 0 ? "is-ok" : "is-bad") }, [el("span", { text: "Resultado próximos " + S.aj.anios + " años" }), el("b", { text: plata(doce) }), el("small", { text: flojos ? "Desde " + (+p.mesHoy.slice(0, 4) + 1) + ", sin contar este año" : "Acumulado a " + ult.anio + ": " + plata(ult.acumulado) })])
         ]));
         s1.appendChild(grafico(p, id));
         w.appendChild(s1);
@@ -867,7 +882,7 @@
         var t = $("py-tabs"); t.textContent = "";
         (CONSTR ? CONSTR.TABS : NUEVAS ? [["crecer", "Proyección a 10 años"], ["unauna", "Una por una"]] : MIGRA ? [] : E.ESCENARIOS.filter(function (e) { return e.id !== "migracion"; }).map(function (e) { return [e.id, e.nombre]; }).concat([["ajustes", "Ajustes"]])).forEach(function (x) {
             var b = el("button", { type: "button", role: "tab", class: S.vista === x[0] ? "is-on" : "", "aria-selected": S.vista === x[0] ? "true" : "false", text: x[1] });
-            b.onclick = function () { S.vista = x[0]; pintar(); }; t.appendChild(b);
+            b.onclick = function () { S.vista = x[0]; if (CONSTR) try { history.replaceState(null, "", "#" + x[0]); } catch (e) {} pintar(); }; t.appendChild(b);
         });
         t.appendChild(el("button", { type: "button", class: "op-link", style: "margin-left:auto", text: "↻ Actualizar", onclick: function () { cargar(); } }));
     }
@@ -896,22 +911,34 @@
         todo.onclick = function () { var si = L.some(function (c) { return c.classList.contains("is-cerrado"); }); L.forEach(function (c) { abrir(c, si, true); }); rot(); };
         rot(); v.insertBefore(el("div", { class: "py-todo" }, [el("span", { class: "op-muted", text: "Tocá un título para abrirlo o achicarlo." }), todo]), v.firstChild);
     }
-    function pintar() { pintarVista(); plegar($("py-vista")); }
+    function pintar() { pintarVista(); if (!(CONSTR && CONSTR.PLAN)) plegar($("py-vista")); }
     /* Lo que «Construir y vender» necesita de acá: los mismos supuestos y datos que usan los otros módulos. */
     var APRETADO = false; window.addEventListener("pointerdown", function () { APRETADO = true; }, true); ["pointerup", "pointercancel"].forEach(function (e) { window.addEventListener(e, function () { APRETADO = false; }, true); });
     function ctxConstruir() {
-        var c = migCfg(), R = promSedes(), t = window.CONSTRUIR.tasaMedia(E.pagoDeuda(S.prest || [], 0, c.tc, 0).lista), fr = window.FRANQ.modelo(S.frModelo || {});
+        var c = migCfg(), R = promSedes(), t = window.CONSTRUIR.tasaMedia(E.pagoDeuda(S.prest || [], 0, c.tc, 0).lista);
         /* lo que queda libre si se venden las de hoy (Migración a franquicia), como dato para arrancar */
         var libre = 0; try { libre = c.precio_usd > 0 && c.tc > 0 ? Math.round((armar().migracion.caja || 0) / c.tc) : 0; } catch (e) {}
         return { libre: libre, el: el, fmt: fmt, plata: plata, msg: msg, errTxt: errTxt, ref: ref, bloque: bloque, nomMes: nomMes, MON: MON, tc: c.tc, hoy: hoyISO(), tasaReal: t != null,
-            def: { costo: Math.round(fr.inversion), crowd_pct: 100, tasa: t, meses_obra: 3, meses_venta: 3, deja: 0, precio: c.precio_usd, cuota: c.cuota_usd, regalia: c.regalia, venta_mes: R ? Math.round(R.promedio / c.tc) : 0 },
+            def: { costo: 0, crowd_pct: 100, tasa: t, meses_obra: 3, meses_venta: 3, deja: 0, precio: c.precio_usd, cuota: c.cuota_usd, regalia: c.regalia, venta_mes: R ? Math.round(R.promedio / c.tc) : 0 },
             repintar: function (arriba) { var y = window.scrollY, a = document.activeElement && document.activeElement.id, hacer = function () { var f = document.activeElement && document.activeElement.id || a; pintar(); window.scrollTo(0, arriba ? 0 : y); var i = f && $(f); if (i && !arriba) i.focus({ preventScroll: true }); }; /* si el cambio vino de tocar un botón, primero se deja terminar el toque */ if (APRETADO) window.addEventListener("pointerup", function () { setTimeout(hacer, 30); }, { once: true }); else setTimeout(hacer, 0); } };
+    }
+    /* Lo que «Plan de expansión» junta: lo de arriba más lo que vende y cuesta cada sucursal, la empresa de hoy y la migración. Todo en dólares. */
+    function ctxPlan() {
+        var c = migCfg(), T = null, x = ctxConstruir(); try { T = armar(); } catch (e) {}
+        var eq = T && T.crowdfunding.equilibrio, t = T && T.migracion && T.migracion.tipo;
+        return Object.assign(x, { modelo: window.FRANQ.modelo(S.frModelo || {}),
+            sedes: sedesUSD(c.tc), reciente: (function () { var l = Object.keys(S.ing || {}).filter(function (k) { return k < hoyISO().slice(0, 7) && S.ing[k] > 0; }).sort().slice(-3), n = contarSedes(); return l.length && n && c.tc > 0 ? l.reduce(function (a, k) { return a + S.ing[k]; }, 0) / l.length / n / c.tc : 0; })(),
+            hoyEmp: eq && eq.ingresoMes > 0 ? { ingreso: eq.ingresoMes / c.tc, resultado: eq.egresoMes > (T.extra || 0) ? eq.margenMes / c.tc : null, interes: (T.extra || 0) / c.tc } : null,
+            migra: t && S.res ? { sedes: c.sedes, cobra: t.cobro / c.tc, gasta: t.egresos / c.tc } : null,
+            vacios: planillaCentral().extra.filter(function (e) { return !(e.m > 0) && e.c; }).map(function (e) { return e.c.toLowerCase(); }),
+            irA: function (v) { S.vista = v; try { history.replaceState(null, "", "#" + v); } catch (e) {} pintar(); window.scrollTo(0, 0); },
+            aplicar: function (mig, mod) { S.mig = Object.assign({}, S.mig || {}, mig); S.frModelo = Object.assign({}, S.frModelo || {}, mod); } });
     }
     function pintarVista() {
         tabs(); var v = $("py-vista"); v.textContent = "";
         if (S.vista === "ajustes") { v.appendChild(vistaAjustes()); return; }
         if (!S.listo) { v.appendChild(el("p", { class: "op-muted", text: "Leyendo la planilla y los ingresos del sistema…" })); return; }
-        if (CONSTR) { v.appendChild(CONSTR.vista(S.vista, ctxConstruir())); return; }
+        if (CONSTR) { v.appendChild(CONSTR.vista(S.vista, CONSTR.PLAN ? ctxPlan() : ctxConstruir())); return; }
         if (!S.res && !Object.keys(S.hist).length && !Object.keys(S.ing || {}).length) { avisos().forEach(function (a) { v.appendChild(a); }); return; }
         /* el crecimiento mira 10 años desde la migración, aunque en Ajustes se proyecten menos */
         var aj0 = S.aj, T; if (S.vista === "crecer") S.aj = Object.assign({}, aj0, { anios: Math.max(aj0.anios, CX + 2) }); try { T = armar(); } finally { S.aj = aj0; }

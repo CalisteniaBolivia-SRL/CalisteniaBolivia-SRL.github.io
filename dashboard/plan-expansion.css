@@ -1,0 +1,14 @@
+/* Plan de expansión */
+.pl-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pl-punto { display: flex; justify-content: space-between; align-items: center; gap: 16px; border: 1px solid var(--kl-2A2D31); border-left: 4px solid var(--kl-3A3E44); padding: 12px 14px; }
+.pl-punto.is-mal { border-left-color: #E5736B; } .pl-punto.is-pulir { border-left-color: #D9A441; } .pl-punto.is-bien { border-left-color: #6FBF95; }
+.pl-punto b { font-size: 15px; } .pl-punto p { margin: 3px 0 0; font-size: 13px; color: var(--kt-A4A8AF); line-height: 1.45; } .pl-punto > .op-link { flex: none; }
+.pl-chk { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; width: 100%; } .pl-chk input { width: 18px; height: 18px; margin: 1px 0 0; flex: none; accent-color: #E30613; }
+.pl-chk small { display: block; margin-top: 3px; font-size: 13px; color: var(--kt-A4A8AF); }
+.pl-pasos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.pl-paso { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--kl-3A3E44); padding: 14px; color: var(--kt-FFFFFF); text-decoration: none; } .pl-paso:hover { border-color: #E30613; }
+.pl-paso i { font-style: normal; font-weight: 800; width: 28px; height: 28px; display: grid; place-items: center; background: #E30613; color: #fff; }
+.pl-paso b { display: block; font-size: 15px; } .pl-paso small { display: block; margin-top: 4px; font-size: 12px; color: var(--kt-A4A8AF); line-height: 1.4; }
+.py-tabla td.pl-donde { white-space: normal; }
+@media (max-width: 980px) { .pl-pasos { grid-template-columns: 1fr; } .pl-paso { flex-direction: row; } .pl-paso i { flex: none; } }
+@media (max-width: 600px) { .pl-punto { flex-direction: column; align-items: flex-start; gap: 6px; } }
