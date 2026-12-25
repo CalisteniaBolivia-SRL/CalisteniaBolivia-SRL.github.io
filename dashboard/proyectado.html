@@ -106,6 +106,14 @@
   .py-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .py-cab h2 { margin: 0; }
   @media (max-width: 1000px) { .py-kpis { grid-template-columns: 1fr 1fr; } }
+  .py-todo { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; } .py-todo:empty { display: none; }
+  .py-plegar { display: flex; align-items: baseline; gap: 10px; width: 100%; min-height: 32px; background: none; border: 0; padding: 4px 0; margin: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--kt-FFFFFF); cursor: pointer; text-align: left; }
+  .py-plegar::before { content: "▾"; flex: none; width: 14px; } .is-cerrado .py-plegar::before { content: "▸"; }
+  .py-plegar span { flex: 1; min-width: 0; } .py-plegar em { display: none; font-style: normal; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; color: var(--kt-A4A8AF); text-align: right; } .is-cerrado .py-plegar em { display: block; }
+  .py-plegar:hover span { text-decoration: underline; } .py-plegar:focus-visible { outline: 2px solid #E30613; outline-offset: 2px; }
+  @media (max-width: 600px) { .py-plegar { flex-wrap: wrap; gap: 2px 8px; } .py-plegar span { flex: 1 1 calc(100% - 22px); } .py-plegar em { flex-basis: 100%; padding-left: 22px; text-align: left; font-size: 13px; } }
+  .py-pliega .py-pcab h2, .py-pliega h2.py-pcab { width: 100%; }
+  .py-pliega.is-cerrado { padding-top: 8px; padding-bottom: 8px; } .py-pliega.is-cerrado > :not(.py-pcab), .py-pliega.is-cerrado > .py-pcab > :not(h2):not(.py-plegar) { display: none !important; }
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
 <link rel="stylesheet" href="sala.css?v=3">
@@ -128,6 +136,6 @@
   <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
   <div id="py-vista" style="display:flex;flex-direction:column;gap:14px"></div>
 </main>
-<script src="proyectado.js?v=20"></script>
+<script src="proyectado.js?v=21"></script>
 </body>
 </html>
