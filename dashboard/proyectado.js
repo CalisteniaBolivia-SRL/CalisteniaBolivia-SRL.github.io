@@ -28,7 +28,7 @@
     function nomMes(k) { return MESN[+k.slice(5, 7) - 1] + " " + k.slice(0, 4); }
     function hoyISO() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
 
-    var S = { vista: "limpio", cfg: {}, res: null, resErr: null, cf: null, cfErr: null, ing: null, ingErr: null, hist: {}, aj: E.ajustes({}), anio: null, listo: false, paq: {}, snk: {}, suc: null, costoSede: null, cosTab: null, fuentes: {}, abre: {}, mesA: {}, planA: {} };
+    var S = { vista: "limpio", cfg: {}, res: null, resErr: null, cf: null, cfErr: null, ing: null, ingErr: null, hist: {}, aj: E.ajustes({}), anio: null, detA: {}, listo: false, paq: {}, snk: {}, suc: null, costoSede: null, cosTab: null, fuentes: {}, abre: {}, mesA: {}, planA: {} };
 
     /* ---------- leer ---------- */
     function traer(u) {
@@ -291,7 +291,9 @@
         var svg = d3.create("svg").attr("class", "py-graf"), cont = el("div", { style: "position:relative" });
         var tip = el("div", { class: "py-tip", hidden: "" }); cont.appendChild(tip);
         cont.appendChild(svg.node());
-        requestAnimationFrame(function () {
+        requestAnimationFrame(function dibujar() {
+            /* dentro de un punto cerrado no hay ancho: se dibuja recién al abrirlo */
+            if (cont.isConnected && !cont.clientWidth && window.ResizeObserver) { var ro = new ResizeObserver(function () { if (cont.clientWidth) { ro.disconnect(); dibujar(); } }); ro.observe(cont); return; }
             var W = cont.clientWidth || 800, H = 300, m = { t: 14, r: 12, b: 26, l: 62 };
             svg.attr("viewBox", "0 0 " + W + " " + H);
             var A = p.anios, x = d3.scaleBand().domain(A.map(function (a) { return a.anio; })).range([m.l, W - m.r]).padding(0.22);
@@ -671,7 +673,10 @@
     /* Toda la pestaña, en orden: ajustes, resultado, deuda, cómo se liquida, el mes, a cuánto vender y los años. */
     function vistaMigracion(p, T) {
         var suma = function (q) { return q.anios.filter(function (a) { return a.anio > +q.mesHoy.slice(0, 4); }).reduce(function (s2, a) { return s2 + (a.resultado || 0); }, 0); }, a = suma(p), b = suma(T.crowdfunding);
-        return [formMigracion(true), resumenMigracion(p), pasoTotal(p), pasoLiquida(p), pasoLibre(p), pasoMes(p), pasoPlanilla(p), pasoMetas(p), pasoNuevas(p),
+        /* el dato principal de cada punto, para leerlo sin abrirlo */
+        var t = p.tipo, con = function (b, x) { if (b && x) b.setAttribute("data-res", x); return b; };
+        return [formMigracion(true), resumenMigracion(p), con(pasoTotal(p), p.deuda ? plata(p.crowdAntes) : ""), con(pasoLiquida(p), !p.deuda ? "" : p.crowdDespues < 1 ? "Queda pagado todo" : "Quedan debiendo " + plata(p.crowdDespues)), con(pasoLibre(p), p.otras ? "Te quedan " + plata(p.otras.libre) : ""),
+            con(pasoMes(p), "Resultado " + plata(t.cobro - t.egresos)), con(pasoPlanilla(p), "Gastás " + plata(t.egresos)), pasoMetas(p), pasoNuevas(p),
             bloque("8 · Los próximos " + S.aj.anios + " años", "Con la migración: " + plata(a) + ". Siguiendo como hoy: " + plata(b) + ". Diferencia: " + (a >= b ? "+" : "") + plata(a - b) + "." + (p.crowdAntes ? " Al final, con la migración debés " + plata(p.anios[p.anios.length - 1].deudaCrowd || 0) + " de crowdfunding; siguiendo como hoy, " + plata(p.crowdAntes) + ", porque hoy solo se pagan intereses." : ""), [grafico(p, "migracion")])].filter(Boolean);
     }
 
@@ -720,7 +725,7 @@
             var kb = p.baseGas.mes, sr = el("section", { class: "op-card", id: "py-respaldo" }, [el("div", { class: "py-cab" }, [el("h2", { text: "De dónde salen los egresos · " + mesLargo(kb) }), el("span", { class: "op-muted", text: "Tocá un egreso para ver su detalle, uno por uno." })])]);
             var mb = p.meses.filter(function (m) { return m.mes === kb; })[0]; sr.appendChild(tablaRubros(kb, id, mb.egresos, mb.extra)); w.appendChild(sr);
             var kp = s1.querySelector(".py-kpi.is-fuerte"); kp.classList.add("is-toca"); kp.title = "Ver de dónde sale"; kp.appendChild(el("button", { type: "button", class: "pe-abrir", text: "▸ Ver de dónde sale" }));
-            kp.onclick = function () { sr.scrollIntoView({ behavior: "smooth", block: "start" }); };
+            kp.onclick = function () { abrir(sr, true, true); sr.scrollIntoView({ behavior: "smooth", block: "start" }); };
         }
         if (id === "limpio" && S.suc) w.appendChild(vistaSucursales(p.mesHoy));
         
@@ -781,7 +786,33 @@
         });
         t.appendChild(el("button", { type: "button", class: "op-link", style: "margin-left:auto", text: "↻ Actualizar", onclick: function () { cargar(); } }));
     }
-    function pintar() {
+    /* ---------- cada punto se achica y se abre tocando su título ----------
+       Cerrados de entrada, salvo el resumen de cada pestaña; lo que cada persona abre queda recordado en su navegador. */
+    var ABRE = "cm_proy_abiertos", abiertos = {}; try { abiertos = JSON.parse(localStorage.getItem(ABRE) || "{}") || {}; } catch (e) { abiertos = {}; }
+    function claveDe(t) { return S.vista + "|" + E.norm(String(t).replace(/^\d+ · /, "").replace(/ · .*$/, "").replace(/\d+/g, "")).trim(); }
+    function abrir(c, si, guardar) {
+        c.classList.toggle("is-cerrado", !si); var b = c.querySelector(".py-plegar"); b.setAttribute("aria-expanded", si ? "true" : "false");
+        if (guardar) { abiertos[c.getAttribute("data-pliega")] = si ? 1 : 0; try { localStorage.setItem(ABRE, JSON.stringify(abiertos)); } catch (e) {} }
+    }
+    function plegar(v) {
+        var L = [].slice.call(v.querySelectorAll("section.op-card")).filter(function (c) { return c.querySelector("h2"); }); if (!L.length) return;
+        var todo = el("button", { type: "button", class: "op-btn", id: "py-todo" }), rot = function () { todo.textContent = L.some(function (c) { return c.classList.contains("is-cerrado"); }) ? "Abrir todo" : "Achicar todo"; };
+        L.forEach(function (c, i) {
+            var h = c.querySelector("h2"), t = h.textContent, k = claveDe(t), b = el("button", { type: "button", class: "py-plegar", id: "plegar-" + k.replace(/[^a-z0-9]+/g, "-") }, [el("span", { text: t })]);
+            if (c.getAttribute("data-res")) b.appendChild(el("em", { text: c.getAttribute("data-res") }));
+            h.textContent = ""; h.appendChild(b); c.classList.add("py-pliega"); c.setAttribute("data-pliega", k);
+            /* el título queda siempre a la vista; el resto se esconde al cerrar */
+            var cab = h; while (cab.parentNode !== c) cab = cab.parentNode; cab.classList.add("py-pcab");
+            abrir(c, abiertos[k] != null ? !!abiertos[k] : S.vista === "migracion" ? /^Resultado/.test(t) : S.vista === "ajustes" || i === 0);
+            b.onclick = function () { abrir(c, c.classList.contains("is-cerrado"), true); rot(); };
+            /* las listas de adentro («Ver una por una») también siguen abiertas cuando se recalcula */
+            [].slice.call(c.querySelectorAll("details")).forEach(function (d, j) { var kd = k + "|" + j; if (S.detA[kd]) d.open = true; d.addEventListener("toggle", function () { S.detA[kd] = d.open; }); });
+        });
+        todo.onclick = function () { var si = L.some(function (c) { return c.classList.contains("is-cerrado"); }); L.forEach(function (c) { abrir(c, si, true); }); rot(); };
+        rot(); v.insertBefore(el("div", { class: "py-todo" }, [el("span", { class: "op-muted", text: "Tocá un título para abrirlo o achicarlo." }), todo]), v.firstChild);
+    }
+    function pintar() { pintarVista(); plegar($("py-vista")); }
+    function pintarVista() {
         tabs(); var v = $("py-vista"); v.textContent = "";
         if (S.vista === "ajustes") { v.appendChild(vistaAjustes()); return; }
         if (!S.listo) { v.appendChild(el("p", { class: "op-muted", text: "Leyendo la planilla y los ingresos del sistema…" })); return; }
