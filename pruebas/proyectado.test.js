@@ -268,7 +268,7 @@ test("lo que sobra de la venta paga bancos y después terceros; queda lo libre",
   assert.deepStrictEqual(E.saldoDe("Banco Uno (50.000,00) Compra Saldo deuda Actual al 01/01/2020 (12.345.67)"), { monto: 12345.67, fecha: "01/01/2020" });
   assert.strictEqual(E.saldoDe("Cooperativa Dos (33.000) Capital"), null);
   const f = {
-    "7.Creditos Bancarios": [{ g: P.csv('"Fecha","Detalle del Creditos","Clasificacion","Noviembre (2026)","Diciembre (2026)"\n"","CREDITOS BANCARIOS","","50,00","-"\n"10","Banco Uno (900) saldo deuda actual (400,00)","Creditos Bancarios","50,00","-"\n"15","Cooperativa Dos (700)","Creditos Bancarios","30,00","30,00"\n"","Total","","80,00","30,00"') }],
+    "7.Creditos Bancarios": [{ g: P.csv('"Fecha","Detalle del Creditos","Clasificacion","Noviembre (2026)","Diciembre (2026)"\n"","CREDITOS BANCARIOS","","50,00","-"\n"10","Banco Uno (900) saldo deuda actual (400,00)","Creditos Bancarios","50,00","-"\n"15","Cooperativa Dos","Creditos Bancarios","30,00","30,00"\n"","Total","","80,00","30,00"') }],
     "8.Prestamos por Pagar": [{ g: P.csv('"Fecha","Cuenta","Diciembre (2026)","Enero (2027)","Febrero (2027)"\n"","Prestamo A","10,00","20,00","30,00"\n"","Prestamo B","10,00","5,00",""\n"","TOTAL","20,00","25,00","30,00"') }]
   };
   const l = E.otrasDeudas(P, f, "2026-12", "2027-01", new Date(2026, 11, 20), [{ n: "Proveedor", monto: 40 }], { proveedor: "2027-02" });
@@ -298,4 +298,15 @@ test("franquicias nuevas: promedios de las sucursales y lo que deja cada una, un
   assert.strictEqual(x.total, 3640);
   const s = E.nuevas({ n: 1, cada: 1, venta: 1200, pct: 0.1, cuota: 0, costo: 0, sube: 4, desde: "2027-01", hasta: 2027, crec_ing: 0, crec_gas: 0 });
   assert.strictEqual(s.lista[0].ventas1, 300 + 600 + 900 + 1200 * 9);
+});
+test("un crédito sin saldo escrito usa el monto original; sin bancos desaparece toda su cuota", () => {
+  assert.strictEqual(E.originalDe("Cooperativa X (Nº123).-(5.000) Capital / (2.000,50) Otro"), 7000.5);
+  assert.strictEqual(E.originalDe("Banco Z (Nº123) (300$)"), null);
+  const otras = [{ k: "a", tipo: "banco", n: "A", saldo: 100, cuota: 30 }, { k: "b", tipo: "banco", n: "B", saldo: 300, cuota: 10 }];
+  const meses = ["2026-12", "2027-01", "2027-02"], C = { mesHoy: "2026-12", ajustes: { crec_gas: 0 }, baseIng: { texto: "x" }, extraMes: 10, meses: meses.map((k) => ({ mes: k, ingresos: 1000, egresos: 710, extra: 10, fuenteIng: "proy", fuenteGas: "proy" })) };
+  const L = { meses: meses.map((k) => ({ mes: k, egresos: 600 })) }, prest = [{ id: "a", acreedor: "A", moneda: "LOCAL", saldo: 1000, tasa: 12, cuotas: {} }];
+  const mig = (v) => E.migracion(L, C, Object.assign(E.migracionCfg({ mes: "2027-01", sedes: 1, regalia: 10, backoffice_on: false, cuota_usd: v, precio_usd: 0, central_usd: 0, tc: 1, anios_deuda: 0 }), { otras, banco_parte: 0.8 }), prest);
+  const t = mig(1500); assert.strictEqual(t.otras.sinBancos, true); assert.strictEqual(t.caja, 100); assert.strictEqual(t.tipo.menosBanco, 80); assert.strictEqual(t.tipo.egresos, 20);
+  const u = mig(1100); assert.strictEqual(u.otras.sinBancos, false); assert.strictEqual(u.tipo.menosBanco, 60); assert.strictEqual(u.tipo.egresos, 40);
+  assert.ok(Math.abs(u.metas.fila(1500).resultado - t.tipo.resultado) < 0.05);
 });

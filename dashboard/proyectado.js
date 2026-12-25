@@ -217,7 +217,8 @@
             T.crowdfunding.meses.forEach(function (m) { if (m.mes >= mh) m.deudaCrowd = dh; });
             T.crowdfunding.anios.forEach(function (a) { if (a.anio >= +mh.slice(0, 4)) a.deudaCrowd = dh; a.extra = T.crowdfunding.meses.reduce(function (s, m) { return s + (m.mes.slice(0, 4) === String(a.anio) ? m.extra || 0 : 0); }, 0); });
         }
-        T.migracion = E.migracion(T.limpio, T.crowdfunding, migCfg(), S.prest || []);
+        var cm = migCfg(), km = moldeDe(T.crowdfunding, RESP), mx = km ? mezcla(km, RESP) : {}; if (km) cm.banco_parte = Object.keys(mx).reduce(function (a, k) { return a + (/banc/i.test(k) ? mx[k] : 0); }, 0) / sumaObj(mx);
+        T.migracion = E.migracion(T.limpio, T.crowdfunding, cm, S.prest || []);
         return T;
     }
 
@@ -241,7 +242,7 @@
         var filtroProy = filtroBase || SIGUE, molde = moldeDe(p, filtroProy), moldeR = moldeDe(p, RESP), nReal = 0, nProy = 0, nIng = 0;
         p.meses.filter(function (m) { return m.mes.slice(0, 4) === String(a.anio); }).forEach(function (m) {
             /* ingresos */
-            if (m.migrado) { ing["Regalía y fee de las franquicias"] = (ing["Regalía y fee de las franquicias"] || 0) + (m.cobro || 0); if (m.entra) ing["Lo que sobra de la venta (después de pagar el crowdfunding)"] = (ing["Lo que sobra de la venta (después de pagar el crowdfunding)"] || 0) + m.entra; }
+            if (m.migrado) { ing["Regalía y fee de las franquicias"] = (ing["Regalía y fee de las franquicias"] || 0) + (m.cobro || 0); if (m.entra) ing["Lo que queda libre de la venta (ya sin deudas pagadas)"] = (ing["Lo que queda libre de la venta (ya sin deudas pagadas)"] || 0) + m.entra; }
             else if (m.fuenteIng === "real") {
                 var sn = PY ? 0 : ((S.snk || {})[m.mes] || 0), pq = Math.max(0, m.ingresos - sn);
                 ing[PY ? "Ventas (paquetes, snacks y alquileres)" : "Paquetes"] = (ing[PY ? "Ventas (paquetes, snacks y alquileres)" : "Paquetes"] || 0) + pq;
@@ -258,7 +259,7 @@
             if (m.migrado) {
                 if (m.capital) { gas["Capital del crowdfunding"] = (gas["Capital del crowdfunding"] || 0) + m.capital; resto -= m.capital; }
                 if (m.central) { gas["Central (atención a las franquicias)"] = (gas["Central (atención a las franquicias)"] || 0) + m.central; resto -= m.central; }
-                if (!repartir(gas, moldeR ? mezcla(moldeR, RESP) : {}, resto)) gas["Responsabilidades"] = (gas["Responsabilidades"] || 0) + resto;
+                var ro = respDe(p, Math.max(0, resto), m.menosBanco); Object.keys(ro).forEach(function (k) { gas[k] = (gas[k] || 0) + ro[k]; });
                 nProy++;
             } else if (m.fuenteGas === "real") {
                 if (!repartir(gas, mezcla(m.mes, filtroBase), resto)) gas["Sin rubro (historial)"] = (gas["Sin rubro (historial)"] || 0) + resto;
@@ -391,7 +392,7 @@
     function detalleMes(m, id, p) {
         if (m.migrado) {
             var tb = el("tbody"), F = function (n, v, nota, cls) { if (!(Math.abs(v) >= 0.5) && !cls) return; tb.appendChild(el("tr", { class: cls || "" }, [el("td", {}, [n, nota ? el("small", { class: "py-nota", text: nota }) : null]), el("td", { text: fmt(v) })])); };
-            F("Regalía y fee de las franquicias", m.cobro || 0, (Math.round(p.pct * 10) / 10) + " % de " + plata(m.red) + " que venden"); F("Lo que sobra de la venta", m.entra || 0, p.otras ? "Después de pagar crowdfunding, bancos y terceros" : "Después de pagar el crowdfunding");
+            F("Regalía y fee de las franquicias", m.cobro || 0, (Math.round(p.pct * 10) / 10) + " % de " + plata(m.red) + " que venden"); F("Lo que queda libre de la venta", m.entra || 0, p.otras ? "Después de pagar crowdfunding, bancos y terceros" : "Después de pagar el crowdfunding");
             F("Total de ingresos", m.ingresos, "", "is-total");
             if (m.egresos == null) return el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla py-det" }, [tb])]);
             F("Administrar las franquicias", m.central || 0, p.cfg.central_mes > 0 ? "Mi planilla de egresos (punto 5)" : "USD " + fmt(p.cfg.central_usd) + " por sucursal");
@@ -507,7 +508,7 @@
     /* 3 · Lo que sobra de la venta, menos bancos y terceros = lo que queda libre. */
     function pasoLibre(p) {
         var X = p.otras, D = p.deuda, c = p.cfg; if (!X || !D) return null;
-        var usd = function (n) { return "USD " + fmt(n / c.tc); }, crowd = p.crowdAntes - p.crowdDespues, falta = p.crowdDespues + X.queda, porSuc = p.metas && p.metas.usdLibre;
+        var usd = function (n) { return "USD " + fmt(n / c.tc); }, crowd = p.crowdAntes - p.crowdDespues, falta = p.crowdDespues + X.queda, porSuc = p.metas && p.metas.usdLibre, ori = X.lista.filter(function (x) { return x.original && x.saldo === x.de; }).length;
         var fila = function (n, v, cls, nota) { return el("tr", { class: cls || "" }, [el("td", {}, [n, nota ? el("small", { class: "py-nota", text: nota }) : null]), el("td", { text: v < 0 ? "−" + fmt(-v) : fmt(v) }), el("td", { class: "py-de", text: usd(Math.abs(v)) })]); };
         var tb = el("tbody"), tipo = function (t, tit) {
             var l = X.lista.filter(function (x) { return x.tipo === t; }); if (!l.length) return; var s0 = 0, s1 = 0, s2 = 0;
@@ -521,8 +522,8 @@
                 } else saldo = fmt(x.saldo);
                 if (x.extra) { nom = el("input", { type: "text", maxlength: "80", id: "otn-" + x.i, class: "py-nom", value: x.n, placeholder: "A quién se le debe", "aria-label": "A quién se le debe" }); nom.addEventListener("change", function () { cambiar(function (m) { m.otras_extra = (m.otras_extra || []).map(function (z, j) { return j === x.i ? { c: nom.value, m: z.m } : z; }); }); });
                     nota = el("button", { type: "button", class: "op-link", text: "Quitar", "aria-label": "Quitar " + (x.n || "deuda"), onclick: function () { cambiar(function (m) { m.otras_extra = (m.otras_extra || []).filter(function (z, j) { return j !== x.i; }); }); } }); }
-                else nota = x.saldo == null ? "Falta el saldo: la planilla no lo dice" : x.saldo !== x.de ? "Puesto a mano" + (x.de != null ? " (planilla: " + fmt(x.de) + ")" : "") : x.tipo === "banco" ? "Saldo de la planilla" + (x.fecha ? ", al " + x.fecha : "") : "Cuotas que faltan hasta " + mesLargo(Object.keys(x.porMes).sort().pop());
-                tb.appendChild(el("tr", {}, [el("td", { title: n }, [nom, typeof nota === "string" ? el("small", { class: "py-nota" + (x.saldo == null ? " py-ojo" : ""), text: nota }) : nota]), el("td", {}, [saldo]), el("td", { text: x.paga ? fmt(x.paga) : "—" }), el("td", { class: x.completo && x.saldo ? "pos" : "", text: x.resta == null ? "?" : x.completo && x.saldo ? "Eliminado" : fmt(x.resta) })]));
+                else nota = x.saldo == null ? "Falta el saldo: la planilla no lo dice" : x.original && x.saldo === x.de ? "Es el monto original: hoy debés menos. Poné el saldo" : x.saldo !== x.de ? "Puesto a mano" + (x.de != null ? " (planilla: " + fmt(x.de) + ")" : "") : x.tipo === "banco" ? "Saldo de la planilla" + (x.fecha ? ", al " + x.fecha : "") : "Cuotas que faltan hasta " + mesLargo(Object.keys(x.porMes).sort().pop());
+                tb.appendChild(el("tr", {}, [el("td", { title: n }, [nom, typeof nota === "string" ? el("small", { class: "py-nota" + (x.saldo == null || (x.original && x.saldo === x.de) ? " py-ojo" : ""), text: nota }) : nota]), el("td", {}, [saldo]), el("td", { text: x.paga ? fmt(x.paga) : "—" }), el("td", { class: x.completo && x.saldo ? "pos" : "", text: x.resta == null ? "?" : x.completo && x.saldo ? "Eliminado" : fmt(x.resta) })]));
             });
             tb.appendChild(el("tr", { class: "is-total" }, [el("td", { text: tit }), el("td", { text: fmt(s0) }), el("td", { text: fmt(s1) }), el("td", { text: fmt(s2) })]));
         };
@@ -531,15 +532,16 @@
         return bloque("3 · Cuánto me queda después de vender", "Lo que entra paga primero el crowdfunding. Lo que sobra va directo a los bancos y después a las deudas con terceros.", [
             el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla py-grande py-libre" }, [el("tbody", {}, [
                 fila("Entra por la venta", p.entra), fila("Se paga de crowdfunding", -crowd, "", p.crowdDespues >= 1 ? "Quedan debiendo " + plata(p.crowdDespues) : "Queda pagado todo"), fila("Sobra de la venta", D.sobra, "is-total"),
-                fila("Se paga a los bancos", -X.banco), fila("Se paga a terceros", -X.tercero), fila("Me queda libre", X.libre, "is-total py-gran")])])]),
+                fila("Se paga a los bancos", -X.banco), fila("Se paga a terceros", -X.tercero), fila("Me queda libre", X.libre, "is-total py-gran"), fila("Deuda que queda en total", falta, "", "Crowdfunding, bancos y terceros")])])]),
             el("p", { class: "op-msg " + (falta < 1 && !X.sinSaldo ? "is-ok" : "is-warn"), text: falta < 1 ? "Con esta venta quedás sin deudas" + (X.sinSaldo || !X.lista.some(function (x) { return x.tipo === "banco"; }) ? " de las que están cargadas" : "") + " y te quedan libres " + plata(X.libre) + "."
                 : (D.sobra < 1 ? "Con este precio no sobra nada: " : "No alcanza para todo: ") + "quedan debiendo " + plata(falta) + (p.crowdDespues >= 1 ? " (" + plata(p.crowdDespues) + " de crowdfunding y " + plata(X.queda) + " de bancos y terceros)" : " de bancos y terceros") + "." + (porSuc ? " Para quedar sin deudas hay que cobrar USD " + fmt(Math.ceil(porSuc / 100) * 100) + " por sucursal; lo que pase de ahí te queda libre." : "") }),
             X.sinSaldo ? el("p", { class: "op-msg is-warn", text: X.sinSaldo === 1 ? "A 1 crédito le falta el saldo y no está descontado: cargalo abajo." : "A " + X.sinSaldo + " créditos les falta el saldo y no están descontados: cargalos abajo." }) : null,
+            ori ? el("p", { class: "op-msg is-warn", text: (ori === 1 ? "De 1 crédito" : "De " + ori + " créditos") + " la planilla no dice el saldo: se descuenta el monto original del préstamo, que es lo máximo. Con el saldo real te queda más libre." }) : null,
             !X.lista.some(function (x) { return x.tipo === "banco"; }) ? el("p", { class: "op-msg is-warn", text: "No hay ningún banco cargado en la planilla de este país: si se debe alguno, agregalo abajo para que se descuente." }) : null,
             el("h3", { class: "py-h3", text: "Bancos y deudas con terceros" }),
             X.lista.length ? el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla py-otras" }, [th(["A quién", "Se debe", "Se paga con la venta", "Queda debiendo"]), tb])]) : el("p", { class: "op-muted", text: "La planilla de este país no trae créditos bancarios ni préstamos por pagar. Agregalos acá." }),
             el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "+ Agregar una deuda", onclick: function () { cambiar(function (m) { m.otras_extra = (m.otras_extra || []).concat([{ c: "", m: 0 }]); }); var e = $("otn-" + n); if (e) e.focus(); } }), g, S.migSucio ? el("span", { class: "op-msg is-warn", text: "Hay cambios sin guardar" }) : null]),
-            X.menosBanco ? el("p", { class: "op-muted", text: "Al eliminar créditos dejás de pagar " + plata(X.menosBanco) + " por mes de cuotas. Ya está descontado en los puntos que siguen." }) : null]);
+            p.tipo.menosBanco ? el("p", { class: "op-muted", text: (X.sinBancos ? "Sin bancos dejás" : "Al eliminar créditos dejás") + " de pagar " + plata(p.tipo.menosBanco) + " por mes de cuotas. Ya está descontado en los puntos que siguen." }) : null]);
     }
     function pasoPlanilla(p) {
         var Q = planillaCentral(), t = p.tipo, tb = el("tbody"), y = p.desde.slice(0, 4);
