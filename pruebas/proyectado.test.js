@@ -328,3 +328,9 @@ test("elegir qué deudas se pagan: lo que no se marca se sigue debiendo y su cuo
   assert.deepStrictEqual([x.tercero, x.libre, x.queda, x.dejada], [80, 620, 100, 100]); assert.deepStrictEqual(x.quita.cuotas, { "2027-01": 80 });
   const b = E.pagarOtras(l.map((z) => Object.assign({}, z, { no: z.k === "b" })), 1000); assert.deepStrictEqual([b.banco, b.menosBanco, b.parteBanco, b.sinBancos], [0, 0, 0, false]);
 });
+
+test("un año con meses de egresos a medio guardar se avisa; con los egresos completos, no", () => {
+  const m = (mes, egresos) => ({ mes, egresos, extra: 10 }), p = (l) => ({ mesHoy: "2030-04", baseGas: { valor: 100 }, meses: l });
+  assert.strictEqual(E.egresosIncompletos(p([m("2030-01", 40), m("2030-02", 59), m("2030-03", 95), m("2030-04", 0), m("2029-12", 1)])), 2);
+  assert.strictEqual(E.egresosIncompletos(p([m("2030-01", 100), m("2030-02", null)])), 0);
+});

@@ -10,7 +10,7 @@
         { id: "plan", nombre: "Planificada" }, { id: "obra", nombre: "En construcción" }, { id: "abierta", nombre: "Abierta" },
         { id: "venta", nombre: "En venta" }, { id: "vendida", nombre: "Vendida" }
     ];
-    var ITEMS = ["Obra y adecuación del local", "Estructuras y equipamiento", "Pisos y pintura", "Cartelería y marca", "Garantía y primeros alquileres", "Permisos y licencias", "Internet, cámaras y computadora", "Marketing de apertura", "Imprevistos"];
+    var ITEMS = ["Kit de gimnasio", "Obra civil", "Cartelería y marca", "Garantía y primeros alquileres", "Permisos y licencias", "Internet, cámaras y computadora", "Marketing de apertura", "Imprevistos"];
     function r2(n) { return Math.round(n * 100) / 100; }
     function num(v, d) { if (v == null || v === "" || typeof v === "boolean") return d; var n = Number(v); return isFinite(n) && n >= 0 ? n : d; }
     function esMes(k) { return /^\d{4}-(0[1-9]|1[0-2])$/.test(String(k || "")); }
@@ -26,6 +26,15 @@
         ["precio", "cuota", "regalia", "venta_mes"].forEach(function (k) { o[k] = num(def[k], 0); });   // de un solo lugar: Migración a franquicia y el sistema
         return o;
     }
+    /* El costo de construir son dos partes: el kit de gimnasio, siempre igual, y la obra civil, que depende del punto.
+       Se guarda el kit y el total (costo); la obra civil es la diferencia. Cambiar una parte no mueve la otra. */
+    function partes(g) { g = g || {}; var k = num(g.kit, 0), c = num(g.costo, 0); return { kit: k, civil: c > 0 ? r2(Math.max(0, c - k)) : null, total: c }; }
+    function cambiarParte(g, que, v) {
+        var p = partes(g), kit = que === "kit" ? num(v, 0) : p.kit, civil = que === "civil" ? num(v, null) : p.civil;
+        return { kit: kit, costo: civil == null ? null : r2(kit + civil) };
+    }
+    /* Los rubros de una sucursal nueva: el kit y la obra civil ya vienen con lo de la sucursal tipo; la obra civil se corrige con el presupuesto del punto. */
+    function rubros(g) { var p = partes(g); return ITEMS.map(function (c, i) { return { c: c, plan: i === 0 && p.kit > 0 ? p.kit : i === 1 && p.civil > 0 ? p.civil : null, real: null }; }); }
     /* La cuenta de una sucursal tipo, de punta a punta. */
     function cuenta(s) {
         var crowd = r2(s.costo * s.crowd_pct / 100), propio = r2(s.costo - crowd), meses = s.meses_obra + s.meses_venta;
@@ -58,6 +67,7 @@
         var opera = r2(num(o.deja, s.deja) * entre(abre, vende)), entra = r2(num(o.precio, s.precio) + num(o.cuota, s.cuota));
         var cobrado = num(o.cobrado, 0), devuelto = num(o.devuelto, 0), av = [];
         costo = r2(costo); var falta = r2(Math.max(0, costo - prestado - propio)), gana = r2(entra + opera - costo - interes);
+        if (lista.some(function (i) { return i.c === ITEMS[1] && !(num(i.plan, 0) > 0) && !(num(i.real, 0) > 0); }) && plan > 0) av.push("Falta cargar la obra civil de este punto.");
         if (pasados.length) av.push("Se pasó del presupuesto en " + pasados.map(function (x) { return x.c; }).join(", ") + ".");
         if (falta >= 1 && et !== "vendida") av.push("Falta conseguir plata para terminarla.");
         if ((et === "plan" || et === "obra") && esMes(o.abre) && o.abre < mk) av.push("Ya pasó el mes en que tenía que abrir.");
@@ -121,6 +131,6 @@
         var a = 0, b = 0; (l || []).forEach(function (x) { if (!x.enPE && x.tasa > 0 && x.saldo > 0) { a += x.saldo; b += x.saldo * x.tasa; } });
         return a ? Math.round(b / a * 10) / 10 : null;
     }
-    var API = { ETAPAS: ETAPAS, ITEMS: ITEMS, supuestos: supuestos, cuenta: cuenta, ritmo: ritmo, obra: obra, total: total, tasaMedia: tasaMedia, sumar: sumar, entre: entre, esMes: esMes };
+    var API = { ETAPAS: ETAPAS, ITEMS: ITEMS, partes: partes, cambiarParte: cambiarParte, rubros: rubros, supuestos: supuestos, cuenta: cuenta, ritmo: ritmo, obra: obra, total: total, tasaMedia: tasaMedia, sumar: sumar, entre: entre, esMes: esMes };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.CONSTRUIR = API;
 })(typeof window !== "undefined" ? window : this);
