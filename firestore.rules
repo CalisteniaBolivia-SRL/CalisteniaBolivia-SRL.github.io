@@ -88,8 +88,8 @@ service cloud.firestore {
     // ---------- Inmobiliarias del grupo (inmuebles.html): Pavel Corp Bolivia, Proverbios (Paraguay) y S&P (Paraguay) ----------
     // Inmuebles o plazas, unidades, contratos de alquiler y cobros, separados por empresa. Por ahora solo Dirección General.
     match /inm/{emp}/{col}/{id} {
-      allow read, delete: if dueno() && emp in ['pavel-bo', 'pavel-py', 'sp-py', 'sip-py'] && col in ['propiedad', 'unidad', 'contrato', 'cobro'];
-      allow create, update: if dueno() && emp in ['pavel-bo', 'pavel-py', 'sp-py', 'sip-py'] && col in ['propiedad', 'unidad', 'contrato', 'cobro']
+      allow read, delete: if dueno() && emp in ['pavel-bo', 'pavel-py', 'sp-py'] && col in ['propiedad', 'unidad', 'contrato', 'cobro'];
+      allow create, update: if dueno() && emp in ['pavel-bo', 'pavel-py', 'sp-py'] && col in ['propiedad', 'unidad', 'contrato', 'cobro']
         && request.resource.data.size() <= 20 && texto('por', 120);
     }
 
