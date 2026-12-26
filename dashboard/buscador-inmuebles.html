@@ -19,7 +19,7 @@
     window.CM_USUARIO = s;
 })();
 </script>
-<script src="buscador-logica.js?v=2"></script>
+<script src="buscador-logica.js?v=3"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -32,13 +32,13 @@
 <script src="tema.js?v=8"></script>
 </head>
 <body>
-<div class="cm-barra"><a href="inmuebles.html?e=sp-py">← S&amp;P</a><a href="./">Centro de mando</a><a href="manual.html#buscador_inmuebles">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>
+<div class="cm-barra"><a id="bi-volver" href="inmuebles.html?e=sp-py">← S&amp;P</a><a href="./">Centro de mando</a><a href="manual.html#buscador_inmuebles">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>
 <main class="op" lang="es">
   <header class="op-top">
     <div>
-      <span class="op-eyebrow">S&amp;P Desarrolladora · Paraguay</span>
+      <span class="op-eyebrow" id="bi-eyebrow">S&amp;P Desarrolladora</span>
       <h1 class="op-titulo">Buscador de inmuebles</h1>
-      <p class="op-muted">Terrenos y locales en zonas urbanas de mucho tráfico de Asunción y Gran Asunción, para alquilar a 10 años con opción de compra. Montos en dólares.</p>
+      <p class="op-muted">Terrenos y locales en zonas urbanas de mucho tráfico de <span id="bi-area">la ciudad</span>, para alquilar a 10 años con opción de compra. Montos en dólares.</p>
     </div>
     <div class="op-acc"><button type="button" class="op-btn" id="bi-agregar">Agregar aviso</button><button type="button" class="op-btn is-rojo" id="bi-buscar">Buscar ahora</button></div>
   </header>
@@ -46,7 +46,7 @@
   <p class="op-msg" id="op-estado" role="status" aria-live="polite">Cargando…</p>
   <div id="bi-vista"></div>
 </main>
-<script src="buscador-inmuebles.js?v=3"></script>
+<script src="buscador-inmuebles.js?v=4"></script>
 <script>
 (function () {
     var qn = document.getElementById("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;

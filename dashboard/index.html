@@ -96,11 +96,11 @@
                 <span class="cc-opcion__det">Holding inmobiliaria</span>
                 <span class="cc-opcion__pie"><span>Bolivia y Paraguay</span><b>Entrar →</b></span>
             </button>
-            <a class="cc-opcion cc-inm" id="cc-sp" href="inmuebles.html?e=sp-py" style="display:none;color:inherit;text-decoration:none">
+            <button type="button" class="cc-opcion cc-inm" id="cc-sp" style="display:none">
                 <img class="cc-logo-oscuro" src="../images/sp-logo.webp" width="798" height="320" alt="S&amp;P Desarrolladora">
                 <span class="cc-opcion__det" id="cc-sp-det">Plazas comerciales y buscador de inmuebles</span>
-                <span class="cc-opcion__pie"><span>Paraguay · Gs</span><b>Entrar →</b></span>
-            </a>
+                <span class="cc-opcion__pie"><span>Bolivia y Paraguay</span><b>Entrar →</b></span>
+            </button>
         </div>
     </main>
 
@@ -140,6 +140,26 @@
             <a class="cc-opcion" href="inmuebles.html?e=pavel-py" style="color:inherit;text-decoration:none">
                 <img class="cc-logo-oscuro" src="../images/proverbios-logo.webp" width="496" height="320" alt="Proverbios EAS">
                 <span><span class="cc-opcion__nombre">Paraguay</span><br><span class="cc-opcion__det">Proverbios EAS · inmuebles propios alquilados a terceros</span></span>
+                <span class="cc-opcion__pie"><span>Gs</span><b>Entrar →</b></span>
+            </a>
+        </div>
+    </main>
+
+    <!-- S&P Desarrolladora: paso de país -->
+    <main class="cm cc-paso" id="cc-sp-pais" hidden>
+        <section class="cc-paso__cab">
+            <p class="cm-eyebrow">Capital Corp · S&amp;P Desarrolladora</p>
+            <h1>Elige el país</h1>
+        </section>
+        <div class="cc-opciones">
+            <a class="cc-opcion" href="inmuebles.html?e=sp-bo" style="color:inherit;text-decoration:none">
+                <span class="cc-codigo">BO</span>
+                <span><span class="cc-opcion__nombre">Bolivia</span><br><span class="cc-opcion__det" id="cc-sp-det-bo">Plazas comerciales y buscador de inmuebles en Santa Cruz</span></span>
+                <span class="cc-opcion__pie"><span>Bs</span><b>Entrar →</b></span>
+            </a>
+            <a class="cc-opcion" href="inmuebles.html?e=sp-py" style="color:inherit;text-decoration:none">
+                <span class="cc-codigo">PY</span>
+                <span><span class="cc-opcion__nombre">Paraguay</span><br><span class="cc-opcion__det" id="cc-sp-det-py">Plazas comerciales y buscador de inmuebles en Gran Asunción</span></span>
                 <span class="cc-opcion__pie"><span>Gs</span><b>Entrar →</b></span>
             </a>
         </div>
@@ -216,7 +236,7 @@
     <script src="modulos.js?v=95"></script>
     <script src="holding-logica.js?v=11"></script>
     <script src="app-version.js?v=1"></script>
-    <script src="acceso.js?v=49"></script>
+    <script src="acceso.js?v=50"></script>
     <script src="portal-hoy.js?v=5"></script>
     <script src="app-prueba-aviso.js?v=1"></script>
     <script src="sala.js?v=8"></script>

@@ -68,7 +68,7 @@
         if (bo.indexOf("marketing") >= 0) out.push("marketing");
         return out;
     }
-    var PASOS = ["acceso", "cc-empresa", "cc-pais", "portal", "portal-py", "portal-hy", "cc-pavel-pais"];
+    var PASOS = ["acceso", "cc-empresa", "cc-pais", "portal", "portal-py", "portal-hy", "cc-pavel-pais", "cc-sp-pais"];
     /* Botón «Atrás» del celular: cada paso (empresa → país → portal) queda en el historial del navegador. */
     var restaurando = false, primerPaso = true;
     function marcar(id, pais) {
@@ -87,6 +87,7 @@
         try {
             if (st.cmPaso === "cc-empresa") { guardarCtx({}); irEmpresa(); }
             else if (st.cmPaso === "cc-pavel-pais") irPavel();
+            else if (st.cmPaso === "cc-sp-pais") irSp();
             else if (st.cmPaso === "cc-pais") { guardarCtx({ empresa: "calistenia" }); irPais(); }
             else if (st.cmPaso === "portal-hy") irHybrid();
             else if (st.cmPaso === "portal" || st.cmPaso === "portal-py") irPortal(st.pais || (st.cmPaso === "portal-py" ? "paraguay" : "bolivia"));
@@ -116,10 +117,12 @@
         var x = document.getElementById("cc-sp-det"); if (!x || !window.firebase || !firebase.apps.length) return;
         var soltar = firebase.auth().onAuthStateChanged(function (u) {
             if (!u) return; if (soltar) soltar();
-            firebase.firestore().collection("inb_estado").doc("ultima").get().then(function (d) {
-                var b = d.exists && d.data().busqueda, v = ""; try { v = localStorage.getItem("inb_visita") || ""; } catch (e) {}
-                if (b && b.ok && b.fecha > v && b.nuevos + b.bajas > 0) x.textContent = "Hay inmuebles nuevos en el buscador";
-            }).catch(function () {});
+            [["py", "inb_"], ["bo", "inb_bo_"]].forEach(function (p) {
+                firebase.firestore().collection(p[1] + "estado").doc("ultima").get().then(function (d) {
+                    var b = d.exists && d.data().busqueda, v = "", y = document.getElementById("cc-sp-det-" + p[0]); try { v = localStorage.getItem(p[1] + "visita") || ""; } catch (e) {}
+                    if (b && b.ok && b.fecha > v && b.nuevos + b.bajas > 0) { x.textContent = "Hay inmuebles nuevos en el buscador"; if (y) y.textContent = "Hay inmuebles nuevos en el buscador"; }
+                }).catch(function () {});
+            });
         });
     }
     function irEmpresa() {
@@ -156,6 +159,10 @@
     }
     /* Pavelcorp: primero entra a la empresa y de ahí elige Bolivia o Paraguay. */
     function irPavel() { pintarRuta(null); ver("cc-pavel-pais"); marcar("cc-pavel-pais", "pavel"); }
+    /* S&P Desarrolladora: igual, primero el país. */
+    function irSp() { pintarRuta(null); ver("cc-sp-pais"); marcar("cc-sp-pais", "sp"); }
+    var spb = document.getElementById("cc-sp");
+    if (spb) spb.addEventListener("click", irSp);
     var pv = document.getElementById("cc-pavel");
     if (pv) pv.addEventListener("click", irPavel);
     var hyCard = document.getElementById("cc-hybrid");
