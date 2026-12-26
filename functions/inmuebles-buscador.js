@@ -5,6 +5,7 @@
    Correo: solo las propuestas a dueños que el director aprobó («Sí va») y mandó desde la ficha, con el texto que vio.
    Fuentes que se leen solas: solo las que lo permiten.
      · Clasipar: su robots.txt permite las listas y las fichas, y sus reglas de uso no prohíben la lectura automática.
+     · Dos negocios (26/12/2026): plazas (menos de 1 hectárea) y urbanización (1 hectárea o más); L.modulo decide. Las zonas de urbanización se leen solo en terrenos en venta.
      · UbicaProp (ubicaprop.com.py): su robots.txt permite todo el sitio y sus condiciones no prohíben la lectura automática (26/12/2026).
      · RE/MAX Bolivia (remax.bo): su robots.txt permite todo el sitio y no publica condiciones que lo prohíban. Los datos del asesor
        (teléfono y correo) son los que él publica en el aviso para que lo contacten.
@@ -203,18 +204,18 @@ function avisoRemax(x, tipo, r, tc, hoy, fijos) {
     if (precio && !moneda) confirmar.push("la moneda");
     const dudoso = L.precioRaro(L.aUsd(precio, moneda, tc), op, m2); if (dudoso) confirmar.push("el precio");
     const mail = String(us.email || "").trim(), fotos = (x.multimedias || []).map((f) => f && (f.url || f.link)).concat(x.default_imagen && x.default_imagen.url).filter((u) => /^https:\/\/intramax\.bo\//.test(u || "")).slice(0, 6);
-    return { link: L.linkLimpio(REMAX + "/propiedad/" + x.slug), fuente: "RE/MAX Bolivia", titulo, tipo, operacion: op, zona: L.zonaRegla(ciudad, r) || ciudad, direccion: dir, m2, precio, moneda, precioAviso: precio, monedaAviso: moneda, precioDudoso: dudoso,
+    return { link: L.linkLimpio(REMAX + "/propiedad/" + x.slug), fuente: "RE/MAX Bolivia", titulo, tipo, operacion: op, zona: zonaDe(ciudad, r) || ciudad, direccion: dir, m2, precio, moneda, precioAviso: precio, monedaAviso: moneda, precioDudoso: dudoso,
         publicado: /^\d{4}-\d{2}-\d{2}/.test(x.date_of_listing || "") ? x.date_of_listing.slice(0, 10) : null, contacto: [t(us.name_to_show, 80), t(ag.office && ag.office.name, 60)].filter(Boolean).join(" · ") || null, tel: String(us.phone_number || "").replace(/[^\d+]/g, "").slice(0, 20) || null, correo: CORREO.test(mail) ? mail.slice(0, 120) : null,
         fotos, descripcion: desc, confirmar, senales: L.leerSenales(titulo, (dir || "") + " . " + (desc || ""), m2, r), riesgos: L.leerRiesgos(titulo, desc || ""), visto1: hoy, visto2: hoy, historial: precio ? [{ f: hoy, precio, moneda }] : [], baja: null, duplicadoDe: null,
         estado: "Nuevo", motivo: null, notas: [], sup: {}, manual: false, ubic: co && !fijo ? { lat: co.lat, lng: co.lng, de: "aviso" } : null, entorno: null, ubicOk: null, ubicLeida: true, decision: null, propuestas: [] };
 }
 /* Recorre los listados (traen todo menos la descripción) y después abre la ficha de los que cierran en los números. */
 async function buscarRemax(r, tc, previos, hoy, lec) {
-    const o = { nuevos: [], vistos: [], fallas: [], pendientes: 0, chicos: 0 }, ya = {}, N = "RE/MAX Bolivia";
+    const o = { nuevos: [], vistos: [], fallas: [], pendientes: 0, chicos: 0, muestras: [] }, ya = {}, N = "RE/MAX Bolivia";
     const rb = await lec.leer(REMAX + "/robots.txt"); const puede = rb.estado === 200 ? leerRobots(rb.html) : () => rb.estado === 404;
     let leidos = 0, seguidas = 0;
     try {
-        for (const [op, sec, tipo] of RX_SECCIONES) for (const zona of r.zonas) {
+        for (const [op, sec, tipo] of RX_SECCIONES) for (const zona of op === "venta" && sec === "terreno" ? r.zonas.concat(soloUrb(r)) : r.zonas) {
             for (let pag = 1, total = 1; pag <= total && pag <= 40; pag++) {
                 const u = "/search/" + op + "/" + sec + "/" + ruta(zona) + (pag > 1 ? "?page=" + pag : ""); if (!puede(u)) { o.fallas.push(N + ": su robots.txt ahora no permite leer " + sec); break; }
                 let x; try { x = await lec.leer(REMAX + u); seguidas = 0; } catch (e) { if (e instanceof Bloqueo || e instanceof Tope) throw e; o.fallas.push(N + ", " + sec + " en " + zona + ": " + e.message); if (++seguidas >= 3) throw new Error("dejó de responder"); break; }
@@ -224,10 +225,11 @@ async function buscarRemax(r, tc, previos, hoy, lec) {
                 /* con una ciudad que no conoce, el sitio devuelve todo el país: no sirve */
                 if (d.data.length && !mios.length) break;
                 mios.forEach((a) => {
-                    if (!a.slug || !/^[a-z0-9-]+$/i.test(a.slug)) return; const n = avisoRemax(a, tipo, r, tc, hoy, fijos), id = L.idDe(n.link); if (ya[id]) return; ya[id] = 1; leidos++;
+                    if (!a.slug || !/^[a-z0-9-]+$/i.test(a.slug)) return; const n = avisoRemax(a, tipo, r, tc, hoy, fijos), id = L.idDe(n.link); if (ya[id]) return; ya[id] = 1; leidos++; o.muestras.push(Object.assign({ id, seccion: sec }, n));
                     if (a.status_listing_id !== 2) return;   // reservado, vendido o alquilado
                     if (previos[id]) { o.vistos.push({ id, precio: n.precio, moneda: n.moneda }); return; }
                     if (n.m2 && n.m2 < (tipo === "local" ? r.m2MinLocal : r.m2Min)) { o.chicos++; return; }
+                    if (L.modulo(n) === "plaza" && !L.zonaRegla(zona, r)) return;
                     o.nuevos.push(Object.assign({ id, fichaLeida: false }, n));
                 });
             }
@@ -250,6 +252,8 @@ async function buscarRemax(r, tc, previos, hoy, lec) {
 /* ---------- UbicaProp ---------- */
 const UBICA = "https://ubicaprop.com.py", UP = "UbicaProp", UP_FICHAS = 20, UP_MIN = { terreno: 400, local: 100 };
 const UP_SECCIONES = [["terrenos", "terreno"], ["local-comercial", "local"], ["deposito", "local"]];
+/* Zonas que se leen solo para urbanizar (terrenos en venta). */
+const soloUrb = (r) => r.urb.zonas.filter((z) => !L.zonaRegla(z, r)), zonaDe = (c, r) => L.zonaRegla(c, r) || r.urb.zonas.find((z) => ruta(z) === ruta(c || "")) || null;
 const metros = (t) => { const m = /^\s*([\d.,]+)\s*(m²|m2|ha)\s*$/i.exec(t || ""), v = m && L.numEs(m[1]); return v > 0 ? (/ha/i.test(m[2]) ? v * 10000 : v) : null; };
 const fotoUbica = (u) => /^https:\/\/[a-z0-9.-]+\.digitaloceanspaces\.com\/[^\s"'<>]+$/i.test(u || "");
 /* Lista → { l: tarjetas, mas: la página que sigue }. Reservadas, vendidas y alquiladas vienen con libre: false. */
@@ -284,14 +288,14 @@ function masFichaUbica(a, f, r) {
 function avisoUbica(t, tipo, r, tc, hoy) {
     const confirmar = [], precio = t.precio || null, moneda = precio ? t.moneda || null : null, dudoso = L.precioRaro(L.aUsd(precio, moneda, tc), t.operacion, t.m2);
     if (precio && !moneda) confirmar.push("la moneda"); if (dudoso) confirmar.push("el precio");
-    return { link: L.linkLimpio(t.link), fuente: UP, titulo: t.titulo, tipo, operacion: t.operacion, zona: L.zonaRegla(t.ciudad, r) || t.ciudad || null, direccion: t.barrio || null, m2: t.m2, precio, moneda, precioAviso: precio, monedaAviso: moneda, precioDudoso: dudoso, publicado: null, contacto: null, tel: null, correo: null,
+    return { link: L.linkLimpio(t.link), fuente: UP, titulo: t.titulo, tipo, operacion: t.operacion, zona: zonaDe(t.ciudad, r) || t.ciudad || null, direccion: t.barrio || null, m2: t.m2, precio, moneda, precioAviso: precio, monedaAviso: moneda, precioDudoso: dudoso, publicado: null, contacto: null, tel: null, correo: null,
         fotos: t.foto ? [t.foto] : [], descripcion: null, confirmar, senales: L.leerSenales(t.titulo, t.barrio || "", t.m2, r), riesgos: L.leerRiesgos(t.titulo, ""), visto1: hoy, visto2: hoy, historial: precio ? [{ f: hoy, precio, moneda }] : [], baja: null, duplicadoDe: null,
         estado: "Nuevo", motivo: null, notas: [], sup: {}, manual: false, ubic: null, entorno: null, ubicOk: null, ubicLeida: true, fichaLeida: false, decision: null, propuestas: [] };
 }
 /* Alquileres: todos, cada día. Ventas (son muchas más): de a tramos; marca = { i: sección y zona, pag: página } dice dónde seguir.
    De las ventas solo se guardan las que no dan NO VA por números. Al final abre las fichas de los que cierran. */
 async function buscarUbica(r, tc, previos, hoy, lec, marca) {
-    const o = { nuevos: [], vistos: [], fallas: [], pendientes: 0, chicos: 0, fichas: [], marca: marca || null }, ya = {}; let leidos = 0, seguidas = 0;
+    const o = { nuevos: [], vistos: [], fallas: [], pendientes: 0, chicos: 0, fichas: [], muestras: [], marca: marca || null }, ya = {}; let leidos = 0, seguidas = 0;
     const rb = await lec.leer(UBICA + "/robots.txt"); const puede = rb.estado === 200 ? leerRobots(rb.html) : () => rb.estado === 404;
     const lista = async (u, op, tipo, zona) => {
         if (!puede(u)) { o.fallas.push(UP + ": su robots.txt ahora no permite leer " + u); return null; }
@@ -300,10 +304,12 @@ async function buscarUbica(r, tc, previos, hoy, lec, marca) {
         const p = leerListaUbica(x.html); if (!p.l.length && /class="tarjeta/.test(x.html)) { o.fallas.push(UP + " cambió el formato de su lista (" + u + ")"); return null; }
         p.l.forEach((t) => {
             if (ruta(t.ciudad || "") !== ruta(zona) || (t.operacion && t.operacion !== op)) return;
-            const n = avisoUbica(Object.assign(t, { operacion: op }), tipo, r, tc, hoy), id = L.idDe(n.link); if (ya[id]) return; ya[id] = 1; leidos++;
+            const n = avisoUbica(Object.assign(t, { operacion: op }), tipo, r, tc, hoy), id = L.idDe(n.link); if (ya[id]) return; ya[id] = 1; leidos++; o.muestras.push(Object.assign({ id, seccion: u }, n));
             if (!t.libre) return;
             if (previos[id]) { o.vistos.push({ id, precio: n.precio, moneda: n.moneda }); return; }
             if (n.m2 && n.m2 < ((tipo === "local" ? r.m2MinLocal : r.m2Min) || UP_MIN[tipo])) { o.chicos++; return; }
+            /* en las zonas que solo son para urbanizar no se guardan los terrenos chicos; sirven igual para saber a cuánto se venden los lotes */
+            if (L.modulo(n) === "plaza" && !L.zonaRegla(zona, r)) return;
             if (op === "venta" && L.calcular(n, r, tc).veredicto === "NO VA") return;
             o.nuevos.push(Object.assign({ id }, n));
         });
@@ -311,17 +317,23 @@ async function buscarUbica(r, tc, previos, hoy, lec, marca) {
     };
     try {
         for (const [sec, tipo] of UP_SECCIONES) for (const zona of r.zonas) for (let u = "/alquiler/" + sec + "/" + ruta(zona) + "/", k = 0; u && k < 20; k++) u = await lista(u, "alquiler", tipo, zona);
-        const tramos = []; UP_SECCIONES.forEach(([sec, tipo]) => r.zonas.forEach((zona) => tramos.push([sec, tipo, zona])));
-        let i = (Number(marca && marca.i) || 0) % tramos.length, pag = Math.max(1, Number(marca && marca.pag) || 1);
-        for (let vueltas = 0; vueltas < tramos.length && lec.quedan() > UP_FICHAS;) {
-            const [sec, tipo, zona] = tramos[i], c = sec + "/" + ruta(zona) + "/", mas = await lista(pag > 1 ? "/mas/venta/" + c + pag + "/" : "/venta/" + c, "venta", tipo, zona);
-            if (mas && pag < 60) pag++; else { i = (i + 1) % tramos.length; pag = 1; vueltas++; }
-            o.marca = { i, pag };
-        }
+        /* plazas y urbanización avanzan aparte, cada una con su marca y su parte de las lecturas */
+        const plaza = [], urb = soloUrb(r).map((zona) => ["terrenos", "terreno", zona]); UP_SECCIONES.forEach(([sec, tipo]) => r.zonas.forEach((zona) => plaza.push([sec, tipo, zona])));
+        const seguir = async (tramos, m, deja) => {
+            let i = (Number(m && m.i) || 0) % (tramos.length || 1), pag = Math.max(1, Number(m && m.pag) || 1), ult = { i, pag };
+            for (let vueltas = 0; vueltas < tramos.length && lec.quedan() > deja;) {
+                const [sec, tipo, zona] = tramos[i], c = sec + "/" + ruta(zona) + "/", mas = await lista(pag > 1 ? "/mas/venta/" + c + pag + "/" : "/venta/" + c, "venta", tipo, zona);
+                if (mas && pag < 60) pag++; else { i = (i + 1) % tramos.length; pag = 1; vueltas++; }
+                ult = { i, pag };
+            }
+            return ult;
+        };
+        const mp = await seguir(plaza, marca, UP_FICHAS + Math.min(r.urb.lecturas, lec.quedan())); o.marca = Object.assign({}, o.marca, mp);
+        o.marca = Object.assign({}, o.marca, { urb: await seguir(urb, marca && marca.urb, UP_FICHAS) });
         const faltan = o.nuevos.concat(Object.values(previos).filter((a) => a.fuente === UP && a.fichaLeida === false && a.estado !== "Descartado" && !a.duplicadoDe));
         const cola = L.ordenar(faltan.map((a) => ({ a, c: L.calcular(a, r, tc) })).filter((x) => /^VA/.test(x.c.veredicto)), hoy);
         /* primero la ciudad principal y lo que dice estar sobre avenida o en zona comercial: es lo que sirve al negocio */
-        const peso = (a) => (a.zona === r.zonas[0] ? 1 : 0) + ((a.senales || []).some((s) => s === "avenida" || s === "zona comercial") ? 1 : 0); cola.sort((x, y) => peso(y.a) - peso(x.a));
+        const peso = (a) => (a.zona === r.zonas[0] ? 1 : 0) + ((a.senales || []).some((s) => s === "avenida" || s === "zona comercial") ? 1 : 0) + (L.modulo(a) === "urb" ? 1 : 0); cola.sort((x, y) => peso(y.a) - peso(x.a));
         for (const { a } of cola) {
             if (!puede(new URL(a.link).pathname)) continue;
             let x; try { x = await lec.leer(a.link + "/"); } catch (e) { if (e instanceof Bloqueo || e instanceof Tope) throw e; continue; }
@@ -340,13 +352,16 @@ function distancia(p, a, b) {
     const R = 6371000, g = Math.PI / 180, k = Math.cos(p.lat * g), X = (q) => [(q.lon - p.lng) * g * k * R, (q.lat - p.lat) * g * R], A = X(a), B = X(b), d = [B[0] - A[0], B[1] - A[1]], l = d[0] * d[0] + d[1] * d[1];
     const t = l ? Math.max(0, Math.min(1, -(A[0] * d[0] + A[1] * d[1]) / l)) : 0; return Math.hypot(A[0] + t * d[0], A[1] + t * d[1]);
 }
+/* para el estudio de mercado de la plaza: qué atrae gente y qué compite */
+const TIPOS = [["supermercados", '[shop="supermarket"]'], ["bancos", '[amenity="bank"]'], ["farmacias", '[amenity="pharmacy"]'], ["colegios", '[amenity~"^(school|university|college)$"]'], ["comida", '[amenity~"^(restaurant|fast_food|cafe|bar)$"]'], ["plazas", '[shop="mall"]']];
 async function entorno(u, hoy, fetchFn) {
-    const c = u.lat + "," + u.lng, z = "(around:600," + c + ")", q = "[out:json][timeout:20];(nwr" + z + "[shop];nwr" + z + '[amenity~"^(bank|pharmacy|restaurant|fast_food|cafe|bar|fuel|clinic|hospital|school|university|marketplace)$"];nwr' + z + "[office];);out count;way(around:1000," + c + ')[highway~"^(trunk|primary|secondary)$"];out tags geom;';
+    const c = u.lat + "," + u.lng, z = "(around:600," + c + ")", q = "[out:json][timeout:20];(nwr" + z + "[shop];nwr" + z + '[amenity~"^(bank|pharmacy|restaurant|fast_food|cafe|bar|fuel|clinic|hospital|school|university|marketplace)$"];nwr' + z + "[office];);out count;" + TIPOS.map((t) => "nwr" + z + t[1] + ";out count;").join("") + "way(around:1000," + c + ')[highway~"^(trunk|primary|secondary)$"];out tags geom;';
     const r = await (fetchFn || fetch)(MAPA + "?data=" + encodeURIComponent(q), { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(25000) });
     if (r.status !== 200) throw new Error("respondió " + r.status);
-    const j = JSON.parse(await r.text()), n = (j.elements || []).find((e) => e.type === "count"); if (!n) throw new Error("respuesta incompleta");
+    const j = JSON.parse(await r.text()), cs = (j.elements || []).filter((e) => e.type === "count"), n = cs[0]; if (!n) throw new Error("respuesta incompleta");
     let av = null; j.elements.forEach((w) => { const g = w.geometry || []; for (let i = 1; i < g.length; i++) { const m = distancia(u, g[i - 1], g[i]); if (m <= 1000 && (!av || m < av.m)) av = { m: Math.round(m), nombre: String((w.tags && w.tags.name) || "").slice(0, 80) || null }; } });
-    return { comercios: Number(n.tags.total) || 0, avenida: av, f: hoy };
+    const tipos = cs.length > TIPOS.length ? {} : null; if (tipos) TIPOS.forEach((t, i) => { tipos[t[0]] = Number(cs[i + 1].tags.total) || 0; });
+    return { comercios: Number(n.tags.total) || 0, avenida: av, tipos, f: hoy };
 }
 /* Primero los que cierran en los números. Si el servicio pide parar, se para. */
 async function medirEntornos(l, r, tc, hoy, fetchFn, pausa) {
@@ -400,18 +415,26 @@ async function tomarCerrojo(db, ahora) {
 }
 const soltar = (db) => db.collection("inb_estado").doc("cerrojo").set({ desde: null });
 
+/* Junta las muestras nuevas con las guardadas: una por aviso, de no más de 60 días y hasta 150 por zona y clase. Va como texto en un solo campo. */
+function juntarMuestras(t, avisos, tc, hoy) {
+    let m = {}; try { m = JSON.parse(t || "{}"); } catch (e) { /* arranca de cero */ }
+    avisos.forEach((a) => { if (a.seccion) delete m[a.id + "·local"]; L.muestras(a, tc).forEach((x) => { m[a.id + "·" + x.k] = { z: a.zona, k: x.k, v: x.v, f: a.visto2 || hoy }; }); });
+    const n = {}, o = {}; Object.keys(m).sort((a, b) => m[b].f.localeCompare(m[a].f)).forEach((i) => { const x = m[i], c = x.z + x.k; if (L.dias(x.f, hoy) > 60 || (n[c] = (n[c] || 0) + 1) > 150) return; o[i] = x; }); return o;
+}
 async function buscar({ db, ahora, origen, fetchFn, pausa }) {
     const hoy = hoyEn(ahora), mes = hoy.slice(0, 7), est = db.collection("inb_estado");
-    const [cfg, uso, tc, q, mk] = await Promise.all([db.collection("inb_cfg").doc("reglas").get(), est.doc("uso").get(), tipoCambio(db, hoy), db.collection("inb_aviso").get(), est.doc("marca").get()]);
+    const [cfg, uso, tc, q, mk, ms, mc] = await Promise.all([db.collection("inb_cfg").doc("reglas").get(), est.doc("uso").get(), tipoCambio(db, hoy), db.collection("inb_aviso").get(), est.doc("marca").get(), est.doc("muestras").get(), est.doc("mercado").get()]);
     const r = reglasDe(db, cfg), usado = uso.exists && uso.data().mes === mes ? uso.data().lecturas || 0 : 0, previos = {};
+    if (mc.exists) r.mercado = mc.data().zonas;
     q.forEach((d) => { previos[d.id] = Object.assign({ id: d.id }, d.data()); });
     const res = { fecha: ahora.toISOString(), dia: hoy, origen, nuevos: 0, bajas: 0, vistos: 0, pendientes: 0, fuentes: [], fallas: [], tc, ok: false };
     if (!tc) res.fallas.push("Tipo de cambio: no hay ninguno guardado; los precios en " + L.pais(db.pais).monedaNombre.toLowerCase() + " quedan sin pasar a dólares");
     else if (L.dias(tc.fecha, hoy) > 5) res.fallas.push("Tipo de cambio: el último guardado es del " + fechaEs(tc.fecha));
     const escribir = {}, v = tc && tc.v, fuentes = FUENTES[r.pais], marca = Object.assign({}, mk.exists ? mk.data() : {});
     /* las fuentes se leen a la vez (son sitios distintos) y se reparten el tope de la corrida */
-    const parte = Math.floor(Math.max(0, Math.min(r.maxLecturas, r.topeMes - usado)) / fuentes.length), leidas = await Promise.all(fuentes.map(async ([nombre, fn]) => {
-        const lec = lector(parte, fetchFn, pausa); let o = null, error = null;
+    const topeMes = r.topeMes + r.urb.lecturas * 31, queda = Math.max(0, topeMes - usado), base = Math.floor(Math.min(r.maxLecturas, queda) / fuentes.length), leidas = await Promise.all(fuentes.map(async ([nombre, fn], k) => {
+        /* la urbanización tiene sus lecturas aparte, para no sacarle a las plazas; van a la última fuente, que es la que lee por zonas */
+        const parte = base + (k === fuentes.length - 1 ? Math.min(r.urb.lecturas, Math.max(0, queda - base * fuentes.length)) : 0), lec = lector(parte, fetchFn, pausa); let o = null, error = null;
         try { if (parte <= 0) throw new Tope("se llegó al tope de lecturas del mes"); o = await fn(r, v, previos, hoy, lec, marca[nombre]); }
         catch (e) { error = (e && e.message) || String(e); o = e && e.parcial; }
         return { nombre, o, error, n: lec.lecturas };
@@ -440,7 +463,11 @@ async function buscar({ db, ahora, origen, fetchFn, pausa }) {
         res.nuevos += cant.nuevos; res.vistos += cant.vistos;
         res.fuentes.push({ nombre, ok: !error, error, nuevos: cant.nuevos, vistos: cant.vistos });
     }
-    const faltan = Object.values(previos).filter((a) => a.ubic && !a.entorno && a.estado !== "Descartado" && !a.duplicadoDe && L.calcular(a, r, v).veredicto !== "NO VA"), centro = faltan.filter((a) => a.zona === r.zonas[0]), med = await medirEntornos(centro.length ? centro : faltan, r, v, hoy, fetchFn, pausa);
+    /* a cuánto se piden los lotes, la tierra y los locales en cada zona: sale de los avisos leídos en los últimos 60 días */
+    const mu = juntarMuestras(ms.exists ? ms.data().t : null, Object.values(previos).filter((a) => a.visto2 && L.dias(a.visto2, hoy) <= 60 && !a.duplicadoDe && !a.precioDudoso).concat(leidas.flatMap((x) => (x.o && x.o.muestras) || [])), v, hoy);
+    r.mercado = L.resumirMercado(mu);
+    /* las plazas que cierran y se midieron antes del estudio de mercado se miden de nuevo */
+    const faltan = Object.values(previos).filter((a) => a.ubic && (!a.entorno || (a.entorno.tipos === undefined && L.modulo(a) === "plaza" && L.ubicacion(a, r).nivel !== "no")) && a.estado !== "Descartado" && !a.duplicadoDe && L.calcular(a, r, v).veredicto !== "NO VA"), centro = faltan.filter((a) => a.zona === r.zonas[0]), med = await medirEntornos(centro.length ? centro : faltan, r, v, hoy, fetchFn, pausa);
     /* las que no cierran en los números no se miden; las que quedan se miden solas, de a pocas, en las vueltas de cada 10 minutos */
     faltan.forEach((a) => { const e = med.hechos[a.id], c = e ? { entorno: e, porMedir: false, medirYa: false } : { porMedir: true, medirYa: a.zona === r.zonas[0] }; if (!e && a.porMedir && !!a.medirYa === c.medirYa) return; escribir[a.id] = Object.assign(escribir[a.id] || {}, c); previos[a.id] = Object.assign({}, previos[a.id], c); });
     res.medidos = Object.keys(med.hechos).length; res.porMedir = faltan.length - res.medidos;
@@ -451,6 +478,7 @@ async function buscar({ db, ahora, origen, fetchFn, pausa }) {
     res.ok = res.fuentes.some((f) => f.ok); res.lecturas = lecturas; res.duracion = Math.round((Date.now() - ahora.getTime()) / 1000);
     res.gasto = Math.round((usado + lecturas) * r.costoLectura * 100) / 100;
     await est.doc("uso").set({ mes, lecturas: usado + lecturas, gasto: res.gasto });
+    await est.doc("muestras").set({ t: JSON.stringify(mu), f: hoy }); await est.doc("mercado").set({ zonas: r.mercado, f: hoy });
     if (Object.keys(marca).length) await est.doc("marca").set(marca);
     return { res, r, avisos: Object.values(previos), hoy };
 }
@@ -593,4 +621,4 @@ async function leerLinkRemax({ db, o, ahora, fetchFn, pausa }) {
     if (a.ubic) { a.entorno = await entorno(a.ubic, hoy, fetchFn).catch(() => null); a.porMedir = !a.entorno; }
     await ref.set(a); return { estado: "listo", aviso: id };
 }
-exports._internos = { leerListaUbica, leerFichaUbica, buscarUbica, enPais, vuelta, datosRemax, avisoRemax, buscarRemax, asegurarCfg, leerRobots, lector, leerListaClasipar, leerFichaClasipar, armarAviso, buscarClasipar, tipoCambio, buscar, medirPendientes, entorno, puntoDe, cartaPdf, mandarPropuesta, mandar, toca, correr, atenderOrden, texto, limpiar, Bloqueo };
+exports._internos = { juntarMuestras, leerListaUbica, leerFichaUbica, buscarUbica, enPais, vuelta, datosRemax, avisoRemax, buscarRemax, asegurarCfg, leerRobots, lector, leerListaClasipar, leerFichaClasipar, armarAviso, buscarClasipar, tipoCambio, buscar, medirPendientes, entorno, puntoDe, cartaPdf, mandarPropuesta, mandar, toca, correr, atenderOrden, texto, limpiar, Bloqueo };

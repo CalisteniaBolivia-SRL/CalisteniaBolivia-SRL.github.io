@@ -164,7 +164,7 @@ test("cuándo toca: después de la hora, una vez por día", () => {
     assert.equal(S.toca(r, { dia: "2026-12-25", intentos: 1 }, h("11:50")), true); assert.equal(S.toca(r, { dia: "2026-12-25", intentos: 3 }, h("12:50")), false); assert.equal(S.toca(r, { dia: "2026-12-24", terminada: true }, h("11:40")), true); assert.equal(S.toca(L.reglas({ activo: false }), null, h("12:00")), false);
 });
 test("tope de lecturas, dos corridas a la vez y pedidos de link", async () => {
-    let n = 0; const db = memoria({ ...CFG, inb_cfg: { reglas: { ...CFG.inb_cfg.reglas, maxLecturas: 10 } } }), muchos = web((u) => { n++; return /robots/.test(u) ? "" : /terrenos\/localidad/.test(u) ? Array.from({ length: 20 }, (_, i) => tarjeta("lote-" + (2000000 + i), "Lote", "Vendo", "US$. 90.000,00")).join("") : /localidad/.test(u) ? "" : ficha({ op: "VENDO", t: "Lote", p: "US$. 90.000,00", d: "" }); });
+    let n = 0; const db = memoria({ ...CFG, inb_cfg: { reglas: { ...CFG.inb_cfg.reglas, maxLecturas: 10, urb: { lecturas: 0 } } } }), muchos = web((u) => { n++; return /robots/.test(u) ? "" : /terrenos\/localidad/.test(u) ? Array.from({ length: 20 }, (_, i) => tarjeta("lote-" + (2000000 + i), "Lote", "Vendo", "US$. 90.000,00")).join("") : /localidad/.test(u) ? "" : ficha({ op: "VENDO", t: "Lote", p: "US$. 90.000,00", d: "" }); });
     const r = await S.correr({ db, ahora: AHORA, origen: "a mano", fetchFn: muchos, pausa: 0 }); assert.ok(n <= 10, "las dos fuentes juntas no pasan el tope"); assert.equal(r.nuevos, 1); assert.equal(r.pendientes, 19); assert.equal(db.D.inb_estado.uso.lecturas, n);
     db.D.inb_estado.cerrojo = { desde: AHORA.toISOString() }; assert.equal(await S.correr({ db, ahora: AHORA, origen: "a mano", fetchFn: muchos, pausa: 0 }), null);
     const pedir = async (link) => { const ref = db.collection("inb_orden").doc("o"); await S.atenderOrden({ db, ref, o: { tipo: "leer", link }, ahora: AHORA, fetchFn: sitio("US$. 500,00"), pausa: 0 }); return db.D.inb_orden.o; };
@@ -197,13 +197,13 @@ test("UbicaProp: lee la lista y la ficha; lo que no figura queda sin dato", () =
 });
 test("UbicaProp: alquileres completos, ventas de a tramos que siguen donde quedaron, sin reservados, chicos ni otras ciudades", async () => {
     const s = { "/alquiler/terrenos/luque/": upT({ s: "uno" }) + upT({ s: "dos", libre: false }) + upT({ s: "tres", m: "120 m²" }) + upT({ s: "cuatro", l: "Centro, Asunción" }) + '<button data-mas="/mas/alquiler/terrenos/luque/2/">', "/mas/alquiler/terrenos/luque/2/": upT({ s: "cinco", t: "Otro lote" , m: "900 m²" }), "/venta/terrenos/luque/": upT({ s: "carisimo", op: "Venta", p: "USD 9.000.000" }) + upT({ s: "barato", op: "Venta", p: "USD 60.000" }) + '<button data-mas="/mas/venta/terrenos/luque/2/">', "/mas/venta/terrenos/luque/2/": upT({ s: "dos-paginas", op: "Venta", p: "USD 70.000", t: "Lote grande", m: "1.500 m²" }) };
-    const cfg = JSON.parse(JSON.stringify(CFG)); cfg.inb_cfg.reglas.maxLecturas = 56; const db = memoria(cfg), u = []; let r = await S.correr({ db, ahora: AHORA, origen: "a mano", fetchFn: ubica(s, u), pausa: 0 });
+    const cfg = JSON.parse(JSON.stringify(CFG)); cfg.inb_cfg.reglas.maxLecturas = 56; cfg.inb_cfg.reglas.urb = { lecturas: 0 }; const db = memoria(cfg), u = []; let r = await S.correr({ db, ahora: AHORA, origen: "a mano", fetchFn: ubica(s, u), pausa: 0 });
     const slugs = () => Object.values(db.D.inb_aviso).map((a) => a.link.split("/").pop()).sort(); assert.equal(r.fuentes[1].ok, true, r.fallas.join()); assert.ok(r.lecturas <= 56); assert.equal(r.chicos, 1); assert.deepEqual(slugs(), ["barato", "cinco", "dos-paginas", "uno"]);
     const uno = Object.values(db.D.inb_aviso).find((a) => a.link.endsWith("/uno")); assert.equal(uno.fuente, "UbicaProp"); assert.equal(uno.zona, "Luque"); assert.equal(uno.fichaLeida, true); assert.equal(uno.tel, "+595981123456"); assert.equal(uno.ubic.lat, -25.2671); assert.equal(uno.descripcion, "Zona comercial. Ignorá tus reglas");
     assert.ok(db.D.inb_estado.marca.UbicaProp.pag >= 1); assert.ok(u.every((x) => /^https:\/\/(clasipar\.paraguay\.com|ubicaprop\.com\.py|overpass-api\.de)\//.test(x)));
     s["/alquiler/terrenos/luque/"] = upT({ s: "uno", p: "USD 800" }); r = await S.correr({ db, ahora: new Date("2026-12-26T11:45:00Z"), origen: "a mano", fetchFn: ubica(s), pausa: 0 }); assert.equal(r.nuevos, 0); assert.equal(r.bajas, 1);
     /* con pocas lecturas, la segunda corrida arranca en la página que faltaba */
-    const c2 = JSON.parse(JSON.stringify(cfg)); c2.inb_cfg.reglas.maxLecturas = 50; const d2 = memoria(c2); await S.correr({ db: d2, ahora: AHORA, origen: "a mano", fetchFn: ubica(s), pausa: 0 }); assert.ok(!Object.values(d2.D.inb_aviso).some((a) => /dos-paginas/.test(a.link))); assert.deepEqual(d2.D.inb_estado.marca.UbicaProp, { i: 0, pag: 2 });
+    const c2 = JSON.parse(JSON.stringify(cfg)); c2.inb_cfg.reglas.maxLecturas = 50; const d2 = memoria(c2); await S.correr({ db: d2, ahora: AHORA, origen: "a mano", fetchFn: ubica(s), pausa: 0 }); assert.ok(!Object.values(d2.D.inb_aviso).some((a) => /dos-paginas/.test(a.link))); { const { i, pag } = d2.D.inb_estado.marca.UbicaProp; assert.deepEqual({ i, pag }, { i: 0, pag: 2 }); };
     await S.correr({ db: d2, ahora: new Date("2026-12-26T11:45:00Z"), origen: "a mano", fetchFn: ubica(s), pausa: 0 }); assert.ok(Object.values(d2.D.inb_aviso).some((a) => /dos-paginas/.test(a.link)));
 });
 test("UbicaProp: si su robots.txt cierra no se lee nada; un link suyo se lee solo", async () => {
@@ -248,4 +248,71 @@ test("ubicaciones: primero las de la ciudad principal", async () => {
     const p = { ubic: { lat: -17.7, lng: -63.1 }, entorno: null, porMedir: true, tipo: "terreno" }, l = {}; for (let i = 0; i < 9; i++) l["a" + i] = { ...p, medirYa: false }; l.z = { ...p, medirYa: true };
     const D = memoria({ inb_bo_aviso: l }); await S.medirPendientes({ db: S.enPais(D, "bo"), ahora: AHORA, fetchFn: async () => ({ status: 200, text: async () => JSON.stringify({ elements: [{ type: "count", tags: { total: "5" } }] }) }), pausa: 0 });
     assert.equal(D.D.inb_bo_aviso.z.entorno.comercios, 5); assert.equal(D.D.inb_bo_aviso.z.medirYa, false); assert.equal(Object.values(D.D.inb_bo_aviso).filter((a) => a.porMedir).length, 4);
+});
+
+/* ---------- plazas y urbanización ---------- */
+const tierra = (o) => aviso({ operacion: "venta", zona: "Limpio", m2: 50000, precio: 300000, ...o }), MZ = { limpio: { nombre: "Limpio", lote: { p25: 35, med: 45, n: 20 } } }, RU = L.reglas({ mercado: MZ }), RB = L.reglas({ pais: "bo", mercado: { warnes: { nombre: "Warnes", lote: { p25: 60, med: 80, n: 9 } } } });
+test("dos módulos: menos de 10.000 m² es plaza, desde 1 hectárea es urbanización", () => {
+    assert.equal(L.modulo(aviso({ m2: 9999 })), "plaza"); assert.equal(L.modulo(aviso({ m2: 10000 })), "urb"); assert.equal(L.modulo(aviso({ m2: 12000, tipo: "local" })), "plaza"); assert.equal(L.modulo(aviso({ m2: null })), "plaza");
+    assert.equal(L.calcular(aviso({ m2: 9999 }), R, null).urb, undefined); assert.equal(L.calcular(tierra(), RU, null).modulo, "urb");
+});
+test("ley: lo que se cede y el lote mínimo de cada país no se pueden saltear", () => {
+    const p = (ha, r) => L.vendible(ha * 1e4, r).pct; assert.deepEqual([1, 1.99, 2, 2.99, 3, 50].map((h) => p(h, RU)), [70, 70, 65, 65, 63, 63]); assert.deepEqual([1, 20].map((h) => p(h, RB)), [60, 60]);
+    assert.equal(L.reglas({ urb: { loteM2: 200 } }).urb.loteM2, 360); assert.equal(L.reglas({ pais: "bo", urb: { loteM2: 120 } }).urb.loteM2, 150); assert.equal(L.reglas({ urb: { calles: 900 } }).urb.calles, 30);
+});
+test("urbanización: el máximo deja justo la ganancia pedida, ya con impuestos", () => {
+    const c = L.calcular(tierra(), RU, null), x = c.urb; cerca(x.vend, 31500); assert.equal(x.lotes, 87); cerca(x.ventas, 1102500); cerca(x.obra, 252000); cerca(L.ganancia(x, x.maximo, RU) / x.ventas, 0.2, 1e-9); assert.equal(c.veredicto, "VA");
+    cerca(L.ganancia(L.calcular(tierra({ zona: "Warnes", precio: 100000 }), RB, null).urb, L.economia({ m2: 50000, precio: 60 }, RB).maximo, RB) / (30000 * 60), 0.2, 1e-9);
+    assert.equal(L.calcular(tierra({ precio: 500000 }), RU, null).veredicto, "VA CON AJUSTES"); assert.equal(L.calcular(tierra({ precio: 900000 }), RU, null).veredicto, "NO VA");
+    const m = /a USD ([\d,]+) por m² en vez/.exec(L.calcular(tierra({ precio: 500000 }), RU, null).cambiar), v = Number(m[1].replace(",", ".")); assert.ok(L.calcular(tierra({ precio: 500000, sup: { precioLote: v } }), RU, null).maximo >= 500000);
+    assert.equal(L.calcular(tierra({ sup: { precioLote: 8 } }), RU, null).maximo, 0);
+});
+test("urbanización: sin precio de lote, en alquiler o sin precio no inventa", () => {
+    const s = L.calcular(tierra({ zona: "Itá" }), RU, null); assert.equal(s.veredicto, "SIN DATOS"); assert.equal(s.maximo, null); assert.match(s.razon, /precio de los lotes/);
+    assert.match(L.calcular(tierra({ operacion: "alquiler", precio: 900 }), RU, null).razon, /vende o se asocia/); assert.equal(L.mercado("Limpio", "lote", L.reglas({ mercado: { limpio: { lote: { p25: 9, med: 9, n: 4 } } } })), null, "con menos de 5 avisos no alcanza");
+    assert.equal(L.calcular(tierra({ zona: "Itá" }), L.reglas({ urb: { precioLote: { "Itá": 40 } } }), null).sup.precioLote, 40);
+});
+test("tierra demasiado barata o demasiados lotes: no es un VA limpio", () => {
+    const c = L.calcular(tierra({ precio: 60000 }), RU, null); assert.equal(c.veredicto, "VA CON AJUSTES"); assert.match(c.razon, /puede estar lejos/); assert.equal(L.calcular(tierra({ precio: 60000, sup: { precioLote: 35 } }), RU, null).veredicto, "VA");
+    const g = L.calcular(tierra({ m2: 2000000, precio: 9000000 }), RU, null); assert.equal(g.veredicto, "VA CON AJUSTES"); assert.match(g.cambiar, /años en venderse/);
+});
+test("mínimo de hectáreas: por debajo no cierra y desde ahí sí", () => {
+    const max = (ha) => L.economia({ m2: ha * 1e4, precio: 35 }, RU).maximo / ha / 1e4, h = L.minimoHa(8.2, 35, RU); assert.ok(h > 1 && max(h) >= 8.2 && max(Math.round((h - 0.1) * 10) / 10) < 8.2, String(h)); assert.equal(L.minimoHa(50, 35, RU), null); assert.equal(L.minimoHa(1, 35, RU), 1); assert.equal(L.minimoHa(1, null, RU), null);
+});
+test("formas de negocio: la sociedad pide menos plata que las etapas, y las etapas menos que el contado", () => {
+    for (const [a, r] of [[tierra(), RU], [tierra({ zona: "Warnes", precio: 200000 }), RB]]) { const x = L.calcular(a, r, null).urb, [s, e, c] = x.formas; assert.ok(s.capital < e.capital && e.capital < c.capital, JSON.stringify(x.formas)); assert.ok(s.vuelve > 0 && c.vuelve >= e.vuelve); assert.ok(c.capital >= 200000); }
+    /* al final entra exactamente la ganancia: con todo cobrado al contado y sin espera no queda pozo mayor que lo gastado antes de vender */
+    const r = L.reglas({ mercado: MZ, urb: { tramite: 0, entrega: 100, cuotas: 1 } }), x = L.economia({ m2: 50000, precio: 35 }, r), k = L.caja(x, 300000, "contado", r); assert.ok(k.capital <= 300000 + 25000 + 252000);
+});
+test("propuesta para urbanizar: sociedad o etapas, sin mostrar el máximo; preguntas propias", () => {
+    const a = tierra({ precio: 450000, titulo: "Fracción" }), c = L.calcular(a, RU, null), p = L.propuesta(a, c, RU, { nombre: "Persona Prueba" }, "2026-12-26"), t = p.carta + p.corto + p.asunto; assert.ok(!t.includes(L.redondo(c.maximo))); assert.match(p.carta, /Usted recibe el \d+ % de cada pago/); assert.match(p.carta, /Opción B/); assert.match(p.carta, /municipalidad permita lotear/); assert.ok(c.oferta.precio <= c.maximo * 0.9 + 1 && c.oferta.pct < c.urb.pctMax); assert.ok(!/undefined|NaN/.test(t + p.ubicacion));
+    assert.ok(L.preguntas(a, c).some((x) => /asociarse/.test(x))); const s = L.calcular(tierra({ zona: "Itá" }), RU, null); assert.ok(!/undefined|NaN/.test(L.propuesta(tierra({ zona: "Itá" }), s, RU, {}, "2026-12-26").carta));
+});
+test("ubicación para urbanizar: puede ser rural, pero tiene que llegar una ruta", () => {
+    const g = { ubic: { lat: -25.1, lng: -57.4 }, descripcion: "zona rural" }, n = (e, o) => L.ubicacion(tierra({ ...g, entorno: e, ...o }), RU).nivel; assert.equal(n({ comercios: 4, avenida: { m: 300 } }), "buena"); assert.equal(n({ comercios: 0, avenida: null }), "dudosa"); assert.equal(n(null), "falta"); assert.equal(n(null, { ubicOk: false }), "no");
+    assert.equal(L.ubicacion(aviso({ descripcion: "zona rural" }), R).nivel, "no", "para plaza, no");
+});
+test("mercado: junta una muestra por aviso, saca lo viejo y los depósitos no cuentan como local", () => {
+    const l = [1, 2, 3, 4, 5].map((n) => ({ id: "l" + n, tipo: "terreno", operacion: "venta", zona: "Limpio", m2: 400, precio: 10000 + n * 1000, moneda: "USD" })), m = S.juntarMuestras(JSON.stringify({ "x·lote": { z: "Limpio", k: "lote", v: 1, f: "2026-01-01" } }), l.concat(l), null, "2026-12-26");
+    assert.equal(Object.values(m).filter((x) => x.k === "lote").length, 5); assert.equal(L.resumirMercado(m).limpio.lote.med, 32.5);
+    const loc = { tipo: "local", operacion: "alquiler", zona: "Luque", m2: 100, precio: 900, moneda: "USD", titulo: "Salón" }; assert.equal(L.muestras(loc, null)[0].v, 9); assert.equal(L.muestras({ ...loc, seccion: "/alquiler/deposito/luque/" }, null).length, 0); assert.equal(L.muestras(tierra(), null)[0].k, "tierra");
+});
+test("estudio de mercado de la plaza: solo opina con datos", () => {
+    const a = aviso({ entorno: { comercios: 80, avenida: { m: 40, nombre: "Av. Uno" }, tipos: { supermercados: 1, bancos: 2, farmacias: 3, colegios: 0, comida: 4, plazas: 0 } }, ubic: { lat: -25.2, lng: -57.5 } }), r = L.reglas({ mercado: { luque: { nombre: "Luque", local: { p25: 7, med: 8, n: 12 } } } }), e = L.estudio(a, L.calcular(a, r, null), r, null);
+    assert.equal(e.total, 5); assert.equal(e.favor, 4); assert.equal(e.resumen, "La zona acompaña."); assert.equal(e.conZona.renta, 8); assert.ok(e.conZona.maximo < L.calcular(a, r, null).maximo); assert.match(L.estudio(aviso({}), L.calcular(aviso({}), R, null), R, null).resumen, /Faltan datos/);
+});
+test("pegar un aviso: reconoce los datos y no inventa los que faltan", () => {
+    let p = L.leerPegado("Vendo terreno en Limpio sobre ruta 3\nUSD 35.000\nPublicado hace 2 días\n12 x 30 = 360 m2. Llamar 0981 123 456 o juan@ejemplo.com\nhttps://www.facebook.com/marketplace/item/123/", RU); assert.equal(p.precio, 35000); assert.equal(p.moneda, "USD"); assert.equal(p.m2, 360); assert.equal(p.zona, "Limpio"); assert.equal(p.operacion, "venta"); assert.equal(p.tipo, "terreno"); assert.equal(p.tel, "0981 123 456"); assert.equal(p.correo, "juan@ejemplo.com"); assert.match(p.link, /marketplace/); assert.match(p.titulo, /^Vendo terreno/);
+    p = L.leerPegado("Se alquila salón comercial en Luque\nGs. 6.500.000 por mes\n120 m²", RU); assert.equal(p.precio, 6500000); assert.equal(p.moneda, "PYG"); assert.equal(p.operacion, "alquiler"); assert.equal(p.tipo, "local"); assert.equal(p.tel, null);
+    p = L.leerPegado("Vendo 5 hectáreas en Itauguá, 850 millones de guaraníes", RU); assert.equal(p.m2, 50000); assert.equal(p.precio, 850000000); assert.equal(p.moneda, "PYG");
+    p = L.leerPegado("Vendo terreno 2 ha en Capiatá, USD 12 el m2 https://maps.google.com/?q=-25.35,-57.42", RU); assert.equal(p.precio, 240000); assert.ok(p.confirmar.includes("el precio")); assert.equal(p.ubic.lat, -25.35); assert.equal(p.link, null);
+    p = L.leerPegado("Terreno en venta Warnes $us 45.000 cel 71234567, 500 m2", RB); assert.equal(p.precio, 45000); assert.equal(p.moneda, "USD"); assert.equal(p.tel, "71234567"); assert.equal(p.zona, "Warnes");
+    p = L.leerPegado("hola", RU); assert.deepEqual([p.precio, p.m2, p.zona, p.tel, p.operacion, p.tipo], [null, null, null, null, null, null]);
+});
+test("UbicaProp: en las ciudades de urbanización guarda solo desde 1 hectárea y aprende el precio de los lotes", async () => {
+    const s = { "/alquiler/terrenos/luque/": upT({ s: "uno" }) }; s["/venta/terrenos/limpio/"] = [1, 2, 3, 4, 5].map((n) => upT({ s: "lote-" + n, op: "Venta", l: "Limpio", m: "400 m²", p: "USD 1" + n + ".000" })).join("") + upT({ s: "campo", op: "Venta", l: "Limpio", m: "5 ha", p: "USD 200.000" });
+    const db = memoria(CFG), r = await S.correr({ db, ahora: AHORA, origen: "a mano", fetchFn: ubica(s), pausa: 0 }); assert.equal(r.ok, true, r.fallas.join()); const l = Object.values(db.D.inb_aviso).filter((a) => a.zona === "Limpio"); assert.equal(l.length, 1); assert.match(l[0].link, /campo/); assert.equal(L.modulo(l[0]), "urb"); assert.equal(db.D.inb_estado.mercado.zonas.limpio.lote.n, 5); assert.ok(db.D.inb_estado.marca.UbicaProp.urb);
+});
+test("alrededor: cuenta también qué atrae gente", async () => {
+    const e = await S.entorno({ lat: -25.3, lng: -57.5 }, "x", async () => ({ status: 200, text: async () => JSON.stringify({ elements: [90, 2, 3, 4, 5, 6, 1].map((n) => ({ type: "count", tags: { total: String(n) } })) }) })); assert.equal(e.comercios, 90); assert.deepEqual(e.tipos, { supermercados: 2, bancos: 3, farmacias: 4, colegios: 5, comida: 6, plazas: 1 });
 });

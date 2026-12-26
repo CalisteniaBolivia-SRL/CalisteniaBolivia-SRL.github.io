@@ -56,3 +56,10 @@
   .op-top .op-acc { width: 100%; } .op-top .op-acc .op-btn { flex: 1; }
   .op-kpis { grid-template-columns: 1fr 1fr; }
 }
+
+div.bi-item { cursor: default; } div.bi-item:hover { background: none; }
+.bi-item .bi-num .op-chip { white-space: normal; text-align: right; }
+.bi-item small.bi-regla { color: var(--kt-FFFFFF); font-size: 14px; }
+div.bi-item { box-sizing: border-box; min-width: 0; }
+#bi-modulos a.op-btn { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+#bi-vista .op-kpi b { font-size: clamp(18px, 1.6vw, 24px); white-space: normal; overflow-wrap: anywhere; }

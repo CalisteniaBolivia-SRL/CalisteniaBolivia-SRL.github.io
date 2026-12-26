@@ -19,7 +19,8 @@
     window.CM_USUARIO = s;
 })();
 </script>
-<script src="buscador-logica.js?v=4"></script>
+<script src="buscador-logica.js?v=5"></script>
+<script src="urbanizacion-leyes.js?v=1"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -28,7 +29,7 @@
 <link rel="stylesheet" href="sobrio.css?v=9">
 <link rel="stylesheet" href="sala.css?v=3">
 <link rel="stylesheet" href="tema.css?v=6">
-<link rel="stylesheet" href="buscador-inmuebles.css?v=2">
+<link rel="stylesheet" href="buscador-inmuebles.css?v=3">
 <script src="tema.js?v=8"></script>
 </head>
 <body>
@@ -37,16 +38,17 @@
   <header class="op-top">
     <div>
       <span class="op-eyebrow" id="bi-eyebrow">S&amp;P Desarrolladora</span>
-      <h1 class="op-titulo">Buscador de inmuebles</h1>
-      <p class="op-muted">Terrenos y locales en zonas urbanas de mucho tráfico de <span id="bi-area">la ciudad</span>, para alquilar a 10 años con opción de compra. Montos en dólares.</p>
+      <h1 class="op-titulo" id="bi-titulo">Buscador de inmuebles</h1>
+      <p class="op-muted" id="bi-sub"></p>
     </div>
     <div class="op-acc"><button type="button" class="op-btn" id="bi-agregar">Agregar aviso</button><button type="button" class="op-btn is-rojo" id="bi-buscar">Buscar ahora</button></div>
   </header>
+  <nav class="op-acc" id="bi-modulos" aria-label="Módulos"></nav>
   <div id="bi-alertas"></div>
   <p class="op-msg" id="op-estado" role="status" aria-live="polite">Cargando…</p>
   <div id="bi-vista"></div>
 </main>
-<script src="buscador-inmuebles.js?v=5"></script>
+<script src="buscador-inmuebles.js?v=6"></script>
 <script>
 (function () {
     var qn = document.getElementById("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;
