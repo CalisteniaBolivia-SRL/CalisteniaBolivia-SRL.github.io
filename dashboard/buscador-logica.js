@@ -117,12 +117,30 @@
         return b;
     }
 
+    /* A veces el portal pone el aviso en una ciudad y el título dice otra («terreno en Ypacaraí» cargado en Asunción). Devuelve esa otra ciudad o null.
+       No cuentan las calles, rutas ni barrios que se llaman como una ciudad; si el título nombra la ciudad del portal, vale esa. */
+    var CIUDADES = ["Asunción", "Lambaré", "Fernando de la Mora", "San Lorenzo", "Luque", "Capiatá", "Mariano Roque Alonso", "Ñemby", "Villa Elisa", "Limpio", "Areguá", "Itauguá", "Ypacaraí", "Ypané", "San Bernardino", "Altos", "Caacupé", "Villeta", "Guarambaré", "Nueva Italia", "Emboscada", "Benjamín Aceval", "Villa Hayes", "Paraguarí", "Encarnación", "Ciudad del Este",
+        "Santa Cruz de la Sierra", "Warnes", "Cotoca", "Porongo", "Montero", "La Guardia", "El Torno", "Samaipata", "Buena Vista", "Portachuelo", "Pailón", "Cochabamba"];
+    var COMUNES = ["limpio", "altos", "emboscada", "buena vista"];
+    function otraCiudad(a) {
+        var z = sinTildes(a.zona).trim(), t = sinTildes(a.titulo), dir = sinTildes(a.direccion).trim();
+        if (!z || a.manual || a.ubicOk === true) return null;
+        function enTitulo(c) {
+            var re = new RegExp("(^|[^a-z])" + c + "(?![a-z])", "g"), m;
+            while ((m = re.exec(t))) { var antes = t.slice(0, m.index + m[1].length);
+                if (!/(\b(avda?|av|avenida|calle|ruta|via|canal|carretera|barrio|bo|dr|doctor|gral|general|mcal|mariscal|la|virgen|camino|hacia|cerca|minutos?|min|km|kms|metros|mts|limite|esq|esquina|casi|sobre|s)\b[\s./°]*(a |de |con |al )?|\by )$/.test(antes) && (COMUNES.indexOf(c) < 0 || /\b(en|ciudad de)\s+$/.test(antes))) return true; }
+            return false;
+        }
+        var enZona = enTitulo(z);
+        return CIUDADES.filter(function (n) { var c = sinTildes(n); return c !== z && (enZona ? t.indexOf(", " + c + ", " + z) >= 0 : dir === c || enTitulo(c)); })[0] || null;
+    }
     /* Todo sobre un aviso: supuestos, números con el canon máximo, con el pedido, máximo, veredicto y oferta. */
     function calcular(a, reglasG, tc) {
-        if (modulo(a) === "urb") { var n = numerosUrb(a, reglasG, tc); n.ubic = ubicacionUrb(a); if (n.ubic.nivel === "no" && /^VA/.test(n.veredicto)) { n.porUbicacion = true; n.veredicto = "NO VA"; n.razon = "Los números cierran, pero " + n.ubic.texto; } return n; }
-        var c = numeros(a, reglasG, tc); c.ubic = ubicacion(a, reglasG);
+        var urb = modulo(a) === "urb", c = urb ? numerosUrb(a, reglasG, tc) : numeros(a, reglasG, tc), otra; c.ubic = ubicacion(a, reglasG); if (!/^VA/.test(c.veredicto)) return c;
         /* los números no alcanzan: si la ubicación no entra en el negocio, no va aunque cierre la cuenta */
-        if (c.ubic.nivel === "no" && /^VA/.test(c.veredicto)) { c.porUbicacion = true; c.veredicto = "NO VA"; c.razon = "Los números cierran, pero la ubicación no entra en el negocio: " + c.ubic.texto; c.cambiar = "Si conocés el lugar y te sirve, marcalo en «Ubicación»."; }
+        if (c.ubic.nivel === "no") { c.porUbicacion = true; c.veredicto = "NO VA"; c.razon = "Los números cierran, pero " + (urb ? "" : "la ubicación no entra en el negocio: ") + c.ubic.texto; if (!urb) c.cambiar = "Si conocés el lugar y te sirve, marcalo en «Ubicación»."; }
+        /* con la ciudad equivocada, la cuenta usa los precios de otro lugar */
+        else if ((otra = otraCiudad(a))) { c.otraCiudad = otra; c.veredicto = "SIN DATOS"; c.oferta = null; c.razon = "El portal lo puso en " + a.zona + ", pero el aviso dice " + otra + ": la cuenta usa precios de otro lugar."; c.cambiar = "Corregí la zona en «Corregir datos» o, si está bien, marcá «Lo conozco: sirve» en «Ubicación»."; }
         return c;
     }
     /* ¿Dónde está? Con el punto GPS se cuentan los comercios y la avenida más cercana (OpenStreetMap). Manda lo que diga el director. */
@@ -261,7 +279,7 @@
     /* ---------- mercado: lo que piden los avisos ya leídos, por zona ---------- */
     /* lote: terrenos de 250 a 1.000 m² en venta · tierra: de 1 hectárea o más · suelo: menos de 1 hectárea, para plaza · local: alquiler por mes. USD por m². */
     function muestras(a, tc) {
-        var m2 = num(a.m2), p = aUsd(num(a.precio), a.moneda, tc), o = []; if (!(p > 0 && m2 > 0) || !a.zona || precioRaro(p, a.operacion, m2)) return o; var v = Math.round(p / m2 * 100) / 100;
+        var m2 = num(a.m2), p = aUsd(num(a.precio), a.moneda, tc), o = []; if (!(p > 0 && m2 > 0) || !a.zona || otraCiudad(a) || precioRaro(p, a.operacion, m2)) return o; var v = Math.round(p / m2 * 100) / 100;
         if (a.tipo === "terreno" && a.operacion === "venta") { if (m2 >= HECTAREA) o.push({ k: "tierra", v: v }); else { if (m2 >= 250 && m2 <= 1000) o.push({ k: "lote", v: v }); if (m2 >= 400) o.push({ k: "suelo", v: v }); } }
         else if (a.tipo === "local" && a.operacion === "alquiler" && m2 >= 20 && m2 <= 500 && v >= 1 && v <= 100 && !/(deposito|galpon|tinglado|oficina)/.test(sinTildes([a.seccion, a.link, a.titulo].join(" ")))) o.push({ k: "local", v: v });
         return o;
@@ -530,7 +548,7 @@
     function precioTexto(a) { return a.precio > 0 && a.moneda ? SIMBOLO[a.moneda] + redondo(a.precio) + (a.operacion === "alquiler" ? " por mes" : "") : "sin dato"; }
 
     var API = { PAISES: PAISES, pais: pais, campos: campos, SIMBOLO: SIMBOLO, REGLAS: REGLAS, CAMPOS: CAMPOS, ESTADOS: ESTADOS, VEREDICTOS: VEREDICTOS, reglas: reglas, base: base, conCanon: conCanon, valorPresente: valorPresente, supuestos: supuestos, calcular: calcular, preguntas: preguntas,
-        ordenar: ordenar, vieja: vieja, restas: restas, aUsd: aUsd, usd: usd, redondo: redondo, uno: uno, sinTildes: sinTildes, dias: dias, zonaRegla: zonaRegla, numEs: numEs, leerM2: leerM2, leerPrecio: leerPrecio, precioRaro: precioRaro,
+        ordenar: ordenar, vieja: vieja, restas: restas, aUsd: aUsd, usd: usd, redondo: redondo, uno: uno, sinTildes: sinTildes, dias: dias, zonaRegla: zonaRegla, otraCiudad: otraCiudad, numEs: numEs, leerM2: leerM2, leerPrecio: leerPrecio, precioRaro: precioRaro,
         leerSenales: leerSenales, leerRiesgos: leerRiesgos, linkLimpio: linkLimpio, idDe: idDe, fuenteDe: fuenteDe, mismo: mismo, duplicados: duplicados, compararPrecio: compararPrecio, precioTexto: precioTexto, lista: lista, ubicacion: ubicacion, NIVELES: NIVELES, leerCoord: leerCoord, propuesta: propuesta, telWa: telWa,
         HECTAREA: HECTAREA, MODULOS: MODULOS, modulo: modulo, CAMPOS_URB: CAMPOS_URB, FORMAS: FORMAS, muestras: muestras, resumirMercado: resumirMercado, mercado: mercado, vendible: vendible, precioLote: precioLote, economia: economia, mesesVenta: mesesVenta, ganancia: ganancia, minimoHa: minimoHa, caja: caja, estudio: estudio, leerPegado: leerPegado };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.INB = API;

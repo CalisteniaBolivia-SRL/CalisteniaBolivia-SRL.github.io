@@ -489,6 +489,7 @@ Hecho:
   (salen de los avisos leídos, 60 días). Leyes en `urbanizacion-leyes.js`; lo que entra en la cuenta, en `PAISES.<país>.urb`. La urbanización tiene lecturas aparte (`urb.lecturas`).
 - **Sitios que no se pueden leer**: se pega el texto del aviso y `leerPegado` completa los datos. No se saltea ningún bloqueo.
 - **Otro país**: sumarlo en `PAISES` de `buscador-logica.js`, darle una fuente permitida en `FUENTES` del servidor y habilitar sus colecciones en las reglas.
+- ✓ Ciudad equivocada (26/12): si el aviso dice otra ciudad que la del portal, queda en SIN DATOS y no entra en los precios de la zona (`otraCiudad` en `buscador-logica.js`).
   Hacen falta zonas, moneda y tipo de cambio, impuestos, renta, costo de obra y revisión legal del modelo de opción.
 Falta (del director):
 - Urbanización: cotización real de la obra por m² en cada país, ritmo de venta real, abogado y contador por país, y las normas de Warnes, Cotoca, La Guardia, Porongo, Montero, El Torno y Portachuelo.
