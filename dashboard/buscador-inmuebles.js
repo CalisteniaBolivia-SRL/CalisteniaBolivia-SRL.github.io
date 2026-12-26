@@ -1,12 +1,12 @@
 /* =====================================================================================================
-   Buscador de inmuebles (SIP) · pantalla. Hoy · Todos · Ficha (#a=<id>) · Configuración.
+   Buscador de inmuebles (SIP) · pantalla. Dos módulos: plazas comerciales (?m= vacío) y urbanización (?m=urb). Hoy · Todos · Ficha (#a=<id>) · Configuración.
    Los números salen de buscador-logica.js. Los avisos los trae el servidor (functions/inmuebles-buscador.js) o se cargan acá.
    Todo se guarda en Firestore (inb_*), solo para Dirección General. Nada de avisos ni máximos en el repositorio.
    ===================================================================================================== */
 (function () {
     "use strict";
-    var B = window.INB, P = B.pais(new URLSearchParams(location.search).get("p")), $ = function (id) { return document.getElementById(id); };
-    var AVISOS = {}, CFG = null, REG = B.reglas({ pais: P.id }), EST = null, USO = null, TC = null, HIST = null, TAB = "hoy", FORM = null, FIL = {}, LISTO = false, PIDIENDO = null, BORRADOR = null;
+    var B = window.INB, QS = new URLSearchParams(location.search), P = B.pais(QS.get("p")), U = QS.get("m") === "urb", M = U ? "urb" : "plaza", $ = function (id) { return document.getElementById(id); };
+    var AVISOS = {}, CFG = null, MERC = null, REG = B.reglas({ pais: P.id }), EST = null, USO = null, TC = null, HIST = null, TAB = "hoy", FORM = null, FIL = {}, LISTO = false, PIDIENDO = null, BORRADOR = null;
     /* Botones para mirar a mano los sitios que no permiten la lectura automática. */
     var SITIOS = P.id === "bo" ? [["InfoCasas · terrenos en venta", "https://www.infocasas.com.bo/venta/terrenos/santa-cruz"], ["InfoCasas · alquiler", "https://www.infocasas.com.bo/alquiler/inmuebles/santa-cruz"], ["Century 21", "https://c21.com.bo/"], ["El Deber · clasificados", "https://clasificados.eldeber.com.bo/category/inmuebles"], ["Bien Inmuebles", "https://bieninmuebles.com.bo/"], ["MercadoLibre", "https://inmuebles.mercadolibre.com.bo/"]]
         : [["InfoCasas · terrenos en alquiler", "https://www.infocasas.com.py/alquiler/terrenos/asuncion"], ["InfoCasas · terrenos en venta", "https://www.infocasas.com.py/venta/terrenos/asuncion"], ["Facebook Marketplace", "https://www.facebook.com/marketplace/asuncion/propertyrentals"], ["RE/MAX", "https://www.remax.com.py/"], ["Century 21", "https://century21.com.py/"], ["MercadoLibre", "https://inmuebles.mercadolibre.com.py/"]];
@@ -51,7 +51,7 @@
     function nota(a, t) { return (a.notas || []).concat([{ f: new Date().toISOString(), por: quien(), t: t }]).slice(-60); }
 
     /* ---------- lista ---------- */
-    function vivos() { return Object.keys(AVISOS).map(function (k) { return AVISOS[k]; }).filter(function (a) { return !a.duplicadoDe; }); }
+    function vivos() { return Object.keys(AVISOS).map(function (k) { return AVISOS[k]; }).filter(function (a) { return !a.duplicadoDe && B.modulo(a) === M; }); }
     function conCalculo(l) { return l.map(function (a) { return { a: a, c: calc(a) }; }); }
     function item(x) {
         var a = x.a, c = x.c, un = a.operacion === "alquiler" ? "/mes" : "", ch = [chip(c.veredicto, TONO[c.veredicto])];
@@ -59,16 +59,17 @@
         if (a.decision === "si") ch.push(chip("Sí va", "ok"));
         if (a.estado !== "Nuevo") ch.push(chip(a.estado));
         if (a.baja) ch.push(chip("Bajó de precio el " + fecha(a.baja.f).slice(0, 5), "ok"));
-        (a.senales || []).forEach(function (s) { ch.push(chip(s)); });
+        (a.senales || []).forEach(function (s) { if (!U || s !== "700 m² o más") ch.push(chip(s)); });
         (a.riesgos || []).forEach(function (s) { ch.push(chip(s, "bad")); });
         if (B.vieja(a, hoy())) ch.push(chip("más de 6 meses publicado", "warn"));
         if ((a.confirmar || []).length) ch.push(chip("confirmar " + B.lista(a.confirmar), "warn"));
         return el("button", { type: "button", class: "bi-item", onclick: function () { location.hash = "a=" + a.id; } }, [
             el("b", { text: a.titulo || "Aviso sin título" }),
             el("span", { class: "bi-num" }, [el("strong", { text: c.pedido != null ? B.usd(c.pedido) + un : "sin precio" }), "máx. " + (c.maximo > 0 ? B.usd(c.maximo) + un : c.maximo === 0 ? "no cierra" : "sin dato")]),
-            el("small", { text: [a.zona || "zona sin dato", a.m2 ? B.redondo(a.m2) + " m²" : "m² sin dato", a.operacion === "alquiler" ? "Alquiler" : a.operacion === "venta" ? "Venta" : "operación sin dato", a.tipo === "local" ? "Local" : "Terreno", a.fuente].join(" · ") }),
+            el("small", { text: [a.zona || "zona sin dato", a.m2 ? superficie(a) : "m² sin dato", a.operacion === "alquiler" ? "Alquiler" : a.operacion === "venta" ? "Venta" : "operación sin dato", a.tipo === "local" ? "Local" : "Terreno", a.fuente].join(" · ") }),
             el("div", { class: "bi-chips" }, ch)]);
     }
+    function superficie(a) { return B.modulo(a) === "urb" ? B.uno(a.m2 / B.HECTAREA) + " ha" : B.redondo(a.m2) + " m²"; }
     function lista(l, vacio, tope) {
         if (!l.length) return el("p", { class: "op-vacio", text: vacio });
         var n = tope || 40, caja = el("div", { class: "bi-lista" }, l.slice(0, n).map(item));
@@ -84,14 +85,15 @@
         var listos = va.filter(sirve), dudosos = va.filter(function (x) { return x.c.ubic.nivel === "dudosa"; }), pista = va.filter(function (x) { return x.c.ubic.pista && !x.c.ubic.medir; }), sinPunto = va.filter(function (x) { return x.c.ubic.nivel === "falta" && !x.c.ubic.pista && !x.c.ubic.medir; }), midiendo = va.filter(function (x) { return x.c.ubic.medir; }).length;
         var bajas = u.filter(function (x) { return x.a.baja && B.dias(x.a.baja.f, h) <= 7 && (sirve(x) || x.c.ubic.nivel === "dudosa" || x.c.ubic.pista); }), nuevos = va.filter(function (x) { return x.a.visto1 >= VISITA && x.c.ubic.nivel !== "falta" || x.a.visto1 >= VISITA && x.c.ubic.pista; });
         out.push(el("div", { class: "op-kpis" }, [
-            kpi("Para decidir", String(listos.length), "cierran y están en zona de tráfico", listos.length ? "ok" : ""), kpi("Nuevos", String(nuevos.length), "desde tu última visita (" + fecha(VISITA).slice(0, 5) + ")"), kpi("Fuera", String(l.length - u.length), "rurales o sin tráfico: no se muestran"),
+            kpi("Para decidir", String(listos.length), U ? "cierran y se llega bien" : "cierran y están en zona de tráfico", listos.length ? "ok" : ""), kpi("Nuevos", String(nuevos.length), "desde tu última visita (" + fecha(VISITA).slice(0, 5) + ")"), kpi("Fuera", String(l.length - u.length), U ? "lugares que descartaste" : "rurales o sin tráfico: no se muestran"),
             kpi("Última búsqueda", b ? cuando(b.fecha) : "ninguna", b ? (b.ok ? b.nuevos + " leídos · " + b.bajas + " bajas" : "falló") : "todavía no corrió", b && !b.ok ? "bad" : "")]));
-        out.push(card("Para decidir", [el("p", { class: "op-muted", text: "Cierran con tus reglas y están en zona urbana con comercios y avenida cerca. Entrá y tocá «Sí va» o «No va»." }), lista(listos.slice(0, 10), "Ninguno todavía."), midiendo ? el("p", { class: "op-muted", text: (midiendo === 1 ? "Hay 1 más que cierra en los números y espera" : "Hay " + midiendo + " más que cierran en los números y esperan") + " que se mida la ubicación. Si está en zona de tráfico, aparece acá solo." }) : null], "is-rojo"));
-        if (dudosos.length) out.push(card("Zona intermedia", [el("p", { class: "op-muted", text: "Cierran en los números, pero hay pocos comercios o la avenida no está tan cerca. Miralos en el mapa." }), lista(dudosos, "", 10)]));
-        out.push(card("Falta el punto exacto", [el("p", { class: "op-muted", text: "Cierran en los números y el aviso habla de avenida, esquina o zona comercial, pero todavía no hay ubicación. No se puede ofertar hasta confirmarla. A los de UbicaProp se les busca sola, de a unas 20 fichas por día." }), lista(pista, "Ninguno.", 10), sinPunto.length ? el("p", { class: "op-muted", text: "Hay " + sinPunto.length + " más que cierran, pero no dicen nada de la ubicación. Están en «Todos»." }) : null]));
+        out.push(card("Para decidir", [el("p", { class: "op-muted", text: U ? "Terrenos de 1 hectárea o más que cierran para lotear y tienen ruta o avenida cerca. Entrá y tocá «Sí va» o «No va»." : "Cierran con tus reglas y están en zona urbana con comercios y avenida cerca. Entrá y tocá «Sí va» o «No va»." }), lista(listos.slice(0, 10), "Ninguno todavía."), midiendo ? el("p", { class: "op-muted", text: (midiendo === 1 ? "Hay 1 más que cierra en los números y espera" : "Hay " + midiendo + " más que cierran en los números y esperan") + " que se mida la ubicación. Si el lugar sirve, aparece acá solo." }) : null], "is-rojo"));
+        if (dudosos.length) out.push(card("Zona intermedia", [el("p", { class: "op-muted", text: U ? "Cierran en los números, pero quedan lejos de una ruta o de los servicios. Miralos en el mapa." : "Cierran en los números, pero hay pocos comercios o la avenida no está tan cerca. Miralos en el mapa." }), lista(dudosos, "", 10)]));
+        out.push(card("Falta el punto exacto", [el("p", { class: "op-muted", text: (U ? "Cierran en los números, pero el aviso no dice dónde queda." : "Cierran en los números y el aviso habla de avenida, esquina o zona comercial, pero todavía no hay ubicación.") + " No se puede ofertar hasta confirmarla." + (P.id === "py" ? " A los de UbicaProp se les busca sola, de a unas 20 fichas por día." : "") }), lista(pista, "Ninguno.", 10), sinPunto.length ? el("p", { class: "op-muted", text: "Hay " + sinPunto.length + " más que cierran, pero no dicen nada de la ubicación. Están en «Todos»." }) : null]));
+        if (U) { var sp = {}; l.forEach(function (x) { if (!(x.c.sup.precioLote > 0)) sp[x.a.zona || "zona sin dato"] = 1; }); sp = Object.keys(sp); if (sp.length) out.push(card("Falta saber a cuánto se venden los lotes", [el("p", { class: "op-muted", text: "En " + B.lista(sp) + " todavía no hay 5 avisos de lotes para comparar. Si sabés el precio por m², cargalo en Configuración y se calculan solos." })])); }
         out.push(card("Bajaron de precio (7 días)", [lista(bajas, "Nadie bajó el precio esta semana.", 10)]));
         out.push(card("Estado del buscador", [estadoBuscador()]));
-        out.push(card("Sitios para mirar a mano", [el("p", { class: "op-muted", text: (P.id === "bo" ? "Estos sitios no se leen solos." : "Estos sitios prohíben o bloquean la lectura automática.") + " Si ves algo, copiá el link y usá «Agregar aviso»." }), el("div", { class: "op-acc" }, SITIOS.map(function (s) { return el("a", { class: "op-btn", href: s[1], target: "_blank", rel: "noopener noreferrer", text: s[0] }); }))]));
+        out.push(card("Sitios para mirar a mano", [el("p", { class: "op-muted", text: (P.id === "bo" ? "Estos sitios no se leen solos." : "Estos sitios prohíben o bloquean la lectura automática.") + " Si ves algo, copiá todo el texto del aviso y pegalo en «Agregar aviso»: los datos se completan solos." }), el("div", { class: "op-acc" }, SITIOS.map(function (s) { return el("a", { class: "op-btn", href: s[1], target: "_blank", rel: "noopener noreferrer", text: s[0] }); }))]));
         return out;
     }
     function estadoBuscador() {
@@ -105,11 +107,13 @@
         var pm = vivos().filter(function (a) { return a.ubic && !a.entorno && a.porMedir && abierto(a); }).length; if (pm) par("Ubicaciones por medir", pm + " · se miden solas, de a pocas, cada 10 minutos");
         par("Tipo de cambio", TC ? P.simbolo + " " + (TC.v < 100 ? TC.v.toFixed(2).replace(".", ",") : B.redondo(TC.v)) + " por dólar · " + TC.fuente + ", " + fecha(TC.fecha) : "sin dato");
         var mes = hoy().slice(0, 7), u = USO && USO.mes === mes ? USO : { lecturas: 0 };
-        par("Gasto del mes", "USD " + ((u.lecturas || 0) * REG.costoLectura).toFixed(2).replace(".", ",") + " · " + (u.lecturas || 0) + " de " + REG.topeMes + " lecturas");
+        par("Gasto del mes", "USD " + ((u.lecturas || 0) * REG.costoLectura).toFixed(2).replace(".", ",") + " · " + (u.lecturas || 0) + " de " + (REG.topeMes + REG.urb.lecturas * 31) + " lecturas");
         var o = el("div", { class: "op-card", style: "padding:0;border:0;background:none" }, [el("dl", { class: "bi-datos" }, dl)]);
         if (b && b.fallas && b.fallas.length) o.appendChild(el("ul", { class: "bi-ul bi-sin" }, b.fallas.map(function (f) { return el("li", { text: f }); })));
         return o;
     }
+
+    function zonasDe() { return REG.zonas.concat(REG.urb.zonas.filter(function (z) { return U && REG.zonas.indexOf(z) < 0; })); }
 
     /* ---------- Todos ---------- */
     function vistaTodos() {
@@ -125,7 +129,7 @@
         }
         function f(k, num) { return function (ev) { FIL[k] = num ? Number(ev.target.value) || null : ev.target.value; filtrar(); }; }
         function todas(l) { return [["", "Todas"]].concat(l.map(function (x) { return [x, x]; })); }
-        var zonas = REG.zonas.slice(); vivos().forEach(function (a) { if (a.zona && zonas.indexOf(a.zona) < 0) zonas.push(a.zona); });
+        var zonas = zonasDe(); vivos().forEach(function (a) { if (a.zona && zonas.indexOf(a.zona) < 0) zonas.push(a.zona); });
         filtrar();
         return [card("", [el("div", { class: "bi-filtros" }, [
             campo("Zona", sel("zona", todas(zonas), FIL.zona, f("zona"))), campo("Operación", sel("op", [["", "Todas"], ["alquiler", "Alquiler"], ["venta", "Venta"]], FIL.op, f("op"))),
@@ -189,18 +193,18 @@
         function cambiar(k, chk) { return function (ev) { sup[k] = chk ? ev.target.checked : ev.target.value === "" ? null : Number(ev.target.value); BORRADOR = { id: id, sup: sup }; guardarB.disabled = false; aviso.textContent = "Cambios sin guardar."; aviso.className = "op-msg is-warn"; recalcular(); }; }
         var s0 = B.supuestos(Object.assign({}, a, { sup: {} }), REG), local = a.tipo === "local";
         guardarB = boton("Guardar supuestos", function () { guardarB.disabled = true; guardarAviso(id, { sup: sup }).then(function () { BORRADOR = null; aviso.textContent = "Guardado."; aviso.className = "op-msg is-ok"; }, function (e) { guardarB.disabled = false; aviso.textContent = error(e); aviso.className = "op-msg is-bad"; }); }, "is-fuerte"); guardarB.disabled = !(BORRADOR && BORRADOR.id === id);
-        recalcular();
+        var urb = B.modulo(a) === "urb"; recalcular();
         var motivo = inp("text", "motivo", a.motivo, { maxlength: 200, placeholder: "Por qué se descarta" }), estS = sel("estado", B.ESTADOS.map(function (x) { return [x, x]; }), a.estado, function () { motC.hidden = estS.value !== "Descartado"; }), motC = campo("Motivo", motivo, "is-ancho"), estM = el("p", { class: "op-msg", role: "status" }); motC.hidden = a.estado !== "Descartado";
         var estado = card("Estado", [el("div", { class: "op-grid" }, [campo("En qué está", estS), motC]), el("div", { class: "op-acc" }, [boton("Guardar estado", function () {
             var m = motivo.value.trim(); if (estS.value === "Descartado" && !m) { estM.textContent = "Escribí el motivo para descartarlo."; estM.className = "op-msg is-bad"; motivo.focus(); return; }
             guardarAviso(id, { estado: estS.value, motivo: estS.value === "Descartado" ? m : null, notas: estS.value === a.estado ? a.notas || [] : nota(a, "Estado: " + a.estado + " → " + estS.value + (estS.value === "Descartado" ? " (" + m + ")" : "")) }).then(function () { msg("Estado guardado.", "ok"); }, falla);
         }, "is-fuerte")]), estM]);
-        var supuestos = card("Supuestos de este inmueble", [el("p", { class: "op-muted", text: "Lo que dejes vacío usa la regla general. Los números cambian mientras escribís." }), el("div", { class: "op-grid" }, [
+        var supuestos = urb ? supuestosUrb(a, sup, cambiar, guardarB, aviso) : card("Supuestos de este inmueble", [el("p", { class: "op-muted", text: "Lo que dejes vacío usa la regla general. Los números cambian mientras escribís." }), el("div", { class: "op-grid" }, [
             campo("m² rentables", inp("number", "m2Rent", sup.m2Rent, { oninput: cambiar("m2Rent"), placeholder: s0.m2r != null ? B.redondo(s0.m2r) : "" })), campo("Renta USD/m² con IVA", inp("number", "renta", sup.renta, { oninput: cambiar("renta"), placeholder: String(s0.renta) })),
             local ? null : campo("Obra USD/m²", inp("number", "costoM2", sup.costoM2, { oninput: cambiar("costoM2"), placeholder: String(REG.obraM2) })), campo(local ? "Costo real de remodelación (USD)" : "Obra total (USD), si ya la cotizaste", inp("number", "obraTotal", sup.obraTotal, { oninput: cambiar("obraTotal") })),
             campo("Prima de opción (USD)", inp("number", "prima", sup.prima, { oninput: cambiar("prima"), placeholder: String(REG.prima) })), campo("Meses de obra", inp("number", "mesesObra", sup.mesesObra, { oninput: cambiar("mesesObra"), placeholder: String(REG.mesesObra) })),
             el("label", { class: "op-campo is-check is-ancho" }, [el("input", { type: "checkbox", checked: sup.rentaReal === true, onchange: cambiar("rentaReal", true) }), "La renta es real (la confirmé con inquilinos)"])]), el("div", { class: "op-acc" }, [guardarB, aviso])]);
-        var dl = el("dl", { class: "bi-datos" }, [el("dt", { text: "Zona" }), dato(a.zona), el("dt", { text: "Dirección" }), dato(a.direccion), el("dt", { text: "Superficie" }), dato(a.m2, function (v) { return B.redondo(v) + " m²" + ((a.confirmar || []).indexOf("los m²") >= 0 ? " (confirmar)" : ""); }), el("dt", { text: "Operación" }), dato(a.operacion === "venta" ? "Venta" : a.operacion === "alquiler" ? "Alquiler" : null),
+        var dl = el("dl", { class: "bi-datos" }, [el("dt", { text: "Zona" }), dato(a.zona), el("dt", { text: "Dirección" }), dato(a.direccion), el("dt", { text: "Superficie" }), dato(a.m2, function (v) { return superficie(a) + (urb ? " (" + B.redondo(v) + " m²)" : "") + ((a.confirmar || []).indexOf("los m²") >= 0 ? " (confirmar)" : ""); }), el("dt", { text: "Operación" }), dato(a.operacion === "venta" ? "Venta" : a.operacion === "alquiler" ? "Alquiler" : null),
             el("dt", { text: "Precio publicado" }), dato(a.precio, function () { return (a.moneda ? B.precioTexto(a) : B.redondo(a.precio) + " (moneda sin dato)") + (a.precioDudoso ? " (confirmar)" : ""); }), el("dt", { text: "En dólares" }), dato(B.aUsd(a.precio, a.moneda, tcv()), B.usd), el("dt", { text: "Publicado" }), dato(a.publicado, fecha), el("dt", { text: "Contacto" }), dato(a.contacto), el("dt", { text: "Fuente" }), dato(a.fuente),
             el("dt", { text: "Visto" }), el("dd", { text: "desde el " + fecha(a.visto1) + " hasta el " + fecha(a.visto2) })]);
         var otros = Object.keys(AVISOS).map(function (k) { return AVISOS[k]; }).filter(function (x) { return x.duplicadoDe === id; });
@@ -209,9 +213,61 @@
         var hist = (a.historial || []).length > 1 ? card("Historial de precios", [el("ul", { class: "bi-ul" }, a.historial.slice().reverse().map(function (h) { return el("li", { text: fecha(h.f) + ": " + (B.SIMBOLO[h.moneda] || "") + B.redondo(h.precio) }); }))]) : null;
         var rs = ["zona inundable", "papeles dudosos"], riesgos = card("Riesgos", [el("p", { class: "op-muted", text: "Marcá lo que confirmes. Un riesgo lo baja en la lista." })].concat(rs.map(function (r) { return el("label", { class: "op-campo is-check" }, [el("input", { type: "checkbox", checked: (a.riesgos || []).indexOf(r) >= 0, onchange: function (ev) { var l = (a.riesgos || []).filter(function (x) { return x !== r; }); if (ev.target.checked) l.push(r); guardarAviso(id, { riesgos: l }).then(null, falla); } }), r.charAt(0).toUpperCase() + r.slice(1)]); })).concat(B.vieja(a, hoy()) ? [el("p", { class: "op-msg is-warn", text: "Lleva más de 6 meses publicado: puede estar caro o tener un problema." })] : []));
         var tx = el("textarea", { rows: 3, maxlength: 1000, placeholder: "Qué hablaste, con quién, qué falta" }), notas = card("Notas", [tx, el("div", { class: "op-acc" }, [boton("Agregar nota", function () { var t = tx.value.trim(); if (!t) return; guardarAviso(id, { notas: nota(a, t) }).then(function () { tx.value = ""; pintar(true); }, falla); }, "is-fuerte")])].concat((a.notas || []).slice().reverse().map(function (n) { return el("div", { class: "bi-nota" }, [el("small", { text: cuando(n.f) + (n.por ? " · " + n.por : "") }), el("div", { text: n.t })]); })));
-        return [el("div", { class: "op-acc" }, [boton("← Volver", volver)]), el("h2", { style: "margin:0;font-size:20px;line-height:1.3;overflow-wrap:anywhere", text: a.titulo || "Aviso sin título" }), el("div", { class: "bi-dos" }, [el("div", {}, [cardDecision(a), a.decision === "si" ? cardPropuesta(a, calc(a)) : null, numeros, supuestos]), el("div", {}, [cardUbicacion(a, calc(a)), estado, datos, hist, riesgos, notas])])];
+        return [el("div", { class: "op-acc" }, [boton("← Volver", volver)]), el("h2", { style: "margin:0;font-size:20px;line-height:1.3;overflow-wrap:anywhere", text: a.titulo || "Aviso sin título" }), el("div", { class: "bi-dos" }, [el("div", {}, [cardDecision(a), a.decision === "si" ? cardPropuesta(a, calc(a)) : null, numeros, supuestos]), el("div", {}, [cardUbicacion(a, calc(a)), urb ? null : cardEstudio(a, calc(a)), estado, datos, hist, riesgos, notas])])];
+    }
+    /* ---------- estudio de mercado de la plaza ---------- */
+    function cardEstudio(a, c) {
+        var e = B.estudio(a, c, REG, tcv()), z = e.conZona, un = a.operacion === "alquiler" ? " por mes" : "";
+        return card("Estudio de mercado", [el("div", { class: "bi-ver" + (e.total < 3 ? "" : /acompaña/.test(e.resumen) ? " is-ok" : /floja/.test(e.resumen) ? " is-bad" : " is-warn") }, [el("b", { text: e.resumen }), e.total ? el("p", { text: e.favor + " de " + e.total + " puntos a favor." }) : null]),
+            el("div", { class: "bi-lista" }, e.filas.map(function (f) { return el("div", { class: "bi-item" }, [el("span", { text: f[0] }), el("span", { class: "bi-num" + (f[1] === "sin dato" ? " bi-sin" : "") }, [f[2] ? chip(f[1], f[2]) : f[1]]), f[3] ? el("small", { text: f[3] }) : null]); })),
+            z ? el("p", { class: "op-msg " + (/^VA/.test(z.veredicto) ? "is-ok" : "is-warn"), text: "Con el alquiler que se pide en la zona (USD " + B.uno(z.renta) + " por m²), el máximo sería " + (z.maximo > 0 ? B.usd(z.maximo) + un : "cero: no cierra") + ". Veredicto: " + z.veredicto + "." }) : null,
+            el("p", { class: "op-muted", text: "Son precios pedidos en avisos, no alquileres cerrados. No reemplaza visitar la zona y contar autos y gente." })]);
+    }
+    /* ---------- urbanización: ficha ---------- */
+    function supuestosUrb(a, sup, cambiar, guardarB, aviso) {
+        var s0 = B.calcular(Object.assign({}, a, { sup: {} }), REG, tcv()), u = REG.urb;
+        return card("Datos de este terreno", [el("p", { class: "op-muted", text: "Lo que dejes vacío usa la regla general. El más importante es a cuánto se venden los lotes justo ahí." }), el("div", { class: "op-grid" }, [
+            campo("Precio de venta del lote (USD por m²)", inp("number", "precioLote", sup.precioLote, { oninput: cambiar("precioLote"), placeholder: s0.sup.precioLote ? B.uno(s0.sup.precioLote) : "sin dato" })), campo("m² vendibles, si ya hay plano", inp("number", "vend", sup.vend, { oninput: cambiar("vend"), placeholder: B.redondo(a.m2 * B.vendible(a.m2, REG).pct / 100) })),
+            campo("Obra: USD por m² vendible", inp("number", "urbM2", sup.urbM2, { oninput: cambiar("urbM2"), placeholder: String(u.urbM2) })), campo("Gastos fijos (USD)", inp("number", "fijos", sup.fijos, { oninput: cambiar("fijos"), placeholder: String(u.fijos) }))]), el("div", { class: "op-acc" }, [guardarB, aviso])]);
+    }
+    function meses(n) { return n ? "mes " + n : "desde el principio"; }
+    function bloqueUrb(a, c) {
+        var x = c.urb, u = REG.urb, pre = B.preguntas(a, c), out = [];
+        out.push(card("Veredicto", [el("div", { class: "bi-ver" + (TONO[c.veredicto] ? " is-" + TONO[c.veredicto] : "") }, [el("b", { text: c.veredicto }), el("p", { text: c.razon }), c.cambiar ? el("p", { text: c.cambiar }) : null, c.nota ? el("p", { class: "bi-sin", text: c.nota }) : null]),
+            c.oferta ? el("div", { class: "op-kpis" }, [kpi("Oferta de apertura", B.usd(c.oferta.precio), c.pedido != null && c.oferta.precio === c.pedido ? "lo que pide" : u.oferta + " % del máximo"), kpi("O en sociedad", c.oferta.pct + " %", "de lo que se cobra, para el dueño"), kpi("Lotes", B.redondo(x.lotes), "de " + u.loteM2 + " m² · " + x.meses + " meses para venderlos")]) : null], "is-rojo"));
+        if (x && x.formas) {
+            out.push(card("Cómo hacerlo con poca plata", [el("p", { class: "op-muted", text: "Con el terreno a " + B.usd(x.tierra) + ". La ganancia es la misma en las tres: cambia cuánta plata propia hay que poner antes de que las ventas alcancen." }),
+                el("div", { class: "bi-lista" }, x.formas.map(function (f, i) { return el("div", { class: "bi-item" }, [el("b", { text: f.nombre }), el("span", { class: "bi-num" }, [el("strong", { text: B.usd(f.capital) }), "plata propia"]), el("small", { text: f.que + " Se recupera en el " + meses(f.vuelve) + "." + (f.veces > 0 ? " Por cada dólar puesto, quedan " + f.veces.toFixed(2).replace(".", ",") + " de ganancia." : "") }), i ? null : el("div", { class: "bi-chips" }, [chip("la que pide menos plata", "ok")])]); })), el("p", { class: "op-muted", text: "Sin comprar el terreno, lo que más pesa es la obra (" + B.usd(x.obra) + "). Se baja más haciéndola por etapas o pagándole una parte a la constructora con lotes." })]));
+            if (c.pedido != null) out.push(card("Tamaño mínimo", [el("p", { style: "margin:0", text: x.minimo ? "Pagando la tierra a USD " + B.uno(c.pedido / a.m2) + " por m², en esta zona cierra desde " + B.uno(x.minimo) + (x.minimo === 1 ? " hectárea." : " hectáreas.") : "A USD " + B.uno(c.pedido / a.m2) + " por m² la tierra es cara para esta zona: no cierra con ningún tamaño." })]));
+        }
+        if (pre.length) out.push(card("Qué preguntar", [el("ul", { class: "bi-ul" }, pre.map(function (p) { return el("li", { text: p }); }))]));
+        if (x) {
+            var gan = x.formas ? x.ganancia : null, filas = [["Terreno", B.redondo(a.m2) + " m²"], ["Calles", x.q.calles + " %"], ["Áreas que se ceden por ley", x.q.cesion + " %"], ["m² para vender", B.redondo(x.vend), 1], ["Precio del lote por m²", "USD " + B.uno(c.sup.precioLote), 0, c.sup.precioDe], ["Ventas totales", B.usd(x.ventas), 1], ["Obra de urbanización", B.usd(x.obra)], ["Plano, estudio ambiental y trámites", B.usd(x.fijos)], ["Venta y comisiones", B.usd(x.comer)], ["Administración y cobranza", B.usd(x.admin)], ["Impuesto sobre la venta", B.usd(x.impVenta)], ["Precio máximo del terreno", B.usd(c.maximo), 1, "USD " + B.uno(x.porM2) + " por m² · deja " + u.margen + " % de ganancia"]];
+            if (gan != null) filas.push(["Ganancia, ya con impuestos", B.usd(gan), 1, "con el terreno a " + B.usd(x.tierra)]);
+            out.push(card("Cálculo completo", [el("div", { class: "op-scroll" }, [el("table", { class: "op-tabla bi-tabla" }, [el("tbody", {}, filas.map(function (f) { return el("tr", { class: f[2] ? "is-total" : "" }, [el("td", {}, [f[0], f[3] ? el("br") : null, f[3] ? el("small", { class: "op-muted", text: f[3] }) : null]), el("td", { class: "is-n", text: f[1] })]); }))])]),
+                el("p", { class: "op-msg is-warn", text: "La obra (USD " + B.uno(u.urbM2) + " por m²), los trámites y el ritmo de venta (" + u.ritmo + " lotes por mes) son supuestos. Cambialos en Configuración cuando tengas una cotización." })]));
+        }
+        return out;
+    }
+    /* ---------- mercado y reglas ---------- */
+    function usdM(m, n) { return m ? "USD " + B.uno(m[n || "med"]) + " (" + m.n + ")" : "sin dato"; }
+    function vistaMercado() {
+        var Z = zonasDe(), filas = Z.map(function (z) {
+            if (!U) { var loc = B.mercado(z, "local", REG), suelo = B.mercado(z, "suelo", REG), rz = REG.rentaZona[z]; return [z, usdM(loc), "USD " + B.uno(rz != null ? rz : REG.renta), suelo ? "USD " + B.redondo(suelo.med) + " (" + suelo.n + ")" : "sin dato"]; }
+            var pl = B.precioLote({ zona: z }, REG), t = B.mercado(z, "tierra", REG), por = function (ha) { return Math.max(0, B.economia({ m2: ha * B.HECTAREA, precio: pl.v }, REG).maximo / ha / B.HECTAREA); }, min = pl.v && t ? B.minimoHa(t.med, pl.v, REG) : null;
+            return [z, pl.v ? "USD " + B.uno(pl.v) : "sin dato", pl.v ? "USD " + B.uno(por(1)) : "—", pl.v ? "USD " + B.uno(por(10)) : "—", usdM(t), !pl.v || !t ? "sin dato" : min ? B.uno(min) + " ha" : "no cierra"];
+        }), cab = U ? ["Zona", "Lote por m²", "Máximo por la tierra: 1 ha", "Máximo: 10 ha", "Lo que piden por la tierra", "Mínimo para que cierre"] : ["Zona", "Alquiler pedido por m²", "El que usa tu cuenta", "Terreno por m²"];
+        return card(U ? "Desde qué tamaño es rentable" : "Mercado por zona", [el("p", { class: "op-muted", text: U ? "Precios por m². El lote sale de los avisos de la zona (el 25 % más barato). El mínimo es cuántas hectáreas hacen falta para cubrir los gastos fijos, pagando la tierra a lo que piden hoy. Entre paréntesis, cuántos avisos hay." : "La mitad de los avisos pide menos que estos valores. Entre paréntesis, cuántos avisos hay. No cuentan depósitos ni locales de más de 500 m²." }),
+            el("div", { class: "op-scroll" }, [el("table", { class: "op-tabla bi-tabla" }, [el("thead", {}, [el("tr", {}, cab.map(function (t, i) { return el("th", { class: i ? "is-n" : "", text: t }); }))]), el("tbody", {}, filas.map(function (f) { return el("tr", {}, f.map(function (t, i) { return el("td", { class: (i ? "is-n" : "") + (t === "sin dato" ? " bi-sin" : ""), text: t }); })); }))])]),
+            el("p", { class: "op-muted", text: MERC ? "Actualizado el " + fecha(MERC.f) + ". Son precios pedidos, no de cierre. Hacen falta 5 avisos por zona." : "Se llena solo con la próxima búsqueda." })], "is-rojo");
+    }
+    function vistaReglas() {
+        var y = window.URB_LEYES[P.id];
+        return [vistaMercado(), card("Reglamentación · " + P.nombre, [el("p", { class: "op-muted", text: y.ambito }), el("div", { class: "bi-lista" }, y.reglas.map(function (g) { return el("div", { class: "bi-item" }, [el("b", { text: g[0] }), el("span", { class: "bi-num" }, [chip(g[4] ? "en la norma" : "por confirmar", g[4] ? "ok" : "warn")]), el("small", { class: "bi-regla", text: g[1] }), el("small", {}, [g[3] ? el("a", { class: "bi-link", href: g[3], target: "_blank", rel: "noopener noreferrer", text: g[2] }) : g[2]])]); })),
+            el("p", { class: "op-muted", text: "La cuenta ya respeta el lote mínimo y lo que se cede. Leído el 26/12/2026: antes de firmar, que lo revise un abogado del país." })])];
     }
     function bloqueNumeros(a, c) {
+        if (B.modulo(a) === "urb") return bloqueUrb(a, c);
         var un = a.operacion === "alquiler" ? " por mes" : "", s = c.sup, pre = B.preguntas(a, c), out = [];
         out.push(card("Veredicto", [el("div", { class: "bi-ver" + (TONO[c.veredicto] ? " is-" + TONO[c.veredicto] : "") }, [el("b", { text: c.veredicto }), el("p", { text: c.razon }), c.cambiar ? el("p", { text: c.cambiar }) : null, c.nota ? el("p", { class: "bi-sin", text: c.nota }) : null]),
             c.oferta ? el("div", { class: "op-kpis" }, [kpi("Oferta de apertura", B.usd(c.oferta.canon), "canon por mes · " + REG.oferta + " % del máximo" + (a.operacion === "alquiler" && c.pedido != null && c.oferta.canon === c.pedido ? ", o lo que pide" : "")), kpi("Oferta de compra", B.usd(c.oferta.precio), "precio de la opción" + (a.operacion === "venta" && c.pedido != null && c.oferta.precio === c.pedido ? " · lo que pide" : ""))]) : null], "is-rojo"));
@@ -232,7 +288,7 @@
 
     /* ---------- Agregar o corregir ---------- */
     function vistaForm() {
-        var a = FORM.dato || { tipo: "terreno", operacion: "alquiler", moneda: "USD" }, edita = !!FORM.dato, m = el("p", { class: "op-msg", role: "alert" }), link = inp("url", "link", a.link || FORM.link, { maxlength: 600, placeholder: "https://…", disabled: edita });
+        var a = FORM.dato || FORM.previo || { tipo: "terreno", operacion: U ? "venta" : "alquiler", moneda: "USD" }, edita = !!FORM.dato, m = el("p", { class: "op-msg", role: "alert" }), link = inp("url", "link", a.link || FORM.link, { maxlength: 600, placeholder: "https://…", disabled: edita });
         var leer = edita ? null : boton("Leer el link", function () {
             var l = B.linkLimpio(link.value); if (!l) { m.textContent = "Pegá un link completo, que empiece con https://"; m.className = "op-msg is-bad"; return; }
             var ya = AVISOS[B.idDe(l)]; if (ya) { FORM = null; location.hash = "a=" + ya.id; return; }
@@ -240,12 +296,17 @@
             leer.disabled = true; m.textContent = "Leyendo el aviso…"; m.className = "op-msg";
             pedir({ tipo: "leer", link: l }, function (o) { leer.disabled = false; if (o.estado === "listo") { FORM = null; location.hash = "a=" + o.aviso; } else { m.textContent = o.error; m.className = "op-msg is-bad"; } });
         }, "is-fuerte");
-        var zonas = REG.zonas.slice(); if (a.zona && zonas.indexOf(a.zona) < 0) zonas.push(a.zona);
-        var f = el("form", { class: "op-card is-rojo", novalidate: true }, [el("h2", { text: edita ? "Corregir datos" : "Agregar aviso" }), edita ? null : el("p", { class: "op-muted", text: "Un link de " + P.fuentes.join(" o ") + " se lee solo. Para " + (P.id === "bo" ? "InfoCasas, Century 21" : "InfoCasas, RE/MAX") + ", Facebook o WhatsApp, pegá el link si hay y cargá los datos. Lo que no sepas, dejalo vacío." }),
+        var pega = el("textarea", { rows: 5, maxlength: 8000, placeholder: "Copiá todo el texto del aviso y pegalo acá" }), pegar = boton("Completar con el texto", function () {
+            if (!pega.value.trim()) { pega.focus(); return; } var x = B.leerPegado(pega.value, REG); if (link.value.trim()) x.link = link.value.trim(); var hay = [["precio", "precio"], ["m2", "m²"], ["zona", "zona"], ["tel", "teléfono"], ["ubic", "ubicación"]], no = hay.filter(function (k) { return !x[k[0]]; }).map(function (k) { return k[1]; });
+            FORM = { previo: x, link: x.link, aviso: "Revisá los datos antes de guardar." + (no.length ? " No encontré: " + no.join(", ") + "." : "") + (x.confirmar.length ? " Mirá bien " + B.lista(x.confirmar) + "." : "") }; pintar();
+        }, "is-fuerte");
+        if (FORM.aviso) { m.textContent = FORM.aviso; m.className = "op-msg is-warn"; }
+        var zonas = REG.zonas.concat(REG.urb.zonas.filter(function (z) { return REG.zonas.indexOf(z) < 0; })); if (a.zona && zonas.indexOf(a.zona) < 0) zonas.push(a.zona);
+        var f = el("form", { class: "op-card is-rojo", novalidate: true }, [el("h2", { text: edita ? "Corregir datos" : "Agregar aviso" }), edita ? null : el("p", { class: "op-muted", text: "Un link de " + P.fuentes.join(" o ") + " se lee solo. Para " + (P.id === "bo" ? "InfoCasas, Century 21" : "InfoCasas, RE/MAX") + ", MercadoLibre, Facebook o WhatsApp, copiá el texto del aviso y pegalo abajo: los datos se completan solos. Un terreno de 1 hectárea o más va a Urbanización; uno menor, a Plazas." }), edita || FORM.previo ? null : el("div", { class: "op-grid" }, [campo("Texto del aviso", pega, "is-todo"), el("div", { class: "op-acc is-todo" }, [pegar])]), FORM.previo ? m : null,
             el("div", { class: "op-grid" }, [campo("Link del aviso", link, "is-todo"), leer ? el("div", { class: "op-acc is-todo" }, [leer]) : null, campo("Título", inp("text", "titulo", a.titulo, { maxlength: 160 }), "is-todo"),
                 campo("Qué es", sel("tipo", [["terreno", "Terreno"], ["local", "Local o edificio para remodelar"]], a.tipo)), campo("Operación", sel("operacion", [["alquiler", "Alquiler"], ["venta", "Venta"], ["", "No sé"]], a.operacion || "")), campo("Zona", sel("zona", [["", "Sin dato"]].concat(zonas.map(function (z) { return [z, z]; })), a.zona || "")),
                 campo("m²", inp("number", "m2", a.m2)), campo("Precio (por mes si es alquiler)", inp("number", "precio", a.precio)), campo("Moneda", sel("moneda", [["USD", "Dólares"], [P.moneda, P.monedaNombre], ["", "No sé"]], a.moneda || "")), campo("Dirección", inp("text", "direccion", a.direccion, { maxlength: 200 }), "is-ancho"), campo("Contacto", inp("text", "contacto", a.contacto, { maxlength: 160 }), "is-ancho"), campo("WhatsApp", inp("tel", "tel", a.tel, { maxlength: 40 })), campo("Correo", inp("email", "correo", a.correo, { maxlength: 120 })), campo("Fecha de publicación", inp("date", "publicado", a.publicado)),
-                campo("Qué dice el aviso", el("textarea", { name: "descripcion", rows: 4, maxlength: 1200 }, [a.descripcion || ""]), "is-todo")]), m,
+                campo("Qué dice el aviso", el("textarea", { name: "descripcion", rows: 4, maxlength: 1200 }, [a.descripcion || ""]), "is-todo")]), FORM.previo ? null : m,
             el("div", { class: "op-acc" }, [el("button", { type: "submit", class: "op-btn is-fuerte", text: "Guardar" }), boton("Cancelar", function () { FORM = null; pintar(); })])]);
         f.addEventListener("submit", function (ev) {
             ev.preventDefault(); var v = valores(f), h = hoy(), l = edita ? a.link : v.link ? B.linkLimpio(v.link) : null, id = edita ? a.id : l ? B.idDe(l) : db().collection("inb_aviso").doc().id;
@@ -253,16 +314,34 @@
             if (!edita && v.link && !l) return mal("Ese link no es válido."); if (!v.titulo) return mal("Poné un título para reconocerlo."); if (!edita && AVISOS[id]) return mal("Ese aviso ya está cargado.");
             Object.keys(v).forEach(function (k) { if (v[k] === "") v[k] = null; }); delete v.link; if (v.precio === 0) v.precio = null; if (v.m2 === 0) v.m2 = null;
             ["tel", "correo"].forEach(function (k) { if (v[k] === undefined) delete v[k]; });
-            var x = Object.assign({}, v, { confirmar: v.precio && !v.moneda ? ["la moneda"] : [], precioDudoso: false, por: quien(), actualizado: new Date().toISOString() });
+            var x = Object.assign({}, v, { confirmar: v.precio && !v.moneda ? ["la moneda"] : [], precioDudoso: B.precioRaro(B.aUsd(v.precio, v.moneda, tcv()), v.operacion, v.m2), por: quien(), actualizado: new Date().toISOString() });
             if (edita) { var cmp = B.compararPrecio(a, v.precio, v.moneda, h, tcv()); if (cmp) { x.historial = cmp.historial; if (cmp.baja && a.manual) x.baja = cmp.baja; } if (v.m2 >= REG.m2Prioridad !== ((a.senales || []).indexOf("700 m² o más") >= 0)) x.senales = B.leerSenales(v.titulo, (v.direccion || "") + " . " + (v.descripcion || ""), v.m2, REG); }
-            else Object.assign(x, { link: l, fuente: l ? B.fuenteDe(l) : "Carga manual", fotos: [], senales: B.leerSenales(v.titulo, (v.direccion || "") + " . " + (v.descripcion || ""), v.m2, REG), riesgos: B.leerRiesgos(v.titulo, v.descripcion || ""), visto1: h, visto2: h, historial: v.precio ? [{ f: h, precio: v.precio, moneda: v.moneda }] : [], baja: null, duplicadoDe: null, estado: "Nuevo", motivo: null, notas: [], sup: {}, manual: true, ubic: null, entorno: null, ubicOk: null, ubicLeida: true, decision: null, propuestas: [] });
+            else Object.assign(x, { link: l, fuente: l ? B.fuenteDe(l) : "Carga manual", fotos: [], senales: B.leerSenales(v.titulo, (v.direccion || "") + " . " + (v.descripcion || ""), v.m2, REG), riesgos: B.leerRiesgos(v.titulo, v.descripcion || ""), visto1: h, visto2: h, historial: v.precio ? [{ f: h, precio: v.precio, moneda: v.moneda }] : [], baja: null, duplicadoDe: null, estado: "Nuevo", motivo: null, notas: [], sup: {}, manual: true, ubic: (FORM.previo && FORM.previo.ubic) || null, porMedir: !!(FORM.previo && FORM.previo.ubic), entorno: null, ubicOk: null, ubicLeida: true, decision: null, propuestas: [] });
             guardarAviso(id, x).then(function () { FORM = null; msg(""); if (location.hash === "#a=" + id) pintar(); else location.hash = "a=" + id; }, function (e) { mal(error(e)); });
         });
         return [f];
     }
 
     /* ---------- Configuración ---------- */
+    /* Todo lo que hay en la configuración, para cambiar una parte sin perder el resto. */
+    function cfgEntera() { var n = {}, c = CFG || {}; B.campos(P.id).forEach(function (x) { n[x[0]] = REG[x[0]]; }); ["zonas", "rentaZona", "hora", "activo", "razon", "urb"].forEach(function (k) { n[k] = REG[k]; }); ["remitente", "firma", "cargo", "telFirma", "presentacion"].forEach(function (k) { n[k] = c[k] || ""; }); return n; }
+    function vistaConfigUrb() {
+        var u = REG.urb, m = el("p", { class: "op-msg", role: "alert" }), Z = zonasDe(), min = P.urb.loteMin;
+        var f = el("form", { class: "op-card", novalidate: true }, [el("h2", { text: "Reglas de urbanización" }), el("p", { class: "op-msg is-warn", text: "Lo que se cede y el lote mínimo salen de la norma de " + P.nombre + ". Los impuestos, confirmalos con el contador. La obra, los trámites, las comisiones y el ritmo de venta son supuestos: cambialos cuando tengas números reales." }),
+            el("div", { class: "op-grid" }, B.CAMPOS_URB.map(function (x) { return campo(x[1] + (x[0] === "loteM2" ? " · mínimo legal " + min : ""), inp("number", x[0], u[x[0]], { min: x[0] === "loteM2" ? min : x[2], max: x[3] })); })),
+            el("h2", { text: "Precio de los lotes por zona" }), el("p", { class: "op-muted", text: "USD por m². Si lo dejás vacío, sale de los avisos de la zona." }), el("div", { class: "op-grid" }, Z.map(function (z, n) { return campo(z, inp("number", "lote_" + n, u.precioLote[z], { max: 5000, placeholder: B.mercado(z, "lote", REG) ? B.uno(B.mercado(z, "lote", REG).p25) + " (avisos)" : "sin dato" })); })),
+            el("h2", { text: "Zonas que se leen solo para urbanizar" }), el("p", { class: "op-muted", text: "Se suman a las zonas de plazas (" + REG.zonas.join(", ") + ")." }), campo("Separadas por coma", el("textarea", { name: "zonasUrb", rows: 3, maxlength: 800 }, [u.zonas.join(", ")])), m, el("div", { class: "op-acc" }, [el("button", { type: "submit", class: "op-btn is-fuerte", text: "Guardar configuración" })]), el("p", { class: "op-muted", text: "La hora de búsqueda, la firma y el Gmail son los mismos que en Plazas comerciales." })]);
+        f.addEventListener("submit", function (ev) {
+            ev.preventDefault(); var v = valores(f), n = { precioLote: {}, zonas: [] }, mal = "";
+            B.CAMPOS_URB.forEach(function (x) { var a = x[0] === "loteM2" ? min : x[2]; if (v[x[0]] == null || v[x[0]] < a || v[x[0]] > x[3]) mal = mal || "«" + x[1] + "» va de " + a + " a " + x[3] + "."; n[x[0]] = v[x[0]]; });
+            Z.forEach(function (z, i) { if (v["lote_" + i] > 0) n.precioLote[z] = v["lote_" + i]; }); v.zonasUrb.split(",").forEach(function (z) { z = z.trim().slice(0, 60); if (z && n.zonas.indexOf(z) < 0) n.zonas.push(z); });
+            if (mal) { m.textContent = mal; m.className = "op-msg is-bad"; return; }
+            guardarConfig(Object.assign(cfgEntera(), { urb: n })).then(function (q) { m.textContent = q ? "Guardado." : "No había cambios."; m.className = "op-msg is-ok"; HIST = null; }, function (e) { m.textContent = error(e); m.className = "op-msg is-bad"; });
+        });
+        return [f, cardHistorial()];
+    }
     function vistaConfig() {
+        if (U) return vistaConfigUrb();
         var c = CFG || {}, m = el("p", { class: "op-msg", role: "alert" }), horas = [], i; for (i = 5 * 60; i <= 22 * 60 + 50; i += 10) { var t = String(Math.floor(i / 60)).padStart(2, "0") + ":" + String(i % 60).padStart(2, "0"); horas.push([t, t]); }
         var f = el("form", { class: "op-card", novalidate: true }, [el("h2", { text: "Reglas" }), P.id === "bo" ? el("p", { class: "op-msg is-warn", text: "Los impuestos y las zonas son de Bolivia. La renta, el costo de obra, la prima y el crédito arrancan con los valores de Paraguay: cambialos por los de Bolivia." }) : null, el("div", { class: "op-grid" }, B.campos(P.id).map(function (x) { return campo(x[1], inp("number", x[0], REG[x[0]], { min: x[2], max: x[3] })); })),
             el("h2", { text: "Zonas y renta por zona" }), el("p", { class: "op-muted", text: "USD por m² con IVA. Es un supuesto: vacío usa el general. Para sacar una zona, borrale el nombre." }),
@@ -270,7 +349,7 @@
             el("h2", { text: "Búsqueda" }), el("div", { class: "op-grid" }, [campo("Hora (Bolivia)", sel("hora", horas, REG.hora)), el("label", { class: "op-campo is-check" }, [el("input", { type: "checkbox", name: "activo", checked: REG.activo }), "Buscar todos los días"]),
                 ]), el("h2", { text: "Propuestas a los dueños" }), el("p", { class: "op-muted", text: "Con esto se firma la carta. El Gmail se usa solo para mandar las propuestas que vos aprobás." }), el("div", { class: "op-grid" }, [campo("Empresa", inp("text", "razon", REG.razon, { maxlength: 80 })), campo("Quién firma", inp("text", "firma", c.firma || quien(), { maxlength: 80 })), campo("Cargo", inp("text", "cargo", c.cargo, { maxlength: 80 })), campo("Teléfono de contacto", inp("tel", "telFirma", c.telFirma, { maxlength: 40 })), campo("Gmail que envía", inp("email", "remitente", c.remitente, { maxlength: 120 }), "is-ancho"), campo("Link de la presentación del grupo (va en cada propuesta)", inp("url", "presentacion", c.presentacion, { maxlength: 300, placeholder: "https://…" }), "is-todo")]), m, el("div", { class: "op-acc" }, [el("button", { type: "submit", class: "op-btn is-fuerte", text: "Guardar configuración" })])]);
         f.addEventListener("submit", function (ev) {
-            ev.preventDefault(); var v = valores(f), n = { zonas: [], rentaZona: {} }, mal = "";
+            ev.preventDefault(); var v = valores(f), n = { zonas: [], rentaZona: {}, urb: REG.urb }, mal = "";
             B.campos(P.id).forEach(function (x) { if (v[x[0]] == null || v[x[0]] < x[2] || v[x[0]] > x[3]) mal = mal || "«" + x[1] + "» va de " + x[2] + " a " + x[3] + "."; n[x[0]] = v[x[0]]; });
             for (var k = 0; ("zona_" + k) in v; k++) { var z = v["zona_" + k]; if (!z || n.zonas.indexOf(z) >= 0) continue; n.zonas.push(z); if (v["renta_" + k] != null) n.rentaZona[z] = v["renta_" + k]; }
             n.hora = v.hora; n.activo = v.activo; n.remitente = v.remitente; n.razon = v.razon || B.REGLAS.razon; n.firma = v.firma; n.cargo = v.cargo; n.telFirma = v.telFirma; n.presentacion = v.presentacion; if (n.presentacion && !/^https:\/\//.test(n.presentacion)) mal = mal || "El link de la presentación tiene que empezar con https://";
@@ -278,16 +357,21 @@
             if (mal) { m.textContent = mal; m.className = "op-msg is-bad"; return; }
             guardarConfig(n).then(function (q) { m.textContent = q ? "Guardado." : "No había cambios."; m.className = "op-msg is-ok"; HIST = null; }, function (e) { m.textContent = error(e); m.className = "op-msg is-bad"; });
         });
+        return [f, cardHistorial()];
+    }
+    function cardHistorial() {
         var caja = el("div", {}, [el("p", { class: "op-vacio", text: "Cargando…" })]);
         (HIST ? Promise.resolve(HIST) : db().collection("inb_cfg_hist").orderBy("fecha", "desc").limit(30).get().then(function (q) { HIST = []; q.forEach(function (d) { HIST.push(d.data()); }); return HIST; })).then(function (l) {
             caja.replaceChildren(l.length ? el("ul", { class: "bi-ul" }, l.map(function (h) { return el("li", { text: cuando(h.fecha) + " · " + h.por + ": " + h.cambios.join("; ") }); })) : el("p", { class: "op-vacio", text: "Todavía no hubo cambios." }));
         }, function (e) { caja.replaceChildren(el("p", { class: "op-msg is-bad", text: "No se pudo leer el historial: " + e.message })); });
-        return [f, card("Historial de cambios", [caja])];
+        return card("Historial de cambios", [caja]);
     }
     function mostrar(v) { return v == null || v === "" ? "vacío" : Array.isArray(v) ? v.join(", ") : typeof v === "object" ? Object.keys(v).sort().map(function (k) { return k + " " + v[k]; }).join(", ") || "vacío" : v === true ? "sí" : v === false ? "no" : String(v); }
     function guardarConfig(n, primera) {
         var rot = { zonas: "Zonas", rentaZona: "Renta por zona", hora: "Hora", activo: "Buscar todos los días", remitente: "Gmail que envía", razon: "Empresa", firma: "Quién firma", cargo: "Cargo", telFirma: "Teléfono de contacto", presentacion: "Link de la presentación" }; B.CAMPOS.forEach(function (x) { rot[x[0]] = x[1]; });
-        var antes = Object.assign({}, REG, { remitente: (CFG && CFG.remitente) || "", firma: (CFG && CFG.firma) || "", cargo: (CFG && CFG.cargo) || "", telFirma: (CFG && CFG.telFirma) || "", presentacion: (CFG && CFG.presentacion) || "" }), cambios = primera ? ["Se cargaron las reglas de arranque"] : Object.keys(n).filter(function (k) { return mostrar(n[k]) !== mostrar(antes[k]); }).map(function (k) { return (rot[k] || k) + ": " + mostrar(antes[k]) + " → " + mostrar(n[k]); });
+        B.CAMPOS_URB.forEach(function (x) { rot["urb." + x[0]] = "Urbanización, " + x[1]; }); rot["urb.zonas"] = "Zonas de urbanización"; rot["urb.precioLote"] = "Precio del lote por zona";
+        function plano(o) { var x = Object.assign({}, o); delete x.urb; Object.keys(o.urb || {}).forEach(function (k) { x["urb." + k] = o.urb[k]; }); return x; }
+        var nuevo = plano(n), antes = plano(Object.assign({}, REG, { remitente: (CFG && CFG.remitente) || "", firma: (CFG && CFG.firma) || "", cargo: (CFG && CFG.cargo) || "", telFirma: (CFG && CFG.telFirma) || "", presentacion: (CFG && CFG.presentacion) || "" })), cambios = primera ? ["Se cargaron las reglas de arranque"] : Object.keys(nuevo).filter(function (k) { return mostrar(nuevo[k]) !== mostrar(antes[k]); }).map(function (k) { return (rot[k] || k) + ": " + mostrar(antes[k]) + " → " + mostrar(nuevo[k]); });
         if (!cambios.length) return Promise.resolve(0);
         var b = db().batch(), f = new Date().toISOString(); b.set(db().collection("inb_cfg").doc("reglas"), Object.assign({}, n, { actualizado: f, por: quien() })); b.set(db().collection("inb_cfg_hist").doc(), { fecha: f, por: quien() || "Dirección", cambios: cambios });
         return b.commit().then(function () { return cambios.length; });
@@ -321,11 +405,11 @@
         if (forzar === "datos" && (FORM || TAB === "config" && !id || foco && v.contains(foco) && /^(INPUT|TEXTAREA|SELECT)$/.test(foco.tagName) || id && BORRADOR || Array.prototype.some.call(v.querySelectorAll("textarea"), function (t) { return t.value !== t.defaultValue; }))) return;
         if (FORM) { v.replaceChildren.apply(v, vistaForm()); return; }
         if (id) { v.replaceChildren.apply(v, vistaFicha(id)); return; }
-        var barra = el("div", { class: "op-tabs", role: "tablist" }, [["hoy", "Hoy"], ["todos", "Todos"], ["prop", "Propuestas"], ["config", "Configuración"]].map(function (t) { return el("button", { type: "button", role: "tab", class: TAB === t[0] ? "is-on" : "", "aria-selected": TAB === t[0] ? "true" : "false", text: t[1], onclick: function () { TAB = t[0]; pintar(); } }); }));
-        v.replaceChildren.apply(v, [barra].concat(TAB === "todos" ? vistaTodos() : TAB === "prop" ? vistaPropuestas() : TAB === "config" ? vistaConfig() : vistaHoy()));
+        var barra = el("div", { class: "op-tabs", role: "tablist" }, [["hoy", "Hoy"], ["todos", "Todos"], ["prop", "Propuestas"], ["merc", U ? "Reglas y mínimos" : "Mercado"], ["config", "Configuración"]].map(function (t) { return el("button", { type: "button", role: "tab", class: TAB === t[0] ? "is-on" : "", "aria-selected": TAB === t[0] ? "true" : "false", text: t[1], onclick: function () { TAB = t[0]; pintar(); } }); }));
+        v.replaceChildren.apply(v, [barra].concat(TAB === "todos" ? vistaTodos() : TAB === "prop" ? vistaPropuestas() : TAB === "merc" ? (U ? vistaReglas() : [vistaMercado()]) : TAB === "config" ? vistaConfig() : vistaHoy()));
     }
     /* última visita: sirve para decir qué entró desde entonces */
-    var VISITA = hoy(); try { VISITA = (localStorage.getItem(P.pre + "visita") || VISITA).slice(0, 10); localStorage.setItem(P.pre + "visita", new Date().toISOString()); } catch (e) {}
+    var VISITA = hoy(); try { VISITA = (localStorage.getItem(P.pre + (U ? "urb_" : "") + "visita") || VISITA).slice(0, 10); localStorage.setItem(P.pre + (U ? "urb_" : "") + "visita", new Date().toISOString()); } catch (e) {}
     window.addEventListener("hashchange", function () { FORM = null; BORRADOR = null; pintar(); window.scrollTo(0, 0); });
 
     /* ---------- arranque ---------- */
@@ -336,13 +420,16 @@
         });
     }
     function escuchar(ref, fn) { return new Promise(function (ok, no) { ref.onSnapshot(function (q) { fn(q); ok(); pintar("datos"); }, no); }); }
+    function rearmar() { REG = B.reglas(Object.assign({}, CFG, { pais: P.id, mercado: MERC && MERC.zonas })); }
     function arrancar() {
         Promise.all([leerCambio(), escuchar(db().collection("inb_aviso"), function (q) { AVISOS = {}; q.forEach(function (d) { AVISOS[d.id] = Object.assign({ estado: "Nuevo" }, d.data(), { id: d.id }); }); }),
-            escuchar(db().collection("inb_cfg").doc("reglas"), function (d) { CFG = d.exists ? d.data() : null; REG = B.reglas(Object.assign({}, CFG, { pais: P.id })); }), escuchar(db().collection("inb_estado").doc("ultima"), function (d) { EST = d.exists ? d.data() : null; }), escuchar(db().collection("inb_estado").doc("uso"), function (d) { USO = d.exists ? d.data() : null; })])
+            escuchar(db().collection("inb_cfg").doc("reglas"), function (d) { CFG = d.exists ? d.data() : null; rearmar(); }), escuchar(db().collection("inb_estado").doc("mercado"), function (d) { MERC = d.exists ? d.data() : null; rearmar(); }), escuchar(db().collection("inb_estado").doc("ultima"), function (d) { EST = d.exists ? d.data() : null; }), escuchar(db().collection("inb_estado").doc("uso"), function (d) { USO = d.exists ? d.data() : null; })])
             .then(function () { LISTO = true; msg(""); pintar(); if (!CFG && P.id === "py") return guardarConfig(Object.assign({}, B.REGLAS, { remitente: "" }), true).then(null, falla); },
                 function (e) { msg(e && e.code === "permission-denied" ? "El sistema todavía no habilitó los datos del buscador, o tu sesión venció. Salí y volvé a entrar con tu usuario del ERP." : "No se pudieron leer los datos: " + ((e && e.message) || e), "bad"); });
     }
-    $("bi-eyebrow").textContent = "S&P Desarrolladora · " + P.nombre; $("bi-area").textContent = P.area; $("bi-volver").href = "inmuebles.html?e=" + P.empresa; $("bi-volver").textContent = "← S&P " + P.nombre; document.title = "Buscador de inmuebles · S&P " + P.nombre;
+    $("bi-eyebrow").textContent = "S&P Desarrolladora · " + P.nombre; $("bi-volver").href = "inmuebles.html?e=" + P.empresa; $("bi-volver").textContent = "← S&P " + P.nombre; document.title = B.MODULOS[M] + " · S&P " + P.nombre;
+    $("bi-titulo").textContent = U ? "Urbanización" : "Buscador de plazas comerciales"; $("bi-sub").textContent = U ? "Terrenos de 1 hectárea o más en " + P.area + " para lotear y vender, solos o en sociedad con el dueño. Montos en dólares." : "Terrenos de menos de 10.000 m² y locales, en zonas urbanas de mucho tráfico de " + P.area + ", para alquilar a 10 años con opción de compra. Montos en dólares.";
+    $("bi-modulos").replaceChildren.apply($("bi-modulos"), ["plaza", "urb"].map(function (k) { return el("a", { class: "op-btn" + (k === M ? " is-fuerte" : ""), "aria-current": k === M ? "page" : null, href: "?p=" + P.id + (k === "urb" ? "&m=urb" : ""), text: B.MODULOS[k] }); }));
     (window.CMFB && CMFB.listo ? CMFB.listo : Promise.resolve()).then(function () {
         if (window.firebase && firebase.apps.length && firebase.auth().currentUser) arrancar(); else msg("Tu sesión de datos venció. Volvé al centro de mando y entrá de nuevo con tu usuario del ERP.", "bad");
     });

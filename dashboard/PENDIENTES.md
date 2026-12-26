@@ -485,9 +485,14 @@ Hecho:
 - Las novedades van solo al panel. Con «Sí va» se arma la propuesta; por correo la manda `inmueblesOrden` (secreto `INM_CORREO_CLAVE`), por WhatsApp con link.
 - Ubicación: punto GPS + OpenStreetMap; lo rural o sin tráfico no se muestra.
 - **Bolivia** (pedido del 25/12): `sp-bo` en el tablero y `buscador-inmuebles.html?p=bo`; datos en `inb_bo_*`, pedidos en `inb_orden` con `pais`. Fuente automática: RE/MAX Bolivia (robots.txt abierto, sin condiciones publicadas; revisado el 25/12/2026).
+- **Dos módulos** (pedido del 26/12): `modulo(aviso)` separa plazas (menos de 10.000 m²) y urbanización (`&m=urb`, 1 ha o más). Mismas colecciones; reglas en `inb_cfg/reglas.urb`; precios por zona en `inb_estado/mercado`
+  (salen de los avisos leídos, 60 días). Leyes en `urbanizacion-leyes.js`; lo que entra en la cuenta, en `PAISES.<país>.urb`. La urbanización tiene lecturas aparte (`urb.lecturas`).
+- **Sitios que no se pueden leer**: se pega el texto del aviso y `leerPegado` completa los datos. No se saltea ningún bloqueo.
 - **Otro país**: sumarlo en `PAISES` de `buscador-logica.js`, darle una fuente permitida en `FUENTES` del servidor y habilitar sus colecciones en las reglas.
   Hacen falta zonas, moneda y tipo de cambio, impuestos, renta, costo de obra y revisión legal del modelo de opción.
 Falta (del director):
+- Urbanización: cotización real de la obra por m² en cada país, ritmo de venta real, abogado y contador por país, y las normas de Warnes, Cotoca, La Guardia, Porongo, Montero, El Torno y Portachuelo.
+- Aprobar las cartas para pedir permiso de lectura a InfoCasas, RE/MAX Paraguay, Century 21 y MercadoLibre.
 - S&P Bolivia: crear la empresa en el ERP (el conector no puede), confirmar razón social y NIT; después, poner su key en `inmuebles-logica.js` y sumarla a la vista del grupo.
 - S&P Bolivia: renta, costo de obra, prima y crédito reales (arrancan con los de Paraguay) y revisión legal del modelo de opción.
 - Cargar las rentas reales por zona y el costo de remodelación de los locales que interesen.
