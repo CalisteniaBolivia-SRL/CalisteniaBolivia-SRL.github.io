@@ -6,7 +6,7 @@
    el flujo del proyecto. Todo en dólares.
    Aviso (inb_aviso/<id>):
      { link, fuente, titulo, tipo: "terreno"|"local", operacion: "alquiler"|"venta", zona, direccion, m2,
-       precio, moneda: "USD"|"PYG", publicado, contacto, fotos: [], descripcion, confirmar: [], senales: [], riesgos: [],
+       precio, moneda: "USD"|"PYG"|"BOB", publicado, contacto, fotos: [], descripcion, confirmar: [], senales: [], riesgos: [],
        visto1, visto2, historial: [{ f, precio, moneda }], baja: { f, de, a, moneda } | null, duplicadoDe,
        ubic: { lat, lng, de }, entorno: { comercios, avenida: { m, nombre }, f }, ubicOk: true|false|null (lo que dice el director),
        decision: "si"|"no"|null, tel, correo, propuestas: [{ f, medio, para, por, asunto, texto }],
@@ -21,17 +21,29 @@
         obraM2: 250, pctRent: 50, pctRentGrande: 35, loteGrande: 3000, pctRentLocal: 100, iva: 10, caja: 10, prima: 20000,
         fondoMeses: 6, comision: 0.55, recupero: 36, mesesObra: 6, escritura: 60, creditoAnios: 10, creditoTasa: 9, cuotaMax: 70,
         oferta: 90, renta: 12, rentaZona: {}, zonas: ["Asunción", "Lambaré", "Fernando de la Mora", "San Lorenzo", "Luque", "Mariano Roque Alonso"],
-        m2Prioridad: 700, hora: "07:40", activo: true, razon: "S&P Desarrolladora", ubicBuena: 30, ubicMala: 10, ubicAvenida: 200, ubicLejos: 500, maxLecturas: 120, topeMes: 4000, costoLectura: 0
+        m2Prioridad: 700, hora: "07:40", activo: true, razon: "S&P Desarrolladora", ubicBuena: 30, ubicMala: 10, ubicAvenida: 200, ubicLejos: 500, maxLecturas: 120, topeMes: 4000, costoLectura: 0, it: 0, m2Min: 0, m2MinLocal: 0
     };
-    /* [clave, rótulo, mínimo, máximo] de lo que se edita como número. */
+    /* Lo que cambia de un país a otro. Para sumar uno: agregarlo acá, darle una fuente permitida en el servidor y habilitar sus datos
+       en firestore.rules. Los datos de cada país van en colecciones aparte (pre) y nunca se mezclan.
+       ivaDentro: el impuesto se calcula sobre el precio final (Bolivia: 13 % de IVA y 3 % de IT); si no, va sumado encima. */
+    var PAISES = {
+        py: { id: "py", pre: "inb_", nombre: "Paraguay", empresa: "sp-py", ciudad: "Asunción", area: "Asunción y Gran Asunción", moneda: "PYG", monedaNombre: "Guaraníes", simbolo: "Gs", tc: "py", banco: "Banco Central del Paraguay", fuente: "Clasipar",
+            tel: "595", telLocal: /^0?(9\d{8})$/, telEj: "0981 123 456", coordEj: "-25.28, -57.63", limites: [-28, -19, -63, -54], ivaDentro: false, reglas: {} },
+        bo: { id: "bo", pre: "inb_bo_", nombre: "Bolivia", empresa: "sp-bo", ciudad: "Santa Cruz de la Sierra", area: "Santa Cruz de la Sierra y su área metropolitana", moneda: "BOB", monedaNombre: "Bolivianos", simbolo: "Bs", tc: "bo", banco: "Banco Central de Bolivia", fuente: "RE/MAX Bolivia",
+            tel: "591", telLocal: /^0?([67]\d{7})$/, telEj: "712 34567", coordEj: "-17.78, -63.18", limites: [-23, -9.6, -69.7, -57.4], ivaDentro: true,
+            reglas: { iva: 13, it: 3, zonas: ["Santa Cruz de la Sierra", "Warnes", "Cotoca", "La Guardia", "Porongo", "Montero"], m2Min: 400, m2MinLocal: 100, maxLecturas: 150, topeMes: 6000 } }
+    };
+    function pais(id) { return PAISES[id] || PAISES.py; }
+    var SIMBOLO = { PYG: "Gs ", BOB: "Bs ", USD: "USD " };
+    /* [clave, rótulo, mínimo, máximo, solo en ese país] de lo que se edita como número. */
     var CAMPOS = [
         ["obraM2", "Obra: USD por m²", 0, 5000], ["pctRent", "m² rentables: % del terreno", 1, 400], ["loteGrande", "Lote grande: desde cuántos m²", 1, 1e6],
-        ["pctRentGrande", "m² rentables en lote grande: %", 1, 400], ["pctRentLocal", "m² rentables de un local ya construido: %", 1, 100], ["iva", "IVA %", 0, 50],
+        ["pctRentGrande", "m² rentables en lote grande: %", 1, 400], ["pctRentLocal", "m² rentables de un local ya construido: %", 1, 100], ["iva", "IVA %", 0, 50], ["it", "Impuesto a las transacciones (IT) %", 0, 20, "bo"],
         ["caja", "Caja de mantenimiento y vacancia %", 0, 90], ["prima", "Prima de opción (USD)", 0, 1e7], ["fondoMeses", "Fondo de arranque (meses de canon)", 0, 36],
         ["comision", "Comisión inmobiliaria (cánones)", 0, 12], ["recupero", "Recupero máximo (meses desde la apertura)", 1, 240], ["mesesObra", "Meses de obra", 0, 48],
         ["escritura", "Escritura: mes desde la firma", 1, 240], ["creditoAnios", "Crédito: años", 1, 40], ["creditoTasa", "Crédito: % anual en USD", 0, 60],
         ["cuotaMax", "Cuota máxima: % del flujo", 1, 100], ["oferta", "Oferta de apertura: % del máximo", 1, 100], ["renta", "Renta a inquilinos por defecto (USD/m² con IVA)", 0, 500],
-        ["m2Prioridad", "Prioridad: desde cuántos m²", 0, 1e6],
+        ["m2Prioridad", "Prioridad: desde cuántos m²", 0, 1e6], ["m2Min", "No traer terrenos de menos de (m²)", 0, 1e5, "bo"], ["m2MinLocal", "No traer locales de menos de (m²)", 0, 1e5, "bo"],
         ["ubicBuena", "Ubicación buena: desde cuántos comercios a 600 m", 1, 2000], ["ubicMala", "Ubicación que no entra: menos de cuántos comercios a 600 m", 0, 2000], ["ubicAvenida", "Ubicación buena: avenida o ruta a menos de (metros)", 10, 1000], ["ubicLejos", "Ubicación que no entra: avenida o ruta a más de (metros)", 50, 1000], ["maxLecturas", "Lecturas por corrida (tope)", 5, 200], ["topeMes", "Lecturas por mes (tope)", 100, 10000], ["costoLectura", "Costo por lectura (USD)", 0, 1]
     ];
     var ESTADOS = ["Nuevo", "Contactado", "Visitado", "Carta enviada", "Negociando", "Cerrado", "Descartado"];
@@ -43,13 +55,16 @@
     function dias(a, b) { return Math.round((Date.parse(String(b).slice(0, 10) + "T00:00:00Z") - Date.parse(String(a).slice(0, 10) + "T00:00:00Z")) / 864e5); }
 
     function reglas(g) {
-        var r = Object.assign({}, REGLAS, g || {});
-        CAMPOS.forEach(function (c) { var v = num(r[c[0]]); r[c[0]] = v == null || v < c[2] || v > c[3] ? REGLAS[c[0]] : v; });
+        var p = pais(g && g.pais), D = Object.assign({}, REGLAS, p.reglas), r = Object.assign({}, D, g || {}, { pais: p.id });
+        CAMPOS.forEach(function (c) { var v = num(r[c[0]]); r[c[0]] = v == null || v < c[2] || v > c[3] ? D[c[0]] : v; });
         r.rentaZona = Object.assign({}, (g && g.rentaZona) || {});
-        r.zonas = Array.isArray(r.zonas) && r.zonas.length ? r.zonas.slice() : REGLAS.zonas.slice();
-        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(r.hora))) r.hora = REGLAS.hora;
+        r.zonas = Array.isArray(r.zonas) && r.zonas.length ? r.zonas.slice() : D.zonas.slice();
+        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(r.hora))) r.hora = D.hora;
         return r;
     }
+    function campos(id) { return CAMPOS.filter(function (c) { return !c[4] || c[4] === pais(id).id; }); }
+    /* De lo que paga el inquilino, cuánto queda sin impuestos. */
+    function sinImpuestos(r) { return pais(r.pais).ivaDentro ? 1 - (r.iva + r.it) / 100 : 1 / (1 + r.iva / 100); }
 
     /* ---------- cálculo ---------- */
     /* Valor presente de n cuotas iguales a la tasa mensual i. */
@@ -57,7 +72,7 @@
 
     /* Números del proyecto. e: { m2r, renta, obra, prima, mesesObra } · canon: el que se quiere probar. */
     function base(e, r) {
-        var ingreso = e.m2r * e.renta / (1 + r.iva / 100), N = ingreso * (1 - r.caja / 100), K = r.fondoMeses + r.comision;
+        var ingreso = e.m2r * e.renta * sinImpuestos(r), N = ingreso * (1 - r.caja / 100), K = r.fondoMeses + r.comision;
         return { ingreso: ingreso, N: N, K: K, canonMax: (r.recupero * N - e.obra - e.prima) / (r.recupero + K),
             credito: valorPresente(r.cuotaMax / 100 * N, r.creditoTasa / 1200, r.creditoAnios * 12), abiertos: Math.max(0, r.escritura - e.mesesObra) };
     }
@@ -70,7 +85,7 @@
     function aUsd(precio, moneda, tc) {
         if (!esNum(precio)) return null;
         if (moneda === "USD") return precio;
-        return moneda === "PYG" && tc > 0 ? precio / tc : null;
+        return (moneda === "PYG" || moneda === "BOB") && tc > 0 ? precio / tc : null;
     }
     function zonaRegla(zona, r) { var z = sinTildes(zona); return r.zonas.filter(function (x) { return sinTildes(x) === z; })[0] || null; }
 
@@ -113,7 +128,7 @@
         /* pista: el aviso dice avenida, esquina o zona comercial; vale para pedir el punto, no para ofertar */
         var pista = (a.senales || []).some(function (s) { return /avenida|esquina|comercial/.test(s); });
         if (!a.ubic) return fueraDeUso(a) ? { nivel: "no", texto: "el aviso dice que es " + fueraDeUso(a) + "." } : { nivel: "falta", pista: pista, texto: "El aviso no trae el punto GPS: no sabemos si el lugar sirve." };
-        if (!e) return { nivel: "falta", pista: pista, texto: "Está el punto GPS, pero todavía no se midió qué hay alrededor." };
+        if (!e) return { nivel: "falta", medir: true, pista: pista, texto: "Está el punto GPS, pero todavía no se midió qué hay alrededor." };
         if (e.comercios < r.ubicMala || !e.avenida || e.avenida.m > r.ubicLejos) return { nivel: "no", texto: "poco movimiento. " + t };
         return { nivel: e.comercios >= r.ubicBuena && e.avenida && e.avenida.m <= r.ubicAvenida ? "buena" : "dudosa", texto: t };
     }
@@ -123,12 +138,12 @@
         return /(zona rural|area rural|terreno rural|granja|chacra|estancia|ganader|agricol|casa ?quinta|casa de campo|tranquera)/.test(s) ? "rural" : /(barrio|condominio|urbanizacion) (cerrad|privad)[oa]/.test(s) ? "un barrio cerrado" : null;
     }
     var NIVELES = { buena: ["ubicación buena", "ok"], dudosa: ["ubicación dudosa", "warn"], falta: ["falta la ubicación", "warn"], no: ["la ubicación no entra", "bad"] };
-    /* Link de Google Maps o «-25.28, -57.63» → { lat, lng }, solo dentro de Paraguay. */
-    function leerCoord(t) {
+    /* Link de Google Maps o «-25.28, -57.63» → { lat, lng }, solo dentro del país (sin país, Paraguay). */
+    function leerCoord(t, id) {
         t = String(t || ""); try { t = decodeURIComponent(t); } catch (e) {}
         var m = /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/.exec(t) || /@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/.exec(t) || /[?&](?:q|ll|query|destination|center)=(-?\d{1,2}\.\d+),\s*\+?(-?\d{1,3}\.\d+)/.exec(t) || /\/(?:search|place)\/(-?\d{1,2}\.\d+),\s*\+?(-?\d{1,3}\.\d+)/.exec(t) || /^\s*(-?\d{1,2}\.\d+)\s*[,;]\s*(-?\d{1,3}\.\d+)\s*$/.exec(t);
-        if (!m) return null; var la = Number(m[1]), lo = Number(m[2]);
-        return la > -28 && la < -19 && lo > -63 && lo < -54 ? { lat: la, lng: lo } : null;
+        if (!m) return null; var la = Number(m[1]), lo = Number(m[2]), q = pais(id).limites;
+        return la > q[0] && la < q[1] && lo > q[2] && lo < q[3] ? { lat: la, lng: lo } : null;
     }
 
     /* ---------- propuesta al dueño ---------- */
@@ -143,7 +158,7 @@
             cond.push(p((precio > 0 ? "Precio de compra: " + usd(precio) : "Precio de compra: a acordar antes de la firma") + ", con escritura en el mes " + r.escritura + ". La prima y los cánones pagados desde la apertura se descuentan de ese precio."));
         } else cond.push(p("Canon, prima y precio de compra: a conversar después de una visita."));
         cond.push(p((a.tipo === "local" ? "La remodelación" : "La construcción") + " corre por cuenta de " + emp + "."));
-        var carta = "Asunción, " + Number(hoy.slice(8, 10)) + " de " + MES[Number(hoy.slice(5, 7)) - 1] + " de " + hoy.slice(0, 4) + "\n\nA: " + (a.contacto || "Propietario/a del inmueble") + "\nRef.: " + (a.titulo || "Inmueble") + (lugar ? " (" + lugar + ")" : "")
+        var carta = pais(r.pais).ciudad + ", " + Number(hoy.slice(8, 10)) + " de " + MES[Number(hoy.slice(5, 7)) - 1] + " de " + hoy.slice(0, 4) + "\n\nA: " + (a.contacto || "Propietario/a del inmueble") + "\nRef.: " + (a.titulo || "Inmueble") + (lugar ? " (" + lugar + ")" : "")
             + "\n\nDe nuestra consideración:\n\nEn " + emp + " desarrollamos y alquilamos locales comerciales. Nos interesa su inmueble y le hacemos llegar esta propuesta:\n\n" + cond.join("\n")
             + (f.presentacion ? "\n\nQuiénes somos y qué proyectos hicimos: " + f.presentacion : "") + "\n\nEsta propuesta es una carta de intención, no obliga a ninguna de las partes y queda sujeta a la visita, a la revisión de los títulos y a la firma del contrato.\n\nQuedamos a disposición para coordinar una visita y conversar los detalles.\n\nAtentamente,\n" + pie.join("\n");
         var hola = "Hola" + (a.contacto ? ", " + a.contacto : "") + ". Le escribo de " + emp + " por su aviso «" + (a.titulo || "inmueble") + "»" + (lugar ? ", en " + lugar : "") + (a.link ? ": " + a.link : ".");
@@ -151,13 +166,13 @@
             corto: hola + "\n\nNos interesa alquilarlo por 10 años con opción de compra, y la obra corre por nuestra cuenta." + (canon > 0 ? " Le proponemos " + usd(canon) + " por mes y " + usd(c.sup.prima) + " de prima a la firma" + (precio > 0 ? ", con un precio de compra de " + usd(precio) + " al mes " + r.escritura + ". La prima y los cánones pagados desde la apertura se descuentan de ese precio" : "") + "." : "") + " Es una propuesta inicial, sujeta a la visita y a la revisión de los títulos." + (f.presentacion ? "\n\nQuiénes somos: " + f.presentacion : "") + "\n\n¿Podemos coordinar una visita?" + (pie.length ? "\n" + pie.join(" · ") : ""),
             ubicacion: hola + "\n\n¿Me pasa la ubicación exacta por Google Maps? Nos interesa para locales comerciales y con eso le hacemos una propuesta." + (pie.length ? "\n" + pie.join(" · ") : "") };
     }
-    /* Teléfono de Paraguay (o con código de país) → número para wa.me. */
-    function telWa(t) { var d = String(t || "").replace(/\D/g, "").replace(/^00/, ""); if (/^09\d{8}$/.test(d)) d = "595" + d.slice(1); else if (/^9\d{8}$/.test(d)) d = "595" + d; return /^\d{10,15}$/.test(d) && d[0] !== "0" ? d : null; }
+    /* Teléfono del país (o con código de país) → número para wa.me. */
+    function telWa(t, id) { var p = pais(id), d = String(t || "").replace(/\D/g, "").replace(/^00/, ""), m = p.telLocal.exec(d); if (m) d = p.tel + m[1]; return /^\d{10,15}$/.test(d) && d[0] !== "0" ? d : null; }
 
     function numeros(a, reglasG, tc) {
         var r = reglas(reglasG), s = supuestos(a, r), pedido = aUsd(num(a.precio), a.moneda, tc), venta = a.operacion === "venta", falta = [];
         if (a.precioDudoso) { pedido = null; falta.push("un precio creíble (publicaron " + precioTexto(a) + ")"); }
-        else if (!(pedido > 0)) { pedido = null; falta.push(a.precio > 0 && a.moneda === "PYG" ? "tipo de cambio del día" : venta ? "precio de venta" : a.operacion === "alquiler" ? "alquiler mensual" : "precio"); }
+        else if (!(pedido > 0)) { pedido = null; falta.push(a.precio > 0 && a.moneda && a.moneda !== "USD" ? "tipo de cambio del día" : venta ? "precio de venta" : a.operacion === "alquiler" ? "alquiler mensual" : "precio"); }
         if (!(s.m2r > 0)) falta.push("m²");
         if (!a.operacion) falta.push("si es venta o alquiler");
         if (s.m2r > 0 && s.obra == null) falta.push("costo de la remodelación");
@@ -296,7 +311,7 @@
         } catch (e) { return null; }
     }
     function idDe(link) { var l = linkLimpio(link) || String(link), a = 2166136261, b = 5381; for (var i = 0; i < l.length; i++) { a = Math.imul(a ^ l.charCodeAt(i), 16777619) >>> 0; b = (Math.imul(b, 33) + l.charCodeAt(i)) >>> 0; } return a.toString(36) + b.toString(36); }
-    var FUENTES = { "clasipar.paraguay.com": "Clasipar", "infocasas.com.py": "InfoCasas", "remax.com.py": "RE/MAX", "century21.com.py": "Century 21", "mercadolibre.com.py": "MercadoLibre", "facebook.com": "Facebook", "fb.com": "Facebook", "instagram.com": "Instagram", "wa.me": "WhatsApp" };
+    var FUENTES = { "clasipar.paraguay.com": "Clasipar", "infocasas.com.py": "InfoCasas", "remax.com.py": "RE/MAX", "century21.com.py": "Century 21", "mercadolibre.com.py": "MercadoLibre", "remax.bo": "RE/MAX Bolivia", "infocasas.com.bo": "InfoCasas", "c21.com.bo": "Century 21", "mercadolibre.com.bo": "MercadoLibre", "clasificados.eldeber.com.bo": "El Deber", "bieninmuebles.com.bo": "Bien Inmuebles", "ultracasas.com": "UltraCasas", "facebook.com": "Facebook", "fb.com": "Facebook", "instagram.com": "Instagram", "wa.me": "WhatsApp" };
     function fuenteDe(link) { var l = linkLimpio(link); if (!l) return "Carga manual"; var h = l.slice(8).split("/")[0], k = Object.keys(FUENTES).filter(function (d) { return h === d || h.slice(-d.length - 1) === "." + d; })[0]; return k ? FUENTES[k] : h; }
 
     function palabras(t) { var o = {}; sinTildes(t).split(/[^a-z0-9]+/).forEach(function (p) { if (p.length > 3 && !/^(vendo|venta|alquilo|alquiler|terreno|terrenos|local|locales|zona|sobre|para|oportunidad|lote|excelente|hermoso|metros)$/.test(p)) o[p] = 1; }); return Object.keys(o); }
@@ -333,9 +348,9 @@
         return o;
     }
 
-    function precioTexto(a) { return a.precio > 0 && a.moneda ? (a.moneda === "PYG" ? "Gs " : "USD ") + redondo(a.precio) + (a.operacion === "alquiler" ? " por mes" : "") : "sin dato"; }
+    function precioTexto(a) { return a.precio > 0 && a.moneda ? SIMBOLO[a.moneda] + redondo(a.precio) + (a.operacion === "alquiler" ? " por mes" : "") : "sin dato"; }
 
-    var API = { REGLAS: REGLAS, CAMPOS: CAMPOS, ESTADOS: ESTADOS, VEREDICTOS: VEREDICTOS, reglas: reglas, base: base, conCanon: conCanon, valorPresente: valorPresente, supuestos: supuestos, calcular: calcular, preguntas: preguntas,
+    var API = { PAISES: PAISES, pais: pais, campos: campos, SIMBOLO: SIMBOLO, REGLAS: REGLAS, CAMPOS: CAMPOS, ESTADOS: ESTADOS, VEREDICTOS: VEREDICTOS, reglas: reglas, base: base, conCanon: conCanon, valorPresente: valorPresente, supuestos: supuestos, calcular: calcular, preguntas: preguntas,
         ordenar: ordenar, vieja: vieja, restas: restas, aUsd: aUsd, usd: usd, redondo: redondo, uno: uno, sinTildes: sinTildes, dias: dias, zonaRegla: zonaRegla, numEs: numEs, leerM2: leerM2, leerPrecio: leerPrecio, precioRaro: precioRaro,
         leerSenales: leerSenales, leerRiesgos: leerRiesgos, linkLimpio: linkLimpio, idDe: idDe, fuenteDe: fuenteDe, mismo: mismo, duplicados: duplicados, compararPrecio: compararPrecio, precioTexto: precioTexto, lista: lista, ubicacion: ubicacion, NIVELES: NIVELES, leerCoord: leerCoord, propuesta: propuesta, telWa: telWa };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.INB = API;

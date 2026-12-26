@@ -184,3 +184,41 @@ test("configuración de arranque: se escribe una vez y no pisa lo que cambió el
     let d = null; const db = { collection: () => ({ doc: () => ({ get: async () => ({ exists: !!d, data: () => d }), set: async (x) => { d = Object.assign({}, d, x); } }) }) };
     await S.asegurarCfg(db); assert.equal(d.hora, "07:40"); d.prima = 5; await S.asegurarCfg(db); assert.equal(d.prima, 5);
 });
+
+/* ---------- Bolivia ---------- */
+const BO = L.reglas({ pais: "bo" });
+const rx = (n, o = {}) => ({ slug: "venta-terreno-santa-cruz-de-la-sierra-norte-" + n, status_listing_id: 2, date_of_listing: "2026-11-02", hidden_price: false, listing_information: { land_m2: 1000, construction_area_m: 0, subtype_property: { name: "Terreno Comercial" } }, transaction_type: { name: "Venta" }, multimedias: [],
+    location: { first_address: "Av. Prueba", latitude: "-17.75000100", longitude: "-63.17000200", zone: { name: "Norte" }, city: { name: "Santa Cruz de la Sierra" } }, presentation_agent: { user: { name_to_show: "Asesor Prueba", phone_number: "59171234567", email: "asesor@ejemplo.com" }, office: { name: "Oficina Prueba" } }, price: { amount: 100000, currency_id: 2 }, ...o });
+const pagina = (props) => '<div id="app" data-page="' + JSON.stringify({ props }).replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '"></div>';
+const CIUDAD = [{ cities: [{ name: "x", latitude: "-17.78342170", longitude: "-63.18208530" }] }];
+const cfgBo = () => ({ inb_cfg: { reglas: { remitente: "dueno@ejemplo.com", firma: "Persona Prueba", zonas: ["Luque"] } }, inb_bo_cfg: { reglas: { zonas: ["Santa Cruz de la Sierra"] } }, hold_tc: { "2026-12": { dias: { "24": { py: 6200, bo: 11.68 } } } } });
+const remax = (l, pedidas = []) => web((u) => { pedidas.push(u); if (/robots/.test(u)) return "User-agent: *\nAllow: /"; if (/overpass/.test(u)) return JSON.stringify({ elements: [{ type: "count", tags: { total: "50" } }] }); if (/venta\/terreno-comercial\/santa-cruz-de-la-sierra$/.test(u)) return pagina({ cities: CIUDAD, listingsData: { last_page: 1, data: l } }); if (/\/search\//.test(u)) return pagina({ listingsData: { last_page: 1, data: [] } }); return pagina({ listing: { ...l[0], price: undefined, prices: l[0].price, title: "Terreno en la avenida", description_website: "<b>Zona comercial</b>, sobre avenida" } }); });
+
+test("Bolivia: impuestos sobre el precio final, zonas propias, y Paraguay no cambia", () => {
+    const e = { m2r: 500, renta: 12, obra: 0, prima: 0, mesesObra: 6 }; cerca(L.base(e, BO).ingreso, 500 * 12 * 0.84, 0.01); cerca(L.base(e, R).ingreso, 6000 / 1.1, 0.01);
+    assert.equal(BO.zonas[0], "Santa Cruz de la Sierra"); assert.equal(R.zonas[0], "Asunción"); assert.equal(L.reglas({ pais: "xx" }).pais, "py"); assert.ok(!L.campos("py").some((c) => c[0] === "it")); assert.ok(L.campos("bo").some((c) => c[0] === "it"));
+    assert.equal(L.calcular(aviso({ precio: 5000, moneda: "BOB" }), BO, 11.68).pedido, 5000 / 11.68); assert.equal(L.precioTexto(aviso({ precio: 5000, moneda: "BOB" })), "Bs 5.000 por mes");
+    assert.equal(L.telWa("712 34567", "bo"), "59171234567"); assert.equal(L.telWa("+591 71234567", "bo"), "59171234567"); assert.deepEqual(L.leerCoord("-17.78, -63.18", "bo"), { lat: -17.78, lng: -63.18 }); assert.equal(L.leerCoord("-17.78, -63.18"), null);
+    const a = aviso({ operacion: "venta", precio: 100000, m2: 1000 }); assert.match(L.propuesta(a, L.calcular(a, BO, null), BO, {}, "2026-12-26").carta, /^Santa Cruz de la Sierra, 26 de/);
+});
+test("Bolivia: corrida completa con RE/MAX, en sus propias colecciones", async () => {
+    const D = memoria(cfgBo()), db = S.enPais(D, "bo"), u = [], l = [rx(1), rx(2, { status_listing_id: 8 }), rx(3, { listing_information: { land_m2: 300, subtype_property: { name: "Terreno" } } }), rx(4, { location: { ...rx(4).location, latitude: "-17.78342170", longitude: "-63.18208530" } }), rx(5, { price: { amount: 1168000, currency_id: 1 } }), rx(6, { location: { ...rx(6).location, city: { name: "Cochabamba" } } })];
+    let r = await S.correr({ db, ahora: AHORA, origen: "a mano", fetchFn: remax(l, u), pausa: 0 }); assert.equal(r.ok, true, r.fallas.join()); assert.equal(r.nuevos, 3); assert.equal(r.chicos, 1); assert.equal(r.tc.v, 11.68); assert.equal(D.D.inb_aviso, undefined);
+    const de = (n) => Object.values(D.D.inb_bo_aviso).find((a) => a.link.endsWith("-" + n)), a = de(1); assert.equal(a.m2, 1000); assert.equal(a.moneda, "USD"); assert.equal(a.tel, "59171234567"); assert.equal(a.correo, "asesor@ejemplo.com"); assert.equal(a.titulo, "Terreno en la avenida"); assert.equal(a.descripcion, "Zona comercial , sobre avenida"); assert.equal(a.fichaLeida, true); assert.equal(a.entorno.comercios, 50);
+    assert.equal(de(4).ubic, null); assert.equal(de(5).moneda, "BOB"); assert.ok(u.every((x) => /^https:\/\/(remax\.bo|overpass-api\.de)\//.test(x)));
+    l[0].price = { amount: 80000, currency_id: 2 }; r = await S.correr({ db, ahora: new Date("2026-12-26T11:45:00Z"), origen: "programada", fetchFn: remax(l), pausa: 0 }); assert.equal(r.nuevos, 0); assert.equal(r.bajas, 1); assert.equal(de(1).precio, 80000); assert.equal(de(1).descripcion, "Zona comercial , sobre avenida");
+});
+test("Bolivia: si el sitio bloquea se corta; si no conoce la ciudad no se cuela otra", async () => {
+    let n = 0, D = memoria(cfgBo()), r = await S.correr({ db: S.enPais(D, "bo"), ahora: AHORA, origen: "a mano", fetchFn: web((u) => (/robots/.test(u) ? "User-agent: *\nAllow: /" : (n++, { s: 403, h: "" }))), pausa: 0 }); assert.equal(r.ok, false); assert.equal(n, 1);
+    D = memoria(cfgBo()); r = await S.correr({ db: S.enPais(D, "bo"), ahora: AHORA, origen: "a mano", fetchFn: remax([rx(1, { location: { ...rx(1).location, city: { name: "Cochabamba" } } })]), pausa: 0 }); assert.equal(r.nuevos, 0); assert.deepEqual(D.D.inb_bo_aviso || {}, {});
+});
+test("Bolivia: arranca con la firma de Paraguay y sus propias reglas; los pedidos del panel van a su país", async () => {
+    const x = cfgBo(); delete x.inb_bo_cfg; const D = memoria(x), db = S.enPais(D, "bo"); await S.asegurarCfg(db); const c = D.D.inb_bo_cfg.reglas; assert.equal(c.firma, "Persona Prueba"); assert.equal(c.remitente, "dueno@ejemplo.com"); assert.equal(c.iva, 13); assert.equal(c.zonas[0], "Santa Cruz de la Sierra"); assert.deepEqual(D.D.inb_cfg.reglas.zonas, ["Luque"]);
+    const ref = db.collection("inb_orden").doc("o"); await S.atenderOrden({ db, ref, o: { tipo: "leer", link: "https://remax.bo/propiedad/" + rx(1).slug, pais: "bo" }, ahora: AHORA, fetchFn: remax([rx(1)]), pausa: 0 }); const o = D.D.inb_orden.o; assert.equal(o.estado, "listo", o.error); assert.equal(D.D.inb_bo_aviso[o.aviso].precio, 100000);
+    await S.atenderOrden({ db, ref, o: { tipo: "leer", link: "https://www.infocasas.com.bo/x/1", pais: "bo" }, ahora: AHORA, fetchFn: remax([rx(1)]), pausa: 0 }); assert.equal(D.D.inb_orden.o.estado, "error");
+});
+test("ubicaciones: primero las de la ciudad principal", async () => {
+    const p = { ubic: { lat: -17.7, lng: -63.1 }, entorno: null, porMedir: true, tipo: "terreno" }, l = {}; for (let i = 0; i < 9; i++) l["a" + i] = { ...p, medirYa: false }; l.z = { ...p, medirYa: true };
+    const D = memoria({ inb_bo_aviso: l }); await S.medirPendientes({ db: S.enPais(D, "bo"), ahora: AHORA, fetchFn: async () => ({ status: 200, text: async () => JSON.stringify({ elements: [{ type: "count", tags: { total: "5" } }] }) }), pausa: 0 });
+    assert.equal(D.D.inb_bo_aviso.z.entorno.comercios, 5); assert.equal(D.D.inb_bo_aviso.z.medirYa, false); assert.equal(Object.values(D.D.inb_bo_aviso).filter((a) => a.porMedir).length, 4);
+});

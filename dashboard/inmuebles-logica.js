@@ -2,9 +2,9 @@
    Inmobiliarias del grupo · lógica (sin pantalla; se prueba en pruebas/inmuebles.test.js).
    Empresas que viven de alquilar:
    - Pavel Corp (Bolivia: Pavelcorp SRL · Paraguay: Proverbios EAS): inmuebles propios alquilados a terceros.
-   - S&P (Paraguay): plazas comerciales, propias o alquiladas a un dueño, que se desarrollan y se alquilan
+   - S&P (Paraguay y Bolivia): plazas comerciales, propias o alquiladas a un dueño, que se desarrollan y se alquilan
      por local.
-   El mismo módulo sirve a las tres; cada una guarda sus datos aparte (inm/<empresa>/…) y nunca se mezclan.
+   El mismo módulo sirve a todas; cada una guarda sus datos aparte (inm/<empresa>/…) y nunca se mezclan.
    Datos:
      propiedad: { id, nombre, direccion, ciudad, tenencia: "propia" | "alquilada", costoAlquiler, costoFijo, finTenencia }
      unidad:    { id, propiedad, nombre, tipo, m2, rentaLista }          (lo que se alquila: un local, un depto, una casa)
@@ -19,7 +19,9 @@
         "pavel-bo": { id: "pavel-bo", logo: "pavelcorp-logo.webp", grupo: "Pavel Corp", nombre: "Pavel Corp · Bolivia", razon: "Pavelcorp SRL", pais: "bolivia", moneda: "Bs", rubro: "inmuebles", erp: "ae537242-6516-4b36-bcab-0be659f654e4" },
         "pavel-py": { id: "pavel-py", logo: "proverbios-logo.webp", grupo: "Pavel Corp", nombre: "Pavel Corp · Paraguay", razon: "Proverbios EAS", pais: "paraguay", moneda: "Gs", rubro: "inmuebles", erp: "d15b47c3-7eb4-44c8-b18e-b350bf0b62d2" },
         /* S&P Desarrolladora y SIP son la misma empresa (director, 25/12/2026). */
-        "sp-py": { id: "sp-py", logo: "sp-logo.webp", grupo: "S&P", nombre: "S&P · Paraguay", razon: "S&P", pais: "paraguay", moneda: "Gs", rubro: "plazas", erp: "0e6be641-9ab9-46e0-977c-ccb132342bdc" }
+        "sp-py": { id: "sp-py", logo: "sp-logo.webp", grupo: "S&P", nombre: "S&P · Paraguay", razon: "S&P", pais: "paraguay", moneda: "Gs", rubro: "plazas", erp: "0e6be641-9ab9-46e0-977c-ccb132342bdc", buscador: "py" },
+        /* Pedida por el director el 25/12/2026. Falta crear la empresa en el ERP: cuando exista, poner su key en «erp». */
+        "sp-bo": { id: "sp-bo", logo: "sp-logo.webp", grupo: "S&P", nombre: "S&P · Bolivia", razon: "S&P", pais: "bolivia", moneda: "Bs", rubro: "plazas", erp: null, buscador: "bo" }
     };
     /* Palabras de cada rubro: en Pavel Corp se habla de inmuebles; en S&P, de plazas y locales. */
     var TEXTOS = {

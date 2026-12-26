@@ -483,9 +483,12 @@ Hecho:
   Century 21 cierra `/busqueda` en robots.txt; Properati no tiene sitio en Paraguay. No se saltean: esos avisos se cargan a mano.
 - Las novedades van solo al panel. Con «Sí va» se arma la propuesta; por correo la manda `inmueblesOrden` (secreto `INM_CORREO_CLAVE`), por WhatsApp con link.
 - Ubicación: punto GPS + OpenStreetMap; lo rural o sin tráfico no se muestra.
-- **Para otros países** (pedido del 25/12): hacen falta por país la fuente de avisos permitida, zonas, moneda y tipo de cambio, impuestos, renta, costo de obra,
-  límites del mapa, código de teléfono y revisión legal del modelo de opción. Hoy eso está fijo para Paraguay.
+- **Bolivia** (pedido del 25/12): `sp-bo` en el tablero y `buscador-inmuebles.html?p=bo`; datos en `inb_bo_*`, pedidos en `inb_orden` con `pais`. Fuente automática: RE/MAX Bolivia (robots.txt abierto, sin condiciones publicadas; revisado el 25/12/2026).
+- **Otro país**: sumarlo en `PAISES` de `buscador-logica.js`, darle una fuente permitida en `FUENTES` del servidor y habilitar sus colecciones en las reglas.
+  Hacen falta zonas, moneda y tipo de cambio, impuestos, renta, costo de obra y revisión legal del modelo de opción.
 Falta (del director):
+- S&P Bolivia: crear la empresa en el ERP (el conector no puede), confirmar razón social y NIT; después, poner su key en `inmuebles-logica.js` y sumarla a la vista del grupo.
+- S&P Bolivia: renta, costo de obra, prima y crédito reales (arrancan con los de Paraguay) y revisión legal del modelo de opción.
 - Cargar las rentas reales por zona y el costo de remodelación de los locales que interesen.
 - Si quiere InfoCasas o RE/MAX automáticos: pedirles permiso por escrito.
 
