@@ -17,7 +17,7 @@ function datos() {
 const HOY = "2026-12-09";
 
 test("las tres empresas inmobiliarias existen, cada una con su país, moneda y rubro", () => {
-    assert.deepStrictEqual(Object.keys(I.EMPRESAS), ["pavel-bo", "pavel-py", "sp-py"]);
+    assert.deepStrictEqual(Object.keys(I.EMPRESAS), ["pavel-bo", "pavel-py", "sp-py", "sip-py"]);
     assert.strictEqual(I.empresa("pavel-bo").moneda, "Bs"); assert.strictEqual(I.empresa("pavel-py").moneda, "Gs");
     assert.strictEqual(I.empresa("sp-py").rubro, "plazas"); assert.strictEqual(I.textos(I.empresa("sp-py")).unidades, "Locales");
     assert.strictEqual(I.textos(I.empresa("pavel-bo")).propiedades, "Inmuebles"); assert.strictEqual(I.empresa("otra"), null);

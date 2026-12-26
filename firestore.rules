@@ -88,10 +88,18 @@ service cloud.firestore {
     // ---------- Inmobiliarias del grupo (inmuebles.html): Pavel Corp Bolivia, Proverbios (Paraguay) y S&P (Paraguay) ----------
     // Inmuebles o plazas, unidades, contratos de alquiler y cobros, separados por empresa. Por ahora solo Dirección General.
     match /inm/{emp}/{col}/{id} {
-      allow read, delete: if dueno() && emp in ['pavel-bo', 'pavel-py', 'sp-py'] && col in ['propiedad', 'unidad', 'contrato', 'cobro'];
-      allow create, update: if dueno() && emp in ['pavel-bo', 'pavel-py', 'sp-py'] && col in ['propiedad', 'unidad', 'contrato', 'cobro']
+      allow read, delete: if dueno() && emp in ['pavel-bo', 'pavel-py', 'sp-py', 'sip-py'] && col in ['propiedad', 'unidad', 'contrato', 'cobro'];
+      allow create, update: if dueno() && emp in ['pavel-bo', 'pavel-py', 'sp-py', 'sip-py'] && col in ['propiedad', 'unidad', 'contrato', 'cobro']
         && request.resource.data.size() <= 20 && texto('por', 120);
     }
+
+    // Buscador de inmuebles de SIP (buscador-inmuebles.html). Solo Dirección General; las búsquedas las escribe el servidor.
+    match /inb_aviso/{id} { allow read: if dueno(); allow create, update: if dueno() && request.resource.data.size() <= 45; }
+    match /inb_cfg/{d} { allow read: if dueno(); allow write: if dueno() && d == 'reglas' && request.resource.data.size() <= 45; }
+    match /inb_cfg_hist/{d} { allow read: if dueno(); allow create: if dueno() && soloCampos(['fecha', 'por', 'cambios']); }
+    match /inb_orden/{d} { allow read: if dueno(); allow create: if dueno() && soloCampos(['tipo', 'link', 'fecha', 'por', 'estado']) && request.resource.data.tipo in ['buscar', 'leer']; }
+    match /inb_estado/{d} { allow read: if dueno(); }
+    match /inb_corrida/{d} { allow read: if dueno(); }
 
     // ---------- Hybrid (hybrid.html): modelo de franquicia con venta de equipos. Por ahora solo Dirección General ----------
     /* Hybrid y Xtreme (sin ERP por ahora): totales de Xperto por mes y sucursal, sin nombres de clientes. Solo Dirección General. */
