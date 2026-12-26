@@ -8,6 +8,8 @@
      { link, fuente, titulo, tipo: "terreno"|"local", operacion: "alquiler"|"venta", zona, direccion, m2,
        precio, moneda: "USD"|"PYG", publicado, contacto, fotos: [], descripcion, confirmar: [], senales: [], riesgos: [],
        visto1, visto2, historial: [{ f, precio, moneda }], baja: { f, de, a, moneda } | null, duplicadoDe,
+       ubic: { lat, lng, de }, entorno: { comercios, avenida: { m, nombre }, f }, ubicOk: true|false|null (lo que dice el director),
+       decision: "si"|"no"|null, tel, correo, propuestas: [{ f, medio, para, por, asunto, texto }],
        estado, motivo, notas: [], sup: { m2Rent, renta, rentaReal, costoM2, obraTotal, prima, mesesObra } }
    Lo que no figura en el aviso queda null («sin dato»): nunca se completa con un valor inventado.
    ===================================================================================================== */
@@ -19,7 +21,7 @@
         obraM2: 250, pctRent: 50, pctRentGrande: 35, loteGrande: 3000, pctRentLocal: 100, iva: 10, caja: 10, prima: 20000,
         fondoMeses: 6, comision: 0.55, recupero: 36, mesesObra: 6, escritura: 60, creditoAnios: 10, creditoTasa: 9, cuotaMax: 70,
         oferta: 90, renta: 12, rentaZona: {}, zonas: ["Asunción", "Lambaré", "Fernando de la Mora", "San Lorenzo", "Luque", "Mariano Roque Alonso"],
-        m2Prioridad: 700, hora: "07:40", activo: true, destinatarios: [], maxLecturas: 120, topeMes: 4000, costoLectura: 0
+        m2Prioridad: 700, hora: "07:40", activo: true, razon: "S&P Desarrolladora", ubicBuena: 30, ubicMala: 10, ubicAvenida: 200, ubicLejos: 500, maxLecturas: 120, topeMes: 4000, costoLectura: 0
     };
     /* [clave, rótulo, mínimo, máximo] de lo que se edita como número. */
     var CAMPOS = [
@@ -29,7 +31,8 @@
         ["comision", "Comisión inmobiliaria (cánones)", 0, 12], ["recupero", "Recupero máximo (meses desde la apertura)", 1, 240], ["mesesObra", "Meses de obra", 0, 48],
         ["escritura", "Escritura: mes desde la firma", 1, 240], ["creditoAnios", "Crédito: años", 1, 40], ["creditoTasa", "Crédito: % anual en USD", 0, 60],
         ["cuotaMax", "Cuota máxima: % del flujo", 1, 100], ["oferta", "Oferta de apertura: % del máximo", 1, 100], ["renta", "Renta a inquilinos por defecto (USD/m² con IVA)", 0, 500],
-        ["m2Prioridad", "Prioridad: desde cuántos m²", 0, 1e6], ["maxLecturas", "Lecturas por corrida (tope)", 5, 200], ["topeMes", "Lecturas por mes (tope)", 100, 10000], ["costoLectura", "Costo por lectura (USD)", 0, 1]
+        ["m2Prioridad", "Prioridad: desde cuántos m²", 0, 1e6],
+        ["ubicBuena", "Ubicación buena: desde cuántos comercios a 600 m", 1, 2000], ["ubicMala", "Ubicación que no entra: menos de cuántos comercios a 600 m", 0, 2000], ["ubicAvenida", "Ubicación buena: avenida o ruta a menos de (metros)", 10, 1000], ["ubicLejos", "Ubicación que no entra: avenida o ruta a más de (metros)", 50, 1000], ["maxLecturas", "Lecturas por corrida (tope)", 5, 200], ["topeMes", "Lecturas por mes (tope)", 100, 10000], ["costoLectura", "Costo por lectura (USD)", 0, 1]
     ];
     var ESTADOS = ["Nuevo", "Contactado", "Visitado", "Carta enviada", "Negociando", "Cerrado", "Descartado"];
     var VEREDICTOS = ["VA", "VA CON AJUSTES", "SIN DATOS", "NO VA"];
@@ -44,7 +47,6 @@
         CAMPOS.forEach(function (c) { var v = num(r[c[0]]); r[c[0]] = v == null || v < c[2] || v > c[3] ? REGLAS[c[0]] : v; });
         r.rentaZona = Object.assign({}, (g && g.rentaZona) || {});
         r.zonas = Array.isArray(r.zonas) && r.zonas.length ? r.zonas.slice() : REGLAS.zonas.slice();
-        r.destinatarios = Array.isArray(r.destinatarios) ? r.destinatarios.slice() : [];
         if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(r.hora))) r.hora = REGLAS.hora;
         return r;
     }
@@ -98,6 +100,61 @@
 
     /* Todo sobre un aviso: supuestos, números con el canon máximo, con el pedido, máximo, veredicto y oferta. */
     function calcular(a, reglasG, tc) {
+        var c = numeros(a, reglasG, tc); c.ubic = ubicacion(a, reglasG);
+        /* los números no alcanzan: si la ubicación no entra en el negocio, no va aunque cierre la cuenta */
+        if (c.ubic.nivel === "no" && /^VA/.test(c.veredicto)) { c.porUbicacion = true; c.veredicto = "NO VA"; c.razon = "Los números cierran, pero la ubicación no entra en el negocio: " + c.ubic.texto; c.cambiar = "Si conocés el lugar y te sirve, marcalo en «Ubicación»."; }
+        return c;
+    }
+    /* ¿Dónde está? Con el punto GPS se cuentan los comercios y la avenida más cercana (OpenStreetMap). Manda lo que diga el director. */
+    function ubicacion(a, reglasG) {
+        var r = reglas(reglasG), e = a.entorno, t = e ? e.comercios + (e.comercios === 1 ? " comercio" : " comercios") + " a menos de 600 m y " + (e.avenida ? "avenida o ruta a " + redondo(e.avenida.m) + " m" + (e.avenida.nombre ? " (" + e.avenida.nombre + ")" : "") : "ninguna avenida a menos de 1 km") + "." : "";
+        if (a.ubicOk === true) return { nivel: "buena", texto: "La confirmaste vos." + (t ? " Alrededor: " + t : "") };
+        if (a.ubicOk === false) return { nivel: "no", texto: "dijiste que el lugar no sirve." };
+        /* pista: el aviso dice avenida, esquina o zona comercial; vale para pedir el punto, no para ofertar */
+        var pista = (a.senales || []).some(function (s) { return /avenida|esquina|comercial/.test(s); });
+        if (!a.ubic) return fueraDeUso(a) ? { nivel: "no", texto: "el aviso dice que es " + fueraDeUso(a) + "." } : { nivel: "falta", pista: pista, texto: "El aviso no trae el punto GPS: no sabemos si el lugar sirve." };
+        if (!e) return { nivel: "falta", pista: pista, texto: "Está el punto GPS, pero todavía no se midió qué hay alrededor." };
+        if (e.comercios < r.ubicMala || !e.avenida || e.avenida.m > r.ubicLejos) return { nivel: "no", texto: "poco movimiento. " + t };
+        return { nivel: e.comercios >= r.ubicBuena && e.avenida && e.avenida.m <= r.ubicAvenida ? "buena" : "dudosa", texto: t };
+    }
+    /* El modelo es para la mancha urbana con mucho tráfico: esto lo dice el propio aviso. */
+    function fueraDeUso(a) {
+        var s = sinTildes([a.titulo, a.direccion, a.descripcion].join(" . "));
+        return /(zona rural|area rural|terreno rural|granja|chacra|estancia|ganader|agricol|casa ?quinta|casa de campo|tranquera)/.test(s) ? "rural" : /(barrio|condominio|urbanizacion) (cerrad|privad)[oa]/.test(s) ? "un barrio cerrado" : null;
+    }
+    var NIVELES = { buena: ["ubicación buena", "ok"], dudosa: ["ubicación dudosa", "warn"], falta: ["falta la ubicación", "warn"], no: ["la ubicación no entra", "bad"] };
+    /* Link de Google Maps o «-25.28, -57.63» → { lat, lng }, solo dentro de Paraguay. */
+    function leerCoord(t) {
+        t = String(t || ""); try { t = decodeURIComponent(t); } catch (e) {}
+        var m = /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/.exec(t) || /@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/.exec(t) || /[?&](?:q|ll|query|destination|center)=(-?\d{1,2}\.\d+),\s*\+?(-?\d{1,3}\.\d+)/.exec(t) || /\/(?:search|place)\/(-?\d{1,2}\.\d+),\s*\+?(-?\d{1,3}\.\d+)/.exec(t) || /^\s*(-?\d{1,2}\.\d+)\s*[,;]\s*(-?\d{1,3}\.\d+)\s*$/.exec(t);
+        if (!m) return null; var la = Number(m[1]), lo = Number(m[2]);
+        return la > -28 && la < -19 && lo > -63 && lo < -54 ? { lat: la, lng: lo } : null;
+    }
+
+    /* ---------- propuesta al dueño ---------- */
+    /* Lleva la oferta de apertura, nunca el máximo. En alquiler el precio de compra se deja a acordar: el dueño no publicó uno. */
+    function propuesta(a, c, reglasG, firma, hoy) {
+        var r = reglas(reglasG), f = firma || {}, emp = f.razon || r.razon, MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+        var lugar = [a.direccion, a.zona].filter(Boolean).join(", "), o = c.oferta, canon = o && Math.floor(o.canon / 10) * 10, precio = o && a.operacion === "venta" ? Math.floor(o.precio / 1000) * 1000 : 0, n = 0, pie = [f.nombre, f.cargo, emp, f.tel].filter(Boolean);
+        function p(t) { return ++n + ". " + t; }
+        var cond = [p("Alquiler por 10 años, con opción de compra a favor de " + emp + ".")];
+        if (canon > 0) {
+            cond.push(p("Canon mensual: " + usd(canon) + "."), p("Prima por la opción: " + usd(c.sup.prima) + ", a la firma del contrato."));
+            cond.push(p((precio > 0 ? "Precio de compra: " + usd(precio) : "Precio de compra: a acordar antes de la firma") + ", con escritura en el mes " + r.escritura + ". La prima y los cánones pagados desde la apertura se descuentan de ese precio."));
+        } else cond.push(p("Canon, prima y precio de compra: a conversar después de una visita."));
+        cond.push(p((a.tipo === "local" ? "La remodelación" : "La construcción") + " corre por cuenta de " + emp + "."));
+        var carta = "Asunción, " + Number(hoy.slice(8, 10)) + " de " + MES[Number(hoy.slice(5, 7)) - 1] + " de " + hoy.slice(0, 4) + "\n\nA: " + (a.contacto || "Propietario/a del inmueble") + "\nRef.: " + (a.titulo || "Inmueble") + (lugar ? " (" + lugar + ")" : "")
+            + "\n\nDe nuestra consideración:\n\nEn " + emp + " desarrollamos y alquilamos locales comerciales. Nos interesa su inmueble y le hacemos llegar esta propuesta:\n\n" + cond.join("\n")
+            + (f.presentacion ? "\n\nQuiénes somos y qué proyectos hicimos: " + f.presentacion : "") + "\n\nEsta propuesta es una carta de intención, no obliga a ninguna de las partes y queda sujeta a la visita, a la revisión de los títulos y a la firma del contrato.\n\nQuedamos a disposición para coordinar una visita y conversar los detalles.\n\nAtentamente,\n" + pie.join("\n");
+        var hola = "Hola" + (a.contacto ? ", " + a.contacto : "") + ". Le escribo de " + emp + " por su aviso «" + (a.titulo || "inmueble") + "»" + (lugar ? ", en " + lugar : "") + (a.link ? ": " + a.link : ".");
+        return { asunto: "Propuesta por su inmueble" + (a.zona ? " en " + a.zona : "") + " - " + emp, carta: carta,
+            corto: hola + "\n\nNos interesa alquilarlo por 10 años con opción de compra, y la obra corre por nuestra cuenta." + (canon > 0 ? " Le proponemos " + usd(canon) + " por mes y " + usd(c.sup.prima) + " de prima a la firma" + (precio > 0 ? ", con un precio de compra de " + usd(precio) + " al mes " + r.escritura + ". La prima y los cánones pagados desde la apertura se descuentan de ese precio" : "") + "." : "") + " Es una propuesta inicial, sujeta a la visita y a la revisión de los títulos." + (f.presentacion ? "\n\nQuiénes somos: " + f.presentacion : "") + "\n\n¿Podemos coordinar una visita?" + (pie.length ? "\n" + pie.join(" · ") : ""),
+            ubicacion: hola + "\n\n¿Me pasa la ubicación exacta por Google Maps? Nos interesa para locales comerciales y con eso le hacemos una propuesta." + (pie.length ? "\n" + pie.join(" · ") : "") };
+    }
+    /* Teléfono de Paraguay (o con código de país) → número para wa.me. */
+    function telWa(t) { var d = String(t || "").replace(/\D/g, "").replace(/^00/, ""); if (/^09\d{8}$/.test(d)) d = "595" + d.slice(1); else if (/^9\d{8}$/.test(d)) d = "595" + d; return /^\d{10,15}$/.test(d) && d[0] !== "0" ? d : null; }
+
+    function numeros(a, reglasG, tc) {
         var r = reglas(reglasG), s = supuestos(a, r), pedido = aUsd(num(a.precio), a.moneda, tc), venta = a.operacion === "venta", falta = [];
         if (a.precioDudoso) { pedido = null; falta.push("un precio creíble (publicaron " + precioTexto(a) + ")"); }
         else if (!(pedido > 0)) { pedido = null; falta.push(a.precio > 0 && a.moneda === "PYG" ? "tipo de cambio del día" : venta ? "precio de venta" : a.operacion === "alquiler" ? "alquiler mensual" : "precio"); }
@@ -150,6 +207,7 @@
                 : f === "si es venta o alquiler" ? "¿Se vende o se alquila?" : f === "tipo de cambio del día" ? "Falta el tipo de cambio para pasar el precio a dólares." : /^un precio/.test(f) ? "¿Cuál es el precio real? Publicaron " + precioTexto(a) + "." : "¿Cuál es el " + f + "?");
         });
         if (a.operacion === "venta") p.push("¿Acepta alquilar a 10 años con opción de compra?");
+        if (!a.ubic && a.ubicOk == null) p.push("¿Cuál es la ubicación exacta? Pedir el punto de Google Maps.");
         (a.confirmar || []).forEach(function (x) { p.push("Confirmar " + x + "."); });
         if ((a.riesgos || []).indexOf("zona inundable") >= 0) p.push("¿Se inunda? ¿Hasta dónde llegó el agua la última vez?");
         if ((a.riesgos || []).indexOf("papeles dudosos") >= 0) p.push("¿Tiene título de propiedad al día y a nombre de quién?");
@@ -159,10 +217,11 @@
     /* ---------- orden ---------- */
     function vieja(a, hoy) { return !!(a.publicado && hoy && dias(a.publicado, hoy) > 183); }
     function restas(a, hoy) { return (vieja(a, hoy) ? 1 : 0) + ((a.riesgos || []).length); }
+    var PESO = { buena: 0, dudosa: 1, falta: 2, no: 3 };
     /* Por veredicto; los que tienen riesgos o más de 6 meses, después; luego por margen y por señales de prioridad. */
     function ordenar(l, hoy) {
         return l.slice().sort(function (x, y) {
-            return VEREDICTOS.indexOf(x.c.veredicto) - VEREDICTOS.indexOf(y.c.veredicto) || restas(x.a, hoy) - restas(y.a, hoy) || (y.c.margen || 0) - (x.c.margen || 0)
+            return VEREDICTOS.indexOf(x.c.veredicto) - VEREDICTOS.indexOf(y.c.veredicto) || PESO[x.c.ubic.nivel] - PESO[y.c.ubic.nivel] || restas(x.a, hoy) - restas(y.a, hoy) || (y.c.margen || 0) - (x.c.margen || 0)
                 || (y.a.senales || []).length - (x.a.senales || []).length || String(y.a.visto1 || "").localeCompare(String(x.a.visto1 || ""));
         });
     }
@@ -278,6 +337,6 @@
 
     var API = { REGLAS: REGLAS, CAMPOS: CAMPOS, ESTADOS: ESTADOS, VEREDICTOS: VEREDICTOS, reglas: reglas, base: base, conCanon: conCanon, valorPresente: valorPresente, supuestos: supuestos, calcular: calcular, preguntas: preguntas,
         ordenar: ordenar, vieja: vieja, restas: restas, aUsd: aUsd, usd: usd, redondo: redondo, uno: uno, sinTildes: sinTildes, dias: dias, zonaRegla: zonaRegla, numEs: numEs, leerM2: leerM2, leerPrecio: leerPrecio, precioRaro: precioRaro,
-        leerSenales: leerSenales, leerRiesgos: leerRiesgos, linkLimpio: linkLimpio, idDe: idDe, fuenteDe: fuenteDe, mismo: mismo, duplicados: duplicados, compararPrecio: compararPrecio, precioTexto: precioTexto, lista: lista };
+        leerSenales: leerSenales, leerRiesgos: leerRiesgos, linkLimpio: linkLimpio, idDe: idDe, fuenteDe: fuenteDe, mismo: mismo, duplicados: duplicados, compararPrecio: compararPrecio, precioTexto: precioTexto, lista: lista, ubicacion: ubicacion, NIVELES: NIVELES, leerCoord: leerCoord, propuesta: propuesta, telWa: telWa };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.INB = API;
 })(this);

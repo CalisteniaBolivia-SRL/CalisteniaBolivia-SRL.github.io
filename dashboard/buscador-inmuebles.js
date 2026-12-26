@@ -6,7 +6,7 @@
 (function () {
     "use strict";
     var B = window.INB, $ = function (id) { return document.getElementById(id); };
-    var AVISOS = {}, CFG = null, REG = B.reglas({}), EST = null, USO = null, TC = null, HIST = null, TAB = "hoy", FORM = null, FIL = { orden: "ver" }, LISTO = false, PIDIENDO = null, BORRADOR = null;
+    var AVISOS = {}, CFG = null, REG = B.reglas({}), EST = null, USO = null, TC = null, HIST = null, TAB = "hoy", FORM = null, FIL = {}, LISTO = false, PIDIENDO = null, BORRADOR = null;
     /* Botones para mirar a mano los sitios que no permiten la lectura automática. */
     var SITIOS = [["InfoCasas · terrenos en alquiler", "https://www.infocasas.com.py/alquiler/terrenos/asuncion"], ["InfoCasas · terrenos en venta", "https://www.infocasas.com.py/venta/terrenos/asuncion"], ["RE/MAX", "https://www.remax.com.py/"], ["Century 21", "https://century21.com.py/"], ["MercadoLibre", "https://inmuebles.mercadolibre.com.py/"]];
 
@@ -42,6 +42,9 @@
     function calc(a) { return B.calcular(a, REG, tcv()); }
     /* solo se abren links http(s): un aviso no puede meter otra cosa */
     function linkSeguro(u) { return /^https?:\/\//i.test(String(u || "")) ? u : null; }
+    function sirve(x) { return x.c.ubic.nivel === "buena"; }
+    function abierto(a) { return a.estado !== "Descartado" && a.estado !== "Cerrado"; }
+    function porDecidir() { return B.ordenar(conCalculo(vivos().filter(function (a) { return abierto(a) && !a.decision; })), hoy()).filter(function (x) { return /^VA/.test(x.c.veredicto) && (sirve(x) || x.c.ubic.nivel === "dudosa" || x.c.ubic.pista); }); }
     function guardarAviso(id, x) { return db().collection("inb_aviso").doc(id).set(x, { merge: true }); }
     function nota(a, t) { return (a.notas || []).concat([{ f: new Date().toISOString(), por: quien(), t: t }]).slice(-60); }
 
@@ -50,6 +53,8 @@
     function conCalculo(l) { return l.map(function (a) { return { a: a, c: calc(a) }; }); }
     function item(x) {
         var a = x.a, c = x.c, un = a.operacion === "alquiler" ? "/mes" : "", ch = [chip(c.veredicto, TONO[c.veredicto])];
+        ch.push(chip(B.NIVELES[c.ubic.nivel][0], B.NIVELES[c.ubic.nivel][1]));
+        if (a.decision === "si") ch.push(chip("Sí va", "ok"));
         if (a.estado !== "Nuevo") ch.push(chip(a.estado));
         if (a.baja) ch.push(chip("Bajó de precio el " + fecha(a.baja.f).slice(0, 5), "ok"));
         (a.senales || []).forEach(function (s) { ch.push(chip(s)); });
@@ -71,25 +76,28 @@
 
     /* ---------- Hoy ---------- */
     function vistaHoy() {
-        var h = hoy(), l = B.ordenar(conCalculo(vivos().filter(function (a) { return a.estado !== "Descartado" && a.estado !== "Cerrado"; })), h), b = EST && EST.busqueda, out = [];
-        var nuevos = l.filter(function (x) { return x.a.visto1 === h; }), bajas = l.filter(function (x) { return x.a.baja && B.dias(x.a.baja.f, h) <= 7; });
-        var va = l.filter(function (x) { return x.c.veredicto === "VA"; }).length, aj = l.filter(function (x) { return x.c.veredicto === "VA CON AJUSTES"; }).length;
+        var h = hoy(), l = B.ordenar(conCalculo(vivos().filter(abierto)), h), b = EST && EST.busqueda, out = [];
+        /* lo que no entra por ubicación no se muestra acá; está en «Todos» */
+        var u = l.filter(function (x) { return x.c.ubic.nivel !== "no"; }), va = u.filter(function (x) { return /^VA/.test(x.c.veredicto) && !x.a.decision; });
+        var listos = va.filter(sirve), dudosos = va.filter(function (x) { return x.c.ubic.nivel === "dudosa"; }), pista = va.filter(function (x) { return x.c.ubic.pista; }), sinPunto = va.filter(function (x) { return x.c.ubic.nivel === "falta" && !x.c.ubic.pista; });
+        var bajas = u.filter(function (x) { return x.a.baja && B.dias(x.a.baja.f, h) <= 7 && (sirve(x) || x.c.ubic.nivel === "dudosa" || x.c.ubic.pista); }), nuevos = va.filter(function (x) { return x.a.visto1 >= VISITA && x.c.ubic.nivel !== "falta" || x.a.visto1 >= VISITA && x.c.ubic.pista; });
         out.push(el("div", { class: "op-kpis" }, [
-            kpi("Cierran", String(va), "con tus reglas, como están", va ? "ok" : ""), kpi("Con ajustes", String(aj), "si bajan hasta 30 %", aj ? "warn" : ""), kpi("Nuevos hoy", String(nuevos.length), "de " + l.length + " en la lista"),
-            kpi("Última búsqueda", b ? cuando(b.fecha) : "ninguna", b ? (b.ok ? b.nuevos + " nuevos · " + b.bajas + " bajas" : "falló") : "todavía no corrió", b && !b.ok ? "bad" : "")]));
-        out.push(card("Los 10 mejores", [el("p", { class: "op-muted", text: "Por veredicto y margen. La renta a inquilinos es un supuesto hasta que cargues la real." }), lista(l.filter(function (x) { return /^VA/.test(x.c.veredicto); }).slice(0, 10), "Ninguno cierra todavía con tus reglas. En «Todos» están los que no van y por qué.")], "is-rojo"));
+            kpi("Para decidir", String(listos.length), "cierran y están en zona de tráfico", listos.length ? "ok" : ""), kpi("Nuevos", String(nuevos.length), "desde tu última visita (" + fecha(VISITA).slice(0, 5) + ")"), kpi("Fuera", String(l.length - u.length), "rurales o sin tráfico: no se muestran"),
+            kpi("Última búsqueda", b ? cuando(b.fecha) : "ninguna", b ? (b.ok ? b.nuevos + " leídos · " + b.bajas + " bajas" : "falló") : "todavía no corrió", b && !b.ok ? "bad" : "")]));
+        out.push(card("Para decidir", [el("p", { class: "op-muted", text: "Cierran con tus reglas y están en zona urbana con comercios y avenida cerca. Entrá y tocá «Sí va» o «No va»." }), lista(listos.slice(0, 10), "Ninguno todavía. Abajo están los que falta ubicar.")], "is-rojo"));
+        if (dudosos.length) out.push(card("Zona intermedia", [el("p", { class: "op-muted", text: "Cierran en los números, pero hay pocos comercios o la avenida no está tan cerca. Miralos en el mapa." }), lista(dudosos, "", 10)]));
+        out.push(card("Falta el punto exacto", [el("p", { class: "op-muted", text: "Cierran en los números y el aviso habla de avenida, esquina o zona comercial, pero no trae la ubicación. No se puede ofertar hasta confirmarla." }), lista(pista, "Ninguno.", 10), sinPunto.length ? el("p", { class: "op-muted", text: "Hay " + sinPunto.length + " más que cierran, pero no dicen nada de la ubicación. Están en «Todos»." }) : null]));
         out.push(card("Bajaron de precio (7 días)", [lista(bajas, "Nadie bajó el precio esta semana.", 10)]));
-        out.push(card("Nuevos de hoy", [lista(nuevos, "Hoy no hay avisos nuevos.", 10)]));
         out.push(card("Estado del buscador", [estadoBuscador()]));
         out.push(card("Sitios para mirar a mano", [el("p", { class: "op-muted", text: "Estos sitios prohíben o bloquean la lectura automática. Si ves algo, copiá el link y usá «Agregar aviso»." }), el("div", { class: "op-acc" }, SITIOS.map(function (s) { return el("a", { class: "op-btn", href: s[1], target: "_blank", rel: "noopener noreferrer", text: s[0] }); }))]));
         return out;
     }
     function estadoBuscador() {
-        var b = EST && EST.busqueda, p = EST && EST.programada, c = EST && EST.correo, dl = [];
+        var b = EST && EST.busqueda, p = EST && EST.programada, dl = [];
         function par(k, v, cls) { dl.push(el("dt", { text: k }), el("dd", { class: cls || "", text: v })); }
         par("Búsqueda diaria", REG.activo ? "todos los días a las " + REG.hora + " (hora de Bolivia)" : "apagada en Configuración");
         par("Última diaria", p ? cuando(p.fecha) + (p.ok ? "" : " · falló") : "todavía no corrió");
-        par("Correo", c ? (c.ok ? "enviado y confirmado por Gmail, " + cuando(c.fecha) : "NO enviado: " + c.error) : "todavía no se mandó ninguno", c && !c.ok ? "bi-sin" : "");
+        par("Avisos", "solo en este panel: no se te manda ningún correo");
         if (b) (b.fuentes || []).forEach(function (f) { par(f.nombre, f.ok ? "bien · " + f.nuevos + " nuevos, " + f.vistos + " ya vistos" : "falló: " + f.error); });
         if (b && b.pendientes) par("Quedaron para después", b.pendientes + " avisos, por el tope de lecturas");
         par("Tipo de cambio", TC ? "Gs " + B.redondo(TC.v) + " por dólar · " + TC.fuente + ", " + fecha(TC.fecha) : "sin dato");
@@ -107,6 +115,7 @@
             var l = B.ordenar(conCalculo(vivos()), hoy()).filter(function (x) {
                 var a = x.a, c = x.c;
                 if (FIL.estado ? a.estado !== FIL.estado : a.estado === "Descartado") return false;
+                if (FIL.ubic ? c.ubic.nivel !== FIL.ubic : c.ubic.nivel === "no") return false;
                 return (!FIL.zona || a.zona === FIL.zona) && (!FIL.op || a.operacion === FIL.op) && (!FIL.tipo || a.tipo === FIL.tipo) && (!FIL.ver || c.veredicto === FIL.ver) && (!(FIL.m2 > 0) || a.m2 >= FIL.m2) && (!(FIL.precio > 0) || (c.pedido != null && c.pedido <= FIL.precio));
             });
             res.replaceChildren(el("p", { class: "op-muted", text: l.length + (l.length === 1 ? " aviso" : " avisos") }), lista(l, "Ningún aviso con esos filtros."));
@@ -118,7 +127,52 @@
         return [card("", [el("div", { class: "bi-filtros" }, [
             campo("Zona", sel("zona", todas(zonas), FIL.zona, f("zona"))), campo("Operación", sel("op", [["", "Todas"], ["alquiler", "Alquiler"], ["venta", "Venta"]], FIL.op, f("op"))),
             campo("Veredicto", sel("ver", todas(B.VEREDICTOS).map(function (x) { return x[0] ? x : ["", "Todos"]; }), FIL.ver, f("ver"))), campo("Estado", sel("estado", [["", "Todos menos descartados"]].concat(B.ESTADOS.map(function (x) { return [x, x]; })), FIL.estado, f("estado"))),
-            campo("Tipo", sel("tipo", [["", "Todos"], ["terreno", "Terreno"], ["local", "Local"]], FIL.tipo, f("tipo"))), campo("Desde m²", inp("number", "m2", FIL.m2, { oninput: f("m2", true) })), campo("Hasta USD", inp("number", "precio", FIL.precio, { oninput: f("precio", true) }))])]), res];
+            campo("Ubicación", sel("ubic", [["", "Todas menos las que no entran"], ["buena", "Buena"], ["dudosa", "Dudosa"], ["falta", "Falta confirmar"], ["no", "No entra"]], FIL.ubic, f("ubic"))), campo("Tipo", sel("tipo", [["", "Todos"], ["terreno", "Terreno"], ["local", "Local"]], FIL.tipo, f("tipo"))), campo("Desde m²", inp("number", "m2", FIL.m2, { oninput: f("m2", true) })), campo("Hasta USD", inp("number", "precio", FIL.precio, { oninput: f("precio", true) }))])]), res];
+    }
+
+    /* ---------- Propuestas ---------- */
+    function vistaPropuestas() {
+        var l = conCalculo(vivos().filter(function (a) { return a.decision === "si" && abierto(a); })), falta = l.filter(function (x) { return !(x.a.propuestas || []).length; }), hechas = l.filter(function (x) { return (x.a.propuestas || []).length; });
+        return [card("Dijiste que sí: falta mandar la propuesta", [lista(B.ordenar(falta, hoy()), "Nada pendiente.")], "is-rojo"), card("Propuestas mandadas", [lista(hechas.sort(function (x, y) { return y.a.propuestas[y.a.propuestas.length - 1].f.localeCompare(x.a.propuestas[x.a.propuestas.length - 1].f); }), "Todavía no se mandó ninguna.")])];
+    }
+    function cardUbicacion(a, c) {
+        var m = el("p", { class: "op-msg", role: "status" }), link = inp("text", "ubicLink", "", { maxlength: 600, placeholder: "Link de Google Maps o -25.28, -57.63" }), n = B.NIVELES[c.ubic.nivel], mapa = a.ubic ? "https://www.google.com/maps/search/?api=1&query=" + a.ubic.lat + "," + a.ubic.lng : null;
+        var medir = boton("Medir ubicación", function () {
+            if (!link.value.trim()) { link.focus(); return; } medir.disabled = true; m.textContent = "Midiendo qué hay alrededor…"; m.className = "op-msg";
+            pedir({ tipo: "ubicar", aviso: a.id, link: link.value.trim() }, function (o) { if (o.estado === "listo") { msg("Ubicación medida.", "ok"); pintar(); } else { medir.disabled = false; m.textContent = o.error; m.className = "op-msg is-bad"; } });
+        }, "is-fuerte");
+        function ok(v, t) { return boton(t, function () { guardarAviso(a.id, { ubicOk: v, notas: nota(a, v ? "Ubicación confirmada: sirve." : "La ubicación no sirve.") }).then(function () { pintar(); }, falla); }); }
+        return card("Ubicación", [el("div", { class: "bi-ver is-" + n[1] }, [el("b", { text: n[0].charAt(0).toUpperCase() + n[0].slice(1) }), el("p", { text: c.ubic.texto })]), a.ubic && a.ubic.de === "aviso" ? el("p", { class: "op-muted", text: "El punto lo puso el anunciante: verificalo en el mapa. Datos de alrededor: © OpenStreetMap." }) : a.entorno ? el("p", { class: "op-muted", text: "Datos de alrededor: © OpenStreetMap." }) : null,
+            campo(a.ubic ? "Corregir el punto" : "Punto exacto", link), el("div", { class: "op-acc" }, [medir, mapa ? el("a", { class: "op-btn", href: mapa, target: "_blank", rel: "noopener noreferrer", text: "Ver en el mapa" }) : null, a.ubicOk === true ? null : ok(true, "Lo conozco: sirve"), a.ubicOk === false ? null : ok(false, "No sirve")]), m]);
+    }
+    function cardDecision(a) {
+        var resto = porDecidir().filter(function (x) { return x.a.id !== a.id; }), sig = resto.length ? boton("Siguiente para decidir →", function () { location.hash = "a=" + resto[0].a.id; }) : null;
+        function decidir(v) { return function () { guardarAviso(a.id, v === "si" ? { decision: "si", estado: a.estado === "Descartado" ? "Nuevo" : a.estado, motivo: null, notas: nota(a, "Decisión: sí va.") } : { decision: "no", estado: "Descartado", motivo: "No va (decisión de Dirección)", notas: nota(a, "Decisión: no va.") }).then(function () { if (v === "no" && resto.length) location.hash = "a=" + resto[0].a.id; else pintar(); }, falla); }; }
+        return card("¿Va o no va?", [el("p", { class: "op-muted", text: a.decision === "si" ? "Dijiste que sí. La propuesta está acá abajo." : a.decision === "no" ? "Dijiste que no. No vuelve a la lista, salvo que baje de precio." : "Con «Sí va» se arma la propuesta para el dueño. No se manda nada hasta que toques «Enviar»." }),
+            el("div", { class: "op-acc" }, [a.decision === "si" ? null : boton("Sí va", decidir("si"), "is-rojo"), a.decision === "no" ? null : boton("No va", decidir("no")), sig])], "is-rojo");
+    }
+    function copiar(t, m) { navigator.clipboard.writeText(t).then(function () { m.textContent = "Copiado. Pegalo donde quieras mandarlo."; m.className = "op-msg is-ok"; }, function () { m.textContent = "No se pudo copiar. Seleccioná el texto y copialo."; m.className = "op-msg is-bad"; }); }
+    function cardPropuesta(a, c) {
+        var firma = { nombre: CFG && CFG.firma || quien(), cargo: CFG && CFG.cargo, tel: CFG && CFG.telFirma, razon: REG.razon, presentacion: linkSeguro(CFG && CFG.presentacion) }, p = B.propuesta(a, c, REG, firma, hoy()), m = el("p", { class: "op-msg", role: "status" }), nivel = c.ubic.nivel, bloqueada = nivel === "falta" || nivel === "no";
+        var tel = inp("tel", "tel", a.tel, { maxlength: 40, placeholder: "0981 123 456" }), mail = inp("email", "correo", a.correo, { maxlength: 120 }), hist = (a.propuestas || []).length ? el("ul", { class: "bi-ul" }, a.propuestas.slice().reverse().map(function (x) { return el("li", { text: cuando(x.f) + " · " + x.medio + (x.para ? " a " + x.para : "") }); })) : null;
+        function mal(t) { m.textContent = t; m.className = "op-msg is-bad"; }
+        function anotar(medio, para, texto, asunto) { var x = { propuestas: (a.propuestas || []).concat([{ f: new Date().toISOString(), medio: medio, para: para || null, por: quien(), asunto: asunto || null, texto: texto }]).slice(-20), notas: nota(a, "Propuesta enviada por " + medio + (para ? " a " + para : "") + ".") }; if (["Nuevo", "Contactado", "Visitado"].indexOf(a.estado) >= 0) x.estado = "Carta enviada"; if (para) x.tel = para; return guardarAviso(a.id, x).then(function () { msg("Anotado.", "ok"); pintar(); }, falla); }
+        var contacto = el("div", { class: "op-grid" }, [campo("WhatsApp del dueño", tel, "is-ancho"), campo("Correo del dueño", mail, "is-ancho")]), aviso = linkSeguro(a.link) ? el("p", { class: "op-muted", text: "Clasipar no muestra el teléfono al buscador: tocá «Ver el aviso», copialo y pegalo acá." }) : null;
+        function whats(tx) { var n = B.telWa(tel.value); if (!n) { mal("Cargá el WhatsApp del dueño, por ejemplo 0981 123 456."); tel.focus(); return false; } window.open("https://wa.me/" + n + "?text=" + encodeURIComponent(tx), "_blank", "noopener"); if (tel.value.trim() !== a.tel) guardarAviso(a.id, { tel: tel.value.trim() }); return true; }
+        if (bloqueada) {
+            var tu = el("textarea", { rows: 7, maxlength: 2000 }, [p.ubicacion]);
+            return card("Propuesta", [el("p", { class: "op-msg is-warn", text: nivel === "no" ? "La ubicación no entra en el negocio, así que no se manda propuesta. Si conocés el lugar y te sirve, marcalo en «Ubicación»." : "Antes de ofertar hay que saber dónde está. Pedile el punto exacto al dueño:" }), nivel === "no" ? null : contacto, nivel === "no" ? null : aviso, nivel === "no" ? null : campo("Mensaje", tu), nivel === "no" ? null : el("div", { class: "op-acc" }, [boton("Pedir por WhatsApp", function () { whats(tu.value); }, "is-fuerte"), boton("Copiar mensaje", function () { copiar(tu.value, m); })]), m, hist]);
+        }
+        var asunto = inp("text", "asunto", p.asunto, { maxlength: 200 }), carta = el("textarea", { rows: 18, maxlength: 6000 }, [p.carta]), corto = el("textarea", { rows: 9, maxlength: 2000 }, [p.corto]), yaWa = boton("Ya lo mandé por WhatsApp", function () { anotar("WhatsApp", tel.value.trim(), corto.value); });
+        var enviar = boton("Enviar por correo", function () {
+            var para = mail.value.trim(); if (!/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(para)) { mal("Cargá el correo del dueño."); mail.focus(); return; }
+            if (!CFG || !CFG.remitente) { mal("Falta cargar en Configuración el Gmail que envía."); return; }
+            enviar.disabled = true; m.textContent = "Enviando a " + para + "…"; m.className = "op-msg";
+            pedir({ tipo: "propuesta", aviso: a.id, para: para, asunto: asunto.value.trim(), texto: carta.value.trim() }, function (o) { if (o.estado === "listo") { msg("Propuesta enviada a " + para + ". Gmail la confirmó.", "ok"); pintar(); } else { enviar.disabled = false; mal(o.error); } });
+        }, "is-rojo");
+        return card("Propuesta", [nivel === "dudosa" ? el("p", { class: "op-msg is-warn", text: "La ubicación es dudosa: mirala en el mapa antes de mandar." }) : null, (a.confirmar || []).length || a.precioDudoso ? el("p", { class: "op-msg is-warn", text: "Falta confirmar " + (B.lista(a.confirmar || []) || "el precio") + "." }) : null, c.porUbicacion || /^VA/.test(c.veredicto) ? null : el("p", { class: "op-msg is-warn", text: "El veredicto es " + c.veredicto + ": revisá los números antes de ofertar." }),
+            el("p", { class: "op-muted", text: "Lleva la oferta de apertura, nunca el máximo. Podés cambiar el texto antes de mandarlo." }), contacto, aviso, el("h3", { class: "bi-h3", text: "Por correo: carta formal, con PDF adjunto" }), campo("Asunto", asunto), campo("Carta", carta), el("div", { class: "op-acc" }, [enviar, boton("Copiar carta", function () { copiar(carta.value, m); })]),
+            el("h3", { class: "bi-h3", text: "Por WhatsApp u otro medio" }), campo("Mensaje", corto), el("div", { class: "op-acc" }, [boton("Abrir WhatsApp", function () { whats(corto.value); }, "is-fuerte"), yaWa, boton("Copiar mensaje", function () { copiar(corto.value, m); }), boton("Ya lo mandé por otro medio", function () { anotar("otro medio", null, corto.value); })]), m, hist]);
     }
 
     /* ---------- Ficha ---------- */
@@ -152,7 +206,7 @@
         var hist = (a.historial || []).length > 1 ? card("Historial de precios", [el("ul", { class: "bi-ul" }, a.historial.slice().reverse().map(function (h) { return el("li", { text: fecha(h.f) + ": " + (h.moneda === "PYG" ? "Gs " : "USD ") + B.redondo(h.precio) }); }))]) : null;
         var rs = ["zona inundable", "papeles dudosos"], riesgos = card("Riesgos", [el("p", { class: "op-muted", text: "Marcá lo que confirmes. Un riesgo lo baja en la lista." })].concat(rs.map(function (r) { return el("label", { class: "op-campo is-check" }, [el("input", { type: "checkbox", checked: (a.riesgos || []).indexOf(r) >= 0, onchange: function (ev) { var l = (a.riesgos || []).filter(function (x) { return x !== r; }); if (ev.target.checked) l.push(r); guardarAviso(id, { riesgos: l }).then(null, falla); } }), r.charAt(0).toUpperCase() + r.slice(1)]); })).concat(B.vieja(a, hoy()) ? [el("p", { class: "op-msg is-warn", text: "Lleva más de 6 meses publicado: puede estar caro o tener un problema." })] : []));
         var tx = el("textarea", { rows: 3, maxlength: 1000, placeholder: "Qué hablaste, con quién, qué falta" }), notas = card("Notas", [tx, el("div", { class: "op-acc" }, [boton("Agregar nota", function () { var t = tx.value.trim(); if (!t) return; guardarAviso(id, { notas: nota(a, t) }).then(function () { tx.value = ""; pintar(true); }, falla); }, "is-fuerte")])].concat((a.notas || []).slice().reverse().map(function (n) { return el("div", { class: "bi-nota" }, [el("small", { text: cuando(n.f) + (n.por ? " · " + n.por : "") }), el("div", { text: n.t })]); })));
-        return [el("div", { class: "op-acc" }, [boton("← Volver", volver)]), el("h2", { style: "margin:0;font-size:20px;line-height:1.3;overflow-wrap:anywhere", text: a.titulo || "Aviso sin título" }), el("div", { class: "bi-dos" }, [el("div", {}, [numeros, supuestos]), el("div", {}, [estado, datos, hist, riesgos, notas])])];
+        return [el("div", { class: "op-acc" }, [boton("← Volver", volver)]), el("h2", { style: "margin:0;font-size:20px;line-height:1.3;overflow-wrap:anywhere", text: a.titulo || "Aviso sin título" }), el("div", { class: "bi-dos" }, [el("div", {}, [cardDecision(a), a.decision === "si" ? cardPropuesta(a, calc(a)) : null, numeros, supuestos]), el("div", {}, [cardUbicacion(a, calc(a)), estado, datos, hist, riesgos, notas])])];
     }
     function bloqueNumeros(a, c) {
         var un = a.operacion === "alquiler" ? " por mes" : "", s = c.sup, pre = B.preguntas(a, c), out = [];
@@ -187,7 +241,7 @@
         var f = el("form", { class: "op-card is-rojo", novalidate: true }, [el("h2", { text: edita ? "Corregir datos" : "Agregar aviso" }), edita ? null : el("p", { class: "op-muted", text: "Un link de Clasipar se lee solo. Para InfoCasas, RE/MAX, Facebook o WhatsApp, pegá el link si hay y cargá los datos. Lo que no sepas, dejalo vacío." }),
             el("div", { class: "op-grid" }, [campo("Link del aviso", link, "is-todo"), leer ? el("div", { class: "op-acc is-todo" }, [leer]) : null, campo("Título", inp("text", "titulo", a.titulo, { maxlength: 160 }), "is-todo"),
                 campo("Qué es", sel("tipo", [["terreno", "Terreno"], ["local", "Local o edificio para remodelar"]], a.tipo)), campo("Operación", sel("operacion", [["alquiler", "Alquiler"], ["venta", "Venta"], ["", "No sé"]], a.operacion || "")), campo("Zona", sel("zona", [["", "Sin dato"]].concat(zonas.map(function (z) { return [z, z]; })), a.zona || "")),
-                campo("m²", inp("number", "m2", a.m2)), campo("Precio (por mes si es alquiler)", inp("number", "precio", a.precio)), campo("Moneda", sel("moneda", [["USD", "Dólares"], ["PYG", "Guaraníes"], ["", "No sé"]], a.moneda || "")), campo("Dirección", inp("text", "direccion", a.direccion, { maxlength: 200 }), "is-ancho"), campo("Contacto", inp("text", "contacto", a.contacto, { maxlength: 160 }), "is-ancho"), campo("Fecha de publicación", inp("date", "publicado", a.publicado)),
+                campo("m²", inp("number", "m2", a.m2)), campo("Precio (por mes si es alquiler)", inp("number", "precio", a.precio)), campo("Moneda", sel("moneda", [["USD", "Dólares"], ["PYG", "Guaraníes"], ["", "No sé"]], a.moneda || "")), campo("Dirección", inp("text", "direccion", a.direccion, { maxlength: 200 }), "is-ancho"), campo("Contacto", inp("text", "contacto", a.contacto, { maxlength: 160 }), "is-ancho"), campo("WhatsApp", inp("tel", "tel", a.tel, { maxlength: 40 })), campo("Correo", inp("email", "correo", a.correo, { maxlength: 120 })), campo("Fecha de publicación", inp("date", "publicado", a.publicado)),
                 campo("Qué dice el aviso", el("textarea", { name: "descripcion", rows: 4, maxlength: 1200 }, [a.descripcion || ""]), "is-todo")]), m,
             el("div", { class: "op-acc" }, [el("button", { type: "submit", class: "op-btn is-fuerte", text: "Guardar" }), boton("Cancelar", function () { FORM = null; pintar(); })])]);
         f.addEventListener("submit", function (ev) {
@@ -195,9 +249,10 @@
             function mal(t) { m.textContent = t; m.className = "op-msg is-bad"; }
             if (!edita && v.link && !l) return mal("Ese link no es válido."); if (!v.titulo) return mal("Poné un título para reconocerlo."); if (!edita && AVISOS[id]) return mal("Ese aviso ya está cargado.");
             Object.keys(v).forEach(function (k) { if (v[k] === "") v[k] = null; }); delete v.link; if (v.precio === 0) v.precio = null; if (v.m2 === 0) v.m2 = null;
+            ["tel", "correo"].forEach(function (k) { if (v[k] === undefined) delete v[k]; });
             var x = Object.assign({}, v, { confirmar: v.precio && !v.moneda ? ["la moneda"] : [], precioDudoso: false, por: quien(), actualizado: new Date().toISOString() });
             if (edita) { var cmp = B.compararPrecio(a, v.precio, v.moneda, h, tcv()); if (cmp) { x.historial = cmp.historial; if (cmp.baja && a.manual) x.baja = cmp.baja; } if (v.m2 >= REG.m2Prioridad !== ((a.senales || []).indexOf("700 m² o más") >= 0)) x.senales = B.leerSenales(v.titulo, (v.direccion || "") + " . " + (v.descripcion || ""), v.m2, REG); }
-            else Object.assign(x, { link: l, fuente: l ? B.fuenteDe(l) : "Carga manual", fotos: [], senales: B.leerSenales(v.titulo, (v.direccion || "") + " . " + (v.descripcion || ""), v.m2, REG), riesgos: B.leerRiesgos(v.titulo, v.descripcion || ""), visto1: h, visto2: h, historial: v.precio ? [{ f: h, precio: v.precio, moneda: v.moneda }] : [], baja: null, duplicadoDe: null, estado: "Nuevo", motivo: null, notas: [], sup: {}, manual: true, avisadoNuevo: h, avisadoBaja: null });
+            else Object.assign(x, { link: l, fuente: l ? B.fuenteDe(l) : "Carga manual", fotos: [], senales: B.leerSenales(v.titulo, (v.direccion || "") + " . " + (v.descripcion || ""), v.m2, REG), riesgos: B.leerRiesgos(v.titulo, v.descripcion || ""), visto1: h, visto2: h, historial: v.precio ? [{ f: h, precio: v.precio, moneda: v.moneda }] : [], baja: null, duplicadoDe: null, estado: "Nuevo", motivo: null, notas: [], sup: {}, manual: true, ubic: null, entorno: null, ubicOk: null, ubicLeida: true, decision: null, propuestas: [] });
             guardarAviso(id, x).then(function () { FORM = null; msg(""); if (location.hash === "#a=" + id) pintar(); else location.hash = "a=" + id; }, function (e) { mal(error(e)); });
         });
         return [f];
@@ -209,14 +264,14 @@
         var f = el("form", { class: "op-card", novalidate: true }, [el("h2", { text: "Reglas" }), el("div", { class: "op-grid" }, B.CAMPOS.map(function (x) { return campo(x[1], inp("number", x[0], REG[x[0]], { min: x[2], max: x[3] })); })),
             el("h2", { text: "Zonas y renta por zona" }), el("p", { class: "op-muted", text: "USD por m² con IVA. Es un supuesto: vacío usa el general. Para sacar una zona, borrale el nombre." }),
             el("div", { class: "op-grid" }, REG.zonas.concat([""]).reduce(function (l, z, n) { return l.concat([campo(z ? "Zona" : "Agregar zona", inp("text", "zona_" + n, z, { maxlength: 60 })), campo("Renta USD/m²", inp("number", "renta_" + n, z ? REG.rentaZona[z] : null, { max: 500, placeholder: String(REG.renta) }))]); }, [])),
-            el("h2", { text: "Búsqueda y correo" }), el("div", { class: "op-grid" }, [campo("Hora (Bolivia)", sel("hora", horas, REG.hora)), el("label", { class: "op-campo is-check" }, [el("input", { type: "checkbox", name: "activo", checked: REG.activo }), "Buscar todos los días"]),
-                campo("Destinatarios (separados por coma)", inp("text", "destinatarios", REG.destinatarios.join(", "), { maxlength: 400 }), "is-ancho"), campo("Gmail que envía", inp("email", "remitente", c.remitente, { maxlength: 120 }), "is-ancho")]), m, el("div", { class: "op-acc" }, [el("button", { type: "submit", class: "op-btn is-fuerte", text: "Guardar configuración" })])]);
+            el("h2", { text: "Búsqueda" }), el("div", { class: "op-grid" }, [campo("Hora (Bolivia)", sel("hora", horas, REG.hora)), el("label", { class: "op-campo is-check" }, [el("input", { type: "checkbox", name: "activo", checked: REG.activo }), "Buscar todos los días"]),
+                ]), el("h2", { text: "Propuestas a los dueños" }), el("p", { class: "op-muted", text: "Con esto se firma la carta. El Gmail se usa solo para mandar las propuestas que vos aprobás." }), el("div", { class: "op-grid" }, [campo("Empresa", inp("text", "razon", REG.razon, { maxlength: 80 })), campo("Quién firma", inp("text", "firma", c.firma || quien(), { maxlength: 80 })), campo("Cargo", inp("text", "cargo", c.cargo, { maxlength: 80 })), campo("Teléfono de contacto", inp("tel", "telFirma", c.telFirma, { maxlength: 40 })), campo("Gmail que envía", inp("email", "remitente", c.remitente, { maxlength: 120 }), "is-ancho"), campo("Link de la presentación del grupo (va en cada propuesta)", inp("url", "presentacion", c.presentacion, { maxlength: 300, placeholder: "https://…" }), "is-todo")]), m, el("div", { class: "op-acc" }, [el("button", { type: "submit", class: "op-btn is-fuerte", text: "Guardar configuración" })])]);
         f.addEventListener("submit", function (ev) {
             ev.preventDefault(); var v = valores(f), n = { zonas: [], rentaZona: {} }, mal = "";
             B.CAMPOS.forEach(function (x) { if (v[x[0]] == null || v[x[0]] < x[2] || v[x[0]] > x[3]) mal = mal || "«" + x[1] + "» va de " + x[2] + " a " + x[3] + "."; n[x[0]] = v[x[0]]; });
             for (var k = 0; ("zona_" + k) in v; k++) { var z = v["zona_" + k]; if (!z || n.zonas.indexOf(z) >= 0) continue; n.zonas.push(z); if (v["renta_" + k] != null) n.rentaZona[z] = v["renta_" + k]; }
-            n.hora = v.hora; n.activo = v.activo; n.remitente = v.remitente; n.destinatarios = v.destinatarios.split(/[,;\s]+/).filter(Boolean);
-            if (!n.zonas.length) mal = mal || "Dejá al menos una zona."; if (n.destinatarios.concat(n.remitente ? [n.remitente] : []).some(function (e) { return !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); })) mal = mal || "Hay un correo mal escrito.";
+            n.hora = v.hora; n.activo = v.activo; n.remitente = v.remitente; n.razon = v.razon || B.REGLAS.razon; n.firma = v.firma; n.cargo = v.cargo; n.telFirma = v.telFirma; n.presentacion = v.presentacion; if (n.presentacion && !/^https:\/\//.test(n.presentacion)) mal = mal || "El link de la presentación tiene que empezar con https://";
+            if (!n.zonas.length) mal = mal || "Dejá al menos una zona."; if (n.remitente && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(n.remitente)) mal = mal || "El Gmail está mal escrito."; if (n.ubicMala > n.ubicBuena) mal = mal || "La ubicación buena tiene que pedir más comercios que la que no entra.";
             if (mal) { m.textContent = mal; m.className = "op-msg is-bad"; return; }
             guardarConfig(n).then(function (q) { m.textContent = q ? "Guardado." : "No había cambios."; m.className = "op-msg is-ok"; HIST = null; }, function (e) { m.textContent = error(e); m.className = "op-msg is-bad"; });
         });
@@ -228,8 +283,8 @@
     }
     function mostrar(v) { return v == null || v === "" ? "vacío" : Array.isArray(v) ? v.join(", ") : typeof v === "object" ? Object.keys(v).sort().map(function (k) { return k + " " + v[k]; }).join(", ") || "vacío" : v === true ? "sí" : v === false ? "no" : String(v); }
     function guardarConfig(n, primera) {
-        var rot = { zonas: "Zonas", rentaZona: "Renta por zona", hora: "Hora", activo: "Buscar todos los días", destinatarios: "Destinatarios", remitente: "Gmail que envía" }; B.CAMPOS.forEach(function (x) { rot[x[0]] = x[1]; });
-        var antes = Object.assign({}, REG, { remitente: (CFG && CFG.remitente) || "" }), cambios = primera ? ["Se cargaron las reglas de arranque"] : Object.keys(n).filter(function (k) { return mostrar(n[k]) !== mostrar(antes[k]); }).map(function (k) { return (rot[k] || k) + ": " + mostrar(antes[k]) + " → " + mostrar(n[k]); });
+        var rot = { zonas: "Zonas", rentaZona: "Renta por zona", hora: "Hora", activo: "Buscar todos los días", remitente: "Gmail que envía", razon: "Empresa", firma: "Quién firma", cargo: "Cargo", telFirma: "Teléfono de contacto", presentacion: "Link de la presentación" }; B.CAMPOS.forEach(function (x) { rot[x[0]] = x[1]; });
+        var antes = Object.assign({}, REG, { remitente: (CFG && CFG.remitente) || "", firma: (CFG && CFG.firma) || "", cargo: (CFG && CFG.cargo) || "", telFirma: (CFG && CFG.telFirma) || "", presentacion: (CFG && CFG.presentacion) || "" }), cambios = primera ? ["Se cargaron las reglas de arranque"] : Object.keys(n).filter(function (k) { return mostrar(n[k]) !== mostrar(antes[k]); }).map(function (k) { return (rot[k] || k) + ": " + mostrar(antes[k]) + " → " + mostrar(n[k]); });
         if (!cambios.length) return Promise.resolve(0);
         var b = db().batch(), f = new Date().toISOString(); b.set(db().collection("inb_cfg").doc("reglas"), Object.assign({}, n, { actualizado: f, por: quien() })); b.set(db().collection("inb_cfg_hist").doc(), { fecha: f, por: quien() || "Dirección", cambios: cambios });
         return b.commit().then(function () { return cambios.length; });
@@ -237,11 +292,11 @@
 
     /* ---------- pedidos al servidor ---------- */
     function pedir(o, fin) {
-        var ref = db().collection("inb_orden").doc(), baja, t = setTimeout(function () { if (baja) baja(); fin({ estado: "error", error: "El servidor no contestó. Probá de nuevo en unos minutos." }); }, o.tipo === "leer" ? 60000 : 600000);
-        ref.set(Object.assign({ fecha: new Date().toISOString(), por: quien(), estado: "pedido" }, o)).then(function () { baja = ref.onSnapshot(function (d) { var x = d.data(); if (!x || x.estado === "pedido") return; clearTimeout(t); baja(); fin(x); }); }, function (e) { clearTimeout(t); fin({ estado: "error", error: error(e) }); });
+        var ref = db().collection("inb_orden").doc(), baja, t = setTimeout(function () { if (baja) baja(); fin({ estado: "error", error: o.tipo === "propuesta" ? "El servidor no confirmó el envío. Mirá en «Enviados» de tu Gmail antes de repetir." : "El servidor no contestó. Probá de nuevo en unos minutos." }); }, o.tipo === "buscar" ? 600000 : 90000);
+        ref.set(Object.assign({ fecha: new Date().toISOString(), por: quien(), estado: "pedido" }, o)).then(function () { baja = ref.onSnapshot(function (d) { var x = d.data(); if (!x || x.estado === "pedido" || x.estado === "enviando") return; clearTimeout(t); baja(); fin(x); }); }, function (e) { clearTimeout(t); fin({ estado: "error", error: error(e) }); });
     }
     $("bi-buscar").onclick = function () {
-        if (PIDIENDO) return; PIDIENDO = true; botonBuscar(); msg("Buscando avisos. Tarda unos 3 minutos; podés seguir usando el panel.");
+        if (PIDIENDO) return; PIDIENDO = true; botonBuscar(); msg("Buscando avisos. Tarda unos 5 minutos; podés seguir usando el panel.");
         pedir({ tipo: "buscar" }, function (o) { PIDIENDO = null; botonBuscar(); if (o.estado === "listo") msg("Búsqueda terminada: " + o.nuevos + (o.nuevos === 1 ? " aviso nuevo." : " avisos nuevos."), "ok"); else msg(o.error, "bad"); });
     };
     $("bi-agregar").onclick = function () { FORM = {}; pintar(); window.scrollTo(0, 0); };
@@ -249,12 +304,10 @@
 
     /* ---------- pintar ---------- */
     function alertas() {
-        var l = [], c = EST && EST.correo, p = EST && EST.programada, b = EST && EST.busqueda, h = hoy();
-        if (c && !c.ok) l.push(["El correo del " + cuando(c.fecha) + " NO se envió, después de " + (c.intentos || 0) + " intentos: " + c.error, 1]);
+        var l = [], p = EST && EST.programada, b = EST && EST.busqueda, h = hoy();
         if (b && !b.ok) l.push(["La última búsqueda falló: " + ((b.fallas || []).join(" · ") || "sin detalle"), 1]);
         if (p && REG.activo && B.dias(p.dia, h) > 1) l.push(["La búsqueda diaria no corre desde el " + fecha(p.dia) + ".", 1]);
         if (TC && B.dias(TC.fecha, h) > 5) l.push(["El tipo de cambio es del " + fecha(TC.fecha) + ": no llegó uno más nuevo.", 0]);
-        if (CFG && (!REG.destinatarios.length || !CFG.remitente)) l.push(["Falta cargar en Configuración a quién va el correo y desde qué Gmail sale.", 0]);
         $("bi-alertas").replaceChildren.apply($("bi-alertas"), l.map(function (x) { return el("p", { class: "bi-alerta" + (x[1] ? " is-bad" : ""), role: x[1] ? "alert" : null, text: x[0] }); }));
     }
     function idFicha() { var m = /^#a=([A-Za-z0-9_-]+)$/.exec(location.hash); return m ? m[1] : null; }
@@ -262,12 +315,14 @@
         if (!LISTO) return; alertas(); botonBuscar();
         var v = $("bi-vista"), id = idFicha(), foco = document.activeElement;
         /* si está escribiendo, un dato que llega del servidor no le borra lo escrito */
-        if (forzar === "datos" && (FORM || TAB === "config" && !id || foco && v.contains(foco) && /^(INPUT|TEXTAREA|SELECT)$/.test(foco.tagName) || id && BORRADOR || v.querySelector("textarea") && v.querySelector("textarea").value)) return;
+        if (forzar === "datos" && (FORM || TAB === "config" && !id || foco && v.contains(foco) && /^(INPUT|TEXTAREA|SELECT)$/.test(foco.tagName) || id && BORRADOR || Array.prototype.some.call(v.querySelectorAll("textarea"), function (t) { return t.value !== t.defaultValue; }))) return;
         if (FORM) { v.replaceChildren.apply(v, vistaForm()); return; }
         if (id) { v.replaceChildren.apply(v, vistaFicha(id)); return; }
-        var barra = el("div", { class: "op-tabs", role: "tablist" }, [["hoy", "Hoy"], ["todos", "Todos"], ["config", "Configuración"]].map(function (t) { return el("button", { type: "button", role: "tab", class: TAB === t[0] ? "is-on" : "", "aria-selected": TAB === t[0] ? "true" : "false", text: t[1], onclick: function () { TAB = t[0]; pintar(); } }); }));
-        v.replaceChildren.apply(v, [barra].concat(TAB === "todos" ? vistaTodos() : TAB === "config" ? vistaConfig() : vistaHoy()));
+        var barra = el("div", { class: "op-tabs", role: "tablist" }, [["hoy", "Hoy"], ["todos", "Todos"], ["prop", "Propuestas"], ["config", "Configuración"]].map(function (t) { return el("button", { type: "button", role: "tab", class: TAB === t[0] ? "is-on" : "", "aria-selected": TAB === t[0] ? "true" : "false", text: t[1], onclick: function () { TAB = t[0]; pintar(); } }); }));
+        v.replaceChildren.apply(v, [barra].concat(TAB === "todos" ? vistaTodos() : TAB === "prop" ? vistaPropuestas() : TAB === "config" ? vistaConfig() : vistaHoy()));
     }
+    /* última visita: sirve para decir qué entró desde entonces */
+    var VISITA = hoy(); try { VISITA = (localStorage.getItem("inb_visita") || VISITA).slice(0, 10); localStorage.setItem("inb_visita", new Date().toISOString()); } catch (e) {}
     window.addEventListener("hashchange", function () { FORM = null; BORRADOR = null; pintar(); window.scrollTo(0, 0); });
 
     /* ---------- arranque ---------- */
