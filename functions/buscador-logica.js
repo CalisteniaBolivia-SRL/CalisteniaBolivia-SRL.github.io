@@ -27,9 +27,9 @@
        en firestore.rules. Los datos de cada país van en colecciones aparte (pre) y nunca se mezclan.
        ivaDentro: el impuesto se calcula sobre el precio final (Bolivia: 13 % de IVA y 3 % de IT); si no, va sumado encima. */
     var PAISES = {
-        py: { id: "py", pre: "inb_", nombre: "Paraguay", empresa: "sp-py", ciudad: "Asunción", area: "Asunción y Gran Asunción", moneda: "PYG", monedaNombre: "Guaraníes", simbolo: "Gs", tc: "py", banco: "Banco Central del Paraguay", fuente: "Clasipar",
+        py: { id: "py", pre: "inb_", nombre: "Paraguay", empresa: "sp-py", ciudad: "Asunción", area: "Asunción y Gran Asunción", moneda: "PYG", monedaNombre: "Guaraníes", simbolo: "Gs", tc: "py", banco: "Banco Central del Paraguay", fuentes: ["Clasipar", "UbicaProp"],
             tel: "595", telLocal: /^0?(9\d{8})$/, telEj: "0981 123 456", coordEj: "-25.28, -57.63", limites: [-28, -19, -63, -54], ivaDentro: false, reglas: {} },
-        bo: { id: "bo", pre: "inb_bo_", nombre: "Bolivia", empresa: "sp-bo", ciudad: "Santa Cruz de la Sierra", area: "Santa Cruz de la Sierra y su área metropolitana", moneda: "BOB", monedaNombre: "Bolivianos", simbolo: "Bs", tc: "bo", banco: "Banco Central de Bolivia", fuente: "RE/MAX Bolivia",
+        bo: { id: "bo", pre: "inb_bo_", nombre: "Bolivia", empresa: "sp-bo", ciudad: "Santa Cruz de la Sierra", area: "Santa Cruz de la Sierra y su área metropolitana", moneda: "BOB", monedaNombre: "Bolivianos", simbolo: "Bs", tc: "bo", banco: "Banco Central de Bolivia", fuentes: ["RE/MAX Bolivia"],
             tel: "591", telLocal: /^0?([67]\d{7})$/, telEj: "712 34567", coordEj: "-17.78, -63.18", limites: [-23, -9.6, -69.7, -57.4], ivaDentro: true,
             reglas: { iva: 13, it: 3, zonas: ["Santa Cruz de la Sierra", "Warnes", "Cotoca", "La Guardia", "Porongo", "Montero"], m2Min: 400, m2MinLocal: 100, maxLecturas: 150, topeMes: 6000 } }
     };
@@ -311,7 +311,7 @@
         } catch (e) { return null; }
     }
     function idDe(link) { var l = linkLimpio(link) || String(link), a = 2166136261, b = 5381; for (var i = 0; i < l.length; i++) { a = Math.imul(a ^ l.charCodeAt(i), 16777619) >>> 0; b = (Math.imul(b, 33) + l.charCodeAt(i)) >>> 0; } return a.toString(36) + b.toString(36); }
-    var FUENTES = { "clasipar.paraguay.com": "Clasipar", "infocasas.com.py": "InfoCasas", "remax.com.py": "RE/MAX", "century21.com.py": "Century 21", "mercadolibre.com.py": "MercadoLibre", "remax.bo": "RE/MAX Bolivia", "infocasas.com.bo": "InfoCasas", "c21.com.bo": "Century 21", "mercadolibre.com.bo": "MercadoLibre", "clasificados.eldeber.com.bo": "El Deber", "bieninmuebles.com.bo": "Bien Inmuebles", "ultracasas.com": "UltraCasas", "facebook.com": "Facebook", "fb.com": "Facebook", "instagram.com": "Instagram", "wa.me": "WhatsApp" };
+    var FUENTES = { "clasipar.paraguay.com": "Clasipar", "ubicaprop.com.py": "UbicaProp", "infocasas.com.py": "InfoCasas", "remax.com.py": "RE/MAX", "century21.com.py": "Century 21", "mercadolibre.com.py": "MercadoLibre", "remax.bo": "RE/MAX Bolivia", "infocasas.com.bo": "InfoCasas", "c21.com.bo": "Century 21", "mercadolibre.com.bo": "MercadoLibre", "clasificados.eldeber.com.bo": "El Deber", "bieninmuebles.com.bo": "Bien Inmuebles", "ultracasas.com": "UltraCasas", "facebook.com": "Facebook", "fb.com": "Facebook", "instagram.com": "Instagram", "wa.me": "WhatsApp" };
     function fuenteDe(link) { var l = linkLimpio(link); if (!l) return "Carga manual"; var h = l.slice(8).split("/")[0], k = Object.keys(FUENTES).filter(function (d) { return h === d || h.slice(-d.length - 1) === "." + d; })[0]; return k ? FUENTES[k] : h; }
 
     function palabras(t) { var o = {}; sinTildes(t).split(/[^a-z0-9]+/).forEach(function (p) { if (p.length > 3 && !/^(vendo|venta|alquilo|alquiler|terreno|terrenos|local|locales|zona|sobre|para|oportunidad|lote|excelente|hermoso|metros)$/.test(p)) o[p] = 1; }); return Object.keys(o); }

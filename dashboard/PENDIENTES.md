@@ -479,7 +479,8 @@ El director avisó que el conector ya está. Verificado con `serp_sesion`: 6 emp
 Hecho:
 - SIP y S&P Desarrolladora son la misma empresa (`sp-py`); el buscador se abre desde su tablero: `dashboard/buscador-inmuebles.html` (lógica en `buscador-logica.js`, copia exacta en `functions/`; pruebas en
   `pruebas/buscador-inmuebles.test.js`). Servidor: `functions/inmuebles-buscador.js` (`inmueblesDia`, `inmueblesOrden`). Datos en `inb_*`, solo Dirección General.
-- Fuente automática: Clasipar. Términos revisados el 25/12/2026: InfoCasas y RE/MAX prohíben la lectura automática; MercadoLibre responde 403;
+- Fuentes automáticas: Clasipar y **UbicaProp** (desde el 26/12/2026: robots.txt abierto y condiciones sin prohibición; se leen a la vez y se reparten el tope de la corrida; las ventas de UbicaProp siguen donde quedaron, `inb_estado/marca`).
+  Facebook cierra todo el sitio en robots.txt. Términos revisados el 25/12/2026: InfoCasas y RE/MAX prohíben la lectura automática; MercadoLibre responde 403;
   Century 21 cierra `/busqueda` en robots.txt; Properati no tiene sitio en Paraguay. No se saltean: esos avisos se cargan a mano.
 - Las novedades van solo al panel. Con «Sí va» se arma la propuesta; por correo la manda `inmueblesOrden` (secreto `INM_CORREO_CLAVE`), por WhatsApp con link.
 - Ubicación: punto GPS + OpenStreetMap; lo rural o sin tráfico no se muestra.
@@ -491,6 +492,7 @@ Falta (del director):
 - S&P Bolivia: renta, costo de obra, prima y crédito reales (arrancan con los de Paraguay) y revisión legal del modelo de opción.
 - Cargar las rentas reales por zona y el costo de remodelación de los locales que interesen.
 - Si quiere InfoCasas o RE/MAX automáticos: pedirles permiso por escrito.
+- Otros portales de Paraguay que se podrían sumar (26/12): TuCasaPy (robots.txt abierto en sus listas; 45 locales y 14 terrenos en alquiler) y NIP (una inmobiliaria, pocos avisos).
 
 ## Inmobiliarias: Pavel Corp (Bolivia y Paraguay) y S&P (Paraguay) (pedido del 09/12)
 Hecho:

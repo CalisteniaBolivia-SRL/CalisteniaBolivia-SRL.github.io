@@ -5,10 +5,12 @@
    Correo: solo las propuestas a dueños que el director aprobó («Sí va») y mandó desde la ficha, con el texto que vio.
    Fuentes que se leen solas: solo las que lo permiten.
      · Clasipar: su robots.txt permite las listas y las fichas, y sus reglas de uso no prohíben la lectura automática.
+     · UbicaProp (ubicaprop.com.py): su robots.txt permite todo el sitio y sus condiciones no prohíben la lectura automática (26/12/2026).
      · RE/MAX Bolivia (remax.bo): su robots.txt permite todo el sitio y no publica condiciones que lo prohíban. Los datos del asesor
        (teléfono y correo) son los que él publica en el aviso para que lo contacten.
      · NO se leen (se cargan a mano): InfoCasas y RE/MAX Paraguay lo prohíben en sus condiciones; MercadoLibre responde 403;
        Century 21 cierra su buscador en robots.txt; Properati ya no tiene sitio en Paraguay. Revisado el 25/12/2026.
+       Facebook (Marketplace y grupos) cierra todo su sitio en robots.txt.
    Reglas de la lectura: se relee robots.txt en cada corrida, de a una página por vez y con pausa, con tope por corrida
    y por mes. Ante un 403, 429 o CAPTCHA se corta esa fuente y se avisa; no se busca otro camino. El teléfono que
    Clasipar tapa detrás de un botón no se destapa: queda «sin dato».
@@ -64,7 +66,7 @@ function leerRobots(t) {
 class Bloqueo extends Error {}
 class Tope extends Error {}
 function lector(tope, fetchFn, pausa) {
-    const o = { lecturas: 0 }, hasta = Date.now() + LIMITE;
+    const o = { lecturas: 0, quedan: () => tope - o.lecturas }, hasta = Date.now() + LIMITE;
     o.leer = async (url, sinTope) => {
         if (!sinTope && o.lecturas >= tope) throw new Tope("se llegó al tope de lecturas de la corrida");
         if (Date.now() > hasta) throw new Tope("se llegó al tiempo máximo de la corrida");
@@ -245,7 +247,92 @@ async function buscarRemax(r, tc, previos, hoy, lec) {
     if (!leidos) throw Object.assign(new Error(o.fallas[0] || "no trajo ningún aviso"), { parcial: o });
     return o;
 }
-const FUENTES = { py: [["Clasipar", buscarClasipar]], bo: [["RE/MAX Bolivia", buscarRemax]] };
+/* ---------- UbicaProp ---------- */
+const UBICA = "https://ubicaprop.com.py", UP = "UbicaProp", UP_FICHAS = 20, UP_MIN = { terreno: 400, local: 100 };
+const UP_SECCIONES = [["terrenos", "terreno"], ["local-comercial", "local"], ["deposito", "local"]];
+const metros = (t) => { const m = /^\s*([\d.,]+)\s*(m²|m2|ha)\s*$/i.exec(t || ""), v = m && L.numEs(m[1]); return v > 0 ? (/ha/i.test(m[2]) ? v * 10000 : v) : null; };
+const fotoUbica = (u) => /^https:\/\/[a-z0-9.-]+\.digitaloceanspaces\.com\/[^\s"'<>]+$/i.test(u || "");
+/* Lista → { l: tarjetas, mas: la página que sigue }. Reservadas, vendidas y alquiladas vienen con libre: false. */
+function leerListaUbica(html) {
+    const l = [], vistos = {}, s = limpiar(html);
+    s.split(/<a href="(?=\/propiedad\/[^"]+" class="tarjeta")/).slice(1).forEach((c) => {
+        const link = UBICA + c.slice(0, c.indexOf('"')); if (vistos[link]) return; vistos[link] = 1;
+        const p = L.leerPrecio(uno(/class="tarjeta__precio">([\s\S]*?)<\/div>/, c)), lugar = uno(/class="tarjeta__lugar">([\s\S]*?)<\/div>/, c).split(",").map((x) => x.trim()).filter(Boolean), foto = (/class="tarjeta__foto" src="([^"]+)"/.exec(c) || [])[1];
+        const m2 = (c.match(/<span>[^<]*<\/span>/g) || []).map((x) => metros(texto(x))).filter(Boolean)[0] || null;
+        l.push({ link, titulo: uno(/class="tarjeta__titulo">([\s\S]*?)<\/h2>/, c).slice(0, 160), operacion: operacionDe(uno(/class="tarjeta__operacion">([\s\S]*?)<\/span>/, c)), precio: p.precio, moneda: p.moneda, m2, ciudad: lugar[lugar.length - 1] || null, barrio: lugar.length > 1 ? lugar[0].slice(0, 80) : null, foto: fotoUbica(foto) ? foto : null, libre: /class="tarjeta__disponible"/.test(c) });
+    });
+    const mas = /data-(?:mas|siguiente)="(\/mas\/[a-z0-9\/-]+)"/.exec(s); return { l, mas: mas ? mas[1] : null };
+}
+/* Ficha → lo que figura; lo que no, null. Los datos vienen en el bloque para buscadores (JSON-LD) y el contacto en la página. */
+function leerFichaUbica(html) {
+    let g = null; for (const m of String(html).matchAll(/<script[^>]*ld\+json[^>]*>([\s\S]*?)<\/script>/g)) { try { const j = JSON.parse(m[1]); if (Array.isArray(j["@graph"])) g = j["@graph"]; } catch (e) { /* otro bloque */ } }
+    const de = (t) => (g || []).find((x) => x && x["@type"] === t) || {}, a = de("RealEstateListing"); if (!a.name) return null;
+    const s = limpiar(html), lug = a.mainEntity || {}, dir = lug.address || {}, of = a.offers || {}, migas = (de("BreadcrumbList").itemListElement || []).map((x) => L.sinTildes(x && x.name)), precio = Number(of.price) > 0 ? Number(of.price) : null;
+    const la = /data-latitud="(-?\d+\.\d+)"/.exec(s), lo = /data-longitud="(-?\d+\.\d+)"/.exec(s), co = la && lo ? L.leerCoord(Number(la[1]).toFixed(6) + "," + Number(lo[1]).toFixed(6)) : null, t = (v, n) => texto(v).slice(0, n) || null;
+    return { titulo: t(a.name, 160), operacion: operacionDe(migas[1] || ""), tipo: /terreno/.test(migas[2] || "") ? "terreno" : /local|deposito|edificio|oficina/.test(migas[2] || "") ? "local" : null, precio, moneda: precio && /^(USD|PYG)$/.test(of.priceCurrency) ? of.priceCurrency : null, m2: Number((lug.floorSize || {}).value) > 0 ? Number(lug.floorSize.value) : null,
+        ciudad: t(dir.addressLocality, 60), barrio: t(dir.addressRegion, 80), calle: t(dir.streetAddress, 160), publicado: /^\d{4}-\d{2}-\d{2}/.test(a.datePosted || "") ? a.datePosted.slice(0, 10) : null, descripcion: uno(/<p class="desc"[^>]*>([\s\S]*?)<\/p>/, s),
+        contacto: [uno(/class="agente__nombre"[^>]*>([\s\S]*?)<\/a>/, s).slice(0, 80), uno(/class="agente__inmo"[^>]*>([\s\S]*?)<\/a>/, s).slice(0, 60)].filter(Boolean).join(" · ") || null, tel: (/href="tel:(\+?\d{6,16})"/.exec(s) || [])[1] || null,
+        fotos: (Array.isArray(a.image) ? a.image : [a.image]).filter(fotoUbica).slice(0, 6), ubic: co ? { lat: co.lat, lng: co.lng, de: "aviso" } : null };
+}
+/* Lo que agrega la ficha a un aviso que salió de la lista. */
+function masFichaUbica(a, f, r) {
+    const desc = f.descripcion || "", dir = [f.calle, f.barrio].filter(Boolean).join(" · ") || a.direccion, dice = L.leerM2("", desc, a.tipo).m2, confirmar = (a.confirmar || []).slice();
+    /* el sitio dice «m² totales»: en un local pueden ser los del terreno */
+    if (dice && a.m2 && Math.abs(dice - a.m2) / a.m2 > 0.02 && !confirmar.includes("los m²")) confirmar.push("los m²");
+    return { fichaLeida: true, descripcion: desc.slice(0, 1200) || null, direccion: dir || null, publicado: f.publicado || a.publicado || null, contacto: a.contacto || f.contacto, tel: a.tel || f.tel, fotos: f.fotos.length ? f.fotos : a.fotos || [], ubic: a.ubic || f.ubic, confirmar, senales: L.leerSenales(a.titulo, (dir || "") + " . " + desc, a.m2, r), riesgos: L.leerRiesgos(a.titulo, desc) };
+}
+function avisoUbica(t, tipo, r, tc, hoy) {
+    const confirmar = [], precio = t.precio || null, moneda = precio ? t.moneda || null : null, dudoso = L.precioRaro(L.aUsd(precio, moneda, tc), t.operacion, t.m2);
+    if (precio && !moneda) confirmar.push("la moneda"); if (dudoso) confirmar.push("el precio");
+    return { link: L.linkLimpio(t.link), fuente: UP, titulo: t.titulo, tipo, operacion: t.operacion, zona: L.zonaRegla(t.ciudad, r) || t.ciudad || null, direccion: t.barrio || null, m2: t.m2, precio, moneda, precioAviso: precio, monedaAviso: moneda, precioDudoso: dudoso, publicado: null, contacto: null, tel: null, correo: null,
+        fotos: t.foto ? [t.foto] : [], descripcion: null, confirmar, senales: L.leerSenales(t.titulo, t.barrio || "", t.m2, r), riesgos: L.leerRiesgos(t.titulo, ""), visto1: hoy, visto2: hoy, historial: precio ? [{ f: hoy, precio, moneda }] : [], baja: null, duplicadoDe: null,
+        estado: "Nuevo", motivo: null, notas: [], sup: {}, manual: false, ubic: null, entorno: null, ubicOk: null, ubicLeida: true, fichaLeida: false, decision: null, propuestas: [] };
+}
+/* Alquileres: todos, cada día. Ventas (son muchas más): de a tramos; marca = { i: sección y zona, pag: página } dice dónde seguir.
+   De las ventas solo se guardan las que no dan NO VA por números. Al final abre las fichas de los que cierran. */
+async function buscarUbica(r, tc, previos, hoy, lec, marca) {
+    const o = { nuevos: [], vistos: [], fallas: [], pendientes: 0, chicos: 0, fichas: [], marca: marca || null }, ya = {}; let leidos = 0, seguidas = 0;
+    const rb = await lec.leer(UBICA + "/robots.txt"); const puede = rb.estado === 200 ? leerRobots(rb.html) : () => rb.estado === 404;
+    const lista = async (u, op, tipo, zona) => {
+        if (!puede(u)) { o.fallas.push(UP + ": su robots.txt ahora no permite leer " + u); return null; }
+        let x; try { x = await lec.leer(UBICA + u); seguidas = 0; } catch (e) { if (e instanceof Bloqueo || e instanceof Tope) throw e; o.fallas.push(UP + ", " + u + ": " + e.message); if (++seguidas >= 3) throw new Error("dejó de responder"); return null; }
+        if (x.estado !== 200) return null;
+        const p = leerListaUbica(x.html); if (!p.l.length && /class="tarjeta/.test(x.html)) { o.fallas.push(UP + " cambió el formato de su lista (" + u + ")"); return null; }
+        p.l.forEach((t) => {
+            if (ruta(t.ciudad || "") !== ruta(zona) || (t.operacion && t.operacion !== op)) return;
+            const n = avisoUbica(Object.assign(t, { operacion: op }), tipo, r, tc, hoy), id = L.idDe(n.link); if (ya[id]) return; ya[id] = 1; leidos++;
+            if (!t.libre) return;
+            if (previos[id]) { o.vistos.push({ id, precio: n.precio, moneda: n.moneda }); return; }
+            if (n.m2 && n.m2 < ((tipo === "local" ? r.m2MinLocal : r.m2Min) || UP_MIN[tipo])) { o.chicos++; return; }
+            if (op === "venta" && L.calcular(n, r, tc).veredicto === "NO VA") return;
+            o.nuevos.push(Object.assign({ id }, n));
+        });
+        return p.mas;
+    };
+    try {
+        for (const [sec, tipo] of UP_SECCIONES) for (const zona of r.zonas) for (let u = "/alquiler/" + sec + "/" + ruta(zona) + "/", k = 0; u && k < 20; k++) u = await lista(u, "alquiler", tipo, zona);
+        const tramos = []; UP_SECCIONES.forEach(([sec, tipo]) => r.zonas.forEach((zona) => tramos.push([sec, tipo, zona])));
+        let i = (Number(marca && marca.i) || 0) % tramos.length, pag = Math.max(1, Number(marca && marca.pag) || 1);
+        for (let vueltas = 0; vueltas < tramos.length && lec.quedan() > UP_FICHAS;) {
+            const [sec, tipo, zona] = tramos[i], c = sec + "/" + ruta(zona) + "/", mas = await lista(pag > 1 ? "/mas/venta/" + c + pag + "/" : "/venta/" + c, "venta", tipo, zona);
+            if (mas && pag < 60) pag++; else { i = (i + 1) % tramos.length; pag = 1; vueltas++; }
+            o.marca = { i, pag };
+        }
+        const faltan = o.nuevos.concat(Object.values(previos).filter((a) => a.fuente === UP && a.fichaLeida === false && a.estado !== "Descartado" && !a.duplicadoDe));
+        const cola = L.ordenar(faltan.map((a) => ({ a, c: L.calcular(a, r, tc) })).filter((x) => /^VA/.test(x.c.veredicto)), hoy);
+        /* primero la ciudad principal y lo que dice estar sobre avenida o en zona comercial: es lo que sirve al negocio */
+        const peso = (a) => (a.zona === r.zonas[0] ? 1 : 0) + ((a.senales || []).some((s) => s === "avenida" || s === "zona comercial") ? 1 : 0); cola.sort((x, y) => peso(y.a) - peso(x.a));
+        for (const { a } of cola) {
+            if (!puede(new URL(a.link).pathname)) continue;
+            let x; try { x = await lec.leer(a.link + "/"); } catch (e) { if (e instanceof Bloqueo || e instanceof Tope) throw e; continue; }
+            const f = x.estado === 200 ? leerFichaUbica(x.html) : null; if (!f) continue;
+            const c = masFichaUbica(a, f, r); if (o.nuevos.includes(a)) Object.assign(a, c); else o.fichas.push({ id: a.id, c });
+        }
+    } catch (e) { if (!(e instanceof Tope && leidos)) throw Object.assign(e, { parcial: o }); }
+    if (!leidos) throw Object.assign(new Error(o.fallas[0] ? o.fallas[0].replace(/^UbicaProp[:,]?\s*/, "") : "no trajo ningún aviso"), { parcial: o });
+    return o;
+}
+const FUENTES = { py: [["Clasipar", buscarClasipar], [UP, buscarUbica]], bo: [["RE/MAX Bolivia", buscarRemax]] };
 
 /* ---------- qué hay alrededor (OpenStreetMap, gratis; solo viajan las coordenadas) ---------- */
 const MAPA = "https://overpass-api.de/api/interpreter";
@@ -315,17 +402,23 @@ const soltar = (db) => db.collection("inb_estado").doc("cerrojo").set({ desde: n
 
 async function buscar({ db, ahora, origen, fetchFn, pausa }) {
     const hoy = hoyEn(ahora), mes = hoy.slice(0, 7), est = db.collection("inb_estado");
-    const [cfg, uso, tc, q] = await Promise.all([db.collection("inb_cfg").doc("reglas").get(), est.doc("uso").get(), tipoCambio(db, hoy), db.collection("inb_aviso").get()]);
+    const [cfg, uso, tc, q, mk] = await Promise.all([db.collection("inb_cfg").doc("reglas").get(), est.doc("uso").get(), tipoCambio(db, hoy), db.collection("inb_aviso").get(), est.doc("marca").get()]);
     const r = reglasDe(db, cfg), usado = uso.exists && uso.data().mes === mes ? uso.data().lecturas || 0 : 0, previos = {};
     q.forEach((d) => { previos[d.id] = Object.assign({ id: d.id }, d.data()); });
     const res = { fecha: ahora.toISOString(), dia: hoy, origen, nuevos: 0, bajas: 0, vistos: 0, pendientes: 0, fuentes: [], fallas: [], tc, ok: false };
     if (!tc) res.fallas.push("Tipo de cambio: no hay ninguno guardado; los precios en " + L.pais(db.pais).monedaNombre.toLowerCase() + " quedan sin pasar a dólares");
     else if (L.dias(tc.fecha, hoy) > 5) res.fallas.push("Tipo de cambio: el último guardado es del " + fechaEs(tc.fecha));
-    const lec = lector(Math.max(0, Math.min(r.maxLecturas, r.topeMes - usado)), fetchFn, pausa), escribir = {}, v = tc && tc.v;
-    for (const [nombre, fn] of FUENTES[r.pais]) {
-        let o = null, error = null;
-        try { if (r.topeMes - usado <= 0) throw new Tope("se llegó al tope de lecturas del mes"); o = await fn(r, v, previos, hoy, lec); }
+    const escribir = {}, v = tc && tc.v, fuentes = FUENTES[r.pais], marca = Object.assign({}, mk.exists ? mk.data() : {});
+    /* las fuentes se leen a la vez (son sitios distintos) y se reparten el tope de la corrida */
+    const parte = Math.floor(Math.max(0, Math.min(r.maxLecturas, r.topeMes - usado)) / fuentes.length), leidas = await Promise.all(fuentes.map(async ([nombre, fn]) => {
+        const lec = lector(parte, fetchFn, pausa); let o = null, error = null;
+        try { if (parte <= 0) throw new Tope("se llegó al tope de lecturas del mes"); o = await fn(r, v, previos, hoy, lec, marca[nombre]); }
         catch (e) { error = (e && e.message) || String(e); o = e && e.parcial; }
+        return { nombre, o, error, n: lec.lecturas };
+    }));
+    const lecturas = leidas.reduce((s, x) => s + x.n, 0);
+    for (const { nombre, o, error } of leidas) {
+        if (o && o.marca) marca[nombre] = o.marca;
         if (error) res.fallas.push(nombre + ": " + error); if (o) res.fallas.push(...o.fallas.filter((f) => !error || !f.includes(error)));
         const cant = { nuevos: 0, vistos: 0 };
         if (o) {
@@ -355,9 +448,10 @@ async function buscar({ db, ahora, origen, fetchFn, pausa }) {
     Object.keys(dup).forEach((id) => { escribir[id] = Object.assign(escribir[id] || {}, { duplicadoDe: dup[id] }); previos[id].duplicadoDe = dup[id]; });
     const ids = Object.keys(escribir);
     for (let i = 0; i < ids.length; i += 400) { const b = db.batch(); ids.slice(i, i + 400).forEach((id) => b.set(db.collection("inb_aviso").doc(id), escribir[id], { merge: true })); await b.commit(); }
-    res.ok = res.fuentes.some((f) => f.ok); res.lecturas = lec.lecturas; res.duracion = Math.round((Date.now() - ahora.getTime()) / 1000);
-    res.gasto = Math.round((usado + lec.lecturas) * r.costoLectura * 100) / 100;
-    await est.doc("uso").set({ mes, lecturas: usado + lec.lecturas, gasto: res.gasto });
+    res.ok = res.fuentes.some((f) => f.ok); res.lecturas = lecturas; res.duracion = Math.round((Date.now() - ahora.getTime()) / 1000);
+    res.gasto = Math.round((usado + lecturas) * r.costoLectura * 100) / 100;
+    await est.doc("uso").set({ mes, lecturas: usado + lecturas, gasto: res.gasto });
+    if (Object.keys(marca).length) await est.doc("marca").set(marca);
     return { res, r, avisos: Object.values(previos), hoy };
 }
 
@@ -471,6 +565,7 @@ async function atenderOrden({ db, ref, o, ahora, fetchFn, pausa, transporte, esp
         }
         if (o.tipo !== "leer") return await fin({ estado: "error", error: "Pedido desconocido." });
         if (db.pais === "bo") return await fin(await leerLinkRemax({ db, o, ahora, fetchFn, pausa }));
+        if (L.fuenteDe(o.link) === UP) return await fin(await leerLinkUbica({ db, o, ahora, fetchFn, pausa }));
         const link = L.linkLimpio(o.link); if (!link || L.fuenteDe(link) !== "Clasipar" || !/^https:\/\/clasipar\.paraguay\.com\/inmuebles\/[a-z-]+\/[^/?]+-\d{4,9}$/.test(link)) return await fin({ estado: "error", error: "Ese sitio no se puede leer solo. Cargá los datos a mano." });
         const id = L.idDe(link), previo = await db.collection("inb_aviso").doc(id).get(); if (previo.exists) return await fin({ estado: "listo", aviso: id, repetido: true });
         const hoy = hoyEn(ahora), [c, tc] = await Promise.all([db.collection("inb_cfg").doc("reglas").get(), tipoCambio(db, hoy)]), r = L.reglas(c.exists ? c.data() : {}), lec = lector(3, fetchFn, pausa);
@@ -479,6 +574,15 @@ async function atenderOrden({ db, ref, o, ahora, fetchFn, pausa, transporte, esp
         const a = armarAviso({ link, tipo: /\/terrenos\//.test(link) ? "terreno" : "local" }, f, null, r, tc && tc.v, hoy); a.manual = true; if (a.ubic) { a.entorno = await entorno(a.ubic, hoy, fetchFn).catch(() => null); a.porMedir = !a.entorno; }
         await db.collection("inb_aviso").doc(id).set(a); return await fin({ estado: "listo", aviso: id });
     } catch (e) { await fin({ estado: "error", error: ((e && e.message) || String(e)).slice(0, 200) }); }
+}
+async function leerLinkUbica({ db, o, ahora, fetchFn, pausa }) {
+    const link = L.linkLimpio(o.link), no = (error) => ({ estado: "error", error }); if (!link || !/^https:\/\/ubicaprop\.com\.py\/propiedad\/[^/?]+$/.test(link)) return no("Ese link no es de un aviso. Abrí el inmueble y copiá su link.");
+    const id = L.idDe(link), ref = db.collection("inb_aviso").doc(id); if ((await ref.get()).exists) return { estado: "listo", aviso: id, repetido: true };
+    const hoy = hoyEn(ahora), [c, tc] = await Promise.all([db.collection("inb_cfg").doc("reglas").get(), tipoCambio(db, hoy)]), r = reglasDe(db, c), lec = lector(3, fetchFn, pausa), rb = await lec.leer(UBICA + "/robots.txt"); if (rb.estado === 200 && !leerRobots(rb.html)(new URL(link).pathname)) return no("El sitio no permite leer esa página.");
+    const x = await lec.leer(link + "/"), f = x.estado === 200 ? leerFichaUbica(x.html) : null; if (!f) return no("El aviso ya no está publicado o cambió de formato.");
+    const a = avisoUbica(Object.assign({}, f, { link }), f.tipo || "local", r, tc && tc.v, hoy); Object.assign(a, masFichaUbica(a, f, r), { manual: true });
+    if (a.ubic) { a.entorno = await entorno(a.ubic, hoy, fetchFn).catch(() => null); a.porMedir = !a.entorno; }
+    await ref.set(a); return { estado: "listo", aviso: id };
 }
 async function leerLinkRemax({ db, o, ahora, fetchFn, pausa }) {
     const link = L.linkLimpio(o.link), no = (error) => ({ estado: "error", error }); if (!link || !/^https:\/\/remax\.bo\/propiedad\/[a-z0-9-]+$/i.test(link)) return no("Ese sitio no se puede leer solo. Cargá los datos a mano.");
@@ -489,4 +593,4 @@ async function leerLinkRemax({ db, o, ahora, fetchFn, pausa }) {
     if (a.ubic) { a.entorno = await entorno(a.ubic, hoy, fetchFn).catch(() => null); a.porMedir = !a.entorno; }
     await ref.set(a); return { estado: "listo", aviso: id };
 }
-exports._internos = { enPais, vuelta, datosRemax, avisoRemax, buscarRemax, asegurarCfg, leerRobots, lector, leerListaClasipar, leerFichaClasipar, armarAviso, buscarClasipar, tipoCambio, buscar, medirPendientes, entorno, puntoDe, cartaPdf, mandarPropuesta, mandar, toca, correr, atenderOrden, texto, limpiar, Bloqueo };
+exports._internos = { leerListaUbica, leerFichaUbica, buscarUbica, enPais, vuelta, datosRemax, avisoRemax, buscarRemax, asegurarCfg, leerRobots, lector, leerListaClasipar, leerFichaClasipar, armarAviso, buscarClasipar, tipoCambio, buscar, medirPendientes, entorno, puntoDe, cartaPdf, mandarPropuesta, mandar, toca, correr, atenderOrden, texto, limpiar, Bloqueo };
