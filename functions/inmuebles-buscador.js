@@ -28,7 +28,7 @@ const PAUSA = 900, CERROJO_MIN = 25;
 const esperar = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const hoyEn = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 const horaEn = (d) => new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
-const PAUSA_MAPA = 3000, TOPE_MAPA = 20, TOPE_REPASO = 40;
+const PAUSA_MAPA = 3000, TOPE_MAPA = 6, TANDA_MAPA = 3, TOPE_REPASO = 40;
 const fechaEs = (iso) => (iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : "sin dato");
 
 /* ---------- html ---------- */
@@ -193,6 +193,14 @@ async function medirEntornos(l, r, tc, hoy, fetchFn, pausa) {
     }
     return o;
 }
+/* Una tanda chica de ubicaciones pendientes. Si OpenStreetMap pide parar, sigue en la próxima vuelta. */
+async function medirPendientes({ db, ahora, fetchFn, pausa }) {
+    const q = await db.collection("inb_aviso").where("porMedir", "==", true).limit(TANDA_MAPA).get(), l = []; q.forEach((d) => l.push(Object.assign({}, d.data(), { id: d.id })));
+    const o = await medirEntornos(l.filter((a) => a.ubic), L.reglas({}), null, hoyEn(ahora), fetchFn, pausa);
+    for (const a of l) { if (!a.ubic) await db.collection("inb_aviso").doc(a.id).set({ porMedir: false }, { merge: true }); else if (o.hechos[a.id]) await db.collection("inb_aviso").doc(a.id).set({ entorno: o.hechos[a.id], porMedir: false }, { merge: true }); }
+    if (l.length) console.log("inmueblesBuscador ubicaciones: " + Object.keys(o.hechos).length + " medidas de " + l.length + (o.falla ? " · OpenStreetMap: " + o.falla : ""));
+    return o;
+}
 /* Los links cortos de Google Maps se siguen un paso; ningún otro sitio. */
 async function puntoDe(t, fetchFn) {
     let c = L.leerCoord(t), u = String(t || "").trim();
@@ -257,9 +265,10 @@ async function buscar({ db, ahora, origen, fetchFn, pausa }) {
         res.nuevos += cant.nuevos; res.vistos += cant.vistos;
         res.fuentes.push({ nombre, ok: !error, error, nuevos: cant.nuevos, vistos: cant.vistos });
     }
-    const med = await medirEntornos(Object.values(previos).filter((a) => a.ubic && !a.entorno && a.estado !== "Descartado"), r, v, hoy, fetchFn, pausa);
-    Object.keys(med.hechos).forEach((id) => { escribir[id] = Object.assign(escribir[id] || {}, { entorno: med.hechos[id] }); previos[id] = Object.assign({}, previos[id], { entorno: med.hechos[id] }); });
-    if (med.falla) res.fallas.push("OpenStreetMap: " + med.falla + "; esas ubicaciones se miden en la próxima búsqueda");
+    const faltan = Object.values(previos).filter((a) => a.ubic && !a.entorno && a.estado !== "Descartado"), med = await medirEntornos(faltan, r, v, hoy, fetchFn, pausa);
+    /* las que quedan se miden solas, de a pocas, en las vueltas de cada 10 minutos */
+    faltan.forEach((a) => { const e = med.hechos[a.id], c = e ? { entorno: e, porMedir: false } : { porMedir: true }; if (!e && a.porMedir) return; escribir[a.id] = Object.assign(escribir[a.id] || {}, c); previos[a.id] = Object.assign({}, previos[a.id], c); });
+    res.medidos = Object.keys(med.hechos).length; res.porMedir = faltan.length - res.medidos;
     const dup = L.duplicados(Object.values(previos), v);
     Object.keys(dup).forEach((id) => { escribir[id] = Object.assign(escribir[id] || {}, { duplicadoDe: dup[id] }); previos[id].duplicadoDe = dup[id]; });
     const ids = Object.keys(escribir);
@@ -339,7 +348,7 @@ async function correr({ db, ahora, origen, fetchFn, pausa }) {
         if (origen === "programada") guardar.programada = res;
         await ult.set(guardar, { mergeFields: Object.keys(guardar) });
         await db.collection("inb_corrida").doc(res.fecha.replace(/[:.]/g, "-")).set(res);
-        console.log("inmueblesBuscador " + origen + ": " + res.nuevos + " nuevos, " + res.bajas + " bajas, " + res.vistos + " ya vistos" + (res.fallas.length ? " · " + res.fallas.join(" · ") : ""));
+        console.log("inmueblesBuscador " + origen + ": " + res.nuevos + " nuevos, " + res.bajas + " bajas, " + res.vistos + " ya vistos, " + (res.medidos || 0) + " ubicaciones medidas y " + (res.porMedir || 0) + " por medir" + (res.fallas.length ? " · " + res.fallas.join(" · ") : ""));
         return res;
     } finally { await soltar(db); }
 }
@@ -347,7 +356,7 @@ async function correr({ db, ahora, origen, fetchFn, pausa }) {
 exports.inmueblesDia = onSchedule({ schedule: "*/10 5-22 * * *", timeZone: TZ, region: REGION, timeoutSeconds: 900, memory: "256MiB", retryCount: 0, maxInstances: 1 }, async () => {
     const db = admin.firestore(); await asegurarCfg(db);
     const ahora = new Date(), [c, p] = await Promise.all([db.collection("inb_cfg").doc("reglas").get(), db.collection("inb_estado").doc("programada").get()]);
-    const r = L.reglas(c.exists ? c.data() : {}), prog = p.exists ? p.data() : null; if (!toca(r, prog, ahora)) return;
+    const r = L.reglas(c.exists ? c.data() : {}), prog = p.exists ? p.data() : null; if (!toca(r, prog, ahora)) { await medirPendientes({ db, ahora }); return; }
     const hoy = hoyEn(ahora), n = (prog && prog.dia === hoy ? prog.intentos || 0 : 0) + 1; await p.ref.set({ dia: hoy, intentos: n, terminada: false });
     const res = await correr({ db, ahora, origen: "programada" });
     await p.ref.set({ dia: hoy, intentos: n, terminada: !!res });
@@ -368,8 +377,8 @@ async function atenderOrden({ db, ref, o, ahora, fetchFn, pausa, transporte, esp
         if (o.tipo === "ubicar") {
             const ra = db.collection("inb_aviso").doc(String(o.aviso || "x")); if (!(await ra.get()).exists) return await fin({ estado: "error", error: "Ese aviso no está en la lista." });
             const p = await puntoDe(o.link, fetchFn); if (!p) return await fin({ estado: "error", error: "No encontré el punto en ese link. Pegá el link de Google Maps o las coordenadas, por ejemplo -25.28, -57.63." });
-            await ra.set({ ubic: Object.assign(p, { de: "cargada" }), entorno: null, ubicOk: null }, { merge: true });
-            try { await ra.set({ entorno: await entorno(p, hoyEn(ahora), fetchFn) }, { merge: true }); } catch (e) { return await fin({ estado: "error", error: "El punto quedó guardado, pero OpenStreetMap no respondió. Probá de nuevo en unos minutos." }); }
+            await ra.set({ ubic: Object.assign(p, { de: "cargada" }), entorno: null, ubicOk: null, porMedir: true }, { merge: true });
+            try { await ra.set({ entorno: await entorno(p, hoyEn(ahora), fetchFn), porMedir: false }, { merge: true }); } catch (e) { return await fin({ estado: "error", error: "El punto quedó guardado. OpenStreetMap está ocupado: se mide solo en los próximos minutos." }); }
             return await fin({ estado: "listo", aviso: o.aviso });
         }
         if (o.tipo !== "leer") return await fin({ estado: "error", error: "Pedido desconocido." });
@@ -378,8 +387,8 @@ async function atenderOrden({ db, ref, o, ahora, fetchFn, pausa, transporte, esp
         const hoy = hoyEn(ahora), [c, tc] = await Promise.all([db.collection("inb_cfg").doc("reglas").get(), tipoCambio(db, hoy)]), r = L.reglas(c.exists ? c.data() : {}), lec = lector(3, fetchFn, pausa);
         const rb = await lec.leer(CLASIPAR + "/robots.txt"); if (rb.estado === 200 && !leerRobots(rb.html)(new URL(link).pathname)) throw new Error("el sitio no permite leer esa página");
         const x = await lec.leer(link), f = x.estado === 200 ? leerFichaClasipar(x.html) : null; if (!f) return await fin({ estado: "error", error: "El aviso ya no está publicado o cambió de formato." });
-        const a = armarAviso({ link, tipo: /\/terrenos\//.test(link) ? "terreno" : "local" }, f, null, r, tc && tc.v, hoy); a.manual = true; if (a.ubic) a.entorno = await entorno(a.ubic, hoy, fetchFn).catch(() => null);
+        const a = armarAviso({ link, tipo: /\/terrenos\//.test(link) ? "terreno" : "local" }, f, null, r, tc && tc.v, hoy); a.manual = true; if (a.ubic) { a.entorno = await entorno(a.ubic, hoy, fetchFn).catch(() => null); a.porMedir = !a.entorno; }
         await db.collection("inb_aviso").doc(id).set(a); return await fin({ estado: "listo", aviso: id });
     } catch (e) { await fin({ estado: "error", error: ((e && e.message) || String(e)).slice(0, 200) }); }
 }
-exports._internos = { asegurarCfg, leerRobots, lector, leerListaClasipar, leerFichaClasipar, armarAviso, buscarClasipar, tipoCambio, buscar, entorno, puntoDe, cartaPdf, mandarPropuesta, mandar, toca, correr, atenderOrden, texto, limpiar, Bloqueo };
+exports._internos = { asegurarCfg, leerRobots, lector, leerListaClasipar, leerFichaClasipar, armarAviso, buscarClasipar, tipoCambio, buscar, medirPendientes, entorno, puntoDe, cartaPdf, mandarPropuesta, mandar, toca, correr, atenderOrden, texto, limpiar, Bloqueo };

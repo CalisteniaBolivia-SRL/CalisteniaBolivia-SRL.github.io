@@ -100,6 +100,7 @@
         par("Avisos", "solo en este panel: no se te manda ningún correo");
         if (b) (b.fuentes || []).forEach(function (f) { par(f.nombre, f.ok ? "bien · " + f.nuevos + " nuevos, " + f.vistos + " ya vistos" : "falló: " + f.error); });
         if (b && b.pendientes) par("Quedaron para después", b.pendientes + " avisos, por el tope de lecturas");
+        var pm = vivos().filter(function (a) { return a.ubic && !a.entorno && abierto(a); }).length; if (pm) par("Ubicaciones por medir", pm + " · se miden solas, de a pocas, cada 10 minutos");
         par("Tipo de cambio", TC ? "Gs " + B.redondo(TC.v) + " por dólar · " + TC.fuente + ", " + fecha(TC.fecha) : "sin dato");
         var mes = hoy().slice(0, 7), u = USO && USO.mes === mes ? USO : { lecturas: 0 };
         par("Gasto del mes", "USD " + ((u.lecturas || 0) * REG.costoLectura).toFixed(2).replace(".", ",") + " · " + (u.lecturas || 0) + " de " + REG.topeMes + " lecturas");

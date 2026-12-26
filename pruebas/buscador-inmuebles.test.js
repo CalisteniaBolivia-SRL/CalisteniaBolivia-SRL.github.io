@@ -91,7 +91,7 @@ const ficha = (o) => '<h6 class="pull-left">' + o.op + '</h6><h1 class="tit-anun
 function memoria(ini) {
     const D = JSON.parse(JSON.stringify(ini || {})), col = (c) => D[c] || (D[c] = {}); let n = 0;
     const doc = (c, id) => ({ id, get: async () => ({ id, exists: id in col(c), data: () => col(c)[id], ref: doc(c, id) }), set: async (x, o) => { x = JSON.parse(JSON.stringify(x)); if (o && (o.merge || o.mergeFields)) col(c)[id] = Object.assign({}, col(c)[id], x); else col(c)[id] = x; } });
-    return { D, collection: (c) => ({ doc: (id) => doc(c, id || "n" + ++n), get: async () => ({ forEach: (f) => Object.keys(col(c)).forEach((id) => f({ id, data: () => col(c)[id] })) }) }),
+    return { D, collection: (c) => ({ where: (k, _, v) => ({ limit: (m) => ({ get: async () => ({ forEach: (f) => Object.keys(col(c)).filter((id) => col(c)[id][k] === v).slice(0, m).forEach((id) => f({ id, data: () => col(c)[id] })) }) }) }), doc: (id) => doc(c, id || "n" + ++n), get: async () => ({ forEach: (f) => Object.keys(col(c)).forEach((id) => f({ id, data: () => col(c)[id] })) }) }),
         batch() { const l = []; return { set: (r, x, o) => l.push([r, x, o]), commit: async () => { for (const [r, x, o] of l) await r.set(x, o); } }; }, runTransaction: async (f) => f({ get: (r) => r.get(), set: (r, x) => r.set(x) }) };
 }
 const web = (p) => async (u) => { const x = p(u); return { status: x == null ? 404 : x.s || 200, ok: true, text: async () => (x == null ? "" : x.h != null ? x.h : x) }; };
@@ -146,6 +146,11 @@ test("punto GPS: links de Google Maps, coordenadas, link corto y nada de otros s
 test("alrededor: cuenta comercios y mide la avenida más cercana", async () => {
     const j = { elements: [{ type: "count", tags: { total: "42" } }, { type: "way", tags: { name: "Av. Uno" }, geometry: [{ lat: -25.301, lon: -57.51 }, { lat: -25.301, lon: -57.49 }] }] }, e = await S.entorno({ lat: -25.3, lng: -57.5 }, "2026-12-25", async () => ({ status: 200, text: async () => JSON.stringify(j) }));
     assert.equal(e.comercios, 42); cerca(e.avenida.m, 111, 1); await assert.rejects(S.entorno({ lat: -25.3, lng: -57.5 }, "x", async () => ({ status: 429 })), /429/);
+});
+test("ubicaciones pendientes: de a pocas, y si el mapa pide parar quedan para la próxima", async () => {
+    const p = { ubic: { lat: -25.3, lng: -57.5 }, entorno: null, porMedir: true, tipo: "terreno" }, db = memoria({ inb_aviso: { a: p, b: p, c: p, d: p } }); let n = 0;
+    const f = async () => (++n === 2 ? { status: 429 } : { status: 200, text: async () => JSON.stringify({ elements: [{ type: "count", tags: { total: "5" } }] }) }), quedan = () => Object.values(db.D.inb_aviso).filter((a) => a.porMedir).length;
+    const o = await S.medirPendientes({ db, ahora: AHORA, fetchFn: f, pausa: 0 }); assert.equal(n, 2); assert.match(o.falla, /429/); assert.equal(quedan(), 3); await S.medirPendientes({ db, ahora: AHORA, fetchFn: f, pausa: 0 }); assert.equal(quedan(), 0); await S.medirPendientes({ db, ahora: AHORA, fetchFn: f, pausa: 0 }); assert.equal(n, 5);
 });
 test("propuesta: lleva la oferta de apertura, nunca el máximo", () => {
     const a = aviso({ operacion: "venta", precio: 400000 }), c = L.calcular(a, R, null), p = L.propuesta(a, c, R, { nombre: "Persona Prueba" }, "2026-12-25"), t = p.carta + p.corto;
