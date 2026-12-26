@@ -1,5 +1,5 @@
 /* =====================================================================================================
-   Inmobiliarias del grupo · pantalla (inmuebles.html?e=pavel-bo | pavel-py | sp-py).
+   Inmobiliarias del grupo · pantalla (inmuebles.html?e=pavel-bo | pavel-py | sp-py | sip-py).
    Pavel Corp (Bolivia y Paraguay) y S&P (Paraguay). Módulos básicos del rubro:
    Resumen · Inmuebles o Plazas y locales · Contratos · Cobranza · Vencimientos.
    Los datos se cargan acá y se guardan en Firestore, separados por empresa (inm/<empresa>/…).
@@ -250,6 +250,7 @@
     }
     if (!E) { msg("No se indicó la empresa. Volvé al centro de mando y entrá desde la tarjeta.", "bad"); return; }
     document.title = E.nombre + " · Capital Corp";
+    if (E.id === "sip-py") $("in-buscador").hidden = false;
     if (E.logo) { var lg = $("in-logo"); lg.src = "../images/" + E.logo; lg.alt = E.razon; lg.hidden = false; }
     $("in-eyebrow").textContent = E.grupo + " · " + (E.pais === "paraguay" ? "Paraguay" : "Bolivia") + (E.razon && E.razon !== E.grupo ? " · " + E.razon : "");
     $("in-titulo").textContent = E.rubro === "plazas" ? "Plazas comerciales" : "Inmuebles en alquiler";

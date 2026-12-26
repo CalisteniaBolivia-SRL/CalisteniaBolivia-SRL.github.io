@@ -387,6 +387,10 @@ exports.cambioDia = require("./cambio").cambioDia;
 /* Estudio de mercado: cada mañana analiza los 35 países de América (monedas, economía, impuestos, riesgo). */
 exports.mercadoDia = require("./mercado").mercadoDia;
 
+/* Buscador de inmuebles (SIP): búsqueda diaria con correo, y pedidos del panel («Buscar ahora», leer un link). */
+exports.inmueblesDia = require("./inmuebles-buscador").inmueblesDia;
+exports.inmueblesOrden = require("./inmuebles-buscador").inmueblesOrden;
+
 // Pagos y compromisos: lee las planillas de detalle, avisa cada mañana y anota los pagos en Google Sheets.
 exports.pagos = require("./pagos").pagos;
 exports.pagosAviso = require("./pagos").pagosAviso;

@@ -475,6 +475,17 @@ El director avisó que el conector ya está. Verificado con `serp_sesion`: 6 emp
 - Dólar referencial mal cargado en Paraguay: Proverbios tiene 7 y S&P tiene 1 guaraní por dólar. Falta el valor que quiere el director.
 - Siguen faltando los datos de Hybrid (sucursales reales, paquetes y precios, formas de pago, roles), dar de baja la «Casa Matriz» repetida en Hybrid y Proverbios, y Pavelcorp SRL en el conector. Logos: ya cargados (PR #273).
 
+## SIP: Buscador de inmuebles (pedido del 25/12)
+Hecho:
+- Empresa SIP (`sip-py`) en el portal y `dashboard/buscador-inmuebles.html` (lógica en `buscador-logica.js`, copia exacta en `functions/`; pruebas en
+  `pruebas/buscador-inmuebles.test.js`). Servidor: `functions/inmuebles-buscador.js` (`inmueblesDia`, `inmueblesOrden`). Datos en `inb_*`, solo Dirección General.
+- Fuente automática: Clasipar. Términos revisados el 25/12/2026: InfoCasas y RE/MAX prohíben la lectura automática; MercadoLibre responde 403;
+  Century 21 cierra `/busqueda` en robots.txt; Properati no tiene sitio en Paraguay. No se saltean: esos avisos se cargan a mano.
+Falta (del director):
+- Cargar las rentas reales por zona y el costo de remodelación de los locales que interesen.
+- Si quiere InfoCasas o RE/MAX automáticos: pedirles permiso por escrito.
+- Logo de SIP y su empresa en el ERP.
+
 ## Inmobiliarias: Pavel Corp (Bolivia y Paraguay) y S&P (Paraguay) (pedido del 09/12)
 Hecho:
 - Tablero `dashboard/inmuebles.html?e=pavel-bo|pavel-py|sp-py` (lógica en `inmuebles-logica.js`, pruebas en `pruebas/inmuebles.test.js`):

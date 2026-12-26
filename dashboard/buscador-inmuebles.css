@@ -1,0 +1,55 @@
+/* Buscador de inmuebles (SIP): pensado primero para celular. Colores: fichas de tema.css, para los dos temas. */
+#bi-vista { display: flex; flex-direction: column; gap: 14px; }
+#bi-alertas { display: flex; flex-direction: column; gap: 8px; }
+#bi-alertas:empty { display: none; }
+.bi-alerta { margin: 0; padding: 12px 14px; font-size: 14px; line-height: 1.45; border: 1px solid #D9AE5B; color: var(--kt-FFFFFF); background: var(--kb-16181B); }
+.bi-alerta.is-bad { background: #B8050F; border-color: #B8050F; color: #FFFFFF; font-weight: 600; }
+.op input[type="checkbox"] { width: 18px; height: 18px; padding: 0; accent-color: #E30613; }
+.op-campo.is-check { flex-direction: row !important; align-items: center; gap: 8px !important; }
+
+#bi-vista .op-campo { min-width: 0; }
+#bi-vista .op-campo:not(.is-check) > input, #bi-vista .op-campo > select, #bi-vista textarea { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+#bi-vista a.op-btn { display: inline-flex; align-items: center; justify-content: center; }
+
+.bi-lista { display: flex; flex-direction: column; border: 1px solid var(--kl-2B2E33); background: var(--kb-16181B); }
+.bi-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 14px; border: 0; border-top: 1px solid var(--kl-2B2E33); background: none; color: var(--kt-FFFFFF); font: inherit; text-align: left; cursor: pointer; width: 100%; }
+.bi-item:first-child { border-top: 0; }
+.bi-item:hover, .bi-item:focus-visible { background: var(--kb-1B1D21); outline: none; }
+.bi-item b { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.bi-item .bi-num { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--kt-A4A8AF); white-space: nowrap; }
+.bi-item .bi-num strong { display: block; font-size: 15px; color: var(--kt-FFFFFF); font-weight: 600; }
+.bi-item small { grid-column: 1 / -1; color: var(--kt-A4A8AF); font-size: 13px; line-height: 1.4; }
+.bi-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; grid-column: 1 / -1; }
+.bi-chips .op-chip { font-size: 12px; }
+
+.bi-ver { display: flex; flex-direction: column; gap: 4px; border-left: 4px solid var(--kl-5B6068); padding: 4px 0 4px 14px; }
+.bi-ver b { font-size: 24px; line-height: 1.15; }
+.bi-ver p { margin: 0; font-size: 15px; line-height: 1.45; }
+.bi-ver.is-ok { border-color: #6FBF95; } .bi-ver.is-warn { border-color: #D9AE5B; } .bi-ver.is-bad { border-color: #E5736B; }
+.bi-datos { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: 14px; }
+.bi-datos dt { color: var(--kt-A4A8AF); } .bi-datos dd { margin: 0; overflow-wrap: anywhere; }
+.bi-sin { color: var(--kt-D9AE5B); }
+.bi-tabla td:first-child { white-space: normal; }
+.bi-tabla tr.is-total td { font-weight: 700; border-top: 1px solid var(--kl-5B6068); }
+.bi-desc { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--kt-D6D8DC); }
+.bi-ul { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.6; }
+.bi-link { color: var(--kt-FFFFFF); text-underline-offset: 3px; }
+.bi-nota { border-left: 2px solid var(--kl-3A3E44); padding: 4px 10px; font-size: 14px; }
+.bi-nota small { color: var(--kt-A4A8AF); }
+.bi-filtros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 10px; }
+.bi-dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.bi-dos > div { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+@media (max-width: 860px) { .bi-dos { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .bi-filtros { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .op-tabs { flex-wrap: nowrap; overflow-x: auto; }
+  .op-tabs button { white-space: nowrap; padding: 12px; }
+  .op .op-btn { min-height: 44px; }
+  .op input, .op select, .op textarea { font-size: 16px; min-height: 44px; }
+  .op input[type="checkbox"] { min-height: 0; width: 22px; height: 22px; }
+  #bi-vista .op-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #bi-vista .op-grid .is-ancho, #bi-vista .op-grid .is-todo { grid-column: 1 / -1; }
+  .op-top .op-acc { width: 100%; } .op-top .op-acc .op-btn { flex: 1; }
+  .op-kpis { grid-template-columns: 1fr 1fr; }
+}

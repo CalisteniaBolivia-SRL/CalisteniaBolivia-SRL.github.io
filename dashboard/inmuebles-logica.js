@@ -18,7 +18,9 @@
     var EMPRESAS = {
         "pavel-bo": { id: "pavel-bo", logo: "pavelcorp-logo.webp", grupo: "Pavel Corp", nombre: "Pavel Corp · Bolivia", razon: "Pavelcorp SRL", pais: "bolivia", moneda: "Bs", rubro: "inmuebles", erp: "ae537242-6516-4b36-bcab-0be659f654e4" },
         "pavel-py": { id: "pavel-py", logo: "proverbios-logo.webp", grupo: "Pavel Corp", nombre: "Pavel Corp · Paraguay", razon: "Proverbios EAS", pais: "paraguay", moneda: "Gs", rubro: "inmuebles", erp: "d15b47c3-7eb4-44c8-b18e-b350bf0b62d2" },
-        "sp-py": { id: "sp-py", logo: "sp-logo.webp", grupo: "S&P", nombre: "S&P · Paraguay", razon: "S&P", pais: "paraguay", moneda: "Gs", rubro: "plazas", erp: "0e6be641-9ab9-46e0-977c-ccb132342bdc" }
+        "sp-py": { id: "sp-py", logo: "sp-logo.webp", grupo: "S&P", nombre: "S&P · Paraguay", razon: "S&P", pais: "paraguay", moneda: "Gs", rubro: "plazas", erp: "0e6be641-9ab9-46e0-977c-ccb132342bdc" },
+        /* SIP: locales comerciales para renta. Todavía sin logo ni empresa en el ERP. */
+        "sip-py": { id: "sip-py", logo: null, grupo: "SIP", nombre: "SIP · Paraguay", razon: "SIP", pais: "paraguay", moneda: "Gs", rubro: "plazas", erp: null }
     };
     /* Palabras de cada rubro: en Pavel Corp se habla de inmuebles; en S&P, de plazas y locales. */
     var TEXTOS = {
