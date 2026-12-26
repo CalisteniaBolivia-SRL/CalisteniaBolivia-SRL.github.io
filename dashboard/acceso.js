@@ -111,6 +111,17 @@
         }
         r.hidden = !pais;
     }
+    /* Buscador de inmuebles: avisa en la tarjeta de S&P si la última búsqueda trajo novedades que no se miraron. */
+    function avisoInmuebles() {
+        var x = document.getElementById("cc-sp-det"); if (!x || !window.firebase || !firebase.apps.length) return;
+        var soltar = firebase.auth().onAuthStateChanged(function (u) {
+            if (!u) return; if (soltar) soltar();
+            firebase.firestore().collection("inb_estado").doc("ultima").get().then(function (d) {
+                var b = d.exists && d.data().busqueda, v = ""; try { v = localStorage.getItem("inb_visita") || ""; } catch (e) {}
+                if (b && b.ok && b.fecha > v && b.nuevos + b.bajas > 0) x.textContent = "Hay inmuebles nuevos en el buscador";
+            }).catch(function () {});
+        });
+    }
     function irEmpresa() {
         pintarRuta(null);
         var h = document.getElementById("cc-hola-empresa");
@@ -120,6 +131,7 @@
         var esDir = !!(window.HOLD && sesionActual && HOLD.esDueno(sesionActual.key_usuario));
         if (hb) hb.style.display = esDir ? "" : "none";
         ["cc-pavel", "cc-sp", "cc-xtreme", "cc-extreme"].forEach(function (id) { var x = document.getElementById(id); if (x) x.style.display = esDir ? "" : "none"; });   // inmobiliarias: por ahora solo Dirección General
+        if (esDir) avisoInmuebles();
         var hy = document.getElementById("cc-hybrid"), hp = document.getElementById("cc-hybrid-pie");   // Hybrid: por ahora solo Dirección General
         if (hy) hy.disabled = !esDir; if (hp) hp.textContent = esDir ? "Entrar →" : "En preparación";
         ver("cc-empresa"); marcar("cc-empresa");

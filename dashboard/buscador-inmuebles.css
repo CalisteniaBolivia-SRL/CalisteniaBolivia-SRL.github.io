@@ -9,7 +9,10 @@
 
 #bi-vista .op-campo { min-width: 0; }
 #bi-vista .op-campo:not(.is-check) > input, #bi-vista .op-campo > select, #bi-vista textarea { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
-#bi-vista a.op-btn { display: inline-flex; align-items: center; justify-content: center; }
+#bi-vista a.op-btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
+
+.bi-h3 { margin: 6px 0 0; font-size: 15px; font-weight: 600; color: var(--kt-FFFFFF); }
+#bi-vista .op-campo > textarea { line-height: 1.5; }
 
 .bi-lista { display: flex; flex-direction: column; border: 1px solid var(--kl-2B2E33); background: var(--kb-16181B); }
 .bi-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 14px; border: 0; border-top: 1px solid var(--kl-2B2E33); background: none; color: var(--kt-FFFFFF); font: inherit; text-align: left; cursor: pointer; width: 100%; }
