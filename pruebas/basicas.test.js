@@ -37,3 +37,21 @@ test("lo viejo sin contactar se da de baja; lo contactado queda para seguimiento
   const r = correr(filas, asig, { ventana: 30, contactados: new Set(["2", "3"]) });
   assert.deepStrictEqual(r.poner.map((p) => [p.id, p.d.estado]), [["1", 0], ["3", 0]]);
 });
+test("sin sucursal cargada: vale la lista que le dio la Jefa; lo que tomó sola de la cola no", () => {
+  const eq2 = [{ key: "a", nombre: "Ana", sucursales: [], estado: 1 }, { key: "b", nombre: "Bea", sucursales: [], estado: 1 }];
+  const l = (k, reg) => ({ key_ejecutiva: k, key_usuario_registro: reg, estado: 1, lote: "x", sucursal: "Norte", fecha_on: "2026-12-26T10:00:00Z" });
+  const r = correr([f("1", hoy), f("2", hoy)], {}, { equipo: eq2, listas: [l("a", "jefa"), l("b", "b")] });
+  assert.deepStrictEqual(r.poner.map((p) => p.d.key_ejecutiva), ["a", "a"]); assert.equal(r.sin_atc, 0); assert.equal(r.poner[0].d.sucursal, "Norte");
+});
+test("la ATC que ya no trabaja suelta los clientes sin contactar; los contactados y los que movió la Jefa quedan", () => {
+  const v = (m) => Object.assign({ key_ejecutiva: "b", estado: 1, basica: true, vence: hoy, sucursal: "Norte", fecha_on: ahora, grupo_titulo: "Vence hoy" }, m);
+  const r = correr(["1", "2", "3"].map((k) => f(k, hoy)), { 1: v(), 2: v(), 3: v({ key_usuario_edicion: "jefa" }) }, { actividad: new Set(["a"]), contactos: new Set(["2"]) });
+  assert.deepStrictEqual(r.poner.filter((p) => p.nuevo).map((p) => [p.id, p.d.key_ejecutiva]), [["1", "a"]]); assert.deepStrictEqual(r.inactivas, ["b"]);
+});
+test("si a una ATC de la sucursal no le tocó nadie, se reparte de nuevo y después queda quieto", () => {
+  const filas = ["1", "2", "3", "4"].map((k) => f(k, hoy)), asig = {}, act = { contactos: new Set(), actividad: new Set(["a", "b"]) };
+  correr(filas, {}, Object.assign({ equipo: [eq[0]] }, act)).poner.forEach((p) => { asig[p.id] = p.d; });
+  const r = correr(filas, asig, act); r.poner.forEach((p) => { asig[p.id] = p.nuevo ? p.d : Object.assign({}, asig[p.id], p.d); });
+  assert.equal(Object.keys(asig).filter((k) => asig[k].key_ejecutiva === "b").length, 2);
+  assert.equal(correr(filas, asig, act).poner.length, 0);
+});

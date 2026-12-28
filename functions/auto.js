@@ -324,15 +324,18 @@ async function basicas(pais, completo) {
     if (pv.length >= 2000 || ve.length >= 4000) throw new Error("Demasiados clientes: la lista vino cortada.");
     const A = col(pais, "com_asignacion"), COLA = col(pais, "com_cola"), filas = pv.concat(ve);
     const ids = Array.from(new Set(filas.filter((x) => L.bloqueVence(x.fecha_fin, hoy)).map((x) => String(x.key_usuario || "").trim().replace(/\//g, "-").slice(0, 120)).filter(Boolean)));
-    const [eq, quit, viv, ges] = await Promise.all([col(pais, "com_ejecutiva").get(), col(pais, "com_config").doc("plan_quitadas").get(), A.where("vence", ">=", L.sumarDias(hoy, -60)).get(),
-        completo === true ? col(pais, "com_gestion").where("fecha_on", ">=", L.sumarDias(hoy, -40)).get() : null]);
+    const [eq, quit, viv, ges, lis] = await Promise.all([col(pais, "com_ejecutiva").get(), col(pais, "com_config").doc("plan_quitadas").get(), A.where("vence", ">=", L.sumarDias(hoy, -60)).get(),
+        col(pais, "com_gestion").where("fecha_on", ">=", L.sumarDias(hoy, completo === true ? -40 : -10)).get(), A.where("fecha_on", ">=", L.sumarDias(hoy, -14)).get()]);
+    /* Quién trabajó en los últimos 10 días: contactó a alguien o la Jefa le dio una lista. */
+    const hace10 = L.sumarDias(hoy, -10), G = ges.docs.map((d) => d.data()), listas = lis.docs.map((d) => d.data());
+    const actividad = new Set(G.filter((g) => String(g.fecha_on) >= hace10).map((g) => g.key_ejecutiva).concat(listas.filter((a) => a.lote && !a.basica && String(a.fecha_on) >= hace10).map((a) => a.key_ejecutiva)));
     const asig = {}, cola = {};
     for (let i = 0; i < ids.length; i += 300) {
         const p = ids.slice(i, i + 300), [a, c] = await Promise.all([db().getAll(...p.map((k) => A.doc(k))), db().getAll(...p.map((k) => COLA.doc(k)))]);
         a.forEach((d) => { if (d.exists) asig[d.id] = d.data(); }); c.forEach((d) => { if (d.exists && Number(d.data().estado) === 1) cola[d.id] = 1; });
     }
     const ahora = ahoraISO(), r = L.basicas({ hoy, ahora, filas, asig, vivas: viv.docs.map((d) => Object.assign({ id: d.id }, d.data())), equipo: eq.docs.map((d) => Object.assign({}, d.data(), { key: d.id })),
-        quitadas: (quit.exists && quit.data().quitadas) || {}, ventana, contactados: ges ? new Set(ges.docs.map((d) => d.data().key_cliente)) : null, unaSede: pais === "paraguay" });
+        quitadas: (quit.exists && quit.data().quitadas) || {}, ventana, contactados: completo === true ? new Set(G.map((g) => g.key_cliente)) : null, contactos: new Set(G.map((g) => g.key_cliente)), actividad, listas, unaSede: pais === "paraguay" });
     for (let i = 0; i < r.poner.length; i += 200) {
         const b = db().batch();
         r.poner.slice(i, i + 200).forEach((x) => {
@@ -342,7 +345,7 @@ async function basicas(pais, completo) {
         await b.commit();
     }
     const nuevos = r.poner.filter((x) => x.nuevo).length;
-    await col(pais, "com_config").doc("basicas").set({ fecha: hoy, actualizado: ahora, sucursales: r.resumen, sin_atc: r.sin_atc });
+    await col(pais, "com_config").doc("basicas").set({ fecha: hoy, actualizado: ahora, sucursales: r.resumen, sin_atc: r.sin_atc, inactivas: r.inactivas });
     return { nuevos, sin_atc: r.sin_atc, renovaron: r.renovaron, bajas: r.bajas, sucursales: Object.keys(r.resumen).length };
 }
 

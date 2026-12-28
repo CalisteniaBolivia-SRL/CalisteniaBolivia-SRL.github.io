@@ -20,7 +20,7 @@
         }
         return c.p.then(function (l) { return Array.isArray(l) ? l.slice() : l; });
     }
-    var LECTURA = /^comercial_(cola_resumen|confirmadas|roster|equipo|sucursales|asignaciones|ultimas_gestiones|gestiones|tareas|guiones|comisiones|resumen|mi_trabajo|campanas|pagos|fid_config|fid_contactos|fid_resultados)$/;
+    var LECTURA = /^comercial_(basicas|cola_resumen|confirmadas|roster|equipo|sucursales|asignaciones|ultimas_gestiones|gestiones|tareas|guiones|comisiones|resumen|mi_trabajo|campanas|pagos|fid_config|fid_contactos|fid_resultados)$/;
     CMFB.registrar = function (nombre, fn) {
         window.CMFB.registrar(nombre, LECTURA.test(nombre) ? fn : function (a, n) {
             MEMO = {};

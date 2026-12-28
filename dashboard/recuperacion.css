@@ -471,6 +471,10 @@
 .ml-bloques button { font: inherit; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px; min-height: 64px; text-align: left; border: 1px solid var(--kl-2A2F36); border-radius: 0; background: var(--kb-15181D); color: var(--kt-F2F3F5); cursor: pointer; }
 .ml-bloques button b { font-size: 1.35em; line-height: 1.1; } .ml-bloques button span { font-size: .8em; line-height: 1.25; }
 .ml-bloques button.is-hoy { border-left: 3px solid #E30613; }
-.ml-bloques button.is-on { background: var(--kb-F2F3F5); color: var(--kt-0F1115); }
+/* El elegido va invertido: fondo y texto fijos por tema, para que siempre se lea. */
+.ml-bloques button.is-on, .ml-bloques button.is-on:hover { background: #F2F3F5; border-color: #F2F3F5; }
+.ml-bloques button.is-on b, .ml-bloques button.is-on span { color: #0F1115; font-weight: 700; }
+:root[data-theme="light"] .ml-bloques button.is-on, :root[data-theme="light"] .ml-bloques button.is-on:hover { background: #1A1D21; border-color: #1A1D21; }
+:root[data-theme="light"] .ml-bloques button.is-on b, :root[data-theme="light"] .ml-bloques button.is-on span { color: #FFFFFF; }
 .ml-bloques button:disabled { opacity: .55; cursor: default; }
 .ml-bloque-t { margin: 14px 0 2px; font-size: 1em; color: var(--kt-F2F3F5); }
