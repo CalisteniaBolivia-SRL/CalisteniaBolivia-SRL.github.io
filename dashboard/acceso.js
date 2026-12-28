@@ -179,15 +179,18 @@
             marcar("portal", "bolivia");
         }
     }
+    function avisoVacio(ses) {
+        /* Acceso base sin módulos asignados: entra, pero no ve nada hasta que Dirección le asigne su rol en Roles. */
+        var vacio = !esperando() && !!(ses.base_bo || ses.base_py) && !(ses.tableros || []).length && !(ses.tableros_py || []).length;
+        var av = document.getElementById("sin-asignar");
+        if (!av && vacio) { av = document.createElement("p"); av.id = "sin-asignar"; av.className = "cm-nota"; av.style.cssText = "text-align:center;margin:24px 16px"; av.textContent = "Ya tenés acceso al centro de mando, pero todavía no te asignaron módulos. Dirección los asigna según tu rol del ERP; avisale para que te los active."; document.body.insertBefore(av, document.body.firstChild); }
+        if (av) av.hidden = !vacio;
+    }
     /* Después de ingresar (o con la sesión recordada): vuelve a donde estaba o empieza por la empresa. */
     function entrar(ses) {
         sesionActual = ses;
         hola.textContent = ses.nombre ? "Hola, " + ses.nombre : "";
-        /* Acceso base sin módulos asignados: entra, pero no ve nada hasta que Dirección le asigne su rol en Roles. */
-        var vacio = !!(ses.base_bo || ses.base_py) && !(ses.tableros || []).length && !(ses.tableros_py || []).length;
-        var av = document.getElementById("sin-asignar");
-        if (!av && vacio) { av = document.createElement("p"); av.id = "sin-asignar"; av.className = "cm-nota"; av.style.cssText = "text-align:center;margin:24px 16px"; av.textContent = "Ya tenés acceso al centro de mando, pero todavía no te asignaron módulos. Dirección los asigna según tu rol del ERP; avisale para que te los active."; document.body.insertBefore(av, document.body.firstChild); }
-        if (av) av.hidden = !vacio;
+        avisoVacio(ses);
         var c = leerCtx();
         if (c.empresa === "hybrid" && permisosDe("hybrid").length) return irHybrid();
         if (c.empresa === "calistenia" && (c.pais === "bolivia" || c.pais === "paraguay")) {
@@ -215,16 +218,16 @@
        /centro_mando, y si alguno de sus roles está configurado, el portal muestra solo esos módulos. */
     function unir(a, b) { var o = (a || []).slice(); (b || []).forEach(function (t) { if (o.indexOf(t) < 0) o.push(t); }); return o; }
     /* Los roles de esta persona. Al abrir el portal la sesión de datos todavía no arrancó: se leen igual del equipo (si son de ella), para no mostrar de más. */
-    function porRol() {
-        var r = window.CMFB && CMFB.porRol ? CMFB.porRol() : null;
-        if (!r) { try { var g = JSON.parse(localStorage.getItem("cm_por_rol") || "null"); if (g && sesionActual && sesionActual.key_usuario && String(g.uid) === String(sesionActual.key_usuario)) r = g; } catch (e) {} }
+    function porRol(ses) {
+        var r = window.CMFB && CMFB.porRol ? CMFB.porRol() : null, quien = ses || sesionActual;
+        if (!r) { try { var g = JSON.parse(localStorage.getItem("cm_por_rol") || "null"); if (g && quien && quien.key_usuario && String(g.uid) === String(quien.key_usuario)) r = g; } catch (e) {} }
         return r;
     }
     /* Sesión del portal = permisos del ERP (erp_*) + los de sus roles. Guarda los del ERP aparte para recalcular. */
     function conRol(ses) {
         if (!ses) return ses;
         if (!ses.erp_tableros) { ses.erp_tableros = (ses.tableros || []).slice(); ses.erp_tableros_py = (ses.tableros_py || []).slice(); }
-        var r = porRol();
+        var r = porRol(ses);   // con la sesión que se está armando: al abrir, sesionActual todavía está vacía y se mostraba todo lo del ERP por un instante
         /* El ERP manda: sin /centro_mando vigente (ni áreas ni acceso base) los roles no suman nada. */
         /* Rol configurado en Roles = manda el rol, aunque el ERP dé «ver todo» (el ERP solo deja entrar). El dueño conserva todo. */
         var dueno = !!(window.HOLD && ses.key_usuario && HOLD.esDueno(ses.key_usuario));
@@ -240,9 +243,44 @@
         var dir = (s.erp_tableros || s.tableros || []).indexOf("direccion") >= 0 || (s.tableros || []).indexOf("direccion") >= 0;
         if (!r && !dir && pais !== "hybrid" && window.CMFB && CMFB.estado && CMFB.estado.configurado) return [];
         return null; }
+    /* Mientras no se sabe qué eligió Dirección para esta persona, el portal no arma nada: muestra «Cargando» y recién después,
+       de una sola vez, sus módulos (pedido del director, 28/12/2026). El dueño no espera: ve todo siempre. */
+    var rolesVistos = false, listaVista = false, pintado = {};
+    try { listaVista = !!localStorage.getItem("cm_modulos_cfg"); } catch (e) {}
+    function esperando() {
+        if (!(window.CMFB && CMFB.estado && CMFB.estado.configurado) || !sesionActual) return null;
+        if (!listaVista) return "cargando";
+        if ((window.HOLD && sesionActual.key_usuario && HOLD.esDueno(sesionActual.key_usuario)) || porRol()) return null;
+        return rolesVistos ? "fallo" : "cargando";
+    }
+    function repintar() {
+        var pPy = document.getElementById("portal-py"), pHy = document.getElementById("portal-hy");
+        if (!sesionActual) return;
+        avisoVacio(sesionActual);
+        if (!portal.hidden) mostrarPortal(sesionActual.nombre, sesionActual.usuario, sesionActual.tableros);
+        else if (pPy && !pPy.hidden) pintarModulos("paraguay");
+        else if (pHy && !pHy.hidden) pintarModulos("hybrid");
+        else if (!document.getElementById("cc-pais").hidden) irPais();
+    }
+    function avisoEspera(pais, est) {
+        var caja = document.getElementById("tableros-" + pais), bloque = document.getElementById(pais === "paraguay" ? "equipo-py" : pais === "hybrid" ? "equipo-hy" : "equipo");
+        if (!caja || pintado[pais] === est) return;
+        pintado[pais] = est; caja.textContent = ""; if (bloque) bloque.hidden = false;
+        var p = document.createElement("p"); p.className = "cm-nota"; p.setAttribute("role", "status");
+        p.textContent = est === "cargando" ? "Cargando tus módulos…" : "No se pudieron cargar tus módulos. Probá de nuevo; si sigue igual, tocá «Salir» y volvé a entrar.";
+        caja.appendChild(p);
+        if (est === "fallo") { var b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = "Probar de nuevo"; b.onclick = function () { location.reload(); }; caja.appendChild(b); }
+    }
     /* Muro y tableros de cada país salen del registro único de módulos (modulos.js) + el checklist de Dirección. */
     function pintarModulos(pais, cfg) {
         if (!window.CM_MODULOS) return { pantallas: 0, tableros: 0 };
+        var est = esperando();
+        if (est) { avisoEspera(pais, est); ["nav-modulos", "nav-roles"].forEach(function (id) { var x = document.getElementById(id); if (x) x.hidden = true; }); var ps = document.getElementById("py-sin"); if (ps) ps.hidden = true; return { pantallas: 0, tableros: 0, espera: true }; }
+        /* Si no cambió nada, no se vuelve a armar (evita el parpadeo cuando llegan los permisos y son los mismos). */
+        var F = CM_MODULOS.filtrar({ pais: pais, permisos: permisosDe(pais), cfg: cfg, modulos: modulosDe(pais) });
+        var firma = JSON.stringify([F.pant, F.tabs].map(function (l) { return l.map(function (m) { return m.id; }); }).concat([F.perms.slice().sort()]));
+        if (pintado[pais] === firma) return { pantallas: F.pant.length, tableros: F.tabs.length };
+        pintado[pais] = firma;
         var r = CM_MODULOS.pintar({ pais: pais, permisos: permisosDe(pais), cfg: cfg, modulos: modulosDe(pais),
             pantallas: document.getElementById("pantallas-" + pais), tableros: document.getElementById("tableros-" + pais),
             bloqueMuro: document.getElementById(pais === "paraguay" ? "muro-py" : pais === "hybrid" ? "muro-hy" : "muro"), bloqueTableros: document.getElementById(pais === "paraguay" ? "equipo-py" : pais === "hybrid" ? "equipo-hy" : "equipo"),
@@ -252,7 +290,10 @@
         return r;
     }
     /* Cuando llega el checklist actualizado de la base, se vuelve a pintar el portal que está a la vista. */
+    function listaLista() { if (listaVista) return; listaVista = true; repintar(); }
+    setTimeout(listaLista, 6000);   // sin respuesta: se sigue con la lista de siempre
     if (window.CM_MODULOS) CM_MODULOS.cargarConfig().then(function (cfg) {
+        if (!listaVista) return listaLista();
         if (!cfg || !sesionActual) return;
         ["bolivia", "paraguay", "hybrid"].forEach(function (p) { var n = document.getElementById(p === "paraguay" ? "portal-py" : p === "hybrid" ? "portal-hy" : "portal"); if (n && !n.hidden) pintarModulos(p, cfg); });
     });
@@ -267,7 +308,7 @@
         var r = pintarModulos("bolivia");
         document.querySelectorAll('a[href="#muro"]').forEach(function (el) { el.hidden = !r.pantallas; });
         document.querySelectorAll('a[href="#equipo"]').forEach(function (el) { el.hidden = !r.tableros; });
-        document.getElementById("sin-acceso").hidden = lista.length > 0;
+        document.getElementById("sin-acceso").hidden = lista.length > 0 || !!r.espera;
         document.getElementById("sin-permisos-erp").hidden = permitidos !== null;
         document.getElementById("sin-rol").hidden = permitidos === null;
         document.getElementById("mi-usuario").textContent = usuario ? "«" + usuario + "»" : "";
@@ -276,7 +317,7 @@
     }
     function mostrarAcceso() {
         try { localStorage.removeItem(CLAVE); } catch (e) {}
-        sesionActual = null;
+        sesionActual = null; pintado = {}; rolesVistos = false;
         ver("acceso");
         document.getElementById("acc-usuario").focus();
     }
@@ -307,16 +348,16 @@
        del usuario: el cambio se ve sin volver a poner la contraseña. */
     function renovarRoles() {
         if (!window.CMFB || !CMFB.renovar) return;
-        CMFB.listo.then(function () { return CMFB.renovar(); }).then(function (d) {
-            if (!d || !sesionActual) return;
+        var tope = setTimeout(function () { rolesVistos = true; repintar(); }, 20000);
+        CMFB.listo.then(function () { return CMFB.renovar(); }).catch(function () { return null; }).then(function (d) {
+            clearTimeout(tope); rolesVistos = true;
+            if (!sesionActual) return;
+            if (!d) { if (!porRol()) repintar(); return; }
             conRol(sesionActual);
             try { localStorage.setItem(CLAVE, JSON.stringify(sesionActual)); } catch (e) {}
             /* Sin nada del centro de mando (ni por el ERP ni por sus roles): su único módulo es «Mis referidos». */
             if (!sesionActual.base_bo && !sesionActual.base_py && !sesionActual.tableros.length && !permisosDe("paraguay").length) { location.href = "referidos.html"; return; }
-            var pPy = document.getElementById("portal-py");
-            if (!portal.hidden) mostrarPortal(sesionActual.nombre, sesionActual.usuario, sesionActual.tableros);
-            else if (pPy && !pPy.hidden) pintarModulos("paraguay");
-            else if (!document.getElementById("cc-pais").hidden) irPais();
+            repintar();
         });
     }
 
@@ -538,7 +579,9 @@
             var pDatos = (window.CMFB && window.CMFB.estado.configurado)
                 ? (boton.textContent = "Abriendo la sesión de datos…", window.CMFB.entrarConERP(usuario, md5Clave).catch(function (e) { console.warn("Sesión de datos:", e.message); }))
                 : Promise.resolve();
-            return pDatos.then(function () {
+            /* La lista de módulos del país también se lee antes de mostrar el portal (hasta 4 segundos). */
+            return pDatos.then(function () { return window.CM_MODULOS ? Promise.race([CM_MODULOS.cargarConfig(), new Promise(function (ok) { setTimeout(ok, 4000); })]) : null; }).then(function () {
+                rolesVistos = true; listaVista = true;
                 var dl2 = (r && r.data) || {};
                 /* Lo que dan sus roles del ERP (si Dirección los configuró) se suma a lo de /centro_mando. */
                 var ses = null;
