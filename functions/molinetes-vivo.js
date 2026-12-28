@@ -117,6 +117,10 @@ function ultimaEntrada(filas) {
     return (filas || []).filter((e) => e && e.key_usuario && String(e.sentido) === SENTIDO_ENTRADA).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))[0];
 }
 
+/* Cuando la computadora de la sucursal se corta y vuelve, el sistema anota juntos, con la misma hora exacta, todos los pasos que
+   quedaron guardados (pueden ser de hace una hora). Eso no es alguien entrando ahora: no se saluda en la tele. */
+function esDescarga(filas, ult) { return !!ult && (filas || []).filter((e) => e && e.key_usuario && String(e.fecha) === String(ult.fecha)).length >= 4; }
+
 /* Último paso ya mostrado por sucursal (en memoria: no se lee la base en cada vuelta). */
 const VISTO = new Map();
 async function sucursal(m, key) {
@@ -129,6 +133,7 @@ async function sucursal(m, key) {
     const marca = String(ult.fecha) + "|" + ult.key_usuario;
     if (VISTO.get(key) === marca) return;
     VISTO.set(key, marca);
+    if (esDescarga(filasDe(ev), ult)) return;
     const base = { marca, key_sucursal: key, fecha: String(ult.fecha), sentido: "entrada", puerta: ult.puerta || "", key_usuario: ult.key_usuario };
     /* Primero lo más rápido: el nombre que ya trae el registro. La tele lo muestra al instante… */
     const n0 = partirNombre(ult.cliente);
@@ -175,4 +180,4 @@ async function correr() {
 }
 
 exports.molinetesVivo = onSchedule({ schedule: "* * * * *", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 80, memory: "256MiB", retryCount: 0, maxInstances: 2 }, async () => { await correr(); });
-exports._internos = { ultimaEntrada, fotoDe, cargoDe, partirNombre, diasRestantes, filasDe, vuelta, esPersonal, rolesERP };
+exports._internos = { ultimaEntrada, esDescarga, fotoDe, cargoDe, partirNombre, diasRestantes, filasDe, vuelta, esPersonal, rolesERP };

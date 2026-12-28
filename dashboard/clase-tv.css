@@ -1,12 +1,12 @@
 /* Clase en pantalla (tele de la sala): ejercicio con su video, contador gigante y lo que sigue. Se lee de lejos.
    Colores de tramo como las apps de intervalos: preparación amarillo, trabajo verde, descanso rojo Calistenia. */
-#clase { position: fixed; inset: 0; z-index: 8; display: flex; background: #000; color: #fff; font-family: "Segoe UI", Roboto, Arial, sans-serif; opacity: 0; transition: opacity .4s; }
+#clase { position: fixed; top: 0; left: 0; width: 100%; height: 100%; box-sizing: border-box; z-index: 8; display: flex; background: #000; color: #fff; font-family: "Segoe UI", Roboto, Arial, sans-serif; opacity: 0; transition: opacity .4s; }
 #clase.is-on { opacity: 1; }
 #clase[hidden] { display: none; }
 .cl-izq { position: relative; flex: 0 0 55vw; height: 100vh; background: #0A0A0B; overflow: hidden; }
-.cl-izq video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.cl-izq video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; box-sizing: border-box; width: 100%; height: 100%; object-fit: contain; background: #000; }
 .cl-izq video[hidden] { display: none; }
-.cl-nada { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; background: #0A0A0B; border-right: .4vh solid #1C1E22; }
+.cl-nada { position: absolute; top: 0; left: 0; width: 100%; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; background: #0A0A0B; border-right: .4vh solid #1C1E22; }
 .cl-nada img { height: 18vh; width: auto; opacity: .9; }
 .cl-nada b { font-size: 7vh; font-weight: 900; text-transform: uppercase; text-align: center; padding: 0 4vw; line-height: 1.05; overflow-wrap: anywhere; }
 .cl-tag { position: absolute; left: 0; top: 0; z-index: 2; padding: 1.4vh 2.4vh; font-size: 2.8vh; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; background: var(--cl-c); color: var(--cl-t); }
@@ -24,7 +24,7 @@
 .cl-barra i, .cl-total i { display: block; height: 100%; width: 0; background: currentColor; }
 .cl-total { position: fixed; left: 0; right: 0; top: 0; height: .9vh; z-index: 3; background: rgba(255,255,255,.12); color: #fff; }
 .cl-pie { position: absolute; left: 3.4vw; right: 3.4vw; bottom: 3.6vh; font-size: 2.1vh; letter-spacing: .05em; text-transform: uppercase; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cl-pausa { position: fixed; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); pointer-events: none; }
+.cl-pausa { position: fixed; top: 0; left: 0; width: 100%; height: 100%; box-sizing: border-box; z-index: 4; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); pointer-events: none; }
 .cl-pausa b { font-size: 16vh; font-weight: 900; letter-spacing: .2em; color: #fff; border: 1vh solid #fff; padding: 2vh 6vw; background: rgba(0,0,0,.6); animation: cl-late 1.4s ease-in-out infinite; }
 .cl-pausa[hidden] { display: none; }
 @keyframes cl-late { 50% { opacity: .45; } }

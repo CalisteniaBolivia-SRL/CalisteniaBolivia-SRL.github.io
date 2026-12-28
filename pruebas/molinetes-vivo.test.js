@@ -37,3 +37,11 @@ test("ultimaEntrada: solo cuenta quien entra (sentido 1) y la salida no tapa a l
     assert.equal(ultimaEntrada([{ fecha: "2026-12-09T13:00:05", sentido: "0", key_usuario: "x" }]), undefined);
     assert.equal(ultimaEntrada([]), undefined);
 });
+test("esDescarga: varios pasos con la misma hora exacta son de un corte, no alguien entrando ahora", () => {
+    const { esDescarga, ultimaEntrada } = require("../functions/molinetes-vivo.js")._internos;
+    const p = (h, k) => ({ fecha: "2026-01-05T" + h, sentido: "1", key_usuario: k });
+    const corte = [p("10:14:26", "a"), p("10:14:26", "b"), p("10:14:26", "a"), p("10:14:26", "c"), p("09:00:00", "d")];
+    assert.equal(esDescarga(corte, ultimaEntrada(corte)), true);
+    const normal = [p("10:14:26", "a"), p("10:14:26", "a"), p("10:14:20", "b"), p("10:14:10", "c")];
+    assert.equal(esDescarga(normal, ultimaEntrada(normal)), false); assert.equal(esDescarga([], undefined), false);
+});
