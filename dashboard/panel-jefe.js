@@ -107,7 +107,7 @@
             var x = por[e.key] || { hoy: 0, ayer: 0, semana: 0, prox: 0 }, total = x.hoy + x.ayer + x.semana + x.prox, mias = (e.sucursales || []).map(nrm), motivo = null;
             if (!total) {
                 var enSuc = Object.keys(sucs).filter(function (s) { return mias.indexOf(nrm(s)) >= 0; }).reduce(function (t, s) { var r = sucs[s]; return t + r.hoy + r.ayer + r.semana + r.prox; }, 0);
-                motivo = !mias.length ? "No tiene sucursal cargada" : !bas ? "Las listas todavía no corrieron" : enSuc ? "Todavía sin clientes: entra en el próximo reparto" : "Su sucursal no tiene vencimientos estos días";
+                motivo = bas && (bas.inactivas || []).indexOf(e.key) >= 0 ? "Sin actividad hace 10 días: sus clientes van a la otra ATC" : !mias.length ? "No tiene sucursal cargada" : !bas ? "Las listas todavía no corrieron" : enSuc ? "Todavía sin clientes: entra en el próximo reparto" : "Su sucursal no tiene vencimientos estos días";
             }
             return { key: e.key, nombre: e.nombre, sucursal: (e.sucursales || []).join(", "), n: x, total: total, motivo: motivo };
         }).sort(function (a, b) { return (a.total ? 1 : 0) - (b.total ? 1 : 0) || a.sucursal.localeCompare(b.sucursal) || String(a.nombre).localeCompare(String(b.nombre)); });

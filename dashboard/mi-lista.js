@@ -383,10 +383,11 @@
             var cuantos = {}; pend.forEach(function (c) { cuantos[c.bloque] = (cuantos[c.bloque] || 0) + 1; });
             var hayDia = todos.some(function (c) { return c.vence; });
             var bs2 = BLOQUES.filter(function (b, i) { return cuantos[b[0]] || (hayDia && i < 4); });
+            var hayEn = {}; todos.forEach(function (c) { hayEn[c.bloque] = 1; });
             if (M.bloque && !cuantos[M.bloque]) M.bloque = null;
             if (bs2.length > 1) cont.appendChild(el("div", { class: "ml-bloques", role: "group", "aria-label": "Listas del día" }, [["", "Todas"]].concat(bs2).map(function (b) {
                 var n = b[0] ? cuantos[b[0]] || 0 : pend.length, on = (M.bloque || "") === b[0];
-                return el("button", { type: "button", class: (on ? "is-on" : "") + (b[0] === "hoy" && n ? " is-hoy" : ""), "aria-pressed": on ? "true" : "false", disabled: !n, onclick: function () { M.bloque = b[0] || null; M.ver = DE_A; pintar(); } }, [el("b", { text: n ? String(n) : "✓" }), el("span", { text: b[1] })]);
+                return el("button", { type: "button", class: (on ? "is-on" : "") + (b[0] === "hoy" && n ? " is-hoy" : ""), "aria-pressed": on ? "true" : "false", disabled: !n, onclick: function () { M.bloque = b[0] || null; M.ver = DE_A; pintar(); } }, [el("b", { text: n ? String(n) : hayEn[b[0]] ? "✓" : "0" }), el("span", { text: b[1] })]);
             })));
             if (M.bloque) lista = pend.filter(function (c) { return c.bloque === M.bloque; });
         }

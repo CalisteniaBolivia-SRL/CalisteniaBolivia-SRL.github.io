@@ -306,16 +306,41 @@ function basicas(o) {
     const suma = (ej, b) => { carga[ej + "|" + b] = (carga[ej + "|" + b] || 0) + 1; };
     const orden = { hoy: 0, ayer: 1, semana: 2, prox: 3 };
     const lista = (o.filas || []).map((x) => ({ x, k: cl(x), b: bloqueVence(x.fecha_fin, hoy) })).filter((r) => r.k && r.b && !vistos[r.k] && (vistos[r.k] = 1));
-    /* Primero lo que ya tiene dueña: se respeta y cuenta para el reparto. */
-    lista.forEach((r) => { const a = o.asig[r.k]; r.a = a; r.duena = activa(a) && porKey[a.key_ejecutiva] ? a.key_ejecutiva : null; if (r.duena) { suma(r.duena, r.b); if (r.x.key_paquete_venta) pareja[r.x.key_paquete_venta] = r.duena; } });
+    /* Quién cubre cada sucursal: la ATC que la tiene cargada en «Mi equipo» o, si nadie se la cargó todavía, la que tiene una lista que la
+       Jefa le dio de esa sucursal en los últimos 14 días (lo que tomó sola de la cola no cuenta). Entre ellas, si unas trabajaron en los
+       últimos 10 días y otras no, reparten solo las que trabajan: una ATC que ya no viene no se queda con los clientes. */
+    const cubre = {}, delCache = {}, inactivas = {};
+    (o.listas || []).forEach((a) => { if (activa(a) && a.lote && !a.basica && a.key_usuario_registro !== a.key_ejecutiva && difDias(hoy, a.fecha_on) <= 14) (cubre[a.key_ejecutiva] = cubre[a.key_ejecutiva] || {})[norm(a.sucursal)] = 1; });
+    const trabaja = (e) => !o.actividad || o.actividad.has(e.key) || [e.fecha_on, e.fecha_edicion].some((f) => f && difDias(hoy, f) <= 10);
+    const deSuc = (nSuc) => {
+        if (delCache[nSuc]) return delCache[nSuc];
+        const quitada = (e) => Object.keys(o.quitadas || {}).some((q) => q.split("|")[0] === e.key && norm(q.split("|").slice(1).join("|")) === nSuc);
+        let de = eq.filter((e) => !quitada(e) && ((e.sucursales || []).some((s) => norm(s) === nSuc) || (cubre[e.key] || {})[nSuc]));
+        if (!de.length && o.unaSede) de = eq;
+        const vivas = de.filter(trabaja);
+        if (vivas.length) { de.forEach((e) => { if (vivas.indexOf(e) < 0) inactivas[e.key] = 1; }); de = vivas; }
+        return (delCache[nSuc] = de.slice().sort((p, q) => String(p.key).localeCompare(String(q.key))));
+    };
+    /* Primero lo que ya tiene dueña: se respeta y cuenta para el reparto. Lo que repartió el sistema y nadie contactó se puede mover:
+       si quien lo tiene ya no cubre la sucursal, o si a otra ATC de esa sucursal no le tocó nadie. */
+    const porSuc = {};
+    lista.forEach((r) => {
+        const a = o.asig[r.k]; r.a = a; r.n = norm(r.x.sucursal); r.duena = activa(a) && porKey[a.key_ejecutiva] ? a.key_ejecutiva : null;
+        r.libre = !!(r.duena && a.basica && !a.key_usuario_edicion && o.contactos && !o.contactos.has(r.k));
+        (porSuc[r.n] = porSuc[r.n] || []).push(r);
+    });
+    Object.keys(porSuc).forEach((n) => {
+        const l = porSuc[n], de = deSuc(n), libres = l.filter((r) => r.libre);
+        const sinNadie = libres.length > 1 && de.some((e) => !l.some((r) => r.duena === e.key));
+        if (de.length) libres.forEach((r) => { if (sinNadie || !de.some((e) => e.key === r.duena)) r.duena = null; });
+    });
+    lista.forEach((r) => { if (r.duena) { suma(r.duena, r.b); suma(r.duena, "*"); if (r.x.key_paquete_venta) pareja[r.x.key_paquete_venta] = r.duena; } });
     lista.sort((p, q) => orden[p.b] - orden[q.b] || (q.b === "prox" ? 1 : -1) * String(q.x.fecha_fin).localeCompare(String(p.x.fecha_fin)) || String(p.x.cliente).localeCompare(String(q.x.cliente)));
     lista.forEach((r, i) => {
         const x = r.x, a = r.a, fin = String(x.fecha_fin).slice(0, 10), nSuc = norm(x.sucursal);
         let suc = String(x.sucursal || "").trim() || "Sin sucursal";
-        let de = eq.filter((e) => (e.sucursales || []).some((s) => norm(s) === nSuc) && !Object.keys(o.quitadas || {}).some((q) => q.split("|")[0] === e.key && norm(q.split("|").slice(1).join("|")) === nSuc));
-        if (!de.length && o.unaSede) de = eq;
-        de = de.slice().sort((p, q) => String(p.key).localeCompare(String(q.key)));
-        if (de.length) suc = (de[0].sucursales || []).filter((s) => norm(s) === nSuc)[0] || suc;
+        const de = deSuc(nSuc);
+        suc = de.reduce((v, e) => v || (e.sucursales || []).filter((s) => norm(s) === nSuc)[0], null) || suc;
         const R = resumen[suc] || (resumen[suc] = { hoy: 0, ayer: 0, semana: 0, prox: 0, atc: de.length }); R[r.b]++;
         /* La Jefa lo sacó a mano de la lista en este mismo vencimiento: no vuelve. */
         if (a && !activa(a) && a.vence === fin && a.key_usuario_edicion) return;
@@ -328,8 +353,9 @@ function basicas(o) {
             return;
         }
         let ej = r.duena || (x.key_paquete_venta && de.some((e) => e.key === pareja[x.key_paquete_venta]) ? pareja[x.key_paquete_venta] : null);
-        if (!ej) { if (!de.length) { sinAtc++; return; } ej = de.slice().sort((p, q) => (carga[p.key + "|" + r.b] || 0) - (carga[q.key + "|" + r.b] || 0))[0].key; }
-        if (!r.duena) suma(ej, r.b);
+        if (!ej) { if (!de.length) { sinAtc++; return; } const car = (e, b) => carga[e.key + "|" + b] || 0; ej = de.slice().sort((p, q) => car(p, r.b) - car(q, r.b) || car(p, "*") - car(q, "*"))[0].key; }
+        if (!r.duena) { suma(ej, r.b); suma(ej, "*"); }
+        if (r.libre && ej === a.key_ejecutiva && a.vence === fin && a.grupo_titulo === t.grupo_titulo) return;   // quedó donde estaba
         if (x.key_paquete_venta) pareja[x.key_paquete_venta] = ej;
         const n = (o.vivas || []).filter((v) => activa(v) && v.key_ejecutiva === ej && v.sucursal === suc && v.lista_n)[0];
         poner.push({ id: r.k, nuevo: true, d: Object.assign({ key_ejecutiva: ej, motivo: "Lista del día (automática)", estado: 1, fecha_on: o.ahora, key_usuario_registro: "automatico", lote: o.ahora,
@@ -344,7 +370,7 @@ function basicas(o) {
         if (o.contactados && v.basica && d < -BAS_ATRAS && (d < -BAS_GUARDA || (!v.renovo && !c && !o.contactados.has(v.id)))) { c = { estado: 0, fecha_edicion: o.ahora }; bajas++; }
         if (c) poner.push({ id: v.id, d: c });
     });
-    return { poner, resumen, sin_atc: sinAtc, renovaron, bajas };
+    return { poner, resumen, sin_atc: sinAtc, renovaron, bajas, inactivas: Object.keys(inactivas) };
 }
 
 module.exports = { bloqueVence, textoBasica, basicas, PAISES, CFG, cfgDe, local, sumarDias, mesAnterior, finDeMes, norm, slug, nombreBonito, primerNombre, corta, plata, minutos,
