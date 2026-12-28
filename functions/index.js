@@ -211,12 +211,26 @@ async function porRoles(rolesBO, rolesPY) {
 const DUENO = "8f44fa04-0d56-453d-98a9-7af3fc13862d";   // Dirección General: nunca queda limitado por un rol (mismo uid que dueno() en firestore.rules)
 const unir = (a, b) => [...new Set((a || []).concat(b || []))];
 
+/* «El ERP solo dice sí o no» (pedido del director, 28/12/2026; se prende en roles.html, por país): el permiso de /centro_mando
+   solo deja entrar. Quien no tiene ningún rol configurado no ve módulos hasta que Dirección se los elija, tenga lo que tenga en el ERP.
+   No toca al dueño ni a los inversionistas que entran por la página /accionistas. Si no se puede leer el ajuste, falla el ingreso
+   (no se da de más). */
+async function soloEntrada(uid, d, r) {
+    if (String(uid) === DUENO) return;
+    const col = admin.firestore().collection("cm_rol_cfg");
+    for (const [pais, erp] of [["bolivia", d.erp_bo], ["paraguay", d.erp_py]]) {
+        if (r[pais] || ((erp || []).length === 1 && erp[0] === "accionistas")) continue;
+        if ((await col.doc("_solo_entrada_" + pais).get()).exists) r[pais] = { modulos: [], tableros: [] };
+    }
+}
+
 /* Arma el token de la sesión con los permisos del ERP guardados al ingresar + lo que Dirección eligió para sus roles. */
 async function sesionDe(uid, vence) {
     const u = await admin.firestore().collection("cm_usuario").doc(uid).get();
     if (!u.exists) return null;
     const d = u.data();
     const r = await porRoles(d.roles_bo, d.roles_py);
+    await soloEntrada(uid, d, r);
     /* Con acceso base (sin áreas elegidas en el ERP): sus roles configurados mandan; sin configurar, no ve nada hasta que Dirección le asigne. */
     /* El ERP manda: sin la página /centro_mando vigente (ni áreas ni acceso base) los roles de roles.html no dan nada. */
     /* Pedido del director (24/12/2026): en el ERP se da «Centro de mando» con «ver todo» a cada usuario, solo para que entre.

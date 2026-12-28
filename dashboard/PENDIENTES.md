@@ -688,3 +688,7 @@ Pedido del director: en sucursales sin molinete, el cliente pone la huella en un
 - Hecho: pestaña «Cuántas por año» en Construir y vender: cuántas sucursales se construyen con la plata que vuelve de cada venta.
 - Hecho: «Plan de expansión» (`plan-expansion.html`, `plan-expansion.js`, `plan-expansion-logica.js`): entrada de la carpeta, un solo lugar para precio, cuota, regalía y costo, cuánto vale cada sucursal para el que la compra y la revisión. Se guarda en `(py_)pe_config/plan`. Barra de pasos en las seis pantallas (`expansion-barra.js`) y pestañas de Franquicias en cinco grupos.
 - Falta: que Dirección decida el precio y toque «Poner el que vale en todos lados»; costo real de construir en Paraguay; retirar las dos simulaciones repetidas de Franquicias («Vender una sede» y la red con inmuebles) si no se usan.
+
+## Acceso: el ERP solo dice sí o no (28/12/2026)
+- Hecho: interruptor por país en roles.html (`cm_rol_cfg/_solo_entrada_<pais>`), aplicado por el puente (`soloEntrada` en functions/index.js). Requiere publicar `erpLogin` y `cmRenovar`.
+- Falta (Servisofts): en la página /centro_mando del ERP dejar una sola opción («Entrar»). Las opciones de áreas no se pueden borrar desde el conector S-ERP. El centro de mando ya toma cualquier opción como «sí».
