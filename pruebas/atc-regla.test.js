@@ -70,3 +70,15 @@ test("resumen: el bono suma plata pero no es una venta; lo anulado no suma", () 
   assert.strictEqual(s.total, 210); assert.strictEqual(s.ventas, 2); assert.strictEqual(s.hoy, 2); assert.strictEqual(s.ventasHoy, 1); assert.strictEqual(s.por.bono.total, 200);
   assert.strictEqual(s.ritmo, 262);   // 10 en 5 días → 62 en 31, más el bono
 });
+
+test("avance del bono: por ciento, ritmo del día y ventas que faltan, sin montos", () => {
+  const previas = ["2026-09", "2026-10", "2026-11"].flatMap((m) => [1, 2, 3, 4].map((i) => v(m + "-0" + i, 250, "x", ["q" + m + i])));
+  const r = correr([v("2026-12-27", 250, "Ana Lopez", ["a"])], previas);
+  assert.strictEqual(r.avance.norte.pct, 25); assert.strictEqual(r.avance.norte.faltan, 3);
+  const b = R.ritmoBono(25, 3, PER, "2026-12-28", false);
+  assert.deepStrictEqual(b, { pct: 25, ideal: 10, quedan: 29, faltan: 3, porDia: 1, estado: "bien" });
+  assert.strictEqual(R.ritmoBono(3, 300, PER, "2026-12-28", false).estado, "empujar"); assert.strictEqual(R.ritmoBono(3, 300, PER, "2026-12-28", false).porDia, 11);
+  assert.strictEqual(R.ritmoBono(95, 9, PER, "2027-01-25", false).estado, "casi"); assert.strictEqual(R.ritmoBono(95, 9, PER, "2027-01-25", false).porDia, 9);
+  assert.strictEqual(R.ritmoBono(100, 1, PER, "2027-01-20", false).pct, 99);   // justo en el promedio todavía no está ganado
+  assert.strictEqual(R.ritmoBono(130, 0, PER, "2027-01-20", true).pct, 100); assert.strictEqual(R.ritmoBono(null, null, PER, "2027-01-20", false).pct, null);
+});

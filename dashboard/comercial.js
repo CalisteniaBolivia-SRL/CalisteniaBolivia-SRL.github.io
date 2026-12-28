@@ -405,7 +405,7 @@
         }
         if (!MASTER) { if (yoListo(c)) window.ATC_milista.montar(c, ctxLista(S.yo, false)); return; }
         if (S.tab === "panel" && window.ATC_panel && !S.sinHerramientas) {
-            window.ATC_panel.montar(c, { equipo: S.equipo, asignaciones: S.asignaciones, gestiones: S.gestSemana || [], sinVincular: S.sinVincular || [], comEstado: S.comLeidas ? null : S.comError ? "No se pudieron leer las ventas: " + S.comError : "Leyendo las ventas de caja…", comisiones: S.comRecientes || [], pagos: S.pagos || [],
+            window.ATC_panel.montar(c, { equipo: S.equipo, asignaciones: S.asignaciones, gestiones: S.gestSemana || [], sinVincular: S.sinVincular || [], avance: (window.COM_vivo && COM_vivo.avance) || S.avance || null, comEstado: S.comLeidas ? null : S.comError ? "No se pudieron leer las ventas: " + S.comError : "Leyendo las ventas de caja…", comisiones: S.comRecientes || [], pagos: S.pagos || [],
                 ultimoContacto: ultimoPorChica(), llamar: llamar, avisar: avisar, recargar: cargar,
                 verLista: function (k) { S.verKey = k; ir("verlista"); }, irAPlan: window.ATC_plan ? function () { ir(TAB_PLAN[0]); } : null });
             return;
@@ -528,7 +528,7 @@
 
     function ultimoPorChica() { var u = {}; (S.ultimas || []).forEach(function (g) { if (g.key_ejecutiva && (!u[g.key_ejecutiva] || g.fecha_on > u[g.key_ejecutiva])) u[g.key_ejecutiva] = g.fecha_on; }); return u; }
     function ctxLista(ej, soloVer) {
-        return { yo: ej, avance: S.avance || (window.COM_vivo && COM_vivo.avance) || null, fijo: S.fijo || 0, asignaciones: S.asignaciones, ultimas: S.ultimas, gestiones: S.ultimas, guiones: S.guiones,
+        return { yo: ej, avance: (window.COM_vivo && COM_vivo.avance) || S.avance || null, fijo: S.fijo || 0, asignaciones: S.asignaciones, ultimas: S.ultimas, gestiones: S.ultimas, guiones: S.guiones,
             tareas: soloVer ? [] : S.tareas.filter(function (t) { return !t.key_ejecutiva || t.key_ejecutiva === ej.key; }),
             comisiones: soloVer ? (S.comRecientes || []).filter(function (x) { return x.key_ejecutiva === ej.key; }) : S.comisiones,
             llamar: llamar, avisar: avisar, soloVer: soloVer, gestionar: soloVer ? gestionLista() : null, recargar: function () { return cargar({ ligero: true }); } };

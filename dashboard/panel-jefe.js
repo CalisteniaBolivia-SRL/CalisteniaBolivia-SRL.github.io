@@ -214,6 +214,8 @@
         var sec = el("section", { class: "pj-sec" }, [el("h3", { class: "pj-h3", text: "¿Qué estamos pagando? · período en curso" })]), T = ["renovacion", "nuevo", "recuperado", "bono"];
         var de = function (x, t) { return x.filter(function (c) { return c.tipo === t; }); };
         sec.appendChild(tablaVentas(["Tipo", "Cantidad", "Cada una", "Total"], T.map(function (t) { var x = de(l, t); return [ATC_regla.TIPOS[t], String(x.length), bs(REGLA[t]), bs(sumaCom(x))]; }).concat([["Total", String(l.filter(esVenta).length) + " ventas", "", bs(sumaCom(l))]])));
+        var bonos = window.ATC_tablero && ATC_tablero.bonoSucursales ? ATC_tablero.bonoSucursales(ctx.avance, ATC_regla.periodoDe(hoy()), hoy()) : null;
+        if (bonos) { sec.appendChild(el("h3", { class: "pj-h3", text: "Bono de " + bs(REGLA.bono) + ": cuánto lleva cada sucursal" })); sec.appendChild(el("p", { class: "pj-muted", text: "El 100% es su propio promedio mensual de 12 meses. La marca en la barra es por dónde convendría ir hoy." })); sec.appendChild(bonos); }
         var por = {}; l.forEach(function (c) { (por[c.key_ejecutiva] = por[c.key_ejecutiva] || []).push(c); });
         sec.appendChild(tablaVentas(["ATC", "Renovaciones", "Nuevos", "Recuperados", "Bono", "Comisión"], Object.keys(por).sort(function (a, b) { return sumaCom(por[b]) - sumaCom(por[a]); }).map(function (k) {
             return [nom[k] || "—"].concat(T.slice(0, 3).map(function (t) { return String(de(por[k], t).length); }), [de(por[k], "bono").length ? bs(REGLA.bono) : "—", bs(sumaCom(por[k]))]);

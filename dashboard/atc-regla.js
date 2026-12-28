@@ -72,23 +72,25 @@
         return out;
     }
 
-    /* Cada sucursal contra su promedio: { clave: { sucursal, promedio, va, pct, supero } }; «supero» es el día en que pasó el promedio. */
+    /* Cada sucursal contra su promedio: { clave: { sucursal, promedio, va, pct, supero, faltan } }; «supero» es el día en que pasó el promedio
+       y «faltan», cuántas ventas más necesita, según lo que vale en promedio una venta de esa sucursal. */
     function avanceSucursales(historia, per) {
-        var base = {}, va = {}, nombre = {}, enBase = {}; mesesBase(per.desde).forEach(function (m) { enBase[m] = 1; });
+        var base = {}, va = {}, nombre = {}, enBase = {}, cant = {}; mesesBase(per.desde).forEach(function (m) { enBase[m] = 1; });
         historia.slice().sort(function (a, b) { return String(a.fecha).localeCompare(String(b.fecha)); }).forEach(function (v) {
             var k = norm(v.sucursal), f = String(v.fecha).slice(0, 10), m = f.slice(0, 7), p = num(v.precio);
             if (!k || !(p > 0)) return;
             nombre[k] = String(v.sucursal).trim();
-            if (enBase[m]) { base[k] = base[k] || {}; base[k][m] = (base[k][m] || 0) + p; }
+            if (enBase[m]) { base[k] = base[k] || {}; base[k][m] = (base[k][m] || 0) + p; cant[k] = (cant[k] || 0) + 1; }
             if (f >= per.desde && f <= per.hasta) (va[k] = va[k] || []).push([String(v.fecha), p]);
         });
         var out = {};
         Object.keys(nombre).forEach(function (k) {
             var ms = Object.keys(base[k] || {});
             if (ms.length < MIN_MESES) return;
-            var prom = ms.reduce(function (s, m) { return s + base[k][m]; }, 0) / ms.length, suma = 0, supero = null;
+            var total = ms.reduce(function (s, m) { return s + base[k][m]; }, 0), prom = total / ms.length, suma = 0, supero = null;
             (va[k] || []).forEach(function (x) { suma += x[1]; if (!supero && suma > prom) supero = x[0]; });
-            out[k] = { sucursal: nombre[k], promedio: prom, va: suma, pct: Math.floor(suma / prom * 100), supero: supero };
+            out[k] = { sucursal: nombre[k], promedio: prom, va: suma, pct: Math.floor(suma / prom * 100), supero: supero,
+                faltan: supero ? 0 : Math.max(1, Math.ceil((prom - suma) / (total / cant[k]))) };
         });
         return out;
     }
@@ -124,6 +126,16 @@
         return { filas: filas, avance: avance, sin_vincular: Object.keys(sin).map(function (k) { return sin[k]; }).sort(function (a, b) { return b.ventas - a.ventas; }) };
     }
 
+    /* Cómo va el bono: por ciento logrado, por dónde convendría ir hoy (parejo todos los días del período) y ventas por día que faltan.
+       No muestra montos de la sucursal: solo porcentajes y cantidad de ventas. */
+    function ritmoBono(pct, faltan, per, hoy, gano) {
+        var largo = P.entreDias(per.desde, per.hasta) + 1, van = Math.min(largo, Math.max(1, P.entreDias(per.desde, hoy) + 1)), quedan = largo - van + 1;
+        var ideal = Math.round(van / largo * 100), sabe = pct != null, p = sabe ? Math.max(0, Math.floor(num(pct))) : null;
+        return { pct: gano ? 100 : sabe ? Math.min(99, p) : null, ideal: ideal, quedan: quedan, faltan: gano || !(num(faltan) > 0) ? null : num(faltan),
+            porDia: gano || !(num(faltan) > 0) ? null : Math.ceil(num(faltan) / quedan),
+            estado: gano ? "gano" : !sabe ? "calculando" : p >= 90 ? "casi" : p >= ideal ? "bien" : "empujar" };
+    }
+
     function esVenta(c) { return c.tipo !== "bono"; }
     /* Lo que ve cada una en su tablero: total, hoy, por tipo, últimas ventas y a cuánto cierra a este ritmo (sin contar el bono). */
     function resumen(comisiones, per, hoy) {
@@ -138,7 +150,7 @@
     }
 
     var API = { REGLAS: REGLAS, TIPOS: TIPOS, regla: regla, rige: rige, norm: norm, periodoDe: periodoDe, mesMenos: mesMenos, mesesBase: mesesBase, buscarCajero: buscarCajero, cobrada: cobrada,
-        cuenta: cuenta, tiposDeVenta: tiposDeVenta, avanceSucursales: avanceSucursales, comisionesPeriodo: comisionesPeriodo, esVenta: esVenta, resumen: resumen };
+        cuenta: cuenta, tiposDeVenta: tiposDeVenta, avanceSucursales: avanceSucursales, ritmoBono: ritmoBono, comisionesPeriodo: comisionesPeriodo, esVenta: esVenta, resumen: resumen };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     raiz.ATC_regla = API;
 })(typeof window !== "undefined" ? window : this);
