@@ -40,7 +40,7 @@ const MCP = "https://calistenia.servisofts.com/mcp", MCP_URL = CAL + "/mcp", TOK
 const KEY_PY = "3433c7d4-a626-44de-b825-f924334e679c";
 const TIPOS_PY = { "cdb00245-a58c-4149-9c3a-abe76cc5a28a": "membresias", "1bf01e71-083c-446d-b09a-d7dc61a3d6e2": "snacks", "1d233c1e-c81d-429f-8510-4bb52eda4aa9": "alquileres" };
 const SUC_PY = "Multiplaza";
-const TAREAS = ["cierre", "alertas", "renovaciones", "banco", "entrenador", "vigia", "riesgo", "manana"];
+const TAREAS = ["basicas", "cierre", "alertas", "renovaciones", "banco", "entrenador", "vigia", "riesgo", "manana"];
 const SITIO = "https://calisteniabolivia-srl.github.io/dashboard/";
 
 const db = () => admin.firestore();
@@ -313,6 +313,39 @@ async function cierre(pais, fecha) {
     return { ventas: r.ventas_total, visitas: r.visitas == null ? null : r.visitas, errores: (r.errores || []).length };
 }
 
+/* Listas básicas de cada ATC: vencen hoy, ayer, la semana, mañana y pasado (com_asignacion). Cada hora se vuelve a mirar el ERP:
+   quien renovó sale de los pendientes y quien aparece entra. La primera vuelta del día mira 30 días y limpia lo viejo. */
+async function basicas(pais, completo) {
+    const F = fuente(pais), hoy = L.local(L.PAISES[pais].tz).fecha, ventana = completo === true ? 30 : 7;
+    let pv, ve;
+    try { pv = await F.porVencer(2); ve = await F.vencidos(ventana); } finally { if (F.cerrar) F.cerrar(); }
+    /* Sin datos (ERP caído o lista cortada) no se toca nada: si no, parecería que todos renovaron. */
+    if (!pv.length && !ve.length) return { sin_datos: true };
+    if (pv.length >= 2000 || ve.length >= 4000) throw new Error("Demasiados clientes: la lista vino cortada.");
+    const A = col(pais, "com_asignacion"), COLA = col(pais, "com_cola"), filas = pv.concat(ve);
+    const ids = Array.from(new Set(filas.filter((x) => L.bloqueVence(x.fecha_fin, hoy)).map((x) => String(x.key_usuario || "").trim().replace(/\//g, "-").slice(0, 120)).filter(Boolean)));
+    const [eq, quit, viv, ges] = await Promise.all([col(pais, "com_ejecutiva").get(), col(pais, "com_config").doc("plan_quitadas").get(), A.where("vence", ">=", L.sumarDias(hoy, -60)).get(),
+        completo === true ? col(pais, "com_gestion").where("fecha_on", ">=", L.sumarDias(hoy, -40)).get() : null]);
+    const asig = {}, cola = {};
+    for (let i = 0; i < ids.length; i += 300) {
+        const p = ids.slice(i, i + 300), [a, c] = await Promise.all([db().getAll(...p.map((k) => A.doc(k))), db().getAll(...p.map((k) => COLA.doc(k)))]);
+        a.forEach((d) => { if (d.exists) asig[d.id] = d.data(); }); c.forEach((d) => { if (d.exists && Number(d.data().estado) === 1) cola[d.id] = 1; });
+    }
+    const ahora = ahoraISO(), r = L.basicas({ hoy, ahora, filas, asig, vivas: viv.docs.map((d) => Object.assign({ id: d.id }, d.data())), equipo: eq.docs.map((d) => Object.assign({}, d.data(), { key: d.id })),
+        quitadas: (quit.exists && quit.data().quitadas) || {}, ventana, contactados: ges ? new Set(ges.docs.map((d) => d.data().key_cliente)) : null, unaSede: pais === "paraguay" });
+    for (let i = 0; i < r.poner.length; i += 200) {
+        const b = db().batch();
+        r.poner.slice(i, i + 200).forEach((x) => {
+            if (x.nuevo) { b.set(A.doc(x.id), x.d); if (cola[x.id]) b.set(COLA.doc(x.id), { estado: 0, tomado_por: x.d.key_ejecutiva, fecha_tomado: ahora }, { merge: true }); }   // no queda repetido en la cola
+            else b.set(A.doc(x.id), x.d, { merge: true });
+        });
+        await b.commit();
+    }
+    const nuevos = r.poner.filter((x) => x.nuevo).length;
+    await col(pais, "com_config").doc("basicas").set({ fecha: hoy, actualizado: ahora, sucursales: r.resumen, sin_atc: r.sin_atc });
+    return { nuevos, sin_atc: r.sin_atc, renovaron: r.renovaron, bajas: r.bajas, sucursales: Object.keys(r.resumen).length };
+}
+
 /* V1 + V2 · renovaciones y vencidos. */
 async function renovaciones(pais, fecha) {
     const F = fuente(pais), c = await config(pais), P = L.PAISES[pais];
@@ -548,7 +581,7 @@ async function manana(pais, fecha) {
     return { ventas_ayer: r.ayer ? r.ayer.total : null, proyeccion: r.mes ? r.mes.proyeccion : null, errores: errores.length };
 }
 
-const FN = { cierre, alertas, renovaciones, recordatorio, banco, entrenador, vigia, riesgo: riesgoTarea, manana };
+const FN = { basicas, cierre, alertas, renovaciones, recordatorio, banco, entrenador, vigia, riesgo: riesgoTarea, manana };
 /* Corre una tarea y deja su estado en auto_estado/<pais> (lo ve la pantalla de Automatizaciones). */
 async function correr(tarea, pais, arg) {
     const est = db().collection("auto_estado").doc(pais), ini = Date.now();
@@ -571,6 +604,8 @@ async function unaVez(pais, tarea, clave, fn) {
 async function agenda(fechaReal) {
     for (const pais of Object.keys(L.PAISES)) {
         const h = L.local(L.PAISES[pais].tz, fechaReal), c = await config(pais), p = c.pausa || {};
+        /* Antes que la cola de vencidos, para que nadie quede en los dos lados. */
+        if (!p.basicas && h.hora >= 6 && h.hora <= 21) await correr("basicas", pais, h.hora === 6).catch(() => {});
         if (h.hora === 7) {
             if (!p.renovaciones) await unaVez(pais, "renovaciones", h.fecha, () => correr("renovaciones", pais, h.fecha));
             if (!p.banco) await unaVez(pais, "banco", h.fecha, () => correr("banco", pais));

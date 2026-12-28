@@ -465,3 +465,12 @@
 .fd-guion { margin-top: 12px; border-top: 1px solid var(--kl-2A2C30); padding-top: 10px; }
 .fd-guion summary { cursor: pointer; font-weight: 600; }
 .fd-guion-n { margin-top: 12px; }
+
+/* Listas del día de la ATC: vencen hoy, ayer, la semana, mañana y pasado. */
+.ml-bloques { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 6px; margin: 12px 0; }
+.ml-bloques button { font: inherit; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px; min-height: 64px; text-align: left; border: 1px solid var(--kl-2A2F36); border-radius: 0; background: var(--kb-15181D); color: var(--kt-F2F3F5); cursor: pointer; }
+.ml-bloques button b { font-size: 1.35em; line-height: 1.1; } .ml-bloques button span { font-size: .8em; line-height: 1.25; }
+.ml-bloques button.is-hoy { border-left: 3px solid #E30613; }
+.ml-bloques button.is-on { background: var(--kb-F2F3F5); color: var(--kt-0F1115); }
+.ml-bloques button:disabled { opacity: .55; cursor: default; }
+.ml-bloque-t { margin: 14px 0 2px; font-size: 1em; color: var(--kt-F2F3F5); }

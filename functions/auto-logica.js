@@ -281,6 +281,72 @@ function textoManana(r, pais) {
     return l.join("\n");
 }
 
-module.exports = { PAISES, CFG, cfgDe, local, sumarDias, mesAnterior, finDeMes, norm, slug, nombreBonito, primerNombre, corta, plata, minutos,
+/* ---------- Listas básicas de cada ATC (pedido del director, 28/12/2026) ----------
+   Vencen hoy, vencieron ayer, vencieron en la semana (2 a 7 días) y vencen mañana o pasado. Se reparten solas entre las ATC de
+   la sucursal y viven en com_asignacion, como las listas de la Jefa: el campo «vence» dice en qué bloque va (lo calcula la pantalla
+   con la fecha del día, así pasa solo de «hoy» a «ayer»). «basica» = la creó el servidor. */
+const BAS_ATRAS = 7, BAS_ADELANTE = 2, BAS_GUARDA = 30;
+function difDias(a, b) { return Math.round((Date.parse(String(a).slice(0, 10) + "T12:00:00Z") - Date.parse(String(b).slice(0, 10) + "T12:00:00Z")) / 864e5); }
+function bloqueVence(vence, hoy) { const d = difDias(vence, hoy); return d === 0 ? "hoy" : d === -1 ? "ayer" : d < 0 && d >= -BAS_ATRAS ? "semana" : d > 0 && d <= BAS_ADELANTE ? "prox" : null; }
+function textoBasica(x, hoy) {
+    const fin = String(x.fecha_fin).slice(0, 10), d = difDias(fin, hoy), suc = String(x.sucursal || "").trim();
+    const pase = x.fecha_inicio && difDias(fin, x.fecha_inicio) <= 1, c = { cliente: x.cliente, paquete: x.paquete, sucursal: suc, fecha_fin: fin, dias: d };
+    return { grupo: pase ? "pases" : d >= 0 ? "vencen" : "v1", grupo_titulo: d === 0 ? "Vence hoy" : d === 1 ? "Vence mañana" : d === 2 ? "Vence pasado mañana" : d === -1 ? "Venció ayer" : "Venció en la semana",
+        dato: (d >= 0 ? "Vence el " : "Venció el ") + corta(fin) + (x.paquete ? " · " + String(x.paquete).trim() : ""), mensaje: d >= 0 ? mensajeRenov(c) : mensajeVencido(c) };
+}
+/* o = { hoy, ahora, filas (por vencer y vencidos del ERP), asig {id: doc}, vivas [{id, …}] (asignaciones con «vence»), equipo [{key, nombre, sucursales, estado}],
+     quitadas {"atc|sucursal": …}, ventana (días hacia atrás que cubren las filas), contactados (Set o null = no dar de baja), unaSede }
+   Devuelve { poner [{id, d, nuevo}], resumen {sucursal: {hoy, ayer, semana, prox, atc}}, sin_atc, renovaron, bajas }. */
+function basicas(o) {
+    const hoy = o.hoy, eq = (o.equipo || []).filter((e) => Number(e.estado == null ? 1 : e.estado) > 0), porKey = {}; eq.forEach((e) => { porKey[e.key] = e; });
+    const cl = (x) => String(x.key_usuario || "").trim().replace(/\//g, "-").slice(0, 120), poner = [], resumen = {}, enErp = {}, carga = {}, pareja = {}, vistos = {};
+    let sinAtc = 0, renovaron = 0, bajas = 0;
+    (o.filas || []).forEach((x) => { const k = cl(x); if (k) enErp[k] = String(x.fecha_fin).slice(0, 10); });
+    const activa = (a) => a && Number(a.estado == null ? 1 : a.estado) > 0;
+    const suma = (ej, b) => { carga[ej + "|" + b] = (carga[ej + "|" + b] || 0) + 1; };
+    const orden = { hoy: 0, ayer: 1, semana: 2, prox: 3 };
+    const lista = (o.filas || []).map((x) => ({ x, k: cl(x), b: bloqueVence(x.fecha_fin, hoy) })).filter((r) => r.k && r.b && !vistos[r.k] && (vistos[r.k] = 1));
+    /* Primero lo que ya tiene dueña: se respeta y cuenta para el reparto. */
+    lista.forEach((r) => { const a = o.asig[r.k]; r.a = a; r.duena = activa(a) && porKey[a.key_ejecutiva] ? a.key_ejecutiva : null; if (r.duena) { suma(r.duena, r.b); if (r.x.key_paquete_venta) pareja[r.x.key_paquete_venta] = r.duena; } });
+    lista.sort((p, q) => orden[p.b] - orden[q.b] || (q.b === "prox" ? 1 : -1) * String(q.x.fecha_fin).localeCompare(String(p.x.fecha_fin)) || String(p.x.cliente).localeCompare(String(q.x.cliente)));
+    lista.forEach((r, i) => {
+        const x = r.x, a = r.a, fin = String(x.fecha_fin).slice(0, 10), nSuc = norm(x.sucursal);
+        let suc = String(x.sucursal || "").trim() || "Sin sucursal";
+        let de = eq.filter((e) => (e.sucursales || []).some((s) => norm(s) === nSuc) && !Object.keys(o.quitadas || {}).some((q) => q.split("|")[0] === e.key && norm(q.split("|").slice(1).join("|")) === nSuc));
+        if (!de.length && o.unaSede) de = eq;
+        de = de.slice().sort((p, q) => String(p.key).localeCompare(String(q.key)));
+        if (de.length) suc = (de[0].sucursales || []).filter((s) => norm(s) === nSuc)[0] || suc;
+        const R = resumen[suc] || (resumen[suc] = { hoy: 0, ayer: 0, semana: 0, prox: 0, atc: de.length }); R[r.b]++;
+        /* La Jefa lo sacó a mano de la lista en este mismo vencimiento: no vuelve. */
+        if (a && !activa(a) && a.vence === fin && a.key_usuario_edicion) return;
+        const t = textoBasica(x, hoy);
+        if (r.duena && (a.vence === fin || (!a.vence && difDias(hoy, a.fecha_on) <= BAS_GUARDA))) {
+            /* Ya está en una lista: sigue con la misma ATC y sus contactos; solo se le pone (o refresca) el bloque. */
+            const c = {}; if (a.vence !== fin) c.vence = fin; if (a.renovo) c.renovo = null;
+            if (a.basica) ["grupo", "grupo_titulo", "dato", "mensaje"].forEach((f) => { if (a[f] !== t[f]) c[f] = t[f]; });
+            if (Object.keys(c).length) poner.push({ id: r.k, d: c });
+            return;
+        }
+        let ej = r.duena || (x.key_paquete_venta && de.some((e) => e.key === pareja[x.key_paquete_venta]) ? pareja[x.key_paquete_venta] : null);
+        if (!ej) { if (!de.length) { sinAtc++; return; } ej = de.slice().sort((p, q) => (carga[p.key + "|" + r.b] || 0) - (carga[q.key + "|" + r.b] || 0))[0].key; }
+        if (!r.duena) suma(ej, r.b);
+        if (x.key_paquete_venta) pareja[x.key_paquete_venta] = ej;
+        const n = (o.vivas || []).filter((v) => activa(v) && v.key_ejecutiva === ej && v.sucursal === suc && v.lista_n)[0];
+        poner.push({ id: r.k, nuevo: true, d: Object.assign({ key_ejecutiva: ej, motivo: "Lista del día (automática)", estado: 1, fecha_on: o.ahora, key_usuario_registro: "automatico", lote: o.ahora,
+            lista_n: n ? n.lista_n : Math.max(1, de.findIndex((e) => e.key === ej) + 1), sucursal: suc, orden: i, nota_jefa: null, cliente: nombreBonito(x.cliente), telefono: x.telefono || null, grupo_n: null, promo: null,
+            campana_id: null, paquete_key: null, paquete_nombre: null, correo: (a && a.correo) || null, auto: true, basica: true, vence: fin, renovo: null }, t) });
+    });
+    /* Los que ya no figuran en el ERP renovaron: salen de los pendientes, sin perder el registro. Los viejos se dan de baja. */
+    (o.vivas || []).forEach((v) => {
+        if (!activa(v) || !v.vence) return;
+        const d = difDias(v.vence, hoy); let c = null;
+        if (d >= -(o.ventana || BAS_ATRAS) && d <= BAS_ADELANTE && !enErp[v.id] && !v.renovo) { c = { renovo: hoy }; renovaron++; }
+        if (o.contactados && v.basica && d < -BAS_ATRAS && (d < -BAS_GUARDA || (!v.renovo && !c && !o.contactados.has(v.id)))) { c = { estado: 0, fecha_edicion: o.ahora }; bajas++; }
+        if (c) poner.push({ id: v.id, d: c });
+    });
+    return { poner, resumen, sin_atc: sinAtc, renovaron, bajas };
+}
+
+module.exports = { bloqueVence, textoBasica, basicas, PAISES, CFG, cfgDe, local, sumarDias, mesAnterior, finDeMes, norm, slug, nombreBonito, primerNombre, corta, plata, minutos,
     alertasCaja, alertasMolinete, conciliar, puntajes, telefonoWa, mensajeRenov, mensajeVencido, GUION_VENCIDO, textoCierre,
     diaSemana, nombreMes, vigiaVentas, vigiaControl, vigiaCajasCero, vigiaDecisiones, proyeccion, riesgo, mensajeRiesgo, textoManana };

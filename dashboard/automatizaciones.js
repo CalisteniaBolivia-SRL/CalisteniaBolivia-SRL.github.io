@@ -40,6 +40,7 @@
 
     var TAREAS = [
         { id: "alertas", nombre: "Alertas de caja y molinete", cuando: "Cada 15 minutos, en horario", que: "Cajas abiertas de más o sin cerrar y molinetes caídos o sin entradas." },
+        { id: "basicas", nombre: "Listas del día de cada ATC", cuando: "Cada hora, de 6:30 a 21:30", que: "Reparte solos entre las ATC de cada sucursal a los que vencen hoy, vencieron ayer, vencieron en la semana y vencen mañana o pasado. Quien renueva sale de los pendientes." },
         { id: "renovaciones", nombre: "Renovaciones y vencidos", cuando: "Todos los días, 07:30", que: "Arma los mensajes de renovación (esperan tu «sí») y pasa los vencidos de 30 días a la cola de cada sucursal para las ATC." },
         { id: "banco", nombre: "Caja contra banco", cuando: "Todos los días, 07:30 (el día anterior)", que: "Transferencias, QR y efectivo cobrados contra lo que entró al banco, por sucursal. Cada diferencia queda como tarea." },
         { id: "cierre", nombre: "Cierre del día", cuando: "Todos los días, 22:30", que: "Resumen del día para el director: ventas, asistencia, cajas, alertas y renovaciones." },

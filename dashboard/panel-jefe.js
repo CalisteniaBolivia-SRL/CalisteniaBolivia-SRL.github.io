@@ -51,7 +51,7 @@
         /* Listas activas: una por chica, sucursal y turno (lista 1 = mañana, 2 = tarde). */
         var listas = {};
         (ctx.asignaciones || []).forEach(function (a) {
-            if (!a.lote || !a.key_ejecutiva || !activa(a)) return;
+            if (!a.lote || !a.key_ejecutiva || !activa(a) || a.renovo) return;
             var k = a.key_ejecutiva + "|" + (a.sucursal || "") + "|" + (a.lista_n || 1);
             var l = listas[k] || (listas[k] = { key_ejecutiva: a.key_ejecutiva, sucursal: a.sucursal || "", lista_n: a.lista_n || 1, clientes: {}, n: 0 });
             l.clientes[a.key_cliente] = 1; l.n++;

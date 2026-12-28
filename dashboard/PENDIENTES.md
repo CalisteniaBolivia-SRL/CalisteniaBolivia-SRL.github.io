@@ -2,6 +2,11 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Listas del día de cada ATC (28/12/2026) · `functions/auto.js` «basicas» + `mi-lista.js`
+Hecho en los dos países: vencen hoy, ayer, la semana, mañana y pasado, repartidas solas por sucursal (`(py_)com_asignacion`, campo `vence`).
+- Una sucursal sin ATC cargada queda en `(py_)com_config/basicas` (`sin_atc`): falta mostrarlo en el resumen de la Jefa.
+- Paraguay depende de las ventas guardadas en `py_ventas`: si no están al día, la lista tampoco.
+
 ## Tesorería a 13 semanas y resultado por sede (24/12/2026) · `tesoreria-logica.js` + `puntos.js` + `sedes.js`
 Hecho en los dos países. Tesorería es una pestaña de Puntos de equilibrio; el resultado por sede está en Tablero de sedes › Costos mensuales por sede.
 Falta:
