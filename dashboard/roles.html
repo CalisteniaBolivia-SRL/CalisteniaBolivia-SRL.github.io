@@ -12,7 +12,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=22"></script>
-<script src="modulos.js?v=96"></script>
+<script src="modulos.js?v=97"></script>
 <script src="holding-logica.js?v=11"></script>
 <script>
 (function () {
@@ -100,8 +100,9 @@
     var t = [], ms = ELEGIBLES.filter(function (m) { return ids.indexOf(m.id) >= 0 && m.permisos && m.permisos.length; });
     ms.sort(function (a, b) { return a.permisos.length - b.permisos.length; });   // primero los que tienen una sola opción
     ms.forEach(function (m) {
-      if (m.permisos.some(function (x) { return t.indexOf(x) >= 0; })) return;
-      t.push(m.permisos.slice().sort(function (a, b) { return pot(a) - pot(b); })[0]);
+      var sirven = m.necesita || m.permisos;   // «necesita»: permisos con los que la página abre completa (Supervisores no abre solo con RRHH)
+      if (sirven.some(function (x) { return t.indexOf(x) >= 0; })) return;
+      t.push(sirven.slice().sort(function (a, b) { return pot(a) - pot(b); })[0]);
     });
     return t;
   }

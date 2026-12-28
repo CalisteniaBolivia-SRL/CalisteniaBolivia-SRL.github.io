@@ -203,6 +203,8 @@ async function porRoles(rolesBO, rolesPY) {
         if (!con.length) return null;   // ningún rol suyo configurado: sigue con los permisos del ERP
         const modulos = new Set(), tableros = new Set();
         con.forEach((d) => { (d.data().modulos || []).forEach((m) => modulos.add(String(m))); (d.data().tableros || []).forEach((t) => { if (TABLEROS.indexOf(t) >= 0) tableros.add(t); }); });
+        /* «Supervisores» elegido en el rol necesita el permiso de supervisión: antes un rol que ya tenía RRHH quedaba sin él y la página lo devolvía al portal. */
+        if ((modulos.has("supervision") || modulos.has("reemplazos")) && !["supervision", "direccion", "administracion"].some((t) => tableros.has(t))) tableros.add("supervision");
         return { modulos: [...modulos], tableros: [...tableros] };
     };
     const [bo, py] = await Promise.all([leer(rolesBO), leer(rolesPY)]);

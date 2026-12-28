@@ -27,3 +27,8 @@ test("prendido: el dueño y los inversionistas de /accionistas no cambian, y es 
   assert.deepStrictEqual((await sesionDe("i", 1)).tableros, ["accionistas"]);
   const p = await sesionDe("p", 1); assert.deepStrictEqual(p.tableros, []); assert.deepStrictEqual(p.tableros_py, ["marketing"]);
 });
+test("un rol con Supervisores guardado sin su permiso (solo RRHH) lo recibe igual en la sesión, en los dos países", async () => {
+  D = { "cm_usuario/a": u({ erp_py: ["direccion"], roles_py: ["r2"] }), "cm_rol_cfg/r1": { modulos: ["memos", "supervision"], tableros: ["rrhh"] }, "cm_rol_cfg/r2": { modulos: ["reemplazos"], tableros: ["rrhh"] } };
+  let s = await sesionDe("a", 1); assert.deepStrictEqual(s.tableros, ["rrhh", "supervision"]); assert.deepStrictEqual(s.tableros_py, ["rrhh", "supervision"]);
+  D["cm_rol_cfg/r1"] = { modulos: ["memos"], tableros: ["rrhh"] }; s = await sesionDe("a", 1); assert.deepStrictEqual(s.tableros, ["rrhh"]);   // sin elegirlo no se da
+});
