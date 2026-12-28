@@ -15,11 +15,12 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
 <style>
+/* Nada de «inset» acá: los televisores con navegador viejo (anterior a 2021) no lo entienden y la pantalla quedaba achicada a un costado. */
 html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: hidden; font-family: "Segoe UI", Roboto, Arial, sans-serif; cursor: none; }
-#tv { position: fixed; inset: 0; background: #000; }
-.tv-capa { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .6s; }
+#tv { position: fixed; top: 0; left: 0; width: 100%; height: 100%; box-sizing: border-box; background: #000; }
+.tv-capa { position: absolute; top: 0; left: 0; width: 100%; height: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .6s; }
 .tv-capa.is-on { opacity: 1; }
-.tv-negra { position: absolute; inset: 0; background: #000; }
+.tv-negra { position: absolute; top: 0; left: 0; width: 100%; height: 100%; box-sizing: border-box; background: #000; }
 .tv-capa img, .tv-capa video { width: 100%; height: 100%; object-fit: contain; background: #000; }
 .tv-capa iframe { width: 100%; height: 100%; border: 0; background: #000; }
 .tv-texto { box-sizing: border-box; width: 100%; height: 100%; padding: 7vh 7vw; display: flex; flex-direction: column; justify-content: flex-end; gap: 3vh; background: #0A0A0B; border-left: 1.2vw solid #E30613; }
@@ -28,7 +29,7 @@ html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: h
 .tv-texto small { font-size: 2.4vh; letter-spacing: .3em; text-transform: uppercase; color: #8F949B; }
 .tv-texto.is-urgente { border-left-color: #fff; background: #E30613; } .tv-texto.is-urgente p, .tv-texto.is-urgente small { color: #fff; }
 #tv-pie { position: fixed; right: 1.4vw; bottom: 1.4vh; font-size: 1.5vh; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.28); z-index: 5; }
-#tv-inicio { position: fixed; inset: 0; z-index: 9; background: #0A0A0B; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.4vh; text-align: center; padding: 4vh 6vw; cursor: auto; }
+#tv-inicio { position: fixed; top: 0; left: 0; width: 100%; height: 100%; box-sizing: border-box; z-index: 9; background: #0A0A0B; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.4vh; text-align: center; padding: 4vh 6vw; cursor: auto; }
 #tv-inicio[hidden] { display: none; }
 #tv-inicio h1 { margin: 0; font-size: 5vh; text-transform: uppercase; letter-spacing: .04em; }
 #tv-inicio p { margin: 0; font-size: 2.6vh; color: #A4A8AF; max-width: 760px; line-height: 1.4; }
@@ -46,7 +47,7 @@ html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: h
 .tv-espera img { width: auto; height: 16vh; object-fit: contain; background: none; }
 .tv-espera b { font-size: 4vh; letter-spacing: .08em; text-transform: uppercase; } .tv-espera span { font-size: 2.4vh; color: #8F949B; }
 /* Recuadro de acceso: quien acaba de pasar por el molinete (negro, gris, blanco, rojo corporativo; esquinas rectas) */
-.tv-pasa { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.82); opacity: 0; transition: opacity .35s; pointer-events: none; }
+.tv-pasa { position: absolute; top: 0; left: 0; width: 100%; height: 100%; box-sizing: border-box; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.82); opacity: 0; transition: opacity .35s; pointer-events: none; }
 .tv-pasa.is-on { opacity: 1; }
 .tv-pasa-card { display: flex; align-items: stretch; width: 78vw; max-width: 1500px; background: #0A0A0B; border: .25vh solid #34373C; border-top: 1.2vh solid #E30613; color: #fff; transform: translateY(3vh); transition: transform .35s; }
 .tv-pasa.is-on .tv-pasa-card { transform: none; }
@@ -87,12 +88,12 @@ html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: h
     <button type="submit">Conectar</button>
   </form>
 </section>
-<link rel="stylesheet" href="records-muro.css?v=7">
-<link rel="stylesheet" href="clase-tv.css?v=1">
+<link rel="stylesheet" href="records-muro.css?v=8">
+<link rel="stylesheet" href="clase-tv.css?v=2">
 <script src="records-logica.js?v=3"></script>
 <script src="pantallas-logica.js?v=6"></script>
 <script src="clase-logica.js?v=1"></script>
-<script src="clase-tv.js?v=1"></script>
-<script src="pantalla.js?v=32"></script>
+<script src="clase-tv.js?v=2"></script>
+<script src="pantalla.js?v=33"></script>
 </body>
 </html>

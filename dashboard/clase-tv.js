@@ -187,7 +187,7 @@
             { nombre: "Sentadillas con salto", trabajo: 20, descanso: 10, video: q.get("video") || null },
             { nombre: "Flexiones", trabajo: 20, descanso: 10, video: q.get("video") || null }] });
         if (modo === "pin") {
-            var fondo = el("div", ""); fondo.style.cssText = "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0A0A0B;color:#8F949B;font:4vh 'Segoe UI',Roboto,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase";
+            var fondo = el("div", ""); fondo.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#0A0A0B;color:#8F949B;font:4vh 'Segoe UI',Roboto,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase";
             fondo.textContent = "Calistenia Company"; document.body.appendChild(fondo);
             S.opts.codigo = "SALA1"; mostrarPin({ pin: "4812", vence: Date.now() + 180000 });
             return;
