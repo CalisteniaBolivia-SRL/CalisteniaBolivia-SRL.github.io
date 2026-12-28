@@ -59,6 +59,7 @@
   .rl-fila:first-child { border-top: 0; } .rl-c1 small { display: block; color: var(--kt-A4A8AF); font-size: 12px; }
   .rl-mini { font: inherit; font-size: 12px; color: var(--kt-A4A8AF); background: none; border: 0; text-decoration: underline; cursor: pointer; text-transform: none; letter-spacing: 0; }
   .rl-res { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; } .rl-persona { border: 1px solid var(--kl-2B2E33); padding: 10px 12px; } .rl-persona small { display: block; color: var(--kt-A4A8AF); font-size: 12px; }
+  .rl-entrada { border: 1px solid var(--kl-2B2E33); border-left: 4px solid #E30613; padding: 14px 16px; } .rl-entrada.is-on { border-left-color: #6FBF95; } .rl-entrada h2 { margin: 0 0 6px; font-size: 18px; } .rl-entrada p { margin: 6px 0; } .rl-entrada ul { margin: 6px 0 12px; padding-left: 20px; }
   @media (max-width: 640px) { .rl-fila { grid-template-columns: 1fr; } }
 .rl-sel{font:inherit;padding:8px 10px;border:1px solid var(--kl-444444);background:var(--kb-111111);color:var(--kt-FFFFFF);border-radius:0}
   .rl-atc { margin-top: 22px; } .rl-atc h3 { font-size: 15px; margin: 0 0 6px; }
@@ -74,7 +75,7 @@
 <div class="cm-barra"><a href="./">← Centro de mando</a><a href="modulos.html">Módulos por país</a><a href="manual.html#roles">Manual</a><span class="cm-quien" id="cm-quien"></span></div>
 <main class="rl">
   <h1>Roles del ERP</h1>
-  <p class="rl-muted">Estos son los roles de cada ERP (se traen solos cada vez que alguien entra al centro de mando). Abrí un rol y marcá <b>qué módulos ve</b>: toda persona que tenga ese rol en el ERP los ve en su portal, con sus datos, aunque no tenga permisos en /centro_mando. Si una persona tiene varios roles, ve la suma. Un rol <b>sin elegir</b> sigue como hasta ahora (los permisos de /centro_mando del ERP).</p>
+  <p class="rl-muted">Estos son los roles de cada ERP (se traen solos cada vez que alguien entra al centro de mando). Abrí un rol y marcá <b>qué módulos ve</b>: toda persona que tenga ese rol en el ERP los ve en su portal, con sus datos, y nada más. En el ERP alcanza con darle a la persona <b>«Centro de mando»</b> con cualquier opción: es solo el <b>sí</b> para entrar. Si una persona tiene varios roles, ve la suma.</p>
   <p class="rl-muted">El cambio se ve la próxima vez que la persona abra el portal; no hace falta que vuelva a poner la contraseña. «Embajadores y referidos» se elige como cualquier módulo; «Mi entrenamiento» y «Mi carrera» los ven todos.</p>
   <nav class="rl-paises" id="rl-paises" role="tablist" aria-label="País"></nav>
   <p class="rl-muted" id="rl-estado">Cargando…</p>
@@ -144,12 +145,42 @@
     var doc = { pais: pais, rol: nombre, modulos: mods.slice(), tableros: tablerosDe(mods), por: (window.CM_USUARIO && CM_USUARIO.nombre) || "", fecha: new Date().toISOString() };
     return firebase.firestore().collection("cm_rol_cfg").doc(key).set(doc).then(function () { d.cfg[key] = doc; return doc; });
   }
+  function sinElegirTxt(d) { return d.solo ? "Sin elegir · entra, pero no ve ningún módulo" : "Sin elegir · ve todo lo que le dé el ERP"; }
+  /* Personas que entran por el ERP y no tienen ningún rol con módulos elegidos (no cuenta el dueño ni quien entra solo por /accionistas). */
+  function sinModulos(d) {
+    return (d.usuarios || []).filter(function (u) {
+      return (u.erp.length || u.base) && !(u.erp.length === 1 && u.erp[0] === "accionistas") && !(window.HOLD && HOLD.esDueno(u.id)) && !u.roles.some(function (k) { return d.cfg[k] && Array.isArray(d.cfg[k].modulos); });
+    });
+  }
+  /* «El ERP solo dice sí o no»: un interruptor por país (cm_rol_cfg/_solo_entrada_<pais>; lo aplica el puente en functions/index.js). */
+  function entrada(d) {
+    var p = pais, sec = el("section", "rl-entrada" + (d.solo ? " is-on" : "")), l = sinModulos(d);
+    sec.appendChild(el("h2", "", "El ERP solo dice sí o no: " + (d.solo ? "prendido" : "apagado")));
+    sec.appendChild(el("p", "rl-muted", d.solo ? "Lo que se marque en el ERP (Administración, Marketing, Todo…) ya no da módulos: solo deja entrar. Lo que ve cada persona sale de su rol, acá abajo."
+      : "Al prenderlo, lo que se marque en el ERP (Administración, Marketing, Todo…) deja de dar módulos y solo sirve para entrar. Lo que ve cada persona sale de su rol, acá abajo."));
+    if (l.length) {
+      sec.appendChild(el("p", "", (d.solo ? "Hoy entran y no ven ningún módulo (" : "Si lo prendés ahora, se quedan sin ver módulos hasta que elijas su rol (") + l.length + "):"));
+      var por = {}; l.forEach(function (u) { var n = u.roles.map(function (k) { return d.roles[k] || k; }).join(" + ") || "Sin rol en el ERP: dale uno en el ERP"; (por[n] = por[n] || []).push(u.nombre); });
+      var ul = el("ul"); Object.keys(por).sort().forEach(function (n) { var li = el("li"); li.appendChild(el("b", "", n + ": ")); li.appendChild(document.createTextNode(por[n].sort().join(", "))); ul.appendChild(li); }); sec.appendChild(ul);
+    } else sec.appendChild(el("p", "rl-msg is-ok", "Todas las personas que ya entraron tienen un rol con módulos elegidos: nadie se queda sin ver lo suyo."));
+    var acc = el("div", "rl-acc"), b = el("button", "rl-btn" + (d.solo ? " is-sec" : ""), d.solo ? "Apagar en " + M.PAISES[p] : "Prender en " + M.PAISES[p]), msg = el("span", "rl-msg"); b.type = "button"; msg.setAttribute("role", "status");
+    b.onclick = function () {
+      if (!d.solo && l.length && !confirm("¿Prender en " + M.PAISES[p] + "? " + l.length + (l.length === 1 ? " persona queda" : " personas quedan") + " sin ver módulos hasta que elijas su rol.")) return;
+      if (d.solo && !confirm("¿Apagar en " + M.PAISES[p] + "? Los roles sin elegir vuelven a ver todo lo que les dé el ERP.")) return;
+      b.disabled = true; msg.textContent = "Guardando…";
+      var ref = firebase.firestore().collection("cm_rol_cfg").doc("_solo_entrada_" + p);
+      (d.solo ? ref.delete() : ref.set({ pais: p, rol: "El ERP solo dice sí o no", modulos: [], tableros: [], por: (window.CM_USUARIO && CM_USUARIO.nombre) || "", fecha: new Date().toISOString() }))
+        .then(function () { d.solo = !d.solo; pintar(); }, function (e) { b.disabled = false; msg.textContent = "No se pudo guardar: " + ((e && e.message) || e); msg.className = "rl-msg is-bad"; });
+    };
+    acc.appendChild(b); acc.appendChild(msg); sec.appendChild(acc);
+    return sec;
+  }
   function tarjeta(key, nombre, d) {
     var cfg = d.cfg[key], gente = d.gente[key] || [];
     var det = el("details", "rl-rol"), sum = el("summary");
     sum.appendChild(el("b", "", nombre));
     sum.appendChild(el("span", "", gente.length ? gente.length + (gente.length === 1 ? " persona ya entró" : " personas ya entraron") + " al centro de mando" : "Nadie con este rol entró todavía"));
-    var est = el("span", "rl-est " + (cfg ? "is-cfg" : "is-erp"), cfg ? "Ve " + cfg.modulos.length + (cfg.modulos.length === 1 ? " módulo" : " módulos") : "Sin elegir · ve todo lo que le dé el ERP");
+    var est = el("span", "rl-est " + (cfg ? "is-cfg" : "is-erp"), cfg ? "Ve " + cfg.modulos.length + (cfg.modulos.length === 1 ? " módulo" : " módulos") : sinElegirTxt(d));
     sum.appendChild(est); det.appendChild(sum);
     var cuerpo = el("div", "rl-cuerpo");
     if (gente.length) cuerpo.appendChild(el("p", "rl-gente", "Con este rol: " + gente.join(", ") + "."));
@@ -192,7 +223,7 @@
     };
     if (cop.options.length > 1) pl.appendChild(cop);
     cuerpo.insertBefore(pl, cuerpo.querySelector(".rl-area"));
-    var acc = el("div", "rl-acc"), guardar = el("button", "rl-btn", "Guardar"), quitar = el("button", "rl-btn is-sec", "Volver a los permisos del ERP"), msg = el("span", "rl-msg");
+    var acc = el("div", "rl-acc"), guardar = el("button", "rl-btn", "Guardar"), quitar = el("button", "rl-btn is-sec", "Quitar lo elegido"), msg = el("span", "rl-msg");
     guardar.type = quitar.type = "button"; quitar.disabled = !cfg;
     guardar.onclick = function () {
       guardar.disabled = true; msg.textContent = "Guardando…"; msg.className = "rl-msg";
@@ -202,11 +233,11 @@
       }, function (e) { msg.textContent = "No se pudo guardar: " + ((e && e.message) || e); msg.className = "rl-msg is-bad"; }).then(function () { guardar.disabled = false; });
     };
     quitar.onclick = function () {
-      if (!confirm("¿Volver a los permisos del ERP para «" + nombre + "»? Este rol deja de dar módulos desde acá.")) return;
+      if (!confirm("¿Quitar lo elegido para «" + nombre + "»? " + (d.solo ? "Quien tenga solo este rol entra, pero no ve ningún módulo." : "Este rol vuelve a ver todo lo que le dé el ERP."))) return;
       quitar.disabled = true;
       firebase.firestore().collection("cm_rol_cfg").doc(key).delete().then(function () {
         delete d.cfg[key]; marcados = []; det.querySelectorAll(".rl-mods input").forEach(function (i) { i.checked = false; });
-        est.textContent = "Sin elegir · ve todo lo que le dé el ERP"; est.className = "rl-est is-erp"; msg.textContent = "Listo: vuelve a lo que le dé el ERP."; msg.className = "rl-msg is-ok";
+        est.textContent = sinElegirTxt(d); est.className = "rl-est is-erp"; msg.textContent = "Listo: el rol quedó sin elegir."; msg.className = "rl-msg is-ok";
       }, function (e) { quitar.disabled = false; msg.textContent = "No se pudo: " + ((e && e.message) || e); msg.className = "rl-msg is-bad"; });
     };
     acc.appendChild(guardar); acc.appendChild(quitar); acc.appendChild(msg); cuerpo.appendChild(acc);
@@ -230,8 +261,8 @@
         var c = el("div", "rl-persona"); c.appendChild(el("b", "", u.nombre)); c.appendChild(el("small", "", (u.usuario ? "Usuario: " + u.usuario + " · " : "") + "Roles: " + (roles.length ? roles.map(function (k) { return d.roles[k] || k; }).join(", ") : "ninguno")));
         var erpTxt = u.erp.length ? u.erp.map(function (k) { return NOM[k] || k; }).join(", ") : (u.base ? "ninguna área (acceso base: lo decide el rol)" : "ninguna");
         c.appendChild(el("p", "rl-muted", "Permisos del ERP en «Centro de mando»: " + erpTxt + "."));
-        c.appendChild(el("p", "rl-muted", (nom.length ? "Por sus roles ve: " + nom.join(" · ") : "Ningún módulo elegido por rol") + (sinCfg.length ? ". Roles sin elegir (usan lo del ERP): " + sinCfg.join(", ") : "") + ". «Mi entrenamiento» y «Mi carrera» los ve siempre."));
-        var dir = u.erp.indexOf("direccion") >= 0;
+        c.appendChild(el("p", "rl-muted", (nom.length ? "Por sus roles ve: " + nom.join(" · ") : "Ningún módulo elegido por rol") + (sinCfg.length ? (d.solo ? ". Roles sin elegir (no dan módulos): " : ". Roles sin elegir (usan lo del ERP): ") + sinCfg.join(", ") : "") + ". «Mi entrenamiento» y «Mi carrera» los ve siempre."));
+        var dir = u.erp.indexOf("direccion") >= 0 && !roles.some(function (k) { return d.cfg[k]; }) && !(d.solo && !(window.HOLD && HOLD.esDueno(u.id)));   // con rol elegido manda el rol
         if (dir || conDir.length) {
           var w = el("p", "rl-muted", "⚠ Tiene permiso de Dirección (entra a Roles y a todos los datos de Dirección)" + (dir ? ": se lo da el ERP en su usuario (página Centro de mando). Para quitárselo hay que sacar «Dirección»/«Todo» ahí, en el ERP; lo que se marque acá no se lo quita." : "") + (conDir.length ? " Lo trae también el rol: " + conDir.join(", ") + " (tiene marcados módulos de Dirección; desmarcalos en ese rol)." : ""));
           w.style.cssText = "border-left:4px solid #E30613;padding:6px 10px"; c.appendChild(w);
@@ -242,7 +273,7 @@
     }
     q.oninput = ver;
     /* Con «ver todo» en el ERP, quien no tiene ningún rol configurado acá ve todo (Dirección incluida). */
-    var sueltos = (d.usuarios || []).filter(function (u) { return u.erp.indexOf("direccion") >= 0 && !(window.HOLD && HOLD.esDueno(u.id)) && !u.roles.some(function (k) { return d.cfg[k] && Array.isArray(d.cfg[k].modulos); }); });
+    var sueltos = d.solo ? [] : (d.usuarios || []).filter(function (u) { return u.erp.indexOf("direccion") >= 0 && !(window.HOLD && HOLD.esDueno(u.id)) && !u.roles.some(function (k) { return d.cfg[k] && Array.isArray(d.cfg[k].modulos); }); });
     if (sueltos.length) {
       var av = el("div", "rl-atc"); av.appendChild(el("h3", "", "⚠ Ven todo porque su rol no está configurado (" + sueltos.length + ")"));
       av.appendChild(el("p", "rl-muted", "El ERP les da «ver todo» y ningún rol suyo tiene módulos elegidos acá. Configurá su rol y verán solo eso: " + sueltos.map(function (u) { return u.nombre + " (" + (u.roles.map(function (k) { return d.roles[k] || k; }).join(", ") || "sin rol") + ")"; }).join(" · ") + "."));
@@ -256,10 +287,10 @@
     var m = ELEGIBLES.filter(function (x) { return x.id === id; })[0]; if (!m) return { ok: false, motivo: "" };
     var cfgs = u.roles.filter(function (k) { return d.cfg[k] && Array.isArray(d.cfg[k].modulos); }).map(function (k) { return d.cfg[k]; });
     var mods = [], rolTab = []; cfgs.forEach(function (c) { mods = mods.concat(c.modulos); rolTab = rolTab.concat(c.tableros || []); });
-    var tab = !u.erp.length && !u.base ? [] : cfgs.length ? rolTab : u.erp;   // rol configurado: manda el rol
+    var tab = !u.erp.length && !u.base ? [] : cfgs.length || (d.solo && !(window.HOLD && HOLD.esDueno(u.id))) ? rolTab : u.erp;   // rol configurado: manda el rol
     var perm = tab.indexOf("todo") >= 0 || m.permisos.some(function (x) { return tab.indexOf(x) >= 0; });
     var porRol = !cfgs.length || mods.indexOf(id) >= 0 || (m.tambien || []).some(function (t) { return mods.indexOf(t) >= 0; });
-    if (!u.erp.length && !u.base) return { ok: false, motivo: "A su usuario del ERP le falta la página «Centro de mando» (o la tiene vencida). En el ERP dale «Centro de mando» con «ver todo»: lo que ve lo decide su rol acá." };
+    if (!u.erp.length && !u.base) return { ok: false, motivo: "A su usuario del ERP le falta la página «Centro de mando» (o la tiene vencida). En el ERP dale «Centro de mando» con cualquier opción: lo que ve lo decide su rol acá." };
     if (!porRol) return { ok: false, motivo: "Su rol tiene módulos elegidos y «" + m.nombre + "» no está marcado. Marcalo en su rol, arriba." };
     if (!perm) return { ok: false, motivo: u.roles.length ? "Su rol no le da el permiso de Atención. Abrí su rol, marcá «" + m.nombre + "» y guardá." : "No tiene ningún rol del ERP con «" + m.nombre + "» y el ERP no le da el área Atención." };
     return { ok: true, motivo: "" };
@@ -294,7 +325,8 @@
     $("rl-estado").textContent = keys.length + " roles en el ERP de " + M.PAISES[pais] + (d.actualizado ? " · lista al " + new Date(d.actualizado).toLocaleDateString("es-BO") : "") + ".";
     /* Aviso: roles con gente adentro que todavía no tienen módulos elegidos (esas personas ven todo lo que les dé el ERP). */
     var sinElegir = keys.filter(function (k) { return (d.gente[k] || []).length && !d.cfg[k]; });
-    if (sinElegir.length) { var av = el("p", "rl-muted", "Ojo: " + sinElegir.map(function (k) { return "«" + d.roles[k] + "» (" + d.gente[k].length + (d.gente[k].length === 1 ? " persona" : " personas") + ")"; }).join(", ") + " todavía no tienen módulos elegidos: esas personas ven todo lo que les dé el ERP. Abrí el rol y elegí qué ve (por ejemplo la plantilla «Entrenadores»)."); av.style.cssText = "border-left:4px solid #E30613;padding:8px 12px"; lista.appendChild(av); }
+    lista.appendChild(entrada(d));
+    if (sinElegir.length && !d.solo) { var av = el("p", "rl-muted", "Ojo: " + sinElegir.map(function (k) { return "«" + d.roles[k] + "» (" + d.gente[k].length + (d.gente[k].length === 1 ? " persona" : " personas") + ")"; }).join(", ") + " todavía no tienen módulos elegidos: esas personas ven todo lo que les dé el ERP. Abrí el rol y elegí qué ve (por ejemplo la plantilla «Entrenadores»)."); av.style.cssText = "border-left:4px solid #E30613;padding:8px 12px"; lista.appendChild(av); }
     lista.appendChild(personas(d));
     if (usados.length) { lista.appendChild(el("p", "rl-sep", "Ajuste fino: roles que ya usan el centro de mando")); usados.forEach(function (k) { lista.appendChild(tarjeta(k, d.roles[k], d)); }); }
     if (otros.length) { lista.appendChild(el("p", "rl-sep", "Ajuste fino: otros roles del ERP")); otros.forEach(function (k) { lista.appendChild(tarjeta(k, d.roles[k], d)); }); }
@@ -306,8 +338,8 @@
       db.collection("cm_rol_cfg").where("pais", "==", p).get(),
       db.collection("cm_usuario").get()
     ]).then(function (r) {
-      var d = { roles: (r[0].exists && r[0].data().roles) || {}, actualizado: r[0].exists ? r[0].data().actualizado : "", cfg: {}, gente: {} };
-      r[1].docs.forEach(function (x) { d.cfg[x.id] = x.data(); if (!d.roles[x.id]) d.roles[x.id] = x.data().rol || x.id; });
+      var d = { roles: (r[0].exists && r[0].data().roles) || {}, actualizado: r[0].exists ? r[0].data().actualizado : "", cfg: {}, gente: {}, solo: false };
+      r[1].docs.forEach(function (x) { if (x.id === "_solo_entrada_" + p) { d.solo = true; return; } d.cfg[x.id] = x.data(); if (!d.roles[x.id]) d.roles[x.id] = x.data().rol || x.id; });
       r[2].docs.forEach(function (x) { var u = x.data(); (u[campo] || []).forEach(function (k) { (d.gente[k] = d.gente[k] || []).push(u.nombre || u.usuario || x.id); }); });
       Object.keys(d.gente).forEach(function (k) { d.gente[k].sort(function (a, b) { return a.localeCompare(b); }); });
       /* Cada persona con lo que le da el ERP (áreas de /centro_mando) y sus roles: sirve para ver por qué ve lo que ve. */
@@ -318,7 +350,7 @@
         var c = d.cfg[k]; if (!Array.isArray(c.modulos)) return;
         var nt = tablerosDe(c.modulos);
         if (nt.slice().sort().join(",") === (c.tableros || []).slice().sort().join(",")) return;
-        db.collection("cm_rol_cfg").doc(k).set({ tableros: nt, fecha_permisos: new Date().toISOString() }, { merge: true }).then(function () { c.tableros = nt; }).catch(function () {});
+        db.collection("cm_rol_cfg").doc(k).set({ tableros: nt, fecha: new Date().toISOString() }, { merge: true }).then(function () { c.tableros = nt; }).catch(function () {});
       });
     });
   }
