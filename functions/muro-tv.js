@@ -8,6 +8,11 @@
    - «llamar»: con código + secreto válidos, consulta de SOLO LECTURA al sistema de Calistenia (lista cerrada de
      herramientas del muro) con la conexión del servidor (Automatizaciones → Conectar con Calistenia).
    Bolivia, Paraguay y Hybrid: el mismo código; cada país con su colección de pantallas.
+   Pantallas comunes de sucursal (módulo «Pantallas»):
+   - «pantalla»: el aparato que tiene permiso recibe una sesión propia, que solo sirve para lo de SU sucursal (no abre el centro de
+     mando). El permiso lo da Marketing o Dirección en Pantallas y queda en tv_permiso/<código>.llaves. Si todavía no lo tiene, queda
+     anotado en «pide» con un control de 4 letras, que también se ve en la tele, para reconocer el aparato antes de darle permiso.
+     Solo Bolivia: es el único país cuyas pantallas muestran datos de su sucursal (molinete y constancia).
    ===================================================================================================== */
 const crypto = require("crypto");
 const admin = require("firebase-admin");
@@ -36,8 +41,40 @@ async function teleAutorizada(b, deps) {
     return { pais, codigo, nombre: String(d.nombre || "Video wall").slice(0, 60) };
 }
 
+/* Control de 4 letras de un aparato: se muestra en la tele y en Pantallas. No se puede deducir de la huella. */
+const ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function control(secreto) { return Array.from(crypto.createHash("sha256").update("control|" + String(secreto)).digest().subarray(0, 4), (x) => ABC[x % ABC.length]).join(""); }
+
+/* Los aparatos que piden permiso, con este al día. null = no hace falta volver a guardar (la tele pregunta cada 30 segundos). */
+const PIDE_CADA_MS = 3 * 60000, MAX_PIDE = 6;
+function anotarPedido(pide, h, c, ahora) {
+    const l = (Array.isArray(pide) ? pide : []).filter((x) => x && x.huella), mio = l.find((x) => x.huella === h);
+    if (mio && ahora - mio.ms < PIDE_CADA_MS) return null;
+    return [{ huella: h, control: c, ms: ahora }].concat(l.filter((x) => x.huella !== h).sort((a, b) => b.ms - a.ms)).slice(0, MAX_PIDE);
+}
+
+async function sesionPantalla(b, deps) {
+    const codigo = String(b.codigo || "").toUpperCase(), secreto = String(b.secreto || "");
+    if (!/^[A-Z0-9]{3,12}$/.test(codigo) || secreto.length < 32 || secreto.length > 128) throw falla("datos_invalidos", 400);
+    if (b.pais !== "bolivia") throw falla("sin_datos_de_sucursal", 400);
+    const db = deps && deps.leer ? null : admin.firestore(), dato = (x) => (x.exists ? x.data() : null);
+    const [d, p] = await Promise.all(deps && deps.leer ? [deps.leer("bolivia", codigo), deps.permiso(codigo)]
+        : [db.collection("tv_pantalla").doc(codigo).get().then(dato), db.collection("tv_permiso").doc(codigo).get().then(dato)]);
+    if (!d || d.videowall === true) throw falla("no_enlazada");
+    const h = huella(secreto);
+    if (!((p && p.llaves) || []).includes(h)) {
+        const c = control(secreto), pide = anotarPedido(p && p.pide, h, c, Date.now());
+        if (pide) await (deps && deps.anotar ? deps.anotar(codigo, pide) : db.collection("tv_permiso").doc(codigo).set({ pide }, { merge: true }));
+        throw Object.assign(falla("sin_autorizar"), { extra: { control: c } });
+    }
+    const vence = Date.now() + HORAS * 3600000, uid = "pantalla_" + codigo, claims = { pantalla: codigo, llave: h, vence };
+    const token = await (deps && deps.token ? deps.token(uid, claims) : admin.auth().createCustomToken(uid, claims));
+    return { token, uid, vence };
+}
+
 const memoria = new Map();
 async function atender(b, deps) {
+    if (b.accion === "pantalla") return sesionPantalla(b, deps);
     const t = await teleAutorizada(b, deps);
     if (b.accion === "entrar") {
         const vence = Date.now() + HORAS * 3600000, uid = "tv_" + t.pais + "_" + t.codigo;
@@ -66,9 +103,9 @@ exports.muroTv = onRequest({ region: "southamerica-east1", cors: ORIGENES, maxIn
     if (req.method !== "POST") return res.status(405).json({ error: "Solo POST." });
     try { res.json(await atender(req.body || {})); }
     catch (e) {
-        if (e.codigo) return res.status(e.estado).json({ error: e.codigo });
+        if (e.codigo) return res.status(e.estado).json(Object.assign({ error: e.codigo }, e.extra));
         console.error("muroTv", e.message);
         res.status(502).json({ error: "sin_respuesta", detalle: String(e.message || e).slice(0, 200) });
     }
 });
-exports._internos = { huella, teleAutorizada, atender, LECTURAS };
+exports._internos = { huella, control, anotarPedido, teleAutorizada, atender, LECTURAS };

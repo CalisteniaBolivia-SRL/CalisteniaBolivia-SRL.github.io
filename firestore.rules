@@ -1595,8 +1595,30 @@ service cloud.firestore {
       allow update: if (veTv() && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 60)
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visto', 'info']) && request.resource.data.visto == request.time && texto('info', 40));
     }
+    /* Permiso de cada aparato (tv_permiso/<código>): «pide» lo escribe la función muroTv; «llaves» lo da Marketing o Dirección en Pantallas.
+       tv_permiso/_general.exigir (solo Dirección) = las pantallas leen lo de su sucursal únicamente con su sesión propia. */
+    function conPermiso(key) {
+      return request.auth != null && request.auth.token.pantalla is string && request.auth.token.vence > request.time.toMillis()
+        && get(/databases/$(database)/documents/tv_pantalla/$(request.auth.token.pantalla)).data.acceso_sucursal == key
+        && request.auth.token.llave in get(/databases/$(database)/documents/tv_permiso/$(request.auth.token.pantalla)).data.llaves;
+    }
+    function exigePermiso() {
+      return exists(/databases/$(database)/documents/tv_permiso/_general)
+        && get(/databases/$(database)/documents/tv_permiso/_general).data.exigir == true;
+    }
+    function leeSucursal(key) { return conPermiso(key) || veTv() || !exigePermiso(); }
+    match /tv_permiso/{codigo} {
+      allow read: if veTv();
+      allow create: if codigo == '_general' && permiso('direccion') && soloCampos(['exigir', 'por', 'fecha']) && request.resource.data.exigir is bool;
+      allow update: if (codigo == '_general' && permiso('direccion') && soloCampos(['exigir', 'por', 'fecha']) && request.resource.data.exigir is bool)
+        || (codigo != '_general' && veTv() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['llaves', 'llaves_por', 'llaves_fecha'])
+          && request.resource.data.llaves is list && request.resource.data.llaves.size() <= 6);
+      allow delete: if codigo != '_general' && veTv();
+    }
+    /* Prueba de la sesión propia: la pantalla la lee para avisar en Pantallas que su permiso funciona. No guarda nada. */
+    match /tv_prueba/{key} { allow get: if conPermiso(key); allow list, write: if false; }
     // Último acceso por molinete (lo escribe el servidor): la tele lo lee por su key de sucursal, sin listar.
-    match /tv_acceso/{key} { allow get: if true; allow list, write: if false; }
+    match /tv_acceso/{key} { allow get: if leeSucursal(key); allow list, write: if false; }
     /* Huellero sin molinete (lector USB en la computadora de la sucursal). La clave solo la crea el servidor; el programa no entra por acá. */
     match /hu_equipo/{suc} {
       allow read: if refAdmin() || equipoATC();
@@ -1606,7 +1628,7 @@ service cloud.firestore {
     }
     match /hu_asistencia/{id} { allow read: if refAdmin() || equipoATC(); allow write: if false; }
     /* Constancia de cada sucursal para el Muro de récords de la tele (la prepara el servidor). */
-    match /tv_constancia/{key} { allow get: if true; allow list, write: if false; }
+    match /tv_constancia/{key} { allow get: if leeSucursal(key); allow list, write: if false; }
     match /srv_molinetes/{d} { allow read: if veTv(); allow write: if false; }
     match /tv_lista/{id} {
       allow get: if true;

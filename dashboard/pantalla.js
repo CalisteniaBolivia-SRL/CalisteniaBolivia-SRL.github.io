@@ -4,6 +4,8 @@
    - Escucha en vivo su documento (tv_pantalla/<código>) y su lista (tv_lista/<id>): lo que Marketing cambia en el
      centro de mando aparece en segundos, sin tocar la tele.
    - Pasa la lista en bucle (imagen, video, aviso con texto, página web). Lo mandado «ahora» tapa la lista hasta que vence.
+   - Lo de la sucursal (quien pasa, cumpleaños, constancia, packs por vencer) lo lee con una sesión propia de este aparato,
+     que Marketing o Dirección habilita una vez en Pantallas («Dar permiso»).
    - Avisa cada minuto que está encendida (campo «visto») para que el panel muestre cuáles están en línea.
    La misma dirección sirve para una app propia (APK) o un navegador en modo kiosko: la app solo tiene que abrirla.
    ===================================================================================================== */
@@ -206,7 +208,7 @@
             var t = slidesConstancia(c).filter(function (x) { return x.cumples; })[0];
             if (t) { poner(cajaRecords(sede, t)); E.reloj = setTimeout(E.items.length === 1 ? function () { mostrar(); } : avanzar, seg * 1000); return; }
             if (E.items.length > 1) { E.reloj = setTimeout(avanzar, 800); return; }
-            poner(espera(sede, pais !== "bolivia" ? "Cumpleaños: todavía no disponible en " + (pais === "hybrid" ? "Hybrid" : "Paraguay") : !(E.pantalla && E.pantalla.acceso_sucursal) ? "Elegí el molinete de esta pantalla para ver los cumpleaños" : "Hoy no cumple años nadie en la sucursal. ¡Buen entrenamiento!"));
+            poner(espera(sede, pais !== "bolivia" ? "Cumpleaños: todavía no disponible en " + (pais === "hybrid" ? "Hybrid" : "Paraguay") : !(E.pantalla && E.pantalla.acceso_sucursal) ? "Elegí el molinete de esta pantalla para ver los cumpleaños" : sinPermiso() || "Hoy no cumple años nadie en la sucursal. ¡Buen entrenamiento!"));
             E.reloj = setTimeout(mostrar, 60000);
         }, function () { E.reloj = setTimeout(E.items.length > 1 ? avanzar : mostrar, 30000); });
     }
@@ -230,10 +232,54 @@
             if (E.i !== ini) return;
             if (c && c.vencer && c.vencer.length) { poner(cajaVencer(sede, c.vencer)); E.reloj = setTimeout(E.items.length === 1 ? function () { mostrar(); } : avanzar, seg * 1000); return; }
             if (E.items.length > 1) { E.reloj = setTimeout(avanzar, 800); return; }
-            poner(espera(sede, pais !== "bolivia" ? "Packs por vencer: todavía no disponible en " + (pais === "hybrid" ? "Hybrid" : "Paraguay") : !(E.pantalla && E.pantalla.acceso_sucursal) ? "Elegí la sucursal de esta pantalla para ver los packs por vencer" : "Ningún pack vence en los próximos 7 días."));
+            poner(espera(sede, pais !== "bolivia" ? "Packs por vencer: todavía no disponible en " + (pais === "hybrid" ? "Hybrid" : "Paraguay") : !(E.pantalla && E.pantalla.acceso_sucursal) ? "Elegí la sucursal de esta pantalla para ver los packs por vencer" : sinPermiso() || "Ningún pack vence en los próximos 7 días."));
             E.reloj = setTimeout(mostrar, 60000);
         }, function () { E.reloj = setTimeout(E.items.length > 1 ? avanzar : mostrar, 30000); });
     }
+    /* ---------- sesión propia de esta pantalla: para leer lo de su sucursal ----------
+       Va en una conexión aparte («tele») para no tocar la sesión de una persona que haya entrado al centro de mando en este mismo
+       aparato. Si falla, la pantalla sigue pasando su lista: solo faltan las láminas de la sucursal, y se reintenta sola. */
+    var T = { app: null, ok: false, control: "", probado: false, pruebaMs: 0, negado: false, activa: false, reloj: null };
+    function usaSesion() { return !!(pais === "bolivia" && !q.get("vista") && E.pantalla && E.pantalla.acceso_sucursal && !E.pantalla.videowall && firebase.auth); }
+    function dbSucursal() { return T.ok ? T.app.firestore() : db(); }
+    function appTele() { if (!T.app) T.app = firebase.initializeApp(firebase.app().options, "tele"); return T.app; }
+    function sesionLista() {
+        var antes = T.ok; T.ok = true; T.control = ""; T.negado = false;
+        if (!antes) { RC.t = 0; var s = A.suc; A.suc = null; escucharAcceso(s); }   // vuelve a escuchar, ahora con su sesión
+        probarSesion(true);
+    }
+    /* Lee algo que solo se abre con el permiso: así Pantallas sabe que esta tele quedó lista de verdad. */
+    function probarSesion(ya) {
+        if (!T.ok || !usaSesion() || (!ya && T.probado && Date.now() - T.pruebaMs < 600000)) return;
+        var suc = E.pantalla.acceso_sucursal; T.pruebaMs = Date.now();
+        T.app.firestore().collection("tv_prueba").doc(suc).get({ source: "server" }).then(function () { var antes = T.probado; T.probado = true; if (!antes) latido(); }, function (e) { if (e && e.code === "permission-denied") T.probado = false; });
+    }
+    function pedirSesion() {
+        clearTimeout(T.reloj);
+        var otra = function (seg) { clearTimeout(T.reloj); T.reloj = setTimeout(pedirSesion, seg * 1000); };
+        if (!usaSesion()) { T.activa = false; T.control = ""; return; }   // si después le eligen sucursal, arranca de nuevo
+        T.activa = true;
+        fetch(MURO_TV, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accion: "pantalla", pais: pais, codigo: codigo, secreto: secretoTv() }) })
+            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) {
+                if (r.ok && d.token) return appTele().auth().signInWithCustomToken(d.token).then(function () { sesionLista(); otra(3 * 3600); });   // dura 12 horas: se renueva cada 3
+                if (d.error === "sin_autorizar") { T.control = d.control || ""; T.probado = false; T.ok = false; otra(30); } else otra(300);
+                pie();
+            }); }).catch(function () { otra(60); });
+    }
+    function iniciarSesionTele() {
+        if (T.activa || !usaSesion()) return;
+        T.activa = true;
+        /* La sesión de la vez anterior sirve mientras llega la nueva (la tele prende y ya muestra a quien pasa). */
+        var baja = appTele().auth().onAuthStateChanged(function (u) { baja(); if (u && u.uid === "pantalla_" + codigo && !T.ok) sesionLista(); pedirSesion(); });
+    }
+    function pie() {
+        var p = $("tv-pie"), c = T.control && usaSesion() ? T.control : "";
+        p.className = c ? "is-control" : "";
+        p.textContent = (E.pantalla && E.pantalla.nombre ? E.pantalla.nombre + " · " : "") + codigo + (c ? " · control " + c : "");
+    }
+    /* Si la base no le deja leer lo de la sucursal, lo dice claro en vez de «no hay nadie». */
+    function sinPermiso() { return T.negado ? "Falta darle permiso a esta pantalla en el centro de mando → Pantallas" + (T.control ? " · control " + T.control : "") : ""; }
+    function negada(e) { if (e && e.code === "permission-denied") T.negado = true; }
     /* ---------- Muro de récords: las mejores marcas de la sucursal de esta pantalla (una pantalla por ejercicio) ---------- */
     var RM = { t: 0, marcas: null };
     function leerMarcas() {
@@ -246,7 +292,7 @@
         var k = E.pantalla && E.pantalla.acceso_sucursal;
         if (pais !== "bolivia" || !k) return Promise.resolve(null);
         if (RC.k === k && Date.now() - RC.t < 600000) return Promise.resolve(RC.d);
-        return db().collection("tv_constancia").doc(k).get().then(function (d) { RC = { t: Date.now(), k: k, d: d.exists ? d.data() : null }; return RC.d; }, function () { return RC.k === k ? RC.d : null; });
+        return dbSucursal().collection("tv_constancia").doc(k).get().then(function (d) { T.negado = false; RC = { t: Date.now(), k: k, d: d.exists ? d.data() : null }; return RC.d; }, function (e) { negada(e); return RC.k === k ? RC.d : null; });
     }
     function slidesConstancia(c) {
         if (!c) return [];
@@ -333,7 +379,7 @@
         /* Pantalla del «Muro video wall»: no pasa listas; muestra fija las pantallas del muro que Dirección le eligió (por su código). */
         if (E.pantalla && E.pantalla.videowall) { $("tv-pie").textContent = ""; var fv = "videowall:" + (E.pantalla.llave || ""); if (E.firma !== fv) { E.firma = fv; E.items = []; videowallTv(); } return; }
         var prog = L.programa(E.pantalla, E.lista, Date.now(), new Date()), f = L.firma(prog) + (E.pantalla && E.pantalla.pausada ? "p" : "") + ((E.pantalla && E.pantalla.nombre) || "");
-        $("tv-pie").textContent = (E.pantalla && E.pantalla.nombre ? E.pantalla.nombre + " · " : "") + codigo;
+        pie();
         if (f === E.firma) return;
         E.firma = f; E.items = prog.items; E.urgente = !!prog.urgente; E.i = 0; mostrar();
     }
@@ -347,8 +393,9 @@
     function latido() {
         if (q.get("vista")) return;   // «Ver cómo se ve» desde el panel: es una vista previa, no cuenta como tele encendida
         /* Una tele del video wall publica su huella (para que Dirección la autorice); las demás, el tamaño de pantalla. */
-        var info = E.pantalla && E.pantalla.videowall && E.huella ? E.huella : (screen.width || 0) + "x" + (screen.height || 0) + (A.visto ? " reloj " + Math.round(A.desfase / 1000) + "s" : "");   // reloj = cuánto está corrido el de la tele
-        col("tv_pantalla").doc(codigo).update({ visto: firebase.firestore.FieldValue.serverTimestamp(), info: info }).catch(function () {});
+        var info = E.pantalla && E.pantalla.videowall && E.huella ? E.huella : (screen.width || 0) + "x" + (screen.height || 0) + (T.ok && T.probado ? " permiso ok" : "") + (A.visto ? " reloj " + Math.round(A.desfase / 1000) + "s" : "");   // reloj = cuánto está corrido el de la tele
+        col("tv_pantalla").doc(codigo).update({ visto: firebase.firestore.FieldValue.serverTimestamp(), info: info.slice(0, 40) }).catch(function () {});
+        probarSesion();
     }
 
     /* ---------- molinete: quien acaba de pasar ---------- */
@@ -404,9 +451,10 @@
     /* Escucha el último acceso de la sucursal enlazada. Solo se muestra un paso reciente (no el de hace rato al prender). */
     function escucharAcceso(suc) {
         if (suc === A.suc) return;
+        clearTimeout(A.otra); T.probado = false;
         if (A.baja) { A.baja(); A.baja = null; } A.suc = suc; A.ultima = "";
         if (!suc || pais !== "bolivia") return;
-        A.baja = db().collection("tv_acceso").doc(suc).onSnapshot(function (d) {
+        A.baja = dbSucursal().collection("tv_acceso").doc(suc).onSnapshot(function (d) {
             if (!d.exists) return; var x = d.data();
             var misma = x.marca === A.ultima && !!x.pendiente === A.pend; if (misma) return;
             var primera = !A.ultima; A.ultima = x.marca; A.pend = !!x.pendiente;
@@ -414,7 +462,10 @@
             var edad = ahoraServidor() - ms(x.recibido);
             if (edad > 20000 || (primera && edad > 8000)) return;
             mostrarAcceso(x);
-        }, function () {});
+        }, function (e) {
+            /* La base cortó la escucha (sin permiso o un tropiezo): se vuelve a intentar sola, no queda sorda hasta reiniciar la tele. */
+            negada(e); A.baja = null; A.otra = setTimeout(function () { var s = A.suc; A.suc = null; escucharAcceso(s); }, 60000);
+        });
     }
 
     /* ---------- clase en pantalla: el entrenador da la clase desde la app y la tele muestra ejercicio y contador ---------- */
@@ -470,7 +521,7 @@
         if (!primera && antes && E.pantalla.recargar && E.pantalla.recargar !== antes.recargar) { location.reload(); return; }
         if (primera) { primera = false; latido(); setInterval(latido, 60000); }
         iniciarClase();
-        escucharLista(E.pantalla.lista || null); escucharAcceso(E.pantalla.acceso_sucursal || null); reprogramar();
+        escucharLista(E.pantalla.lista || null); escucharAcceso(E.pantalla.acceso_sucursal || null); iniciarSesionTele(); reprogramar();
     }, function () { poner(espera("Sin conexión", "La pantalla " + codigo + " vuelve sola cuando haya internet")); });
     /* Cada medio minuto revisa horarios y avisos vencidos; de madrugada se recarga para tomar la última versión. */
     setInterval(function () { reprogramar(); var h = new Date(); if (h.getHours() === 4 && h.getMinutes() === 0 && performance.now() > 3600000) location.reload(); }, 30000);
