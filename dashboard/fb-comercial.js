@@ -451,11 +451,11 @@
             if (!x.exists || Number(x.data().estado) <= 0) throw U.err("Esa ATC no está en el equipo o está dada de baja.");
             if (a.reemplazar === false) return [];
             return col("com_asignacion").where("key_ejecutiva", "==", ej).get().then(function (s) {
-                return s.docs.filter(function (d) { var v = d.data(); return v.lote && Number(v.estado) > 0 && v.sucursal === suc && !nuevos[d.id]; }).map(function (d) { return d.id; });
+                return s.docs.filter(function (d) { var v = d.data(); return v.lote && Number(v.estado) > 0 && v.sucursal === suc && !v.vence && !nuevos[d.id]; }).map(function (d) { return d.id; });
             });
         }).then(function (viejos) {
             var ops = viejos.map(function (id) { return { id: id, baja: true }; }).concat(docs), i = 0;
-            function escribir(b, o) { var r = col("com_asignacion").doc(o.id); if (o.baja) b.set(r, { estado: 0, fecha_edicion: lote }, { merge: true }); else b.set(r, o.d); }
+            function escribir(b, o) { var r = col("com_asignacion").doc(o.id); if (o.baja) b.set(r, { estado: 0, fecha_edicion: lote }, { merge: true }); else b.set(r, o.d); }   // las listas del día (campo «vence») no se reemplazan
             /* Si Firebase rechaza la tanda (límite de verificaciones de reglas por tanda), se escribe de a uno, 8 a la vez. */
             function deAUno(lista) {
                 var j = 0;

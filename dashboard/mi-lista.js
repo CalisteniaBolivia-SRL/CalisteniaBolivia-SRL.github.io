@@ -73,12 +73,21 @@
     var INTENTO = ["Primer contacto", "Segundo contacto", "Tercer contacto", "Cuarto contacto"];
 
     var M = { cont: null, ctx: null, canal: {}, filtro: "pendientes", guardando: {}, buscar: "", abierto: {}, ver: 10, correos: {}, editCorreo: {} };
+    /* Listas del día (las reparte el servidor, functions/auto.js «basicas»). El bloque sale de la fecha de vencimiento y del día de hoy. */
+    var BLOQUES = [["hoy", "Vencen hoy"], ["ayer", "Vencieron ayer"], ["semana", "Vencieron en la semana"], ["prox", "Vencen mañana y pasado"], ["volver", "Volver a llamar"], ["jefa", "Lista de la Jefa"]];
+    function bloqueDe(c) {
+        if (c.vence) {
+            var d = Math.round((Date.parse(c.vence + "T12:00:00Z") - Date.parse(hoy() + "T12:00:00Z")) / 864e5);
+            if (d === 0) return "hoy"; if (d === -1) return "ayer"; if (d < 0 && d >= -7) return "semana"; if (d > 0 && d <= 2) return "prox";
+        }
+        return c.estado === "seguir" ? "volver" : "jefa";
+    }
     var DE_A = 10; /* tarjetas por tanda: se ven 10 y se cargan 10 más al bajar (o con «Ver más») */
 
     function misClientes() {
         var ctx = M.ctx, yo = ctx.yo && ctx.yo.key, ult = {};
         (ctx.ultimas || []).forEach(function (g) { ult[g.key_cliente] = g; });
-        return (ctx.asignaciones || []).filter(function (a) { return a.lote && a.key_ejecutiva === yo && Number(a.estado == null ? 1 : a.estado) > 0; }).map(function (a) {
+        return (ctx.asignaciones || []).filter(function (a) { return a.lote && a.key_ejecutiva === yo && Number(a.estado == null ? 1 : a.estado) > 0 && !a.renovo; }).map(function (a) {
             var g = ult[a.key_cliente], tocado = g && String(g.fecha_on) >= String(a.fecha_on);
             var r = tocado ? RESX[g.resultado] : null, estado = "pendiente";
             if (tocado) {
@@ -87,8 +96,9 @@
                 else if (g.proximo_seguimiento) estado = "espera";
                 else estado = "hecho";
             }
-            return Object.assign({}, a, { ultima: tocado ? g : null, estado: estado, intentos: tocado ? (g.contactos || 1) : 0 });
-        }).sort(function (x, y) { return (x.estado === "seguir" ? 0 : 1) - (y.estado === "seguir" ? 0 : 1) || (x.orden || 0) - (y.orden || 0); });
+            var c = Object.assign({}, a, { ultima: tocado ? g : null, estado: estado, intentos: tocado ? (g.contactos || 1) : 0 });
+            c.bloque = bloqueDe(c); c.nb = BLOQUES.map(function (b) { return b[0]; }).indexOf(c.bloque); return c;
+        }).sort(function (x, y) { return x.nb - y.nb || (x.estado === "seguir" ? 0 : 1) - (y.estado === "seguir" ? 0 : 1) || (x.orden || 0) - (y.orden || 0); });
     }
 
     /* ---------- Correo ---------- */
@@ -158,7 +168,14 @@
         v46: "1. «¡Hola {nombre}! Te habla {atc} de Calistenia {sucursal}. ¡Cuánto tiempo!»\n2. «¿Cómo estás? ¿Qué te hizo dejar de venir?» (Escuchá y no discutas.)\n3. «Para que la vuelta sea más fácil tenemos {promo} Si venís con alguien, mejor todavía.»\n4. Cierre: «¿Te animás a venir esta semana? ¿Con alguien o te anoto primero a vos?»",
         v91: "1. «¡Hola {nombre}! Te habla {atc} de Calistenia {sucursal}. Estamos invitando a quienes ya entrenaron con nosotros a volver y me acordé de vos.»\n2. «¿Seguís haciendo ejercicio?» (Escuchá.)\n3. «Tenemos {promo} Es ideal para volver con alguien y motivarse juntos.»\n4. Cierre: «¿Con quién te animarías a venir?»"
     };
+    /* Listas del día: van sin promo cargada, así que el guion no promete ninguna. */
+    var SIN_PROMO = {
+        vencen: "1. «¡Hola {nombre}! Te habla {atc} de Calistenia {sucursal}, ¿cómo estás? ¿Tenés un minutito?»\n2. «Tu plan está por vencer y no quiero que cortes el ritmo. ¿Cómo te sentís con tus avances?» (Escuchá y felicitá.)\n3. «Te cuento los planes que tenemos ahora y vemos cuál te conviene.»\n4. Cierre: «¿Lo renovamos hoy o cuando vengas a tu próxima clase?»",
+        v1: "1. «¡Hola {nombre}! Te habla {atc} de Calistenia {sucursal}. ¡Te extrañamos!»\n2. «Tu plan terminó hace poquito y sería una pena perder lo que avanzaste. ¿Qué pasó, se te complicó algo?» (Escuchá.)\n3. «Te cuento los planes que tenemos ahora y te busco un horario que te quede bien.»\n4. Cierre: «¿Te espero mañana o pasado?»",
+        pases: "1. «¡Hola {nombre}! Te habla {atc} de Calistenia {sucursal}. ¡Gracias por venir a entrenar con nosotros!»\n2. «¿Qué te pareció la clase?» (Escuchá y reforzá lo bueno.)\n3. «Con un plan mensual entrenás todo el mes sin pagar cada día. ¿Te cuento cuáles tenemos?»\n4. Cierre: «¿Te lo activo hoy o mañana?»"
+    };
     function guionPara(c) {
+        if (!c.promo && SIN_PROMO[c.grupo]) return rellenar(SIN_PROMO[c.grupo] + CIERRE.replace("{caro}", ""), c);
         var base = GUIONES[c.grupo] || GUIONES.v1, yaPago = c.grupo === "nunca" || c.grupo === "riesgo";
         var cierre = CIERRE.replace("{caro}", yaPago ? "" : "Si dice «está caro»: «Sale menos de " + (window.CM_PAIS === "paraguay" ? "Gs 14.000" : "Bs 9") + " por día, menos que un refresco. Y la promo es solo por estos días.»\n");
         return rellenar(base + cierre, c).replace(/\s+([,.?!])/g, "$1");
@@ -361,9 +378,24 @@
             lista = q ? todos.filter(function (c) { return norm(c.cliente + " " + c.telefono + " " + (c.correo || "")).indexOf(q) >= 0; }) : [];
         }
         if (!lista.length) cont.appendChild(el("p", { class: "ml-vacio", text: M.filtro === "pendientes" ? "No te quedan clientes pendientes." : M.filtro === "hechos" ? "Todavía no contactaste a nadie de esta lista." : (M.buscar ? "No hay clientes con ese nombre o teléfono." : "Escribe un nombre o un teléfono.") }));
-        var ul = el("div", { class: "ml-lista" });
+        /* Bloques del día: la barra dice cuántos faltan en cada uno; tocando uno se ve solo ese. */
+        if (M.filtro === "pendientes" && pend.length) {
+            var cuantos = {}; pend.forEach(function (c) { cuantos[c.bloque] = (cuantos[c.bloque] || 0) + 1; });
+            var hayDia = todos.some(function (c) { return c.vence; });
+            var bs2 = BLOQUES.filter(function (b, i) { return cuantos[b[0]] || (hayDia && i < 4); });
+            if (M.bloque && !cuantos[M.bloque]) M.bloque = null;
+            if (bs2.length > 1) cont.appendChild(el("div", { class: "ml-bloques", role: "group", "aria-label": "Listas del día" }, [["", "Todas"]].concat(bs2).map(function (b) {
+                var n = b[0] ? cuantos[b[0]] || 0 : pend.length, on = (M.bloque || "") === b[0];
+                return el("button", { type: "button", class: (on ? "is-on" : "") + (b[0] === "hoy" && n ? " is-hoy" : ""), "aria-pressed": on ? "true" : "false", disabled: !n, onclick: function () { M.bloque = b[0] || null; M.ver = DE_A; pintar(); } }, [el("b", { text: n ? String(n) : "✓" }), el("span", { text: b[1] })]);
+            })));
+            if (M.bloque) lista = pend.filter(function (c) { return c.bloque === M.bloque; });
+        }
+        var ul = el("div", { class: "ml-lista" }), previo = null;
         var visibles = lista.slice(0, M.ver);
-        visibles.forEach(function (c) { ul.appendChild(tarjeta(c)); });
+        visibles.forEach(function (c) {
+            if (M.filtro === "pendientes" && c.bloque !== previo) { previo = c.bloque; ul.appendChild(el("h3", { class: "ml-bloque-t", text: BLOQUES[c.nb][1] + " (" + lista.filter(function (x) { return x.bloque === c.bloque; }).length + ")" })); }
+            ul.appendChild(tarjeta(c));
+        });
         cont.appendChild(ul);
         if (lista.length > visibles.length) {
             var faltan = lista.length - visibles.length;

@@ -494,7 +494,7 @@
         var h = hoy(), por = {};
         S.equipo.filter(activa).forEach(function (e) { por[e.key] = { e: e, pendientes: 0, asignados: 0, ultimoLote: "" }; });
         S.asignaciones.forEach(function (a) {
-            var x = por[a.key_ejecutiva]; if (!x || !a.lote || Number(a.estado == null ? 1 : a.estado) <= 0) return;
+            var x = por[a.key_ejecutiva]; if (!x || !a.lote || a.renovo || Number(a.estado == null ? 1 : a.estado) <= 0) return;
             x.asignados++; if (String(a.lote) > x.ultimoLote) x.ultimoLote = String(a.lote);
             var u = ult[a.key_cliente]; if (!u || String(u.fecha_on) < String(a.fecha_on)) x.pendientes++;
         });
