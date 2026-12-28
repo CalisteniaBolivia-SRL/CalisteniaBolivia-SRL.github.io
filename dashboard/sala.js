@@ -2,8 +2,8 @@
    «Sala de control» (dirección A del rediseño, dic 2026): barra lateral para moverse por la página y, en el
    portal, la franja de números grandes (hoy, mes, proyección, pendientes) con su comparación escrita.
    Igual para Bolivia y Paraguay: cada país lee sus datos (Bolivia: Calistenia + snacks del ERP; Paraguay:
-   ventas del ERP guardadas en snk_py). Los números solo aparecen a quien ya puede ver los ingresos
-   (Dirección, Administración, Muro, Accionistas); si una lectura no está permitida o falla, no se muestran.
+   ventas del ERP guardadas en snk_py). Los números solo aparecen al dueño, a quien tiene «Ingresos en vivo»
+   elegido en su rol (roles.html) y a los inversionistas; si una lectura no está permitida o falla, no se muestran.
    No cambia cómo se calcula nada: usa las mismas cuentas de la vista del grupo (holding-logica.js).
    ===================================================================================================== */
 (function () {
@@ -83,12 +83,22 @@
     }
 
     /* ---------- Números grandes del portal ---------- */
-    var VEN = ["todo", "direccion", "administracion", "muro", "accionistas"];
-    function puedeVer(pais) {
-        var c = (window.CMFB && CMFB.estado && CMFB.estado.claims) || {}, bo = c.tableros || [], py = c.tableros_py || [];
-        var lista = pais === "paraguay" ? py.concat(bo.indexOf("direccion") >= 0 || bo.indexOf("todo") >= 0 ? ["direccion"] : []) : bo;
-        return VEN.some(function (r) { return lista.indexOf(r) >= 0; });
+    /* Cifras privilegiadas (pedido del director, 28/12/2026): el «ver todo» o «Administración» del ERP NO alcanza, porque se le da a
+       cualquiera para que entre. Las ven solo: el dueño, quien tiene un rol con «Ingresos en vivo» elegido en roles.html para ese país,
+       y los inversionistas que entran únicamente por la página /accionistas. */
+    function veCifras(pais, uid, tableros, porRol) {
+        if (H && H.esDueno(uid)) return true;
+        var m = porRol && porRol.uid === uid && porRol.modulos ? porRol.modulos[pais] : null;
+        if (Array.isArray(m)) return m.indexOf("ingresos") >= 0;
+        return (tableros || []).length === 1 && tableros[0] === "accionistas";
     }
+    function guardadoPorRol() { try { return JSON.parse(localStorage.getItem("cm_por_rol") || "null"); } catch (e) { return null; } }
+    function puedeVer(pais) {
+        var c = (window.CMFB && CMFB.estado && CMFB.estado.claims) || {};
+        return veCifras(pais, CMFB.usuarioKey(), pais === "paraguay" ? c.tableros_py : c.tableros, guardadoPorRol());
+    }
+    /* Lo que haya quedado guardado en este equipo de alguien que sí podía verlas. */
+    function olvidar() { ["cm_sala_bo", "cm_sala_py", KD].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} }); }
     function docs(col, meses) {
         var db = firebase.firestore();
         return Promise.all(meses.map(function (m) { return db.collection(col).doc(m).get().then(function (d) { return d.exists ? d.data() : null; }); }));
@@ -133,8 +143,7 @@
     function puedeVerGuardado(pais) {
         try {
             var s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); if (!s || !(s.vence > Date.now())) return false;
-            var bo = s.tableros || [], lista = pais === "paraguay" ? (s.tableros_py || []).concat(bo.indexOf("direccion") >= 0 || bo.indexOf("todo") >= 0 ? ["direccion"] : []) : bo;
-            return VEN.some(function (r) { return lista.indexOf(r) >= 0; });
+            return veCifras(pais, s.key_usuario, pais === "paraguay" ? s.tableros_py : s.tableros, guardadoPorRol());
         } catch (e) { return false; }
     }
     function variacion(a, b) { return b > 0 ? Math.round((a - b) / b * 100) : null; }
@@ -149,7 +158,7 @@
         if (!H || !window.firebase || !window.CMFB) return;
         var py = pais === "paraguay", sufijo = py ? "py" : "bo", moneda = py ? "PYG" : "BOB", tz = py ? "America/Asuncion" : "America/La_Paz";
         if (document.getElementById("sala-kpis-" + sufijo)) return;
-        var intentos = 0, hoy = H.hoyEn(tz);
+        var cerrado = false, intentos = 0, hoy = H.hoyEn(tz);
         var caja = null, hoySec = document.getElementById("hoy-" + pais), hero = main.querySelector(".cm-hero");
         var CK = "cm_sala_" + sufijo, viejo = null, cc = null, pidioCl = false, llenarActual = null, frescos = false;
         try { viejo = JSON.parse(localStorage.getItem(CK) || "null"); } catch (e) {}
@@ -159,12 +168,19 @@
             caja = el("section", "cm-block sala-kpis"); caja.id = "sala-kpis-" + sufijo; caja.hidden = true;
             main.insertBefore(caja, hoySec || (hero ? hero.nextSibling : main.firstChild));
         }
-        function guardar(d) { try { localStorage.setItem(CK, JSON.stringify({ hoy: hoy, d: d, c: cc || (viejo && viejo.c) || null })); } catch (e) {} }
+        function guardar(d) { if (cerrado) return; try { localStorage.setItem(CK, JSON.stringify({ hoy: hoy, d: d, c: cc || (viejo && viejo.c) || null })); } catch (e) {} }
         /* Al abrir, lo último guardado aparece al instante (aunque sea de otro día, marcado «actualizando»). */
         if (viejo && puedeVerGuardado(pais)) { crearCaja(); dibujar(viejo.d); }
         (function esperar() {
             if (!CMFB.sesionVigente || !CMFB.sesionVigente()) { if (++intentos < 40) setTimeout(esperar, 400); return; }
-            if (!puedeVer(pais)) { if (caja) caja.remove(); return; }
+            if (!puedeVer(pais)) {
+                if (caja) { caja.remove(); caja = null; }
+                if (!guardadoPorRol() && ++intentos < 40) { setTimeout(esperar, 400); return; }   // los roles llegan un instante después de la sesión
+                if (!puedeVer("bolivia") && !puedeVer("paraguay")) olvidar();
+                return;
+            }
+            /* El portal relee los roles al abrirse: si se le quitó el permiso, las cifras se van solas. */
+            [5000, 15000].forEach(function (ms) { setTimeout(function () { if (!CMFB.sesionVigente() || puedeVer(pais)) return; cerrado = true; if (caja) caja.remove(); olvidar(); }, ms); });
             crearCaja();
             if (caja.hidden) { caja.textContent = ""; caja.appendChild(el("p", "sala-kpis__nota", "Cargando el resumen…")); caja.hidden = false; }
             var ok = function (d) { frescos = true; guardar(d); dibujar(d); viejo = viejo || { d: d }; };
@@ -175,6 +191,7 @@
             sync(pais).then(function () { return leer(pais, hoy, false); }).then(ok).catch(function () {});
         })();
             function dibujar(d) {
+                if (cerrado) return;
                 caja.textContent = "";
                 var r = H.resumen(d.dias, hoy);
                 var semana = new Date(Date.parse(hoy + "T12:00:00Z") - 7 * 864e5).toISOString().slice(0, 10);
