@@ -91,6 +91,45 @@
             porPagar: Object.keys(porPagar).map(function (k) { return porPagar[k]; }).sort(function (a, b) { return a.semana.localeCompare(b.semana) || a.nombre.localeCompare(b.nombre); }) };
     }
 
+    /* Control de las listas del día: cuántos clientes tiene cada ATC en cada grupo y, si no tiene, por qué.
+       bas = resumen de la última vuelta del servidor (com_config/basicas) o null. */
+    var GR = [["hoy", "Hoy"], ["ayer", "Ayer"], ["semana", "Semana"], ["prox", "Mañana y pasado"]];
+    function controlListas(ctx, bas, h) {
+        var nrm = function (s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim(); };
+        var por = {}, sucs = (bas && bas.sucursales) || {};
+        (ctx.asignaciones || []).forEach(function (a) {
+            if (!a.vence || a.renovo || !a.lote || !activa(a)) return;
+            var n = Math.round((Date.parse(a.vence + "T12:00:00Z") - Date.parse(h + "T12:00:00Z")) / 864e5), g = n === 0 ? "hoy" : n === -1 ? "ayer" : n < 0 && n >= -7 ? "semana" : n > 0 && n <= 2 ? "prox" : null;
+            if (!g) return;
+            var x = por[a.key_ejecutiva] || (por[a.key_ejecutiva] = { hoy: 0, ayer: 0, semana: 0, prox: 0 }); x[g]++;
+        });
+        var filas = (ctx.equipo || []).filter(activa).map(function (e) {
+            var x = por[e.key] || { hoy: 0, ayer: 0, semana: 0, prox: 0 }, total = x.hoy + x.ayer + x.semana + x.prox, mias = (e.sucursales || []).map(nrm), motivo = null;
+            if (!total) {
+                var enSuc = Object.keys(sucs).filter(function (s) { return mias.indexOf(nrm(s)) >= 0; }).reduce(function (t, s) { var r = sucs[s]; return t + r.hoy + r.ayer + r.semana + r.prox; }, 0);
+                motivo = !mias.length ? "No tiene sucursal cargada" : !bas ? "Las listas todavía no corrieron" : enSuc ? "Todavía sin clientes: entra en el próximo reparto" : "Su sucursal no tiene vencimientos estos días";
+            }
+            return { key: e.key, nombre: e.nombre, sucursal: (e.sucursales || []).join(", "), n: x, total: total, motivo: motivo };
+        }).sort(function (a, b) { return (a.total ? 1 : 0) - (b.total ? 1 : 0) || a.sucursal.localeCompare(b.sucursal) || String(a.nombre).localeCompare(String(b.nombre)); });
+        return { filas: filas, con: filas.filter(function (f) { return f.total; }).length,
+            sinAtc: Object.keys(sucs).filter(function (s) { return !sucs[s].atc; }).map(function (s) { var r = sucs[s]; return { sucursal: s, n: r.hoy + r.ayer + r.semana + r.prox }; }) };
+    }
+    function seccionListas(ctx, h) {
+        var sec = el("section", { class: "pj-sec", id: "pj-listas" }, [el("h3", { class: "pj-h3", text: "Listas del día" }), el("p", { class: "pj-muted", text: "Revisando las listas…" })]);
+        if (!ctx.llamar) return sec;
+        ctx.llamar("comercial_basicas").then(function (r) { return (r && r.data) || null; }).then(function (bas) {
+            var c = controlListas(ctx, bas, h);
+            sec.lastChild.textContent = (c.con === c.filas.length && c.con ? "Todas las ATC tienen su lista (" + c.con + ")." : c.con + " de " + c.filas.length + " ATC tienen su lista.") + (bas && bas.actualizado ? " Última revisión: " + diaCorto(iso(new Date(bas.actualizado))) + " " + new Date(bas.actualizado).toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit", hour12: false }) + "." : "");
+            if (c.sinAtc.length) sec.appendChild(el("div", { class: "pj-alerta", role: "alert" }, [el("b", { text: "Sucursales sin ATC: " }), c.sinAtc.map(function (s) { return s.sucursal + " (" + s.n + " clientes sin repartir)"; }).join(", ") + ". Cargale la sucursal a una ATC en «Mi equipo»."]));
+            sec.appendChild(el("div", { class: "pj-tabla pj-listas" }, [el("div", { class: "pj-fila pj-encab" }, [el("span", { text: "ATC" })].concat(GR.map(function (g) { return el("span", { class: "pj-n", text: g[1] }); })))].concat(c.filas.map(function (f) {
+                return el("button", { type: "button", class: "pj-fila pj-chica", title: "Ver su lista", onclick: function () { if (ctx.verLista) ctx.verLista(f.key); } }, [
+                    el("span", { class: "pj-quien" }, [el("b", { text: f.nombre || "—" }), el("span", { text: f.sucursal || "—" }), f.motivo ? el("span", { class: "pj-rojo", text: f.motivo }) : null])
+                ].concat(GR.map(function (g) { return el("span", { class: "pj-n", text: String(f.n[g[0]]) }); })));
+            }))));
+        }, function (e) { sec.lastChild.textContent = "No se pudieron revisar las listas: " + ((e && e.message) || e); });
+        return sec;
+    }
+
     function montar(cont, ctx) {
         cont.textContent = "";
         var d = calcular(ctx);
@@ -114,6 +153,8 @@
         if (sinLista.length) p.appendChild(el("div", { class: "pj-alerta", role: "alert" }, [el("b", { text: sinLista.length + (sinLista.length === 1 ? " chica sin lista: " : " chicas sin lista: ") }),
             sinLista.map(function (f) { return String(f.nombre).split(" ")[0]; }).join(", ") + ". ",
             ctx.irAPlan ? el("button", { type: "button", class: "pj-btn", text: "Asignar listas", onclick: ctx.irAPlan }) : null]));
+
+        p.appendChild(seccionListas(ctx, d.h));
 
         /* Comisiones por pagar */
         var cp = el("section", { class: "pj-sec" }, [el("h3", { class: "pj-h3", text: "Comisiones por pagar" })]);

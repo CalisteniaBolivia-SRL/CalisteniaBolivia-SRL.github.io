@@ -314,6 +314,8 @@
     /* ---------- lectura ---------- */
     CMFB.registrar("comercial_equipo", function () { return equipo().then(function (l) { return { filas: l }; }); });
     CMFB.registrar("comercial_sucursales", function () { return U.sucursales().then(function (l) { return { filas: l.map(function (s) { return { descripcion: s }; }) }; }); });
+    /* Resumen de la última vuelta de las listas del día (lo escribe functions/auto.js «basicas»). */
+    CMFB.registrar("comercial_basicas", function () { return col("com_config").doc("basicas").get().then(function (d) { return { data: d.exists ? d.data() : null }; }); });
     CMFB.registrar("comercial_asignaciones", function () { return asignaciones().then(function (l) { return { filas: l }; }); });
     CMFB.registrar("comercial_ultimas_gestiones", function () {
         return Promise.all([gestionesDesde(menosDias(hoy(), 366)), equipo()]).then(function (a) { return { filas: ultimas(a[0], nombresEquipo(a[1])) }; });
