@@ -27,6 +27,7 @@
   .as-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
   .as-filtros select, .as-filtros input { font: inherit; font-size: 14px; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 8px 10px; min-height: 40px; }
   .as-filtros input { flex: 1; min-width: 160px; }
+  .as-dia { align-items: center; } .as-dia input { flex: 0 0 auto; color-scheme: dark; } [data-theme="light"] .as-dia input { color-scheme: light; } .as-dia [hidden] { display: none; }
   .as-info { margin: 6px 0 10px; }
   .as-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
   .as-al { display: flex; flex-direction: column; text-align: left; background: var(--kb-101113); border: 1px solid var(--kl-25272B); color: var(--kt-FFFFFF); padding: 0; cursor: pointer; font: inherit; }
@@ -80,13 +81,13 @@
     <div>
       <span class="op-eyebrow" id="as-eyebrow">Calistenia Company · Bolivia · Control de clases</span>
       <h1 class="op-titulo">Quién entrena</h1>
-      <p class="op-muted">Todas las sucursales en vivo. Tocá una para ver sus horas: la hora actual está marcada en rojo. Tocá la hora y salen los alumnos con nombre y foto, para verificar que son los que están pasando la clase. Se actualiza solo cada 8 segundos.</p>
+      <p class="op-muted">Todas las sucursales en vivo. Tocá una para ver sus horas: la hora actual está marcada en rojo. Tocá la hora y salen los alumnos con nombre y foto, para verificar que son los que están pasando la clase. Se actualiza solo cada 8 segundos. Para controlar otro día, elegí la fecha; la lista se puede descargar en Excel.</p>
     </div>
   </header>
   <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
   <div id="as-vista"></div>
 </main>
-<script src="alumnos-sede.js?v=3"></script>
+<script src="alumnos-sede.js?v=4"></script>
 <script>
 (function () {
     var PY = window.CM_PAIS === "paraguay", $ = function (id) { return document.getElementById(id); };

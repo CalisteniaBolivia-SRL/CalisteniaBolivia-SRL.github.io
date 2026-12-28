@@ -45,3 +45,13 @@ test("esDescarga: varios pasos con la misma hora exacta son de un corte, no algu
     const normal = [p("10:14:26", "a"), p("10:14:26", "a"), p("10:14:20", "b"), p("10:14:10", "c")];
     assert.equal(esDescarga(normal, ultimaEntrada(normal)), false); assert.equal(esDescarga([], undefined), false);
 });
+test("esNueva: dos personas en el mismo segundo no se alternan sin parar en la tele", () => {
+    const { esNueva } = require("../functions/molinetes-vivo.js")._internos;
+    const ahora = Date.parse("2026-01-05T10:15:00-04:00"), a = { fecha: "2026-01-05T10:14:26" };
+    assert.equal(esNueva(a, "", ahora), true);
+    assert.equal(esNueva(a, "2026-01-05T10:14:26", ahora), false);
+    assert.equal(esNueva(a, "2026-01-05T10:14:20", ahora), true);
+    assert.equal(esNueva(a, "2026-01-05T10:14:40", ahora), false);
+    assert.equal(esNueva({ fecha: "2026-01-05T09:50:00" }, "2026-01-05T09:00:00", ahora), false);
+    assert.equal(esNueva(a, "2027-01-05T10:14:40", ahora), true);
+});

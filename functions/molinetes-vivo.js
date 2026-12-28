@@ -121,6 +121,16 @@ function ultimaEntrada(filas) {
    quedaron guardados (pueden ser de hace una hora). Eso no es alguien entrando ahora: no se saluda en la tele. */
 function esDescarga(filas, ult) { return !!ult && (filas || []).filter((e) => e && e.key_usuario && String(e.fecha) === String(ult.fecha)).length >= 4; }
 
+/* ¿Es un paso nuevo para saludar? Solo si es posterior al último mostrado: cuando dos personas quedaban anotadas en el mismo segundo,
+   el sistema las devolvía a veces en un orden y a veces en otro, y la tele las mostraba una y otra vez sin parar (Busch, 28/12/2026).
+   Un paso de hace más de 10 minutos tampoco se saluda. Las fechas del sistema son hora de Bolivia (UTC-4). */
+const ms = (f) => Date.parse(String(f || "").slice(0, 19) + "-04:00");
+function esNueva(ult, anterior, ahora) {
+    const u = ms(ult && ult.fecha), a = ms(anterior);
+    if (isNaN(u) || ahora - u > 600000) return false;
+    return isNaN(a) || a > ahora + 600000 || u > a;   // un «último» con hora del futuro (reloj mal) no traba la tele
+}
+
 /* Último paso ya mostrado por sucursal (en memoria: no se lee la base en cada vuelta). */
 const VISTO = new Map();
 async function sucursal(m, key) {
@@ -131,7 +141,7 @@ async function sucursal(m, key) {
     const ult = ultimaEntrada(filasDe(ev));
     if (!ult) return;
     const marca = String(ult.fecha) + "|" + ult.key_usuario;
-    if (VISTO.get(key) === marca) return;
+    if (!esNueva(ult, String(VISTO.get(key) || "").split("|")[0], Date.now())) return;
     VISTO.set(key, marca);
     if (esDescarga(filasDe(ev), ult)) return;
     const base = { marca, key_sucursal: key, fecha: String(ult.fecha), sentido: "entrada", puerta: ult.puerta || "", key_usuario: ult.key_usuario };
@@ -140,7 +150,7 @@ async function sucursal(m, key) {
     /* Dos vueltas se solapan unos segundos (así no queda hueco entre minuto y minuto): la transacción evita que las dos escriban el mismo paso. */
     const nuevo = await db().runTransaction(async (t) => {
         const s = await t.get(ref);
-        if (s.exists && s.data().marca === marca) return false;
+        if (s.exists && !esNueva(ult, String(s.data().marca || "").split("|")[0], Date.now())) return false;
         t.set(ref, Object.assign({}, base, { nombre: n0.nombre, apellido: n0.apellido, pendiente: true, recibido: admin.firestore.FieldValue.serverTimestamp() }));
         return true;
     });
@@ -180,4 +190,4 @@ async function correr() {
 }
 
 exports.molinetesVivo = onSchedule({ schedule: "* * * * *", timeZone: "America/La_Paz", region: "southamerica-east1", timeoutSeconds: 80, memory: "256MiB", retryCount: 0, maxInstances: 2 }, async () => { await correr(); });
-exports._internos = { ultimaEntrada, esDescarga, fotoDe, cargoDe, partirNombre, diasRestantes, filasDe, vuelta, esPersonal, rolesERP };
+exports._internos = { ultimaEntrada, esDescarga, esNueva, fotoDe, cargoDe, partirNombre, diasRestantes, filasDe, vuelta, esPersonal, rolesERP };
