@@ -80,3 +80,9 @@ test("pantalla del muro como contenido de la tele", () => {
   const a = P.firma({ urgente: false, items: [{ id: "m1", tipo: "muro", muro: "p1" }] }), b = P.firma({ urgente: false, items: [{ id: "m1", tipo: "muro", muro: "p2" }] });
   assert.notEqual(a, b);
 });
+test("permiso de la pantalla: falta, dado y confirmado por la tele; los pedidos viejos no se ofrecen", () => {
+  const t = 1e12, p = { acceso_sucursal: "s" }, per = { llaves: ["k1"], pide: [{ huella: "k1", ms: t }, { huella: "k2", ms: t - 60000 }, { huella: "k3", ms: t - 3600000 }] };
+  assert.equal(P.estadoPermiso({}, per), "no"); assert.equal(P.estadoPermiso(p, null), "falta"); assert.equal(P.estadoPermiso(p, { llaves: [] }), "falta");
+  assert.equal(P.estadoPermiso(p, per), "comprobar"); assert.equal(P.estadoPermiso(Object.assign({ info: "1920x1080 permiso ok reloj 0s" }, p), per), "listo");
+  assert.deepEqual(P.piden(per, t).map((x) => x.huella), ["k2"]); assert.deepEqual(P.piden(null, t), []);
+});

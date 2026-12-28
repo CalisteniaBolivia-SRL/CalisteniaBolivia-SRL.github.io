@@ -6,6 +6,16 @@ Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca va
 - ✓ «Supervisores» ya no devuelve al portal a los roles que también tienen RRHH; si un módulo no abre, el portal dice qué permiso falta.
 - Falta: en Paraguay, Dirección, Administración, Contabilidad, Marketing, RRHH, Reportes, Legal y el muro miran solo los permisos de Bolivia: una persona que tenga permisos únicamente en Paraguay vuelve al portal. Revisar a la vez que no le pidan la sesión de datos de Bolivia.
 
+## Permiso propio de cada pantalla (28/12/2026) · `functions/muro-tv.js` «pantalla» + `pantalla.js` + `pantallas.js`
+Cada tele de sucursal usa una sesión propia para lo de su sucursal, igual que las del video wall. Bolivia: hecho. Paraguay y Hybrid: sus teles no
+leen molinete ni constancia, no hay nada que habilitar; cuando el ERP de Paraguay entregue los accesos, se suma con el mismo permiso.
+Puesta en marcha (nada se corta en los pasos 1 a 4; cada paso espera el OK de Dirección):
+1. Fusionar. Las teles toman la versión nueva solas en unos 5 minutos y siguen como siempre.
+2. «Publicar reglas de Firestore» (Actions). El permiso todavía no se exige.
+3. «Publicar funciones de Firebase» (Actions). Aunque la corrida salga en rojo, buscar en el registro «Successful update» de `muroTv`.
+4. En Pantallas, con cada tele prendida: comparar el control y tocar «Dar permiso». Esperar «N de N listas».
+5. Dirección toca «Exigir el permiso». Mirar una tele: tiene que saludar al próximo que entre. Si no, «Dejar de exigir el permiso» vuelve al paso 4 en el momento.
+
 ## Listas del día de cada ATC (28/12/2026) · `functions/auto.js` «basicas» + `mi-lista.js`
 Hecho en los dos países: vencen hoy, ayer, la semana, mañana y pasado, repartidas solas por sucursal (`(py_)com_asignacion`, campo `vence`).
 - ✓ Control en Atención al Cliente › Resumen del día › «Listas del día»: cuántos clientes tiene cada ATC, quién no tiene y por qué, y sucursales sin ATC.

@@ -51,6 +51,11 @@
         }, mal));
         if (!PY && !HY) db().collection("srv_molinetes").doc("estado").onSnapshot(function (d) { M.estadoMol = d.exists ? d.data() : null; if (M.lp && !M.escribiendo) pintar(); }, function () {});
         if (!PY && !HY) db().collection("srv_molinetes").doc("catalogo").get().then(function (d) { M.sucs = d.exists ? d.data().sucursales || [] : []; M.todas = d.exists ? d.data().todas || [] : []; if (M.lp) pintar(); autoSede(); }, function () {});
+        /* Permiso de cada pantalla para mostrar lo de su sucursal (solo Bolivia: es donde las teles leen molinete y constancia). */
+        if (!PY && !HY) M.bajas.push(db().collection("tv_permiso").onSnapshot(function (r) {
+            M.permisos = {}; r.docs.forEach(function (d) { M.permisos[d.id] = d.data(); });
+            if (M.lp && !M.escribiendo && M.vista === "pantallas") pintar();
+        }, function () {}));
         /* Sucursales con huellero USB (sin molinete): se listan junto a las de molinete. */
         if (!PY && !HY) db().collection("hu_equipo").onSnapshot(function (s) { M.hu = {}; s.docs.forEach(function (d) { if (d.data().activo !== false) M.hu[d.id] = d.data().nombre || d.id; }); if (M.lp) pintar(); }, function () {});
         M.bajas.push(col("tv_lista").onSnapshot(function (r) {
@@ -95,6 +100,7 @@
             el("div", { class: "op-kpi" + (M.pantallas.length - on ? " is-warn" : "") }, [el("span", { text: "Apagadas o sin conexión" }), el("b", { text: String(M.pantallas.length - on) })]),
             el("div", { class: "op-kpi" }, [el("span", { text: "Con aviso ahora" }), el("b", { text: String(urg) })])
         ]));
+        var per = resumenPermisos(); if (per) wrap.appendChild(per);
         if (!M.pantallas.length) wrap.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay pantallas enlazadas. Prendé la tele con la app (pestaña «Cómo instalar») y escribí acá abajo el código que muestra." }));
         else wrap.appendChild(el("div", { class: "tv-lista" }, M.pantallas.map(tarjetaPantalla)));
         wrap.appendChild(formPantalla());
@@ -116,6 +122,40 @@
         if (hace != null && hace > 5) return "Molinetes: el servidor no lee desde hace " + hace + " minutos.";
         if (e.error) return "Molinetes: " + e.error;
         return "Molinetes: el servidor los lee cada minuto (última lectura hace " + (hace || 0) + " min).";
+    }
+    /* ---------- permiso de las pantallas ---------- */
+    function exigido() { return !!(M.permisos && M.permisos._general && M.permisos._general.exigir); }
+    function resumenPermisos() {
+        if (!M.permisos) return null;
+        var con = M.pantallas.filter(function (p) { return p.acceso_sucursal; }); if (!con.length) return null;
+        var faltan = con.filter(function (p) { return L.estadoPermiso(p, M.permisos[p.codigo]) !== "listo"; }), si = exigido();
+        var nombres = faltan.map(function (p) { return p.nombre || p.codigo; }).join(", "), dir = CMFB.tieneRolPais("direccion");
+        var cambiar = function () {
+            if (!si && faltan.length && !window.confirm("Todavía no están listas: " + nombres + ".\n\nEsas teles van a seguir pasando su lista, pero sin quien entra, cumpleaños, constancia ni packs por vencer hasta que les des permiso. ¿Exigir el permiso igual?")) return;
+            if (si && !window.confirm("¿Dejar de exigir el permiso en todas las pantallas?")) return;
+            db().collection("tv_permiso").doc("_general").set({ exigir: !si, por: M.uid, fecha: ahora() }).then(function () { msg(si ? "Listo: ya no se exige el permiso." : "Listo: cada pantalla usa solo su permiso.", "ok"); }, function (e) { msg(errTxt(e), "bad"); });
+        };
+        return el("section", { class: "op-card" }, [
+            el("div", { class: "tv-pant-cab" }, [el("h3", { text: "Permiso de las pantallas" }), chip((con.length - faltan.length) + " de " + con.length + " listas", faltan.length ? "warn" : "ok"), chip(si ? "Se exige" : "Todavía no se exige", si ? "ok" : "warn")]),
+            el("p", { class: "op-muted", text: "Cada tele usa su propio permiso para mostrar lo de su sucursal: quien entra, cumpleaños, constancia y packs por vencer." + (faltan.length ? " Falta: " + nombres + "." : " Están todas listas.") }),
+            dir ? el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn" + (!si && !faltan.length ? " is-fuerte" : ""), text: si ? "Dejar de exigir el permiso" : "Exigir el permiso", onclick: cambiar })]) : null
+        ]);
+    }
+    function permisoDe(p) {
+        if (!M.permisos || !p.acceso_sucursal) return null;
+        var per = M.permisos[p.codigo] || {}, est = L.estadoPermiso(p, per), ref = db().collection("tv_permiso").doc(p.codigo);
+        var guardar = function (llaves, ok) { ref.update({ llaves: llaves, llaves_por: M.uid, llaves_fecha: ahora() }).then(function () { msg(ok, "ok"); }, function (e) { msg(errTxt(e), "bad"); }); };
+        var F = firebase.firestore.FieldValue, piden = L.piden(per, Date.now());
+        return el("div", {}, [
+            el("p", { class: "op-muted", text: { listo: "Permiso: listo, la tele ya lo está usando.", comprobar: "Permiso dado. La tele lo confirma sola en un par de minutos, si está prendida.", falta: "Permiso: falta. " + (piden.length ? "" : "Aparece acá cuando la tele está prendida.") }[est] })
+        ].concat(piden.map(function (x) {
+            return el("div", { class: "op-acc", style: "margin-top:8px" }, [el("span", { text: "Pide permiso el aparato con control " + x.control }),
+                el("button", { type: "button", class: "op-btn is-fuerte", text: "Dar permiso", onclick: function () {
+                    if (window.confirm("¿La tele de " + p.nombre + " muestra «control " + x.control + "» abajo a la derecha?\n\nDale permiso solo si es el mismo.")) guardar(F.arrayUnion(x.huella), p.nombre + " ya tiene permiso. La tele lo toma sola en menos de un minuto.");
+                } })]);
+        }), (per.llaves || []).length ? [el("button", { type: "button", class: "op-btn", style: "margin-top:8px", text: "Quitar el permiso", title: "Usalo si cambiaste la tele o se perdió el aparato", onclick: function () {
+            if (window.confirm("¿Quitar el permiso de " + p.nombre + "? La tele lo va a pedir de nuevo.")) guardar([], "Permiso quitado de " + p.nombre + ".");
+        } })] : []));
     }
     function tarjetaPantalla(p) {
         var t = Date.now(), linea = L.enLinea(ms(p.visto), t), urg = p.ahora && Number(p.ahora.hasta) > t, ref = col("tv_pantalla").doc(p.codigo);
@@ -143,6 +183,7 @@
             el("p", { class: "op-muted", text: hz.abre ? "Fuera de " + hz.abre + " a " + hz.cierra + " la pantalla queda en negro." : "Sin horario: siempre prendida." }),
             HY ? el("p", { class: "op-muted", text: "Hybrid no tiene molinetes conectados: la pantalla muestra solo su lista de contenido." }) : PY ? el("p", { class: "op-muted", text: "Molinetes: el ERP de Paraguay todavía no entrega los accesos; apenas los entregue, esta pantalla también muestra a quien pasa." }) : campo("Molinete que muestra (quien pasa aparece en la tele)", molSel),
             (PY || HY) ? null : el("p", { class: "op-muted", text: estadoMolinetes() }),
+            permisoDe(p),
             el("div", { class: "op-acc" }, [
                 el("button", { type: "button", class: "op-btn", text: "Copiar enlace", onclick: function () { copiar(enlace(p.codigo), "Enlace de " + p.nombre + " copiado."); } }),
                 el("a", { class: "op-btn", href: enlace(p.codigo) + "&vista=1", target: "_blank", rel: "noopener", text: "Ver cómo se ve" }),
@@ -151,7 +192,7 @@
                 /* Clase en pantalla: el PIN para conectar el teléfono del entrenador lo pide SOLO el aparato de esta tele. Si se cambió la tele o el TV box, esto deja que el aparato nuevo tome su lugar. */
                 el("button", { type: "button", class: "op-btn", text: "Vincular aparato para clases", title: "Usalo si cambiaste la tele o el TV box y no aparece el código para conectar la clase desde la app", onclick: function () { hacer({ clase_reset: ahora() }, p.nombre + ": el aparato que la muestre ahora queda vinculado para las clases desde la app."); } }),
                 el("button", { type: "button", class: "op-btn", text: "Recargar", title: "La tele vuelve a abrir la página", onclick: function () { hacer({ recargar: Date.now() }, "Se le pidió a " + p.nombre + " que se recargue."); } }),
-                el("button", { type: "button", class: "op-btn", text: "Borrar", onclick: function () { if (window.confirm("¿Borrar la pantalla " + p.nombre + " (" + p.codigo + ")? La tele va a mostrar un código para enlazarla de nuevo.")) ref.delete().then(function () { msg("Pantalla borrada.", "ok"); }, function (e) { msg(errTxt(e), "bad"); }); } })
+                el("button", { type: "button", class: "op-btn", text: "Borrar", onclick: function () { if (window.confirm("¿Borrar la pantalla " + p.nombre + " (" + p.codigo + ")? La tele va a mostrar un código para enlazarla de nuevo.")) ref.delete().then(function () { msg("Pantalla borrada.", "ok"); if (M.permisos && M.permisos[p.codigo]) db().collection("tv_permiso").doc(p.codigo).delete().catch(function () {}); }, function (e) { msg(errTxt(e), "bad"); }); } })
             ])
         ]);
     }

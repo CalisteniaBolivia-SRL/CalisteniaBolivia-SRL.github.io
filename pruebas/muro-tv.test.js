@@ -30,3 +30,29 @@ test("datos: solo consultas de lectura del muro, nunca acciones", sinDeps, async
   assert.ok(!M.LECTURAS.some((t) => /^(preparar|confirmar)/.test(t)));
   await assert.rejects(M.atender({ accion: "llamar", pais: "paraguay", codigo: "B8QH", secreto: S, tool: "reporte_ventas" }, d), /sin_datos_directos/);
 });
+
+/* ---------- pantallas comunes: sesión propia para lo de su sucursal ---------- */
+const comun = (llaves, extra) => { const guardado = []; return { guardado, leer: async (p, c) => (c === "K7P4" ? Object.assign({ nombre: "Recepción", acceso_sucursal: "suc-a" }, extra) : null), permiso: async () => (llaves ? { llaves } : null), anotar: async (c, pide) => { guardado.push([c, pide]); }, token: async (uid, cl) => ({ uid, cl }) }; };
+const pedir = (d, o) => M.atender(Object.assign({ accion: "pantalla", pais: "bolivia", codigo: "k7p4", secreto: S }, o), d);
+test("pantalla sin permiso: no recibe sesión y queda anotada con su control", sinDeps, async () => {
+  const d = comun(null);
+  await assert.rejects(pedir(d), (e) => e.codigo === "sin_autorizar" && e.estado === 403 && e.extra.control === M.control(S));
+  assert.equal(d.guardado[0][0], "K7P4"); assert.equal(d.guardado[0][1][0].huella, M.huella(S)); assert.equal(d.guardado[0][1][0].control, M.control(S));
+  assert.ok(!JSON.stringify(d.guardado).includes(S), "el secreto no se guarda");
+  await assert.rejects(pedir(comun([M.huella(OTRO)])), /sin_autorizar/, "otro aparato con el mismo código");
+});
+test("pantalla con permiso: sesión que no abre el centro de mando", sinDeps, async () => {
+  const d = comun([M.huella(OTRO), M.huella(S)]), r = await pedir(d);
+  assert.equal(r.uid, "pantalla_K7P4"); assert.deepEqual(Object.keys(r.token.cl).sort(), ["llave", "pantalla", "vence"]); assert.equal(r.token.cl.pantalla, "K7P4"); assert.equal(d.guardado.length, 0);
+});
+test("pantalla: video wall, sin enlazar, otro país o datos mal armados no reciben nada", sinDeps, async () => {
+  await assert.rejects(pedir(comun([M.huella(S)], { videowall: true })), /no_enlazada/); await assert.rejects(pedir(comun([M.huella(S)]), { codigo: "ZZZZ" }), /no_enlazada/);
+  for (const pais of ["paraguay", "hybrid", undefined]) await assert.rejects(pedir(comun([M.huella(S)]), { pais }), /sin_datos_de_sucursal/);
+  await assert.rejects(pedir(comun([M.huella(S)]), { secreto: "corto" }), /datos_invalidos/);
+});
+test("pedidos de permiso: no se guarda en cada consulta y la lista no crece", sinDeps, () => {
+  const t = 1e12; let l = M.anotarPedido(null, "a", "AAAA", t);
+  assert.equal(M.anotarPedido(l, "a", "AAAA", t + 30000), null); assert.equal(M.anotarPedido(l, "a", "AAAA", t + 200000)[0].ms, t + 200000);
+  for (let i = 0; i < 20; i++) l = M.anotarPedido(l, "h" + i, "BBBB", t + i); assert.equal(l.length, 6);
+  assert.match(M.control(S), /^[A-Z2-9]{4}$/); assert.notEqual(M.control(S), M.control(OTRO));
+});

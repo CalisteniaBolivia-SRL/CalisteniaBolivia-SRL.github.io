@@ -69,7 +69,20 @@
     /* Una firma corta del programa: si no cambió, la tele no reinicia lo que está pasando. */
     function firma(prog) { return JSON.stringify([prog.urgente ? prog.hasta : 0, prog.items.map(function (it) { return [it.id, it.tipo, it.medio, it.url, it.titulo, it.texto, it.seg, it.muro]; })]); }
 
+    /* Permiso de una pantalla para mostrar lo de su sucursal (molinete, cumpleaños, constancia, packs por vencer).
+       p = tv_pantalla, per = tv_permiso. «listo» lo confirma la propia tele, con su sesión, en «info». */
+    var PIDE_MS = 10 * 60000;
+    function piden(per, ahoraMs) {
+        var ll = (per && per.llaves) || [];
+        return ((per && per.pide) || []).filter(function (x) { return x && x.huella && ll.indexOf(x.huella) < 0 && ahoraMs - x.ms < PIDE_MS; });
+    }
+    function estadoPermiso(p, per) {
+        if (!p || !p.acceso_sucursal) return "no";
+        if (!((per && per.llaves) || []).length) return "falta";
+        return / permiso ok/.test(p.info || "") ? "listo" : "comprobar";
+    }
+
     var API = { TIPOS: TIPOS, MUROS: MUROS, SEG_DEFECTO: SEG_DEFECTO, MAX_IMAGEN: MAX_IMAGEN, MAX_ITEMS: MAX_ITEMS, EN_LINEA_MS: EN_LINEA_MS, normCodigo: normCodigo, codigoValido: codigoValido,
-        segundos: segundos, urlValida: urlValida, itemValido: itemValido, tocaAhora: tocaAhora, programa: programa, dormida: dormida, siguiente: siguiente, enLinea: enLinea, haceCuanto: haceCuanto, firma: firma };
+        segundos: segundos, urlValida: urlValida, itemValido: itemValido, tocaAhora: tocaAhora, programa: programa, dormida: dormida, siguiente: siguiente, enLinea: enLinea, haceCuanto: haceCuanto, firma: firma, piden: piden, estadoPermiso: estadoPermiso };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PantallasLogica = API;
 })(typeof window !== "undefined" ? window : this);
