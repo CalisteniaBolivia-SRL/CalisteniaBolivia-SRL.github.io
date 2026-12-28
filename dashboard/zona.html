@@ -25,7 +25,10 @@
     if (!s || !(s.vence > Date.now()) || !Array.isArray(s.tableros)) { location.replace("./"); return; }
     var py = /[?&]pais=paraguay\b/.test(location.search);
     var t = s.tableros.concat(py ? (s.tableros_py || []) : []);
-    if (!["supervision", "direccion", "administracion"].some(function (x) { return t.indexOf(x) >= 0; })) { location.replace("./?sin=supervision"); return; }
+    if (!["supervision", "direccion", "administracion"].some(function (x) { return t.indexOf(x) >= 0; })) {
+        /* RRHH (sin supervisión) ve la parte de reemplazos y calificación, no la zona de cada supervisor. */
+        location.replace(t.indexOf("rrhh") >= 0 ? "calificaciones.html" + location.search : "./?sin=supervision"); return;
+    }
     window.CM_USUARIO = s;
     if (!py && window.CM && !window.CM.conSesion()) window.CM.iniciarSesion(location.pathname.split("/").pop() + location.search);
 })();

@@ -2,6 +2,10 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Puertas de los módulos (28/12/2026) · `aviso-permiso.js` + `pruebas/puertas-modulos.test.js`
+- ✓ «Supervisores» ya no devuelve al portal a los roles que también tienen RRHH; si un módulo no abre, el portal dice qué permiso falta.
+- Falta: en Paraguay, Dirección, Administración, Contabilidad, Marketing, RRHH, Reportes, Legal y el muro miran solo los permisos de Bolivia: una persona que tenga permisos únicamente en Paraguay vuelve al portal. Revisar a la vez que no le pidan la sesión de datos de Bolivia.
+
 ## Listas del día de cada ATC (28/12/2026) · `functions/auto.js` «basicas» + `mi-lista.js`
 Hecho en los dos países: vencen hoy, ayer, la semana, mañana y pasado, repartidas solas por sucursal (`(py_)com_asignacion`, campo `vence`).
 - ✓ Control en Atención al Cliente › Resumen del día › «Listas del día»: cuántos clientes tiene cada ATC, quién no tiene y por qué, y sucursales sin ATC.
