@@ -136,7 +136,7 @@
     /* ================= Carga ================= */
     /* Carga en dos tiempos: primero lo liviano (equipo, listas, la semana) y se muestra enseguida;
        después, sin bloquear, las comisiones del mes y los clientes vencidos (que pesan mucho). */
-    function puedeRepintar() { return !raiz.querySelector(".co-subfila, .co-form, textarea:focus, input:focus"); }
+    function puedeRepintar() { return !raiz.querySelector(".co-subfila, .co-form, .ps-form, .ps select:focus, textarea:focus, input:focus"); }
     function listo(txt, tono) {
         mensaje($("#co-estado"), S.sinHerramientas ? "warn" : (tono || ""), S.sinHerramientas
             ? "El sistema comercial está listo, pero todavía no está activo: por ahora solo se ven los clientes antiguos por sucursal."
@@ -175,7 +175,7 @@
             /* Panel de ventas: la semana (de sábado a viernes) y los pagos. */
             llamar(T.gestiones, { desde: hace(8), hasta: hoy() }).then(function (r) { S.gestSemana = filas(r); }),
             llamar("comercial_pagos").then(function (r) { S.pagos = filas(r); }, function () { S.pagos = []; }),
-            llamar("comercial_roster").then(function (r) { S.roster = filas(r); }, function () { S.roster = S.roster || []; }),
+            llamar("comercial_roster").then(function (r) { S.roster = filas(r); S.quitadas = (r && r.quitadas) || {}; }, function () { S.roster = S.roster || []; }),
             S.sucursales.length ? null : llamar(T.sucursales).then(function (r) { S.sucursales = filas(r).map(function (s) { return String(s.descripcion || s).trim(); }); })
         ]).then(function () { S.sinHerramientas = false; return ubicarSolas(); }).catch(sinHerr);
     }
@@ -196,7 +196,7 @@
     function sucursalOficial(t) { var n = L.norm(t); return S.sucursales.filter(function (x) { return L.norm(x) === n; })[0] || String(t).trim(); }
     function ubicarSolas() {
         if (!S.roster || !S.roster.length) return Promise.resolve();
-        var nuevas = S.equipo.filter(function (e) { return Number(e.estado == null ? 1 : e.estado) > 0 && !(e.sucursales || []).length && filaDe(e); });
+        var nuevas = S.equipo.filter(function (e) { return Number(e.estado == null ? 1 : e.estado) > 0 && !(e.sucursales || []).length && filaDe(e) && !(S.quitadas || {})[e.key + "|" + sucursalOficial(filaDe(e).sucursal)]; });
         if (!nuevas.length) return Promise.resolve();
         return Promise.all(nuevas.map(function (e) {
             var suc = sucursalOficial(filaDe(e).sucursal);
@@ -265,13 +265,13 @@
     /* Temas del Jefe de ATC, en el orden del trabajo: el día, el equipo, sus propios clientes, campañas, referidos y la plata. */
     var GRUPOS_JEFE = [
         { id: "hoy", nombre: "Hoy", tabs: ["panel", "plan"], que: "Cómo va el equipo hoy y las listas para repartir a las chicas." },
-        { id: "equipo", nombre: "Mi equipo", tabs: ["verlista", "equipo", "tareas", "guiones", "actividad"], que: "Las chicas: la lista de cada una, sus sucursales, tareas, guiones y lo que hicieron." },
+        { id: "equipo", nombre: "Mi equipo", tabs: ["equipo", "verlista", "tareas", "guiones", "actividad"], que: "Quién está en cada sucursal, la lista de cada una, tareas, guiones y lo que hicieron." },
         { id: "mios", nombre: "Mis clientes", tabs: ["fidel", "atencion"], que: "Los clientes que atendés vos: renovar, los que no vinieron y los que están en riesgo." },
         { id: "campanas", nombre: "Campañas", tabs: ["campanas", "clientes"], que: "Promociones y paquetes exclusivos para las listas, y clientes antiguos para recuperar." },
         { id: "referidos", nombre: "Referidos", tabs: ["referidos"], que: "Quienes se anotaron con el código de un referidor: llamarlos, asignarlos a una chica y confirmar pagos." },
         { id: "plata", nombre: "Comisiones", tabs: ["comisiones", "resumen", "reparto"], que: "Lo que gana cada chica, lo que se paga el 25 y el resultado del mes por sucursal." }
     ];
-    var NOMBRE_TAB = { panel: "Resumen del día", plan: "Repartir listas", verlista: "Lista de cada chica", equipo: "Chicas y sucursales", tareas: "Tareas", guiones: "Guiones", actividad: "Actividad",
+    var NOMBRE_TAB = { panel: "Resumen del día", plan: "Repartir listas", verlista: "Lista de cada chica", equipo: "ATC por sucursal", tareas: "Tareas", guiones: "Guiones", actividad: "Actividad",
         fidel: "Seguimiento", atencion: "Para atender", campanas: "Campañas", clientes: "Clientes antiguos", comisiones: "Comisiones a pagar", resumen: "Resumen del mes", reparto: "Por sucursal" };
     var ULTIMA_G = {};
     var TABS_EJ = [["hoy", "Mi día"], ["clientes", "Mis clientes"], ["tareas", "Tareas"], ["guiones", "Guiones"], ["comisiones", "Mis comisiones"]];
@@ -407,7 +407,7 @@
         if (S.tab === "panel" && window.ATC_panel && !S.sinHerramientas) {
             window.ATC_panel.montar(c, { equipo: S.equipo, asignaciones: S.asignaciones, gestiones: S.gestSemana || [], sinVincular: S.sinVincular || [], avance: (window.COM_vivo && COM_vivo.avance) || S.avance || null, comEstado: S.comLeidas ? null : S.comError ? "No se pudieron leer las ventas: " + S.comError : "Leyendo las ventas de caja…", comisiones: S.comRecientes || [], pagos: S.pagos || [],
                 ultimoContacto: ultimoPorChica(), llamar: llamar, avisar: avisar, recargar: cargar,
-                verLista: function (k) { S.verKey = k; ir("verlista"); }, irAPlan: window.ATC_plan ? function () { ir(TAB_PLAN[0]); } : null });
+                verLista: function (k) { S.verKey = k; ir("verlista"); }, irAEquipo: function () { S.tab = "equipo"; pintar(); window.scrollTo(0, 0); }, irAPlan: window.ATC_plan ? function () { ir(TAB_PLAN[0]); } : null });
             return;
         }
         if (S.tab === "verlista" && !S.sinHerramientas) { vistaVerLista(c); return; }
@@ -887,9 +887,15 @@
             if (atrasadas.length) c.appendChild(el("div", { class: "co-card" }, [el("h3", { class: "co-h3", text: "Tareas atrasadas" }), listaTareas(atrasadas, false)]));
         },
         equipo: function (c) {
-            c.appendChild(el("h2", { class: "co-h2", text: "Equipo ATC" }));
+            c.appendChild(el("h2", { class: "co-h2", text: "ATC por sucursal" }));
             if (pendienteMaster(c)) return;
-            c.appendChild(el("p", { class: "co-muted", text: "Cada ATC aparece aquí la primera vez que ingresa al centro de mando con su usuario del ERP (rol «Atención al Cliente · CM», permiso «atencion»). Si está en la planilla de abajo, queda sola en su sucursal; si no, asígnasela con «Editar»." }));
+            if (window.ATC_puestos) {
+                var cajaP = el("div", { class: "ps" }); c.appendChild(cajaP);
+                ATC_puestos.montar(cajaP, { equipo: S.equipo, sucursales: S.sucursales, asignaciones: S.asignaciones, planilla: S.roster || [], quitadas: S.quitadas || {}, llamar: llamar, avisar: avisar, recargar: cargar, textoError: textoError,
+                    baja: function (e) { return llamar(T.ejecutivaGuardar, { data: { key: e.key, nombre: e.nombre, telefono: e.telefono || undefined, sucursales: [], meta_mensual: Number(e.meta_mensual) || 0, estado: 0 } }); } });
+            }
+            var mas = el("details", { class: "ps-mas" }, [el("summary", { text: "Resultados, metas y planilla" })]); c.appendChild(mas); c = mas;
+            c.appendChild(el("p", { class: "co-muted", text: "Cada ATC aparece aquí la primera vez que ingresa al centro de mando con su usuario del ERP (rol «Atención al Cliente · CM», permiso «atencion»). Con «Editar» le cambiás la meta y el teléfono." }));
             c.appendChild(el("div", { id: "co-form-ej" }));
             c.appendChild(el("div", { class: "co-card" }, [tablaEquipo(true)]));
             c.appendChild(tarjetaPlanilla());

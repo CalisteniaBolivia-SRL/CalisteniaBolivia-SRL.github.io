@@ -221,3 +221,16 @@
 .pj .pj-listas .pj-fila { grid-template-columns: minmax(0, 1fr) 40px 40px 58px 64px !important; gap: 6px; }
 .pj .pj-listas .pj-encab { font-size: .78em; align-items: end; }
 .pj .pj-listas .pj-quien { min-width: 0; }
+/* ATC por sucursal (atc-puestos.js). */
+.ps { display: flex; flex-direction: column; gap: 12px; }
+.ps-rej { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 10px; align-items: start; }
+.ps-suc.is-vacia { border-left: 3px solid #E30613 !important; }
+.ps-falta { margin: 0; color: var(--color-bad); font-weight: 600; }
+.ps-fila { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 0; border-top: 1px solid var(--color-border-line); }
+.ps-quien { flex: 1 1 130px; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.ps-quien .co-muted { font-size: .82em; }
+.ps .co-btn { min-height: 38px; } .ps-suc > .co-btn { align-self: flex-start; }
+.ps-form { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--color-border-line); }
+.ps-form select, .ps-form input[type=text] { width: 100%; min-width: 0; min-height: 40px; font: inherit; } .ps-form [hidden] { display: none !important; }
+.ps select { appearance: auto; } .ps-form p { margin: 0; } .ps-sin .dash-select { flex: 0 1 150px; min-width: 0; }
+.ps-mas { margin-top: 14px; } .ps-mas > summary { cursor: pointer; padding: 10px 0; font-weight: 600; } .ps-mas[open] { display: flex; flex-direction: column; gap: 12px; }
