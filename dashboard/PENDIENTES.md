@@ -97,7 +97,7 @@ Falta:
 
 - Pantallas que se «desenlazaban» (09/12/2026): al prender sin internet Firestore daba «no existe» desde su caché vacía y la tele olvidaba su código. Ahora solo se da por borrada si el servidor lo confirma, y el código queda también en una cookie larga.
 
-- Busch (28/12/2026): el servidor, el molinete y los datos de esa tele estaban bien. Arreglado: en televisores con navegador viejo la pantalla quedaba achicada a un costado, y tras un corte de la computadora la tele saludaba a gente que había pasado antes. Falta: revisar en la sucursal los cortes de la computadora del molinete (luz, internet o suspensión).
+- Busch (28/12/2026): el servidor, el molinete y los datos de esa tele estaban bien. Arreglado: en televisores con navegador viejo la pantalla quedaba achicada a un costado, y tras un corte de la computadora la tele saludaba a gente que había pasado antes. La causa de lo que se veía («dos personas saliendo a cada rato»): quedaban anotadas en el mismo segundo y la tele las alternaba; ahora solo saluda un paso posterior al último (`esNueva`). Falta: revisar en la sucursal los cortes de la computadora del molinete (luz, internet o suspensión).
 
 ## Pantallas ↔ molinetes (09/12/2026) · `functions/molinetes-vivo.js`, `pantalla.js`, `pantallas.js`
 - Cada pantalla elige su sucursal de molinete (`acceso_sucursal`); el servidor (cada minuto, solo lectura, MCP propio) guarda el último acceso en `tv_acceso/<sucursal>` y la tele muestra el recuadro (foto, nombre, días).
