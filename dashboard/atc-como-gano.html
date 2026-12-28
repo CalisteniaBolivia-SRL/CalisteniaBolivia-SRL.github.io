@@ -22,7 +22,7 @@
 })();
 </script>
 <link rel="stylesheet" href="sobrio.css?v=9">
-<link rel="stylesheet" href="atc-tablero.css?v=2">
+<link rel="stylesheet" href="atc-tablero.css?v=3">
 <link rel="stylesheet" href="tema.css?v=6">
 <script src="tema.js?v=8"></script>
 <style>
@@ -53,8 +53,8 @@
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=22"></script>
 <script src="promociones-logica.js?v=2"></script>
-<script src="atc-regla.js?v=2"></script>
-<script src="atc-tablero.js?v=2"></script>
+<script src="atc-regla.js?v=3"></script>
+<script src="atc-tablero.js?v=3"></script>
 <script>
 (function () {
     "use strict";
@@ -76,7 +76,7 @@
     var per = R.periodoDe(r.desde), P = PROMO_LOGICA, d = function (n) { return P.sumar(per.desde, n); }, com = [], add = function (t, n, i, cli) { com.push({ tipo: t, comision: r[t], fecha_venta: d(n) + "T" + i, cliente: cli || "Cliente", paquete: t === "nuevo" ? "Plan mensual" : t === "recuperado" ? "Reactívate" : "Plan mensual", anulada: false }); };
     for (var i = 0; i < 34; i++) add("renovacion", i % 18, "09:10"); for (i = 0; i < 13; i++) add("nuevo", i % 18, "11:20"); for (i = 0; i < 8; i++) add("recuperado", i % 18, "17:05");
     add("recuperado", 18, "18:42", "Marcos Ejemplo"); add("nuevo", 18, "17:15", "Lucía Ejemplo"); add("renovacion", 18, "12:30", "Pablo Ejemplo"); add("nuevo", 18, "10:05", "Rocío Ejemplo");
-    s.appendChild(T.armar({ yo: { key: "ejemplo", nombre: "Valeria Ejemplo", sucursales: ["Centro"] }, comisiones: com, periodo: per, hoy: d(18), fijo: fijo, avance: { desde: per.desde, sucursales: { centro: 82 } }, pendientes: 26, porConfirmar: 1, ejemplo: true }));
+    s.appendChild(T.armar({ yo: { key: "ejemplo", nombre: "Valeria Ejemplo", sucursales: ["Centro"] }, comisiones: com, periodo: per, hoy: d(18), fijo: fijo, avance: { desde: per.desde, sucursales: { centro: 82 }, faltan: { centro: 36 } }, pendientes: 26, porConfirmar: 1, ejemplo: true }));
 
     s = h("<h2>Hacé tu cuenta</h2><div class='cg-sim'><div id='cg-c'></div><div class='cg-tot'><span class='at-lbl'>" + (fijo ? "Tu ganancia del mes" : "Comisión del período") + "</span><b id='cg-t'></b><span class='at-sub' id='cg-v'></span></div></div>");
     var val = { renovacion: 45, nuevo: 18, recuperado: 12 }, bono = false, c = s.querySelector("#cg-c");

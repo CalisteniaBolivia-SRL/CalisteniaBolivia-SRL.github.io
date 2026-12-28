@@ -29,6 +29,35 @@
         }));
     }
 
+    /* La barra: lo logrado y una marca blanca donde convendría ir hoy. */
+    function barra(b) {
+        return el("span", { class: "at-barra is-bono", role: "progressbar", "aria-label": "Avance del bono", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(b.pct || 0) },
+            [el("i", { style: "width:" + (b.pct || 0) + "%" }), b.estado === "gano" || b.estado === "calculando" ? null : el("em", { style: "left:" + Math.min(99, b.ideal) + "%", title: "Por dónde convendría ir hoy: " + b.ideal + "%" })]);
+    }
+    /* Bono de sucursal: cuánto lleva logrado, si va a buen ritmo y cuántas ventas faltan. b: ATC_regla.ritmoBono */
+    function bono(b, r) {
+        var gano = b.estado === "gano", dias = b.quedan === 1 ? "hoy es el último día" : "quedan " + b.quedan + " días";
+        var frase = gano ? "¡Bono ganado! Ya está sumado en tu ganancia." : b.estado === "calculando" ? "Todavía no hay datos de tu sucursal en este período. Aparece cuando se lean las ventas de caja."
+            : b.estado === "casi" ? "¡Ya casi! Un último empujón y el bono es tuyo." : b.estado === "bien" ? "¡Van a buen ritmo! Sigan así y llegan al bono." : "Hay que acelerar: hoy convendría ir en " + b.ideal + "%. Se puede, " + dias + ".";
+        return el("div", { class: "at-bono is-" + b.estado }, [
+            el("div", { class: "at-bono-c" }, [el("b", { class: "at-bono-p", text: b.pct == null ? "—" : b.pct + "%" }),
+                el("div", { class: "at-bono-t" }, [el("b", { text: gano ? "Bono de sucursal: ¡ganado!" : "Logrado para ganar el bono de " + bs(r.bono) }), el("span", { text: frase })])]),
+            barra(b),
+            el("div", { class: "at-bono-e", "aria-hidden": "true" }, [el("span", { text: "0%" }), el("span", { text: "100% = +" + bs(r.bono) })]),
+            b.faltan ? el("p", { class: "at-bono-f" }, ["Faltan unas ", el("b", { text: b.faltan + (b.faltan === 1 ? " venta" : " ventas") }), " de toda la sucursal: ", el("b", { text: b.porDia + " por día" }), " hasta el corte."]) : null,
+            el("small", { text: (gano ? "" : "Todavía no está ganado: se suma solo al llegar al 100%. ") + "La meta es el promedio mensual de tu sucursal en los últimos 12 meses; no compite con las otras." + (gano || b.pct == null ? "" : " La marca en la barra es por dónde convendría ir hoy.") })]);
+    }
+    /* Todas las sucursales, de la que va mejor a la que va peor (Jefe de ATC y Dirección). */
+    function bonoSucursales(avance, per, hoy) {
+        var av = avance && avance.desde === per.desde ? avance.sucursales || {} : {}, fal = (avance && avance.faltan) || {}, ks = Object.keys(av).sort(function (a, b) { return av[b] - av[a]; });
+        if (!ks.length) return null;
+        return el("div", { class: "at at-sucs" }, ks.map(function (k) {
+            var gano = fal[k] === 0 || av[k] > 100, b = R.ritmoBono(av[k], fal[k], per, hoy, gano);
+            return el("div", { class: "at-suc at-bono is-" + b.estado }, [el("b", { text: nombre(k) }), barra(b), el("b", { class: "at-suc-p", text: b.pct + "%" }),
+                el("small", { text: gano ? "Bono ganado" : b.faltan ? "faltan unas " + b.faltan + (b.faltan === 1 ? " venta" : " ventas") + " · " + b.porDia + " por día" : "" })]);
+        }));
+    }
+
     /* d: { yo, comisiones, periodo, hoy, avance {desde, sucursales}, fijo (honorario mensual, 0 = no se muestra), porConfirmar, recuperables, soloVer, ejemplo } */
     function armar(d) {
         var r = d.regla || R.regla(), nueva = R.rige(d.periodo.desde, r), viene = !nueva && !!r.desde, s = R.resumen(d.comisiones, d.periodo, d.hoy);
@@ -48,13 +77,9 @@
             caja.appendChild(el("div", { class: "at-tipos" }, [["renovacion", "Renovaciones"], ["nuevo", "Clientes nuevos"], ["recuperado", "Recuperados"]].map(function (x) {
                 return el("div", { class: "at-tipo is-" + x[0] }, [el("span", { text: x[1] }), el("b", { text: String(s.por[x[0]].n) }), el("small", { text: bs(s.por[x[0]].total) + " · " + bs(r[x[0]]) + " cada venta" })]);
             })));
-            var av = d.avance && d.avance.desde === d.periodo.desde ? d.avance.sucursales || {} : {}, mejor = null;
-            (d.yo.sucursales || []).forEach(function (x) { var p = av[R.norm(x)]; if (p != null && (mejor == null || p > mejor)) mejor = p; });
-            var gano = s.por.bono.n > 0;
-            caja.appendChild(el("div", { class: "at-bono" + (gano ? " is-gano" : "") }, [
-                el("div", { class: "at-bono-t" }, [el("span", {}, ["Bono de sucursal ", el("b", { text: bs(r.bono) })]), el("b", { text: gano ? "¡Ganado!" : mejor == null ? "Calculando" : mejor + "% del promedio" })]),
-                el("span", { class: "at-barra", role: "progressbar", "aria-label": "Avance del bono", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(gano ? 100 : Math.min(100, mejor || 0)) }, [el("i", { style: "width:" + (gano ? 100 : Math.min(100, mejor || 0)) + "%" })]),
-                el("small", { text: "Se gana cuando tu sucursal vende más que su propio promedio mensual de los últimos 12 meses. No compite con las otras." })]));
+            var hay = d.avance && d.avance.desde === d.periodo.desde ? d.avance : {}, av = hay.sucursales || {}, fal = hay.faltan || {}, mejor = null;
+            (d.yo.sucursales || []).forEach(function (x) { var k = R.norm(x); if (av[k] != null && (mejor == null || av[k] > av[mejor])) mejor = k; });
+            caja.appendChild(bono(R.ritmoBono(mejor == null ? null : av[mejor], mejor == null ? null : fal[mejor], d.periodo, d.hoy, s.por.bono.n > 0), r));
         } else if (viene) {
             caja.appendChild(el("div", { class: "at-viene" }, [el("b", { text: "Desde el " + dia(r.desde) + " ganás por cada venta que cobres en tu caja" }), tarifas(r)]));
         } else caja.appendChild(el("p", { class: "at-nota", text: "Ganás " + bs(window.CM_COMISION) + " por cada cliente que compra dentro de los 15 días de tu contacto." }));
@@ -68,5 +93,5 @@
         caja.appendChild(el("div", { class: "at-pie" }, [el("span", { text: pie.join(" ") }), d.ejemplo ? null : el("a", { href: "atc-como-gano.html" + (window.CM_PAIS === "paraguay" ? "?pais=paraguay" : ""), text: "Cómo gano →" })]));
         return caja;
     }
-    window.ATC_tablero = { armar: armar, tarifas: tarifas, bs: bs, dia: dia };
+    window.ATC_tablero = { armar: armar, bonoSucursales: bonoSucursales, tarifas: tarifas, bs: bs, dia: dia };
 })();

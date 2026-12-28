@@ -222,16 +222,16 @@
             return lote.commit();
         }).catch(function () {});
     }
-    /* Cuánto va cada sucursal de su promedio (solo el porcentaje, sin montos), para que lo vea cada ATC sin conexión al ERP. */
+    /* Cuánto va cada sucursal de su promedio (el porcentaje y cuántas ventas faltan, sin montos), para que lo vea cada ATC sin conexión al ERP. */
     var AVANCE = "";
     function publicarAvance(av) {
         if (av.desde !== ATC_regla.periodoDe(hoy()).desde) return;
-        var s = {}; Object.keys(av.sucursales).sort().forEach(function (k) { s[k] = av.sucursales[k].pct; });
-        window.COM_vivo.avance = { desde: av.desde, sucursales: s };
+        var s = {}, f = {}; Object.keys(av.sucursales).sort().forEach(function (k) { s[k] = av.sucursales[k].pct; f[k] = av.sucursales[k].faltan; });
+        window.COM_vivo.avance = { desde: av.desde, sucursales: s, faltan: f };
         if (!CMFB.tieneRolPais("jefe_atc")) return;
-        var t = JSON.stringify([av.desde, s]); if (t === AVANCE) return;
+        var t = JSON.stringify([av.desde, s, f]); if (t === AVANCE) return;
         AVANCE = t;
-        col("com_config").doc("atc_bono").set({ desde: av.desde, sucursales: s, fecha: U.ahora() }).catch(function () { AVANCE = ""; });
+        col("com_config").doc("atc_bono").set({ desde: av.desde, sucursales: s, faltan: f, fecha: U.ahora() }).catch(function () { AVANCE = ""; });
     }
     /* Las comisiones de una ATC en el momento en que se confirman (sin recargar). */
     window.COM_vivo = { mias: function (key, alCambiar) {
