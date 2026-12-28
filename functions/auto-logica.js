@@ -297,6 +297,18 @@ function textoBasica(x, hoy) {
 /* o = { hoy, ahora, filas (por vencer y vencidos del ERP), asig {id: doc}, vivas [{id, …}] (asignaciones con «vence»), equipo [{key, nombre, sucursales, estado}],
      quitadas {"atc|sucursal": …}, ventana (días hacia atrás que cubren las filas), contactados (Set o null = no dar de baja), unaSede }
    Devuelve { poner [{id, d, nuevo}], resumen {sucursal: {hoy, ayer, semana, prox, atc}}, sin_atc, renovaron, bajas }. */
+/* Una ATC anotada por nombre antes de su primer ingreso (com_config/atc_sucursales) queda sola en su sucursal: mismo primer nombre y
+   otra palabra en común, sin empates. Devuelve [{key, sucursal}]. */
+function ubicar(equipo, planilla, quitadas) {
+    const pal = (t) => norm(t).split(/[^a-z0-9ñ]+/).filter((w) => w.length > 1), l = [];
+    (equipo || []).forEach((e) => {
+        if (Number(e.estado == null ? 1 : e.estado) <= 0 || (e.sucursales || []).length) return;
+        const a = pal(e.nombre); let max = 0, mejor = null, empate = false;
+        (planilla || []).forEach((f) => { const b = pal(f.nombre), n = a[0] && a[0] === b[0] ? b.filter((w) => a.indexOf(w) >= 0).length : 0; if (n < 2) return; if (n > max) { max = n; mejor = f; empate = false; } else if (n === max) empate = true; });
+        if (mejor && !empate && !(quitadas || {})[e.key + "|" + mejor.sucursal]) l.push({ key: e.key, sucursal: mejor.sucursal });
+    });
+    return l;
+}
 function basicas(o) {
     const hoy = o.hoy, eq = (o.equipo || []).filter((e) => Number(e.estado == null ? 1 : e.estado) > 0), porKey = {}; eq.forEach((e) => { porKey[e.key] = e; });
     const cl = (x) => String(x.key_usuario || "").trim().replace(/\//g, "-").slice(0, 120), poner = [], resumen = {}, enErp = {}, carga = {}, pareja = {}, vistos = {};
@@ -315,7 +327,7 @@ function basicas(o) {
     const deSuc = (nSuc) => {
         if (delCache[nSuc]) return delCache[nSuc];
         const quitada = (e) => Object.keys(o.quitadas || {}).some((q) => q.split("|")[0] === e.key && norm(q.split("|").slice(1).join("|")) === nSuc);
-        let de = eq.filter((e) => !quitada(e) && ((e.sucursales || []).some((s) => norm(s) === nSuc) || (cubre[e.key] || {})[nSuc]));
+        let de = eq.filter((e) => !quitada(e) && ((e.sucursales || []).length ? e.sucursales.some((s) => norm(s) === nSuc) : (cubre[e.key] || {})[nSuc]));
         if (!de.length && o.unaSede) de = eq;
         const vivas = de.filter(trabaja);
         if (vivas.length) { de.forEach((e) => { if (vivas.indexOf(e) < 0) inactivas[e.key] = 1; }); de = vivas; }
@@ -373,6 +385,6 @@ function basicas(o) {
     return { poner, resumen, sin_atc: sinAtc, renovaron, bajas, inactivas: Object.keys(inactivas) };
 }
 
-module.exports = { bloqueVence, textoBasica, basicas, PAISES, CFG, cfgDe, local, sumarDias, mesAnterior, finDeMes, norm, slug, nombreBonito, primerNombre, corta, plata, minutos,
+module.exports = { bloqueVence, textoBasica, basicas, ubicar, PAISES, CFG, cfgDe, local, sumarDias, mesAnterior, finDeMes, norm, slug, nombreBonito, primerNombre, corta, plata, minutos,
     alertasCaja, alertasMolinete, conciliar, puntajes, telefonoWa, mensajeRenov, mensajeVencido, GUION_VENCIDO, textoCierre,
     diaSemana, nombreMes, vigiaVentas, vigiaControl, vigiaCajasCero, vigiaDecisiones, proyeccion, riesgo, mensajeRiesgo, textoManana };

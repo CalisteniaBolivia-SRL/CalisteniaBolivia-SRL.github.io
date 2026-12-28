@@ -324,8 +324,14 @@ async function basicas(pais, completo) {
     if (pv.length >= 2000 || ve.length >= 4000) throw new Error("Demasiados clientes: la lista vino cortada.");
     const A = col(pais, "com_asignacion"), COLA = col(pais, "com_cola"), filas = pv.concat(ve);
     const ids = Array.from(new Set(filas.filter((x) => L.bloqueVence(x.fecha_fin, hoy)).map((x) => String(x.key_usuario || "").trim().replace(/\//g, "-").slice(0, 120)).filter(Boolean)));
-    const [eq, quit, viv, ges, lis] = await Promise.all([col(pais, "com_ejecutiva").get(), col(pais, "com_config").doc("plan_quitadas").get(), A.where("vence", ">=", L.sumarDias(hoy, -60)).get(),
-        col(pais, "com_gestion").where("fecha_on", ">=", L.sumarDias(hoy, completo === true ? -40 : -10)).get(), A.where("fecha_on", ">=", L.sumarDias(hoy, -14)).get()]);
+    const [eq, quit, viv, ges, lis, pla] = await Promise.all([col(pais, "com_ejecutiva").get(), col(pais, "com_config").doc("plan_quitadas").get(), A.where("vence", ">=", L.sumarDias(hoy, -60)).get(),
+        col(pais, "com_gestion").where("fecha_on", ">=", L.sumarDias(hoy, completo === true ? -40 : -10)).get(), A.where("fecha_on", ">=", L.sumarDias(hoy, -14)).get(), col(pais, "com_config").doc("atc_sucursales").get()]);
+    const equipo = eq.docs.map((d) => Object.assign({}, d.data(), { key: d.id })), quitadas = (quit.exists && quit.data().quitadas) || {};
+    /* Quien fue anotada antes de su primer ingreso ya queda en su sucursal. */
+    for (const u of L.ubicar(equipo, (pla.exists && pla.data().filas) || [], quitadas)) {
+        await col(pais, "com_ejecutiva").doc(u.key).set({ sucursales: [u.sucursal], fecha_edicion: ahoraISO() }, { merge: true });
+        const e = equipo.find((x) => x.key === u.key); e.sucursales = [u.sucursal]; e.fecha_edicion = ahoraISO();
+    }
     /* Quién trabajó en los últimos 10 días: contactó a alguien o la Jefa le dio una lista. */
     const hace10 = L.sumarDias(hoy, -10), G = ges.docs.map((d) => d.data()), listas = lis.docs.map((d) => d.data());
     const actividad = new Set(G.filter((g) => String(g.fecha_on) >= hace10).map((g) => g.key_ejecutiva).concat(listas.filter((a) => a.lote && !a.basica && String(a.fecha_on) >= hace10).map((a) => a.key_ejecutiva)));
@@ -334,8 +340,8 @@ async function basicas(pais, completo) {
         const p = ids.slice(i, i + 300), [a, c] = await Promise.all([db().getAll(...p.map((k) => A.doc(k))), db().getAll(...p.map((k) => COLA.doc(k)))]);
         a.forEach((d) => { if (d.exists) asig[d.id] = d.data(); }); c.forEach((d) => { if (d.exists && Number(d.data().estado) === 1) cola[d.id] = 1; });
     }
-    const ahora = ahoraISO(), r = L.basicas({ hoy, ahora, filas, asig, vivas: viv.docs.map((d) => Object.assign({ id: d.id }, d.data())), equipo: eq.docs.map((d) => Object.assign({}, d.data(), { key: d.id })),
-        quitadas: (quit.exists && quit.data().quitadas) || {}, ventana, contactados: completo === true ? new Set(G.map((g) => g.key_cliente)) : null, contactos: new Set(G.map((g) => g.key_cliente)), actividad, listas, unaSede: pais === "paraguay" });
+    const ahora = ahoraISO(), r = L.basicas({ hoy, ahora, filas, asig, vivas: viv.docs.map((d) => Object.assign({ id: d.id }, d.data())), equipo,
+        quitadas, ventana, contactados: completo === true ? new Set(G.map((g) => g.key_cliente)) : null, contactos: new Set(G.map((g) => g.key_cliente)), actividad, listas, unaSede: pais === "paraguay" });
     for (let i = 0; i < r.poner.length; i += 200) {
         const b = db().batch();
         r.poner.slice(i, i + 200).forEach((x) => {
@@ -637,13 +643,14 @@ async function vueltaAlertas(fechaReal) {
 }
 
 /* ======================= Pantalla: conectar, desconectar y «Correr ahora» (solo Dirección) ======================= */
-async function quien(req, pais) {
+async function quien(req, pais, listas) {
     const m = /^Bearer\s+(.+)$/.exec(String((req.get && req.get("authorization")) || ""));
     if (!m) return null;
     try {
         const t = await admin.auth().verifyIdToken(m[1]);
         if (t.cm !== 1 || !(Number(t.vence) > Date.now())) return null;
         const bo = t.tableros || [], py = t.tableros_py || [];
+        if (listas && (pais === "paraguay" ? py : bo).indexOf("jefe_atc") >= 0) return t;   // la Jefa de ATC solo puede volver a repartir las listas del día
         return (pais === "paraguay" ? py.indexOf("direccion") >= 0 || bo.indexOf("direccion") >= 0 : bo.indexOf("direccion") >= 0) ? t : null;
     } catch (e) { return null; }
 }
@@ -684,7 +691,7 @@ async function atender(b, t) {
 
 exports.auto = onRequest({ region: REGION, cors: ORIGENES, maxInstances: 2, timeoutSeconds: 300, memory: "512MiB" }, async (req, res) => {
     if (req.method !== "POST") return res.status(405).json({ error: "Usá POST." });
-    const b = req.body || {}, t = await quien(req, b.pais);
+    const b = req.body || {}, t = await quien(req, b.pais, b.accion === "correr" && b.tarea === "basicas");
     if (!t) return res.status(403).json({ error: "Solo Dirección puede usar las automatizaciones." });
     try { const r = await atender(b, t); res.status(r.status).json(r.cuerpo); }
     catch (e) { console.error("auto", e); res.status(500).json({ error: "Error interno." }); }

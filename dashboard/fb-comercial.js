@@ -387,7 +387,9 @@
         }).then(function (l) { return { filas: l }; });
     });
     CMFB.registrar("comercial_roster", function () {
-        return col("com_config").doc("atc_sucursales").get().then(function (x) { return { filas: (x.exists && x.data().filas) || [] }; });
+        return col("com_config").doc("atc_sucursales").get().then(function (x) {
+            return quitadas().then(function (q) { return { filas: (x.exists && x.data().filas) || [], quitadas: q }; });
+        });
     });
     CMFB.registrar("comercial_roster_guardar", function (a) {
         var filas = (Array.isArray(a.filas) ? a.filas : []).slice(0, 300).map(function (f) {
@@ -407,8 +409,36 @@
         var ref = col("com_ejecutiva").doc(k);
         return ref.get().then(function (x) {
             if (!x.exists) throw U.err("Ese ATC todavía no ingresó al centro de mando.");
-            return ref.set(ej, { merge: true });
+            /* Si se le vuelve a dar una sucursal que se le había quitado, vale de nuevo. */
+            var antes = (x.data().sucursales || []).map(norm), q = {};
+            suc.forEach(function (s) { if (antes.indexOf(norm(s)) < 0) q[k + "|" + s] = firebase.firestore.FieldValue.delete(); });
+            return ref.set(ej, { merge: true }).then(function () { if (Object.keys(q).length) return col("com_config").doc("plan_quitadas").set({ quitadas: q }, { merge: true }); });
         }).then(function () { return { estado: "exito", data: Object.assign({ key: k }, ej) }; });
+    });
+    /* ---------- ATC por sucursal: sacar una y poner otra ----------
+       a = { sucursal, sale (key), entra (key), nombre (alguien que todavía no ingresó), mudar (true = deja sus otras sucursales) }.
+       Los clientes de quien sale pasan a quien entra o, si no entra nadie, se reparten entre las otras ATC de la sucursal; si no queda
+       ninguna, esperan a la próxima que se ponga. Lo que cada una ya contactó queda registrado a su nombre. */
+    function quitadas() { return col("com_config").doc("plan_quitadas").get().then(function (q) { return (q.exists && q.data().quitadas) || {}; }); }
+    CMFB.registrar("comercial_atc_sucursal", function (a) {
+        var suc = U.txt(a, "sucursal", 120, true), sale = a.sale ? clave(a.sale) : null, entra = a.entra ? clave(a.entra) : null, nombre = U.txt(a, "nombre", 120, false), ahora = U.ahora(), yoK = CMFB.usuarioKey();
+        var P = window.ATC_puestos, FV = firebase.firestore.FieldValue;
+        if (!sale && !entra && !nombre) throw U.err("Elegí a quién poner o a quién sacar.");
+        if (sale && sale === entra) throw U.err("Es la misma persona.");
+        return Promise.all([U.docs(col("com_ejecutiva")), quitadas(), col("com_config").doc("atc_sucursales").get(), asignaciones()]).then(function (x) {
+            var r = P.cambiar({ equipo: x[0], quitadas: x[1], planilla: (x[2].exists && x[2].data().filas) || [], asignaciones: x[3], sucursal: suc, sale: sale, entra: entra, nombre: nombre, mudar: a.mudar === true });
+            if (r.error) throw U.err(r.error);
+            var b = U.db().batch(), q = {};
+            Object.keys(r.equipo).forEach(function (k) { b.set(col("com_ejecutiva").doc(k), Object.assign({ fecha_edicion: ahora, key_usuario_registro: yoK }, r.equipo[k]), { merge: true }); });
+            r.quitar.forEach(function (o) { q[o.key + "|" + o.sucursal] = { key_ejecutiva: o.key, sucursal: o.sucursal, fecha: ahora, por: yoK }; });
+            r.devolver.forEach(function (k) { q[k] = FV.delete(); });
+            if (Object.keys(q).length) b.set(col("com_config").doc("plan_quitadas"), { quitadas: q }, { merge: true });
+            if (r.planilla) b.set(col("com_config").doc("atc_sucursales"), { filas: r.planilla, fecha_edicion: ahora, key_usuario_registro: yoK });
+            var i = 0;
+            function uno(m) { var d = { key_ejecutiva: m.a, fecha_edicion: ahora, pasado_de: m.de }; if (m.lista_n) d.lista_n = m.lista_n; return col("com_asignacion").doc(m.id).set(d, { merge: true }); }
+            function tanda() { if (i >= r.mover.length) return Promise.resolve(); var p = r.mover.slice(i, i + 10); i += 10; return Promise.all(p.map(uno)).then(tanda); }
+            return b.commit().then(tanda).then(function () { return { estado: "exito", data: { pasados: r.mover.length, esperan: r.esperan } }; });
+        });
     });
     CMFB.registrar("comercial_asignar", function (a) {
         var k = U.txt(a, "key_cliente", 120, true), ej = a.key_ejecutiva ? clave(a.key_ejecutiva) : null;

@@ -697,3 +697,7 @@ Pedido del director: en sucursales sin molinete, el cliente pone la huella en un
 ## Acceso: el ERP solo dice sí o no (28/12/2026)
 - Hecho: interruptor por país en roles.html (`cm_rol_cfg/_solo_entrada_<pais>`), aplicado por el puente (`soloEntrada` en functions/index.js). Requiere publicar `erpLogin` y `cmRenovar`.
 - Falta (Servisofts): en la página /centro_mando del ERP dejar una sola opción («Entrar»). Las opciones de áreas no se pueden borrar desde el conector S-ERP. El centro de mando ya toma cualquier opción como «sí».
+
+## ATC por sucursal (28/12/2026)
+- Hecho: `atc-puestos.js` en Atención al Cliente › Mi equipo (Bolivia y Paraguay): poner, cambiar y sacar; los clientes pasan solos (`comercial_atc_sucursal`). La baja de una sucursal queda en `(py_)com_config/plan_quitadas`.
+- Falta: que Dirección o la Jefa ubiquen a las que hoy figuran «Sin sucursal».
