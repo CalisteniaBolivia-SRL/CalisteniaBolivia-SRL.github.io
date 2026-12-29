@@ -170,7 +170,7 @@ function crear(deps) {
             const juntar = (...ls) => { const o = {}; [].concat(...ls).forEach((x) => { o[x._id] = x; }); return Object.values(o); };
             const [eq, com, vista, ges, fid, refT, refC, ads, chats, cons] = await Promise.all([
                 equipo(pais), parte("Compras", compras(pais, id)),
-                pais === "bolivia" ? parte("Asistencias", deps.calistenia("ver_cliente", { key_usuario: id })) : Promise.resolve(null),
+                pais === "bolivia" ? parte("Asistencias", deps.calistenia("ver_cliente", { key_usuario: id }).catch((e) => { if (/No existe un usuario/i.test(e.message)) return { asistencia: {} }; throw e; })) : Promise.resolve(null),
                 parte("Gestiones", docs(col(pais, "com_gestion").where("key_cliente", "==", id).limit(200))), A.amplio ? parte("Fidelización", docs(col(pais, "com_fid_contacto").where("key_cliente", "==", id).limit(100))) : Promise.resolve([]),
                 parte("Referidos", porTel(col(pais, "ref_inscripcion"))), cli.ci ? parte("Referidos", docs(col(pais, "ref_inscripcion").where("ci", "==", cli.ci).limit(20))) : Promise.resolve([]),
                 A.publicidad ? parte("Campañas", porTel(col(pais, "ads_lead"))) : Promise.resolve([]),
