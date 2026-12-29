@@ -2,13 +2,13 @@
    Camino a la meta · pantalla. Bolivia y Paraguay (?pais=paraguay), el mismo módulo.
    Bolivia: sistema de Calistenia. Paraguay: ERP de Calistenia Paraguay. Ingresos por paquetes (membresías).
    La meta del mes y los supuestos los fija Dirección o Administración (com_meta/<pais>); si no hay meta cargada
-   se usa el punto de equilibrio (Bolivia Bs 600.000 · Paraguay Gs 55.000.000).
+   se usa el punto de equilibrio (Bolivia Bs 700.000 · Paraguay Gs 55.000.000).
    ===================================================================================================== */
 (function () {
     "use strict";
     var PY = window.CM_PAIS === "paraguay", S = window.SEDES, M = window.META, PAIS = PY ? "paraguay" : "bolivia";
     var MON = PY ? "Gs" : "Bs", LOC = PY ? "es-PY" : "es-BO";
-    var EQUILIBRIO = PY ? 55000000 : 600000;
+    var EQUILIBRIO = PY ? 55000000 : 700000;
     var $ = function (id) { return document.getElementById(id); };
     function el(tag, attrs, hijos) {
         var e = document.createElement(tag);
