@@ -20,12 +20,12 @@ test("todo lo que reúne existe, y lo que se oculta del portal es exactamente lo
 test("cada página que se abre en el CRM carga embebido.js", () => { L.SECCIONES.forEach((s) => s.tabs.forEach((t) => { const f = (t.src || M.lista.find((m) => m.id === t.mod).href("bolivia")).split(/[?#]/)[0]; assert.ok(leer(f).includes("embebido.js"), f); })); });
 test("cada rol ve solo lo suyo, igual en los dos países", () => {
   for (const p of ["bolivia", "paraguay"]) {
-    assert.deepStrictEqual(ruta(ver(["atc"], p)), ["contactos/clientes", "ventas/embudo", "ventas/referidos", "atencion/atc", "tareas/equipo"], p);
+    assert.deepStrictEqual(ruta(ver(["atc"], p)), ["contactos/clientes", "ventas/embudo", "ventas/referidos", "atencion/atc", "tareas/mi-dia", "tareas/equipo"], p);
     const j = ruta(ver(["jefe_atc"], p)); assert.ok(j.includes("atencion/jefa") && j.includes("marketing/creativo") && j.includes("automatizaciones/reglas") && j.includes("reportes/meta")); assert.ok(!j.some((x) => /cobros|permisos|publicidad|rendimiento/.test(x)), j.join());
     const d = ver(["direccion"], p); assert.ok(ruta(d).includes("permisos/roles")); assert.ok(ruta(d).includes("contactos/clientes") && ruta(d).includes("ventas/embudo")); assert.ok(!ver(["marketing"], p).secs.some((s) => !s.tabs.length), "lo que está en preparación lo ve solo Dirección");
   }
 });
-test("si el rol tiene módulos elegidos, manda el rol", () => { const x = ver(["marketing", "jefe_atc"], "bolivia", ["redes"]); assert.ok(x.ids.includes("crm")); assert.deepStrictEqual(ruta(x), ["marketing/redes", "conversaciones/chats", "tareas/equipo"]); assert.ok(!ver(["marketing"], "bolivia", ["pantallas"]).ids.includes("crm")); });
+test("si el rol tiene módulos elegidos, manda el rol", () => { const x = ver(["marketing", "jefe_atc"], "bolivia", ["redes"]); assert.ok(x.ids.includes("crm")); assert.deepStrictEqual(ruta(x), ["marketing/redes", "conversaciones/chats", "tareas/mi-dia", "tareas/equipo"]); assert.ok(!ver(["marketing"], "bolivia", ["pantallas"]).ids.includes("crm")); });
 test("portal: la tarjeta suelta se oculta solo a quien ve el CRM", () => {
   for (const p of ["bolivia", "paraguay"]) { const t = tarjetas(["atc"], p); assert.ok(t.includes("CRM") && t.includes("Escuela de ventas") && t.includes("Equipo"), t.join()); assert.ok(!t.includes("Referidos nuevos")); }
   w.localStorage.getItem = () => JSON.stringify({ bolivia: { visibles: { crm: false } } }); const t = tarjetas(["atc"], "bolivia"); w.localStorage.getItem = () => null; assert.ok(!t.includes("CRM") && t.includes("Referidos nuevos"), "con el CRM apagado en el checklist vuelven las tarjetas");
@@ -50,5 +50,5 @@ test("Contactos y Embudo: Marketing solo el embudo, y si el rol tiene módulos e
   for (const p of ["bolivia", "paraguay"]) { const m = ruta(ver(["marketing"], p)); assert.ok(m.includes("ventas/embudo") && !m.includes("contactos/clientes"), p); assert.ok(!ruta(ver(["jefe_atc"], p, ["redes", "creativo"])).some((x) => /embudo|clientes/.test(x)), p); assert.ok(!ruta(ver(["rrhh"], p)).some((x) => /embudo|clientes/.test(x)), p); }
 });
 test("sin el servidor publicado, Contactos y Embudo no se muestran a nadie y Dirección ve que falta", () => {
-  L.CONF.servidor = false; for (const p of ["bolivia", "paraguay"]) { assert.deepStrictEqual(ruta(ver(["atc"], p)), ["ventas/referidos", "atencion/atc", "tareas/equipo"]); const d = ver(["direccion"], p); assert.ok(d.secs.some((s) => s.id === "contactos" && !s.tabs.length)); assert.equal(L.destino(d.secs, "", null).sec, "ventas"); } L.CONF.servidor = true;
+  L.CONF.servidor = false; for (const p of ["bolivia", "paraguay"]) { assert.deepStrictEqual(ruta(ver(["atc"], p)), ["ventas/referidos", "atencion/atc", "tareas/mi-dia", "tareas/equipo"]); const d = ver(["direccion"], p); assert.ok(d.secs.some((s) => s.id === "contactos" && !s.tabs.length)); assert.equal(L.destino(d.secs, "", null).sec, "ventas"); } L.CONF.servidor = true;
 });

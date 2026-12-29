@@ -17,7 +17,8 @@
             { id: "jefa", nombre: "Jefe de ATC", mod: "jefe_atc", datos: true }, { id: "atc", nombre: "Lista de cada ATC", mod: "atc", datos: true }, { id: "sugerencias", nombre: "Sugerencias", mod: "sugerencias" }] },
         { id: "conversaciones", nombre: "Conversaciones", que: "Los mensajes de Instagram, Facebook y WhatsApp", tabs: [
             { id: "chats", nombre: "Chats y comentarios", mod: "redes", hash: "atencion" }] },
-        { id: "tareas", nombre: "Tareas y agenda", que: "Pendientes del equipo", tabs: [
+        { id: "tareas", nombre: "Tareas y agenda", que: "Tu día y los pendientes del equipo", tabs: [
+            { id: "mi-dia", nombre: "Mi día", src: "mi-dia.html", todos: true, con: ["jefe_atc", "atc", "tareas", "equipo"] },
             { id: "administracion", nombre: "Tareas de Administración", mod: "tareas" }, { id: "equipo", nombre: "Equipo", mod: "equipo", suelto: true }] },
         { id: "automatizaciones", nombre: "Automatizaciones", que: "Lo que el sistema hace solo", tabs: [
             { id: "reglas", nombre: "Automatizaciones", mod: "automatizaciones" }] },
@@ -49,6 +50,7 @@
        de «con»: así, si Dirección eligió los módulos de su rol, manda el rol. El servidor vuelve a revisar el permiso. */
     function propia(t, o, por) {
         if (t.soloDireccion) return !!o.direccion;
+        if (t.todos) return t.con.some(function (id) { return !!por[id]; });   // lee con las reglas de cada lista: no depende del servidor
         return CONF.servidor && t.permisos.concat("todo").some(function (x) { return (o.permisos || []).indexOf(x) >= 0; }) && t.con.some(function (id) { return !!por[id]; });
     }
     /* o: { pais, permisos: [los del país], modulos: [módulos que esta persona puede ver, de modulos.js], direccion: bool, sinDatos: fn(m) } → secciones con sus pestañas.
