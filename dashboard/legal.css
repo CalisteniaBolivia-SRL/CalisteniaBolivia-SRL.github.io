@@ -23,7 +23,7 @@
 .lg-btn-fuerte { border-color: var(--kl-5B6068); color: var(--kt-FFFFFF); }
 .lg-wa { border-color: #2E6B4A; color: var(--kt-A6E3C0); }
 .lg-wa:hover { border-color: #6FBF95 !important; }
-.lg-primario, .lg-peligro { font: inherit; font-weight: 600; color: var(--kt-FFFFFF); border: 0; padding: 8px 16px; cursor: pointer; border-radius: 0; }
+.lg-primario, .lg-peligro { font: inherit; font-weight: 600; color: #FFFFFF; border: 0; padding: 8px 16px; cursor: pointer; border-radius: 0; }
 .lg-primario { background: var(--lg-red-dark); } .lg-primario:hover { background: var(--lg-red); }
 .lg-peligro { background: #5B2420; } .lg-peligro:hover { background: #7A2C26; }
 .lg-primario:disabled, .lg-btn:disabled { opacity: .55; cursor: wait; }
@@ -105,7 +105,7 @@
 
 /* Propio del módulo legal */
 .lg-check { flex-direction: row !important; align-items: center; gap: 8px !important; font-size: .85em !important; text-transform: none !important; letter-spacing: normal !important; color: var(--color-fg) !important; font-weight: 400 !important; }
-.lg-doc { color: #9FC4FF; font-size: .82em; white-space: nowrap; }
+.lg-doc { color: var(--kt-9FC4FF); font-size: .82em; white-space: nowrap; }
 .lg-btn-fuerte { border-color: var(--kl-5B6068); color: var(--kt-FFFFFF); }
 .lg-table tr.is-mal td:first-child { box-shadow: inset 3px 0 0 var(--color-bad); }
 .lg-subfila td { background: var(--color-bg); }

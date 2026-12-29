@@ -14,3 +14,8 @@ test("toda página con sobrio.css carga también tema.css", () => {
 test("Ingresos en vivo redibuja los gráficos al cambiar de tema", () => {
     assert.match(fs.readFileSync(path.join(R, "accionistas-py/index.html"), "utf8"), /MutationObserver[\s\S]{0,200}data-theme/);
 });
+test("todo color --kt/--kb/--kl que se usa existe en tema.css, en negro y en blanco", () => {
+    const tema = fs.readFileSync(path.join(R, "dashboard/tema.css"), "utf8"), usadas = new Set();
+    ["dashboard", "accionistas-py"].forEach((d) => fs.readdirSync(path.join(R, d)).filter((f) => /\.(html|css|js)$/.test(f)).forEach((f) => (fs.readFileSync(path.join(R, d, f), "utf8").match(/--k[tbl]-[0-9A-F]{6}/g) || []).forEach((k) => usadas.add(k))));
+    assert.deepStrictEqual([...usadas].filter((k) => (tema.match(new RegExp("^ +" + k + ":", "gm")) || []).length < 2), []);
+});

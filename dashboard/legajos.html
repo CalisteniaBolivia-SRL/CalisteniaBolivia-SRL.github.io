@@ -7,7 +7,7 @@
 <title>Legajos del personal · Calistenia Company</title>
 <link rel="icon" href="../images/132458707.png">
 <link rel="stylesheet" href="tablero-base.css?v=1">
-<link rel="stylesheet" href="operaciones.css?v=7">
+<link rel="stylesheet" href="operaciones.css?v=8">
 <script src="pais.js?v=54"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -32,7 +32,7 @@
   .lg-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
   .lg-kpi { padding: 12px; border: 1px solid var(--kl-2A2D31); background: var(--kb-131416); display: flex; flex-direction: column; gap: 2px; }
   .lg-kpi span { font-size: 12px; color: var(--kt-A4A8AF); } .lg-kpi b { font-size: 22px; font-variant-numeric: tabular-nums; }
-  .lg-kpi.is-warn b { color: #D9A441; } .lg-kpi.is-ok b { color: var(--kt-6FBF95); } .lg-kpi.is-fuerte { border-top: 2px solid #E30613; }
+  .lg-kpi.is-warn b { color: var(--kt-D9A441); } .lg-kpi.is-ok b { color: var(--kt-6FBF95); } .lg-kpi.is-fuerte { border-top: 2px solid #E30613; }
   .lg-barra { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   .lg-barra input[type=search], .lg-barra select { font: inherit; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 7px 10px; border-radius: 0; min-width: 220px; }
   details.lg-rol { border: 1px solid var(--kl-2A2D31); background: var(--kb-131416); }
@@ -47,7 +47,7 @@
   .lg-nom b { display: block; } .lg-nom small { color: var(--kt-8D9299); font-size: 11px; }
   .lg-chips { display: flex; flex-wrap: wrap; gap: 4px; }
   .lg-chip { font-size: 10px; padding: 2px 6px; border: 1px solid var(--kl-3A3E44); color: var(--kt-A4A8AF); white-space: nowrap; }
-  .lg-chip.verificado { border-color: #6FBF95; color: var(--kt-6FBF95); } .lg-chip.pendiente { border-color: #D9A441; color: #D9A441; }
+  .lg-chip.verificado { border-color: #6FBF95; color: var(--kt-6FBF95); } .lg-chip.pendiente { border-color: #D9A441; color: var(--kt-D9A441); }
   .lg-chip.rechazado, .lg-chip.vencido { border-color: #E5736B; color: var(--kt-E5736B); }
   .lg-prog { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; } .lg-prog.ok { color: var(--kt-6FBF95); }
   .lg-ficha { padding: 6px 14px 16px 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
@@ -70,7 +70,7 @@
 <link rel="stylesheet" href="sala.css?v=3">
 <script>if (/[?&]embebido=1\b/.test(location.search) && window.top !== window.self) document.documentElement.classList.add("embebido");</script>
 <style>html.embebido .cm-barra, html.embebido .op-top, html.embebido #cm-fb-barra { display: none !important; } html.embebido .op, html.embebido main { max-width: none !important; } html.embebido .op { padding: 0 0 12px !important; } html.embebido .tema-btn { display: none !important; }</style>
-<link rel="stylesheet" href="tema.css?v=6">
+<link rel="stylesheet" href="tema.css?v=7">
 <script src="tema.js?v=8"></script>
 </head>
 <body>

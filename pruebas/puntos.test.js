@@ -250,3 +250,20 @@ test("tipo de cambio del día: sale del banco central y, si no hay permiso, de l
   await P.leerTc(base({ "py_pe_config/cambio": { v: 6200, fecha: "2026-01-01", fuente: "BCP" } }, true), true); assert.equal(P.TC.v, 6200); assert.equal(P.TC.moneda, "Gs");
   P.ponerTc({ v: 0, fecha: "", fuente: "", moneda: "Bs" });
 });
+test("detalle dentro de la misma tabla: cada monto en la columna de su mes, aunque el detalle tenga otros meses", () => {
+  const hoy = new Date(2026, 11, 29);
+  const padre = P.ordenar([["Detalle", "Octubre (2026)", "Noviembre (2026)", "Diciembre (2026)", "TOTAL"], ["Alquileres", "300", "300", "350", "950"], ["Luz", "10", "20", "30", "60"]]);
+  const det = P.ordenar([["Fecha de Pago", "Sucursal", "Clasificacion", "Septiembre (2026)", "Noviembre (2026)", "Diciembre (2026)", "TOTAL"],
+    ["25", "Norte", "Persona A", "90", "100", "150", "340"], ["5", "Sur", "Persona B", "", "200", "200", "400"], ["", "", "TOTAL", "90", "300", "350", "740"]]);
+  const a = P.alinearDetalle(padre, det, hoy);
+  assert.equal(a.alineado, true);
+  assert.deepEqual(a.filas[0], { tipo: "fila", titulo: "Norte · Persona A", sub: ["Paga el 25"], val: { 2: 100, 3: 150, 4: 340 } });
+  assert.equal(a.filas[2].tipo, "total"); assert.deepEqual(a.filas[2].val, { 2: 300, 3: 350, 4: 740 });
+  assert.deepEqual(a.fuera, ["Septiembre (2026)"]);   // el mes que arriba no está se avisa, no se pierde
+});
+test("detalle sin meses (saldos): los montos se dicen en el renglón, no se ponen en un mes que no es", () => {
+  const padre = P.ordenar([["Detalle", "Noviembre (2026)", "Diciembre (2026)", "TOTAL"], ["Proveedores fijos", "1", "2", "3"], ["Luz", "1", "1", "2"]]);
+  const a = P.alinearDetalle(padre, P.ordenar([["Proveedor", "Concepto", "Saldo"], ["Empresa A", "Agua", "500"], ["Empresa B", "Luz", "700"]]), new Date(2026, 11, 29));
+  assert.equal(a.alineado, false);
+  assert.equal(a.filas[0].titulo, "Empresa A · Agua"); assert.deepEqual(a.filas[0].sub, ["Saldo: 500"]);
+});

@@ -23,7 +23,7 @@
 .co-btn-fuerte { border-color: var(--kl-5B6068); color: var(--kt-FFFFFF); }
 .co-wa { border-color: #2E6B4A; color: var(--kt-A6E3C0); }
 .co-wa:hover { border-color: #6FBF95 !important; }
-.co-primario, .co-peligro { font: inherit; font-weight: 600; color: var(--kt-FFFFFF); border: 0; padding: 8px 16px; cursor: pointer; border-radius: 0; }
+.co-primario, .co-peligro { font: inherit; font-weight: 600; color: #FFFFFF; border: 0; padding: 8px 16px; cursor: pointer; border-radius: 0; }
 .co-primario { background: var(--co-red-dark); } .co-primario:hover { background: var(--co-red); }
 .co-peligro { background: #5B2420; } .co-peligro:hover { background: #7A2C26; }
 .co-primario:disabled, .co-btn:disabled { opacity: .55; cursor: wait; }
