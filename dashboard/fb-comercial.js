@@ -474,10 +474,12 @@
                 campana_id: rec(c, "campana_id", 80), paquete_key: rec(c, "paquete_key", 120), paquete_nombre: rec(c, "paquete_nombre", 200), correo: correoValido(rec(c, "correo", 120)) } });
         });
         var nuevos = {}; docs.forEach(function (x) { nuevos[x.id] = 1; });
-        /* Si a esta ATC se le quitó la lista de la sucursal, no se le asigna de nuevo. */
+        /* Si a esta ATC se le quitó la lista de la sucursal, no se le asigna sola; si la Jefa la elige a mano (elegida), vale de nuevo. */
+        var devolver = [];
         return col("com_config").doc("plan_quitadas").get().then(function (q) {
             var qu = (q.exists && q.data().quitadas) || {};
-            if (qu[ej + "|" + suc]) throw U.err("A esta ATC se le quitó la lista de " + suc + ". No se le asigna de nuevo.");
+            devolver = Object.keys(qu).filter(function (k) { var i = k.indexOf("|"); return k.slice(0, i) === ej && norm(k.slice(i + 1)) === norm(suc); });
+            if (devolver.length && a.elegida !== true) throw U.err("A esta ATC se la sacó de " + suc + ". Si le querés dar la lista igual, elegila en la columna «ATC» de esa sucursal.");
             return col("com_ejecutiva").doc(ej).get();
         }).then(function (x) {
             if (!x.exists || Number(x.data().estado) <= 0) throw U.err("Esa ATC no está en el equipo o está dada de baja.");
@@ -513,7 +515,11 @@
                     fecha: id.slice(0, 10), estado: 1, fecha_edicion: lote, key_usuario_registro: CMFB.usuarioKey(),
                     clientes: FV.arrayUnion.apply(FV, c.claves), nombres: c.nombres.length ? FV.arrayUnion.apply(FV, c.nombres) : FV.arrayUnion("") }, { merge: true }); });
             }, Promise.resolve());
-            return tanda().then(function () { return pc; }).then(function () { return { estado: "exito", data: { asignados: docs.length, dados_de_baja: viejos.length, lote: lote } }; });
+            return tanda().then(function () { return pc; }).then(function () {
+                if (!devolver.length) return;
+                var q = {}; devolver.forEach(function (k) { q[k] = FV.delete(); });
+                return col("com_config").doc("plan_quitadas").set({ quitadas: q }, { merge: true });
+            }).then(function () { return { estado: "exito", data: { asignados: docs.length, dados_de_baja: viejos.length, lote: lote } }; });
         });
     });
     /* Correo del cliente: viene de su ficha del ERP al asignar la lista, o lo carga la ATC / el Jefe a mano. */

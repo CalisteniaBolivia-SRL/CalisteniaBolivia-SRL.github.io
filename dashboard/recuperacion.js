@@ -602,9 +602,13 @@
     function activa(e) { return Number(e.estado == null ? 1 : e.estado) > 0; }
     function equipoDe(suc) {
         var act = ((P.ctx && P.ctx.equipo) || []).filter(activa), k = norm(suc);
-        var de = act.filter(function (e) { return (e.sucursales || []).some(function (s) { return norm(s) === k; }); });
+        /* A quien se sacó de la sucursal no se le da lista sola; la Jefa la puede elegir a mano y vale de nuevo. */
+        var de = act.filter(function (e) { return !quitadaDe(e.key, suc) && (e.sucursales || []).some(function (s) { return norm(s) === k; }); });
         return { de: de, otras: act.filter(function (e) { return de.indexOf(e) < 0; }) };
     }
+    function quitadaDe(key, suc) { return Object.keys((P.ctx && P.ctx.quitadas) || {}).some(function (q) { var i = q.indexOf("|"); return q.slice(0, i) === key && norm(q.slice(i + 1)) === norm(suc); }); }
+    /* Elecciones hechas a mano desde que se abrió la pantalla (las guardadas de antes no reviven a quien ya se sacó). */
+    P.aMano = {};
     function nombreAtc(key) { var e = ((P.ctx && P.ctx.equipo) || []).filter(function (x) { return x.key === key; })[0]; return e ? e.nombre : key; }
     /* Lo que ya está asignado en una sucursal: por ATC, cuántos clientes y cuántos ya contactó. */
     function asignadoEn(suc) {
@@ -621,9 +625,9 @@
     function elegidaPara(suc, n) {
         var k = suc + "|" + n, p = P.prefs.atc && P.prefs.atc[k];
         var eq = equipoDe(suc), todas = eq.de.concat(eq.otras);
-        if (p && todas.some(function (e) { return e.key === p; })) return p;
+        if (p && todas.some(function (e) { return e.key === p; }) && (P.aMano[k] === p || !quitadaDe(p, suc))) return p;
         var ya = asignadoEn(suc), previa = Object.keys(ya).filter(function (key) { return ya[key].lista_n === n; })[0];
-        if (previa && todas.some(function (e) { return e.key === previa; })) return previa;
+        if (previa && !quitadaDe(previa, suc) && todas.some(function (e) { return e.key === previa; })) return previa;
         return eq.de[n - 1] ? eq.de[n - 1].key : "";
     }
     function paquete(lista, base) {
@@ -634,8 +638,9 @@
                 campana_id: exclusivo(s) ? P.fecha + "_" + s.id : null, paquete_key: exclusivo(s) ? exclusivo(s).key : null, paquete_nombre: exclusivo(s) ? exclusivo(s).nombre : null };
         });
     }
-    /* Busca el correo en la ficha del ERP (ver_cliente), 6 a la vez, una sola vez por cliente en esta carga. */
-    P.correos = {};
+    /* Busca el correo en la ficha del ERP (ver_cliente), 6 a la vez, una sola vez por cliente en esta carga.
+       Es un extra: la asignación lo espera pocos segundos y nunca se frena por él. Lo que llega tarde se completa después. */
+    P.correos = {}; P.esperaCorreos = 5000;
     function conCorreos(lista) {
         var faltan = lista.filter(function (c) { return !(c.key_cliente in P.correos); }), i = 0;
         function sig() {
@@ -644,7 +649,21 @@
             return llamar("ver_cliente", { key_usuario: c.key_cliente }).then(function (r) { var cl = (r && (r.cliente || (r.result && r.result.cliente))) || {}; P.correos[c.key_cliente] = String(cl.correo || "").trim(); },
                 function () { P.correos[c.key_cliente] = ""; }).then(sig);
         }
-        return Promise.all([sig(), sig(), sig(), sig(), sig(), sig()]).then(function () { lista.forEach(function (c) { if (P.correos[c.key_cliente]) c.correo = P.correos[c.key_cliente]; }); });
+        var espera = P.esperaCorreos, todo = Promise.all([sig(), sig(), sig(), sig(), sig(), sig()]);
+        return Promise.race([todo.then(function () { return true; }), new Promise(function (ok) { setTimeout(function () { ok(false); }, espera); })]).then(function (completo) {
+            if (!completo) P.esperaCorreos = 0;   // el ERP está lento: las próximas sucursales no esperan
+            lista.forEach(function (c) { if (P.correos[c.key_cliente]) c.correo = P.correos[c.key_cliente]; });
+            return completo ? null : { todo: todo };   // envuelta: devuelta sola, se la esperaría
+        });
+    }
+    function completarCorreos(todo, clientes) {
+        if (!todo || !clientes.length) return;
+        var faltan = clientes.filter(function (c) { return !c.correo; }), llamarJefe = P.ctx.llamar;
+        todo.then(function () {
+            return faltan.filter(function (c) { return P.correos[c.key_cliente]; }).reduce(function (p, c) {
+                return p.then(function () { return llamarJefe("comercial_correo_guardar", { key_cliente: c.key_cliente, correo: P.correos[c.key_cliente] }).catch(function () {}); });
+            }, Promise.resolve());
+        });
     }
     /* Asigna las 2 listas de una sucursal. Si la misma ATC tiene las dos, se le asignan juntas. */
     /* ATC que reciben lista en una sucursal: las elegidas en la tabla y, con «Repartir entre todas», además todas las
@@ -680,18 +699,29 @@
         var hechos = [], restoPaq = paquete(resto, 0);
         /* Correo de cada cliente (de su ficha del ERP): para los de las listas y los primeros de la cola. */
         var paraCorreo = []; pedidos.forEach(function (q) { paraCorreo = paraCorreo.concat(q.clientes); });
-        return conCorreos(paraCorreo.concat(restoPaq.slice(0, 120))).then(function () { return pedidos.reduce(function (p, q) {
+        /* Si una ATC no puede recibir la lista, las demás de la sucursal la reciben igual; al final se dice cuál faltó. */
+        var tarde = null, fallas = [], recibieron = [], dados = [], cortar = false;
+        return conCorreos(paraCorreo.concat(restoPaq.slice(0, 120))).then(function (t) { tarde = t; return pedidos.reduce(function (p, q) {
             return p.then(function () {
-                return P.ctx.llamar("comercial_plan_asignar", { key_ejecutiva: q.ej, sucursal: x.sucursal, lista_n: q.n, clientes: q.clientes, nota: P.prefs.nota || "", reemplazar: P.prefs.reemplazar !== false })
-                    .then(function () { hechos.push(nombreAtc(q.ej) + " (" + q.clientes.length + ")"); });
+                if (cortar) return;
+                return P.ctx.llamar("comercial_plan_asignar", { key_ejecutiva: q.ej, sucursal: x.sucursal, lista_n: q.n, clientes: q.clientes, nota: P.prefs.nota || "", reemplazar: P.prefs.reemplazar !== false, elegida: P.aMano[x.sucursal + "|1"] === q.ej || P.aMano[x.sucursal + "|2"] === q.ej })
+                    .then(function () { hechos.push(nombreAtc(q.ej) + " (" + q.clientes.length + ")"); recibieron.push(q.ej); dados = dados.concat(q.clientes); }, function (e) {
+                        var m = (e && e.message) || String(e); fallas.push(nombreAtc(q.ej) + ": " + m); if (/permiso|vuelve a ingresar|vuelvas a ingresar/i.test(m)) cortar = true;
+                    });
             });
         }, Promise.resolve()); }).then(function () {
+            completarCorreos(tarde && tarde.todo, dados);
             P.enCola = soloEj ? 0 : P.enCola;
-            if (!pedidos.length) return hechos;
+            if (!hechos.length) return;
             return P.ctx.llamar("comercial_cola_guardar", { sucursal: x.sucursal, clientes: restoPaq, tanda: Number(P.prefs.max) || 40, nota: P.prefs.nota || "" })
-                .then(function () { P.enCola = (P.enCola || 0) + resto.length; return hechos; }, function () { return hechos; });
+                .then(function () { P.enCola = (P.enCola || 0) + resto.length; }, function () {});
+        }).then(function () {
+            if (fallas.length) throw Object.assign(new Error(fallas.join(" · ")), { hechos: hechos, recibieron: recibieron });
+            return hechos;
         });
     }
+    /* Mensaje cuando falló una parte: también dice a quién sí le llegó. */
+    function avisarFalla(x, err) { var h = (err && err.hechos) || []; avisar(x.sucursal + ": " + (h.length ? "lista asignada a " + h.join(", ") + ". No se pudo con " : "no se pudo asignar. ") + ((err && err.message) || err), "bad"); if (h.length) P.ctx.recargar(); }
     function asignarVarias(listas, boton) {
         var conAtc = listas.filter(function (x) { return atcsDe(x).length > 0; });
         var sinAtc = listas.filter(function (x) { return !atcsDe(x).length && x.todos.length; }).map(function (x) { return x.sucursal; });
@@ -708,6 +738,7 @@
             boton.textContent = "Asignando " + x.sucursal + " (" + i + " de " + conAtc.length + ")…";
             return asignarSucursal(x).then(function (h) { hechos = hechos.concat(h); atcsDe(x).forEach(function (k) { recibieron[k] = 1; }); }, function (e) {
                 var m = (e && e.message) || String(e);
+                hechos = hechos.concat((e && e.hechos) || []); ((e && e.recibieron) || []).forEach(function (k) { recibieron[k] = 1; });
                 fallas.push(x.sucursal + ": " + m);
                 if (/permiso|vuelve a ingresar|vuelvas a ingresar/i.test(m)) cortar = true;
             }).then(sig);
@@ -727,7 +758,7 @@
     function celdaAtc(x, n) {
         var eq = equipoDe(x.sucursal), val = elegidaPara(x.sucursal, n);
         var sel = el("select", { class: "dash-select pl-atc", "aria-label": "ATC para la lista " + n + " de " + x.sucursal, onchange: function (e) {
-            P.prefs.atc = P.prefs.atc || {}; P.prefs.atc[x.sucursal + "|" + n] = e.target.value; guardarPrefs(); pintar();
+            P.prefs.atc = P.prefs.atc || {}; P.prefs.atc[x.sucursal + "|" + n] = P.aMano[x.sucursal + "|" + n] = e.target.value; guardarPrefs(); pintar();
         } }, [el("option", { value: "", text: "— Sin asignar —" })]
             .concat(eq.de.length ? [el("optgroup", { label: "De " + x.sucursal }, eq.de.map(function (e) { return el("option", { value: e.key, text: e.nombre, selected: e.key === val }); }))] : [])
             .concat(eq.otras.length ? [el("optgroup", { label: "Otras sucursales" }, eq.otras.map(function (e) { return el("option", { value: e.key, text: e.nombre, selected: e.key === val }); }))] : []));
@@ -813,14 +844,14 @@
                 return el("button", { type: "button", class: "co-btn co-btn-fuerte", text: "Dar lista a " + nom, disabled: !x.todos.length, title: "Asignar solo la lista de " + nombreAtc(k) + " en " + x.sucursal, onclick: function (e) {
                     var b = e.currentTarget; b.disabled = true; b.textContent = "Asignando…";
                     asignarSucursal(x, k).then(function (h) { avisar(x.sucursal + ": " + (h.length ? "lista asignada a " + h.join(", ") + "." : "no hay clientes para " + nombreAtc(k) + ".") + (P.enCola ? " Quedan " + miles(P.enCola) + " en cola." : "")); b.textContent = "✓ " + nom; return P.ctx.recargar(); })
-                        .catch(function (err) { avisar(x.sucursal + ": no se pudo asignar. " + ((err && err.message) || err), "bad"); b.disabled = false; b.textContent = "Dar lista a " + nom; });
+                        .catch(function (err) { avisarFalla(x, err); b.disabled = false; b.textContent = "Dar lista a " + nom; });
                 } });
             }) : [];
             var acciones = el("div", { class: "co-acciones" }, individuales.concat([
                 asignar && individuales.length > 1 ? el("button", { type: "button", class: "co-btn", text: "Asignar a todas", disabled: !x.todos.length, onclick: function (e) {
                     var b = e.currentTarget; b.disabled = true; b.textContent = "Asignando…";
                     asignarSucursal(x).then(function (h) { avisar(x.sucursal + ": " + (h.length ? "lista asignada a " + h.join(" y ") + "." : "elige las ATC.")); return P.ctx.recargar(); })
-                        .catch(function (err) { avisar(x.sucursal + ": no se pudo asignar. " + ((err && err.message) || err), "bad"); b.disabled = false; b.textContent = "Asignar a todas"; });
+                        .catch(function (err) { avisarFalla(x, err); b.disabled = false; b.textContent = "Asignar a todas"; });
                 } }) : null,
                 asignar ? excel(1) : null, asignar ? excel(2) : null,
                 el("button", { type: "button", class: "co-btn", text: P.viendo === x.sucursal ? "Ocultar" : "Ver", "aria-expanded": P.viendo === x.sucursal ? "true" : "false", onclick: function () { P.viendo = P.viendo === x.sucursal ? null : x.sucursal; pintar(); } })
