@@ -1,0 +1,95 @@
+/* CRM, correo masivo: a quién llega, qué dice, quién aprueba y que nada salga dos veces. Base y Bird de mentira, datos inventados: no se envía ningún correo. */
+const test = require("node:test"), assert = require("node:assert"), fs = require("node:fs"), path = require("node:path");
+process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT || "prueba";
+let S = null, L = null; try { S = require("../functions/crm-correo.js")._internos; L = require("../functions/crm-correo-logica.js"); } catch (e) { if (e.code !== "MODULE_NOT_FOUND") throw e; }
+const si = { skip: S ? false : "faltan los paquetes de functions/" };
+const base = new Function("assert", fs.readFileSync(path.join(__dirname, "crm-servidor.test.js"), "utf8").match(/function base\(datos\) \{[\s\S]*?\n\}/)[0] + ";return base")(assert);
+const T0 = Date.parse("2026-12-29T15:00:00Z"), MIN = 60000;
+const tk = (uid, bo, py) => ({ cm: 1, uid, nombre: "Persona " + uid, vence: T0 + 1e12, tableros: bo, tableros_py: py || [] });
+const DIR = tk("dir", ["direccion"]), MKT = tk("mkt", ["marketing"], ["marketing"]), ATC = tk("atc", ["atc"], ["atc"]);
+const FILAS = [["k1", "ana prueba", "", "", "ana@ejemplo.test", "2026-12-20"], ["k2", "Beto Ejemplo", "", "", "", "2026-12-21"], ["k3", "Carla <b>", "", "", "carla@ejemplo.test", "2026-01-05"], ["k4", "Dora Ejemplo", "", "", "ANA@ejemplo.test", "2026-02-01"], ["k5", "Elio Ejemplo", "", "", "elio@gmail.con", "2026-02-01"], ["k6", "Fede Ejemplo", "", "", "fede@ejemplo.test", "2026-02-01"], ["k7", "Gema Ejemplo", "", "", "gema@ejemplo.test", "2026-02-01"]].concat([1, 2, 3, 4].map((n) => ["r" + n, "Relleno " + n, "", "", "relleno@ejemplo.test", "2026-02-01"]));
+const PLAN = [["k1", "Mutualista ", "2026-12-20"], ["k3", "Centro", "2026-12-10"], ["k2", "Centro", "2026-12-11"]].map((x) => ({ key_usuario: x[0], cliente: "Nombre", sucursal: x[1], paquete: "Plan mensual", fecha_fin: x[2] }));
+function mundo(pais, datos, filas) {
+  const pre = pais === "paraguay" ? "py_" : "", w = { ahora: T0, envios: [], stats: [], bajas: [], supr: [], falla: null };
+  w.db = base(Object.assign({ "crm_correo_cfg/general": { tope_dia: 500 }, [pre + "crm_consentimiento/k6"]: { correo: "no" }, [pre + "crm_consentimiento/k3"]: { correo: "si" }, ["crm_correo_baja/" + L.huella("gema@ejemplo.test")]: { activa: true, motivo: "hard_bounce" } }, datos));
+  w.bird = async (m, ruta, cuerpo, clave) => {
+    if (/preferences/.test(ruta)) return { status: 200, datos: { data: w.bajas, next_cursor: null } }; if (/suppressions/.test(ruta)) return { status: 200, datos: { data: w.supr, next_cursor: null } };
+    if (/stats\/tags/.test(ruta)) return { status: 200, datos: { data: w.stats } };
+    if (w.falla) { const f = w.falla; if (f === "corte") throw new Error("corte"); return f; }
+    w.envios.push({ clave, m: cuerpo.messages }); return { status: 202, datos: { data: [] } };
+  };
+  w.m = S.crear({ db: w.db, ahora: () => w.ahora, filas: async () => filas || FILAS, plan: async () => PLAN, bird: (...a) => w.bird(...a) });
+  w.pedir = (t, accion, d) => w.m.atender(Object.assign({ pais, accion }, d), t); w.camp = (id) => w.db.D.get(pre + "crm_correo_campana/" + id);
+  w.lista = async (seg) => { const { id } = await w.pedir(MKT, "guardar", { nombre: "Campaña de prueba", segmento: seg || { tipo: "todos" }, contenido: CONT }); await w.pedir(MKT, "probar", { id, correo: "prueba@ejemplo.test" }); w.envios.length = 0; return id; };
+  return w;
+}
+const CONT = { asunto: "Hola {nombre}, volvé", cuerpo: "Hola {nombre}, te esperamos.\n\nTu equipo <script>" };
+const falla = (p, re, st) => assert.rejects(p, (e) => { assert.match(e.message, re); if (st) assert.equal(e.status, st); return true; });
+
+test("a quiénes: sin correo, mal escritos, de relleno, repetidos y quienes dijeron que no quedan afuera", si, () => {
+  const e = (seg, x) => L.elegir(Object.assign({ filas: FILAS, plan: PLAN, segmento: L.segmento(seg), no: new Set(["k6"]), si: new Set(["k3"]), bajas: new Set([L.huella("gema@ejemplo.test")]), hoy: "2026-12-29" }, x));
+  const t = e({ tipo: "todos" }); assert.deepStrictEqual(t.dest.map((x) => x.id), ["k1", "k3"]); assert.deepStrictEqual(t.cuentas, { grupo: 11, sin_correo: 1, invalido: 5, no_quiere: 1, baja: 1, repetido: 1, sin_permiso: 0, llega: 2 });
+  assert.deepStrictEqual(e({ tipo: "todos", solo_si: true }).dest.map((x) => x.id), ["k3"]); assert.deepStrictEqual(e({ tipo: "nuevos", dias: 30 }).dest.map((x) => x.id), ["k1"]);
+  const v = e({ tipo: "vencidos", sucursal: "mutualista" }); assert.deepStrictEqual(v.dest.map((x) => [x.id, x.vence]), [["k1", "2026-12-20"]]);
+  /* Si otra persona con la misma dirección dijo que no, tampoco se le escribe. */
+  assert.ok(!e({ tipo: "todos" }, { no: new Set(["k4"]) }).dest.some((x) => x.correo === "ana@ejemplo.test"));
+  assert.throws(() => L.segmento({ tipo: "constructor" }), /Elegí/); assert.throws(() => L.segmento({ tipo: "vencidos", desde: 60, hasta: 10 }), /mayor/);
+});
+test("contenido: datos de cada persona, nada de HTML ajeno y siempre con la baja", si, () => {
+  const c = L.contenido(CONT, { tipo: "todos" }), a = L.armar(c, { nombre: "ana prueba", correo: "x" }, "bolivia"), b = L.armar(c, { nombre: "" }, "paraguay");
+  assert.equal(a.subject, "Hola Ana, volvé"); assert.equal(b.subject, "Hola, volvé"); assert.ok(!/<script>/.test(a.html)); assert.match(a.html, /&lt;script&gt;/); assert.match(a.html, /href="\{\{ bird\.unsubscribe_url \}\}"/); assert.match(b.html, /Paraguay/); assert.ok(!/Santa Cruz/.test(b.html));
+  /* Un nombre con llaves no puede meter código en la plantilla de Bird. */
+  assert.ok(!/\{\{ *x/.test(L.armar(c, { nombre: "{{ x }}" }, "bolivia").html));
+  assert.throws(() => L.contenido({ asunto: "Hola", cuerpo: "Texto largo {{ x }}" }), /una sola llave/); assert.throws(() => L.contenido({ asunto: "Hola", cuerpo: "Texto largo {saldo}" }), /No existe/);
+  assert.throws(() => L.contenido({ asunto: "Hola", cuerpo: "Texto largo {vence}" }, { tipo: "todos" }), /solo se puede usar/); assert.throws(() => L.contenido({ asunto: "Hola", cuerpo: "Texto largo", boton: "Ir", boton_url: "javascript:alert(1)" }), /https/); assert.throws(() => L.contenido({ asunto: "Hola", cuerpo: "Texto largo", boton: "Ir" }), /botón/);
+});
+test("permisos: Marketing arma, solo Dirección aprueba y cambia ajustes, ATC no entra", si, async () => {
+  assert.equal(S.accesoDe(tk("x", ["marketing"]), "paraguay", T0), null); assert.ok(S.accesoDe(DIR, "paraguay", T0).aprueba); assert.equal(S.accesoDe(Object.assign({}, DIR, { vence: 1 }), "bolivia", T0), null);
+  const w = mundo("bolivia"), id = await w.lista(); await falla(w.pedir(ATC, "inicio"), /Marketing y Dirección/, 403); await falla(w.pedir(MKT, "aprobar", { id, esperado: 2 }), /Dirección/, 403); await falla(w.pedir(MKT, "ajustes", { nombre: "Otro", usuario: "otro" }), /Dirección/, 403); await falla(w.pedir(DIR, "constructor"), /desconocida/);
+});
+for (const pais of ["bolivia", "paraguay"]) {
+  const pre = pais === "paraguay" ? "py_" : "";
+  test(pais + ": del borrador al envío, una sola vez por persona", si, async () => {
+    const w = mundo(pais), { id } = await w.pedir(MKT, "guardar", { nombre: "Campaña", segmento: { tipo: "todos" }, contenido: CONT });
+    const n = await w.pedir(MKT, "contar", { segmento: { tipo: "todos" } }); assert.equal(n.cuentas.llega, 2); assert.ok(!/@/.test(JSON.stringify(n)), "nunca direcciones");
+    await falla(w.pedir(DIR, "aprobar", { id, esperado: 2 }), /prueba/, 409); await w.pedir(MKT, "probar", { id, correo: "prueba@ejemplo.test" }); assert.match(w.envios[0].m[0].subject, /^\[PRUEBA\]/); assert.equal(w.envios[0].m[0].to[0].email, "prueba@ejemplo.test"); w.envios.length = 0;
+    await w.m.vuelta(); assert.equal(w.envios.length, 0, "sin aprobar no sale nada"); await falla(w.pedir(DIR, "aprobar", { id, esperado: 9 }), /llega a 2/, 409);
+    await w.pedir(DIR, "aprobar", { id, esperado: 2 }); assert.equal(w.envios.length, 0); await w.m.vuelta(); await w.m.vuelta();
+    assert.equal(w.envios.length, 1); assert.deepStrictEqual(w.envios[0].m.map((x) => x.to[0].email), ["ana@ejemplo.test", "carla@ejemplo.test"]); assert.ok(w.envios[0].m.every((x) => x.category === "marketing" && x.to.length === 1 && x.from.email.endsWith("@capitalcorp-holdings.com")));
+    assert.equal(w.camp(id).estado, "enviada"); assert.equal(w.camp(id).enviados, 2); assert.ok(!/@/.test(JSON.stringify(w.db.D.get(pre + "crm_correo_lista/" + id + "_00000"))), "al terminar no quedan direcciones");
+    const i = await w.pedir(MKT, "inicio"); assert.ok(!/ana@|carla@/.test(JSON.stringify(i))); await falla(w.pedir(MKT, "guardar", { id, nombre: "Otra", segmento: { tipo: "todos" }, contenido: CONT }), /cambió de estado/, 409);
+    const otro = mundo(pais === "bolivia" ? "paraguay" : "bolivia"); otro.db.D.set(pre + "crm_correo_campana/" + id, w.camp(id)); assert.equal((await otro.pedir(DIR, "inicio")).campanas.length, 0, "cada país ve lo suyo");
+  });
+}
+test("horario, fecha programada y tope del día", si, async () => {
+  const w = mundo("bolivia", { "crm_correo_cfg/general": { tope_dia: 3 } }), id = await w.lista(); await w.pedir(DIR, "aprobar", { id, esperado: 2, para: "2026-12-30T10:00:00-04:00" });
+  await w.m.vuelta(); assert.equal(w.envios.length, 0, "todavía no es la fecha"); w.ahora = Date.parse("2026-12-31T02:00:00Z"); await w.m.vuelta(); assert.equal(w.envios.length, 0, "de noche no"); w.ahora = Date.parse("2026-12-30T15:00:00Z"); w.db.D.set("crm_correo_dia/2026-12-30", { n: 2 }); await w.m.vuelta(); assert.equal(w.envios.length, 0, "no entra en el tope");
+  w.ahora = Date.parse("2026-12-31T15:00:00Z"); await w.m.vuelta(); assert.equal(w.envios.length, 1); assert.equal(w.db.D.get("crm_correo_dia/2026-12-31").n, 2);
+});
+test("si se corta, reintenta lo mismo con la misma clave; pasado el plazo queda para revisar", si, async () => {
+  const w = mundo("bolivia"), id = await w.lista(), claves = [], real = w.bird; await w.pedir(DIR, "aprobar", { id, esperado: 2 });
+  w.bird = async (m, r, c, k) => { if (m === "POST") claves.push([k, JSON.stringify(c)]); return real(m, r, c, k); }; w.falla = "corte"; await w.m.vuelta(); w.ahora += 5 * MIN; await w.m.vuelta(); assert.equal(claves.length, 1);
+  w.bajas = [{ handle: "ana@ejemplo.test", status: "revoked", origin: "unsubscribe_link" }]; w.ahora += 15 * MIN; w.falla = null; await w.m.vuelta(); assert.equal(claves.length, 2); assert.deepStrictEqual(claves[0], claves[1]); assert.equal(w.camp(id).estado, "enviada");
+  const x = mundo("bolivia"), id2 = await x.lista(); await x.pedir(DIR, "aprobar", { id: id2, esperado: 2 }); x.falla = "corte"; await x.m.vuelta(); x.ahora += 170 * MIN; x.falla = null; await x.m.vuelta(); assert.equal(x.envios.length, 0); assert.equal(x.camp(id2).revisar, 2); assert.equal(x.camp(id2).estado, "enviada");
+});
+test("Bird ocupado devuelve el lugar; Bird rechaza y la campaña se pausa", si, async () => {
+  const w = mundo("bolivia"), id = await w.lista(); await w.pedir(DIR, "aprobar", { id, esperado: 2 }); const antes = w.db.D.get("crm_correo_dia/2026-12-29").n;
+  w.falla = { status: 429, datos: {} }; await w.m.vuelta(); assert.equal(w.db.D.get("crm_correo_dia/2026-12-29").n, antes); assert.equal(w.camp(id).revisar, 0);
+  w.falla = { status: 422, datos: { message: "dominio sin verificar" } }; await w.m.vuelta(); assert.equal(w.camp(id).estado, "pausada"); assert.match(w.camp(id).aviso, /dominio sin verificar/);
+});
+test("bajas: se respetan aunque lleguen después de aprobar, y valen en los dos países", si, async () => {
+  const w = mundo("bolivia"), id = await w.lista(); await w.pedir(DIR, "aprobar", { id, esperado: 2 }); w.bajas = [{ handle: "Ana@ejemplo.test", status: "revoked", origin: "unsubscribe_link" }]; w.supr = [{ email: "gema@ejemplo.test", reason: "hard_bounce" }];
+  await w.m.vuelta(); assert.deepStrictEqual(w.envios[0].m.map((x) => x.to[0].email), ["carla@ejemplo.test"]); assert.ok(![...w.db.D.entries()].some(([k, v]) => /baja/.test(k) && /@/.test(k + JSON.stringify(v))), "solo la huella");
+  assert.equal((await w.m.atender({ pais: "paraguay", accion: "contar", segmento: { tipo: "todos" } }, DIR)).cuentas.baja, 3, "Ana, quien comparte su correo y Gema");
+  w.bajas = [{ handle: "ana@ejemplo.test", status: "granted" }, { handle: "gema@ejemplo.test", status: "granted" }]; await w.m.bajas(); assert.equal(w.db.D.get("crm_correo_baja/" + L.huella("ana@ejemplo.test")).activa, false); assert.equal(w.db.D.get("crm_correo_baja/" + L.huella("gema@ejemplo.test")).activa, true, "un rebote no se reactiva");
+  const x = mundo("bolivia"), id2 = await x.lista(); await x.pedir(DIR, "aprobar", { id: id2, esperado: 2 }); const real = x.bird; x.bird = async (m, r, ...a) => (/preferences/.test(r) ? { status: 500, datos: {} } : real(m, r, ...a)); await assert.rejects(x.m.vuelta(), /bajas/); assert.equal(x.envios.length, 0, "sin poder leer las bajas no se envía");
+});
+test("freno solo: muchos rebotes pausan lo que falta", si, async () => {
+  const muchos = Array.from({ length: 120 }, (x, i) => ["m" + i, "Persona Ejemplo", "", "", "p" + i + "@ejemplo.test", "2026-02-01"]), w = mundo("bolivia", { "crm_correo_cfg/general": { tope_dia: 60 } }, muchos), id = await w.lista(); await w.pedir(DIR, "aprobar", { id, esperado: 120 });
+  await w.m.vuelta(); assert.equal(w.camp(id).enviados, 50); w.stats = [{ tag: "campana:" + id, delivery: { delivered: 40, bounced: 10, complained: 0 }, engagement: { unsubscribes: 1 } }]; w.ahora += 864e5; await w.m.vuelta();
+  assert.equal(w.camp(id).estado, "pausada"); assert.equal(w.envios.length, 1); assert.equal(w.camp(id).resultados.bajas, 1); await falla(w.pedir(MKT, "seguir", { id }), /Dirección/, 403); await w.pedir(DIR, "seguir", { id }); await w.m.vuelta(); assert.equal(w.envios.length, 2);
+});
+test("pausar y cancelar frenan el envío", si, async () => {
+  const w = mundo("bolivia"), id = await w.lista(); await w.pedir(DIR, "aprobar", { id, esperado: 2 }); await w.pedir(MKT, "pausar", { id }); await w.m.vuelta(); assert.equal(w.envios.length, 0); await falla(w.pedir(MKT, "cancelar", { id }), /Dirección/, 403); await w.pedir(DIR, "cancelar", { id }); await w.m.vuelta(); assert.equal(w.envios.length, 0);
+});
+test("un cliente con dos planes cuenta una vez, con el que termina más tarde", si, () => assert.deepStrictEqual(S.ultimo([{ key_usuario: "a", fecha_fin: "2026-12-01" }, { key_usuario: "a", fecha_fin: "2026-12-20" }]).map((x) => x.fecha_fin), ["2026-12-20"]));
