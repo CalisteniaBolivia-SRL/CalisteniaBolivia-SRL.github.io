@@ -2,6 +2,12 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Estudio de mercado interno (29/12/2026) · `mercado-interno.{html,js,css}` + `mercado-interno-logica.js` + `functions/crm-mercado.js`
+Quién compra, mes a mes, por sucursal, género, edad, plan y si es nuevo. Bolivia y Paraguay. No es `estudio-mercado` (compara países).
+- Vive dentro de la función `crm` (acciones `mercado` y `mercado_traer`, Dirección y Administración) y de `crmVuelta` (cuatro veces por día): no hay función nueva. `(py_)crm_mercado_base` (ventas sin nombres) y `(py_)crm_mercado` (cantidades) solo las toca el servidor.
+- La historia de Bolivia (desde 08/2021) se baja una sola vez, de a poco: en la vuelta automática o con la página abierta. Hasta completarla no dice quién es nuevo.
+- Paraguay: el ERP no tiene fecha de nacimiento y el género viene siempre con el mismo valor, así que esas dos partes salen «sin dato» hasta que se carguen en las fichas.
+
 ## CRM (29/12/2026) · `dashboard/crm.{html,js,css}` + `crm-logica.js` + `embebido.js`
 Un solo CRM que reúne los módulos que ya existen (pestañas embebidas), en Bolivia y Paraguay. Por fases; cada una se publica y se prueba antes de seguir.
 - **Fase 1, hecha**: secciones y pestañas con los módulos actuales, menú de celular, tarjetas sueltas ocultas solo a quien ve el CRM (`DENTRO` en `modulos.js`). No se elige en Roles (`auto`): acompaña a los módulos que reúne.

@@ -36,5 +36,5 @@
         ETAPAS: { nuevo: "Nuevo", contacto: "Primer contacto", recontacto: "Recontacto", ganado: "Ganado", perdido: "Perdido" },
         MOTIVOS: { precio: "Precio", horario: "Horario", ubicacion: "Le queda lejos", otro_gimnasio: "Eligió otro gimnasio", no_responde: "No responde", numero_errado: "Número errado", no_interesado: "Ya no le interesa", salud_viaje: "Salud o viaje", otro: "Otro" },
         ORIGEN: { anuncio: "Anuncio de Meta", manychat: "ManyChat", web: "Formulario web", referido: "Referido" } };
-    $("cm-quien").textContent = (window.CM_USUARIO || {}).nombre || ""; if (PY) $("cd-volver").href = "crm.html?pais=paraguay";
+    $("cm-quien").textContent = (window.CM_USUARIO || {}).nombre || ""; if (PY && $("cd-volver")) $("cd-volver").href = "crm.html?pais=paraguay";
 })();

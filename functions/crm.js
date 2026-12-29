@@ -34,7 +34,7 @@ function accesoDe(t, pais, ahora) {
     if (!amplio && !atc && !mkt) return null;
     const nc = NIV.de(t, pais, "contactos"), nv = NIV.de(t, pais, "ventas");
     return { nc, nv, uid: t.uid || t.sub, nombre: L.corto(t.nombre, 120) || "Usuario", amplio, atc, contactos: amplio || atc, anuncios: amplio || atc || mkt, referidos: amplio || atc,
-        chats: tiene(["marketing", "direccion"]), publicidad: tiene(["marketing", "direccion", "administracion"]), asigna: amplio && nv > 2 };
+        chats: tiene(["marketing", "direccion"]), publicidad: tiene(["marketing", "direccion", "administracion"]), asigna: amplio && nv > 2, mercado: tiene(["direccion", "administracion"]) };
 }
 
 /* deps: { db, clientes(pais) → filas del ERP, calistenia(nombre, args) → MCP de Bolivia, ahora() }. */
@@ -273,9 +273,21 @@ function crear(deps) {
     };
     const sub = (m, k) => { const r = new Map(); if (k && m.has(k)) r.set(k, m.get(k)); return r; };
     const CONTACTOS = ["buscar", "ficha", "consentir", "duplicados", "decidir"], EMBUDO = ["embudo", "aviso", "tomar", "asignar", "mover"];
+    /* Estudio de mercado interno: solo cantidades, sin datos de personas. */
+    const MER = require("./crm-mercado").crear({ clientes: deps.clientes, calistenia: deps.calistenia, ahora, hoy, col });
+    let trayendo = {};
+    async function mercado(pais, b) {
+        if (b.accion === "mercado_traer") {   // con la página abierta, sigue bajando la historia que falte (de a un pedido por país)
+            if (!trayendo[pais]) trayendo[pais] = MER.vuelta(pais, ahora() + 60000).finally(() => { delete trayendo[pais]; });
+            const r = await trayendo[pais]; return { faltan: r.faltan, meses: r.meses, error: r.error || null };
+        }
+        if (b.mes) { if (!/^\d{4}-\d{2}$/.test(String(b.mes))) throw mal("Mes desconocido."); return MER.planes(pais, b.mes); }
+        return MER.leer(pais);
+    }
     async function atender(b, token) {
         const pais = b.pais === "paraguay" ? "paraguay" : "bolivia", A = accesoDe(token, pais, ahora()), a = String(b.accion || "");
         if (!A) throw mal("Tu usuario no tiene permiso para el CRM en este país.", 403);
+        if (a === "mercado" || a === "mercado_traer") { if (!A.mercado) throw mal("Tu rol no ve el estudio de mercado interno.", 403); return mercado(pais, b); }
         if (CONTACTOS.indexOf(a) >= 0) { if (!A.contactos) throw mal("Tu rol no ve la ficha de los clientes.", 403); }
         else if (EMBUDO.indexOf(a) < 0) throw mal("Acción desconocida.");
         /* Nivel de su rol (Roles): Lectura mira, Operar trabaja, Total también asigna y revisa repetidos. */
@@ -301,7 +313,7 @@ function crear(deps) {
         await E.set({ fecha: iso(), clientes: I.M.filas.length, revisados, ganados, ultimo });
         return { clientes: I.M.filas.length, revisados, ganados };
     }
-    return { atender, vuelta, rehacer, filas: async (pais) => (await indice(pais)).M.filas };
+    return { atender, vuelta, rehacer, mercado: MER.vuelta, filas: async (pais) => (await indice(pais)).M.filas };
 }
 
 async function clientesERP(pais) {
@@ -332,6 +344,8 @@ exports.crm = onRequest({ region: REGION, cors: ORIGENES, maxInstances: 5, timeo
     }
 });
 exports.crmVuelta = onSchedule({ schedule: "20 5,11,17,23 * * *", timeZone: "America/La_Paz", region: REGION, timeoutSeconds: 540, memory: "512MiB", retryCount: 0, maxInstances: 1 }, async () => {
+    const t0 = Date.now();
     for (const p of Object.keys(PAISES)) { try { console.log("crm", p, JSON.stringify(await motor().vuelta(p))); } catch (e) { console.error("crm", p, e.message); } }
+    for (const p of ["paraguay", "bolivia"]) { try { console.log("mercado interno", p, JSON.stringify(await motor().mercado(p, t0 + 420000))); } catch (e) { console.error("mercado interno", p, e.message); } }
 });
 exports._internos = { crear, accesoDe, motor };
