@@ -317,7 +317,11 @@
         var ctx = M.ctx, y = window.scrollY;
         cont.textContent = "";
         var todos = misClientes(), h = hoy();
-        var pend = todos.filter(function (c) { return c.estado === "pendiente" || c.estado === "seguir"; });
+        /* Hasta 40 por día (atc-cupo.js): lo demás espera y entra solo otro día. */
+        var cupo = ATC_cupo.dia(ctx.asignaciones, ATC_cupo.indice(ctx.ultimas), h, ctx.yo.key), deHoy = {};
+        cupo.pendientes.forEach(function (a) { deHoy[a.key_cliente] = 1; });
+        var pend = todos.filter(function (c) { return (c.estado === "pendiente" || c.estado === "seguir") && deHoy[c.key_cliente]; });
+        var completo = cupo.contactos >= ATC_cupo.TOPE;
         var hechos = todos.filter(function (c) { return c.estado === "hecho" || c.estado === "espera"; });
         var mias = (ctx.gestiones || []).filter(function (g) { return g.key_ejecutiva === ctx.yo.key; });
         var hoyG = mias.filter(function (g) { return String(g.fecha_on).slice(0, 10) === h; });
@@ -327,7 +331,7 @@
         var reportadas = mias.filter(function (g) { return g.resultado === "agendado" && String(g.fecha_on).slice(0, 10) >= per.desde && String(g.fecha_on).slice(0, 10) <= hastaHoy; }).length;
         var confirmadas = (ctx.comisiones || []).filter(function (x) { return !x.anulada && x.key_ejecutiva === ctx.yo.key && String(x.fecha_venta).slice(0, 10) >= per.desde && String(x.fecha_venta).slice(0, 10) <= per.hasta; });
         var confHoy = confirmadas.filter(function (x) { return String(x.fecha_venta).slice(0, 10) === h; }).length;
-        var meta = todos.length || 40;
+        var meta = contactosHoy + pend.length || ATC_cupo.TOPE;
         var lista0 = todos[0] || {};
 
         /* Encabezado: quién, qué día y cómo va */
@@ -349,20 +353,21 @@
         });
         /* Cola automática: cuando la ATC termina su lista (o no tiene), se le cargan solos los siguientes clientes de su sucursal. */
         if (pend.length) { M.cola = null; }
-        else if (!ctx.soloVer && !M.cola) pedirCola();
+        else if (!ctx.soloVer && !M.cola && !completo) pedirCola();
         if (!pend.length && M.cola === "buscando") {
             cont.appendChild(el("div", { class: "co-urgente", role: "status" }, [el("b", { text: todos.length ? "¡Terminaste tu lista!" : "Buscando tu lista…" }), " Cargando tus próximos clientes…"]));
             if (!todos.length) return;
         }
-        var ayuda = !ctx.soloVer && M.cola === "vacia" ? el("button", { type: "button", class: "co-btn co-btn-fuerte", style: "margin-top:8px", text: "Ayudar a otra sucursal (20 clientes)", onclick: function (ev) { ev.currentTarget.disabled = true; pedirCola(true); } }) : null;
+        var ayuda = !ctx.soloVer && M.cola === "vacia" && !completo ? el("button", { type: "button", class: "co-btn co-btn-fuerte", style: "margin-top:8px", text: "Ayudar a otra sucursal (" + Math.min(20, ATC_cupo.TOPE - cupo.contactos) + " clientes)", onclick: function (ev) { ev.currentTarget.disabled = true; pedirCola(true); } }) : null;
         if (!todos.length) {
             if (ayuda) cont.appendChild(ayuda);
             cont.appendChild(el("div", { class: "co-urgente", role: "alert" }, [el("b", { text: "No tienes lista para hoy." }), M.cola === "vacia" ? " Ya no quedan clientes en la cola de tu sucursal. Avísale al Jefe de ATC: cada cliente que compra suma a tu comisión." : " Avísale al Jefe de ATC: cada cliente que compra suma a tu comisión."]));
             return;
         }
         if (!pend.length && M.cola !== "buscando" && ayuda) cont.appendChild(ayuda);
-        if (!pend.length && M.cola !== "buscando") cont.appendChild(el("div", { class: "co-urgente", role: "alert" }, [el("b", { text: "¡Terminaste tu lista!" }), M.cola === "vacia" ? " Ya no quedan clientes en la cola de tu sucursal: avísale al Jefe de ATC para que cargue más." : " Pídele más clientes al Jefe de ATC: más contactos, más comisión."]));
-        else if (pend.length < 5) cont.appendChild(el("div", { class: "co-urgente", role: "alert" }, [el("b", { text: "Te quedan " + pend.length + " clientes." }), " Avísale al Jefe de ATC para que te cargue más."]));
+        if (!pend.length && completo) cont.appendChild(el("div", { class: "co-urgente", role: "status" }, [el("b", { text: "¡Completaste tus " + ATC_cupo.TOPE + " clientes de hoy!" }), " Mañana se te cargan los siguientes."]));
+        else if (!pend.length && M.cola !== "buscando") cont.appendChild(el("div", { class: "co-urgente", role: "alert" }, [el("b", { text: "¡Terminaste tu lista!" }), M.cola === "vacia" ? " Ya no quedan clientes en la cola de tu sucursal: avísale al Jefe de ATC para que cargue más." : " Pídele más clientes al Jefe de ATC: más contactos, más comisión."]));
+        else if (pend.length && pend.length < 5 && contactosHoy + pend.length < ATC_cupo.TOPE) cont.appendChild(el("div", { class: "co-urgente", role: "alert" }, [el("b", { text: "Te quedan " + pend.length + " clientes." }), " Avísale al Jefe de ATC para que te cargue más."]));
 
         var F = [["pendientes", "Pendientes (" + pend.length + ")"], ["hechos", "Hechos (" + hechos.length + ")"], ["ventas", "Mis ventas (" + confirmadas.filter(function (x) { return x.tipo !== "bono"; }).length + ")"], ["buscar", "Buscar"]];
         cont.appendChild(el("div", { class: "ml-tabs", role: "tablist" }, F.map(function (f) {
@@ -416,7 +421,9 @@
     function pedirCola(ayudar) {
         var ctx = M.ctx; if (!ctx || !ctx.llamar) return;
         M.cola = "buscando";
-        ctx.llamar("comercial_cola_tomar", ayudar ? { ayudar: true } : {}).then(function (r) {
+        var cupo = ATC_cupo.dia(ctx.asignaciones, ATC_cupo.indice(ctx.ultimas), hoy(), ctx.yo.key).libre;   // solo lo que falta para llegar a 40
+        if (!cupo) { M.cola = null; return; }
+        ctx.llamar("comercial_cola_tomar", ayudar ? { ayudar: true, cupo: cupo } : { cupo: cupo }).then(function (r) {
             var d = (r && r.data) || r || {};
             if (d.tomados > 0) {
                 M.cola = "cargada"; M.filtro = "pendientes"; M.ver = DE_A;

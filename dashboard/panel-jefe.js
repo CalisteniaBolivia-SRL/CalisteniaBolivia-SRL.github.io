@@ -54,7 +54,13 @@
             if (!a.lote || !a.key_ejecutiva || !activa(a) || a.renovo) return;
             var k = a.key_ejecutiva + "|" + (a.sucursal || "") + "|" + (a.lista_n || 1);
             var l = listas[k] || (listas[k] = { key_ejecutiva: a.key_ejecutiva, sucursal: a.sucursal || "", lista_n: a.lista_n || 1, clientes: {}, n: 0 });
-            l.clientes[a.key_cliente] = 1; l.n++;
+            l.clientes[a.key_cliente] = 1;
+        });
+        /* La meta es lo de hoy, con el tope de 40 por ATC: lo contactado hoy más lo que le toca. */
+        var ultC = ATC_cupo.indice((ctx.ultimas || []).concat(ctx.gestiones || []));
+        eq.forEach(function (e) {
+            var d = ATC_cupo.dia(ctx.asignaciones, ultC, h, e.key);
+            d.hechos.concat(d.pendientes).forEach(function (a) { listas[e.key + "|" + (a.sucursal || "") + "|" + (a.lista_n || 1)].n++; });
         });
         var filas = Object.keys(listas).map(function (k) {
             var l = listas[k];

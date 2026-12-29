@@ -217,7 +217,8 @@
     if (!P.prefs.sel.length) P.prefs.sel = POR_DEFECTO.slice();
     if (!P.prefs.textos) P.prefs.textos = {};
     if (!P.prefs.bajadas) P.prefs.bajadas = {};
-    if (P.prefs.max == null) P.prefs.max = 40;
+    /* Hasta 40 clientes por ATC (atc-cupo.js): si había guardado «todos» o un número mayor, queda en 40. */
+    P.prefs.max = Math.min(ATC_cupo.TOPE, Number(P.prefs.max) || ATC_cupo.TOPE);
 
     function texto(seg, campo) {
         var t = P.prefs.textos[seg.id], v = t && t[campo] != null ? t[campo] : seg[campo];
@@ -613,12 +614,17 @@
     /* Lo que ya está asignado en una sucursal: por ATC, cuántos clientes y cuántos ya contactó. */
     function asignadoEn(suc) {
         var ult = {}; ((P.ctx && P.ctx.ultimas) || []).forEach(function (g) { ult[g.key_cliente] = g; });
-        var por = {};
+        var por = {}, h = P.fecha || hoy();
         ((P.ctx && P.ctx.asignaciones) || []).forEach(function (a) {
             if (!a.lote || a.sucursal !== suc || !a.key_ejecutiva) return;
             var x = por[a.key_ejecutiva] || (por[a.key_ejecutiva] = { key: a.key_ejecutiva, n: 0, contactados: 0, lote: a.lote, lista_n: a.lista_n });
             x.n++; if (a.lote > x.lote) x.lote = a.lote;
             var g = ult[a.key_cliente]; if (g && String(g.fecha_on) >= String(a.fecha_on)) x.contactados++;
+        });
+        /* Lo de hoy, con el tope de 40 por ATC: el mismo número que ella ve en «Mi lista». */
+        Object.keys(por).forEach(function (k) {
+            var d = ATC_cupo.dia(P.ctx.asignaciones, ult, h, k), de = function (l) { return l.filter(function (a) { return a.sucursal === suc; }).length; };
+            por[k].hoyHechos = de(d.hechos); por[k].hoyN = por[k].hoyHechos + de(d.pendientes); por[k].espera = de(d.espera);
         });
         return por;
     }
@@ -675,22 +681,17 @@
         base.forEach(function (k) { if (k && out.indexOf(k) < 0) out.push(k); });
         return out;
     }
+    /* Qué clientes le tocan a cada ATC de la sucursal: alternados y sin pasar de 40 por persona (sumando sus otras sucursales y lo que
+       ya tiene pendiente). Es lo que se ve en la tabla y lo mismo que se asigna. */
+    function repartoDe(x) {
+        var atcs = atcsDe(x); if (!P.ctx || !atcs.length) return [];
+        var sucs = (P.listas || [x]).map(function (y) { return { sucursal: y.sucursal, atcs: atcsDe(y), n: y.todos.length }; });
+        var c = ATC_cupo.cuotas({ sucs: sucs, max: P.prefs.max, asignaciones: P.ctx.asignaciones, ult: ATC_cupo.indice(P.ctx.ultimas), hoy: P.fecha || hoy(), reemplazar: P.prefs.reemplazar });
+        return ATC_cupo.repartir(x.todos, atcs, function (k) { return c[k + "|" + x.sucursal] || 0; }).map(function (l, j) { return { ej: atcs[j], n: j + 1, lista: l }; });
+    }
     /* soloEj: asigna solo la lista de esa ATC (botón individual); las partes de las demás no van a la cola. */
     function asignarSucursal(x, soloEj) {
-        var a1 = elegidaPara(x.sucursal, 1), a2 = elegidaPara(x.sucursal, 2), pedidos = [];
-        var atcs = atcsDe(x);
-        if (repartir() && atcs.length) {
-            /* Se reparten los clientes de la sucursal entre todas sus ATC, intercalados (cada una recibe de todos los grupos). */
-            var max = Number(P.prefs.max) || 0, pool = max > 0 ? x.todos.slice(0, max * Math.max(2, atcs.length)) : x.todos;
-            var partes = atcs.map(function () { return []; });
-            pool.forEach(function (c, i) { partes[i % atcs.length].push(c); });
-            atcs.forEach(function (k, j) { if (partes[j].length) pedidos.push({ ej: k, n: j + 1, clientes: paquete(partes[j], 0) }); });
-        }
-        else if (a1 && a1 === a2) pedidos.push({ ej: a1, n: 1, clientes: paquete(x.listas[0].concat(x.listas[1]), 0) });
-        else {
-            if (a1 && x.listas[0].length) pedidos.push({ ej: a1, n: 1, clientes: paquete(x.listas[0], 0) });
-            if (a2 && x.listas[1].length) pedidos.push({ ej: a2, n: 2, clientes: paquete(x.listas[1], 0) });
-        }
+        var pedidos = repartoDe(x).filter(function (q) { return q.lista.length; }).map(function (q) { return { ej: q.ej, n: q.n, clientes: paquete(q.lista, 0) }; });
         /* Lo que no entró en las listas queda en la cola de la sucursal, en el mismo orden de prioridad:
            cuando una ATC termina su lista, se le carga sola la tanda siguiente. */
         var asignados = {}; pedidos.forEach(function (q) { q.clientes.forEach(function (c) { asignados[c.key_cliente] = 1; }); });
@@ -747,10 +748,10 @@
             boton.textContent = textoBoton; boton.disabled = false;
             /* Quién quedó afuera y por qué: sucursales sin ATC y ATC activas sin lista (casi siempre, sin sucursal en Equipo). */
             var sinLista = ((P.ctx && P.ctx.equipo) || []).filter(activa).filter(function (e) { return !recibieron[e.key]; })
-                .map(function (e) { return e.nombre + ((e.sucursales || []).length ? " (" + e.sucursales.join(", ") + ": sin clientes en los grupos elegidos)" : " (no tiene sucursal en Equipo)"); });
+                .map(function (e) { return e.nombre + ((e.sucursales || []).length ? " (" + e.sucursales.join(", ") + ": ya tiene sus " + ATC_cupo.TOPE + " o no hay clientes en los grupos elegidos)" : " (no tiene sucursal en Equipo)"); });
             var extra = (sinAtc.length ? " Sucursales sin ATC: " + sinAtc.join(", ") + "." : "") + (sinLista.length ? " ATC sin lista: " + sinLista.join(" · ") + "." : "");
             if (fallas.length) avisar(hechos.length + " listas asignadas. No se pudo asignar → " + fallas.join(" · ") + extra, "bad");
-            else avisar("Listo: " + hechos.length + " listas asignadas: " + hechos.join(", ") + ". Cada ATC ya la ve en «Mi lista»." + (P.enCola ? " Quedan " + miles(P.enCola) + " clientes en cola: cuando una ATC termina su lista, se le cargan solos los siguientes." : "") + (P.omitidos ? " Se saltearon " + miles(P.omitidos) + " ya contactados en los últimos " + SIN_REPETIR + " días." : "") + extra, extra ? "warn" : "ok", extra ? 60000 : 15000);
+            else avisar("Listo: " + hechos.length + " listas asignadas: " + hechos.join(", ") + ". Cada ATC ya la ve en «Mi lista»." + (P.enCola ? " Quedan " + miles(P.enCola) + " clientes en cola: entran solos los próximos días, hasta " + ATC_cupo.TOPE + " por ATC por día." : "") + (P.omitidos ? " Se saltearon " + miles(P.omitidos) + " ya contactados en los últimos " + SIN_REPETIR + " días." : "") + extra, extra ? "warn" : "ok", extra ? 60000 : 15000);
             if (hechos.length) return P.ctx.recargar();
         }).catch(function (e) { boton.textContent = textoBoton; boton.disabled = false; avisar("Se cortó la asignación: " + ((e && e.message) || e) + ". Lo asignado hasta ahí quedó guardado.", "bad"); });
     }
@@ -788,9 +789,10 @@
         var ya = asignadoEn(x.sucursal), keys = Object.keys(ya);
         if (!keys.length) return el("span", { class: "co-muted", text: "Sin listas asignadas" });
         return el("div", { class: "pl-avances" }, keys.map(function (k) {
-            var a = ya[k], pct = a.n ? Math.round(a.contactados / a.n * 100) : 0, d = aFecha(String(a.lote).slice(0, 10));
+            var a = ya[k], pct = a.hoyN ? Math.round(a.hoyHechos / a.hoyN * 100) : 0, d = aFecha(String(a.lote).slice(0, 10));
             return el("div", { class: "pl-avance-atc" }, [
-                el("span", {}, [el("b", { text: nombreAtc(k) }), " · " + a.contactados + " de " + a.n + " contactados"]),
+                el("span", {}, [el("b", { text: nombreAtc(k) }), " · " + (a.hoyN ? a.hoyHechos + " de " + a.hoyN + " contactados hoy" : "sin pendientes para hoy")]),
+                a.espera ? el("span", { class: "co-muted", text: a.espera + " más quedan en espera: entran solos otro día (tope " + ATC_cupo.TOPE + " por día)" }) : null,
                 el("span", { class: "co-meta", title: pct + "%" }, [el("span", { style: "width:" + pct + "%" })]),
                 el("span", { class: "co-muted", text: "Asignada el " + (d ? corta(iso(d)) : "—") + (String(a.lote).slice(0, 10) === P.fecha ? " (hoy)" : "") })
             ]);
@@ -798,12 +800,19 @@
     }
 
     function bloqueListas() {
-        var listas = listasPorSucursal(), elegidos = SEGS.filter(function (s) { return elegido(s.id); });
-        var total = listas.reduce(function (a, x) { return a + x.listas[0].length + x.listas[1].length; }, 0);
+        var listas = listasPorSucursal(), asignar0 = P.ctx && (P.ctx.equipo || []).filter(activa).length > 0;
+        P.listas = listas;
+        /* Con equipo, las listas de la tabla son las que se van a asignar de verdad. */
+        if (asignar0) listas.forEach(function (x) {
+            var r = repartoDe(x); x.reparto = r; if (!r.length) return;
+            x.listas = [r[0].lista, r[1] ? r[1].lista : []]; x.quedan = x.todos.length - r.reduce(function (n, q) { return n + q.lista.length; }, 0);
+        });
+        var elegidos = SEGS.filter(function (s) { return elegido(s.id); });
+        var total = listas.reduce(function (a, x) { return a + x.todos.length - x.quedan; }, 0);
         var quedan = listas.reduce(function (a, x) { return a + x.quedan; }, 0);
         var conEquipo = P.ctx && ((P.ctx.equipo || []).filter(activa).length > 0);
-        var max = el("input", { type: "number", min: "0", max: "500", step: "5", value: String(P.prefs.max || 0), class: "pl-max", onchange: function (e) {
-            P.prefs.max = Math.max(0, Math.min(500, parseInt(e.target.value, 10) || 0)); guardarPrefs(); pintar();
+        var max = el("input", { type: "number", min: "5", max: String(ATC_cupo.TOPE), step: "5", value: String(P.prefs.max), class: "pl-max", onchange: function (e) {
+            P.prefs.max = Math.max(1, Math.min(ATC_cupo.TOPE, parseInt(e.target.value, 10) || ATC_cupo.TOPE)); guardarPrefs(); pintar();
         } });
         var partes = [];
         if (!P.ctx) partes.push(el("div", { class: "co-aviso is-warn" }, [el("strong", { text: "Solo descarga en Excel" }), el("p", { text: "Para asignar las listas dentro del sistema, sal del centro de mando y vuelve a ingresar con el usuario de Jefe de ATC del ERP (permiso «jefe_atc»). Mientras tanto puedes descargarlas en Excel." })]));
@@ -823,8 +832,8 @@
             ]));
         }
         partes.push(el("div", { class: "pl-listas-cab" }, [
-            el("label", {}, ["Clientes por lista (0 = todos)", max]),
-            el("p", { class: "co-muted pl-resumen" }, [elegidos.length ? (miles(total) + " clientes en " + listas.length + " sucursales, " + (repartir() ? "repartidos entre las ATC de cada sucursal" : "en 2 listas por sucursal") + (quedan ? ". Quedan " + miles(quedan) + " para otro día (sube el número si quieres darles más)." : ".")) : "Elige al menos un grupo arriba para armar las listas."]),
+            el("label", {}, [asignar0 ? "Clientes por ATC (hasta " + ATC_cupo.TOPE + ")" : "Clientes por lista (hasta " + ATC_cupo.TOPE + ")", max]),
+            el("p", { class: "co-muted pl-resumen" }, [elegidos.length ? (miles(total) + " clientes en " + listas.length + " sucursales, " + (repartir() ? "repartidos entre las ATC de cada sucursal" : "en 2 listas por sucursal") + (quedan ? ". Quedan " + miles(quedan) + " en la cola para los próximos días." : ".")) : "Elige al menos un grupo arriba para armar las listas."]),
             P.ctx && conEquipo ? el("button", { type: "button", class: "co-primario", text: "Asignar todas las sucursales", disabled: !total, onclick: function (e) { asignarVarias(listas, e.currentTarget); } }) : null,
             el("button", { type: "button", class: P.ctx && conEquipo ? "co-btn" : "co-primario", text: "Descargar todo en Excel", disabled: !total, onclick: function (e) { descargarTodas(listas, e.currentTarget); } })
         ]));
@@ -843,14 +852,14 @@
                 var nom = String(nombreAtc(k) || "").split(" ")[0];
                 return el("button", { type: "button", class: "co-btn co-btn-fuerte", text: "Dar lista a " + nom, disabled: !x.todos.length, title: "Asignar solo la lista de " + nombreAtc(k) + " en " + x.sucursal, onclick: function (e) {
                     var b = e.currentTarget; b.disabled = true; b.textContent = "Asignando…";
-                    asignarSucursal(x, k).then(function (h) { avisar(x.sucursal + ": " + (h.length ? "lista asignada a " + h.join(", ") + "." : "no hay clientes para " + nombreAtc(k) + ".") + (P.enCola ? " Quedan " + miles(P.enCola) + " en cola." : "")); b.textContent = "✓ " + nom; return P.ctx.recargar(); })
+                    asignarSucursal(x, k).then(function (h) { avisar(x.sucursal + ": " + (h.length ? "lista asignada a " + h.join(", ") + "." : nombreAtc(k) + " ya tiene sus " + ATC_cupo.TOPE + " clientes, o no hay clientes nuevos para darle.") + (P.enCola ? " Quedan " + miles(P.enCola) + " en cola." : "")); b.textContent = "✓ " + nom; return P.ctx.recargar(); })
                         .catch(function (err) { avisarFalla(x, err); b.disabled = false; b.textContent = "Dar lista a " + nom; });
                 } });
             }) : [];
             var acciones = el("div", { class: "co-acciones" }, individuales.concat([
                 asignar && individuales.length > 1 ? el("button", { type: "button", class: "co-btn", text: "Asignar a todas", disabled: !x.todos.length, onclick: function (e) {
                     var b = e.currentTarget; b.disabled = true; b.textContent = "Asignando…";
-                    asignarSucursal(x).then(function (h) { avisar(x.sucursal + ": " + (h.length ? "lista asignada a " + h.join(" y ") + "." : "elige las ATC.")); return P.ctx.recargar(); })
+                    asignarSucursal(x).then(function (h) { avisar(x.sucursal + ": " + (h.length ? "lista asignada a " + h.join(" y ") + "." : "sus ATC ya tienen los " + ATC_cupo.TOPE + " clientes del día.")); return P.ctx.recargar(); })
                         .catch(function (err) { avisarFalla(x, err); b.disabled = false; b.textContent = "Asignar a todas"; });
                 } }) : null,
                 asignar ? excel(1) : null, asignar ? excel(2) : null,

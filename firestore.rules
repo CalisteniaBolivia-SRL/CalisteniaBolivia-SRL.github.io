@@ -601,26 +601,41 @@ service cloud.firestore {
         && request.resource.data.miembros == [yo(), request.resource.data.para]
         && request.resource.data.titulo is string && request.resource.data.titulo.size() > 0 && request.resource.data.titulo.size() <= 160 && texto('detalle', 2000) && texto('vence', 10);
     }
+    // Las ATC solo se escriben con la Jefa de ATC (com_config/atc_jefa, la asigna Administración), no entre ellas. También pueden contestar a
+    // quien no es ATC y les escribió. Ni General ni grupos.
+    function soloATC() { return esATC() && !central() && !permiso('administracion') && !permiso('direccion'); }
+    function soloATCPY() { return esATCPY() && !centralPY() && !permisoPY('administracion') && !permisoPY('direccion'); }
+    function otroDe(m) { return m[0] == yo() ? m[1] : m[0]; }
+    function conJefa(m) { return m.size() == 2 && otroDe(m) == get(/databases/$(database)/documents/com_config/atc_jefa).data.key; }
+    function conJefaPY(m) { return m.size() == 2 && otroDe(m) == get(/databases/$(database)/documents/py_com_config/atc_jefa).data.key; }
+    function chatATC(m) { return !soloATC() || (m.size() == 2 && (!exists(/databases/$(database)/documents/com_ejecutiva/$(otroDe(m))) || conJefa(m))); }
+    function chatATCPY(m) { return !soloATCPY() || (m.size() == 2 && (!exists(/databases/$(database)/documents/py_com_ejecutiva/$(otroDe(m))) || conJefaPY(m))); }
+    function jefaOk() {
+      return soloCampos(['key', 'nombre', 'por', 'fecha']) && request.resource.data.key is string && request.resource.data.key.size() > 0 && request.resource.data.key.size() <= 120
+        && texto('nombre', 120) && request.resource.data.por == yo();
+    }
     function eqBO() { return sesion() && (request.auth.token.tableros.size() > 0); }
     match /eq_persona/{uid} {
       allow read: if eqBO();
       allow create, update: if eqBO() && uid == yo() && soloCampos(['nombre', 'visto']) && request.resource.data.nombre == request.auth.token.nombre;
     }
     match /eq_chat/{chat} {
-      allow read: if eqBO() && (chat == 'general' || yo() in resource.data.miembros);
-      allow create: if eqBO() && eqChatOk(chat) && (chat == 'general' || yo() in request.resource.data.miembros);
+      allow read: if eqBO() && ((chat == 'general' && !soloATC()) || yo() in resource.data.miembros);
+      allow create: if eqBO() && eqChatOk(chat) && (chat == 'general' || yo() in request.resource.data.miembros)
+        && (!soloATC() || conJefa(request.resource.data.miembros));
       // Los miembros y el tipo no cambian después de creado: nadie se agrega solo a un chat ajeno.
-      allow update: if eqBO() && eqChatOk(chat) && (chat == 'general' || yo() in resource.data.miembros)
+      allow update: if eqBO() && eqChatOk(chat) && (chat == 'general' || yo() in resource.data.miembros) && chatATC(resource.data.miembros)
         && request.resource.data.miembros == resource.data.miembros && request.resource.data.tipo == resource.data.tipo;
       match /msg/{m} {
-        allow read: if eqBO() && (chat == 'general' || yo() in get(/databases/$(database)/documents/eq_chat/$(chat)).data.miembros);
+        allow read: if eqBO() && ((chat == 'general' && !soloATC()) || yo() in get(/databases/$(database)/documents/eq_chat/$(chat)).data.miembros);
         allow create: if eqBO() && (chat == 'general' || yo() in get(/databases/$(database)/documents/eq_chat/$(chat)).data.miembros)
+          && (!soloATC() || chatATC(get(/databases/$(database)/documents/eq_chat/$(chat)).data.miembros))
           && eqMsgOk();
       }
     }
     match /eq_tarea/{id} {
       allow read: if eqBO() && yo() in resource.data.miembros;
-      allow create: if eqBO() && eqTareaOk();
+      allow create: if eqBO() && eqTareaOk() && (!soloATC() || request.resource.data.para == yo() || conJefa(request.resource.data.miembros));
       allow update: if eqBO() && yo() in resource.data.miembros && cambiaSolo(['estado', 'hecho']) && request.resource.data.estado in ['pendiente', 'hecha'];
     }
     function eqPY() { return sesion() && (request.auth.token.tableros_py.size() > 0 || permiso('direccion')); }
@@ -629,20 +644,22 @@ service cloud.firestore {
       allow create, update: if eqPY() && uid == yo() && soloCampos(['nombre', 'visto']) && request.resource.data.nombre == request.auth.token.nombre;
     }
     match /py_eq_chat/{chat} {
-      allow read: if eqPY() && (chat == 'general' || yo() in resource.data.miembros);
-      allow create: if eqPY() && eqChatOk(chat) && (chat == 'general' || yo() in request.resource.data.miembros);
+      allow read: if eqPY() && ((chat == 'general' && !soloATCPY()) || yo() in resource.data.miembros);
+      allow create: if eqPY() && eqChatOk(chat) && (chat == 'general' || yo() in request.resource.data.miembros)
+        && (!soloATCPY() || conJefaPY(request.resource.data.miembros));
       // Los miembros y el tipo no cambian después de creado: nadie se agrega solo a un chat ajeno.
-      allow update: if eqPY() && eqChatOk(chat) && (chat == 'general' || yo() in resource.data.miembros)
+      allow update: if eqPY() && eqChatOk(chat) && (chat == 'general' || yo() in resource.data.miembros) && chatATCPY(resource.data.miembros)
         && request.resource.data.miembros == resource.data.miembros && request.resource.data.tipo == resource.data.tipo;
       match /msg/{m} {
-        allow read: if eqPY() && (chat == 'general' || yo() in get(/databases/$(database)/documents/py_eq_chat/$(chat)).data.miembros);
+        allow read: if eqPY() && ((chat == 'general' && !soloATCPY()) || yo() in get(/databases/$(database)/documents/py_eq_chat/$(chat)).data.miembros);
         allow create: if eqPY() && (chat == 'general' || yo() in get(/databases/$(database)/documents/py_eq_chat/$(chat)).data.miembros)
+          && (!soloATCPY() || chatATCPY(get(/databases/$(database)/documents/py_eq_chat/$(chat)).data.miembros))
           && eqMsgOk();
       }
     }
     match /py_eq_tarea/{id} {
       allow read: if eqPY() && yo() in resource.data.miembros;
-      allow create: if eqPY() && eqTareaOk();
+      allow create: if eqPY() && eqTareaOk() && (!soloATCPY() || request.resource.data.para == yo() || conJefaPY(request.resource.data.miembros));
       allow update: if eqPY() && yo() in resource.data.miembros && cambiaSolo(['estado', 'hecho']) && request.resource.data.estado in ['pendiente', 'hecha'];
     }
 
@@ -761,6 +778,7 @@ service cloud.firestore {
       allow read: if veComercial() || ((id == 'modulos_bolivia' || id == 'modulos_paraguay' || id == 'modulos_hybrid') && sesion());
       // La dirección del puente de cámaras (doc «camaras») también la puede cambiar Dirección.
       allow write: if central() || (id == 'camaras' && permiso('direccion'))
+        || (id == 'atc_jefa' && (permiso('administracion') || permiso('direccion')) && jefaOk())
         || ((id == 'modulos_bolivia' || id == 'modulos_paraguay' || id == 'modulos_hybrid') && permiso('direccion'));
     }
     // Comisiones confirmadas con las ventas del ERP (las escribe el tablero del Jefe de ATC o Administración).
@@ -1325,7 +1343,7 @@ service cloud.firestore {
     }
     match /py_com_config/{id} {
       allow read: if veComercialPY();
-      allow write: if centralPY();
+      allow write: if centralPY() || (id == 'atc_jefa' && (permisoPY('administracion') || permisoPY('direccion')) && jefaOk());
     }
     match /py_com_ejecutiva/{uid} {
       allow read: if veComercialPY();

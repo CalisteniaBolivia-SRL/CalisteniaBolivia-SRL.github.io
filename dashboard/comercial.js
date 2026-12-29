@@ -174,6 +174,7 @@
             llamar(T.guiones).then(function (r) { S.guiones = filas(r); }),
             /* Panel de ventas: la semana (de sábado a viernes) y los pagos. */
             llamar(T.gestiones, { desde: hace(8), hasta: hoy() }).then(function (r) { S.gestSemana = filas(r); }),
+            llamar("comercial_jefa_asegurar").then(null, function () {}),
             llamar("comercial_pagos").then(function (r) { S.pagos = filas(r); }, function () { S.pagos = []; }),
             llamar("comercial_roster").then(function (r) { S.roster = filas(r); S.quitadas = (r && r.quitadas) || {}; }, function () { S.roster = S.roster || []; }),
             S.sucursales.length ? null : llamar(T.sucursales).then(function (r) { S.sucursales = filas(r).map(function (s) { return String(s.descripcion || s).trim(); }); })
@@ -405,7 +406,7 @@
         }
         if (!MASTER) { if (yoListo(c)) window.ATC_milista.montar(c, ctxLista(S.yo, false)); return; }
         if (S.tab === "panel" && window.ATC_panel && !S.sinHerramientas) {
-            window.ATC_panel.montar(c, { equipo: S.equipo, asignaciones: S.asignaciones, gestiones: S.gestSemana || [], sinVincular: S.sinVincular || [], avance: (window.COM_vivo && COM_vivo.avance) || S.avance || null, comEstado: S.comLeidas ? null : S.comError ? "No se pudieron leer las ventas: " + S.comError : "Leyendo las ventas de caja…", comisiones: S.comRecientes || [], pagos: S.pagos || [],
+            window.ATC_panel.montar(c, { equipo: S.equipo, asignaciones: S.asignaciones, ultimas: S.ultimas, gestiones: S.gestSemana || [], sinVincular: S.sinVincular || [], avance: (window.COM_vivo && COM_vivo.avance) || S.avance || null, comEstado: S.comLeidas ? null : S.comError ? "No se pudieron leer las ventas: " + S.comError : "Leyendo las ventas de caja…", comisiones: S.comRecientes || [], pagos: S.pagos || [],
                 ultimoContacto: ultimoPorChica(), llamar: llamar, avisar: avisar, recargar: cargar,
                 verLista: function (k) { S.verKey = k; ir("verlista"); }, irAEquipo: function () { S.tab = "equipo"; pintar(); window.scrollTo(0, 0); }, irAPlan: window.ATC_plan ? function () { ir(TAB_PLAN[0]); } : null });
             return;
@@ -496,8 +497,8 @@
         S.asignaciones.forEach(function (a) {
             var x = por[a.key_ejecutiva]; if (!x || !a.lote || a.renovo || Number(a.estado == null ? 1 : a.estado) <= 0) return;
             x.asignados++; if (String(a.lote) > x.ultimoLote) x.ultimoLote = String(a.lote);
-            var u = ult[a.key_cliente]; if (!u || String(u.fecha_on) < String(a.fecha_on)) x.pendientes++;
         });
+        Object.keys(por).forEach(function (k) { por[k].pendientes = ATC_cupo.dia(S.asignaciones, ult, h, k).pendientes.length; });
         return Object.keys(por).map(function (k) { var x = por[k];
             x.problema = !x.asignados ? "sin lista" : !x.pendientes ? "terminó su lista" : x.ultimoLote.slice(0, 10) < h ? "lista de " + fecha(x.ultimoLote.slice(0, 10)) : x.pendientes < 5 ? "le quedan " + x.pendientes : null;
             return x; });
