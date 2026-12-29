@@ -6,13 +6,14 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Roles del ERP · Centro de mando</title>
 <link rel="icon" href="../images/132458707.png">
+<script src="embebido.js?v=1"></script>
 <link rel="stylesheet" href="tablero-base.css?v=1">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=22"></script>
-<script src="modulos.js?v=98"></script>
+<script src="modulos.js?v=99"></script>
 <script src="holding-logica.js?v=11"></script>
 <script>
 (function () {
@@ -90,7 +91,7 @@
   $("cm-quien").textContent = window.CM_USUARIO ? "Hola, " + CM_USUARIO.nombre : "";
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
   /* Módulos que se pueden elegir (Mi entrenamiento y Mi carrera son de todos: no se eligen). */
-  var ELEGIBLES = M.lista.filter(function (m) { return !m.todos || m.elegible; });
+  var ELEGIBLES = M.lista.filter(function (m) { return !m.auto && (!m.todos || m.elegible); });
   /* Permisos de datos que necesita cada módulo (mismos nombres que /centro_mando). De los que sirven para un módulo
      se toma el más bajo, y si otro módulo del rol ya dio uno que sirve, no se agrega nada: así un rol de ATC no recibe
      Dirección por un módulo que también ve Dirección (antes se tomaba el primero de la lista). */

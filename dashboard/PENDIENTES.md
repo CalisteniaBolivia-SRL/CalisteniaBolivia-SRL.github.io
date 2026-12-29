@@ -2,6 +2,14 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## CRM (29/12/2026) · `dashboard/crm.{html,js,css}` + `crm-logica.js` + `embebido.js`
+Un solo CRM que reúne los módulos que ya existen (pestañas embebidas), en Bolivia y Paraguay. Por fases; cada una se publica y se prueba antes de seguir.
+- **Fase 1, hecha**: secciones y pestañas con los módulos actuales, menú de celular, tarjetas sueltas ocultas solo a quien ve el CRM (`DENTRO` en `modulos.js`). No se elige en Roles (`auto`): acompaña a los módulos que reúne.
+- **Fase 2**: Contactos (buscador y ficha única desde el servidor, posibles duplicados, cada ATC solo sus clientes) y embudo único (ads_lead, ref_ventas, ManyChat, formulario web); leads sin compra a la cola de las ATC.
+- **Fase 3**: correo masivo por Bird y «Mi día» (com_tarea, adm_tarea, eq_tarea). **Fase 4**: bandeja única, avisos sin repetir canal, reclamos y portada de reportes. **Fase 5**: niveles Lectura / Operar / Total en las reglas.
+- Decide Dirección antes de la Fase 4: con cuál sigue WhatsApp de Bolivia, MyChatBot (donde está hoy el número) o ManyChat.
+- Punto de equilibrio de Bolivia corregido a Bs 700.000 en `meta.js` y `sedes.js` (era 600.000).
+
 ## Virales (29/12/2026) · `dashboard/virales.*` + `functions/virales.js` + `virales-logica.js`
 Hecho en los dos países: búsqueda, puntaje, análisis, guion, tareas, vista para grabar, resultados y tope de gasto. 23 pruebas en `pruebas/virales.test.js`.
 Falta para ponerlo en marcha:

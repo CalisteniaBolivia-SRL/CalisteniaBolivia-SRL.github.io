@@ -48,6 +48,7 @@
     if (["hoy", "calendario", "atencion", "config"].indexOf(estado.pestana) < 0) estado.pestana = "hoy";
     if (["conversaciones", "aprobar", "tiktok", "historial"].indexOf(estado.sub) < 0) estado.sub = "conversaciones";
     if (/#calendario\b/.test(location.hash) || /[?&]pieza=/.test(location.search)) estado.pestana = "calendario";
+    if (/#atencion\b/.test(location.hash)) { estado.pestana = "atencion"; estado.sub = "conversaciones"; }   // desde el CRM → Conversaciones
     /* Admin = Dirección o Administración del país: el único que ve claves, webhooks, reglas del bot y conexión de cuentas. */
     function esAdmin() { return !!(window.CMFB && (CMFB.tieneRolPais("direccion") || CMFB.tieneRolPais("administracion"))); }
     function en(sub) { return estado.pestana === "atencion" && estado.sub === sub; }
