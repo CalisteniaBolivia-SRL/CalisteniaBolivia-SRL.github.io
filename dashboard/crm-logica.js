@@ -50,7 +50,7 @@
        (Dirección ve «Contactos» en preparación). Cuando esté publicada y probada, poner servidor en true y subir ?v= en crm.html. */
     /* Lo mismo para Correo masivo y su función «crmCorreo»: necesita además la clave de Bird. */
     /* Reclamos: necesita sus reglas publicadas (crm_reclamo). */
-    var CONF = { servidor: false, correo: false, reclamos: false };
+    var CONF = { servidor: false, correo: false, reclamos: true };
     /* Páginas propias del CRM (src con permisos): no son módulos. Las ve quien tiene uno de esos permisos y además alguno de los módulos
        de «con»: así, si Dirección eligió los módulos de su rol, manda el rol. El servidor vuelve a revisar el permiso. */
     function propia(t, o, por) {
