@@ -135,7 +135,7 @@
         var iMeta = el("input", { type: "number", min: "0", step: PY ? "1000000" : "1000", value: String(CFG.meta || EQUILIBRIO) });
         var campos = [["renovacion", "Renovación extra (puntos)"], ["recuperacion", "Vencidos que vuelven (%)"], ["referidos", "Alumnos que traen un amigo (%)"], ["ticket", "Promos que pasan a regular (%)"]];
         var ins = {}; campos.forEach(function (c) { ins[c[0]] = el("input", { type: "number", min: "0", max: "100", step: "1", value: String(sup[c[0]]) }); });
-        var b = el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar", onclick: function () {
+        var b = el("button", { "data-tot": "reportes", type: "button", class: "op-btn is-fuerte", text: "Guardar", onclick: function () {
             var m = Number(iMeta.value); if (!(m > 0)) { msg("Poné una meta mayor a cero.", "warn"); return; }
             var s = {}; campos.forEach(function (c) { var v = Number(ins[c[0]].value); s[c[0]] = v >= 0 && v <= 100 ? v : M.SUPUESTOS[c[0]]; });
             var d = { meta: m, sup: s, por: (window.CM_USUARIO && CM_USUARIO.nombre) || "", fecha: new Date().toISOString() };

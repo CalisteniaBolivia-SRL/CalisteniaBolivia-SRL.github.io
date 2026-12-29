@@ -14,7 +14,7 @@ const admin = require("firebase-admin");
 const { onRequest } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 if (!admin.apps.length) admin.initializeApp();
-const L = require("./crm-logica");
+const L = require("./crm-logica"), NIV = require("./crm-niveles");
 
 const REGION = "southamerica-east1";
 const ORIGENES = ["https://calisteniabolivia-srl.github.io"].concat(process.env.ORIGEN_EXTRA ? [process.env.ORIGEN_EXTRA] : []);
@@ -32,8 +32,9 @@ function accesoDe(t, pais, ahora) {
     const tiene = (a) => a.some((x) => l.indexOf(x) >= 0);
     const amplio = tiene(["direccion", "administracion", "jefe_atc"]), atc = tiene(["atc", "atencion"]), mkt = tiene(["marketing"]);
     if (!amplio && !atc && !mkt) return null;
-    return { uid: t.uid || t.sub, nombre: L.corto(t.nombre, 120) || "Usuario", amplio, atc, contactos: amplio || atc, anuncios: amplio || atc || mkt, referidos: amplio || atc,
-        chats: tiene(["marketing", "direccion"]), publicidad: tiene(["marketing", "direccion", "administracion"]), asigna: amplio };
+    const nc = NIV.de(t, pais, "contactos"), nv = NIV.de(t, pais, "ventas");
+    return { nc, nv, uid: t.uid || t.sub, nombre: L.corto(t.nombre, 120) || "Usuario", amplio, atc, contactos: amplio || atc, anuncios: amplio || atc || mkt, referidos: amplio || atc,
+        chats: tiene(["marketing", "direccion"]), publicidad: tiene(["marketing", "direccion", "administracion"]), asigna: amplio && nv > 2 };
 }
 
 /* deps: { db, clientes(pais) → filas del ERP, calistenia(nombre, args) → MCP de Bolivia, ahora() }. */
@@ -192,7 +193,7 @@ function crear(deps) {
                 plan: ult ? { paquete: ult.paquete, inicio: ult.inicio, fin: ult.fin, vigente: ult.fin >= h } : null, compras: com ? com.slice(0, 20) : null,
                 asistencia: pais === "paraguay" ? { sin_datos: true } : asis ? { ultima: asis.ultima_asistencia || null, dias30: asis.asistencias_30_dias, sucursal: asis.sucursal_ultima_asistencia || null } : null,
                 gestiones: gest.slice(0, 40), tareas, conversaciones: chats === null && !A.chats ? null : (chats || []).map((x) => ({ canal: x.canal || x.plataforma || null, texto: L.corto(x.ultimo_texto, 160), fecha: x.fecha_ultimo || null, estado: x.estado_atencion || null })),
-                prospectos: prosp, consentimiento: cons.exists ? cons.data() : null, parecidos: A.amplio ? [].concat(...u.map((g) => g.clientes)).filter((x, i, l) => x.id !== id && l.findIndex((y) => y.id === x.id) === i) : [], avisos: [...new Set(avisos)] };
+                prospectos: prosp, opera: A.nc > 1, consentimiento: cons.exists ? cons.data() : null, parecidos: A.amplio ? [].concat(...u.map((g) => g.clientes)).filter((x, i, l) => x.id !== id && l.findIndex((y) => y.id === x.id) === i) : [], avisos: [...new Set(avisos)] };
         },
         async consentir(pais, A, b) {
             const id = String(b.id || ""), v = {}; await ACC.permitido(pais, A, id);
@@ -225,7 +226,7 @@ function crear(deps) {
             if (q) l = l.filter((p) => L.llano(p.nombre).indexOf(q) >= 0 || (qn.length >= 4 && (L.dig(p.telefono) + " " + L.dig(p.ci)).indexOf(qn) >= 0));
             const etapas = {}, pag = b.paginas || {};
             L.ETAPAS.forEach((e) => { const x = L.ordenar(l.filter((p) => p.etapa === e), h); etapas[e] = { total: x.length, filas: x.slice(0, por * Math.min(20, 1 + (Number(pag[e]) || 0))).map((p) => Object.assign({}, p, { historial: (p.historial || []).slice(-8) })) }; });
-            const out = { total, etapas, resumen, origenes, hoy: h, asigna: A.asigna, solo_anuncios: !A.referidos, uid: A.uid };
+            const out = { total, etapas, resumen, origenes, hoy: h, opera: A.nv > 1, asigna: A.asigna, solo_anuncios: !A.referidos, uid: A.uid };
             if (A.asigna) { const eq = await equipo(pais); out.equipo = Object.keys(eq).filter((k) => eq[k].activa).map((k) => ({ key: k, nombre: eq[k].nombre })).sort((a, z) => a.nombre.localeCompare(z.nombre)); }
             return out;
         },
@@ -277,6 +278,9 @@ function crear(deps) {
         if (!A) throw mal("Tu usuario no tiene permiso para el CRM en este país.", 403);
         if (CONTACTOS.indexOf(a) >= 0) { if (!A.contactos) throw mal("Tu rol no ve la ficha de los clientes.", 403); }
         else if (EMBUDO.indexOf(a) < 0) throw mal("Acción desconocida.");
+        /* Nivel de su rol (Roles): Lectura mira, Operar trabaja, Total también asigna y revisa repetidos. */
+        const pide = { consentir: ["nc", 2], decidir: ["nc", 3], tomar: ["nv", 2], mover: ["nv", 2], asignar: ["nv", 3] }[a];
+        if (pide && A[pide[0]] < pide[1]) throw mal(A[pide[0]] < 2 ? "Tu rol puede mirar esta sección, pero no cambiar nada." : "Ese cambio lo hace quien tiene el nivel Total.", 403);
         return ACC[a](pais, A, b);
     }
     /* Cada 6 horas: índice al día y ventas de los interesados abiertos que ya compraron (Ganado solo, sin que nadie lo marque). */

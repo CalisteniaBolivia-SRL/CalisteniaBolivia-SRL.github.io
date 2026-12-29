@@ -27,7 +27,7 @@
         var f = el("form", { class: "cd-form", onsubmit: function (e) {
             e.preventDefault(); var q = E.eq.filter(function (x) { return x.key === r.value; })[0], v = L.revisar({ cliente: c.value, telefono: t.value, sucursal: s.value, canal: k.value, detalle: d.value, plazo: p.value, responsable: r.value, responsable_nombre: q && q.nombre }, h); if (v.error) return malo(f, v.error);
             var a = new Date().toISOString(); guardar(f, function () { return col("crm_reclamo").add(Object.assign(v.datos, { estado: "abierto", solucion: "", fecha_on: a, fecha_edicion: a, creado_por: E.yo, creado_nombre: String(CMFB.nombre() || "").slice(0, 120), editado_por: E.yo, historial: [{ f: a, por: String(CMFB.nombre() || "").slice(0, 120), que: "Cargó el reclamo" }] })); }, "Reclamo cargado para " + v.datos.responsable_nombre + ".");
-        } }, [campo("Cliente", c), campo("Teléfono (opcional)", t), campo("Sucursal", s), campo("Por dónde llegó", k), campo("Qué pasó", d, true), campo("Lo resuelve", r), campo("Plazo", p), el("p", { class: "op-msg", role: "status" }), el("button", { type: "submit", class: "op-btn is-rojo", text: "Cargar reclamo" })]);
+        } }, [campo("Cliente", c), campo("Teléfono (opcional)", t), campo("Sucursal", s), campo("Por dónde llegó", k), campo("Qué pasó", d, true), campo("Lo resuelve", r), campo("Plazo", p), el("p", { class: "op-msg", role: "status" }), el("button", { "data-op": "atencion", type: "submit", class: "op-btn is-rojo", text: "Cargar reclamo" })]);
         D.ventana("Nuevo reclamo", [f]); c.focus();
     }
     function abrir(x) {
@@ -37,11 +37,11 @@
             var q = E.eq.filter(function (z) { return z.key === re.value; })[0], a = new Date().toISOString(), que = [];
             if (es.value !== x.estado) que.push("Pasó a «" + L.ESTADOS[es.value] + "»"); if (so.value.trim() !== (x.solucion || "")) que.push("Anotó la solución");
             var c = { estado: es.value, solucion: so.value.trim(), fecha_edicion: a, editado_por: E.yo };
-            if (E.manda) { if (!pl.value) return malo(f, "Falta el plazo."); if (re.value !== x.responsable) { que.push("Se lo pasó a " + (q ? q.nombre : "")); c.responsable = re.value; c.responsable_nombre = q ? q.nombre : ""; } if (pl.value !== x.plazo) { que.push("Plazo: " + D.fecha(pl.value)); c.plazo = pl.value; } }
+            if (E.reparte) { if (!pl.value) return malo(f, "Falta el plazo."); if (re.value !== x.responsable) { que.push("Se lo pasó a " + (q ? q.nombre : "")); c.responsable = re.value; c.responsable_nombre = q ? q.nombre : ""; } if (pl.value !== x.plazo) { que.push("Plazo: " + D.fecha(pl.value)); c.plazo = pl.value; } }
             if (!que.length) return D.cerrar();
             c.historial = (x.historial || []).concat([{ f: a, por: String(CMFB.nombre() || "").slice(0, 120), que: que.join(". ") }]).slice(-40);
             guardar(f, function () { return col("crm_reclamo").doc(x.key).update(c); }, "Reclamo de " + x.cliente + " actualizado.");
-        } }, [campo("Estado", es)].concat(E.manda ? [campo("Lo resuelve", re), campo("Plazo", pl)] : []).concat([campo("Solución", so, true), el("p", { class: "op-msg", role: "status" }), el("button", { type: "submit", class: "op-btn is-rojo", text: "Guardar" })]));
+        } }, [campo("Estado", es)].concat(E.reparte ? [campo("Lo resuelve", re), campo("Plazo", pl)] : []).concat([campo("Solución", so, true), el("p", { class: "op-msg", role: "status" }), el("button", { "data-op": "atencion", type: "submit", class: "op-btn is-rojo", text: "Guardar" })]));
         D.ventana(x.cliente, [el("p", { class: "cd-sub", text: [x.sucursal, L.CANALES[x.canal], "cargado el " + D.fecha(x.fecha_on) + (x.creado_nombre ? " por " + x.creado_nombre : "")].filter(Boolean).join(" · ") }), D.contacto(x.telefono), el("blockquote", { text: x.detalle }), E.manda ? null : el("p", { class: "cd-sub", text: "Lo resuelve " + (x.responsable_nombre || "—") + ", hasta el " + D.fecha(x.plazo) + "." }), f,
             el("section", { class: "cd-bloque" }, [el("h3", { text: "Historial" }), el("ul", { class: "cd-lineas" }, (x.historial || []).slice().reverse().map(function (y) { return el("li", {}, [el("time", { text: D.fecha(y.f) }), el("span", { text: y.que + (y.por ? " · " + y.por : "") })]); }))])]);
     }
@@ -53,5 +53,5 @@
         v.appendChild(l.length ? el("ul", { class: "cd-lista" }, l.map(function (r) { var s = L.situacion(r, h); return el("li", {}, [el("button", { type: "button", onclick: function () { abrir(r); } }, [el("span", {}, [el("b", { text: r.cliente }), " " + r.detalle.slice(0, 90) + (r.detalle.length > 90 ? "…" : "")]), el("span", {}, [[L.ESTADOS[r.estado], r.responsable_nombre, r.sucursal].filter(Boolean).join(" · ") + (L.vivo(r) ? " · " : ""), L.vivo(r) ? el("em", { class: "rc-" + s, text: s === "vencido" ? "Venció el " + D.fecha(r.plazo) : s === "hoy" ? "Vence hoy" : "Hasta el " + D.fecha(r.plazo) }) : null])])]); })) : el("p", { class: "op-muted", text: E.v === "vivos" ? "No hay reclamos sin resolver." : "Todavía no se cerró ningún reclamo." }));
     }
     $("rc-nuevo").addEventListener("click", nuevo);
-    CMFB.listo.then(function () { if (!CMFB.sesionVigente()) { D.msg("Tu sesión venció. Volvé a entrar al centro de mando.", "bad"); return; } E.yo = CMFB.usuarioKey(); E.manda = ["direccion", "administracion", "jefe_atc"].some(tiene); return cargar(); });
+    CMFB.listo.then(function () { if (!CMFB.sesionVigente()) { D.msg("Tu sesión venció. Volvé a entrar al centro de mando.", "bad"); return; } E.yo = CMFB.usuarioKey(); E.manda = ["direccion", "administracion", "jefe_atc"].some(tiene); E.reparte = E.manda && (!window.CRM_NIVEL || CRM_NIVEL.total("atencion")); return cargar(); });
 })();

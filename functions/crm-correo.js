@@ -56,6 +56,7 @@ function crear(deps) {
     const nota = (c, A, que) => (c.historial || []).concat([{ f: iso(), por: A.nombre, que }]).slice(-40);
     async function cambiar(r, de, fn) { return db.runTransaction(async (t) => { const d = await t.get(r), c = d.data(); if (!d.exists || de.indexOf(c.estado) < 0) throw mal("La campaña cambió de estado. Actualizá la lista.", 409); t.update(r, fn(c)); }); }
 
+    const LEE = ["inicio", "contar", "vista"];
     const ACC = {
         async inicio(pais, A) {
             const [cs, ps, k] = await Promise.all([docs(col(pais, "campana").orderBy("editado", "desc").limit(60)), docs(col(pais, "plantilla")), cfg(pais)]);
@@ -118,6 +119,7 @@ function crear(deps) {
     async function atender(b, token) {
         const pais = b.pais === "paraguay" ? "paraguay" : "bolivia", A = accesoDe(token, pais, ahora()), a = String(b.accion || "");
         if (!A) throw mal("Correo masivo es de Marketing y Dirección.", 403);
+        if (LEE.indexOf(a) < 0 && require("./crm-niveles").de(token, pais, "marketing") < 2) throw mal("Tu rol puede mirar Marketing, pero no cambiar nada.", 403);
         if (!Object.prototype.hasOwnProperty.call(ACC, a)) throw mal("Acción desconocida.");
         return ACC[a](pais, A, b);
     }

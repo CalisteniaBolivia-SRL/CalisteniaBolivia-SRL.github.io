@@ -14,7 +14,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
-<script src="cm-firebase.js?v=22"></script>
+<script src="cm-firebase.js?v=23"></script>
+<script src="crm-niveles.js?v=1"></script>
+<script src="crm-nivel-pantalla.js?v=1" data-secciones="automatizaciones"></script>
 <script>
 /* Dirección, Administración, Jefa de ATC, Contabilidad y Supervisores. Siempre con el usuario del ERP. */
 (function () {
@@ -57,8 +59,8 @@
   <p class="op-msg" id="op-estado" role="status" aria-live="polite">Cargando…</p>
   <div id="au-vista"></div>
 </main>
-<script src="manychat-envio.js?v=2"></script>
-<script src="automatizaciones.js?v=6"></script>
+<script src="manychat-envio.js?v=3"></script>
+<script src="automatizaciones.js?v=7"></script>
 <script>
 (function () {
     var qn = document.getElementById("cm-quien"); if (qn && window.CM_USUARIO) qn.textContent = "Hola, " + window.CM_USUARIO.nombre;

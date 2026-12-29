@@ -38,8 +38,8 @@
         else caja.appendChild(el("span", { text: o.id === "general" ? "Sin QR general todavía. Cargalo primero: es el que se usa donde no haya otro." : "Sin QR propio." }));
         var estado = activo ? el("span", { class: "op-chip is-ok", text: "Propio" }) : propio && propio.imagen ? el("span", { class: "op-chip is-warn", text: "Pausado" }) : hereda ? el("span", { class: "op-chip", text: "Usa el general" }) : el("span", { class: "op-chip is-bad", text: "Sin QR" });
         var acc = el("div", { class: "op-acc" }, [
-            el("button", { type: "button", class: "op-btn is-fuerte", text: propio && propio.imagen ? "Cambiar" : "Cargar QR", onclick: function () { editar(o); } }),
-            propio && propio.imagen ? el("button", { type: "button", class: "op-btn", text: propio.activo === false ? "Reactivar" : "Pausar", onclick: function () { pausar(o, propio.activo === false); } }) : null,
+            el("button", { "data-tot": "cobros", type: "button", class: "op-btn is-fuerte", text: propio && propio.imagen ? "Cambiar" : "Cargar QR", onclick: function () { editar(o); } }),
+            propio && propio.imagen ? el("button", { "data-tot": "cobros", type: "button", class: "op-btn", text: propio.activo === false ? "Reactivar" : "Pausar", onclick: function () { pausar(o, propio.activo === false); } }) : null,
             (activo || hereda) ? el("a", { class: "op-btn", href: linkPantalla(o), target: "_blank", rel: "noopener", text: "Pantalla de caja" }) : null
         ]);
         return el("article", { class: "op-card qr-card" }, [
@@ -71,7 +71,7 @@
     function pintarAgregar() {
         var box = $("qr-agregar"); box.textContent = "";
         var nombre = el("input", { type: "text", maxlength: "60", placeholder: "Nombre de la sucursal (ej. Asunción Centro)" });
-        var b = el("button", { type: "button", class: "op-btn", text: "Agregar sucursal" });
+        var b = el("button", { "data-tot": "cobros", type: "button", class: "op-btn", text: "Agregar sucursal" });
         b.addEventListener("click", function () {
             var n = nombre.value.trim(); if (n.length < 3) { msg("Escribí el nombre de la sucursal.", "warn"); return; }
             var key = "manual-" + n.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);

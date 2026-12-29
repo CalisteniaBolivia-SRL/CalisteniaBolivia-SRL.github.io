@@ -17,7 +17,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
-<script src="cm-firebase.js?v=22"></script>
+<script src="cm-firebase.js?v=23"></script>
+<script src="crm-niveles.js?v=1"></script>
+<script src="crm-nivel-pantalla.js?v=1" data-secciones="tareas"></script>
 <script>
 /* Tareas de Administración: las cargan y siguen Administración y Dirección. Siempre con el usuario del ERP, de Bolivia o de Paraguay. */
 (function () {
@@ -45,7 +47,7 @@
       <h1 class="op-titulo">Tareas de Administración</h1>
       <p class="op-muted">Lo que hay por hacer, ordenado por prioridad. El administrador carga y marca lo que se hizo; Dirección lo ve, comenta y decide. Así coordinan en un solo lugar.</p>
     </div>
-    <div class="op-herr"><button type="button" class="op-btn is-fuerte" id="tk-nueva">+ Nueva tarea</button></div>
+    <div class="op-herr"><button type="button" class="op-btn is-fuerte" id="tk-nueva" data-tot="tareas">+ Nueva tarea</button></div>
   </header>
   <p class="op-msg" id="op-estado" role="status" aria-live="polite">Cargando…</p>
   <section class="op-card is-rojo" id="tk-form" hidden></section>
@@ -53,6 +55,6 @@
   <div class="op-acc" id="tk-filtros"></div>
   <div class="tk-tablero" id="tk-tablero"></div>
 </main>
-<script src="tareas.js?v=5"></script>
+<script src="tareas.js?v=6"></script>
 </body>
 </html>

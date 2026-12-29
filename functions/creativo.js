@@ -187,6 +187,7 @@ exports.creativo = onRequest({ region: "southamerica-east1", cors: ORIGENES, sec
     const pais = c.pais === "paraguay" ? "paraguay" : "bolivia";
     const t = await verificar(req, pais);
     if (!t) return res.status(401).json({ error: "Entrá al centro de mando con un usuario del ERP con permiso de Marketing, Jefe de ATC o Dirección" + (pais === "paraguay" ? " en Paraguay" : "") + "." });
+    if (["calendario", "publicador_cuentas"].indexOf(c.accion) < 0 && require("./crm-niveles").de(t, pais, "marketing") < 2) return res.status(403).json({ error: "Tu rol puede mirar Marketing, pero no cambiar nada." });
     try {
         if (c.accion === "imagen") {
             if (frenado(t.uid, 1)) return res.status(429).json({ error: "Muchos pedidos seguidos. Esperá unos minutos." });

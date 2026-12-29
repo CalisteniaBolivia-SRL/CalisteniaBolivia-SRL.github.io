@@ -70,6 +70,8 @@
 
     /* Recordatorio automático a los que vencen pronto: una vez por día y por país (el primero que abre el CRM lo dispara). */
     function auto() {
+        /* Con «Lectura» no se dispara: gastaría la única corrida del día sin enviar nada. */
+        if (window.CRM_NIVEL && (!CRM_NIVEL.opera("atencion") || !CRM_NIVEL.opera("automatizaciones") || !CRM_NIVEL.opera("conversaciones"))) return Promise.resolve(null);
         return config().then(function (cfg) {
             var a = cfg.auto || {}; if (!a.activo || !a.ns) return null;
             var ref = db().collection("mc_corrida").doc(PAIS + "_" + hoy());

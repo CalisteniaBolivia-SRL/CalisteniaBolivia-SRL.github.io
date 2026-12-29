@@ -12,8 +12,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
-<script src="cm-firebase.js?v=22"></script>
+<script src="cm-firebase.js?v=23"></script>
 <script src="modulos.js?v=100"></script>
+<script src="crm-niveles.js?v=1"></script>
 <script src="holding-logica.js?v=11"></script>
 <script>
 (function () {
@@ -66,6 +67,8 @@
   .rl-atc { margin-top: 22px; } .rl-atc h3 { font-size: 15px; margin: 0 0 6px; }
   .rl-tabla { border-collapse: collapse; width: 100%; font-size: 13px; } .rl-tabla th, .rl-tabla td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--kl-2B2E33); vertical-align: top; }
   .rl-tabla th { color: var(--kt-8D9299); font-weight: 600; } .rl-tabla td.is-ok { color: var(--kt-6FCF97, #6FCF97); } .rl-tabla td.is-bad { color: var(--kt-E5736B); }
+  .rl-niv { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--kl-2B2E33); }
+  .rl-niv small { display: block; color: var(--kt-A4A8AF); font-size: 12px; margin-top: 2px; } .rl-niv select { flex: 0 0 auto; }
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
 <link rel="stylesheet" href="sala.css?v=3">
@@ -143,8 +146,13 @@
     return p ? p.id : "personalizado";
   }
   /* Guarda los módulos de un rol (un solo lugar para todo: tarjeta, asignación rápida y copiar). */
-  function guardarRol(key, nombre, d, mods) {
+  /* Niveles del CRM por sección (Lectura, Operar, Total). Aparece solo cuando el servidor ya manda los niveles en la sesión:
+     antes de eso, guardarlos no limitaría a nadie. */
+  var N = window.CRM_NIV, CON_NIVELES = false;
+  try { CON_NIVELES = !!(JSON.parse(localStorage.getItem("cm_por_rol") || "{}").niveles); } catch (e) {}
+  function guardarRol(key, nombre, d, mods, niveles) {
     var doc = { pais: pais, rol: nombre, modulos: mods.slice(), tableros: tablerosDe(mods), por: (window.CM_USUARIO && CM_USUARIO.nombre) || "", fecha: new Date().toISOString() };
+    var nv = N.limpiar(niveles, mods); if (Object.keys(nv).length) doc.niveles = nv;
     return firebase.firestore().collection("cm_rol_cfg").doc(key).set(doc).then(function () { d.cfg[key] = doc; return doc; });
   }
   function sinElegirTxt(d) { return d.solo ? "Sin elegir · entra, pero no ve ningún módulo" : "Sin elegir · ve todo lo que le dé el ERP"; }
@@ -186,7 +194,7 @@
     sum.appendChild(est); det.appendChild(sum);
     var cuerpo = el("div", "rl-cuerpo");
     if (gente.length) cuerpo.appendChild(el("p", "rl-gente", "Con este rol: " + gente.join(", ") + "."));
-    var marcados = cfg ? cfg.modulos.slice() : [];
+    var marcados = cfg ? cfg.modulos.slice() : [], niveles = Object.assign({}, cfg && cfg.niveles), cajaNiv = el("div", "rl-area rl-niveles");
     grupos().forEach(function (g) {
       var a = el("div", "rl-area"), h3 = el("h3", "", g.nombre + " "), todo = el("button", "rl-mini", "marcar toda el área"); todo.type = "button";
       h3.appendChild(todo); a.appendChild(h3);
@@ -206,6 +214,18 @@
       });
       a.appendChild(grid); cuerpo.appendChild(a);
     });
+    function pintarNiveles() {
+      cajaNiv.textContent = ""; var l = N.SECCIONES.filter(function (x) { return N.tiene(x, marcados); }); if (!CON_NIVELES || !l.length) return;
+      cajaNiv.appendChild(el("h3", "", "Qué puede hacer en cada sección del CRM"));
+      cajaNiv.appendChild(el("p", "rl-muted", tablerosDe(marcados).indexOf("direccion") >= 0 ? "Ojo: este rol recibe el permiso de Dirección por alguno de sus módulos, y Dirección siempre tiene Total: los niveles no lo limitan." : "Lectura: mira y no cambia nada. Operar: hace el trabajo de todos los días. Total: además reparte, configura y borra. Si una persona tiene varios roles, vale el nivel más alto."));
+      l.forEach(function (x) {
+        var f = el("label", "rl-niv"), t = el("span"), s = el("select", "rl-sel"), q = el("small", ""), v = niveles[x.id] || "total";
+        var decir = function () { q.textContent = s.value === "lectura" ? "Solo mira." : s.value === "operar" ? x.operar + "." : x.total + "."; };
+        [["lectura", "Lectura"], ["operar", "Operar"], ["total", "Total"]].forEach(function (o) { s.appendChild(new Option(o[1], o[0])); }); s.value = v; decir();
+        s.onchange = function () { if (s.value === "total") delete niveles[x.id]; else niveles[x.id] = s.value; decir(); msg.textContent = "Sin guardar"; msg.className = "rl-msg"; };
+        t.appendChild(el("b", "", x.nombre)); t.appendChild(q); f.appendChild(t); f.appendChild(s); cajaNiv.appendChild(f);
+      });
+    }
     var pl = el("div", "rl-acc"), sel = el("select", "rl-sel");
     sel.appendChild(new Option("Aplicar plantilla…", ""));
     PLANTILLAS.forEach(function (p) { sel.appendChild(new Option(p.nombre, p.id)); });
@@ -220,16 +240,17 @@
     Object.keys(d.cfg).filter(function (k) { return k !== key; }).forEach(function (k) { cop.appendChild(new Option(d.roles[k] || k, k)); });
     cop.onchange = function () {
       var o = d.cfg[cop.value]; if (!o) return;
-      marcados = o.modulos.slice(); cuerpo.querySelectorAll(".rl-mods input").forEach(function (i) { i.checked = marcados.indexOf(i.value) >= 0; });
+      marcados = o.modulos.slice(); niveles = Object.assign({}, o.niveles); cuerpo.querySelectorAll(".rl-mods input").forEach(function (i) { i.checked = marcados.indexOf(i.value) >= 0; });
       msg.textContent = "Copiado de «" + (d.roles[cop.value] || cop.value) + "». Revisá y apretá Guardar."; msg.className = "rl-msg"; cop.value = "";
     };
     if (cop.options.length > 1) pl.appendChild(cop);
     cuerpo.insertBefore(pl, cuerpo.querySelector(".rl-area"));
+    cuerpo.appendChild(cajaNiv); cuerpo.addEventListener("change", function (e) { if (!cajaNiv.contains(e.target)) pintarNiveles(); }); cuerpo.addEventListener("click", function (e) { if (e.target.className === "rl-mini") pintarNiveles(); });
     var acc = el("div", "rl-acc"), guardar = el("button", "rl-btn", "Guardar"), quitar = el("button", "rl-btn is-sec", "Quitar lo elegido"), msg = el("span", "rl-msg");
     guardar.type = quitar.type = "button"; quitar.disabled = !cfg;
     guardar.onclick = function () {
       guardar.disabled = true; msg.textContent = "Guardando…"; msg.className = "rl-msg";
-      guardarRol(key, nombre, d, marcados).then(function (doc) {
+      guardarRol(key, nombre, d, marcados, niveles).then(function (doc) {
         msg.textContent = "Guardado. Lo ven la próxima vez que abran el portal."; msg.className = "rl-msg is-ok";
         est.textContent = "Ve " + doc.modulos.length + (doc.modulos.length === 1 ? " módulo" : " módulos"); est.className = "rl-est is-cfg"; quitar.disabled = false;
       }, function (e) { msg.textContent = "No se pudo guardar: " + ((e && e.message) || e); msg.className = "rl-msg is-bad"; }).then(function () { guardar.disabled = false; });
@@ -238,12 +259,12 @@
       if (!confirm("¿Quitar lo elegido para «" + nombre + "»? " + (d.solo ? "Quien tenga solo este rol entra, pero no ve ningún módulo." : "Este rol vuelve a ver todo lo que le dé el ERP."))) return;
       quitar.disabled = true;
       firebase.firestore().collection("cm_rol_cfg").doc(key).delete().then(function () {
-        delete d.cfg[key]; marcados = []; det.querySelectorAll(".rl-mods input").forEach(function (i) { i.checked = false; });
+        delete d.cfg[key]; marcados = []; niveles = {}; pintarNiveles(); det.querySelectorAll(".rl-mods input").forEach(function (i) { i.checked = false; });
         est.textContent = sinElegirTxt(d); est.className = "rl-est is-erp"; msg.textContent = "Listo: el rol quedó sin elegir."; msg.className = "rl-msg is-ok";
       }, function (e) { quitar.disabled = false; msg.textContent = "No se pudo: " + ((e && e.message) || e); msg.className = "rl-msg is-bad"; });
     };
     acc.appendChild(guardar); acc.appendChild(quitar); acc.appendChild(msg); cuerpo.appendChild(acc);
-    det.appendChild(cuerpo);
+    pintarNiveles(); det.appendChild(cuerpo);
     return det;
   }
   /* Buscar a una persona: qué roles tiene y qué módulos ve (para comprobar sin entrar como ella). */
