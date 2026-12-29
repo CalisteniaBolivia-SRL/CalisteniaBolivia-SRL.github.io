@@ -288,6 +288,7 @@
             pantallas: document.getElementById("pantallas-" + pais), tableros: document.getElementById("tableros-" + pais),
             bloqueMuro: document.getElementById(pais === "paraguay" ? "muro-py" : pais === "hybrid" ? "muro-hy" : "muro"), bloqueTableros: document.getElementById(pais === "paraguay" ? "equipo-py" : pais === "hybrid" ? "equipo-hy" : "equipo"),
             cuentaMuro: document.getElementById("cuenta-" + pais) });
+        if (window.CM_BUSCAR) CM_BUSCAR.poner(pais, F);   // buscador de arriba: solo lo que esta persona puede ver
         if (pais === "paraguay") { var n = document.getElementById("py-sin"); if (n) n.hidden = r.pantallas + r.tableros > 0; var eq = document.getElementById("equipo-py"); if (eq) eq.hidden = false; }
         var dir = permisosDe("bolivia").indexOf("direccion") >= 0, nm = document.getElementById("nav-modulos"); if (nm) nm.hidden = !dir; var nr = document.getElementById("nav-roles"); if (nr) nr.hidden = !dir;
         return r;
