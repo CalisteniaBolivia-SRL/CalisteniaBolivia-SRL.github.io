@@ -28,5 +28,6 @@ test("reclamos: datos obligatorios, plazo, orden y cierre con explicación", () 
 });
 test("el Resumen solo lee, y ningún reclamo se borra", () => {
   const s = (f) => fs.readFileSync(path.join(__dirname, "../dashboard/", f), "utf8"); assert.ok(!/\.(add|set|update|delete|batch)\(/.test(s("crm-resumen.js"))); assert.ok(!/\.delete\(/.test(s("crm-reclamos.js")));
-  const L = require("../dashboard/crm-logica.js"); assert.equal(L.CONF.reclamos, false, "escondido hasta publicar sus reglas");
+  const L = require("../dashboard/crm-logica.js"); assert.equal(L.CONF.reclamos, true);
+  const r = fs.readFileSync(path.join(__dirname, "../firestore.rules"), "utf8"); for (const c of ["crm_reclamo", "py_crm_reclamo"]) assert.ok(r.includes("match /" + c + "/{id}"), "Reclamos encendido exige sus reglas: " + c);
 });
