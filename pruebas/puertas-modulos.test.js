@@ -32,3 +32,11 @@ test("Bolivia: ningún módulo elegido en Roles rebota, con cualquiera de los pe
     [tablerosDe([m.id]), ...m.permisos.map((p) => [p])].forEach((t) => { const d = puerta(f, [...t], "bolivia"); if (/sin=|^\.\/$/.test(d)) mal.push(m.id + " con " + t + " → " + d); }); });
   assert.deepStrictEqual(mal, []);
 });
+
+test("Dirección General ve todo aunque su rol tenga una lista elegida; y cada módulo guardado dice dónde está", () => {
+  const a = leer("acceso.js"), f = a.slice(a.indexOf("function modulosDe(pais)"), a.indexOf("/* Mientras no se sabe qué eligió"));
+  const de = (dueno) => vm.runInNewContext("(function(){" + f + ";return modulosDe('bolivia')})()", { window: { HOLD: { esDueno: () => dueno } }, HOLD: { esDueno: () => dueno }, sesionActual: { key_usuario: "u1", base_bo: true }, porRol: () => ({ modulos: { bolivia: ["direccion"] } }) });
+  assert.strictEqual(de(true), null); assert.deepStrictEqual([...de(false)], ["direccion"]);
+  assert.match(leer("crm.js"), /HOLD\.esDueno\(U\.key_usuario\)\) mods = null/); assert.match(leer("crm.html"), /holding-logica\.js/);
+  assert.strictEqual(M.adentroDe("redes").id, "crm"); assert.strictEqual(M.adentroDe("sedes").id, "ejecutiva"); assert.strictEqual(M.adentroDe("crm"), null);
+});

@@ -237,7 +237,10 @@
         ses.tableros_py = deBase(ses.erp_tableros_py, ses.base_py, r && r.tableros_py, cfgPy);
         return ses;
     }
-    function modulosDe(pais) { var r = porRol(); var m = r && r.modulos && Array.isArray(r.modulos[pais]) ? r.modulos[pais] : null; var s = sesionActual || {}; var base = pais === "paraguay" ? s.base_py : s.base_bo; if (m) return m;
+    function modulosDe(pais) {
+        /* Dirección General ve todo siempre: la lista elegida para su rol no la limita (antes, lo nuevo no le aparecía). */
+        if (window.HOLD && sesionActual && sesionActual.key_usuario && HOLD.esDueno(sesionActual.key_usuario)) return null;
+        var r = porRol(); var m = r && r.modulos && Array.isArray(r.modulos[pais]) ? r.modulos[pais] : null; var s = sesionActual || {}; var base = pais === "paraguay" ? s.base_py : s.base_bo; if (m) return m;
         if (base && !(pais === "paraguay" ? s.erp_tableros_py : s.erp_tableros || []).length) return [];
         /* Si todavía no se sabe qué roles tiene (sin datos de roles de esta persona), no se muestra todo: solo lo básico, y se completa cuando llegan. Dirección no se afecta. */
         var dir = (s.erp_tableros || s.tableros || []).indexOf("direccion") >= 0 || (s.tableros || []).indexOf("direccion") >= 0;

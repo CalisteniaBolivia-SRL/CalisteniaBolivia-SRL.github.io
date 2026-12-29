@@ -249,5 +249,8 @@
         return { pantallas: pant.length, tableros: tabs.length };
     }
 
-    window.CM_MODULOS = { AREAS: AREAS, AREA_DE: AREA_DE, ORDEN: ORDEN, CORTO: CORTO, PAISES: PAISES, lista: MODULOS, visible: visible, cargarConfig: cargarConfig, pintar: pintar, filtrar: filtrar, porDefecto: POR_DEFECTO, tieneAlguno: tieneAlguno };
+    /* Dentro de qué módulo vive (no tiene tarjeta suelta para quien ve ese otro). */
+    function adentroDe(id) { return MODULOS.filter(function (m) { return m.id === DENTRO[id]; })[0] || null; }
+
+    window.CM_MODULOS = { adentroDe: adentroDe, AREAS: AREAS, AREA_DE: AREA_DE, ORDEN: ORDEN, CORTO: CORTO, PAISES: PAISES, lista: MODULOS, visible: visible, cargarConfig: cargarConfig, pintar: pintar, filtrar: filtrar, porDefecto: POR_DEFECTO, tieneAlguno: tieneAlguno };
 })();
