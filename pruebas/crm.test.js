@@ -52,3 +52,7 @@ test("Contactos y Embudo: Marketing solo el embudo, y si el rol tiene módulos e
 test("sin el servidor publicado, Contactos y Embudo no se muestran a nadie y Dirección ve que falta", () => {
   L.CONF.servidor = false; for (const p of ["bolivia", "paraguay"]) { assert.deepStrictEqual(ruta(ver(["atc"], p)), ["ventas/referidos", "atencion/atc", "tareas/mi-dia", "tareas/equipo"]); const d = ver(["direccion"], p); assert.ok(d.secs.some((s) => s.id === "contactos" && !s.tabs.length)); assert.equal(L.destino(d.secs, "", null).sec, "ventas"); } L.CONF.servidor = true;
 });
+test("Correo masivo: escondido hasta que esté publicado; después, solo Marketing y Dirección", () => {
+  const tiene = (r, p) => (ver(r, p).secciones || []).some((s) => (s.partes || s.pestanas || s.tabs || []).some((t) => t.id === "correo")) || ruta(ver(r, p)).includes("marketing/correo");
+  for (const p of ["bolivia", "paraguay"]) { L.CONF.correo = false; assert.equal(tiene(["direccion"], p), false); L.CONF.correo = true; assert.equal(tiene(["direccion"], p), true); assert.equal(tiene(["marketing"], p), true); assert.equal(tiene(["atc"], p), false); L.CONF.correo = false; }
+});

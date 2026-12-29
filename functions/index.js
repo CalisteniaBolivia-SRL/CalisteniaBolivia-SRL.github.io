@@ -420,3 +420,5 @@ exports.viralesHora = require("./virales").viralesHora;
 /* CRM: contactos (ficha única) y embudo de ventas, Bolivia y Paraguay. */
 exports.crm = require("./crm").crm;
 exports.crmVuelta = require("./crm").crmVuelta;
+exports.crmCorreo = require("./crm-correo").crmCorreo;
+exports.crmCorreoVuelta = require("./crm-correo").crmCorreoVuelta;

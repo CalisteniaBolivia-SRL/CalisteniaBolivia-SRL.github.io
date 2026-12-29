@@ -12,7 +12,8 @@
             { id: "referidos", nombre: "Referidos nuevos", mod: "ref_ventas", datos: true }] },
         { id: "marketing", nombre: "Marketing", que: "Campañas, publicidad, redes y piezas", tabs: [
             { id: "resumen", nombre: "Marketing", mod: "marketing", datos: true }, { id: "publicidad", nombre: "Publicidad", mod: "publicidad", datos: true }, { id: "promociones", nombre: "Promociones", mod: "promociones", datos: true },
-            { id: "redes", nombre: "Redes sociales", mod: "redes" }, { id: "creativo", nombre: "Estudio creativo", mod: "creativo" }, { id: "virales", nombre: "Virales", mod: "virales" }] },
+            { id: "redes", nombre: "Redes sociales", mod: "redes" }, { id: "creativo", nombre: "Estudio creativo", mod: "creativo" }, { id: "virales", nombre: "Virales", mod: "virales" },
+            { id: "correo", nombre: "Correo masivo", src: "crm-correo.html", llave: "correo", permisos: ["direccion", "marketing"], con: ["marketing", "publicidad", "promociones"] }] },
         { id: "atencion", nombre: "Atención al cliente", que: "Listas del día, renovaciones, clientes en riesgo y sugerencias", tabs: [
             { id: "jefa", nombre: "Jefe de ATC", mod: "jefe_atc", datos: true }, { id: "atc", nombre: "Lista de cada ATC", mod: "atc", datos: true }, { id: "sugerencias", nombre: "Sugerencias", mod: "sugerencias" }] },
         { id: "conversaciones", nombre: "Conversaciones", que: "Los mensajes de Instagram, Facebook y WhatsApp", tabs: [
@@ -45,13 +46,14 @@
     }
     /* La función «crm» todavía no tiene su primera publicación en Google: hasta entonces Contactos y Embudo no se muestran a nadie
        (Dirección ve «Contactos» en preparación). Cuando esté publicada y probada, poner servidor en true y subir ?v= en crm.html. */
-    var CONF = { servidor: false };
+    /* Lo mismo para Correo masivo y su función «crmCorreo»: necesita además la clave de Bird. */
+    var CONF = { servidor: false, correo: false };
     /* Páginas propias del CRM (src con permisos): no son módulos. Las ve quien tiene uno de esos permisos y además alguno de los módulos
        de «con»: así, si Dirección eligió los módulos de su rol, manda el rol. El servidor vuelve a revisar el permiso. */
     function propia(t, o, por) {
         if (t.soloDireccion) return !!o.direccion;
         if (t.todos) return t.con.some(function (id) { return !!por[id]; });   // lee con las reglas de cada lista: no depende del servidor
-        return CONF.servidor && t.permisos.concat("todo").some(function (x) { return (o.permisos || []).indexOf(x) >= 0; }) && t.con.some(function (id) { return !!por[id]; });
+        return CONF[t.llave || "servidor"] && t.permisos.concat("todo").some(function (x) { return (o.permisos || []).indexOf(x) >= 0; }) && t.con.some(function (id) { return !!por[id]; });
     }
     /* o: { pais, permisos: [los del país], modulos: [módulos que esta persona puede ver, de modulos.js], direccion: bool, sinDatos: fn(m) } → secciones con sus pestañas.
        Lo que en este país todavía no tiene sus datos va al final de su sección. «Sin pestañas» solo lo ve Dirección, como parte en preparación. */

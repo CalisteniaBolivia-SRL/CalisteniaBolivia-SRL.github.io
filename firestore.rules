@@ -2088,5 +2088,15 @@ service cloud.firestore {
     match /py_crm_duplicado/{id} { allow read, write: if false; }
     match /py_crm_consentimiento/{id} { allow read, write: if false; }
     match /py_crm_estado/{id} { allow read, write: if false; }
+    // Correo masivo: solo el servidor (direcciones de clientes, bajas y campañas).
+    match /crm_correo_campana/{id} { allow read, write: if false; }
+    match /crm_correo_lista/{id} { allow read, write: if false; }
+    match /crm_correo_plantilla/{id} { allow read, write: if false; }
+    match /crm_correo_baja/{id} { allow read, write: if false; }
+    match /crm_correo_cfg/{id} { allow read, write: if false; }
+    match /crm_correo_dia/{id} { allow read, write: if false; }
+    match /py_crm_correo_campana/{id} { allow read, write: if false; }
+    match /py_crm_correo_lista/{id} { allow read, write: if false; }
+    match /py_crm_correo_plantilla/{id} { allow read, write: if false; }
   }
 }

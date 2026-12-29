@@ -700,4 +700,4 @@ exports.autoAgenda = onSchedule({ schedule: "30 * * * *", timeZone: "America/La_
 /* Recordatorio de vencimientos por WhatsApp: a las 9:00 en punto de cada país (la función corre cada hora en punto). */
 exports.autoRecordatorio = onSchedule({ schedule: "0 * * * *", timeZone: "America/La_Paz", region: REGION, timeoutSeconds: 300, memory: "512MiB", retryCount: 1, maxInstances: 2 }, async () => { await vueltaRecordatorio(new Date()); });
 exports.autoAlertas = onSchedule({ schedule: "5,20,35,50 * * * *", timeZone: "America/La_Paz", region: REGION, timeoutSeconds: 240, memory: "256MiB", retryCount: 0, maxInstances: 2 }, async () => { await vueltaAlertas(new Date()); });
-exports._internos = { correr, agenda, vueltaAlertas, atender, acceso, clienteMcp, FN, avisar };
+exports._internos = { correr, agenda, vueltaAlertas, atender, acceso, clienteMcp, FN, avisar, fuente };

@@ -11,10 +11,10 @@
         return e;
     }
     function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); }
-    function pedir(accion, datos) {
+    function pedir(accion, datos, funcion) {
         var listo = window.CMFB && CMFB.listo ? CMFB.listo : Promise.resolve();
         return listo.then(function () { var u = firebase.auth().currentUser; if (!u) throw new Error("Tu sesión venció. Volvé a entrar al centro de mando."); return u.getIdToken(); }).then(function (t) {
-            return fetch(URL_CRM, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify(Object.assign({ pais: PAIS, accion: accion }, datos || {})) });
+            return fetch(funcion ? URL_CRM.replace(/crm$/, funcion) : URL_CRM, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify(Object.assign({ pais: PAIS, accion: accion }, datos || {})) });
         }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw Object.assign(new Error(j.error || "El servidor respondió " + r.status + "."), { datos: j }); return j; }); },
             function (e) { throw e && e.name === "TypeError" ? new Error("No se pudo conectar con el servidor. Revisá la conexión y probá de nuevo.") : e; });
     }

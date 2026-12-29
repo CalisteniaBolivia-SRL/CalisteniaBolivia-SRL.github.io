@@ -297,7 +297,7 @@ function crear(deps) {
         await E.set({ fecha: iso(), clientes: I.M.filas.length, revisados, ganados, ultimo });
         return { clientes: I.M.filas.length, revisados, ganados };
     }
-    return { atender, vuelta, rehacer };
+    return { atender, vuelta, rehacer, filas: async (pais) => (await indice(pais)).M.filas };
 }
 
 async function clientesERP(pais) {
@@ -330,4 +330,4 @@ exports.crm = onRequest({ region: REGION, cors: ORIGENES, maxInstances: 5, timeo
 exports.crmVuelta = onSchedule({ schedule: "20 5,11,17,23 * * *", timeZone: "America/La_Paz", region: REGION, timeoutSeconds: 540, memory: "512MiB", retryCount: 0, maxInstances: 1 }, async () => {
     for (const p of Object.keys(PAISES)) { try { console.log("crm", p, JSON.stringify(await motor().vuelta(p))); } catch (e) { console.error("crm", p, e.message); } }
 });
-exports._internos = { crear, accesoDe };
+exports._internos = { crear, accesoDe, motor };
