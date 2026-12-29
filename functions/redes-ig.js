@@ -137,6 +137,8 @@ exports.igConectar = onRequest({ region: REGION, cors: ORIGENES, secrets: [IG_AP
         const pais = req.body && req.body.pais === "paraguay" ? "paraguay" : "bolivia";
         const t = await verificar(req, pais);
         if (!t) return res.status(401).json({ error: "Sesión vencida o sin permiso (Marketing o Dirección). Salí y volvé a entrar con tu usuario del ERP." });
+        const NIV = require("./crm-niveles"), b = req.body || {}, ads = b.publicar === "publicidad";
+        if (NIV.de(t, pais, ads || b.accion === "publicidad_sync" ? "marketing" : "conversaciones") < (b.accion === "publicidad_sync" ? 2 : 3)) return res.status(403).json({ error: "Tu rol no tiene el nivel para hacer ese cambio. Lo elige Dirección en Roles." });
         if (!IG_APP_ID.value() || !IG_APP_SECRET.value()) return res.status(500).json({ error: "Falta cargar las claves de la app de Instagram (IG_APP_ID e IG_APP_SECRET)." });
         if (req.body && req.body.accion === "publicidad_sync") {
             try { return res.json(await require("./publicidad").sincronizar(db, pais)); }
@@ -147,7 +149,6 @@ exports.igConectar = onRequest({ region: REGION, cors: ORIGENES, secrets: [IG_AP
             catch (e) { console.error("ig: avisos", e.message); return res.status(502).json({ error: String(e.message).slice(0, 300) }); }
         }
         const estado = crypto.randomBytes(24).toString("hex");
-        const ads = !!(req.body && req.body.publicar === "publicidad");
         await db.collection("rs_ig_estado").doc(estado).set({ uid: t.uid, pais, fecha: ahora(), vence: Date.now() + 15 * 60000, publicidad: ads });
         const url = "https://www.facebook.com/v21.0/dialog/oauth?" + new URLSearchParams({ client_id: IG_APP_ID.value(), redirect_uri: REDIRECCION, response_type: "code",
             scope: ads ? PERMISOS + "," + require("./publicidad").PERMISOS_ADS : req.body && req.body.publicar === "facebook" ? PERMISOS_PUBLICAR_FB : req.body && req.body.publicar === true ? PERMISOS_PUBLICAR : PERMISOS, state: estado, auth_type: "rerequest" }).toString();

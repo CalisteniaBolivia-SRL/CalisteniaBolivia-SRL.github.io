@@ -104,7 +104,7 @@
         nota.value = x.nota || "";
         var sel = el("select", { "aria-label": "Estado" }, Object.keys(ESTADOS).map(function (k) { return el("option", { value: k, text: ESTADOS[k], selected: k === est }); }));
         var aviso = el("span", { class: "rp-msg" });
-        var guardar = el("button", { type: "button", class: "rp-btn is-fuerte", text: "Guardar", onclick: function () {
+        var guardar = el("button", { "data-op": "atencion", type: "button", class: "rp-btn is-fuerte", text: "Guardar", onclick: function () {
             guardar.disabled = true; aviso.textContent = "Guardando…"; aviso.className = "rp-msg";
             var cambio = { estado: sel.value, nota: nota.value.trim(), atendido_por: CMFB.usuarioKey(), atendido_nombre: ((window.CM_USUARIO && CM_USUARIO.nombre) || "").slice(0, 120), fecha_atencion: new Date().toISOString() };
             col().doc(x.key).update(cambio).then(function () {

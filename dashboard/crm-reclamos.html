@@ -15,7 +15,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
-<script src="cm-firebase.js?v=22"></script>
+<script src="cm-firebase.js?v=23"></script>
+<script src="crm-niveles.js?v=1"></script>
+<script src="crm-nivel-pantalla.js?v=1" data-secciones="atencion"></script>
 <script>
 /* CRM · Reclamos: el equipo de Atención al Cliente, Administración y Dirección. Las reglas deciden cuáles ve cada quien. */
 (function () {
@@ -37,7 +39,7 @@
 <body>
 <div class="cm-barra"><a href="crm.html" id="cd-volver">← CRM</a><a href="manual.html#crm">Manual</a><span class="cm-quien" id="cm-quien"></span></div>
 <main class="op" lang="es">
-  <header class="op-top"><div><span class="op-eyebrow">CRM</span><h1 class="op-titulo">Reclamos</h1><p class="op-muted">Cada reclamo con quién lo resuelve y hasta cuándo.</p></div><button type="button" class="op-btn is-rojo" id="rc-nuevo">Nuevo reclamo</button></header>
+  <header class="op-top"><div><span class="op-eyebrow">CRM</span><h1 class="op-titulo">Reclamos</h1><p class="op-muted">Cada reclamo con quién lo resuelve y hasta cuándo.</p></div><button type="button" class="op-btn is-rojo" id="rc-nuevo" data-op="atencion">Nuevo reclamo</button></header>
   <nav class="op-tabs" id="rc-tabs" aria-label="Cuáles"></nav>
   <p class="op-msg" id="op-estado" role="status" aria-live="polite">Cargando…</p>
   <div id="cd-vista"></div>
@@ -45,6 +47,6 @@
 <div id="cd-capa"></div>
 <script src="crm-datos.js?v=2"></script>
 <script src="crm-reclamos-logica.js?v=1"></script>
-<script src="crm-reclamos.js?v=1"></script>
+<script src="crm-reclamos.js?v=2"></script>
 </body>
 </html>

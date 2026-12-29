@@ -67,7 +67,7 @@
         (hijos || []).forEach(function (h) { if (h != null && h !== false) e.appendChild(typeof h === "string" ? document.createTextNode(h) : h); });
         return e;
     }
-    function boton(t, fn, fuerte) { return el("button", { type: "button", class: "co-btn" + (fuerte ? " co-btn-fuerte" : ""), text: t, onclick: fn }); }
+    function boton(t, fn, fuerte) { return el("button", { "data-tot": "atencion", type: "button", class: "co-btn" + (fuerte ? " co-btn-fuerte" : ""), text: t, onclick: fn }); }
     /* Reparte ya las listas del día (si no se puede, se acomodan solas en la vuelta de cada hora). */
     function repartirYa() {
         try {

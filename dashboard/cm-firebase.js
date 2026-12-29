@@ -52,7 +52,7 @@
     var RENOVAR = window.CM_FIREBASE_RENOVAR || (PUENTE ? PUENTE.replace(/erpLogin$/, "cmRenovar") : null), K_ROL = "cm_por_rol";
     function guardarPorRol(d) {
         var u = firebase.auth().currentUser;
-        try { localStorage.setItem(K_ROL, JSON.stringify({ uid: u ? u.uid : "", tableros: d.rol_tableros || [], tableros_py: d.rol_tableros_py || [], modulos: d.modulos || {} })); } catch (e) {}
+        try { localStorage.setItem(K_ROL, JSON.stringify({ uid: u ? u.uid : "", tableros: d.rol_tableros || [], tableros_py: d.rol_tableros_py || [], modulos: d.modulos || {}, niveles: d.niveles })); } catch (e) {}
     }
     /* { tableros, tableros_py (solo los que dan sus roles), modulos: { bolivia: [ids] | null, paraguay: [ids] | null } } del usuario de esta sesión. */
     function porRol() {

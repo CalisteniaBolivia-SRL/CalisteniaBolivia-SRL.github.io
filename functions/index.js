@@ -194,6 +194,7 @@ function nombreDe(d, usuario) {
 
 /* Lo que cada rol del ERP puede ver lo elige Dirección en roles.html (colección cm_rol_cfg, una por rol):
    módulos visibles y los permisos de datos que esos módulos necesitan. Se suma a los permisos de /centro_mando. */
+const NIV = require("./crm-niveles");
 async function porRoles(rolesBO, rolesPY) {
     const db = admin.firestore();
     const leer = async (keys) => {
@@ -205,7 +206,7 @@ async function porRoles(rolesBO, rolesPY) {
         con.forEach((d) => { (d.data().modulos || []).forEach((m) => modulos.add(String(m))); (d.data().tableros || []).forEach((t) => { if (TABLEROS.indexOf(t) >= 0) tableros.add(t); }); });
         /* «Supervisores» elegido en el rol necesita el permiso de supervisión: antes un rol que ya tenía RRHH quedaba sin él y la página lo devolvía al portal. */
         if ((modulos.has("supervision") || modulos.has("reemplazos")) && !["supervision", "direccion", "administracion"].some((t) => tableros.has(t))) tableros.add("supervision");
-        return { modulos: [...modulos], tableros: [...tableros] };
+        return { modulos: [...modulos], tableros: [...tableros], niv: NIV.deRoles(con.map((d) => d.data())) };
     };
     const [bo, py] = await Promise.all([leer(rolesBO), leer(rolesPY)]);
     return { bolivia: bo, paraguay: py };
@@ -247,8 +248,13 @@ async function sesionDe(uid, vence) {
     const tableros = deBase(d.erp_bo, d.base_bo, r.bolivia);
     const tableros_py = deBase(d.erp_py, d.base_py, r.paraguay);
     const cm = tableros.length || tableros_py.length || d.base_bo || d.base_py ? 1 : 0;
-    const token = await admin.auth().createCustomToken(uid, { cm, ref: 1, tableros, tableros_py, nombre: d.nombre, usuario: d.usuario, vence });
-    return { token, uid, nombre: d.nombre, tableros, tableros_py, vence,
+    /* Niveles del CRM (Lectura / Operar) de sus roles; lo que falta es Total. Dirección tiene Total siempre. */
+    const dir = dueno || tableros.indexOf("direccion") >= 0, niv = (!dir && r.bolivia && r.bolivia.niv) || {}, niv_py = (!dir && tableros_py.indexOf("direccion") < 0 && r.paraguay && r.paraguay.niv) || {};
+    const datos = { cm, ref: 1, tableros, tableros_py, nombre: d.nombre, usuario: d.usuario, vence };
+    if (Object.keys(niv).length) datos.niv = niv;
+    if (Object.keys(niv_py).length) datos.niv_py = niv_py;
+    const token = await admin.auth().createCustomToken(uid, datos);
+    return { token, uid, nombre: d.nombre, tableros, tableros_py, vence, niveles: { bolivia: niv, paraguay: niv_py },
         rol_tableros: (r.bolivia && r.bolivia.tableros) || [], rol_tableros_py: (r.paraguay && r.paraguay.tableros) || [],
         modulos: { bolivia: r.bolivia ? r.bolivia.modulos : null, paraguay: r.paraguay ? r.paraguay.modulos : null } };
 }
@@ -308,7 +314,7 @@ exports.erpLogin = onRequest({ region: "southamerica-east1", cors: ORIGENES, max
     try {
         const r = await ingresar(usuario, md5);
         /* Sin permisos en /centro_mando igual entra, solo a su panel de referidos (ref). */
-        return res.json({ token: r.token, nombre: r.nombre, tableros: r.tableros, tableros_py: r.tableros_py, rol_tableros: r.rol_tableros, rol_tableros_py: r.rol_tableros_py, modulos: r.modulos, vence: r.vence, solo_referidos: !r.tableros.length && !r.tableros_py.length });
+        return res.json({ token: r.token, nombre: r.nombre, tableros: r.tableros, tableros_py: r.tableros_py, rol_tableros: r.rol_tableros, rol_tableros_py: r.rol_tableros_py, modulos: r.modulos, niveles: r.niveles, vence: r.vence, solo_referidos: !r.tableros.length && !r.tableros_py.length });
     } catch (e) {
         if (e.codigo === "credenciales") { fallo(ip); return res.status(401).json({ error: "Usuario o contraseña incorrectos." }); }
         if (e.codigo === "permisos") return res.status(502).json({ error: "No se pudieron leer los permisos del ERP." });
@@ -331,7 +337,7 @@ exports.cmRenovar = onRequest({ region: "southamerica-east1", cors: ORIGENES, ma
         if (!(Number(t.vence) > Date.now())) return res.status(401).json({ error: "La sesión venció." });
         const r = await sesionDe(t.uid, Number(t.vence));
         if (!r) return res.status(404).json({ error: "Volvé a ingresar con tu usuario del ERP." });
-        return res.json({ token: r.token, tableros: r.tableros, tableros_py: r.tableros_py, rol_tableros: r.rol_tableros, rol_tableros_py: r.rol_tableros_py, modulos: r.modulos, vence: r.vence });
+        return res.json({ token: r.token, tableros: r.tableros, tableros_py: r.tableros_py, rol_tableros: r.rol_tableros, rol_tableros_py: r.rol_tableros_py, modulos: r.modulos, niveles: r.niveles, vence: r.vence });
     } catch (e) {
         return res.status(401).json({ error: "Sesión no válida." });
     }

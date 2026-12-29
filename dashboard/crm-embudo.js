@@ -32,7 +32,7 @@
             p.proxima_fecha ? el("em", { class: tarde ? "is-bad" : "", text: C.fecha(p.proxima_fecha) + " · " + (p.proxima || "Volver a contactar") }) : null]);
     }
     function abrir(p) {
-        var av = el("p", { class: "op-msg", role: "status" }), cand = el("div"), cerrada = p.etapa === "ganado", mio = p.responsable === D.uid, puede = D.asigna || D.solo_anuncios || mio || (p.tipo === "ads" && p.responsable === D.uid);
+        var av = el("p", { class: "op-msg", role: "status" }), cand = el("div"), cerrada = p.etapa === "ganado", mio = p.responsable === D.uid, puede = D.opera !== false && (D.asigna || D.solo_anuncios || mio || (p.tipo === "ads" && p.responsable === D.uid));
         var v = C.ventana(p.nombre, [el("p", { class: "cd-sub", text: [p.telefono, p.ci && "CI " + p.ci, p.correo].filter(Boolean).join(" · ") || "Sin datos de contacto" }), C.contacto(p.telefono), el("p", { text: C.ORIGEN[p.origen] + " · " + p.detalle + " · llegó el " + C.fecha(p.fecha) }), p.mensaje ? el("blockquote", { text: p.mensaje }) : null]);
         function hacer(accion, datos, boton) {
             if (boton) boton.disabled = true; av.className = "op-msg"; av.textContent = datos.etapa === "ganado" ? "Buscando la compra en el sistema…" : "Guardando…"; cand.textContent = "";
@@ -42,7 +42,7 @@
             });
         }
         if (cerrada) v.appendChild(el("p", { class: "op-msg is-ok", text: "Venta confirmada en el sistema: " + p.venta.paquete + " · " + C.plata(p.venta.monto) + " · " + C.fecha(p.venta.fecha) + (p.venta.sucursal ? " · " + p.venta.sucursal : "") }));
-        if (!p.responsable && !cerrada && !D.solo_anuncios && !D.asigna) v.appendChild(el("button", { type: "button", class: "op-btn is-fuerte", text: "Tomarlo", onclick: function () { hacer("tomar", {}, this); } }));
+        if (D.opera !== false && !p.responsable && !cerrada && !D.solo_anuncios && !D.asigna) v.appendChild(el("button", { type: "button", class: "op-btn is-fuerte", text: "Tomarlo", onclick: function () { hacer("tomar", {}, this); } }));
         if (D.asigna && !cerrada) {
             var qs = el("select", {}, [el("option", { value: "", text: "Sin responsable" })].concat((D.equipo || []).map(function (e) { return el("option", { value: e.key, text: e.nombre, selected: e.key === p.responsable }); })));
             v.appendChild(el("form", { class: "cd-form", onsubmit: function (e) { e.preventDefault(); hacer("asignar", { responsable: qs.value || null }, e.submitter); } }, [el("label", { class: "is-ancho" }, ["Responsable", qs]), el("button", { type: "submit", class: "op-btn", text: "Asignar" })]));

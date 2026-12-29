@@ -166,7 +166,7 @@
             /* Registrar un abono: se descuenta del total; si el saldo llega a cero, la tarea queda como pagada. */
             if (t.estado !== "hecha") {
                 var am = el("input", { type: "number", min: "0", step: "0.01", inputmode: "decimal", placeholder: "Monto del abono", "aria-label": "Monto del abono", style: "max-width:150px" }), an = el("input", { type: "text", maxlength: "80", placeholder: "Nota (ej.: transferencia 14/12)", "aria-label": "Nota del abono" });
-                box.appendChild(el("div", { class: "op-acc", style: "margin-top:8px" }, [am, an, el("button", { type: "button", class: "op-btn is-fuerte", text: "Registrar abono", onclick: function () {
+                box.appendChild(el("div", { class: "op-acc", style: "margin-top:8px" }, [am, an, el("button", { "data-op": "tareas", type: "button", class: "op-btn is-fuerte", text: "Registrar abono", onclick: function () {
                     var m = Math.round((Number(am.value) || 0) * 100) / 100;
                     if (!(m > 0)) { msg("Poné el monto del abono.", "warn"); return; }
                     if (m > c.saldo + 0.001) { msg("El abono (" + plata(m) + ") es más que el saldo (" + plata(c.saldo) + ").", "warn"); return; }
@@ -204,14 +204,14 @@
         var nueva = el("textarea", { rows: "2", maxlength: "1000", placeholder: T.esDir ? "Tu comentario o decisión (ej.: aprobado, comprar la de Bs 1.200)" : "Avance o comentario" });
         box.appendChild(nueva);
         box.appendChild(el("div", { class: "op-acc" }, [
-            el("button", { type: "button", class: "op-btn", text: "Agregar comentario", onclick: function () {
+            el("button", { "data-op": "tareas", type: "button", class: "op-btn", text: "Agregar comentario", onclick: function () {
                 var txt = nueva.value.trim(); if (!txt) return;
                 var n = { quien: T.nombre, uid: T.uid, texto: txt.slice(0, 1000), fecha: new Date().toISOString(), direccion: T.esDir };
                 var cambios = { notas: firebase.firestore.FieldValue.arrayUnion(n) }; if (T.esDir && t.espera_direccion) cambios.espera_direccion = false;
                 guardarCampos(t, cambios, "Comentario agregado.");
             } }),
-            el("button", { type: "button", class: "op-link", text: "Editar tarea", onclick: function () { formulario(t); } }),
-            el("button", { type: "button", class: "op-link", text: "Archivar", onclick: function () { if (confirm("¿Archivar «" + t.titulo + "»? Deja de verse en la lista.")) guardarCampos(t, { activa: 0 }, "Tarea archivada."); } }),
+            el("button", { "data-op": "tareas", type: "button", class: "op-link", text: "Editar tarea", onclick: function () { formulario(t); } }),
+            el("button", { "data-op": "tareas", type: "button", class: "op-link", text: "Archivar", onclick: function () { if (confirm("¿Archivar «" + t.titulo + "»? Deja de verse en la lista.")) guardarCampos(t, { activa: 0 }, "Tarea archivada."); } }),
             el("span", { class: "op-muted", text: "Creada por " + (t.creado_nombre || "—") + " el " + corta(t.fecha_on) })
         ]));
         return box;

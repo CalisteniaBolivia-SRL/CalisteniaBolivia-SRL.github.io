@@ -9,13 +9,17 @@ Un solo CRM que reúne los módulos que ya existen (pestañas embebidas), en Bol
   - ✓ `crm` y `crmVuelta` publicadas y Contactos y Embudo encendidos el 29/12/2026 en los dos países, probados con datos reales (solo lectura). `crm` no pide permiso de Google para llamarla (`gcloud run services update crm --no-invoker-iam-check`, igual que `auto` o `erpLogin`): revisa la sesión ella misma.
   - Una función nueva que llame la página necesita ese mismo paso: la política de la organización no deja abrirla con `allUsers`.
   - ✓ `adsSync` publicada el 29/12/2026 (cada hora).
-  - Mientras falten los secretos `SCRAPECREATORS_API_KEY` y `BIRD_API_KEY`, «Publicar funciones de Firebase» falla para todas: la CLI los exige al leer `index.js`. Publicar desde una copia sin `virales` ni `crm-correo`, o cargar los secretos.
+  - «Publicar funciones de Firebase» fallaba por los secretos que faltan (`SCRAPECREATORS_API_KEY`, `BIRD_API_KEY`): `preparar-funciones.js` ahora saca de su copia las funciones que nunca se publicaron.
   - Paraguay: sin asistencias en el ERP; cerca de la mitad de los clientes no tiene teléfono cargado, y sin teléfono ni CI no se puede unir un interesado con su compra.
 - **Fase 3**: «Mi día», hecha (`mi-dia.*`, `mi-dia-logica.js`): lee com_tarea, adm_tarea y eq_tarea con sus reglas de siempre, sin copiar nada; los pagos se cierran en su módulo. **Correo masivo**, programado y oculto (`functions/crm-correo*.js`, `crm-correo.*`): falta el secreto `BIRD_API_KEY`, la primera publicación a mano de `crmCorreo` y `crmCorreoVuelta` (necesitan también `crm`), publicar las reglas, confirmar nombre y dirección de envío, y `CONF.correo = true` en `crm-logica.js` (subir su `?v=`). El tope arranca en 50 por día, el del plan gratis de Bird; subirlo en Ajustes al contratar un plan. Abiertos y clics: falta el CNAME `links` del dominio. Paraguay no tiene correos en el ERP. **Fase 4**: bandeja única, avisos sin repetir canal, reclamos y portada de reportes. **Fase 5**: niveles Lectura / Operar / Total en las reglas.
 - **Fase 4, hecha en el código**: «Resumen», portada de Reportes, funcionando en los dos países (`crm-resumen.*`, solo lectura). Programados y ocultos:
   - ✓ **Reclamos** (`crm-reclamos.*`, `(py_)crm_reclamo`): reglas publicadas y encendido el 29/12/2026 en los dos países.
   - **Aviso de vencimiento por correo** (`avisos` en `functions/crm-correo.js`): va con la publicación del correo masivo; apagado hasta que Dirección lo encienda en Ajustes. En Paraguay no tiene a quién hasta que el ERP cargue correos.
   - **«Buscar su ficha» en los chats**: aparece solo cuando se encienda Contactos.
+- **Fase 5, hecha en el código** (niveles Lectura, Operar y Total por sección; `crm-niveles.js` igual en `functions/` y `dashboard/`, `crm-nivel-pantalla.js`): se eligen en `roles.html` y quedan en `cm_rol_cfg/<rol>.niveles`; la sesión los lleva en `niv` y `niv_py`, y los aplican `firestore.rules` y las funciones. Sin elegir es Total. Dirección siempre Total. Con varios roles vale el más alto.
+  - Falta ponerlos en vigor: publicar **primero las reglas** y después las funciones (`erpLogin`, `cmRenovar`, `crm`, `creativo`, `igConectar`, `manychatEnviar`, `auto`). El selector aparece solo en Roles cuando `cmRenovar` nueva está publicada.
+  - Una colección nueva del CRM: agregar su nivel en `firestore.rules` (los dos países) y en la tabla de `crm-nivel-pantalla.js`; un botón que guarda lleva `data-op` o `data-tot` con su sección.
+  - Falta de la sección 8: propuestas para empresas.
 - Decide Dirección: con cuál sigue WhatsApp de Bolivia, MyChatBot (donde está hoy el número, sin plan activo) o ManyChat (ya integrado; faltan cuenta, clave y mensajes aprobados). Hasta entonces no se toca nada de WhatsApp.
 - Punto de equilibrio de Bolivia corregido a Bs 700.000 en `meta.js` y `sedes.js` (era 600.000).
 
@@ -400,7 +404,7 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 - Hecho (06/12): plantillas por rol en roles.html (Dirección, Supervisor, ATC / Ventas, Coach) según la matriz de privilegio mínimo. Candado de descargas: solo Dirección baja CSV / Excel (pais.js; es un freno en pantalla, no impide leer los datos a quien ya los ve). Escala del score con bono cargada (holding-logica `estadoScore`).
 - Falta decidir (Dirección): los pilares del Score de salud y cuánto pesa cada uno. Sin eso no se calcula ni se paga bono.
 - Falta: alcance por zona (supervisor = sus 4 sedes; ATC y coach = su sede). Hoy cada tablero filtra por sucursal a su manera; hace falta la tabla supervisor → sedes y aplicarla en todos.
-- Falta: niveles Total / Operar / Lectura dentro de cada módulo (hoy un rol ve el módulo o no lo ve).
+- Niveles Lectura / Operar / Total: hechos para las secciones del CRM (fase 5). El resto de los módulos sigue con ver o no ver.
 - Falta: en la plantilla Supervisor, Pulso ejecutivo queda bloqueado hasta que exista la vista «solo Score de mis sedes».
 - Cero borrado: en Firestore el historial ya no se borra (reglas). Caja y bajas de alumnos viven en el ERP de Servisofts: el registro de correcciones depende de ellos.
 - Bandeja HOY por rol: hoy filtra por permisos; falta «solo escalados» para Dirección y clases del día para el coach.

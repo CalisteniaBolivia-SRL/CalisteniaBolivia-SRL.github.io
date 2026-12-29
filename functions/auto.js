@@ -650,7 +650,7 @@ async function quien(req, pais, listas) {
         const t = await admin.auth().verifyIdToken(m[1]);
         if (t.cm !== 1 || !(Number(t.vence) > Date.now())) return null;
         const bo = t.tableros || [], py = t.tableros_py || [];
-        if (listas && (pais === "paraguay" ? py : bo).indexOf("jefe_atc") >= 0) return t;   // la Jefa de ATC solo puede volver a repartir las listas del día
+        if (listas && (pais === "paraguay" ? py : bo).indexOf("jefe_atc") >= 0 && require("./crm-niveles").de(t, pais, "atencion") > 2) return t;   // la Jefa de ATC solo puede volver a repartir las listas del día
         return (pais === "paraguay" ? py.indexOf("direccion") >= 0 || bo.indexOf("direccion") >= 0 : bo.indexOf("direccion") >= 0) ? t : null;
     } catch (e) { return null; }
 }

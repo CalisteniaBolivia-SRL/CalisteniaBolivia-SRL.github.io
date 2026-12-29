@@ -126,7 +126,7 @@
         if (!est.conectado) {
             var caja = el("div", { class: "ad-aviso" }, [el("b", { text: "Falta conectar la publicidad de Meta" + (PY ? " de Paraguay" : "") + ". " }),
                 "Hay que entrar una vez con el Facebook que administra la página y la cuenta publicitaria y aceptar los permisos de anuncios y leads. Después se actualiza solo cada hora."]);
-            if (window.CM_PUEDE_CONECTAR) { var b = el("button", { type: "button", class: "ad-btn is-rojo", text: "Conectar publicidad de Meta", style: "margin-left:10px" }); b.onclick = function () { conectar(b); }; caja.appendChild(b); }
+            if (window.CM_PUEDE_CONECTAR) { var b = el("button", { "data-tot": "marketing", type: "button", class: "ad-btn is-rojo", text: "Conectar publicidad de Meta", style: "margin-left:10px" }); b.onclick = function () { conectar(b); }; caja.appendChild(b); }
             else caja.appendChild(el("div", { class: "ad-nota", text: "Lo conecta Marketing o Dirección." }));
             v.appendChild(caja);
         } else {
@@ -134,7 +134,7 @@
             v.appendChild(el("p", { class: "ad-nota", text: info }));
             if (est.vence && Date.parse(est.vence) - Date.now() < 10 * 86400000) {
                 var av = el("div", { class: "ad-aviso" }, ["El permiso de Meta vence el " + fechaCorta(est.vence) + ". Volvé a conectar para que no se corte. "]);
-                if (window.CM_PUEDE_CONECTAR) { var b2 = el("button", { type: "button", class: "ad-btn", text: "Volver a conectar" }); b2.onclick = function () { conectar(b2); }; av.appendChild(b2); }
+                if (window.CM_PUEDE_CONECTAR) { var b2 = el("button", { "data-tot": "marketing", type: "button", class: "ad-btn", text: "Volver a conectar" }); b2.onclick = function () { conectar(b2); }; av.appendChild(b2); }
                 v.appendChild(av);
             }
             if (est.errores && est.errores.length) v.appendChild(el("div", { class: "ad-aviso is-bad" }, ["Avisos de Meta: " + est.errores.join(" · ")]));

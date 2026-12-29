@@ -215,7 +215,7 @@
         caja.appendChild(el("h3", { class: "co-h3", text: "Planilla: sucursal de cada ATC" }));
         caja.appendChild(el("p", { class: "co-muted", text: "Cuando una ATC entra por primera vez al centro de mando con su usuario del ERP, queda sola en la sucursal que dice esta planilla (se reconoce por su nombre). Podés pegar las columnas desde Excel." }));
         caja.appendChild(area);
-        caja.appendChild(el("div", { class: "co-acciones" }, [el("button", { type: "button", class: "co-btn co-btn-fuerte", text: "Guardar planilla", onclick: function (ev) {
+        caja.appendChild(el("div", { class: "co-acciones" }, [el("button", { "data-tot": "atencion", type: "button", class: "co-btn co-btn-fuerte", text: "Guardar planilla", onclick: function (ev) {
             var filasP = area.value.split(/\n/).map(function (l) {
                 var partes = l.split(/\t|;|,/).map(function (x) { return x.trim(); }).filter(Boolean);
                 return partes.length >= 2 ? { sucursal: partes[0], nombre: partes.slice(1).join(" ") } : null;
@@ -514,7 +514,7 @@
             caja.appendChild(el("div", { class: "co-urgente", role: "alert" }, [
                 window.CMI ? window.CMI("alerta") : null, el("b", { text: listas.length + (listas.length === 1 ? " ATC necesita" : " ATC necesitan") + " lista hoy: " }),
                 listas.slice(0, 8).map(function (x) { return String(x.e.nombre).split(" ")[0] + " (" + x.problema + ")"; }).join(" · ") + (listas.length > 8 ? " y " + (listas.length - 8) + " más" : "") + ". ",
-                window.ATC_plan && S.tab !== TAB_PLAN[0] ? el("button", { type: "button", class: "co-btn co-btn-fuerte", text: "Cargar listas ahora", onclick: function () { S.tab = TAB_PLAN[0]; try { history.replaceState(null, "", "#" + S.tab); } catch (e) {} pintar(); } }) : null
+                window.ATC_plan && S.tab !== TAB_PLAN[0] ? el("button", { "data-tot": "atencion", type: "button", class: "co-btn co-btn-fuerte", text: "Cargar listas ahora", onclick: function () { S.tab = TAB_PLAN[0]; try { history.replaceState(null, "", "#" + S.tab); } catch (e) {} pintar(); } }) : null
             ]));
         }
         caja.appendChild(el("div", { class: "co-inc-datos" }, [
@@ -529,6 +529,7 @@
 
     function ultimoPorChica() { var u = {}; (S.ultimas || []).forEach(function (g) { if (g.key_ejecutiva && (!u[g.key_ejecutiva] || g.fecha_on > u[g.key_ejecutiva])) u[g.key_ejecutiva] = g.fecha_on; }); return u; }
     function ctxLista(ej, soloVer) {
+        if (window.CRM_NIVEL && !CRM_NIVEL.opera("atencion")) soloVer = true;   // rol con «Lectura»: ve la lista sin botones
         return { yo: ej, avance: (window.COM_vivo && COM_vivo.avance) || S.avance || null, fijo: S.fijo || 0, asignaciones: S.asignaciones, ultimas: S.ultimas, gestiones: S.ultimas, guiones: S.guiones,
             tareas: soloVer ? [] : S.tareas.filter(function (t) { return !t.key_ejecutiva || t.key_ejecutiva === ej.key; }),
             comisiones: soloVer ? (S.comRecientes || []).filter(function (x) { return x.key_ejecutiva === ej.key; }) : S.comisiones,
@@ -581,8 +582,8 @@
         var sucsEj = {}; S.asignaciones.forEach(function (a) { if (a.lote && a.key_ejecutiva === ej.key && a.sucursal) sucsEj[a.sucursal] = (sucsEj[a.sucursal] || 0) + 1; });
         var nombresSuc = Object.keys(sucsEj);
         if (nombresSuc.length) c.appendChild(el("div", { class: "co-verlista" }, nombresSuc.map(function (sc) {
-            return el("button", { type: "button", class: "co-btn", text: "Quitar la lista de " + sc + " (" + sucsEj[sc] + " clientes)", onclick: function (e) { quitarListaSucursal(ej, sc, e.currentTarget); } });
-        }).concat(nombresSuc.length > 1 ? [el("button", { type: "button", class: "co-btn", text: "Quitar todas", onclick: function (e) { quitarListaCompleta(ej, e.currentTarget); } })] : [])));
+            return el("button", { "data-tot": "atencion", type: "button", class: "co-btn", text: "Quitar la lista de " + sc + " (" + sucsEj[sc] + " clientes)", onclick: function (e) { quitarListaSucursal(ej, sc, e.currentTarget); } });
+        }).concat(nombresSuc.length > 1 ? [el("button", { "data-tot": "atencion", type: "button", class: "co-btn", text: "Quitar todas", onclick: function (e) { quitarListaCompleta(ej, e.currentTarget); } })] : [])));
         var box = el("div", { class: "co-verlista-caja" }); c.appendChild(box);
         window.ATC_milista.montar(box, ctxLista(ej, true));
     }
@@ -663,7 +664,7 @@
             wa ? el("a", { class: "co-btn co-wa", href: wa, target: "_blank", rel: "noopener", text: "WhatsApp" }) : null,
             c.telefono ? el("a", { class: "co-btn", href: "tel:" + String(c.telefono).replace(/[^\d+]/g, ""), text: "Llamar" }) : null
         ]);
-        if (!MASTER && !S.sinHerramientas) cont.appendChild(el("button", { type: "button", class: "co-btn co-btn-fuerte", text: "Registrar", onclick: function () {
+        if (!MASTER && !S.sinHerramientas) cont.appendChild(el("button", { "data-op": "atencion", type: "button", class: "co-btn co-btn-fuerte", text: "Registrar", onclick: function () {
             var caja = el("div", { class: "co-gestion" }, [
                 g && g.guion_llamada ? el("details", { class: "co-guion-mini" }, [el("summary", { text: "Ver guion de llamada" }), el("p", { text: L.rellenar(g.guion_llamada, datosG) })]) : null,
                 c.ultima && c.ultima.nota ? el("p", { class: "co-muted", text: "Última nota: " + c.ultima.nota }) : null,
@@ -775,8 +776,8 @@
                 li.appendChild(el("div", { class: "co-tarea-acc" }, [t.hecha ? null : com, b, msg]));
             }
             if (MASTER) li.appendChild(el("div", { class: "co-tarea-acc" }, [
-                el("button", { type: "button", class: "co-btn", text: "Editar", onclick: function () { editarTarea(t); } }),
-                el("button", { type: "button", class: "co-btn", text: "Eliminar", onclick: function () { if (confirm("¿Eliminar la tarea «" + t.titulo + "»?")) llamar(T.tareaEliminar, { key: t.key }).then(function () { avisar("Tarea eliminada."); cargar(); }).catch(function (e) { avisar("No se pudo eliminar: " + textoError(e), "bad"); }); } })
+                el("button", { "data-op": "atencion", type: "button", class: "co-btn", text: "Editar", onclick: function () { editarTarea(t); } }),
+                el("button", { "data-tot": "atencion", type: "button", class: "co-btn", text: "Eliminar", onclick: function () { if (confirm("¿Eliminar la tarea «" + t.titulo + "»?")) llamar(T.tareaEliminar, { key: t.key }).then(function () { avisar("Tarea eliminada."); cargar(); }).catch(function (e) { avisar("No se pudo eliminar: " + textoError(e), "bad"); }); } })
             ]));
             return li;
         }));
@@ -791,8 +792,8 @@
                 g.guion_llamada ? el("div", {}, [el("h4", { text: "Llamada" }), el("p", { text: editable ? g.guion_llamada : L.rellenar(g.guion_llamada, ejemplo) })]) : null,
                 g.mensaje_whatsapp ? el("div", {}, [el("h4", { text: "WhatsApp" }), el("p", { class: "co-wa-txt", text: editable ? g.mensaje_whatsapp : L.rellenar(g.mensaje_whatsapp, ejemplo) })]) : null,
                 editable ? el("div", { class: "co-tarea-acc" }, [
-                    el("button", { type: "button", class: "co-btn", text: "Editar", onclick: function () { editarGuion(g); } }),
-                    el("button", { type: "button", class: "co-btn", text: "Eliminar", onclick: function () { if (confirm("¿Eliminar el guion «" + g.titulo + "»?")) llamar(T.guionEliminar, { key: g.key }).then(function () { avisar("Guion eliminado."); cargar(); }).catch(function (e) { avisar(textoError(e), "bad"); }); } })
+                    el("button", { "data-tot": "atencion", type: "button", class: "co-btn", text: "Editar", onclick: function () { editarGuion(g); } }),
+                    el("button", { "data-tot": "atencion", type: "button", class: "co-btn", text: "Eliminar", onclick: function () { if (confirm("¿Eliminar el guion «" + g.titulo + "»?")) llamar(T.guionEliminar, { key: g.key }).then(function () { avisar("Guion eliminado."); cargar(); }).catch(function (e) { avisar(textoError(e), "bad"); }); } })
                 ]) : el("p", { class: "co-muted", text: "Al tocar WhatsApp en un cliente, el mensaje ya sale con su nombre." })
             ]);
         }));
@@ -810,8 +811,8 @@
         cols.push({ t: "Comisión", num: 1, v: function (x) { return x.anulada ? el("span", {}, [chip("muted", "Anulada"), el("div", { class: "co-muted", text: x.motivo_anulacion || "" })]) : bs(x.comision); } });
         if (conAcciones) cols.push({ t: "", v: function (x, tr) {
             return x.anulada
-                ? el("button", { type: "button", class: "co-btn", text: "Restaurar", onclick: function () { llamar(T.comisionRestaurar, { key_paquete_venta_usuario: x.key_paquete_venta_usuario }).then(function () { avisar("Comisión restaurada."); cargar(); }).catch(function (e) { avisar(textoError(e), "bad"); }); } })
-                : el("button", { type: "button", class: "co-btn", text: "Anular", onclick: function () {
+                ? el("button", { "data-tot": "atencion", type: "button", class: "co-btn", text: "Restaurar", onclick: function () { llamar(T.comisionRestaurar, { key_paquete_venta_usuario: x.key_paquete_venta_usuario }).then(function () { avisar("Comisión restaurada."); cargar(); }).catch(function (e) { avisar(textoError(e), "bad"); }); } })
+                : el("button", { "data-tot": "atencion", type: "button", class: "co-btn", text: "Anular", onclick: function () {
                     var motivo = el("input", { type: "text", maxlength: "300", placeholder: "Ej.: el cliente ya había reservado solo", "aria-label": "Motivo" });
                     var msg = el("span", { class: "co-msg" });
                     var f = el("form", { class: "co-inline", novalidate: true }, [el("label", { class: "co-ancho" }, ["Motivo de la anulación", motivo]), el("button", { type: "submit", class: "co-peligro", text: "Anular comisión" }), msg]);
@@ -936,7 +937,7 @@
         tareas: function (c) {
             c.appendChild(el("h2", { class: "co-h2", text: "Tareas e indicaciones" }));
             if (pendienteMaster(c)) return;
-            c.appendChild(el("div", { class: "co-fila" }, [el("button", { type: "button", class: "co-primario", text: "Nueva tarea", onclick: function () { editarTarea(null); } })]));
+            c.appendChild(el("div", { class: "co-fila" }, [el("button", { "data-tot": "atencion", type: "button", class: "co-primario", text: "Nueva tarea", onclick: function () { editarTarea(null); } })]));
             c.appendChild(el("div", { id: "co-form-tarea" }));
             var pend = S.tareas.filter(function (t) { return !t.hecha; }), hechas = S.tareas.filter(function (t) { return t.hecha; });
             c.appendChild(el("div", { class: "co-card" }, [el("h3", { class: "co-h3", text: "Pendientes (" + pend.length + ")" }), listaTareas(pend, false)]));
@@ -946,7 +947,7 @@
             c.appendChild(el("h2", { class: "co-h2", text: "Guiones de llamada y WhatsApp" }));
             if (pendienteMaster(c)) return;
             c.appendChild(el("p", { class: "co-muted", text: "Usa {nombre}, {ejecutiva} (el nombre del ATC), {sucursal} y {paquete}: se reemplazan solos con los datos de cada cliente." }));
-            c.appendChild(el("div", { class: "co-fila" }, [el("button", { type: "button", class: "co-primario", text: "Nuevo guion", onclick: function () { editarGuion(null); } })]));
+            c.appendChild(el("div", { class: "co-fila" }, [el("button", { "data-tot": "atencion", type: "button", class: "co-primario", text: "Nuevo guion", onclick: function () { editarGuion(null); } })]));
             c.appendChild(el("div", { id: "co-form-guion" }));
             c.appendChild(listaGuiones(true));
         },
@@ -998,7 +999,7 @@
             { t: "Comisión", num: 1, v: function (e) { return bs(e.com.comision); } },
             { t: "Tareas pend.", num: 1, v: function (e) { return num(e.tareas_pendientes); } }
         ];
-        if (conAcciones) cols.push({ t: "", v: function (e) { return el("button", { type: "button", class: "co-btn", text: "Editar", onclick: function () { editarEjecutiva(e); } }); } });
+        if (conAcciones) cols.push({ t: "", v: function (e) { return el("button", { "data-tot": "atencion", type: "button", class: "co-btn", text: "Editar", onclick: function () { editarEjecutiva(e); } }); } });
         return tabla(cols, lista, "Todavía no ingresó ningún ATC. Aparecen aquí la primera vez que entran con su usuario del ERP.");
     }
 

@@ -38,7 +38,10 @@ async function verificar(req, pais) {
         if (t.cm !== 1 || !(Number(t.vence) > Date.now())) return null;
         const bo = t.tableros || [], py = t.tableros_py || [];
         const ok = pais === "paraguay" ? (ROLES.some((r) => py.indexOf(r) >= 0) || bo.indexOf("direccion") >= 0) : ROLES.some((r) => bo.indexOf(r) >= 0);
-        return ok ? t : null;
+        if (!ok) return null;
+        /* Mandar mensajes a clientes es «Operar» en la sección por la que esta persona puede enviar. */
+        const NIV = require("./crm-niveles"), l = pais === "paraguay" ? py.concat(bo.indexOf("direccion") >= 0 ? ["direccion"] : []) : bo, op = (r, s) => l.indexOf(r) >= 0 && NIV.de(t, pais, s) > 1;
+        return l.indexOf("direccion") >= 0 || op("jefe_atc", "atencion") || op("administracion", "automatizaciones") || op("marketing", "conversaciones") ? t : null;
     } catch (e) { return null; }
 }
 

@@ -236,7 +236,7 @@
             var acc = el("div", { class: "op-acc" });
             if (puede) {
                 if (r.wa) acc.appendChild(el("a", { class: "op-btn", href: "https://wa.me/" + r.wa + "?text=" + encodeURIComponent(r.mensaje || ""), target: "_blank", rel: "noopener", text: "WhatsApp", onclick: function () { marcar(r, "enviado", "whatsapp").then(cargar, function () {}); } }));
-                acc.appendChild(el("button", { type: "button", class: "op-btn", text: "Descartar", onclick: function () { marcar(r, "descartado").then(cargar, function (e) { msg(e.message, "bad"); }); } }));
+                acc.appendChild(el("button", { "data-op": "automatizaciones", type: "button", class: "op-btn", text: "Descartar", onclick: function () { marcar(r, "descartado").then(cargar, function (e) { msg(e.message, "bad"); }); } }));
             }
             tb.appendChild(el("tr", {}, [el("td", {}, [el("b", { text: r.cliente }), el("div", { class: "op-muted", text: (r.sucursal || "") + (r.paquete ? " · " + r.paquete : "") + (r.wa ? "" : " · sin teléfono") })]),
                 el("td", { text: corta(r.fecha_fin) + " · " + (r.dias <= 0 ? "hoy" : r.dias === 1 ? "mañana" : "en " + r.dias + " días") }), el("td", { class: "op-muted", text: r.mensaje }), el("td", {}, [acc])]));
@@ -264,7 +264,7 @@
         if (!S.tareas.length) { s.appendChild(el("p", { class: "op-vacio", text: "Sin diferencias pendientes." })); return s; }
         S.tareas.sort(function (a, b) { return String(b.fecha).localeCompare(String(a.fecha)); }).forEach(function (x) {
             var nota = el("input", { type: "text", maxlength: 300, placeholder: "Qué pasó (ej. depósito del lunes)", "aria-label": "Nota" });
-            var b = el("button", { type: "button", class: "op-btn", text: "Resuelta", disabled: !puede });
+            var b = el("button", { "data-op": "automatizaciones", type: "button", class: "op-btn", text: "Resuelta", disabled: !puede });
             b.onclick = function () { b.disabled = true; col("auto_tarea").doc(x.id).update({ estado: "hecha", nota: nota.value.trim().slice(0, 300), hecho_por: CMFB.usuarioKey(), fecha_hecho: new Date().toISOString() }).then(cargar, function (e) { msg(e.message, "bad"); b.disabled = false; }); };
             s.appendChild(el("div", { class: "au-tarea" }, [el("span", { class: "op-chip " + (x.diferencia < 0 ? "is-bad" : "is-warn"), text: corta(x.fecha) + " · " + x.sucursal }), el("span", { text: x.texto }), el("div", { class: "op-acc" }, puede ? [nota, b] : [])]));
         });

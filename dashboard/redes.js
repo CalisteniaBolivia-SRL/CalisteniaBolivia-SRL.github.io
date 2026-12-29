@@ -112,15 +112,15 @@
                 (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { avisar("Copiada. Pégala como respuesta en TikTok y luego márcala como publicada."); },
                     function () { area.select(); avisar("Selecciona y copia el texto.", "warn"); });
             } }, ["Copiar respuesta"]));
-            botones.push(el("button", { type: "button", class: "lg-btn lg-btn-fuerte", onclick: function () { bloquear(); cambiar(c, { estado: "publicado_manual", respuesta_final: area.value.trim() }, "Marcada como publicada."); } }, ["Ya la publiqué"]));
+            botones.push(el("button", { "data-op": "conversaciones", type: "button", class: "lg-btn lg-btn-fuerte", onclick: function () { bloquear(); cambiar(c, { estado: "publicado_manual", respuesta_final: area.value.trim() }, "Marcada como publicada."); } }, ["Ya la publiqué"]));
         } else {
-            botones.push(el("button", { type: "button", class: "lg-primario", onclick: function () {
+            botones.push(el("button", { "data-op": "conversaciones", type: "button", class: "lg-primario", onclick: function () {
                 var t = area.value.trim(); if (!t) { avisar("La respuesta está vacía.", "warn"); return; }
                 bloquear(); cambiar(c, { estado: "aprobado", respuesta_final: t }, "Aprobada: se publica en unos segundos.");
             } }, [c.estado === "error" ? "Reintentar publicar" : "Aprobar y publicar"]));
         }
-        botones.push(el("button", { type: "button", class: "lg-btn", onclick: function () { bloquear(); cambiar(c, { estado: "regenerar", indicacion: indic.value.trim() || null }, "Pidiendo otra versión…"); } }, ["Otra versión"]));
-        botones.push(el("button", { type: "button", class: "lg-btn", onclick: function () { bloquear(); cambiar(c, { estado: "descartado" }, "Descartado: no se responde."); } }, ["No responder"]));
+        botones.push(el("button", { "data-op": "conversaciones", type: "button", class: "lg-btn", onclick: function () { bloquear(); cambiar(c, { estado: "regenerar", indicacion: indic.value.trim() || null }, "Pidiendo otra versión…"); } }, ["Otra versión"]));
+        botones.push(el("button", { "data-op": "conversaciones", type: "button", class: "lg-btn", onclick: function () { bloquear(); cambiar(c, { estado: "descartado" }, "Descartado: no se responde."); } }, ["No responder"]));
         var nota = c.estado === "error" ? "No se pudo publicar: " + (c.detalle_error || "error de Meta") : (c.espera || c.motivo || "");
         return el("article", { class: "rs-card" + (c.categoria === "delicado" ? " is-delicado" : "") }, [
             el("div", { class: "rs-cab" }, [chip("muted", REDES[c.plataforma] || c.plataforma), chip("muted", PAISES[c.pais] || "—"), c.cuenta_nombre ? el("span", { class: "lg-muted", text: c.cuenta_nombre }) : null,
@@ -149,7 +149,7 @@
         var autor = el("input", { type: "text", maxlength: 80, placeholder: "@usuario" });
         var texto = el("textarea", { rows: 3, maxlength: 4000, required: true, placeholder: "Pega aquí el comentario" });
         var pub = el("textarea", { rows: 2, maxlength: 1500, placeholder: "Opcional: de qué trata el video" });
-        var btn = el("button", { type: "submit", class: "lg-primario" }, ["Generar respuesta"]);
+        var btn = el("button", { "data-op": "conversaciones", type: "submit", class: "lg-primario" }, ["Generar respuesta"]);
         var form = el("form", { class: "rs-form", onsubmit: function (e) {
             e.preventDefault();
             if (!texto.value.trim()) { avisar("Pega el comentario.", "warn"); return; }
@@ -197,7 +197,7 @@
         var wa = el("input", { type: "text", maxlength: 40, value: c.whatsapp || "", placeholder: p === "paraguay" ? "+595 9…" : "+591 7…" });
         var datos = el("textarea", { rows: 9, maxlength: 12000, placeholder: "Sucursales y direcciones, horarios, precios de los planes, promociones vigentes, clase de prueba, qué llevar, cómo inscribirse…" }); datos.value = c.datos || "";
         var tono = el("textarea", { rows: 3, maxlength: 2000, placeholder: "Ej.: no mencionar a la competencia; esta semana promocionar el plan trimestral." }); tono.value = c.tono_extra || "";
-        var btn = el("button", { type: "submit", class: "lg-primario" }, ["Guardar " + PAISES[p]]);
+        var btn = el("button", { "data-tot": "conversaciones", type: "submit", class: "lg-primario" }, ["Guardar " + PAISES[p]]);
         return el("form", { class: "rs-form", onsubmit: function (e) {
             e.preventDefault();
             var n = parseInt(max.value, 10);
@@ -218,7 +218,7 @@
         var pais = el("select", { hidden: "hidden" }, [el("option", { value: "bolivia" }, ["Bolivia"]), el("option", { value: "paraguay" }, ["Paraguay"])]);
         var nombre = el("input", { type: "text", maxlength: 120, placeholder: "Calistenia Bolivia" });
         var token = el("input", { type: "password", maxlength: 1000, autocomplete: "off", placeholder: "Token de la página (no se vuelve a mostrar)" });
-        var btn = el("button", { type: "submit", class: "lg-primario" }, ["Guardar cuenta"]);
+        var btn = el("button", { "data-tot": "conversaciones", type: "submit", class: "lg-primario" }, ["Guardar cuenta"]);
         return el("form", { class: "rs-form", onsubmit: function (e) {
             e.preventDefault();
             var k = id.value.trim();
@@ -357,7 +357,7 @@
         if (!S.flujos.length) return el("p", { class: "lg-muted", text: "Recordatorio de vencimientos: todavía no hay mensajes cargados. " + (esAdmin() ? "Cargalos en Configuración → WhatsApp automático." : "Los carga Dirección en Configuración.") });
         var act = el("input", { type: "checkbox", checked: !!a.activo }), dias = el("input", { type: "number", min: 1, max: 7, value: String(a.dias || 3), style: "width:80px" });
         var selF = el("select", {}, [el("option", { value: "", text: "— Elegir mensaje —" })].concat(S.flujos.map(function (f) { return el("option", { value: f.ns, text: f.nombre }); }))); selF.value = a.ns || "";
-        var bG = el("button", { type: "button", class: "lg-btn" }, ["Guardar recordatorio"]);
+        var bG = el("button", { "data-tot": "conversaciones", type: "button", class: "lg-btn" }, ["Guardar recordatorio"]);
         bG.onclick = function () {
             if (act.checked && !selF.value) { avisar("Elegí el mensaje del recordatorio.", "warn"); return; }
             bG.disabled = true;
@@ -373,7 +373,7 @@
         var campo = function (k, ph, max) { var i = el("input", { type: "text", maxlength: max || 120, value: c[k] || "", placeholder: ph }); return i; };
         var fWa = campo("whatsapp", p === "paraguay" ? "+595 9…" : "+591 7…", 40), fIg = campo("instagram", "@usuario"), fFb = campo("facebook", "https://www.facebook.com/…", 200),
             fTk = campo("tiktok", "@usuario"), fMc = campo("manychat_id", "app.manychat.com/fb123456 → fb123456", 200);
-        var bG = el("button", { type: "submit", class: "lg-primario" }, ["Guardar cuentas de " + PN]);
+        var bG = el("button", { "data-tot": "conversaciones", type: "submit", class: "lg-primario" }, ["Guardar cuentas de " + PN]);
         return el("form", { class: "rs-form", onsubmit: function (e) {
             e.preventDefault(); bG.disabled = true;
             var limpio = function (i) { return i.value.trim() || null; };
@@ -418,8 +418,8 @@
                 resMeta.textContent = !c.length ? "Todavía no hay cuentas de " + PN + " conectadas. Tocá «Conectar para publicar»." : !aptas ? "Las cuentas de " + PN + " están conectadas para responder, pero falta el permiso de publicar. Tocá «Conectar para publicar» y aceptá todo." : "Elegí qué cuenta publica en cada red y tocá «Guardar y probar».";
             }, function (e) { resMeta.textContent = e.message; });
         };
-        var btnMeta = el("button", { type: "button", class: "rs-ig" }, ["Conectar para publicar"]);
-        var btnMetaFB = el("button", { type: "button", class: "lg-btn" }, ["Sumar también la página de Facebook"]);
+        var btnMeta = el("button", { "data-tot": "conversaciones", type: "button", class: "rs-ig" }, ["Conectar para publicar"]);
+        var btnMetaFB = el("button", { "data-tot": "conversaciones", type: "button", class: "lg-btn" }, ["Sumar también la página de Facebook"]);
         var conectarMeta = function (btnMeta, modo) {
             btnMeta.disabled = true; resMeta.textContent = "Abriendo Facebook…";
             var u = window.firebase && firebase.auth().currentUser;
@@ -464,7 +464,7 @@
             cuerpo.textContent = ""; cuerpo.className = "";
             /* 1. Clave de la API (se guarda, nunca se vuelve a mostrar). */
             var clave = el("input", { type: "password", autocomplete: "off", maxlength: 500, placeholder: "Clave de la API de ManyChat de " + PN + " (Configuración → API)" });
-            var bClave = el("button", { type: "button", class: "lg-btn" }, ["Guardar clave"]);
+            var bClave = el("button", { "data-tot": "conversaciones", type: "button", class: "lg-btn" }, ["Guardar clave"]);
             bClave.onclick = function () {
                 var v = clave.value.trim(); if (v.length < 10) { avisar("Pegá la clave completa.", "warn"); return; }
                 bClave.disabled = true;
@@ -483,7 +483,7 @@
             cuerpo.appendChild(el("p", { class: "lg-muted", text: "2. Mensajes: en ManyChat armá un flujo por campaña que empiece con la plantilla aprobada (por vencer, vencidos, referidos…). Pegá acá su nombre y su código (está en la dirección del flujo y empieza con «content»)." }));
             cuerpo.appendChild(filas);
             cuerpo.appendChild(el("div", {}, [el("button", { type: "button", class: "lg-btn", onclick: function () { filas.appendChild(fila({})); } }, ["+ Otro mensaje"])]));
-            var bG = el("button", { type: "button", class: "lg-primario" }, ["Guardar mensajes"]);
+            var bG = el("button", { "data-tot": "conversaciones", type: "button", class: "lg-primario" }, ["Guardar mensajes"]);
             bG.onclick = function () {
                 var l = Array.prototype.map.call(filas.children, function (r) { return r._leer(); }).filter(function (f) { return f.nombre && f.ns; });
                 if (l.some(function (f) { return !/^[A-Za-z0-9_:-]{6,80}$/.test(f.ns); })) { avisar("Algún código de flujo no es válido (copiá solo el «content…»).", "warn"); return; }
@@ -502,7 +502,7 @@
     function seccionManychat() {
         var cajas = [estado.pais].map(function (p) {
             var res = el("div", { class: "lg-muted", "aria-live": "polite" });
-            var btn = el("button", { type: "button", class: "lg-btn" }, ["Generar clave nueva"]);
+            var btn = el("button", { "data-tot": "conversaciones", type: "button", class: "lg-btn" }, ["Generar clave nueva"]);
             db().collection("mc_clave").doc(p).get().then(function (d) {
                 if (d.exists && d.data().fecha) res.textContent = "Clave activa desde " + String(d.data().fecha).slice(0, 10) + (d.data().por ? " (la generó " + d.data().por + ")" : "") + ". Si la generás de nuevo, la anterior deja de andar y hay que pegar la nueva en ManyChat.";
                 else res.textContent = "Todavía no hay clave: generala y pegala en ManyChat.";
@@ -565,7 +565,7 @@
         var pais = el("select", { hidden: "hidden" }, [el("option", { value: "bolivia" }, ["Bolivia"]), el("option", { value: "paraguay" }, ["Paraguay"])]);
         if (estado.pais) pais.value = estado.pais;
         var res = el("p", { class: "lg-muted", "aria-live": "polite" });
-        var btn = el("button", { type: "button", class: "rs-ig" }, ["Conectar Instagram"]);
+        var btn = el("button", { "data-tot": "conversaciones", type: "button", class: "rs-ig" }, ["Conectar Instagram"]);
         btn.onclick = function () {
             btn.disabled = true; res.textContent = "Abriendo Facebook…";
             var u = window.firebase && firebase.auth().currentUser;
@@ -577,7 +577,7 @@
         };
         /* Webhooks de Meta: los registra el servidor con sus claves (el token de verificación no pasa por el navegador). */
         var resAv = el("p", { class: "lg-muted", "aria-live": "polite" });
-        var btnAv = el("button", { type: "button", class: "lg-btn" }, ["Activar avisos de Meta"]);
+        var btnAv = el("button", { "data-tot": "conversaciones", type: "button", class: "lg-btn" }, ["Activar avisos de Meta"]);
         btnAv.onclick = function () {
             btnAv.disabled = true; resAv.textContent = "Registrando los avisos en Meta…";
             var u = window.firebase && firebase.auth().currentUser;
@@ -604,7 +604,7 @@
         var pais = el("select", { hidden: "hidden" }, [el("option", { value: "bolivia" }, ["Bolivia"]), el("option", { value: "paraguay" }, ["Paraguay"])]);
         if (estado.pais) pais.value = estado.pais;
         var res = el("p", { class: "lg-muted", "aria-live": "polite" });
-        var btn = el("button", { type: "button", class: "rs-fb", disabled: !appId }, ["Conectar con Facebook"]);
+        var btn = el("button", { "data-tot": "conversaciones", type: "button", class: "rs-fb", disabled: !appId }, ["Conectar con Facebook"]);
         btn.onclick = function () {
             btn.disabled = true; res.textContent = "Abriendo Facebook…";
             cargarSdkFacebook(appId).then(function (FB) {
@@ -628,7 +628,7 @@
             }).catch(function (e) { res.textContent = textoError(e); }).then(function () { btn.disabled = !appId; });
         };
         var inApp = el("input", { type: "text", inputmode: "numeric", maxlength: 25, value: appId, placeholder: "Id de la app de Meta" });
-        var guardar = el("button", { type: "button", class: "lg-btn" }, ["Guardar"]);
+        var guardar = el("button", { "data-tot": "conversaciones", type: "button", class: "lg-btn" }, ["Guardar"]);
         guardar.onclick = function () {
             var v = inApp.value.trim();
             if (!/^[0-9]{5,25}$/.test(v)) { avisar("El id de la app de Meta es un número (developers.facebook.com → tu app → Configuración básica).", "warn"); return; }
@@ -723,12 +723,12 @@
         var temaSel = el("select", { "aria-label": "Tema", onchange: function (e) { actualizarConv(c, { tema: e.target.value }, "Tema cambiado."); } },
             Object.keys(TEMA).map(function (k) { return el("option", { value: k, selected: c.tema === k }, [TEMA[k]]); }));
         var acc = [];
-        if (c.asignado_a !== yo() || c.estado_atencion !== "en_curso") acc.push(el("button", { type: "button", class: "lg-primario", onclick: function () { actualizarConv(c, { asignado_a: yo(), asignado_nombre: CMFB.nombre() || "Yo", estado_atencion: "en_curso", bot: "pausado" }, "La tomaste: el bot queda en pausa en esta conversación."); } }, ["Tomar conversación"]));
-        if (c.estado_atencion !== "atendido") acc.push(el("button", { type: "button", class: "lg-btn lg-btn-fuerte", onclick: function () { actualizarConv(c, { estado_atencion: "atendido", no_leidos: 0 }, "Marcada como atendida."); } }, ["Marcar atendida"]));
-        if (c.estado_atencion !== "no_requiere") acc.push(el("button", { type: "button", class: "lg-btn", onclick: function () { actualizarConv(c, { estado_atencion: "no_requiere", no_leidos: 0 }, "Marcada: no requiere atención."); } }, ["No requiere"]));
+        if (c.asignado_a !== yo() || c.estado_atencion !== "en_curso") acc.push(el("button", { "data-op": "conversaciones", type: "button", class: "lg-primario", onclick: function () { actualizarConv(c, { asignado_a: yo(), asignado_nombre: CMFB.nombre() || "Yo", estado_atencion: "en_curso", bot: "pausado" }, "La tomaste: el bot queda en pausa en esta conversación."); } }, ["Tomar conversación"]));
+        if (c.estado_atencion !== "atendido") acc.push(el("button", { "data-op": "conversaciones", type: "button", class: "lg-btn lg-btn-fuerte", onclick: function () { actualizarConv(c, { estado_atencion: "atendido", no_leidos: 0 }, "Marcada como atendida."); } }, ["Marcar atendida"]));
+        if (c.estado_atencion !== "no_requiere") acc.push(el("button", { "data-op": "conversaciones", type: "button", class: "lg-btn", onclick: function () { actualizarConv(c, { estado_atencion: "no_requiere", no_leidos: 0 }, "Marcada: no requiere atención."); } }, ["No requiere"]));
         if (c.plataforma !== "manychat") acc.push(c.bot === "pausado"
-            ? el("button", { type: "button", class: "lg-btn", onclick: function () { actualizarConv(c, { bot: "activo", estado_atencion: "bot", asignado_a: null, asignado_nombre: null }, "El bot vuelve a responder esta conversación."); } }, ["Devolver al bot"])
-            : el("button", { type: "button", class: "lg-btn", onclick: function () { actualizarConv(c, { bot: "pausado" }, "Bot en pausa en esta conversación."); } }, ["Pausar bot"]));
+            ? el("button", { "data-op": "conversaciones", type: "button", class: "lg-btn", onclick: function () { actualizarConv(c, { bot: "activo", estado_atencion: "bot", asignado_a: null, asignado_nombre: null }, "El bot vuelve a responder esta conversación."); } }, ["Devolver al bot"])
+            : el("button", { "data-op": "conversaciones", type: "button", class: "lg-btn", onclick: function () { actualizarConv(c, { bot: "pausado" }, "Bot en pausa en esta conversación."); } }, ["Pausar bot"]));
         box.appendChild(el("div", { class: "rs-det-cab" }, [
             el("div", {}, [el("h3", { class: "lg-h3", text: c.usuario_nombre || "Cliente" }), el("p", { class: "lg-muted", text: [c.plataforma === "manychat" ? ({ whatsapp: "WhatsApp", facebook: "Messenger" }[c.canal] || "Instagram") + " (ManyChat)" : RED_DM[c.plataforma], c.cuenta_nombre, PAISES[c.pais]].filter(Boolean).join(" · ") })]),
             el("label", {}, ["Tema", temaSel])
@@ -752,7 +752,7 @@
         var area = el("textarea", { rows: 3, maxlength: 1000, placeholder: "Escribe tu respuesta (al enviar, el bot queda en pausa en esta conversación)", "aria-label": "Respuesta" });
         area.value = estado.borradores[c.key] || "";
         area.addEventListener("input", function () { estado.borradores[c.key] = area.value; });
-        var enviar = el("button", { type: "submit", class: "lg-primario" }, ["Enviar"]);
+        var enviar = el("button", { "data-op": "conversaciones", type: "submit", class: "lg-primario" }, ["Enviar"]);
         var form = el("form", { class: "rs-responder", onsubmit: function (e) {
             e.preventDefault();
             var t = area.value.trim(); if (!t) return;

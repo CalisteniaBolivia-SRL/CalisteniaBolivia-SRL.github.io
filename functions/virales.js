@@ -326,6 +326,7 @@ function crear(dep) {
     async function accion(pais, c, t) {
         const quien = L.texto(t.nombre, 80) || "Sin nombre", cambiar = async (campos) => { const { ref, d } = await traer(pais, c.id); await ref.update(plano(Object.assign(campos, { actualizado: ahora() }))); return ver(c.id, Object.assign({}, d, campos)); };
         const fecha = (f) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f || "")) || !Number.isFinite(Date.parse(f))) throw falla("Elegí la fecha límite."); return f; };
+        if (["tablero", "tarea"].indexOf(c.accion) < 0 && require("./crm-niveles").de(t, pais, "marketing") < 2) throw falla("Tu rol puede mirar Marketing, pero no cambiar nada.", 403);
         switch (c.accion) {
         case "tablero": return tablero(pais);
         case "tarea": return ver(c.id, (await traer(pais, c.id)).d);

@@ -172,7 +172,7 @@
             var total = d.porPagar.reduce(function (s, x) { return s + x.monto; }, 0);
             cp.appendChild(el("p", { class: "pj-muted", text: "Confirmadas con el registro de ventas, de períodos ya cerrados. Total: " + bs(total) + "." }));
             cp.appendChild(el("div", { class: "pj-tabla" }, d.porPagar.map(function (x) {
-                var b = el("button", { type: "button", class: "pj-btn", text: "Marcar pagado" });
+                var b = el("button", { "data-tot": "atencion", type: "button", class: "pj-btn", text: "Marcar pagado" });
                 b.onclick = function () {
                     b.disabled = true;
                     ctx.llamar("comercial_pago_registrar", { key_ejecutiva: x.key_ejecutiva, semana: x.semana, monto: x.monto, ventas: x.ventas })

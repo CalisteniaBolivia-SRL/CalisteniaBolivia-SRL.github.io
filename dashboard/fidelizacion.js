@@ -290,7 +290,7 @@
         var sel = el("select", { "aria-label": "Paquete exclusivo" }, [el("option", { value: "", text: "Sin paquete exclusivo" })].concat(F.paquetes.map(function (p) {
             return el("option", { value: p.key, text: p.nombre + " · " + plata(p.precio), selected: p.key === cf.paquete_key });
         })));
-        var guardar = el("button", { type: "button", class: "fd-btn", text: "Guardar promo y paquete", onclick: function () {
+        var guardar = el("button", { "data-tot": "atencion", type: "button", class: "fd-btn", text: "Guardar promo y paquete", onclick: function () {
             var pk = sel.value, pn = pk ? (F.paquetes.filter(function (p) { return p.key === pk; })[0] || {}).nombre : null;
             guardar.disabled = true;
             llamar("comercial_fid_config_guardar", { lista: l.id, mensaje: mensajeLista(l).trim(), promo: promo.value.trim(), paquete_key: pk || null, paquete_nombre: pn || null }).then(function (r) {
@@ -325,7 +325,7 @@
             F.msgLista[l.id] = area.value; pintarPrevia(); estado.textContent = area.value.trim() === (cf.mensaje || "") ? estado.textContent : "Cambios sin guardar";
             F.vivas.forEach(function (v) { if (v.lista === l.id) v.actualizar(); });
         });
-        var guardar = el("button", { type: "button", class: "fd-btn", text: "Guardar mensaje", onclick: function () {
+        var guardar = el("button", { "data-tot": "atencion", type: "button", class: "fd-btn", text: "Guardar mensaje", onclick: function () {
             guardar.disabled = true;
             llamar("comercial_fid_config_guardar", { lista: l.id, mensaje: area.value.trim(), promo: cf.promo || null, paquete_key: cf.paquete_key || null, paquete_nombre: cf.paquete_nombre || null }).then(function (r) {
                 F.config[l.id] = (r && r.data) || Object.assign({}, F.config[l.id], { mensaje: area.value.trim() }); delete F.msgLista[l.id];
@@ -364,7 +364,7 @@
             wa ? el("a", { class: "fd-wa", href: hrefWa(), target: "_blank", rel: "noopener", onclick: function (e) { e.currentTarget.href = hrefWa(); F.canal[k] = "whatsapp"; if (!abierto) { F.abierto[k] = true; setTimeout(pintar, 300); } } }, [ico("whatsapp"), " WhatsApp"]) : el("span", { class: "fd-sintel", text: "Sin teléfono válido" }),
             c.telefono ? el("a", { class: "fd-tel", href: "tel:" + String(c.telefono).replace(/[^\d+]/g, ""), onclick: function () { F.canal[k] = "llamada"; if (!abierto) { F.abierto[k] = true; setTimeout(pintar, 300); } } }, [ico("telefono"), " Llamar"]) : null,
             slotCorreo,
-            !abierto ? el("button", { type: "button", class: "fd-link", text: u ? "Registrar otro contacto" : "Registrar cómo fue", onclick: function () { F.abierto[k] = true; pintar(); } }) : null
+            !abierto ? el("button", { "data-op": "atencion", type: "button", class: "fd-link", text: u ? "Registrar otro contacto" : "Registrar cómo fue", onclick: function () { F.abierto[k] = true; pintar(); } }) : null
         ]);
         var art = el("article", { class: "fd-fila" + (u && u.resultado === "renueva" ? " is-ok" : "") }, [
             el("div", { class: "fd-fila-top" }, [el("b", { class: "fd-nombre", text: c.cliente }), el("span", { class: "fd-suc", text: c.sucursal })]),

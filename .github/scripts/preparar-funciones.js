@@ -36,9 +36,14 @@ function parametrosDelCodigo() {
   return params;
 }
 
+// 3) Las funciones nunca publicadas se sacan del index.js de la máquina de GitHub (no del repositorio): si no, la CLI exige
+//    los secretos de sus archivos aunque no se publiquen y falla para todas.
+const sinNuevas = (src, nuevas) => nuevas.reduce((t, n) => t.replace(new RegExp("^exports\\." + n + " = require\\([^\\n]*\\)\\." + n + ";[^\\n]*\\n", "m"), ""), src);
+module.exports = { sinNuevas };
+
 const dotenv = (v) => '"' + String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r?\n/g, "\\n") + '"';
 
-(async () => {
+if (require.main === module) (async () => {
   const publicadas = await listarPublicadas();
   // firebase-admin 12 no entiende el archivo de credenciales de la identificación sin claves y falla al cargar el código.
   // Para leer qué funciones exporta no hace falta: se carga sin esa variable (igual que hace firebase-tools al publicar).
@@ -70,6 +75,9 @@ const dotenv = (v) => '"' + String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"'
     if (orden.length > 1) console.log(`::warning::El parámetro ${nombre} tiene ${orden.length} valores distintos en las funciones publicadas; se usa el más repetido.`);
   }
   if (!PRUEBA) fs.writeFileSync(path.join(DIR, `.env.${P}`), lineas.join("\n") + "\n");
+
+  const indice = path.join(DIR, "index.js");
+  if (!PRUEBA && nuevas.length) fs.writeFileSync(indice, sinNuevas(fs.readFileSync(indice, "utf8"), nuevas));
 
   console.log(`Se publican ${publicar.length}: ${publicar.join(", ")}`);
   if (nuevas.length) console.log(`::notice::Funciones en el código que nunca se publicaron (no se tocan; la primera vez es a mano): ${nuevas.join(", ")}`);

@@ -11,6 +11,16 @@ service cloud.firestore {
     }
     function permiso(p) { return sesion() && request.auth.token.tableros.hasAny([p]); }
     function yo() { return request.auth.uid; }
+    /* Niveles por sección del CRM (los elige Dirección en roles.html; functions/crm-niveles.js): 1 Lectura, 2 Operar, 3 Total. La sesión trae solo
+       lo que no es Total: niv (Bolivia) y niv_py (Paraguay). Se suman a los permisos de siempre: nunca dan acceso, solo lo recortan. */
+    function nivel(n, s) { return request.auth.token.get(n, {}).get(s, 3); }
+    function opera(s) { return nivel('niv', s) >= 2; }
+    function total(s) { return nivel('niv', s) >= 3; }
+    function operaPY(s) { return nivel('niv_py', s) >= 2; }
+    function totalPY(s) { return nivel('niv_py', s) >= 3; }
+    function operaDe(p, s) { return p == 'paraguay' ? operaPY(s) : opera(s); }
+    function totalDe(p, s) { return p == 'paraguay' ? totalPY(s) : total(s); }
+    function operaX(c, s) { return esPY(c) ? operaPY(s) : opera(s); }
     function soloCampos(campos) { return request.resource.data.keys().hasOnly(campos); }
     function texto(c, max) { return !(c in request.resource.data) || request.resource.data[c] == null || (request.resource.data[c] is string && request.resource.data[c].size() <= max); }
 
@@ -225,10 +235,10 @@ service cloud.firestore {
     match /py_auto_alerta/{id} { allow read: if veAuto('paraguay'); allow write: if false; }
     match /auto_cierre/{id} { allow read: if cierreAuto('bolivia'); allow write: if false; }
     match /py_auto_cierre/{id} { allow read: if cierreAuto('paraguay'); allow write: if false; }
-    match /auto_renov/{id} { allow read: if renovAuto('bolivia'); allow update: if renovAuto('bolivia') && renovCambio(); }
-    match /py_auto_renov/{id} { allow read: if renovAuto('paraguay'); allow update: if renovAuto('paraguay') && renovCambio(); }
-    match /auto_tarea/{id} { allow read: if bancoAuto('bolivia'); allow update: if bancoAuto('bolivia') && tareaCambio(); }
-    match /py_auto_tarea/{id} { allow read: if bancoAuto('paraguay'); allow update: if bancoAuto('paraguay') && tareaCambio(); }
+    match /auto_renov/{id} { allow read: if renovAuto('bolivia'); allow update: if opera('au') && (renovAuto('bolivia') && renovCambio()); }
+    match /py_auto_renov/{id} { allow read: if renovAuto('paraguay'); allow update: if operaPY('au') && (renovAuto('paraguay') && renovCambio()); }
+    match /auto_tarea/{id} { allow read: if bancoAuto('bolivia'); allow update: if opera('au') && (bancoAuto('bolivia') && tareaCambio()); }
+    match /py_auto_tarea/{id} { allow read: if bancoAuto('paraguay'); allow update: if operaPY('au') && (bancoAuto('paraguay') && tareaCambio()); }
     match /auto_entrenador/{mes} { allow read: if entrenAuto('bolivia'); allow write: if false; }
     match /py_auto_entrenador/{mes} { allow read: if entrenAuto('paraguay'); allow write: if false; }
 
@@ -423,12 +433,12 @@ service cloud.firestore {
     // La clave de la API de ManyChat: se escribe desde Redes y solo la lee el servidor.
     match /mc_api/{pais} {
       allow read: if false;
-      allow write: if mcClave(pais) && soloCampos(['key', 'fecha', 'por']) && request.resource.data.key is string
-        && request.resource.data.key.size() >= 10 && request.resource.data.key.size() <= 500 && texto('por', 120);
+      allow write: if totalDe(pais, 'cv') && (mcClave(pais) && soloCampos(['key', 'fecha', 'por']) && request.resource.data.key is string
+        && request.resource.data.key.size() >= 10 && request.resource.data.key.size() <= 500 && texto('por', 120));
     }
     match /mc_cfg/{pais} {
       allow read: if mcVe(pais);
-      allow write: if mcConf(pais) && soloCampos(['flujos', 'auto', 'fecha', 'por']) && texto('flujos', 8000) && texto('auto', 500) && texto('por', 120);
+      allow write: if totalDe(pais, 'cv') && (mcConf(pais) && soloCampos(['flujos', 'auto', 'fecha', 'por']) && texto('flujos', 8000) && texto('auto', 500) && texto('por', 120));
     }
     // Una corrida del recordatorio automático por país y por día (la primera persona que abre el CRM la dispara).
     match /mc_corrida/{id} {
@@ -441,17 +451,17 @@ service cloud.firestore {
     // ---------- ManyChat (un ManyChat por país): huella de la clave con la que llama a la función manychat ----------
     match /mc_clave/{pais} {
       allow read: if (pais == 'bolivia' && (permiso('marketing') || permiso('direccion'))) || (pais == 'paraguay' && (permisoPY('marketing') || permisoPY('direccion')));
-      allow write: if ((pais == 'bolivia' && (permiso('marketing') || permiso('direccion'))) || (pais == 'paraguay' && (permisoPY('marketing') || permisoPY('direccion'))))
-        && request.resource.data.keys().hasOnly(['hash', 'fecha', 'por']) && request.resource.data.hash is string && request.resource.data.hash.size() == 64;
+      allow write: if totalDe(pais, 'cv') && (((pais == 'bolivia' && (permiso('marketing') || permiso('direccion'))) || (pais == 'paraguay' && (permisoPY('marketing') || permisoPY('direccion'))))
+        && request.resource.data.keys().hasOnly(['hash', 'fecha', 'por']) && request.resource.data.hash is string && request.resource.data.hash.size() == 64);
     }
 
     // ---------- Camino a la meta (meta.html): meta de ingresos del mes y supuestos, uno por país ----------
     match /com_meta/{pais} {
       allow read: if (pais == 'bolivia' && (permiso('marketing') || permiso('direccion') || permiso('administracion') || permiso('supervision') || permiso('jefe_atc')))
         || (pais == 'paraguay' && (permisoPY('marketing') || permisoPY('direccion') || permisoPY('administracion') || permisoPY('supervision') || permisoPY('jefe_atc')));
-      allow write: if ((pais == 'bolivia' && (permiso('direccion') || permiso('administracion')))
+      allow write: if totalDe(pais, 're') && (((pais == 'bolivia' && (permiso('direccion') || permiso('administracion')))
         || (pais == 'paraguay' && (permisoPY('direccion') || permisoPY('administracion'))))
-        && request.resource.data.meta is number && request.resource.data.meta > 0 && request.resource.data.keys().hasOnly(['meta', 'sup', 'por', 'fecha']);
+        && request.resource.data.meta is number && request.resource.data.meta > 0 && request.resource.data.keys().hasOnly(['meta', 'sup', 'por', 'fecha']));
     }
 
     // ---------- Hoja de ruta de supervisores (ruta.html) ----------
@@ -574,12 +584,12 @@ service cloud.firestore {
     match /cobro_qr/{id} {
       allow read: if true;
       // La Jefa de ATC carga los de su área: Referidos y Atención al Cliente.
-      allow create, update: if (permiso('administracion') || permiso('direccion') || (central() && id in ['referidos', 'atc'])) && qrValido();
+      allow create, update: if total('cb') && ((permiso('administracion') || permiso('direccion') || (central() && id in ['referidos', 'atc'])) && qrValido());
       allow delete: if permiso('direccion');
     }
     match /py_cobro_qr/{id} {
       allow read: if true;
-      allow create, update: if (permisoPY('administracion') || permisoPY('direccion') || (centralPY() && id in ['referidos', 'atc'])) && qrValido();
+      allow create, update: if totalPY('cb') && ((permisoPY('administracion') || permisoPY('direccion') || (centralPY() && id in ['referidos', 'atc'])) && qrValido());
       allow delete: if permisoPY('direccion');
     }
 
@@ -696,7 +706,8 @@ service cloud.firestore {
     match /cm_rol_cfg/{key} {
       allow read: if permiso('direccion');
       allow delete: if permiso('direccion');
-      allow create, update: if permiso('direccion') && soloCampos(['pais', 'rol', 'modulos', 'tableros', 'por', 'fecha'])
+      allow create, update: if permiso('direccion') && soloCampos(['pais', 'rol', 'modulos', 'tableros', 'niveles', 'por', 'fecha'])
+        && (!('niveles' in request.resource.data) || (request.resource.data.niveles is map && request.resource.data.niveles.size() <= 12))
         && request.resource.data.pais in ['bolivia', 'paraguay'] && request.resource.data.modulos is list && request.resource.data.modulos.size() <= 60
         && request.resource.data.tableros is list && request.resource.data.tableros.size() <= 20 && texto('rol', 120) && texto('por', 120);
     }
@@ -745,24 +756,26 @@ service cloud.firestore {
 
     /* Foto de cada lista de Atención al Cliente (sucursal + lista). La sube el Jefe de ATC y la baja cada ATC. Lo ve y lo cambia el equipo comercial del país. */
     match /co_foto_lista/{id} {
-      allow read, delete: if veComercial();
-      allow create, update: if veComercial() && request.resource.data.keys().hasOnly(['datos', 'fecha', 'por'])
+      allow read: if veComercial();
+      allow delete: if opera('at') && veComercial();
+      allow create, update: if opera('at') && veComercial() && request.resource.data.keys().hasOnly(['datos', 'fecha', 'por'])
         && request.resource.data.datos is string && request.resource.data.datos.size() <= 500000;
     }
     match /py_co_foto_lista/{id} {
-      allow read, delete: if veComercialPY();
-      allow create, update: if veComercialPY() && request.resource.data.keys().hasOnly(['datos', 'fecha', 'por'])
+      allow read: if veComercialPY();
+      allow delete: if operaPY('at') && veComercialPY();
+      allow create, update: if operaPY('at') && veComercialPY() && request.resource.data.keys().hasOnly(['datos', 'fecha', 'por'])
         && request.resource.data.datos is string && request.resource.data.datos.size() <= 500000;
     }
 
     match /com_ejecutiva/{uid} {
       allow read: if veComercial();
       // Un ATC se registra solo la primera vez que entra (sin sucursales ni meta); lo demás lo decide ATC Central.
-      allow create: if central() || (esATC() && uid == yo()
+      allow create: if (central() && total('at')) || (esATC() && uid == yo()
         && soloCampos(['nombre', 'key_usuario', 'sucursales', 'meta_mensual', 'estado', 'fecha_on', 'autoregistro'])
         && request.resource.data.key_usuario == yo() && request.resource.data.sucursales.size() == 0
         && request.resource.data.meta_mensual == 0 && request.resource.data.estado == 1 && texto('nombre', 120));
-      allow update, delete: if central();
+      allow update, delete: if central() && total('at');
     }
     // Escuela de ventas: cada ATC guarda su propia nota de la práctica; la ve quien dirige al equipo.
     match /com_escuela/{uid} {
@@ -777,7 +790,7 @@ service cloud.firestore {
       // El checklist de módulos por país lo lee cualquier usuario del centro de mando (arma su portal).
       allow read: if veComercial() || ((id == 'modulos_bolivia' || id == 'modulos_paraguay' || id == 'modulos_hybrid') && sesion());
       // La dirección del puente de cámaras (doc «camaras») también la puede cambiar Dirección.
-      allow write: if central() || (id == 'camaras' && permiso('direccion'))
+      allow write: if (central() && (id == 'atc_jefa' || total('at'))) || (id == 'camaras' && permiso('direccion'))
         || (id == 'atc_jefa' && (permiso('administracion') || permiso('direccion')) && jefaOk())
         || ((id == 'modulos_bolivia' || id == 'modulos_paraguay' || id == 'modulos_hybrid') && permiso('direccion'));
     }
@@ -809,13 +822,13 @@ service cloud.firestore {
     }
     match /com_asignacion/{cliente} {
       allow read: if veComercial();
-      allow delete: if central();
+      allow delete: if (central() && total('at'));
       // Jefe de ATC asigna; una ATC solo puede tomarse a sí misma un cliente que en ese mismo momento sale libre de la cola.
       // La ATC puede cargar o corregir el correo de un cliente de su propia lista.
-      allow update: if soyATC() && resource.data.key_ejecutiva == yo()
+      allow update: if opera('at') && soyATC() && resource.data.key_ejecutiva == yo()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['correo', 'correo_por', 'fecha_correo'])
         && request.resource.data.correo is string && request.resource.data.correo.size() <= 120 && request.resource.data.correo_por == yo();
-      allow create, update: if central() || (soyATC() && request.resource.data.key_ejecutiva == yo() && request.resource.data.estado == 1
+      allow create, update: if (central() && total('at')) || (opera('at') && soyATC() && request.resource.data.key_ejecutiva == yo() && request.resource.data.estado == 1
         && exists(/databases/$(database)/documents/com_cola/$(cliente))
         && get(/databases/$(database)/documents/com_cola/$(cliente)).data.tomado_por == null
         && getAfter(/databases/$(database)/documents/com_cola/$(cliente)).data.tomado_por == yo());
@@ -823,27 +836,27 @@ service cloud.firestore {
     // Cola automática por sucursal: la arma el Jefe de ATC; cada ATC toma de a un cliente libre.
     match /com_cola/{cliente} {
       allow read: if veComercial();
-      allow create, delete: if central();
-      allow update: if central() || (soyATC() && resource.data.estado == 1 && resource.data.tomado_por == null
+      allow create, delete: if (central() && total('at'));
+      allow update: if (central() && total('at')) || (opera('at') && soyATC() && resource.data.estado == 1 && resource.data.tomado_por == null
         && request.resource.data.tomado_por == yo() && request.resource.data.estado == 0
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'tomado_por', 'fecha_tomado']));
     }
     // Campañas con paquete exclusivo: quiénes quedan habilitados para comprarlo (lo arma ATC Central al asignar listas).
     match /com_campana/{id} {
       allow read: if veComercial();
-      allow write: if central();
+      allow write: if total('at') && (central());
     }
     // Pagos de comisiones (semana de sábado a viernes): los registra el Jefe de ATC o Administración.
     match /com_pago/{id} {
       allow read: if veComercial();
-      allow create, update: if (central() || permiso('administracion')) && soloCampos(['key_ejecutiva', 'semana', 'monto', 'ventas', 'estado', 'fecha_on', 'pagado_por'])
+      allow create, update: if ((central() && total('at')) || permiso('administracion')) && soloCampos(['key_ejecutiva', 'semana', 'monto', 'ventas', 'estado', 'fecha_on', 'pagado_por'])
         && request.resource.data.monto is number && request.resource.data.monto > 0 && request.resource.data.pagado_por == yo();
       allow delete: if false;
     }
     // Cortes de comisiones: «se pagó todo hasta tal día y se empieza de cero». Solo se crean; no se editan ni se borran.
     match /com_corte/{id} {
       allow read: if permiso('administracion') || permiso('direccion') || central();
-      allow create: if (permiso('administracion') || permiso('direccion') || central()) && soloCampos(['desde','hasta','total','ventas','contactados','filas','fecha_on','cortado_por','nombre_por'])
+      allow create: if (permiso('administracion') || permiso('direccion') || (central() && total('at'))) && soloCampos(['desde','hasta','total','ventas','contactados','filas','fecha_on','cortado_por','nombre_por'])
         && request.resource.data.cortado_por == yo() && request.resource.data.total is number && request.resource.data.total >= 0;
       allow update, delete: if false;
     }
@@ -878,36 +891,36 @@ service cloud.firestore {
     }
     match /com_guion/{id} {
       allow read: if veComercial();
-      allow write: if central();
+      allow write: if total('at') && (central());
     }
     match /com_comision_anulada/{id} {
       allow read: if veComercial();
-      allow write: if central();
+      allow write: if total('at') && (central());
     }
     match /com_tarea/{id} {
       allow read: if veComercial();
-      allow create, delete: if central();
+      allow create, delete: if total('at') && (central());
       // ATC Central edita todo; un ATC solo marca como hecha una tarea suya o de todo el equipo.
-      allow update: if central()
+      allow update: if opera('at') && (central()
         || (soyATC()
             && (resource.data.key_ejecutiva == null || resource.data.key_ejecutiva == yo())
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hecha', 'fecha_hecha', 'comentario_cierre'])
-            && request.resource.data.hecha is bool && texto('comentario_cierre', 2000));
+            && request.resource.data.hecha is bool && texto('comentario_cierre', 2000)));
     }
     // Seguimiento de clientes activos: lo trabaja solo la Jefa de ATC (Dirección también lo ve y carga mensajes).
     match /com_fid_config/{lista} {
       allow read: if central() || permiso('direccion');
-      allow write: if (central() || permiso('direccion'))
+      allow write: if total('at') && ((central() || permiso('direccion'))
         && lista in ['renovar_hoy', 'renovar_semana', 'nunca', 'riesgo']
         && soloCampos(['mensaje', 'promo', 'paquete_key', 'paquete_nombre', 'fecha_edicion', 'key_usuario_edicion', 'editado_por'])
         && request.resource.data.mensaje is string && request.resource.data.mensaje.size() <= 1200
         && texto('promo', 300) && texto('paquete_key', 120) && texto('paquete_nombre', 200) && texto('editado_por', 120)
-        && request.resource.data.key_usuario_edicion == yo();
+        && request.resource.data.key_usuario_edicion == yo());
     }
     // com_fid_contacto, py_com_fid_contacto: una sola regla para todos los países (antes, una copia por país).
     match /{colx}/{id} {
       allow read: if colx in ['com_fid_contacto', 'py_com_fid_contacto'] && (centralX(colx) || permX(colx, 'direccion'));
-      allow create: if colx in ['com_fid_contacto', 'py_com_fid_contacto'] && ((centralX(colx) || permX(colx, 'direccion'))
+      allow create: if colx in ['com_fid_contacto', 'py_com_fid_contacto'] && operaX(colx, 'at') && (((centralX(colx) || permX(colx, 'direccion'))
         && soloCampos(['lista', 'key_cliente', 'cliente', 'telefono', 'sucursal', 'paquete_actual', 'fecha_fin', 'canal', 'resultado', 'motivo', 'nota', 'paquete_ofrecido', 'estado', 'fecha_on', 'key_usuario_registro', 'registrado_por'])
         && request.resource.data.lista in ['renovar_hoy', 'renovar_semana', 'nunca', 'riesgo']
         && request.resource.data.resultado in ['renueva', 'lo_piensa', 'no_contesta', 'no_renueva', 'numero_errado']
@@ -916,8 +929,8 @@ service cloud.firestore {
         && request.resource.data.key_cliente is string && request.resource.data.key_cliente.size() > 0 && request.resource.data.key_cliente.size() <= 120
         && texto('cliente', 200) && texto('telefono', 40) && texto('sucursal', 120) && texto('paquete_actual', 200) && texto('nota', 2000)
         && texto('paquete_ofrecido', 200) && texto('registrado_por', 120) && texto('fecha_fin', 10)
-        && request.resource.data.fecha_on is string && request.resource.data.estado == 1 && request.resource.data.key_usuario_registro == yo());
-      allow update: if colx in ['com_fid_contacto', 'py_com_fid_contacto'] && (centralX(colx) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado']));
+        && request.resource.data.fecha_on is string && request.resource.data.estado == 1 && request.resource.data.key_usuario_registro == yo()));
+      allow update: if colx in ['com_fid_contacto', 'py_com_fid_contacto'] && operaX(colx, 'at') && ((centralX(colx) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado'])));
       allow delete: if colx in ['com_fid_contacto', 'py_com_fid_contacto'] && (false);
     }
     // ---------- Mantenimiento: checklist de cada sucursal (carga Mantenimiento, Supervisión o Administración; reciben Administración y Dirección) ----------
@@ -961,25 +974,25 @@ service cloud.firestore {
     // ---------- Tareas de Administración: las cargan y siguen Administración y Dirección ----------
     match /adm_tarea/{id} {
       allow read: if permiso('administracion') || permiso('direccion');
-      allow create: if (permiso('administracion') || permiso('direccion')) && request.resource.data.creado_por == yo()
+      allow create: if total('ta') && ((permiso('administracion') || permiso('direccion')) && request.resource.data.creado_por == yo()
         && request.resource.data.titulo is string && request.resource.data.titulo.size() > 0 && request.resource.data.titulo.size() <= 160
         && request.resource.data.prioridad in ['urgente', 'alta', 'media', 'baja'] && request.resource.data.estado == 'pendiente'
-        && texto('detalle', 2000) && texto('sucursal', 120) && texto('responsable', 120);
-      allow update: if (permiso('administracion') || permiso('direccion'))
+        && texto('detalle', 2000) && texto('sucursal', 120) && texto('responsable', 120));
+      allow update: if opera('ta') && ((permiso('administracion') || permiso('direccion'))
         && request.resource.data.prioridad in ['urgente', 'alta', 'media', 'baja'] && request.resource.data.estado in ['pendiente', 'hecha']
-        && request.resource.data.creado_por == resource.data.creado_por && request.resource.data.titulo.size() <= 160;
+        && request.resource.data.creado_por == resource.data.creado_por && request.resource.data.titulo.size() <= 160);
       allow delete: if false;
     }
     match /com_gestion/{id} {
       allow read: if veComercial();
       // Cada ATC registra contactos solo a su nombre; ATC Central también puede registrar.
-      allow create: if (central() || (soyATC() && request.resource.data.key_ejecutiva == yo()))
+      allow create: if opera('at') && ((central() || (soyATC() && request.resource.data.key_ejecutiva == yo()))
         && soloCampos(['key_ejecutiva', 'key_cliente', 'cliente', 'sucursal', 'lista', 'canal', 'resultado', 'nota', 'proximo_seguimiento', 'estado', 'fecha_on'])
         && request.resource.data.canal in ['whatsapp', 'llamada', 'correo', 'presencial', 'otro']
         && request.resource.data.resultado in ['no_contesta', 'interesado', 'agendado', 'no_interesado', 'numero_errado', 'ya_activo', 'otro']
         && request.resource.data.key_cliente is string && request.resource.data.key_cliente.size() <= 120
-        && texto('nota', 2000) && texto('cliente', 200) && request.resource.data.fecha_on is string;
-      allow update, delete: if central();
+        && texto('nota', 2000) && texto('cliente', 200) && request.resource.data.fecha_on is string);
+      allow update, delete: if opera('at') && (central());
     }
 
     // ---------- Redes sociales (permiso "marketing") ----------
@@ -987,37 +1000,38 @@ service cloud.firestore {
     // la función (con Claude). Desde el panel solo se aprueba, edita, descarta o pide otra versión.
     // Cada país con su permiso: Bolivia con /centro_mando de Bolivia; Paraguay con el de Paraguay (Dirección de Bolivia entra a los dos).
     function marketing() { return permiso('marketing') || permisoPY('marketing'); }
+    function marketingTotal() { return (permiso('marketing') && total('cv')) || (permisoPY('marketing') && totalPY('cv')); }
     function marketingDe(p) { return p == 'paraguay' ? permisoPY('marketing') : permiso('marketing'); }
     match /rs_config/{pais} {
       allow read: if (pais == 'meta' && marketing()) || marketingDe(pais);
-      allow write: if pais in ['bolivia', 'paraguay'] && marketingDe(pais)
+      allow write: if pais in ['bolivia', 'paraguay'] && marketingDe(pais) && totalDe(pais, 'cv')
         && soloCampos(['datos', 'whatsapp', 'tono_extra', 'auto_activo', 'max_por_hora', 'fecha_mod', 'mod_por', 'instagram', 'facebook', 'tiktok', 'manychat_id'])
         && texto('datos', 12000) && texto('whatsapp', 40) && texto('tono_extra', 2000)
         && texto('instagram', 120) && texto('facebook', 200) && texto('tiktok', 120) && texto('manychat_id', 200)
         && (!('auto_activo' in request.resource.data) || request.resource.data.auto_activo is bool)
         && (!('max_por_hora' in request.resource.data) || (request.resource.data.max_por_hora is int && request.resource.data.max_por_hora >= 1 && request.resource.data.max_por_hora <= 300));
       // Identificador público de la app de Meta (para el botón «Conectar con Facebook»).
-      allow write: if marketing() && pais == 'meta' && soloCampos(['app_id', 'fecha_mod', 'mod_por'])
+      allow write: if marketingTotal() && pais == 'meta' && soloCampos(['app_id', 'fecha_mod', 'mod_por'])
         && request.resource.data.app_id is string && request.resource.data.app_id.matches('^[0-9]{5,25}$');
     }
     // Conectar páginas: el panel deja el acceso de corta duración de Facebook; la función lo cambia y lo borra.
     match /rs_vinculo/{id} {
       allow read: if marketing() && resource.data.creado_por == yo();
-      allow create: if marketingDe(request.resource.data.pais) && soloCampos(['user_token', 'pais', 'paginas', 'creado_por', 'fecha', 'estado'])
+      allow create: if totalDe(request.resource.data.pais, 'cv') && (marketingDe(request.resource.data.pais) && soloCampos(['user_token', 'pais', 'paginas', 'creado_por', 'fecha', 'estado'])
         && request.resource.data.estado == 'nuevo' && request.resource.data.creado_por == yo()
         && request.resource.data.pais in ['bolivia', 'paraguay']
-        && request.resource.data.user_token is string && request.resource.data.user_token.size() > 20 && request.resource.data.user_token.size() < 2000;
+        && request.resource.data.user_token is string && request.resource.data.user_token.size() > 20 && request.resource.data.user_token.size() < 2000);
       allow update, delete: if false;
     }
     // CRM de mensajes directos: el personal cambia estado, asignación, nota, bot y tema; los mensajes los crea la función.
     match /rs_conversacion/{id} {
       allow read: if marketingDe(resource.data.pais);
-      allow update: if marketingDe(resource.data.pais)
+      allow update: if operaDe(resource.data.pais, 'cv') && (marketingDe(resource.data.pais)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado_atencion', 'asignado_a', 'asignado_nombre', 'nota', 'bot', 'no_leidos', 'tema', 'fecha_mod', 'mod_por'])
         && request.resource.data.estado_atencion in ['por_atender', 'en_curso', 'atendido', 'no_requiere', 'bot']
         && request.resource.data.bot in ['activo', 'pausado'] && request.resource.data.mod_por == yo()
         && texto('nota', 2000) && texto('asignado_nombre', 120)
-        && (request.resource.data.asignado_a == null || request.resource.data.asignado_a is string);
+        && (request.resource.data.asignado_a == null || request.resource.data.asignado_a is string));
       allow create, delete: if false;
     }
     match /rs_mensaje/{id} {
@@ -1025,6 +1039,7 @@ service cloud.firestore {
       // El personal responde desde el panel: queda «pendiente» y la función lo envía.
       allow create: if soloCampos(['conversacion', 'de', 'texto', 'fecha', 'autor', 'autor_nombre', 'estado_envio'])
         && marketingDe(get(/databases/$(database)/documents/rs_conversacion/$(request.resource.data.conversacion)).data.pais)
+        && operaDe(get(/databases/$(database)/documents/rs_conversacion/$(request.resource.data.conversacion)).data.pais, 'cv')
         && request.resource.data.de == 'personal' && request.resource.data.estado_envio == 'pendiente' && request.resource.data.autor == yo()
         && request.resource.data.texto is string && request.resource.data.texto.size() > 0 && request.resource.data.texto.size() <= 1000
         && exists(/databases/$(database)/documents/rs_conversacion/$(request.resource.data.conversacion)) && texto('autor_nombre', 120);
@@ -1032,28 +1047,28 @@ service cloud.firestore {
     }
     match /rs_cuenta/{id} {
       allow read: if marketingDe(resource.data.pais);
-      allow write: if marketingDe(request.resource.data.pais) && (resource == null || marketingDe(resource.data.pais)) && id.matches('^[0-9]{5,25}$')
+      allow write: if totalDe(request.resource.data.pais, 'cv') && (resource == null || totalDe(resource.data.pais, 'cv')) && (marketingDe(request.resource.data.pais) && (resource == null || marketingDe(resource.data.pais)) && id.matches('^[0-9]{5,25}$')
         && soloCampos(['plataforma', 'pais', 'nombre', 'activa', 'auto', 'fecha_mod', 'mod_por'])
         && request.resource.data.plataforma in ['facebook', 'instagram'] && request.resource.data.pais in ['bolivia', 'paraguay']
-        && request.resource.data.activa is bool && request.resource.data.auto is bool && texto('nombre', 120);
+        && request.resource.data.activa is bool && request.resource.data.auto is bool && texto('nombre', 120));
     }
     // El token de la página se puede cargar o reemplazar, pero nunca leer desde el navegador.
     match /rs_token/{id} {
       allow read: if false;
-      allow create, update: if marketing() && id.matches('^[0-9]{5,25}$') && soloCampos(['token', 'fecha_mod', 'mod_por'])
+      allow create, update: if marketingTotal() && id.matches('^[0-9]{5,25}$') && soloCampos(['token', 'fecha_mod', 'mod_por'])
         && request.resource.data.token is string && request.resource.data.token.size() >= 20 && request.resource.data.token.size() <= 1000;
-      allow delete: if marketing();
+      allow delete: if marketingTotal();
     }
     match /rs_comentario/{id} {
       allow read: if marketingDe(resource.data.pais);
       // TikTok: el panel pega el comentario y la función devuelve el borrador.
-      allow create: if marketingDe(request.resource.data.pais) && request.resource.data.plataforma == 'tiktok' && request.resource.data.estado == 'nuevo'
+      allow create: if operaDe(request.resource.data.pais, 'cv') && (marketingDe(request.resource.data.pais) && request.resource.data.plataforma == 'tiktok' && request.resource.data.estado == 'nuevo'
         && soloCampos(['plataforma', 'pais', 'texto', 'autor', 'publicacion_texto', 'estado', 'fecha_on', 'creado_por', 'id', 'cuenta'])
         && request.resource.data.pais in ['bolivia', 'paraguay'] && request.resource.data.creado_por == yo()
         && request.resource.data.texto is string && request.resource.data.texto.size() > 0 && request.resource.data.texto.size() <= 4000
-        && texto('autor', 80) && texto('publicacion_texto', 1500);
+        && texto('autor', 80) && texto('publicacion_texto', 1500));
       // Aprobar, editar, descartar o pedir otra versión. Nada más.
-      allow update: if marketingDe(resource.data.pais)
+      allow update: if operaDe(resource.data.pais, 'cv') && (marketingDe(resource.data.pais)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'respuesta_final', 'revisado_por', 'fecha_revision', 'indicacion'])
         && request.resource.data.revisado_por == yo() && texto('respuesta_final', 1000) && texto('indicacion', 300)
         && (
@@ -1061,7 +1076,7 @@ service cloud.firestore {
             && request.resource.data.estado in ['pendiente', 'error', 'aprobado', 'descartado', 'regenerar'])
           || (resource.data.plataforma == 'tiktok' && resource.data.estado == 'borrador'
             && request.resource.data.estado in ['borrador', 'publicado_manual', 'descartado', 'regenerar'])
-        );
+        ));
       allow delete: if false;
     }
 
@@ -1073,12 +1088,12 @@ service cloud.firestore {
     // ---------- Códigos de referido · Bolivia (colecciones ref_*) ----------
     // Cualquier usuario del ERP (token.ref) ve solo lo suyo; Dirección y Administración configuran, sincronizan con el ERP
     // y liquidan. El cliente se anota sin sesión desde el link/QR: solo puede CREAR su inscripción (no leer nada).
-    match /ref_config/{d} { allow read: if refSesion(); allow write: if refAdmin();
+    match /ref_config/{d} { allow read: if refSesion(); allow write: if total('ve') && (refAdmin());
       // La Jefa de ATC cambia solo el porcentaje general de comisión (Referidos nuevos → Porcentajes), de 0 a 50.
-      allow create: if central() && d == 'global' && soloCampos(['pct', 'fecha_edicion', 'editado_por'])
-        && request.resource.data.pct is number && request.resource.data.pct >= 0 && request.resource.data.pct <= 50 && request.resource.data.editado_por == yo();
-      allow update: if central() && d == 'global' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pct', 'fecha_edicion', 'editado_por'])
-        && request.resource.data.pct is number && request.resource.data.pct >= 0 && request.resource.data.pct <= 50 && request.resource.data.editado_por == yo();
+      allow create: if total('ve') && (central() && d == 'global' && soloCampos(['pct', 'fecha_edicion', 'editado_por'])
+        && request.resource.data.pct is number && request.resource.data.pct >= 0 && request.resource.data.pct <= 50 && request.resource.data.editado_por == yo());
+      allow update: if total('ve') && (central() && d == 'global' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pct', 'fecha_edicion', 'editado_por'])
+        && request.resource.data.pct is number && request.resource.data.pct >= 0 && request.resource.data.pct <= 50 && request.resource.data.editado_por == yo());
     }
     match /ref_codigo_idx/{codigo} {
       allow read: if true;   // la página pública muestra a quién pertenece el código (solo el primer nombre)
@@ -1114,10 +1129,10 @@ service cloud.firestore {
         && request.resource.data.nombre is string && request.resource.data.nombre.size() >= 3 && request.resource.data.nombre.size() <= 80
         && request.resource.data.fecha_on is string && request.resource.data.fecha_on.size() <= 30);
       allow read: if colx in ['ref_inscripcion', 'py_ref_inscripcion'] && (refAdminX(colx) || equipoATCX(colx));
-      allow update: if colx in ['ref_inscripcion', 'py_ref_inscripcion'] && (refAdminX(colx) || (equipoATCX(colx) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seguimiento', 'tomado_por', 'tomado_nombre', 'fecha_seguimiento', 'nota_seguimiento', 'historial'])
+      allow update: if colx in ['ref_inscripcion', 'py_ref_inscripcion'] && operaX(colx, 've') && ((refAdminX(colx) || (equipoATCX(colx) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seguimiento', 'tomado_por', 'tomado_nombre', 'fecha_seguimiento', 'nota_seguimiento', 'historial'])
         && (!('seguimiento' in request.resource.data) || request.resource.data.seguimiento in ['tomado', 'vendido', 'no_interesado', 'no_contesta'])
         && texto('nota_seguimiento', 300) && texto('tomado_nombre', 120)
-        && (!('historial' in request.resource.data) || (request.resource.data.historial is list && request.resource.data.historial.size() <= 80))));
+        && (!('historial' in request.resource.data) || (request.resource.data.historial is list && request.resource.data.historial.size() <= 80)))));
       allow delete: if colx in ['ref_inscripcion', 'py_ref_inscripcion'] && (false);
     }
     match /ref_cliente/{id} { allow read, write: if refAdmin(); }
@@ -1137,12 +1152,12 @@ service cloud.firestore {
     // ---------- Códigos de referido · Paraguay (colecciones py_ref_*) ----------
     // Cualquier usuario del ERP (token.ref) ve solo lo suyo; Dirección y Administración configuran, sincronizan con el ERP
     // y liquidan. El cliente se anota sin sesión desde el link/QR: solo puede CREAR su inscripción (no leer nada).
-    match /py_ref_config/{d} { allow read: if refSesion(); allow write: if refAdminPY();
+    match /py_ref_config/{d} { allow read: if refSesion(); allow write: if totalPY('ve') && (refAdminPY());
       // La Jefa de ATC cambia solo el porcentaje general de comisión (Referidos nuevos → Porcentajes), de 0 a 50.
-      allow create: if centralPY() && d == 'global' && soloCampos(['pct', 'fecha_edicion', 'editado_por'])
-        && request.resource.data.pct is number && request.resource.data.pct >= 0 && request.resource.data.pct <= 50 && request.resource.data.editado_por == yo();
-      allow update: if centralPY() && d == 'global' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pct', 'fecha_edicion', 'editado_por'])
-        && request.resource.data.pct is number && request.resource.data.pct >= 0 && request.resource.data.pct <= 50 && request.resource.data.editado_por == yo();
+      allow create: if totalPY('ve') && (centralPY() && d == 'global' && soloCampos(['pct', 'fecha_edicion', 'editado_por'])
+        && request.resource.data.pct is number && request.resource.data.pct >= 0 && request.resource.data.pct <= 50 && request.resource.data.editado_por == yo());
+      allow update: if totalPY('ve') && (centralPY() && d == 'global' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pct', 'fecha_edicion', 'editado_por'])
+        && request.resource.data.pct is number && request.resource.data.pct >= 0 && request.resource.data.pct <= 50 && request.resource.data.editado_por == yo());
     }
     match /py_ref_codigo_idx/{codigo} {
       allow read: if true;   // la página pública muestra a quién pertenece el código (solo el primer nombre)
@@ -1222,13 +1237,13 @@ service cloud.firestore {
     match /rh_sugerencia/{id} {
       allow create: if sugerenciaValida('bolivia');
       allow read: if permiso('rrhh') || permiso('direccion');
-      allow update: if (permiso('rrhh') || permiso('direccion')) && sugerenciaGestion();
+      allow update: if opera('at') && ((permiso('rrhh') || permiso('direccion')) && sugerenciaGestion());
       allow delete: if false;
     }
     match /py_rh_sugerencia/{id} {
       allow create: if sugerenciaValida('paraguay');
       allow read: if permisoPY('rrhh') || permisoPY('direccion');
-      allow update: if (permisoPY('rrhh') || permisoPY('direccion')) && sugerenciaGestion();
+      allow update: if operaPY('at') && ((permisoPY('rrhh') || permisoPY('direccion')) && sugerenciaGestion());
       allow delete: if false;
     }
 
@@ -1261,10 +1276,10 @@ service cloud.firestore {
     match /py_ads_estado/{p} { allow read: if veAdsPY(); allow write: if false; }
     match /ads_dia/{id} { allow read: if veAds(); allow write: if false; }
     match /py_ads_dia/{id} { allow read: if veAdsPY(); allow write: if false; }
-    match /ads_lead/{id} { allow read: if veAds(); allow update: if veAds() && adsCruce(); allow create, delete: if false; }
-    match /py_ads_lead/{id} { allow read: if veAdsPY(); allow update: if veAdsPY() && adsCruce(); allow create, delete: if false; }
-    match /ads_config/{p} { allow read: if veAds(); allow write: if (permiso('direccion') || permiso('marketing')) && adsCfg(); }
-    match /py_ads_config/{p} { allow read: if veAdsPY(); allow write: if (permisoPY('direccion') || permisoPY('marketing')) && adsCfg(); }
+    match /ads_lead/{id} { allow read: if veAds(); allow update: if opera('ma') && (veAds() && adsCruce()); allow create, delete: if false; }
+    match /py_ads_lead/{id} { allow read: if veAdsPY(); allow update: if operaPY('ma') && (veAdsPY() && adsCruce()); allow create, delete: if false; }
+    match /ads_config/{p} { allow read: if veAds(); allow write: if total('ma') && ((permiso('direccion') || permiso('marketing')) && adsCfg()); }
+    match /py_ads_config/{p} { allow read: if veAdsPY(); allow write: if totalPY('ma') && ((permisoPY('direccion') || permisoPY('marketing')) && adsCfg()); }
 
     function veRH() { return permiso('direccion') || permiso('administracion') || permiso('rrhh'); }
     function veRHPY() { return permisoPY('direccion') || permisoPY('administracion') || permisoPY('rrhh'); }
@@ -1323,7 +1338,7 @@ service cloud.firestore {
     // Cortes de comisiones: «se pagó todo hasta tal día y se empieza de cero». Solo se crean; no se editan ni se borran.
     match /py_com_corte/{id} {
       allow read: if permisoPY('administracion') || permisoPY('direccion') || centralPY();
-      allow create: if (permisoPY('administracion') || permisoPY('direccion') || centralPY()) && soloCampos(['desde','hasta','total','ventas','contactados','filas','fecha_on','cortado_por','nombre_por'])
+      allow create: if (permisoPY('administracion') || permisoPY('direccion') || (centralPY() && totalPY('at'))) && soloCampos(['desde','hasta','total','ventas','contactados','filas','fecha_on','cortado_por','nombre_por'])
         && request.resource.data.cortado_por == yo() && request.resource.data.total is number && request.resource.data.total >= 0;
       allow update, delete: if false;
     }
@@ -1343,16 +1358,16 @@ service cloud.firestore {
     }
     match /py_com_config/{id} {
       allow read: if veComercialPY();
-      allow write: if centralPY() || (id == 'atc_jefa' && (permisoPY('administracion') || permisoPY('direccion')) && jefaOk());
+      allow write: if (centralPY() && (id == 'atc_jefa' || totalPY('at'))) || (id == 'atc_jefa' && (permisoPY('administracion') || permisoPY('direccion')) && jefaOk());
     }
     match /py_com_ejecutiva/{uid} {
       allow read: if veComercialPY();
       // Un ATC se registra solo la primera vez que entra (sin sucursales ni meta); lo demás lo decide ATC Central.
-      allow create: if centralPY() || (esATCPY() && uid == yo()
+      allow create: if (centralPY() && totalPY('at')) || (esATCPY() && uid == yo()
         && soloCampos(['nombre', 'key_usuario', 'sucursales', 'meta_mensual', 'estado', 'fecha_on', 'autoregistro'])
         && request.resource.data.key_usuario == yo() && request.resource.data.sucursales.size() == 0
         && request.resource.data.meta_mensual == 0 && request.resource.data.estado == 1 && texto('nombre', 120));
-      allow update, delete: if centralPY();
+      allow update, delete: if centralPY() && totalPY('at');
     }
     match /py_com_comision_conf/{id} {
       allow read: if centralPY() || permisoPY('administracion') || permisoPY('direccion') || permisoPY('muro')
@@ -1362,13 +1377,13 @@ service cloud.firestore {
     }
     match /py_com_asignacion/{cliente} {
       allow read: if veComercialPY();
-      allow delete: if centralPY();
+      allow delete: if (centralPY() && totalPY('at'));
       // Jefe de ATC asigna; una ATC solo puede tomarse a sí misma un cliente que en ese mismo momento sale libre de la cola.
       // La ATC puede cargar o corregir el correo de un cliente de su propia lista.
-      allow update: if soyATCPY() && resource.data.key_ejecutiva == yo()
+      allow update: if operaPY('at') && soyATCPY() && resource.data.key_ejecutiva == yo()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['correo', 'correo_por', 'fecha_correo'])
         && request.resource.data.correo is string && request.resource.data.correo.size() <= 120 && request.resource.data.correo_por == yo();
-      allow create, update: if centralPY() || (soyATCPY() && request.resource.data.key_ejecutiva == yo() && request.resource.data.estado == 1
+      allow create, update: if (centralPY() && totalPY('at')) || (operaPY('at') && soyATCPY() && request.resource.data.key_ejecutiva == yo() && request.resource.data.estado == 1
         && exists(/databases/$(database)/documents/py_com_cola/$(cliente))
         && get(/databases/$(database)/documents/py_com_cola/$(cliente)).data.tomado_por == null
         && getAfter(/databases/$(database)/documents/py_com_cola/$(cliente)).data.tomado_por == yo());
@@ -1376,48 +1391,48 @@ service cloud.firestore {
     // Cola automática por sucursal: la arma el Jefe de ATC; cada ATC toma de a un cliente libre.
     match /py_com_cola/{cliente} {
       allow read: if veComercialPY();
-      allow create, delete: if centralPY();
-      allow update: if centralPY() || (soyATCPY() && resource.data.estado == 1 && resource.data.tomado_por == null
+      allow create, delete: if (centralPY() && totalPY('at'));
+      allow update: if (centralPY() && totalPY('at')) || (operaPY('at') && soyATCPY() && resource.data.estado == 1 && resource.data.tomado_por == null
         && request.resource.data.tomado_por == yo() && request.resource.data.estado == 0
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'tomado_por', 'fecha_tomado']));
     }
     match /py_com_campana/{id} {
       allow read: if veComercialPY();
-      allow write: if centralPY();
+      allow write: if totalPY('at') && (centralPY());
     }
     match /py_com_pago/{id} {
       allow read: if veComercialPY();
-      allow create, update: if (centralPY() || permisoPY('administracion')) && soloCampos(['key_ejecutiva', 'semana', 'monto', 'ventas', 'estado', 'fecha_on', 'pagado_por'])
+      allow create, update: if ((centralPY() && totalPY('at')) || permisoPY('administracion')) && soloCampos(['key_ejecutiva', 'semana', 'monto', 'ventas', 'estado', 'fecha_on', 'pagado_por'])
         && request.resource.data.monto is number && request.resource.data.monto > 0 && request.resource.data.pagado_por == yo();
       allow delete: if false;
     }
     match /py_com_guion/{id} {
       allow read: if veComercialPY();
-      allow write: if centralPY();
+      allow write: if totalPY('at') && (centralPY());
     }
     match /py_com_comision_anulada/{id} {
       allow read: if veComercialPY();
-      allow write: if centralPY();
+      allow write: if totalPY('at') && (centralPY());
     }
     match /py_com_tarea/{id} {
       allow read: if veComercialPY();
-      allow create, delete: if centralPY();
+      allow create, delete: if totalPY('at') && (centralPY());
       // ATC Central edita todo; un ATC solo marca como hecha una tarea suya o de todo el equipo.
-      allow update: if centralPY()
+      allow update: if operaPY('at') && (centralPY()
         || (soyATCPY()
             && (resource.data.key_ejecutiva == null || resource.data.key_ejecutiva == yo())
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hecha', 'fecha_hecha', 'comentario_cierre'])
-            && request.resource.data.hecha is bool && texto('comentario_cierre', 2000));
+            && request.resource.data.hecha is bool && texto('comentario_cierre', 2000)));
     }
     // Seguimiento de clientes activos: lo trabaja solo la Jefa de ATC (Dirección también lo ve y carga mensajes).
     match /py_com_fid_config/{lista} {
       allow read: if centralPY() || permisoPY('direccion');
-      allow write: if (centralPY() || permisoPY('direccion'))
+      allow write: if totalPY('at') && ((centralPY() || permisoPY('direccion'))
         && lista in ['renovar_hoy', 'renovar_semana', 'nunca', 'riesgo']
         && soloCampos(['mensaje', 'promo', 'paquete_key', 'paquete_nombre', 'fecha_edicion', 'key_usuario_edicion', 'editado_por'])
         && request.resource.data.mensaje is string && request.resource.data.mensaje.size() <= 1200
         && texto('promo', 300) && texto('paquete_key', 120) && texto('paquete_nombre', 200) && texto('editado_por', 120)
-        && request.resource.data.key_usuario_edicion == yo();
+        && request.resource.data.key_usuario_edicion == yo());
     }
     // ---------- Mantenimiento: checklist de cada sucursal (carga Mantenimiento, Supervisión o Administración; reciben Administración y Dirección) ----------
     match /py_mant_config/{id} {
@@ -1581,25 +1596,25 @@ service cloud.firestore {
     }
     match /py_adm_tarea/{id} {
       allow read: if permisoPY('administracion') || permisoPY('direccion');
-      allow create: if (permisoPY('administracion') || permisoPY('direccion')) && request.resource.data.creado_por == yo()
+      allow create: if totalPY('ta') && ((permisoPY('administracion') || permisoPY('direccion')) && request.resource.data.creado_por == yo()
         && request.resource.data.titulo is string && request.resource.data.titulo.size() > 0 && request.resource.data.titulo.size() <= 160
         && request.resource.data.prioridad in ['urgente', 'alta', 'media', 'baja'] && request.resource.data.estado == 'pendiente'
-        && texto('detalle', 2000) && texto('sucursal', 120) && texto('responsable', 120);
-      allow update: if (permisoPY('administracion') || permisoPY('direccion'))
+        && texto('detalle', 2000) && texto('sucursal', 120) && texto('responsable', 120));
+      allow update: if operaPY('ta') && ((permisoPY('administracion') || permisoPY('direccion'))
         && request.resource.data.prioridad in ['urgente', 'alta', 'media', 'baja'] && request.resource.data.estado in ['pendiente', 'hecha']
-        && request.resource.data.creado_por == resource.data.creado_por && request.resource.data.titulo.size() <= 160;
+        && request.resource.data.creado_por == resource.data.creado_por && request.resource.data.titulo.size() <= 160);
       allow delete: if false;
     }
     match /py_com_gestion/{id} {
       allow read: if veComercialPY();
       // Cada ATC registra contactos solo a su nombre; ATC Central también puede registrar.
-      allow create: if (centralPY() || (soyATCPY() && request.resource.data.key_ejecutiva == yo()))
+      allow create: if operaPY('at') && ((centralPY() || (soyATCPY() && request.resource.data.key_ejecutiva == yo()))
         && soloCampos(['key_ejecutiva', 'key_cliente', 'cliente', 'sucursal', 'lista', 'canal', 'resultado', 'nota', 'proximo_seguimiento', 'estado', 'fecha_on'])
         && request.resource.data.canal in ['whatsapp', 'llamada', 'correo', 'presencial', 'otro']
         && request.resource.data.resultado in ['no_contesta', 'interesado', 'agendado', 'no_interesado', 'numero_errado', 'ya_activo', 'otro']
         && request.resource.data.key_cliente is string && request.resource.data.key_cliente.size() <= 120
-        && texto('nota', 2000) && texto('cliente', 200) && request.resource.data.fecha_on is string;
-      allow update, delete: if centralPY();
+        && texto('nota', 2000) && texto('cliente', 200) && request.resource.data.fecha_on is string);
+      allow update, delete: if operaPY('at') && (centralPY());
     }
 
     // ---------- Pantallas: cartelería digital de las sucursales (Bolivia) ----------
@@ -1867,7 +1882,7 @@ service cloud.firestore {
 
     // ---------- Referidos: venta en el momento (Bolivia) ----------
     // Oferta pública (paquetes con su precio, % de descuento y datos de cobro): la lee la página de inscripción sin sesión.
-    match /ref_publico/{d} { allow read: if true; allow write: if refAdmin() || central(); }
+    match /ref_publico/{d} { allow read: if true; allow write: if total('ve') && (refAdmin() || central()); }
     // Pago del referido: el cliente (sin sesión) sube su comprobante; lo confirman Administración, Dirección o Jefe de ATC.
     // ref_pago, py_ref_pago: una sola regla para todos los países (antes, una copia por país).
     match /{colx}/{id} {
@@ -1879,14 +1894,14 @@ service cloud.firestore {
         && request.resource.data.comprobante is string && request.resource.data.comprobante.size() <= 950000 && texto('inscripcion', 40)
         && request.resource.data.fecha_on is string && request.resource.data.fecha_on.size() <= 30);
       allow read: if colx in ['ref_pago', 'py_ref_pago'] && (refAdminX(colx) || centralX(colx));
-      allow update: if colx in ['ref_pago', 'py_ref_pago'] && ((refAdminX(colx) || centralX(colx)) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'confirmado_por', 'confirmado_nombre', 'fecha_confirmacion', 'nota'])
-        && request.resource.data.estado in ['confirmado', 'rechazado', 'por_confirmar'] && texto('nota', 500));
+      allow update: if colx in ['ref_pago', 'py_ref_pago'] && operaX(colx, 've') && (((refAdminX(colx) || centralX(colx)) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'confirmado_por', 'confirmado_nombre', 'fecha_confirmacion', 'nota'])
+        && request.resource.data.estado in ['confirmado', 'rechazado', 'por_confirmar'] && texto('nota', 500)));
       allow delete: if colx in ['ref_pago', 'py_ref_pago'] && (false);
     }
 
     // ---------- Referidos: venta en el momento (Paraguay) ----------
     // Oferta pública (paquetes con su precio, % de descuento y datos de cobro): la lee la página de inscripción sin sesión.
-    match /py_ref_publico/{d} { allow read: if true; allow write: if refAdminPY() || centralPY(); }
+    match /py_ref_publico/{d} { allow read: if true; allow write: if totalPY('ve') && (refAdminPY() || centralPY()); }
     // Pago del referido: el cliente (sin sesión) sube su comprobante; lo confirman Administración, Dirección o Jefe de ATC.
 
     // ---------- Embajadores de marca (Bolivia) ----------
@@ -2135,17 +2150,17 @@ service cloud.firestore {
     function mandaRecl() { return permiso('direccion') || permiso('administracion') || permiso('jefe_atc'); }
     match /crm_reclamo/{id} {
       allow read: if mandaRecl() || (equipoATC() && (resource.data.responsable == yo() || resource.data.creado_por == yo()));
-      allow create: if (mandaRecl() || equipoATC()) && reclamoNuevo();
-      allow update: if reclamoCambio() && (mandaRecl() || (equipoATC() && (resource.data.responsable == yo() || resource.data.creado_por == yo())
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'solucion', 'historial', 'fecha_edicion', 'editado_por'])));
+      allow create: if opera('at') && ((mandaRecl() || equipoATC()) && reclamoNuevo());
+      allow update: if opera('at') && (reclamoCambio() && ((mandaRecl() && (total('at') || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['responsable', 'responsable_nombre', 'plazo']))) || (equipoATC() && (resource.data.responsable == yo() || resource.data.creado_por == yo())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'solucion', 'historial', 'fecha_edicion', 'editado_por']))));
       allow delete: if false;
     }
     function mandaReclPY() { return permisoPY('direccion') || permisoPY('administracion') || permisoPY('jefe_atc'); }
     match /py_crm_reclamo/{id} {
       allow read: if mandaReclPY() || (equipoATCPY() && (resource.data.responsable == yo() || resource.data.creado_por == yo()));
-      allow create: if (mandaReclPY() || equipoATCPY()) && reclamoNuevo();
-      allow update: if reclamoCambio() && (mandaReclPY() || (equipoATCPY() && (resource.data.responsable == yo() || resource.data.creado_por == yo())
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'solucion', 'historial', 'fecha_edicion', 'editado_por'])));
+      allow create: if operaPY('at') && ((mandaReclPY() || equipoATCPY()) && reclamoNuevo());
+      allow update: if operaPY('at') && (reclamoCambio() && ((mandaReclPY() && (totalPY('at') || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['responsable', 'responsable_nombre', 'plazo']))) || (equipoATCPY() && (resource.data.responsable == yo() || resource.data.creado_por == yo())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'solucion', 'historial', 'fecha_edicion', 'editado_por']))));
       allow delete: if false;
     }
   }

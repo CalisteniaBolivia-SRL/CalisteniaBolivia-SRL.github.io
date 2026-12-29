@@ -58,7 +58,7 @@
         add(bloque("Referidos y campañas", [lineas(d.prospectos.map(function (p) { return [p.fecha, C.ORIGEN[p.origen] + " · " + p.detalle, C.ETAPAS[p.etapa] + (p.responsable_nombre ? " · " + p.responsable_nombre : "")]; }), "No llegó por un referido, un formulario ni un anuncio registrado.")]));
         if (d.conversaciones) add(bloque("Conversaciones", [lineas(d.conversaciones.map(function (x) { return [x.fecha, CAN[x.canal] || "Mensaje", [EST[x.estado], x.texto].filter(Boolean).join(" · ")]; }), "Sin conversaciones con este teléfono.")]));
         var sel = {}, nota = el("input", { type: "text", maxlength: "300", value: k.nota || "", placeholder: "Ej.: lo dijo por WhatsApp" }), av = el("p", { class: "op-msg", role: "status", text: k.fecha ? "Última respuesta: " + C.fecha(k.fecha) + (k.nombre ? " · " + k.nombre : "") : "Todavía no se le preguntó." });
-        var g = el("button", { type: "submit", class: "op-btn is-fuerte", text: "Guardar" });
+        var g = el("button", { type: "submit", "data-op": "contactos", class: "op-btn is-fuerte", text: "Guardar" });
         add(bloque("¿Acepta que le escribamos?", [el("form", { class: "cd-form", onsubmit: function (e) {
             e.preventDefault(); g.disabled = true;
             C.pedir("consentir", { id: c.id, whatsapp: sel.whatsapp.value, correo: sel.correo.value, llamada: sel.llamada.value, nota: nota.value }).then(function () { av.textContent = "Guardado."; av.className = "op-msg is-ok"; }, function (x) { av.textContent = x.message; av.className = "op-msg is-bad"; }).then(function () { g.disabled = false; });
@@ -75,7 +75,7 @@
                 var caja = el("article", { class: "cd-dup" }), marcar = function (dec) { return function () { [].forEach.call(caja.querySelectorAll(".cd-acc button"), function (b) { b.disabled = true; }); C.pedir("decidir", { id: g.id, decision: dec }).then(duplicados, function (e) { msg(e.message, "bad"); }); }; };
                 caja.appendChild(el("h3", { text: "Mismo " + g.por.join(" y ") }));
                 caja.appendChild(el("ul", { class: "cd-lista" }, g.clientes.map(function (c) { return el("li", {}, [el("button", { type: "button", onclick: function () { ficha(c.id); } }, [el("b", { text: c.nombre }), el("span", { text: [c.ci && "CI " + c.ci, c.telefono, c.correo, c.alta && "desde " + C.fecha(c.alta)].filter(Boolean).join(" · ") })])]); })));
-                caja.appendChild(el("div", { class: "cd-acc" }, [el("button", { type: "button", class: "op-btn", text: "Es la misma persona", onclick: marcar("misma") }), el("button", { type: "button", class: "op-btn", text: "Son personas distintas", onclick: marcar("distintas") })]));
+                caja.appendChild(el("div", { class: "cd-acc", "data-tot": "contactos" }, [el("button", { type: "button", class: "op-btn", text: "Es la misma persona", onclick: marcar("misma") }), el("button", { type: "button", class: "op-btn", text: "Son personas distintas", onclick: marcar("distintas") })]));
                 V.appendChild(caja);
             });
             var p = paginas(d.total, 20, duplicados); if (p) V.appendChild(p);

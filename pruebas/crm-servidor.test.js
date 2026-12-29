@@ -109,3 +109,14 @@ test("el índice se parte, se rehace una vez por día y borra el anterior", si, 
   await m.atender({ accion: "buscar", q: "persona" }, DIR); await m.atender({ accion: "buscar", q: "persona" }, DIR); assert.equal(n, 1); assert.ok(db.D.get("crm_indice/actual").partes > 1); for (const [k, v] of db.D) if (/^crm_indice\/\d/.test(k)) assert.ok(JSON.stringify(v).length < 1000000);
   const antes = db.D.size; t += 25 * 3600000; await m.atender({ accion: "buscar", q: "persona" }, DIR); assert.equal(n, 2); assert.equal(db.D.size, antes);
 });
+test("niveles: Lectura mira, Operar trabaja y Total asigna, en los dos países", si, async () => {
+  for (const pais of ["bolivia", "paraguay"]) {
+    const k = pais === "paraguay" ? "niv_py" : "niv", con = (t, n) => Object.assign({}, t, { [k]: n }), W = mundo(pais);
+    let r = await W.pedir(con(JEFA, { ve: 1 }), "embudo", {}); assert.equal(r.opera, false); assert.equal(r.asigna, false);
+    r = await W.pedir(con(JEFA, { ve: 2 }), "embudo", {}); assert.equal(r.opera, true); assert.equal(r.asigna, false);
+    for (const a of ["tomar", "mover", "asignar"]) await falla(W.pedir(con(JEFA, { ve: 1 }), a, { id: "ref_web" }), /mirar esta sección/, 403);
+    await falla(W.pedir(con(JEFA, { ve: 2 }), "asignar", { id: "ref_web" }), /nivel Total/, 403);
+    await falla(W.pedir(con(ATC, { co: 1 }), "consentir", {}), /mirar esta sección/, 403); await falla(W.pedir(con(JEFA, { co: 2 }), "decidir", {}), /nivel Total/, 403);
+    const otro = pais === "paraguay" ? "niv" : "niv_py"; assert.equal((await W.pedir(Object.assign({}, JEFA, { [otro]: { ve: 1 } }), "embudo", {})).asigna, true);
+  }
+});

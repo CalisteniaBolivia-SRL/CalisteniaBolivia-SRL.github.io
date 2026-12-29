@@ -140,7 +140,7 @@
             Promise.all(ps).then(function () { M.pctEditando = false; pintar(); msg("Porcentajes guardados: " + String(p.desc).replace(".", ",") + " % de descuento al cliente y " + String(p.com).replace(".", ",") + " % de comisión a quien refiere.", "ok"); },
                 function (er) { g.disabled = false; pintar(); msg(errTxt(er), "bad"); });
         });
-        if (!M.pctEditando) box.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Cambiar porcentajes", onclick: function () { M.pctEditando = true; pintar(); } })]));
+        if (!M.pctEditando) box.appendChild(el("div", { class: "op-acc" }, [el("button", { "data-tot": "ventas", type: "button", class: "op-btn", text: "Cambiar porcentajes", onclick: function () { M.pctEditando = true; pintar(); } })]));
         box.appendChild(form);
         return box;
     }
@@ -206,9 +206,9 @@
                 el("div", { class: "op-acc" }, [
                     t ? el("a", { class: "op-btn is-fuerte", href: "tel:+" + t, onclick: function () { if (!i.seguimiento) marcar(i, "tomado"); } , text: "Llamar" }) : chip("Celular no válido", "warn"),
                     t ? el("a", { class: "op-btn", href: "https://wa.me/" + t + "?text=" + encodeURIComponent(mensaje(i)), target: "_blank", rel: "noopener", onclick: function () { if (!i.seguimiento) marcar(i, "tomado"); }, text: "WhatsApp" }) : null,
-                    el("button", { type: "button", class: "op-btn", text: "No contesta", onclick: function () { marcar(i, "no_contesta"); } }),
-                    el("button", { type: "button", class: "op-btn", text: "Vendido", onclick: function () { var n = prompt("¿Qué paquete compró? (para la Jefa y Administración)", ""); if (n === null) return; marcar(i, "vendido", "Compró: " + n); } }),
-                    el("button", { type: "button", class: "op-link", text: "No le interesa", onclick: function () { var n = prompt("¿Por qué? (opcional)", ""); if (n === null) return; marcar(i, "no_interesado", n); } }),
+                    el("button", { "data-op": "ventas", type: "button", class: "op-btn", text: "No contesta", onclick: function () { marcar(i, "no_contesta"); } }),
+                    el("button", { "data-op": "ventas", type: "button", class: "op-btn", text: "Vendido", onclick: function () { var n = prompt("¿Qué paquete compró? (para la Jefa y Administración)", ""); if (n === null) return; marcar(i, "vendido", "Compró: " + n); } }),
+                    el("button", { "data-op": "ventas", type: "button", class: "op-link", text: "No le interesa", onclick: function () { var n = prompt("¿Por qué? (opcional)", ""); if (n === null) return; marcar(i, "no_interesado", n); } }),
                     asignador(i)
                 ]),
                 historial(i)
@@ -265,7 +265,7 @@
             wrap.appendChild(el("article", { class: "op-card rv-card" }, [
                 el("div", { class: "op-acc" }, [el("b", { class: "rv-nombre", text: i.nombre || "Cliente" }), chip(s2 ? s2[0] : i.seguimiento, s2 ? s2[1] : ""), el("span", { class: "op-muted", text: (i.tomado_nombre ? "por " + i.tomado_nombre + " · " : "") + hace(i.fecha_seguimiento || i.fecha_on) })]),
                 el("p", { class: "op-muted", text: (i.codigo === "WEB" ? "Venta online" : i.codigo === "IG" ? "Instagram (ManyChat)" : i.codigo === "WA" ? "WhatsApp (ManyChat)" : i.codigo === "FB" ? "Messenger (ManyChat)" : "Código " + String(i.codigo || "—").replace(/-CAL$/, "")) + " · " + (i.telefono || "") + (i.nota_seguimiento ? " · " + i.nota_seguimiento : "") }),
-                el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "Reabrir", onclick: function () { var n = prompt("¿Por qué se reabre? (queda en los cambios)", ""); if (n === null) return; marcar(i, "tomado", n || null, null, "Reabierto" + (n ? ": " + n : "")); } }), asignador(i)]),
+                el("div", { class: "op-acc" }, [el("button", { "data-op": "ventas", type: "button", class: "op-btn", text: "Reabrir", onclick: function () { var n = prompt("¿Por qué se reabre? (queda en los cambios)", ""); if (n === null) return; marcar(i, "tomado", n || null, null, "Reabierto" + (n ? ": " + n : "")); } }), asignador(i)]),
                 historial(i)
             ]));
         });
@@ -306,8 +306,8 @@
                     el("p", { class: "rv-monto" }, [el("s", { text: plata(p.precio_lista) }), " ", el("b", { text: plata(p.precio_final) }), el("span", { class: "op-muted", text: " (" + p.desc + " % de descuento)" })]),
                     el("p", { class: "op-muted", text: (PY ? "Cédula " : "CI ") + p.ci + " · " + p.telefono + (p.codigo === "WEB" ? " · venta online" : p.codigo === "IG" ? " · Instagram (ManyChat)" : p.codigo === "WA" ? " · WhatsApp (ManyChat)" : p.codigo === "FB" ? " · Messenger (ManyChat)" : " · código " + p.codigo) }),
                     el("p", { class: "op-muted", text: "Revisá que la transferencia haya llegado a la cuenta por ese monto antes de confirmar." }),
-                    el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn is-fuerte", text: "Confirmar pago", onclick: function () { resolver(p, "confirmado"); } }),
-                        el("button", { type: "button", class: "op-btn", text: "Rechazar", onclick: function () { resolver(p, "rechazado"); } })])
+                    el("div", { class: "op-acc" }, [el("button", { "data-op": "ventas", type: "button", class: "op-btn is-fuerte", text: "Confirmar pago", onclick: function () { resolver(p, "confirmado"); } }),
+                        el("button", { "data-op": "ventas", type: "button", class: "op-btn", text: "Rechazar", onclick: function () { resolver(p, "rechazado"); } })])
                 ]), img
             ]));
         });
@@ -338,7 +338,7 @@
         var qrBox = el("div", { class: "rv-cobro-qr" }, [el("p", { class: "op-muted", text: "Buscando el QR…" })]);
         var desc = { value: String(M.pct.desc) };   // el descuento se cambia arriba, en «Porcentajes de referidos»
         var estado = el("p", { class: "op-muted", "aria-live": "polite" });
-        var publicar = el("button", { type: "submit", class: "op-btn is-fuerte", text: "Guardar paquetes" });
+        var publicar = el("button", { "data-tot": "ventas", type: "submit", class: "op-btn is-fuerte", text: "Guardar paquetes" });
         var previa = null, paquetes = [], elegidos = {};
         /* Paquetes que se ofrecen al referido: se eligen acá (no salen todos los del ERP). */
         var cajaPaq = el("div", { class: "rv-paqs" }), cuenta = el("p", { class: "op-muted" });

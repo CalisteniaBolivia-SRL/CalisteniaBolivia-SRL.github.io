@@ -771,7 +771,7 @@
         var f = ATC_fotos.fotoGrupo(s.id);
         var inp = el("input", { type: "file", accept: "image/*", style: "display:none", "aria-hidden": "true" });
         var aviso = el("span", { class: "co-muted", text: "" });
-        var btn = el("button", { type: "button", class: "co-btn", text: f ? "Cambiar arte" : "Cargar arte / imagen", onclick: function () { inp.click(); } });
+        var btn = el("button", { "data-op": "atencion", type: "button", class: "co-btn", text: f ? "Cambiar arte" : "Cargar arte / imagen", onclick: function () { inp.click(); } });
         inp.addEventListener("change", function () {
             var a = inp.files && inp.files[0]; if (!a) return;
             btn.disabled = true; aviso.textContent = "Subiendo…";
@@ -782,7 +782,7 @@
         return el("div", { class: "pl-foto" }, [
             el("span", { class: "pl-promo-k", text: "Arte gráfico para enviar con el texto" }),
             f ? el("img", { src: f, alt: "Arte de " + s.titulo, style: "display:block;max-width:100%;max-height:160px;margin:6px 0;object-fit:contain" }) : null,
-            el("div", {}, [btn, inp, aviso, f ? el("button", { type: "button", class: "co-btn", text: "Quitar arte", onclick: function () { ATC_fotos.quitarGrupo(s.id).catch(function (e) { alert("No se pudo quitar: " + ((e && e.message) || e)); }); } }) : null])
+            el("div", {}, [btn, inp, aviso, f ? el("button", { "data-op": "atencion", type: "button", class: "co-btn", text: "Quitar arte", onclick: function () { ATC_fotos.quitarGrupo(s.id).catch(function (e) { alert("No se pudo quitar: " + ((e && e.message) || e)); }); } }) : null])
         ]);
     }
     function celdaAvance(x) {
@@ -834,7 +834,7 @@
         partes.push(el("div", { class: "pl-listas-cab" }, [
             el("label", {}, [asignar0 ? "Clientes por ATC (hasta " + ATC_cupo.TOPE + ")" : "Clientes por lista (hasta " + ATC_cupo.TOPE + ")", max]),
             el("p", { class: "co-muted pl-resumen" }, [elegidos.length ? (miles(total) + " clientes en " + listas.length + " sucursales, " + (repartir() ? "repartidos entre las ATC de cada sucursal" : "en 2 listas por sucursal") + (quedan ? ". Quedan " + miles(quedan) + " en la cola para los próximos días." : ".")) : "Elige al menos un grupo arriba para armar las listas."]),
-            P.ctx && conEquipo ? el("button", { type: "button", class: "co-primario", text: "Asignar todas las sucursales", disabled: !total, onclick: function (e) { asignarVarias(listas, e.currentTarget); } }) : null,
+            P.ctx && conEquipo ? el("button", { "data-tot": "atencion", type: "button", class: "co-primario", text: "Asignar todas las sucursales", disabled: !total, onclick: function (e) { asignarVarias(listas, e.currentTarget); } }) : null,
             el("button", { type: "button", class: P.ctx && conEquipo ? "co-btn" : "co-primario", text: "Descargar todo en Excel", disabled: !total, onclick: function (e) { descargarTodas(listas, e.currentTarget); } })
         ]));
         var asignar = P.ctx && conEquipo;
@@ -850,14 +850,14 @@
             /* Un botón por ATC: a cada una se le da su lista con su propio clic. */
             var individuales = asignar ? atcsDe(x).map(function (k) {
                 var nom = String(nombreAtc(k) || "").split(" ")[0];
-                return el("button", { type: "button", class: "co-btn co-btn-fuerte", text: "Dar lista a " + nom, disabled: !x.todos.length, title: "Asignar solo la lista de " + nombreAtc(k) + " en " + x.sucursal, onclick: function (e) {
+                return el("button", { "data-tot": "atencion", type: "button", class: "co-btn co-btn-fuerte", text: "Dar lista a " + nom, disabled: !x.todos.length, title: "Asignar solo la lista de " + nombreAtc(k) + " en " + x.sucursal, onclick: function (e) {
                     var b = e.currentTarget; b.disabled = true; b.textContent = "Asignando…";
                     asignarSucursal(x, k).then(function (h) { avisar(x.sucursal + ": " + (h.length ? "lista asignada a " + h.join(", ") + "." : nombreAtc(k) + " ya tiene sus " + ATC_cupo.TOPE + " clientes, o no hay clientes nuevos para darle.") + (P.enCola ? " Quedan " + miles(P.enCola) + " en cola." : "")); b.textContent = "✓ " + nom; return P.ctx.recargar(); })
                         .catch(function (err) { avisarFalla(x, err); b.disabled = false; b.textContent = "Dar lista a " + nom; });
                 } });
             }) : [];
             var acciones = el("div", { class: "co-acciones" }, individuales.concat([
-                asignar && individuales.length > 1 ? el("button", { type: "button", class: "co-btn", text: "Asignar a todas", disabled: !x.todos.length, onclick: function (e) {
+                asignar && individuales.length > 1 ? el("button", { "data-tot": "atencion", type: "button", class: "co-btn", text: "Asignar a todas", disabled: !x.todos.length, onclick: function (e) {
                     var b = e.currentTarget; b.disabled = true; b.textContent = "Asignando…";
                     asignarSucursal(x).then(function (h) { avisar(x.sucursal + ": " + (h.length ? "lista asignada a " + h.join(" y ") + "." : "sus ATC ya tienen los " + ATC_cupo.TOPE + " clientes del día.")); return P.ctx.recargar(); })
                         .catch(function (err) { avisarFalla(x, err); b.disabled = false; b.textContent = "Asignar a todas"; });
