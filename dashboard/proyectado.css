@@ -61,12 +61,16 @@
   .pe-abrir { background: none; border: 0; padding: 0; margin: 0; font: inherit; font-weight: 600; color: var(--kt-FFFFFF); cursor: pointer; text-align: left; }
   .pe-abrir:focus-visible { outline: 2px solid #E30613; outline-offset: 2px; }
   .py-kpi .pe-abrir { font-size: 12px; margin-top: 4px; } .py-kpi.is-toca { cursor: pointer; }
-  .pe-sub { display: flex; flex-direction: column; gap: 8px; padding: 6px 4px 10px; border-left: 2px solid #E30613; padding-left: 12px; }
-  .py-tabla tr.is-desp, .py-tabla tr[data-mes] { cursor: pointer; } .py-tabla tr.is-desp:hover > td, .py-tabla tr.is-abierta > td, .py-tabla tr[data-mes]:hover > td { background: var(--kb-1A1C1F); }
+  .py-tabla tr.py-d > td { background: var(--kb-0D0E10); } .py-tabla tr.py-d:not(.is-desp):not(.py-sinresp) > td { color: var(--kt-C4C8CE); }
+  .py-tabla tr.py-d > td:first-child { white-space: normal; overflow-wrap: anywhere; box-shadow: inset 3px 0 0 #E30613; } .py-tabla.py-rub tr.is-desp > td { background: none; } .py-tabla.py-rub tr.is-desp > td:first-child { box-shadow: none; }
+  .py-tabla tr.py-d > .py-n1 { padding-left: 26px; } .py-tabla tr.py-d > .py-n2 { padding-left: 40px; } .py-tabla tr.py-d > .py-n3 { padding-left: 58px; }
+  @media (max-width: 600px) { .py-tabla tr.py-d > .py-n1 { padding-left: 16px; } .py-tabla tr.py-d > .py-n2 { padding-left: 14px; } .py-tabla tr.py-d > .py-n3 { padding-left: 24px; } }
+  .py-dt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; max-width: min(900px, calc(100vw - 110px)); }
+  .py-tabla[data-sigue] thead th { transform: translateY(var(--py-baja, 0)); position: relative; z-index: 2; background: var(--kb-121315); }
+  .py-tabla tr.is-desp, .py-tabla tr[data-mes] { cursor: pointer; } .py-tabla tr.is-desp:hover > td, .py-tabla.py-tabla tr.is-abierta > td, .py-tabla tr[data-mes]:hover > td { background: var(--kb-1A1C1F); }
   .py-tabla tr.is-total > td { font-weight: 700; border-top: 1px solid var(--kl-3A3E44); }
   .py-tabla tr.py-sinresp > td { color: var(--kt-D9A441); }
-  .py-tabla tr.pe-desp > td { text-align: left; white-space: normal; background: var(--kb-0D0E10); }
-  .py-det td:first-child, .py-rub td:first-child { white-space: normal; }
+  .py-rub td:first-child { white-space: normal; }
   .py-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .py-cab h2 { margin: 0; }
   @media (max-width: 1000px) { .py-kpis { grid-template-columns: 1fr 1fr; } }
