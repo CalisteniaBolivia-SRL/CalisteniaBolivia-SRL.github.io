@@ -119,22 +119,64 @@
        (la planilla pone en 0 lo que ya se pagó). Se guarda en (py_)pe_config/meses hasta el mes de hoy. */
     function grilla(u) { return fetch(u + "&_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) { return /^\s*<(!doctype|html)/i.test(t) ? [] : P.csv(t); }, function () { return []; }); }
     function esResumen(g) { return /^detalle$/i.test(String(((g || [])[0] || [])[0] || "").trim()); }
+    /* igual que grilla, pero avisa si el archivo no abre con el enlace (privado) */
+    function hojaDe(u) { return fetch(u + "&_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : null; }).then(function (t) { return t == null || /^\s*<(!doctype|html)/i.test(t) ? { g: [], cerrada: true } : { g: P.csv(t) }; }, function () { return { g: [], cerrada: true }; }); }
     function leerCostosTab() {
         var l = P.enlaces(S.cfg.equilibrio || ""); if (!l.length) { S.cosTab = null; return Promise.resolve(); }
-        var hoy = new Date(), mk = hoyISO().slice(0, 7); S.fuentes = {};
-        var tabs = Promise.all(P.TABS_PE.map(function (t) {
+        var hoy = new Date(), mk = hoyISO().slice(0, 7); S.fuentes = {}; S.cerradas = {};
+        var guardado = ref("historiales").get().then(function (d) { var t = (d.exists && d.data().tabs) || {}, o = {}; Object.keys(t).forEach(function (k) { try { o[k] = { g: JSON.parse(t[k].g), fecha: t[k].fecha || "" }; } catch (e) {} }); return o; }, function () { return {}; });
+        var tabs = guardado.then(function (carg) { S.cargado = carg; return Promise.all(P.TABS_PE.map(function (t) {
             return grilla(P.urlTab(l[0], t)).then(function (g) {
-                if (!g.length || esResumen(g)) return [];
-                var out = [{ tab: t, meses: P.costosTab(g, hoy) }], pedidos = [], fu = S.fuentes[t] = [{ g: g }];
-                P.detallesDe(g).forEach(function (u) { P.HIST_PE.forEach(function (h) { pedidos.push(grilla(P.urlTab(u, h))); }); });
-                return Promise.all(pedidos).then(function (gs) { gs.forEach(function (x) { if (x.length && !esResumen(x) && E.mismaLista(P, g, x, mk, hoy)) { out.push({ tab: t, meses: P.costosTab(x, hoy) }); fu.push({ g: x, hist: true }); } }); return out; });
+                var out = [], fu = S.fuentes[t] = [], sumar = function (x, dat) { out.push({ tab: t, meses: P.costosTab(x, hoy) }); fu.push(Object.assign({ g: x }, dat || {})); };
+                var hay = g.length && !esResumen(g); if (hay) sumar(g);
+                if (carg[t]) sumar(carg[t].g, { hist: true, cargado: true });
+                if (!hay) return out;
+                var ar = /sueldo/i.test(t) ? P.areasDe(g).filter(function (a) { return !/^detalle$/i.test(a.area); }) : [];
+                /* sueldos: el «Resumen» de cada área; lo demás: el «Historial» del archivo de detalle */
+                var sueldos = !ar.length ? null : Promise.all(ar.map(function (a) { return hojaDe(P.urlTab(a.url, "Resumen")).then(function (h) { if (h.cerrada) (S.cerradas[t] = S.cerradas[t] || []).push({ url: a.url, n: a.area }); return { area: a.area, g: h.g }; }); }))
+                    .then(function (as) { var x = P.sueldosHistorial(g, as, hoy); if (x) sumar(x, { hist: true }); });
+                var urls = ar.length ? [] : P.detallesDe(g);
+                return Promise.all([sueldos].concat(urls.map(function (u) { return Promise.all(P.HIST_PE.map(function (h) { return hojaDe(P.urlTab(u, h)); })).then(function (hs) {
+                    if (hs.every(function (h) { return h.cerrada; })) { (S.cerradas[t] = S.cerradas[t] || []).push({ url: u, n: "" }); return; }
+                    hs.forEach(function (h) { if (h.g.length && !esResumen(h.g) && E.mismaLista(P, g, h.g, mk, hoy)) sumar(h.g, { hist: true }); });
+                }); }))).then(function () { return out; });
             });
-        }));
+        })); });
         return Promise.all([tabs, ref("meses").get().then(function (d) { return d.exists ? (d.data().meses || {}) : {}; }, function () { return {}; })]).then(function (a) {
             var u = P.unirCostos([].concat.apply([], a[0]), a[1]); S.cosTab = u;
             var g = {}; Object.keys(u).forEach(function (k) { if (k <= mk) g[k] = u[k]; });
             if (Object.keys(g).length && JSON.stringify(g) !== JSON.stringify(a[1])) ref("meses").set({ meses: g, fecha_mod: new Date().toISOString(), por: (window.CM_USUARIO && CM_USUARIO.nombre) || "" }).catch(function () {});
         }, function () { S.cosTab = null; });
+    }
+    /* ---------- historial de egresos, rubro por rubro y mes por mes: para controlar de dónde sale el proyectado ---------- */
+    function guardarHistorial(texto, tab, aviso) {
+        var decir = function (t, c) { aviso.textContent = t; aviso.className = "op-msg " + (c || ""); }, r = P.leerHistoriales(texto, tab, new Date()), ks = Object.keys(r.tabs);
+        if (!ks.length) { decir("No encontré una tabla con los meses en la primera fila. Copiá la hoja «Historial» completa, con sus títulos.", "is-warn"); return; }
+        var otra = ks.filter(function (t) { var f = (S.fuentes && S.fuentes[t] || []).filter(function (x) { return !x.hist; })[0]; return f && !E.mismaLista(P, f.g, r.tabs[t], hoyISO().slice(0, 7), new Date()); });
+        if (otra.length) { decir("Esa hoja no parece ser la de «" + otra.map(nomTab).join("», «") + "»: los renglones no coinciden con los de la planilla. No se guardó nada.", "is-warn"); return; }
+        var d = {}; ks.forEach(function (t) { d[t] = { g: JSON.stringify(r.tabs[t]), fecha: new Date().toISOString(), por: (window.CM_USUARIO && CM_USUARIO.nombre) || "" }; });
+        decir("Guardando…");
+        ref("historiales").set({ tabs: d }, { merge: true }).then(leerCostosTab).then(function () { var y = window.scrollY; pintar(); window.scrollTo(0, y); msg("Historial cargado: " + ks.map(nomTab).join(", ") + "." + (r.mal.length ? " No se pudo leer: " + r.mal.join(", ") + "." : ""), r.mal.length ? "warn" : "ok"); }, function (e) { decir(errTxt(e), "is-bad"); });
+    }
+    function vistaHistorial(mk) {
+        var ks = []; for (var i = 11; i >= 0; i--) ks.push(P.sumarMes(mk, -i));
+        var R = {}; ks.forEach(function (k) { R[k] = rubrosMes(k); });
+        var filas = P.TABS_PE.filter(function (t) { return ks.some(function (k) { return R[k][t] > 0; }); }), total = function (k, f) { return P.TABS_PE.filter(f).reduce(function (s, t) { return s + (R[k][t] || 0); }, 0); };
+        var falta = P.TABS_PE.filter(function (t) { return (S.cerradas || {})[t] && !(S.cargado || {})[t]; });
+        var tr = function (n, val, cls, nota) { return el("tr", { class: cls || "" }, [el("td", {}, [n, nota ? el("small", { class: "py-soloFalta", text: nota }) : null])].concat(ks.map(function (k) { var v = val(k); return el("td", { text: v > 0 ? fmt(v) : "—" }); }))); };
+        var w = el("section", { class: "op-card", id: "py-historial" }, [el("div", { class: "py-cab" }, [el("h2", { text: "Historial de egresos · mes por mes" }), el("span", { class: "op-muted", text: "El costo completo de cada mes, también lo que ya se pagó. Con esto se arma el proyectado." })]),
+            el("div", { class: "py-scroll", style: "margin-top:10px" }, [el("table", { class: "py-tabla" }, [el("thead", {}, [el("tr", {}, [el("th", { text: "Egreso" })].concat(ks.map(function (k) { return el("th", { text: nomMes(k) }); })))]),
+                el("tbody", {}, filas.map(function (t) { return tr(nomTab(t), function (k) { return R[k][t]; }, "", falta.indexOf(t) >= 0 ? "Solo lo pendiente" : (S.cargado || {})[t] ? "Cargado el " + String(S.cargado[t].fecha).slice(0, 10).split("-").reverse().join("/") : ""); })
+                    .concat([tr("Total de sucursales", function (k) { return total(k, function (t) { return P.PISO_SUC.indexOf(t) >= 0; }); }, "is-total"), tr("Total con responsabilidades", function (k) { return total(k, function () { return true; }); }, "is-total")]))])])]);
+        if (falta.length) w.setAttribute("data-res", falta.length === 1 ? "Falta 1 archivo" : "Faltan " + falta.length + " archivos");
+        if (falta.length) w.appendChild(el("div", { class: "op-msg is-warn", style: "margin-top:10px" }, [el("p", { style: "margin:0 0 6px", text: "Estos archivos son privados y el tablero no puede abrir su «Historial». De ellos solo se ve lo que falta pagar, así que sus meses quedan incompletos:" }),
+            el("ul", { style: "margin:0;padding-left:18px" }, falta.map(function (t) { return el("li", {}, [nomTab(t) + " "].concat(S.cerradas[t].map(function (x) { return el("a", { href: x.url, target: "_blank", rel: "noopener", text: (x.n || "Abrir") + " ↗ " }); }))); }))]));
+        var av = el("p", { class: "op-msg", role: "status" }), ar = el("input", { type: "file", accept: ".csv,.txt", id: "py-hist-arch" }), sl = el("select", { id: "py-hist-tab" }, P.TABS_PE.map(function (t) { return el("option", { value: t, text: nomTab(t), selected: t === (falta[0] || P.TABS_PE[0]) ? "selected" : null }); })), tx = el("textarea", { id: "py-hist-txt", rows: "4", placeholder: "Pegá acá la hoja «Historial» copiada de Google Sheets (con los títulos de los meses)" });
+        ar.addEventListener("change", function () { var f = ar.files && ar.files[0]; if (!f) return; var fr = new FileReader(); fr.onload = function () { guardarHistorial(fr.result, null, av); ar.value = ""; }; fr.readAsText(f); });
+        w.appendChild(el("details", { class: "py-hist-carga" }, [el("summary", { text: "Cargar historial" }), el("label", {}, [el("span", { text: "Un archivo con todos los historiales" }), ar]),
+            el("label", {}, [el("span", { text: "O una sola hoja, copiada y pegada" }), sl]), tx, el("button", { type: "button", class: "op-btn is-fuerte", id: "py-hist-ok", text: "Guardar esta hoja", onclick: function () { guardarHistorial(tx.value, sl.value, av); } }), av,
+            el("small", { class: "op-muted", text: "Queda guardado solo para este país y lo ven Dirección y Administración. Si se vuelve a cargar una hoja, reemplaza a la anterior." })]));
+        return w;
     }
     /* Egresos de cada versión: de cada mes, lo más alto entre la pestaña resumen y lo leído de las pestañas. */
     function egresosDe(modo) {
@@ -378,7 +420,7 @@
         fs.push(el("tr", { class: "is-total" }, [el("td", { text: "Total" }), el("td", { text: fmt2(costo) })]));
         return el("div", { class: "pe-sub" }, [el("div", { class: "py-cab" }, [el("b", { text: "Detalle · " + nomTab(t) + " · " + mesLargo(k) }), url ? el("a", { href: url, target: "_blank", rel: "noopener", text: "Abrir en Google Sheets ↗" }) : null]),
             el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla py-det" }, [el("thead", {}, [el("tr", {}, [el("th", { text: "Concepto" }), el("th", { text: MON })])]), el("tbody", {}, fs)])]),
-            r.filas.length ? el("small", { class: "op-muted", text: r.hist ? "Sale del «Historial» de la planilla: el costo completo del mes, también lo que ya se pagó." : "Sale de la pestaña «" + t + "» de la planilla." }) : null]);
+            r.filas.length ? el("small", { class: "op-muted", text: r.cargado ? "Sale del historial cargado en Proyectado: el costo completo del mes, también lo que ya se pagó." : r.hist ? "Sale del «Historial» de la planilla: el costo completo del mes, también lo que ya se pagó." : "Sale de la pestaña «" + t + "» de la planilla." }) : null]);
     }
     /* Tabla de rubros de un mes. total: el egreso del mes en esa versión; extra: intereses del crowdfunding. */
     function tablaRubros(k, id, total, extra) {
@@ -762,6 +804,7 @@
             var kp = s1.querySelector(".py-kpi.is-fuerte"); kp.classList.add("is-toca"); kp.title = "Ver de dónde sale"; kp.appendChild(el("button", { type: "button", class: "pe-abrir", text: "▸ Ver de dónde sale" }));
             kp.onclick = function () { abrir(sr, true, true); sr.scrollIntoView({ behavior: "smooth", block: "start" }); };
         }
+        if (P.enlaces(S.cfg.equilibrio || "").length && S.cosTab) w.appendChild(vistaHistorial(p.mesHoy));
         if (id === "limpio" && S.suc) w.appendChild(vistaSucursales(p.mesHoy));
         
 

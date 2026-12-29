@@ -80,3 +80,11 @@
   @media (max-width: 600px) { .py-plegar { flex-wrap: wrap; gap: 2px 8px; } .py-plegar span { flex: 1 1 calc(100% - 22px); } .py-plegar em { flex-basis: 100%; padding-left: 22px; text-align: left; font-size: 13px; } }
   .py-pliega .py-pcab h2, .py-pliega h2.py-pcab { width: 100%; }
   .py-pliega.is-cerrado { padding-top: 8px; padding-bottom: 8px; } .py-pliega.is-cerrado > :not(.py-pcab), .py-pliega.is-cerrado > .py-pcab > :not(h2):not(.py-plegar) { display: none !important; }
+
+/* historial de egresos, mes por mes */
+.py-soloFalta { display: block; font-size: 11px; color: var(--kt-D9AE5B); font-weight: 400; }
+.py-hist-carga { margin-top: 12px; }
+.py-hist-carga summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.py-hist-carga label { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.py-hist-carga textarea { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+.py-hist-carga > small { display: block; margin-top: 8px; }

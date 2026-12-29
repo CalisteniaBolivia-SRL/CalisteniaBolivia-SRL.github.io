@@ -32,8 +32,11 @@
             else c += ch;
         }
         if (c !== "" || fila.length) { fila.push(c); filas.push(fila); }
+        /* Google junta en el título lo que hay arriba: la leyenda de colores queda pegada al mes («Color Negro  Junio (2026)») */
+        if (filas.length) filas[0] = filas[0].map(function (x) { var m = LEYENDA.exec(x); return m ? m[1] : x; });
         return filas;
     }
+    var LEYENDA = /^\s*(?:(?:color\s+[a-záéíóúñ]+|pagad[oa]s?|pendientes?|aproximad[oa]s?)\s+)+((?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\s*\(\s*20\d\d\s*\)\s*)$/i;
 
     /* ---------- números: "Bs 1.234,56", "$1,234.56", "12%", "(500)", "-1.200" ---------- */
     function numero(v) {
@@ -718,6 +721,50 @@
         (lista || []).forEach(function (x) { Object.keys(x.meses || {}).forEach(function (k) { poner(k, x.tab, x.meses[k]); }); });
         return out;
     }
+    /* Sueldos: la pestaña principal trae solo lo que falta pagar. El costo de cada mes está en la pestaña «Resumen» del
+       enlace de cada área (Oficina, Atc, Entrenadores). Arma una hoja igual a la principal (una fila por área, una columna
+       por mes) con lo más alto entre las dos. Con «Importe bruto» se usa ese: el neto ya viene sin los adelantos, que
+       también se pagaron. El «Resumen» no dice el año: es el de la primera columna de mes de la pestaña principal.
+       areas: [{ area, g }] → grilla o null */
+    function sueldosHistorial(g, areas, hoy) {
+        var h = ordenar(g || []); if (!h.filas.length) return null;
+        var d = fija(h.cab), cols = columnasFecha(h.cab, hoy || new Date(), d > 0 ? d : undefined, h.titulo).filter(function (c) { return !c.f.d; }); if (!cols.length) return null;
+        var anio = cols[0].f.y, por = {}, nom = {}, ks = {}, hay = false, l = (areas || []).filter(function (a) { return a && a.area; });
+        var poner = function (n, k, v) { var c = norm(n); nom[c] = nom[c] || String(n).trim(); var o = por[c] || (por[c] = {}); ks[k] = 1; if (!(o[k] >= v)) o[k] = v; };
+        h.filas.forEach(function (f) {
+            if (esFilaTotal(f, h.num)) return;
+            var a = l.filter(function (x) { return f.some(function (t) { return norm(t) === norm(x.area); }); })[0], t = f.filter(function (v, j) { return v && !h.num[j] && !numero(v); });
+            var n = a ? a.area : t[t.length - 1]; if (!n) return;
+            cols.forEach(function (c) { var v = numero(f[c.j]); if (v && !v.pct && v.n > 0) poner(n, claveMes(c.f.y, c.f.m), v.n); });
+        });
+        l.forEach(function (a) {
+            var q = a.g || [], cab = -1, ct = -1, cb = -1;
+            for (var i = 0; i < Math.min(q.length, 4) && cab < 0; i++) if (norm((q[i] || [])[0]) === "mes") cab = i;
+            if (cab < 0) return;
+            q[cab].forEach(function (t, j) { var v = norm(t); if (cb < 0 && /^importe bruto/.test(v)) cb = j; if (ct < 0 && /^(neto a pagar|planilla total)/.test(v)) ct = j; });
+            for (var r = cab + 1; r < q.length; r++) {
+                var m = MESES.indexOf(norm(q[r][0])); if (m < 0) continue;
+                [cb, ct].forEach(function (j) { var v = j < 0 ? null : numero(q[r][j]); if (v && !v.pct && v.n > 0) { poner(a.area, claveMes(anio, m + 1), v.n); hay = true; } });
+            }
+        });
+        if (!hay) return null;
+        var meses = Object.keys(ks).sort();
+        return [["Servicio"].concat(meses.map(function (k) { var t = MESES[+k.slice(5) - 1]; return t.charAt(0).toUpperCase() + t.slice(1) + " (" + k.slice(0, 4) + ")"; }))]
+            .concat(Object.keys(por).map(function (c) { return [nom[c]].concat(meses.map(function (k) { return por[c][k] > 0 ? por[c][k].toFixed(2).replace(".", ",") : ""; })); }));
+    }
+    /* Historial que Dirección carga de los archivos que no abren con el enlace. Dos formas:
+       - un archivo con varias hojas: cada una empieza con una línea «### 5.Proveedores Temporales»;
+       - una hoja copiada de Google Sheets y pegada (tab = la pestaña elegida).
+       { tabs: { pestaña: grilla }, mal: [nombres sin meses o que no son una pestaña] } */
+    function leerHistoriales(texto, tab, hoy) {
+        var t = String(texto || "").replace(/^\ufeff/, ""), g = t.indexOf("\t") >= 0 ? t.split(/\r?\n/).map(function (f) { return f.split("\t").map(function (c) { return c.replace(/^"([\s\S]*)"$/, "$1").replace(/""/g, '"'); }); }) : csv(t), out = { tabs: {}, mal: [] }, cur = tab || null, por = {};
+        g.forEach(function (f) {
+            var m = /^\s*###\s*(.+?)\s*$/.exec(String(f[0] || "")); if (m) { cur = TABS_PE.filter(function (x) { return norm(x) === norm(m[1]); })[0] || null; if (!cur) out.mal.push(m[1]); return; }
+            if (cur && f.some(function (c) { return String(c || "").trim(); })) (por[cur] = por[cur] || []).push(f.map(function (c) { return String(c || "").trim(); }));
+        });
+        Object.keys(por).forEach(function (k) { if (Object.keys(costosTab(por[k], hoy)).length) out.tabs[k] = por[k]; else out.mal.push(k); });
+        return out;
+    }
     /* { mes: { rubro: monto } } → { mes: { suc, resp, rubros } } */
     function pisos(mesTab) {
         var out = {};
@@ -872,6 +919,6 @@
     }
     /* gid de las pestañas visibles, leídos de la vista web (htmlview) de la planilla: las ocultas no aparecen ahí */
     function gidsVisibles(html) { var out = [], re = /items\.push\(\{name:\s*"[^"]*"[^}]*?gid:\s*"(\d+)"/g, m; while ((m = re.exec(String(html || "")))) out.push(m[1]); return out; }
-    var API = { inversionistas: inversionistas, unirInversionistas: unirInversionistas, cuotasInteres: cuotasInteres, leerTc: leerTc, ponerTc: ponerTc, TC: TC, gidsVisibles: gidsVisibles, detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, sueldosMancomunado: sueldosMancomunado, resumenSueldos: resumenSueldos, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, tabDeFila: tabDeFila, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, esFilaTotal: esFilaTotal, fmt: fmt, fija: fija, fijaTabla: fijaTabla, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas, PISO_SUC: PISO_SUC, costosPorMes: costosPorMes, cuotasPorMes: cuotasPorMes, proyectarIngresos: proyectarIngresos, proyeccionPE: proyeccionPE, ingresosDe: ingresosDe, sumarMes: sumarMes, costosTab: costosTab, unirCostos: unirCostos, pisos: pisos, baseCostos: baseCostos };
+    var API = { sueldosHistorial: sueldosHistorial, leerHistoriales: leerHistoriales, inversionistas: inversionistas, unirInversionistas: unirInversionistas, cuotasInteres: cuotasInteres, leerTc: leerTc, ponerTc: ponerTc, TC: TC, gidsVisibles: gidsVisibles, detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, sueldosMancomunado: sueldosMancomunado, resumenSueldos: resumenSueldos, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, tabDeFila: tabDeFila, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, esFilaTotal: esFilaTotal, fmt: fmt, fija: fija, fijaTabla: fijaTabla, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas, PISO_SUC: PISO_SUC, costosPorMes: costosPorMes, cuotasPorMes: cuotasPorMes, proyectarIngresos: proyectarIngresos, proyeccionPE: proyeccionPE, ingresosDe: ingresosDe, sumarMes: sumarMes, costosTab: costosTab, unirCostos: unirCostos, pisos: pisos, baseCostos: baseCostos };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PUNTOS = API;
 })(this);

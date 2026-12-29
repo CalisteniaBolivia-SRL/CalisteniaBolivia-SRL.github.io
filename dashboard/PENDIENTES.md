@@ -732,3 +732,9 @@ Pedido del director: en sucursales sin molinete, el cliente pone la huella en un
 ## ATC por sucursal (28/12/2026)
 - Hecho: `atc-puestos.js` en Atención al Cliente › Mi equipo (Bolivia y Paraguay): poner, cambiar y sacar; los clientes pasan solos (`comercial_atc_sucursal`). La baja de una sucursal queda en `(py_)com_config/plan_quitadas`.
 - Falta: que Dirección o la Jefa ubiquen a las que hoy figuran «Sin sucursal».
+
+## Proyectado: historial completo de egresos (29/12/2026)
+- Hecho (Bolivia y Paraguay, mismo código): los sueldos de cada mes salen del «Resumen» de cada área; se corrigió la lectura de los meses con la leyenda de colores pegada al título; tabla «Historial de egresos · mes por mes» y «Cargar historial» para los archivos privados (`(py_)pe_config/historiales`).
+- Falta (Administración): compartir por enlace, o cargar en Proyectado, los archivos de Planilla de sueldos, Proveedores temporales, Dieta, Créditos bancarios, Préstamos por pagar y Finiquitos.
+- Falta (Administración): dos «Link de Detalle» apuntan a otro archivo (Sueldos y Finiquito); alquiler de Berea vacío desde septiembre; Limpieza sin datos de enero a octubre; Oficina sin archivo de noviembre y diciembre; diciembre de Atc y Entrenadores.
+- Falta (Paraguay): enlazar una planilla «Punto de equilibrio» con las mismas pestañas; sin ella la tabla no aparece.
