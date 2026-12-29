@@ -5,7 +5,10 @@ Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca va
 ## CRM (29/12/2026) · `dashboard/crm.{html,js,css}` + `crm-logica.js` + `embebido.js`
 Un solo CRM que reúne los módulos que ya existen (pestañas embebidas), en Bolivia y Paraguay. Por fases; cada una se publica y se prueba antes de seguir.
 - **Fase 1, hecha**: secciones y pestañas con los módulos actuales, menú de celular, tarjetas sueltas ocultas solo a quien ve el CRM (`DENTRO` en `modulos.js`). No se elige en Roles (`auto`): acompaña a los módulos que reúne.
-- **Fase 2**: Contactos (buscador y ficha única desde el servidor, posibles duplicados, cada ATC solo sus clientes) y embudo único (ads_lead, ref_ventas, ManyChat, formulario web); leads sin compra a la cola de las ATC.
+- **Fase 2, hecha en el código** (`crm-contactos.*`, `crm-embudo.*`, `crm-datos.*`, `functions/crm.js` + `functions/crm-logica.js`, colecciones `(py_)crm_indice|prospecto|duplicado|consentimiento|estado`, solo servidor): buscador y ficha única, posibles duplicados sin fusión, consentimiento y embudo único. Los interesados sin tomar los ve toda ATC en el embudo y con aviso en el menú (no van a `com_cola`, que es de clientes vencidos y paga comisión).
+  - Falta: primera publicación a mano de `crm` y `crmVuelta`; hasta entonces las dos pestañas están ocultas. Después: probar con datos reales, `CONF.servidor = true` en `crm-logica.js` (y subir su `?v=`), y sacar el aviso del manual. Bolivia necesita la conexión de Automatizaciones con Calistenia para compras y asistencias.
+  - `adsSync` todavía sin su primera publicación: sin ella no entran leads de anuncios.
+  - Paraguay: sin asistencias en el ERP; cerca de la mitad de los clientes no tiene teléfono cargado, y sin teléfono ni CI no se puede unir un interesado con su compra.
 - **Fase 3**: correo masivo por Bird y «Mi día» (com_tarea, adm_tarea, eq_tarea). **Fase 4**: bandeja única, avisos sin repetir canal, reclamos y portada de reportes. **Fase 5**: niveles Lectura / Operar / Total en las reglas.
 - Decide Dirección antes de la Fase 4: con cuál sigue WhatsApp de Bolivia, MyChatBot (donde está hoy el número) o ManyChat.
 - Punto de equilibrio de Bolivia corregido a Bs 700.000 en `meta.js` y `sedes.js` (era 600.000).

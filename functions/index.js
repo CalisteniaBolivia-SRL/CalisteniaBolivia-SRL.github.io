@@ -417,3 +417,6 @@ exports.profeVivo = require("./profe-vivo").profeVivo;
 /* «Virales»: busca videos virales de calistenia, los analiza y arma guiones para grabar (virales.js). La primera vez se publican a mano. */
 exports.virales = require("./virales").virales;
 exports.viralesHora = require("./virales").viralesHora;
+/* CRM: contactos (ficha única) y embudo de ventas, Bolivia y Paraguay. */
+exports.crm = require("./crm").crm;
+exports.crmVuelta = require("./crm").crmVuelta;

@@ -22,7 +22,7 @@
         /* Sin saber qué rol tiene, no se muestra de más: el portal lo averigua al entrar. */
         if (!r && !direccion()) return null;
         var F = M.filtrar({ pais: PAIS, permisos: permisos(), modulos: mods });
-        return L.armar({ pais: PAIS, modulos: F.pant.concat(F.tabs), direccion: direccion(), sinDatos: function (m) { return PAIS === "paraguay" && !m.datosPY; } });
+        return L.armar({ pais: PAIS, permisos: permisos(), modulos: F.pant.concat(F.tabs), direccion: direccion(), sinDatos: function (m) { return PAIS === "paraguay" && !m.datosPY; } });
     }
     function seccion(id) { return SEC.filter(function (s) { return s.id === id; })[0]; }
     function nota(titulo, texto) { $("crm-marcos").appendChild(el("div", { class: "crm-nota", role: "status" }, [el("h2", { text: titulo }), el("p", { text: texto })])); }
@@ -84,7 +84,17 @@
         var ult = null; try { ult = localStorage.getItem(K); } catch (e) {}
         var d = L.destino(SEC, location.hash, ult); abrir(d.sec, d.tab, { inicio: true });
     }
+    /* Cuántos interesados esperan: libres para tomar o con la próxima acción para hoy. Si el servidor no responde, no se muestra nada. */
+    function avisar() {
+        var v = seccion("ventas"), c = window.CM_FIREBASE_CONFIG; if (!v || !v.tabs.some(function (t) { return t.id === "embudo"; }) || !window.CMFB || !window.firebase) return;
+        Promise.resolve(CMFB.listo).then(function () { return firebase.auth().currentUser.getIdToken(); }).then(function (t) {
+            return fetch("https://southamerica-east1-" + ((c && c.projectId) || "centro-de-comando-a57cf") + ".cloudfunctions.net/crm", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ pais: PAIS, accion: "aviso" }) });
+        }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+            var b = $("crm-menu").querySelector("[data-id=ventas]"); if (!d || !b) return;
+            var x = b.querySelector("small"), t = [d.libres && d.libres + (d.libres === 1 ? " interesado sin tomar" : " interesados sin tomar"), d.para_hoy && d.para_hoy + " para hoy"].filter(Boolean).join(" · "); if (x) x.remove(); if (t) b.appendChild(el("small", { text: t }));
+        }).catch(function () {});
+    }
     $("crm-abrir").addEventListener("click", function () { menu(!$("crm").classList.contains("is-menu")); });
     window.addEventListener("hashchange", function () { var d = SEC.length ? L.destino(SEC, location.hash, null) : null; if (d && (d.sec !== act.sec || d.tab !== act.tab)) abrir(d.sec, d.tab, { inicio: true }); });
-    pintar();
+    pintar(); avisar(); setInterval(avisar, 600000);
 })();
