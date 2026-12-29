@@ -119,7 +119,7 @@ async function pedirJSON(o) {
     const texto = (r.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
     let p;
     try { p = JSON.parse(texto); } catch (e) { throw Object.assign(new Error("La respuesta no tuvo el formato esperado. Probá de nuevo."), { publico: true }); }
-    return { json: p, modelo: r.model || MODELO };
+    return { json: p, modelo: r.model || MODELO, uso: r.usage || null };
 }
 async function crearPaquete(c, pais, opciones) {
     const r = await pedirJSON({ cliente: opciones && opciones.cliente, esquema: ESQUEMA, sistema: sistema(), contenido: armarPedido(c, pais) });
@@ -231,4 +231,4 @@ exports.creativo = onRequest({ region: "southamerica-east1", cors: ORIGENES, sec
     }
 });
 
-exports._internos = { ESQUEMA, sistema, marca, armarPedido, completar, pedirJSON, txt };
+exports._internos = { ESQUEMA, sistema, marca, armarPedido, completar, pedirJSON, txt, verificar };

@@ -413,3 +413,7 @@ exports.pagosAviso = require("./pagos").pagosAviso;
 
 // Clases personalizadas en línea: entrada a la videollamada 1 a 1 (página /clase/). La primera vez se publica a mano.
 exports.profeVivo = require("./profe-vivo").profeVivo;
+
+/* «Virales»: busca videos virales de calistenia, los analiza y arma guiones para grabar (virales.js). La primera vez se publican a mano. */
+exports.virales = require("./virales").virales;
+exports.viralesHora = require("./virales").viralesHora;
