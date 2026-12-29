@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Mi día · Calistenia Company</title>
+<link rel="icon" href="../images/132458707.png">
+<link rel="stylesheet" href="tablero-base.css?v=1">
+<link rel="stylesheet" href="operaciones.css?v=9">
+<script src="pais.js?v=62"></script>
+<script src="embebido.js?v=1"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=2"></script>
+<script src="cm-firebase.js?v=22"></script>
+<script>
+/* CRM · Mi día: cualquier persona que usa el CRM. Cada tarea se lee con las reglas de su propia lista: nadie ve acá algo que no pueda ver en su módulo. */
+(function () {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+    if (!s || !(s.vence > Date.now()) || !Array.isArray(s.tableros)) { location.replace("./"); return; }
+    var t = window.CM_PAIS === "paraguay" ? (s.tableros_py || []).concat(s.tableros.indexOf("direccion") >= 0 ? ["direccion"] : []) : s.tableros;
+    if (!t.length) { location.replace("./?sin=crm"); return; }
+    window.CM_USUARIO = s;
+})();
+</script>
+<link rel="stylesheet" href="sobrio.css?v=9">
+<link rel="stylesheet" href="sala.css?v=3">
+<link rel="stylesheet" href="crm-datos.css?v=1">
+<link rel="stylesheet" href="mi-dia.css?v=1">
+<link rel="stylesheet" href="tema.css?v=6">
+<script src="tema.js?v=8"></script>
+</head>
+<body>
+<div class="cm-barra"><a href="crm.html" id="cd-volver">← CRM</a><a href="manual.html#crm">Manual</a><span class="cm-quien" id="cm-quien"></span></div>
+<main class="op" lang="es">
+  <header class="op-top"><div><span class="op-eyebrow">CRM</span><h1 class="op-titulo">Mi día</h1><p class="op-muted">Tus tareas pendientes, de todas las listas.</p></div></header>
+  <nav class="op-tabs" id="md-tabs" aria-label="Qué tareas" hidden></nav>
+  <p class="op-msg" id="op-estado" role="status" aria-live="polite">Cargando…</p>
+  <div id="cd-vista"></div>
+</main>
+<div id="cd-capa"></div>
+<script src="crm-datos.js?v=1"></script>
+<script src="mi-dia-logica.js?v=1"></script>
+<script src="mi-dia.js?v=1"></script>
+</body>
+</html>
