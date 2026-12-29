@@ -12,7 +12,7 @@
         { id: "conversaciones", k: "cv", nombre: "Conversaciones", mods: ["redes"], operar: "Responde mensajes y comentarios", total: "También conecta cuentas y cambia los ajustes" },
         { id: "tareas", k: "ta", nombre: "Tareas de Administración", mods: ["tareas"], operar: "Edita, anota y marca como hechas", total: "También crea tareas nuevas" },
         { id: "automatizaciones", k: "au", nombre: "Automatizaciones", mods: ["automatizaciones"], operar: "Envía recordatorios y cierra pendientes", total: "Igual que Operar (la configuración es de Dirección)" },
-        { id: "cobros", k: "cb", nombre: "Cobros", mods: ["debito", "cobros_qr"], operar: "Igual que Lectura", total: "Carga y cambia los QR de cobro" },
+        { id: "cobros", k: "cb", nombre: "Cobros", mods: ["debito", "cobros_qr", "jefe_atc"], operar: "Arma y sigue propuestas para empresas", total: "También cambia quién las lleva, reabre las cerradas y carga los QR de cobro" },
         { id: "reportes", k: "re", nombre: "Reportes", mods: ["meta", "rendimiento", "m_ventas_atc", "m_retencion"], operar: "Igual que Lectura", total: "Cambia la meta del mes" }
     ];
     var NIVELES = { lectura: 1, operar: 2, total: 3 }, NOMBRES = { 1: "Lectura", 2: "Operar", 3: "Total" }, por = {};
