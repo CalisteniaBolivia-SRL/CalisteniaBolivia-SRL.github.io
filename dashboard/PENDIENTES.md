@@ -733,6 +733,10 @@ Pedido del director: en sucursales sin molinete, el cliente pone la huella en un
 - Hecho: `atc-puestos.js` en Atención al Cliente › Mi equipo (Bolivia y Paraguay): poner, cambiar y sacar; los clientes pasan solos (`comercial_atc_sucursal`). La baja de una sucursal queda en `(py_)com_config/plan_quitadas`.
 - Falta: que Dirección o la Jefa ubiquen a las que hoy figuran «Sin sucursal».
 
+## Crowdfunding: intereses sin pagos anotados, aparte (29/12/2026)
+- Decisión del director: los préstamos sin nada anotado en los meses de la planilla «Crowdfunding» salen del gasto mensual y se muestran aparte (Proyectado, migración, Tesorería, Costos por sede y Vender una sede; Bolivia y Paraguay). Al anotar un pago o un guion vuelven solos.
+- OJO en enero: si Administración arranca columnas nuevas, poner guion en los préstamos que se pagan pero todavía no toca, para que no queden aparte.
+
 ## Proyectado: historial completo de egresos (29/12/2026)
 - Hecho (Bolivia y Paraguay, mismo código): los sueldos de cada mes salen del «Resumen» de cada área; se corrigió la lectura de los meses con la leyenda de colores pegada al título; tabla «Historial de egresos · mes por mes» y «Cargar historial» para los archivos privados (`(py_)pe_config/historiales`).
 - Falta (Administración): compartir por enlace, o cargar en Proyectado, los archivos de Planilla de sueldos, Proveedores temporales, Dieta, Créditos bancarios, Préstamos por pagar y Finiquitos.
