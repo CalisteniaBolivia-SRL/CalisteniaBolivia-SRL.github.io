@@ -1843,6 +1843,10 @@ service cloud.firestore {
     // Fábrica de contenido (piezas del calendario): todo pasa por la función «creativo», que verifica el permiso y quién aprueba. Nada directo desde el navegador.
     match /mkt_pieza/{id} { allow read, write: if false; }
 
+    // Virales: todo pasa por la función «virales», que verifica la sesión y el permiso del ERP. Nada directo desde el navegador.
+    match /viral_tarea/{id} { allow read, write: if false; }
+    match /py_viral_tarea/{id} { allow read, write: if false; }
+
     // ---------- Referidos: venta en el momento (Bolivia) ----------
     // Oferta pública (paquetes con su precio, % de descuento y datos de cobro): la lee la página de inscripción sin sesión.
     match /ref_publico/{d} { allow read: if true; allow write: if refAdmin() || central(); }

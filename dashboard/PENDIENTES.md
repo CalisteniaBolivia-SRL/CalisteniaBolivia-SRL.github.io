@@ -2,6 +2,14 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Virales (29/12/2026) · `dashboard/virales.*` + `functions/virales.js` + `virales-logica.js`
+Hecho en los dos países: búsqueda, puntaje, análisis, guion, tareas, vista para grabar, resultados y tope de gasto. 23 pruebas en `pruebas/virales.test.js`.
+Falta para ponerlo en marcha:
+1. Secreto `SCRAPECREATORS_API_KEY` en Google y primera publicación a mano de `virales` y `viralesHora` (después las mantiene el flujo automático).
+2. Correr 5 videos reales, mostrárselos a Dirección con su guion y recién ahí prender la búsqueda diaria (Ajustes y gasto).
+3. Con los primeros videos reales, revisar el costo por guion y las escalas del puntaje (`puntaje` en la lógica).
+- El video original no se guarda: se baja, se miden los cortes y se borra. Quedan la miniatura y el análisis, solo como referencia interna.
+
 ## Puertas de los módulos (28/12/2026) · `aviso-permiso.js` + `pruebas/puertas-modulos.test.js`
 - ✓ «Supervisores» ya no devuelve al portal a los roles que también tienen RRHH; si un módulo no abre, el portal dice qué permiso falta.
 - Falta: en Paraguay, Dirección, Administración, Contabilidad, Marketing, RRHH, Reportes, Legal y el muro miran solo los permisos de Bolivia: una persona que tenga permisos únicamente en Paraguay vuelve al portal. Revisar a la vez que no le pidan la sesión de datos de Bolivia.
