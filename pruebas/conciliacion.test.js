@@ -198,13 +198,18 @@ test("resumen por día de las ventas del ERP; las ventas sin medio de pago no se
   const r = C.conciliarCupos(d, [], { ultimo: "2026-12-15" });
   assert.ok(r.faltaInfo.some((t) => /sin medio de pago/.test(t)));
 });
-test("aparecen todas las cuentas del ERP, sin las de prueba ni las de Hybrid", () => {
-    const c = (banco, descripcion, ultimo_movimiento) => ({ key_cuenta_banco: descripcion, banco, descripcion, ultimo_movimiento });
-    const l = C.cuentasERP([c("BANCO UNO", "SOCIOS", "2023-03-31T11:14:34"), c("BANCO UNO", "QR", "2026-07-12T18:23:47"), c("BANCO UNO", "TRANSFERENCIA Bs", "2026-12-29T13:33:46"), c("BANCO DOS", "DIARIOS ", "2026-12-29T13:49:35"), c("BANCO UNO", "Hybrid QR", "2026-12-01T00:00:00"), c("BANCO TRES", "asdasd", null)], "2026-12-29");
-    assert.deepStrictEqual(l.map((x) => [x.nombre, x.tipo, x.quieta]), [["BANCO DOS · DIARIOS", "efectivo", false], ["BANCO UNO · TRANSFERENCIA Bs", "transferencia", false], ["BANCO UNO · QR", "qr", true], ["BANCO UNO · SOCIOS", "otra", true]]);
+const PLAN = [["1.1", "BANCOS MONEDA NACIONAL"], ["1.1.1", "Banco Uno 111 (Mixta)", "k1"], ["1.1.2", "Banco Uno 222 (Transferencias)", "k2"], ["1.1.3", "Banco Dos 333", "k3"], ["1.1.4", "Banco QR sistema antiguo", "k4"], ["1.2", "BANCOS MONEDA EXTRANJERA"], ["1.2.1", "Banco Uno ME (USD)", "k5"], ["1.3.1", "Caja Chica", "k6"], ["2.1", "BANCOS POR PAGAR", "", "PASIVO"], ["2.1.1", "Banco Préstamo", "k7", "PASIVO"]]
+    .map((x) => ({ codigo: x[0], descripcion: x[1], key: x[2], tipo: x[3] || "ACTIVO", estado: 1 }));
+test("las cuentas salen del plan contable del ERP nuevo, sin cajas, préstamos ni las del sistema antiguo", () => {
+    const l = C.cuentasERP(PLAN, [{ key_cuenta_contable: "k1" }, { key_cuenta_contable: "k4" }]);
+    assert.deepStrictEqual(l.map((x) => [x.id, x.tipo, x.quieta, x.usd]), [["erp-1-1-1", "otra", false, false], ["erp-1-1-2", "transferencia", false, false], ["erp-1-1-3", "otra", true, false], ["erp-1-2-1", "otra", true, true]]);
+    assert.ok(C.esVieja({ id: "fassil-diarios", nombre: "FASSIL · DIARIOS" })); assert.ok(!C.esVieja({ id: "x", nombre: "Banco Dos · Mía" }));
 });
-test("las cuentas que no son de cobros se cruzan con los ingresos de banco del ERP", () => {
-    const e = C.esperadosBanco([{ tipo: "ingreso", monto: 500, fecha: "2026-12-10T10:00:00" }, { tipo: "ingreso", monto: 0, fecha: "2026-12-10T10:00:00" }, { tipo: "egreso", monto: 80, fecha: "2026-12-10T10:00:00" }]);
-    assert.equal(e.length, 1); const r = C.conciliar(e, [{ f: "2026-12-11", m: 500, d: "x" }, { f: "2026-12-11", m: -80, d: "y" }, { f: "2026-12-11", m: 20, d: "z" }], "otra");
-    assert.equal(r.pares.length, 1); assert.equal(r.faltan.length, 0); assert.deepStrictEqual(r.sobran.map((b) => b.m), [20]);
+test("libro mayor: descuenta lo anulado y acepta comisión solo en tarjeta", () => {
+    const m = (codigo, fecha, debe, haber, glosa) => ({ codigo, fecha, debe, haber, debe_me: 0, haber_me: 0, glosa, descripcion_asiento: "Venta" });
+    const e = C.esperadosMayor([m("I-1", "2026-12-10", 500, 0, "Cobro venta a Ana Ejemplo – Transferencia (Gs 500)"), m("I-2", "2026-12-10", 1000, 0, "Cobro venta a Ana Ejemplo – Tarjeta de Debito (Gs 1.000)"),
+        m("I-3", "2026-12-10", 70, 0, "Cobro venta – QR (Gs 70)"), m("T-1", "2026-12-12", 0, 70, "Anulación: se devuelve el cobro – QR"), m("E-1", "2026-12-10", 0, 500, "Pago compra"), m("I-4", "2026-12-10", 300, 0, "Cobro venta – Transferencia (Gs 300)")]);
+    assert.deepStrictEqual(e.map((x) => [x.quien, x.suc, x.tar]), [["I-1", "Transferencia", false], ["I-2", "Tarjeta de Debito", true], ["I-4", "Transferencia", false]]);
+    const r = C.conciliar(e, [{ f: "2026-12-10", m: 500, d: "" }, { f: "2026-12-11", m: 980, d: "" }, { f: "2026-12-11", m: 295, d: "" }], "otra");
+    assert.deepStrictEqual([r.pares.length, r.grupos.length, r.faltan.map((x) => x.m), r.sobran.map((x) => x.m)], [1, 1, [300], [295]]);
 });

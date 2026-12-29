@@ -13,7 +13,7 @@
     "use strict";
     var TIPOS = { transferencia: "Transferencias", qr: "QR", tarjeta: "Tarjeta", efectivo: "Efectivo (depósitos)", cupos: "Cupos (QR + tarjeta) y efectivo" };
     /* Días que el banco puede tardar en mostrar el ingreso, según el medio. */
-    var DIAS = { transferencia: 2, qr: 2, tarjeta: 4, efectivo: 4, cupos: 2 };
+    var DIAS = { transferencia: 2, qr: 2, tarjeta: 4, efectivo: 4, cupos: 2, otra: 4 };
     /* Tarjeta: el banco abona el lote del día menos la comisión. Se acepta hasta este % menos. */
     var COMISION_TARJETA = 0.06;
 
@@ -28,23 +28,38 @@
         return "";
     }
 
-    /* Todas las cuentas de la empresa en el ERP. Quedan afuera las de Hybrid (otra empresa) y las de prueba, que nunca tuvieron un movimiento.
-       Las que no son de cobros (crowdfunding, mancomunada, snack, tienda) van como «otra»: se cruzan con los movimientos de banco del ERP, no con las ventas. */
-    function cuentasERP(l, hoy) {
-        var lim = new Date(Date.parse(hoy + "T12:00:00Z") - 90 * 864e5).toISOString().slice(0, 10);
-        return (l || []).filter(function (c) { return c.ultimo_movimiento && !/hybrid/i.test(c.descripcion || ""); }).map(function (c) {
-            var u = String(c.ultimo_movimiento).slice(0, 10);
-            return { nombre: (c.banco || "").trim() + " · " + (c.descripcion || "").trim(), tipo: tipoDeNombre(c.descripcion) || "otra", key: c.key_cuenta_banco, ultimo: u, quieta: u < lim, erp: true };
-        }).sort(function (a, b) { return (a.quieta ? 1 : 0) - (b.quieta ? 1 : 0) || a.nombre.localeCompare(b.nombre); });
+    /* Cuentas de banco del plan contable del ERP nuevo: las que cuelgan de «Bancos…» en el activo. Quedan afuera las creadas solo para
+       pasar lo del sistema antiguo. Las que su nombre dice qué cobros reciben se cruzan con las ventas; el resto («otra»), con lo que
+       el ERP anotó en esa cuenta. tipos: formas de cobro del ERP; la cuenta que no tiene ninguna va al final, como «quieta». */
+    function cuentasERP(plan, tipos) {
+        var usa = {}, padres = (plan || []).filter(function (c) { return c.tipo === "ACTIVO" && /^bancos/.test(sinTildes(c.descripcion)); }).map(function (c) { return c.codigo + "."; });
+        (tipos || []).forEach(function (t) { if (t.key_cuenta_contable) usa[t.key_cuenta_contable] = 1; });
+        return (plan || []).filter(function (c) {
+            return c.estado !== 0 && padres.some(function (p) { return String(c.codigo).indexOf(p) === 0; }) && !/sistema antiguo/.test(sinTildes(c.descripcion)) &&
+                !plan.some(function (x) { return String(x.codigo).indexOf(c.codigo + ".") === 0; });
+        }).map(function (c) {
+            var t = tipoDeNombre(c.descripcion);
+            return { id: "erp-" + String(c.codigo).replace(/[^0-9A-Za-z]+/g, "-"), codigo: c.codigo, nombre: String(c.descripcion).trim().slice(0, 80), tipo: t || "otra", usd: /\busd\b|dolar/.test(sinTildes(c.descripcion)), quieta: !t && !usa[c.key], erp: true };
+        }).sort(function (a, b) { return (a.quieta ? 1 : 0) - (b.quieta ? 1 : 0) || a.codigo.localeCompare(b.codigo); });
     }
-    function nombreTipo(t) { return TIPOS[t] || "Otros movimientos"; }
-    /* Ingresos que el ERP anotó en una cuenta de banco, con la misma forma que «esperados». */
-    function esperadosBanco(movs) {
-        var vistos = {};
-        return (movs || []).filter(function (m) { return m.tipo === "ingreso" && Number(m.monto) > 0; }).map(function (m) {
-            var k = "m:" + m.fecha + "|" + m.monto; vistos[k] = (vistos[k] || 0) + 1;
-            return { id: vistos[k] > 1 ? k + "#" + vistos[k] : k, f: String(m.fecha || "").slice(0, 10), h: String(m.fecha || "").slice(11, 16), suc: m.sucursal || "", m: r2(Number(m.monto)), n: 1, quien: m.registrado_por || "", paq: m.descripcion || "" };
+    /* Cuentas del sistema anterior, tal como quedaron guardadas («FASSIL · DIARIOS»…). */
+    function esVieja(c) { return !/^erp-/.test(c.id || "") && /^(BANCO GANADERO|FASSIL|BANCO UNION|BANCO UNIÓN) · /.test(c.nombre || ""); }
+    function nombreTipo(t) { return TIPOS[t] || "Lo anotado en el ERP"; }
+    /* Ingresos del libro mayor de una cuenta, con la misma forma que «esperados». Lo anulado o revertido se descuenta del ingreso del mismo
+       monto más cercano hacia atrás. La glosa dice el medio: «Cobro venta a … – Tarjeta de Debito (Gs 1.000)». */
+    function esperadosMayor(movs, usd) {
+        var D = usd ? "debe_me" : "debe", H = usd ? "haber_me" : "haber", vistos = {};
+        var l = (movs || []).filter(function (m) { return Number(m[D]) > 0; }).map(function (m) {
+            var g = String(m.glosa || ""), x = / – ([^–]+?) \([^()]*\)\s*$/.exec(g), med = x ? x[1].trim() : g.slice(0, 60), k = "m:" + m.codigo + "|" + m[D];
+            vistos[k] = (vistos[k] || 0) + 1;
+            return { id: vistos[k] > 1 ? k + "#" + vistos[k] : k, f: String(m.fecha || "").slice(0, 10), h: "", suc: med, m: r2(Number(m[D])), n: 1, quien: m.codigo || "", paq: String(m.descripcion_asiento || g), tar: !!x && /tarjeta/.test(sinTildes(med)) };
         });
+        (movs || []).filter(function (m) { return Number(m[H]) > 0 && /anula|reverti/.test(sinTildes((m.glosa || "") + " " + (m.descripcion_asiento || ""))); }).forEach(function (m) {
+            var f = String(m.fecha || "").slice(0, 10), mejor = -1;
+            l.forEach(function (e, i) { if (Math.abs(e.m - Number(m[H])) < 0.005 && e.f <= f && (mejor < 0 || e.f >= l[mejor].f)) mejor = i; });
+            if (mejor >= 0) l.splice(mejor, 1);
+        });
+        return l.sort(function (a, b) { return a.f.localeCompare(b.f); });
     }
 
     /* «1.234,56», «1,234.56», «-500», «(500)», «Bs 1.200», 1234.5 → número. */
@@ -194,7 +209,9 @@
             if (mejor) { mejor.ok = e.ok = true; pares.push({ e: e, b: mejor }); }
         });
         /* 2) por grupo: un depósito del banco = lo que quedó de un día (o de una sucursal en un día). Tarjeta: con comisión. */
-        function cuadra(total, b) { return b.m <= total + 0.005 && b.m >= total * (1 - tolPct) - 0.005; }
+        /* En una cuenta que recibe de todo, la comisión se acepta solo si el grupo entero es de tarjeta. */
+        function tol(g) { return tolPct || (g.every(function (e) { return e.tar; }) ? COMISION_TARJETA : 0); }
+        function cuadra(total, b, t) { return b.m <= total + 0.005 && b.m >= total * (1 - t) - 0.005; }
         B.forEach(function (b) {
             if (b.ok) return;
             var porDia = {}, porSuc = {};
@@ -206,9 +223,9 @@
             var cands = Object.keys(porSuc).map(function (k) { return porSuc[k]; }).concat(Object.keys(porDia).map(function (k) { return porDia[k]; }));
             cands.sort(function (x, y) { return dias(x[0].f, b.f) - dias(y[0].f, b.f) || x.length - y.length; });
             for (var i = 0; i < cands.length; i++) {
-                var g = cands[i]; if (g.length < 2 && tolPct === 0) continue;
+                var g = cands[i]; var tg = tol(g); if (g.length < 2 && tg === 0) continue;
                 var t = r2(g.reduce(function (a, e) { return a + e.m; }, 0));
-                if (g.every(function (e) { return !e.ok; }) && cuadra(t, b)) {
+                if (g.every(function (e) { return !e.ok; }) && cuadra(t, b, tg)) {
                     g.forEach(function (e) { e.ok = true; }); b.ok = true;
                     grupos.push({ b: b, es: g, total: t, comision: r2(t - b.m) }); break;
                 }
@@ -457,7 +474,7 @@
             abiertos: R.filter(function (d) { return ["diferencia", "no_recibido", "falta_extracto"].indexOf(d.estado) >= 0 || d.efPendiente > tol; }) };
     }
 
-    var API = { TIPOS: TIPOS, DIAS: DIAS, COMISION_TARJETA: COMISION_TARJETA, tipoDeNombre: tipoDeNombre, cuentasERP: cuentasERP, nombreTipo: nombreTipo, esperadosBanco: esperadosBanco, numero: numero, fechaISO: fechaISO,
+    var API = { TIPOS: TIPOS, DIAS: DIAS, COMISION_TARJETA: COMISION_TARJETA, tipoDeNombre: tipoDeNombre, cuentasERP: cuentasERP, nombreTipo: nombreTipo, esperadosMayor: esperadosMayor, esVieja: esVieja, numero: numero, fechaISO: fechaISO,
         columnas: columnas, leerExtracto: leerExtracto, leerCSV: leerCSV, esperados: esperados, conciliar: conciliar, vencido: vencido, dias: dias,
         CUPOS: CUPOS, ESTADOS: ESTADOS, pascua: pascua, feriados: feriados, listaFechas: listaFechas, esHabil: esHabil, habilSiguiente: habilSiguiente,
         habilesEntre: habilesEntre, diasVenta: diasVenta, clase: clase, fechaEnGlosa: fechaEnGlosa, conciliarCupos: conciliarCupos };

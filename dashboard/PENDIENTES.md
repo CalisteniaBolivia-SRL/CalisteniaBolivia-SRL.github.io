@@ -74,8 +74,8 @@ Falta:
 - El vendedor puede tocar puntos y datos de clientes (no el vendedor a cargo): si hace falta más control, limitarlo en reglas.
 
 ## Conciliación bancaria · todas las cuentas (29/12/2026)
-- Hecho: aparecen solas todas las cuentas del ERP (sin las de prueba ni las de Hybrid). Las que no son de cobros se cruzan con `movimientos_banco`. En Paraguay la página no abría (faltaba en `LISTOS`); ahora sí, con las dos cuentas de su contabilidad.
-- FALTA (Contabilidad): confirmar qué cuentas siguen abiertas en los bancos. El ERP anota el efectivo diario en «FASSIL · DIARIOS» y el plan contable del S-ERP tiene bancos que no están en esa lista.
+- Hecho: las cuentas salen en vivo del plan contable del ERP nuevo (`serp-lectura.js`), en los dos países; las del sistema anterior ya no se muestran (sus extractos no se borran). Las cuentas mixtas se cruzan con el libro mayor. No escribir números de cuenta en el repositorio.
+- FALTA (Contabilidad): confirmar qué cuentas siguen abiertas; las cerradas se dan de baja en el plan contable y desaparecen solas.
 
 ## Conciliación bancaria · cuentas de Cupos día por día (16/12/2026)
 - Pedido del director (agente de conciliación): Cupos cobra 0,8 % sobre QR y 1,8 % sobre tarjeta y deposita lo del día D el día hábil siguiente; el efectivo queda pendiente hasta su depósito y se asigna al día de venta. Nuevo tipo de cuenta `cupos` en `conciliacion.html` con tabla día por día (las columnas que pidió), resumen, alertas, partidas abiertas y no identificados. Ajustes por cuenta en `(py_)conc_cuenta` (com_qr, com_tarjeta, tolerancia, efectivo_dias, patron, feriados, con_efectivo). Lógica en `conciliacion-logica.js` (`conciliarCupos`, feriados de Bolivia y Paraguay con Pascua calculada), 6 pruebas nuevas.
