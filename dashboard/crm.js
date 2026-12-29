@@ -73,7 +73,9 @@
         var u = new URL(url, location.href), r = u.origin === location.origin && /\/dashboard\//.test(u.pathname) ? L.resolver(SEC, u.href, PAIS) : null;
         if (r) abrir(r.sec, r.tab, r); else location.href = u.href;
     }
-    window.CM_CRM = { abrirEnlace: abrirEnlace, ingresar: ingresar };
+    /* ¿Esta persona tiene Contactos? Los chats muestran «Buscar su ficha» solo en ese caso. */
+    function fichas() { var s = seccion("contactos"); return !!s && s.tabs.some(function (t) { return t.id === "clientes"; }); }
+    window.CM_CRM = { abrirEnlace: abrirEnlace, ingresar: ingresar, fichas: fichas };
 
     function pintar() {
         var s = armar(); $("cm-quien").textContent = U.nombre || "";

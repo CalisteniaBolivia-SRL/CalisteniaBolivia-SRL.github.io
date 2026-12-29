@@ -15,7 +15,8 @@
             { id: "redes", nombre: "Redes sociales", mod: "redes" }, { id: "creativo", nombre: "Estudio creativo", mod: "creativo" }, { id: "virales", nombre: "Virales", mod: "virales" },
             { id: "correo", nombre: "Correo masivo", src: "crm-correo.html", llave: "correo", permisos: ["direccion", "marketing"], con: ["marketing", "publicidad", "promociones"] }] },
         { id: "atencion", nombre: "Atención al cliente", que: "Listas del día, renovaciones, clientes en riesgo y sugerencias", tabs: [
-            { id: "jefa", nombre: "Jefe de ATC", mod: "jefe_atc", datos: true }, { id: "atc", nombre: "Lista de cada ATC", mod: "atc", datos: true }, { id: "sugerencias", nombre: "Sugerencias", mod: "sugerencias" }] },
+            { id: "jefa", nombre: "Jefe de ATC", mod: "jefe_atc", datos: true }, { id: "atc", nombre: "Lista de cada ATC", mod: "atc", datos: true }, { id: "sugerencias", nombre: "Sugerencias", mod: "sugerencias" },
+            { id: "reclamos", nombre: "Reclamos", src: "crm-reclamos.html", llave: "reclamos", permisos: ["direccion", "administracion", "jefe_atc", "atc", "atencion"], con: ["jefe_atc", "atc", "sugerencias"] }] },
         { id: "conversaciones", nombre: "Conversaciones", que: "Los mensajes de Instagram, Facebook y WhatsApp", tabs: [
             { id: "chats", nombre: "Chats y comentarios", mod: "redes", hash: "atencion" }] },
         { id: "tareas", nombre: "Tareas y agenda", que: "Tu día y los pendientes del equipo", tabs: [
@@ -25,7 +26,8 @@
             { id: "reglas", nombre: "Automatizaciones", mod: "automatizaciones" }] },
         { id: "cobros", nombre: "Cotizaciones y cobros", que: "Planes en cuotas y QR de cobro", tabs: [
             { id: "debito", nombre: "Débito automático", mod: "debito" }, { id: "qr", nombre: "Cobros QR", mod: "cobros_qr", datos: true }] },
-        { id: "reportes", nombre: "Reportes", que: "Meta del mes, ventas por ATC, retención y rendimiento", tabs: [
+        { id: "reportes", nombre: "Reportes", que: "Resumen, meta del mes, ventas por ATC, retención y rendimiento", tabs: [
+            { id: "resumen", nombre: "Resumen", src: "crm-resumen.html", libre: true, datos: true, permisos: ["direccion", "administracion", "jefe_atc"], con: ["jefe_atc", "meta", "m_ventas_atc", "m_retencion"] },
             { id: "meta", nombre: "Camino a la meta", mod: "meta", datos: true }, { id: "ventas-atc", nombre: "Ventas ATC", mod: "m_ventas_atc", datos: true }, { id: "retencion", nombre: "Retención", mod: "m_retencion", datos: true },
             { id: "rendimiento", nombre: "Rendimiento del personal", mod: "rendimiento", datos: true }] },
         { id: "permisos", nombre: "Usuarios y permisos", que: "Qué ve cada rol y qué módulos se muestran", tabs: [
@@ -47,13 +49,14 @@
     /* La función «crm» todavía no tiene su primera publicación en Google: hasta entonces Contactos y Embudo no se muestran a nadie
        (Dirección ve «Contactos» en preparación). Cuando esté publicada y probada, poner servidor en true y subir ?v= en crm.html. */
     /* Lo mismo para Correo masivo y su función «crmCorreo»: necesita además la clave de Bird. */
-    var CONF = { servidor: false, correo: false };
+    /* Reclamos: necesita sus reglas publicadas (crm_reclamo). */
+    var CONF = { servidor: false, correo: false, reclamos: false };
     /* Páginas propias del CRM (src con permisos): no son módulos. Las ve quien tiene uno de esos permisos y además alguno de los módulos
        de «con»: así, si Dirección eligió los módulos de su rol, manda el rol. El servidor vuelve a revisar el permiso. */
     function propia(t, o, por) {
         if (t.soloDireccion) return !!o.direccion;
         if (t.todos) return t.con.some(function (id) { return !!por[id]; });   // lee con las reglas de cada lista: no depende del servidor
-        return CONF[t.llave || "servidor"] && t.permisos.concat("todo").some(function (x) { return (o.permisos || []).indexOf(x) >= 0; }) && t.con.some(function (id) { return !!por[id]; });
+        return (t.libre || CONF[t.llave || "servidor"]) && t.permisos.concat("todo").some(function (x) { return (o.permisos || []).indexOf(x) >= 0; }) && t.con.some(function (id) { return !!por[id]; });
     }
     /* o: { pais, permisos: [los del país], modulos: [módulos que esta persona puede ver, de modulos.js], direccion: bool, sinDatos: fn(m) } → secciones con sus pestañas.
        Lo que en este país todavía no tiene sus datos va al final de su sección. «Sin pestañas» solo lo ve Dirección, como parte en preparación. */
@@ -61,7 +64,7 @@
         var por = {}; (o.modulos || []).forEach(function (m) { por[m.id] = m; });
         return SECCIONES.map(function (s) {
             var tabs = s.tabs.map(function (t) {
-                if (t.src) return !propia(t, o, por) ? null : { id: t.id, nombre: t.nombre, src: embeber(t.src + (o.pais === "paraguay" ? "?pais=paraguay" : "")), datos: false, falta: false };
+                if (t.src) return !propia(t, o, por) ? null : { id: t.id, nombre: t.nombre, src: embeber(t.src + (o.pais === "paraguay" ? "?pais=paraguay" : "")), datos: !!t.datos && o.pais === "bolivia", falta: false };
                 var m = por[t.mod]; if (!m) return null;
                 return { id: t.id, nombre: t.nombre, mod: t.mod, src: embeber(m.href(o.pais), t.hash), datos: !!t.datos && o.pais === "bolivia", falta: !!(o.sinDatos && o.sinDatos(m)) };
             }).filter(Boolean);

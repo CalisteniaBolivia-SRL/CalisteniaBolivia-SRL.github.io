@@ -1,0 +1,9 @@
+/* CRM: Resumen y Reclamos. */
+.rs-sin { color: var(--kt-A4A8AF) !important; } #rs-datos .cd-dato b { font-size: 24px; font-variant-numeric: tabular-nums; }
+.rs-pend { list-style: none; margin: 0; padding: 0; } .rs-pend li + li { border-top: 1px solid var(--kl-2B2E33); }
+.rs-pend a { display: flex; justify-content: space-between; gap: 12px; align-items: center; min-height: 44px; color: var(--kt-FFFFFF); font-size: 15px; text-decoration: none; } .rs-pend a:hover span { text-decoration: underline; } .rs-pend b { font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rs-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 14px 0; align-items: start; }
+.rs-tabla { border-collapse: collapse; width: 100%; font-size: 14px; } .rs-tabla th, .rs-tabla td { padding: 9px 4px; border-bottom: 1px solid var(--kl-2B2E33); text-align: right; font-weight: 400; color: var(--kt-FFFFFF); font-variant-numeric: tabular-nums; } .rs-tabla th:first-child { text-align: left; overflow-wrap: anywhere; } .rs-tabla thead th { color: var(--kt-A4A8AF); font-size: 13px; }
+.cd-lista em { font-style: normal; } .cd-lista .rc-vencido { color: var(--kt-E5736B); font-weight: 600; } .cd-lista .rc-hoy { color: var(--kt-D9AE5B); font-weight: 600; }
+.cd-form textarea { font: inherit; font-weight: 400; font-size: 16px; width: 100%; box-sizing: border-box; padding: 10px; border-radius: 0; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); }
+@media (max-width: 760px) { .rs-dos { grid-template-columns: minmax(0, 1fr); } }

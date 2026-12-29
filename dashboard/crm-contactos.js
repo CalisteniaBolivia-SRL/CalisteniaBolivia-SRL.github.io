@@ -81,5 +81,8 @@
             var p = paginas(d.total, 20, duplicados); if (p) V.appendChild(p);
         }, function (e) { if (n === turno) msg(e.message, "bad"); });
     }
-    tabs(); buscador();
+    /* Desde un chat: #q=nombre o teléfono. */
+    function deEnlace() { var m = /^#q=(.+)/.exec(location.hash); if (!m) return false; try { S.q = decodeURIComponent(m[1]).slice(0, 80); } catch (e) { return false; } S.pagina = 0; S.vista = "buscar"; C.cerrar(); tabs(); buscador(); return true; }
+    window.addEventListener("hashchange", deEnlace);
+    if (!deEnlace()) { tabs(); buscador(); }
 })();
