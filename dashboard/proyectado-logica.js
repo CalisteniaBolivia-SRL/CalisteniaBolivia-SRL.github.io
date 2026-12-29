@@ -313,7 +313,13 @@
        su plan siga vigente (la planilla pone en 0 lo que ya se pagó). meses = [[{ n, monto }], …] */
     function listaTemporales(meses, guardado, cfg, mesHoy) {
         var o = {};
-        (meses || []).forEach(function (l) { l.forEach(function (x) { var k = norm(x.n); if (k && x.monto > 0 && !(o[k] && o[k].monto >= x.monto)) o[k] = { n: x.n, monto: x.monto }; }); });
+        /* el Historial abrevia nombres («Camión X» por «Camión X (Fulano)»): es el mismo proveedor, queda el nombre completo */
+        var igual = function (k) { return o[k] ? k : Object.keys(o).filter(function (j) { return Math.min(j.length, k.length) >= 6 && (j.indexOf(k) === 0 || k.indexOf(j) === 0); })[0]; };
+        (meses || []).forEach(function (l) { l.forEach(function (x) {
+            var k = norm(x.n); if (!k || !(x.monto > 0)) return;
+            var j = igual(k), v = j ? o[j] : null, n = v && v.n.length >= x.n.length ? v.n : x.n; if (j) delete o[j];
+            o[norm(n)] = { n: n, monto: v ? Math.max(v.monto, x.monto) : x.monto };
+        }); });
         (guardado || []).forEach(function (x) { var k = norm(x.n); if (finProv(x.n, cfg) >= mesHoy && !(o[k] && o[k].monto >= x.monto)) o[k] = { n: x.n, monto: x.monto }; });
         return Object.keys(o).sort().map(function (k) { return o[k]; });
     }
@@ -573,7 +579,7 @@
         var mejor = { filas: [], suma: 0, hist: false };
         (fuentes || []).forEach(function (f) {
             var l = sinSubtotales(renglones(P, f.g, k, hoy), P.costosTab(f.g, hoy || new Date())[k]), s = r2(l.reduce(function (a, x) { return a + x.monto; }, 0));
-            if (s > mejor.suma) mejor = { filas: l, suma: s, hist: !!f.hist };
+            if (s > mejor.suma) mejor = { filas: l, suma: s, hist: !!f.hist, cargado: !!f.cargado };
         });
         mejor.filas.sort(function (a, b) { return b.monto - a.monto; });
         var dif = r2((costo || 0) - mejor.suma); mejor.sinRespaldo = Math.abs(dif) >= 1 ? dif : 0;
