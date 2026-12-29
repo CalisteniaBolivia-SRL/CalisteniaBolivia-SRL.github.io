@@ -458,6 +458,44 @@
         });
         return max && !empate ? mejor : null;
     }
+    /* Detalle de un renglón dentro de la MISMA tabla: cada monto del detalle va a la columna de su mes en la tabla de
+       arriba (y el total al total), así hay un solo encabezado de meses y una sola barra. Devuelve por fila
+       { tipo, titulo, sub[], val: { columnaDeArriba: monto } }. Lo que no tiene columna arriba se dice en «sub»
+       (otros montos) o en «fuera» (meses que la tabla de arriba no muestra). */
+    function alinearDetalle(hp, hd, hoy) {
+        hoy = hoy || new Date();
+        var claves = function (h) {
+            var d = fijaTabla(h.cab), k = {}, cols = [];
+            try { cols = columnasFecha(h.cab, hoy, d > 0 ? d : undefined, h.titulo); } catch (e) {}
+            cols.forEach(function (c) { if (h.num[c.j]) k[c.j] = c.f.y * 100 + c.f.m; });
+            h.cab.forEach(function (c, j) { if (j && h.num[j] && !(j in k) && /^\s*total\b/i.test(c)) k[j] = "total"; });
+            return k;
+        };
+        var kp = claves(hp), kd = claves(hd), donde = {};
+        Object.keys(kp).forEach(function (j) { if (!(kp[j] in donde)) donde[kp[j]] = +j; });
+        var esFecha = function (j) { return /fecha|vence|d[ií]a/i.test(hd.cab[j]); }, esNro = function (j) { return /^\s*(n[°ºro.]*|#|nro\.?|num\.?)\s*$/i.test(hd.cab[j]); };
+        var idx = hd.cab.map(function (_, j) { return j; });
+        var textos = idx.filter(function (j) { return !(j in kd) && !hd.num[j] && !esFecha(j) && !esNro(j); });
+        var fechas = idx.filter(function (j) { return !(j in kd) && !hd.num[j] && esFecha(j); });
+        var otros = idx.filter(function (j) { return hd.num[j] && (!(j in kd) || !(kd[j] in donde)) && kd[j] !== "total"; });
+        var sinCol = otros.filter(function (j) { return j in kd; }); otros = otros.filter(function (j) { return !(j in kd); });
+        var val = function (f, j) { return String(f[j] == null ? "" : f[j]).trim(); };
+        var fuera = sinCol.filter(function (j) { return hd.filas.some(function (f) { var x = numero(f[j]); return x && x.n; }); }).map(function (j) { return hd.cab[j]; });
+        var cuantos = function (f) { return textos.concat(fechas).filter(function (j) { return val(f, j); }).length; };
+        var cs = hd.filas.map(cuantos).filter(Boolean).sort(function (a, b) { return a - b; }), tipico = cs.length ? cs[Math.floor(cs.length / 2)] : 1;
+        var filas = hd.filas.map(function (f) {
+            var llenas = f.filter(function (v) { return String(v == null ? "" : v).trim(); });
+            if (!llenas.length) return null;
+            if (llenas.length === 1 && !numero(llenas[0])) return { tipo: "seccion", titulo: String(llenas[0]).trim(), sub: [], val: {} };
+            var v = {}; Object.keys(kd).forEach(function (j) { var x = numero(f[j]), a = donde[kd[j]]; if (x && a != null) v[a] = (v[a] || 0) + x.n; });
+            var t = textos.map(function (j) { return val(f, j); }).filter(Boolean);
+            var sub = fechas.filter(function (j) { return val(f, j); }).map(function (j) { var x = val(f, j); return /pago|vence/i.test(hd.cab[j]) && /^\d{1,2}$/.test(x) ? "Paga el " + x : hd.cab[j] + ": " + x; })
+                .concat(otros.map(function (j) { var x = numero(f[j]); return x && x.n ? hd.cab[j] + ": " + fmt(x.n, x.pct) : ""; }).filter(Boolean));
+            var tipo = esFilaTotal(f, hd.num) ? "total" : cuantos(f) === 1 && tipico > 1 && !fechas.some(function (j) { return val(f, j); }) ? "grupo" : "fila";
+            return { tipo: tipo, titulo: t.slice(0, 2).join(" · ") || sub.shift() || "Sin nombre", sub: t.slice(2).concat(sub), val: v };
+        }).filter(Boolean);
+        return { filas: filas, fuera: fuera, alineado: filas.some(function (f) { return Object.keys(f.val).length; }) };
+    }
     /* Enlace a la planilla de detalle que cada pestaña trae arriba («Link de Detalle»). */
     function detalleDe(filas) {
         for (var i = 0; i < Math.min((filas || []).length, 3); i++) for (var j = 0; j < filas[i].length; j++) { var m = /https?:\/\/docs\.google\.com\/spreadsheets\/d\/[a-zA-Z0-9_-]{20,}/.exec(String(filas[i][j] || "")); if (m) return m[0]; }
@@ -942,6 +980,6 @@
     }
     /* gid de las pestañas visibles, leídos de la vista web (htmlview) de la planilla: las ocultas no aparecen ahí */
     function gidsVisibles(html) { var out = [], re = /items\.push\(\{name:\s*"[^"]*"[^}]*?gid:\s*"(\d+)"/g, m; while ((m = re.exec(String(html || "")))) out.push(m[1]); return out; }
-    var API = { sueldosHistorial: sueldosHistorial, leerHistoriales: leerHistoriales, inversionistas: inversionistas, pagosAnotados: pagosAnotados, unirInversionistas: unirInversionistas, cuotasInteres: cuotasInteres, leerTc: leerTc, ponerTc: ponerTc, TC: TC, gidsVisibles: gidsVisibles, detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, sueldosMancomunado: sueldosMancomunado, resumenSueldos: resumenSueldos, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, tabDeFila: tabDeFila, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, esFilaTotal: esFilaTotal, fmt: fmt, fija: fija, fijaTabla: fijaTabla, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas, PISO_SUC: PISO_SUC, costosPorMes: costosPorMes, cuotasPorMes: cuotasPorMes, proyectarIngresos: proyectarIngresos, proyeccionPE: proyeccionPE, ingresosDe: ingresosDe, sumarMes: sumarMes, costosTab: costosTab, unirCostos: unirCostos, pisos: pisos, baseCostos: baseCostos };
+    var API = { alinearDetalle: alinearDetalle, sueldosHistorial: sueldosHistorial, leerHistoriales: leerHistoriales, inversionistas: inversionistas, pagosAnotados: pagosAnotados, unirInversionistas: unirInversionistas, cuotasInteres: cuotasInteres, leerTc: leerTc, ponerTc: ponerTc, TC: TC, gidsVisibles: gidsVisibles, detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, sueldosMancomunado: sueldosMancomunado, resumenSueldos: resumenSueldos, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, tabDeFila: tabDeFila, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, esFilaTotal: esFilaTotal, fmt: fmt, fija: fija, fijaTabla: fijaTabla, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas, PISO_SUC: PISO_SUC, costosPorMes: costosPorMes, cuotasPorMes: cuotasPorMes, proyectarIngresos: proyectarIngresos, proyeccionPE: proyeccionPE, ingresosDe: ingresosDe, sumarMes: sumarMes, costosTab: costosTab, unirCostos: unirCostos, pisos: pisos, baseCostos: baseCostos };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PUNTOS = API;
 })(this);

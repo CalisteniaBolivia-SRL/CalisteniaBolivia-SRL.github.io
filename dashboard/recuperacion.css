@@ -37,7 +37,7 @@
 .pl-num { display: inline-grid; place-items: center; min-width: 1.9em; height: 1.9em; padding: 0 4px; border: 1px solid var(--color-border-line); font-family: "Arial Black", Impact, sans-serif; font-size: .85em; }
 .pl-seg.is-on .pl-num { background: var(--co-red); border-color: var(--co-red); color: #FFFFFF; }
 .pl-prio { font-size: .72em; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; padding: 1px 7px; border: 1px solid currentColor; }
-.pl-prio.is-urgente { color: var(--color-bad); } .pl-prio.is-alta { color: var(--color-warn); } .pl-prio.is-media { color: #9DB4D8; } .pl-prio.is-baja { color: var(--color-fg-muted); }
+.pl-prio.is-urgente { color: var(--color-bad); } .pl-prio.is-alta { color: var(--color-warn); } .pl-prio.is-media { color: var(--kt-9DB4D8); } .pl-prio.is-baja { color: var(--color-fg-muted); }
 .co .pl-incluir { margin-left: auto; flex-direction: row; align-items: center; gap: 6px; cursor: pointer; text-transform: none; letter-spacing: normal; font-size: .84em; font-weight: 600; color: var(--color-fg); }
 .co .pl-incluir input { width: 18px; height: 18px; accent-color: var(--co-red); cursor: pointer; margin: 0; }
 .pl-seg-t { margin: 0; font-size: 1.02em; line-height: 1.3; }
@@ -103,9 +103,9 @@
 .ml-promo b { color: var(--kt-A6E3C0); }
 .ml-acc { display: flex; flex-wrap: wrap; gap: 8px; }
 .ml-btn { font: inherit; font-weight: 600; font-size: .92em; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 14px; text-decoration: none; border: 1px solid var(--color-border-line); color: var(--kt-FFFFFF); flex: 1 1 140px; min-height: 44px; text-align: center; box-sizing: border-box; }
-.ml-llamar { background: #1E3A5F; border-color: #2F5A8F; } .ml-llamar:hover { background: #2A4D7A; }
+.ml-llamar { color: #FFFFFF; background: #1E3A5F; border-color: #2F5A8F; } .ml-llamar:hover { background: #2A4D7A; }
 .ml-wa-call { background: var(--color-panel); border-color: #2E6B4A; color: var(--kt-A6E3C0); } .ml-wa-call:hover { border-color: #6FBF95; }
-.ml-wa { background: #1F5A3A; border-color: #2E8B57; } .ml-wa:hover { background: #26704A; }
+.ml-wa { color: #FFFFFF; background: #1F5A3A; border-color: #2E8B57; } .ml-wa:hover { background: #26704A; }
 .ml-btn:focus-visible { outline: 2px solid var(--kl-FFFFFF); outline-offset: 2px; }
 .ml-msj summary { cursor: pointer; font-size: .86em; color: var(--kt-D6D8DC); }
 .ml-msj p { margin: 6px 0 0; padding: 8px 10px; background: var(--kb-13261C); border: 1px solid #2E6B4A; line-height: 1.5; white-space: pre-wrap; font-size: .9em; }
@@ -160,7 +160,7 @@
 .ml-cli .ml-llamar { background: var(--kb-F2F3F5); color: var(--kt-0F1115); }
 .ml-cli .ml-wa { background: transparent; color: var(--kt-F2F3F5); }
 .ml-cli .ml-llamar:hover { background: var(--kb-FFFFFF); } .ml-cli .ml-wa:hover { background: var(--kb-1F242B); }
-.ml-det summary { cursor: pointer; color: #6EA8FE; font-size: .88em; font-weight: 600; }
+.ml-det summary { cursor: pointer; color: var(--kt-6EA8FE); font-size: .88em; font-weight: 600; }
 .ml-det p { margin: 6px 0 0; white-space: pre-wrap; font-size: .9em; line-height: 1.45; color: var(--kt-D6D8DC); }
 .ml-res { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--kl-2A2F36); padding-top: 10px; }
 .ml-res-t { margin: 0; font-size: .85em; font-weight: 600; }
@@ -174,7 +174,7 @@
 .ml-hecho { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
 .ml-res-chip { font-size: .85em; padding: 3px 8px; border-radius: 99px; border: 1px solid var(--kl-2A2F36); color: var(--kt-D6D8DC); }
 .ml-res-chip.is-ok { border-color: #3E8E63; color: var(--kt-6FCF97); }
-.ml-link { font: inherit; font-size: .85em; color: #6EA8FE; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+.ml-link { font: inherit; font-size: .85em; color: var(--kt-6EA8FE); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
 
 /* ================= Lista de la ATC: versión sobria (alineada al centro de mando) =================
    Esquinas rectas, la paleta del portal (negro, gris, blanco y el rojo de la marca), íconos de línea

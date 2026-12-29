@@ -59,7 +59,7 @@
 .mt-est { display: flex; gap: 0; }
 .mt-est button { font: inherit; font-size: 13px; color: var(--kt-D6D8DC); background: var(--kb-0D0E10); border: 1px solid var(--kl-3A3E44); border-radius: 0; padding: 7px 12px; cursor: pointer; margin-left: -1px; }
 .mt-est button:first-child { margin-left: 0; }
-.mt-est button.is-ok { background: #6FBF95; border-color: #6FBF95; color: var(--kt-0D0E10); font-weight: 600; position: relative; }
+.mt-est button.is-ok { background: #6FBF95; border-color: #6FBF95; color: #0D0E10; font-weight: 600; position: relative; }
 .mt-est button.is-falla { background: #E30613; border-color: #E30613; color: #FFFFFF; font-weight: 600; position: relative; }
 .mt-est button.is-na { background: var(--kb-3A3E44); border-color: var(--kl-3A3E44); color: var(--kt-FFFFFF); position: relative; }
 .mt-falla { display: grid; grid-template-columns: 220px 1fr; gap: 8px; }

@@ -4,6 +4,17 @@
    o de estado tiene su valor oscuro (el de siempre) y su valor claro. Se carga AL FINAL, después de sobrio.css.
    ===================================================================================================== */
 :root {
+    --kb-131416: #131416;
+    --kl-2A2D31: #2A2D31;
+    --kl-5A5E66: #5A5E66;
+    --kt-2ECC71: #2ECC71;
+    --kt-9AA0A6: #9AA0A6;
+    --kt-E30613: #E30613;
+    --kt-D9A441: #D9A441;
+    --kt-6EA8FE: #6EA8FE;
+    --kt-9FC4FF: #9FC4FF;
+    --kt-7DB2EC: #7DB2EC;
+    --kt-9DB4D8: #9DB4D8;
     --kb-000000: #000000;
     --kb-050505: #050505;
     --kb-050506: #050506;
@@ -170,6 +181,17 @@
 }
 :root[data-theme="light"] {
     color-scheme: light;
+    --kb-131416: #F8FAFC;
+    --kl-2A2D31: #CBD5E1;
+    --kl-5A5E66: #B0B8C4;
+    --kt-2ECC71: #15803D;
+    --kt-9AA0A6: #3C4043;
+    --kt-E30613: #C41E16;
+    --kt-D9A441: #B45309;
+    --kt-6EA8FE: #1D4ED8;
+    --kt-9FC4FF: #1D4ED8;
+    --kt-7DB2EC: #1D4ED8;
+    --kt-9DB4D8: #475569;
     --kb-000000: #F4F5F7;
     --kb-050505: #F4F5F7;
     --kb-050506: #F4F5F7;
@@ -342,7 +364,7 @@
     --s-blanco: #1A1D21;
     --s-plata: #3C4043;
     --s-plata-2: #5F6368;
-    --s-plata-3: #8A93A0;
+    --s-plata-3: #6B7280;
     --s-rojo: #C41E16;
     --s-ok: #15803D;
     --s-aviso: #B45309;

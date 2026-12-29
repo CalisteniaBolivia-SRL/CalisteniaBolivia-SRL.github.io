@@ -121,21 +121,57 @@
         }).catch(function (e) { d.error = (e && e.message) || String(e); });
         return d.p;
     }
-    function detalleFila(url, tab, td) {
-        var k = url + "|" + tab, d = S.det[k];
-        var llenar = function () {
-            var d2 = S.det[k]; td.textContent = "";
-            var caja = el("div", { class: "pe-sub" }, [el("div", { class: "pe-cab" }, [el("b", { text: "Detalle · " + tab.replace(/^\d+\.\s*/, "") }), el("a", { href: url, target: "_blank", rel: "noopener", text: "Abrir en Google Sheets ↗" })])]);
-            if (!d2 || (!d2.hoja && !d2.error)) caja.appendChild(el("p", { class: "op-muted", text: "Leyendo la pestaña…" }));
-            else if (d2.error) caja.appendChild(el("p", { class: "op-msg is-bad", text: d2.error }));
-            else if (!d2.hoja.filas.length) caja.appendChild(el("p", { class: "pe-vacio", text: "La pestaña está vacía." }));
-            else caja.appendChild(tabla(d2.hoja));
-            td.appendChild(caja);
-            /* el detalle queda a la vista aunque la tabla de arriba esté corrida hacia el costado */
-            requestAnimationFrame(function () { var sc = td.closest(".pe-scroll"); if (sc) caja.style.width = Math.max(260, sc.clientWidth - 22) + "px"; });
+    /* El detalle entra en la MISMA tabla, un renglón por cuenta y cada monto debajo de su mes: un solo encabezado de
+       fechas y una sola barra (pedido del director, 29/12/2026). ctx = { h, orden, nFijas, clase(j), dec, ancho() } */
+    function detalleFila(url, tab, tr, ctx) {
+        var k = url + "|" + tab, clave = "det-" + tab;
+        var limpiar = function () { while (tr.nextSibling && tr.nextSibling.dataset && tr.nextSibling.dataset.det === clave) tr.nextSibling.remove(); };
+        var renglon = function (cls, hijos, val) {
+            var caja = el("div", { class: "pe-det-t" }, hijos); caja.style.maxWidth = ctx.ancho() + "px";
+            var tds = [el("td", { class: "is-fija is-fija0 pe-det-n", colspan: String(val ? ctx.nFijas : ctx.orden.length) }, [caja])];
+            if (val) ctx.orden.slice(ctx.nFijas).forEach(function (j) { var x = val[j]; tds.push(el("td", { class: ctx.clase(j) + (x < 0 ? " is-neg" : ""), text: x ? ctx.num(x) : "" })); });
+            return el("tr", { class: "pe-det " + cls, "data-det": clave }, tds);
         };
+        var llenar = function () {
+            limpiar();
+            var d = S.det[k], l = [];
+            if (!d || (!d.hoja && !d.error)) l.push(renglon("", [el("span", { class: "op-muted", text: "Leyendo el detalle…" })]));
+            else if (d.error) l.push(renglon("", [el("span", { class: "op-msg is-bad", text: d.error })]));
+            else {
+                var a = P.alinearDetalle(ctx.h, d.hoja, new Date());
+                a.filas.forEach(function (f) {
+                    /* el total del detalle no se repite si es el mismo que ya muestra el renglón de arriba */
+                    if (f.tipo === "total" && Object.keys(f.val).every(function (j) { var x = P.numero(ctx.fila[j]); return Math.abs((x ? x.n : 0) - f.val[j]) < 1; })) return;
+                    l.push(renglon("is-" + f.tipo, [el("span", { text: f.tipo === "total" ? "Total del detalle" : f.titulo }), f.sub.length ? el("small", { text: f.sub.join(" · ") }) : null], f.val));
+                });
+                if (!a.filas.length) l.push(renglon("", [el("span", { class: "op-muted", text: "La pestaña está vacía." })]));
+                l.push(renglon("is-pie", [el("a", { href: url, target: "_blank", rel: "noopener", text: "Abrir en Google Sheets ↗" }), a.fuera.length ? el("small", { text: "En la planilla hay además: " + a.fuera.join(", ") }) : null]));
+            }
+            var sig = tr.nextSibling; l.forEach(function (x) { tr.parentNode.insertBefore(x, sig); });
+        };
+        if (!S.abre[k]) { limpiar(); return; }
         llenar();
-        if (!d || (!d.hoja && !d.error)) leerDet(url, tab).then(function () { if (td.isConnected) llenar(); });
+        var d0 = S.det[k];
+        if (!d0 || (!d0.hoja && !d0.error)) leerDet(url, tab).then(function () { if (tr.parentNode && S.abre[k]) llenar(); });
+    }
+    /* La tabla con renglones que se abren crece con la página: al bajar, el encabezado de los meses baja con uno para
+       que siempre se vea de qué mes es cada monto. Adentro del Pulso ejecutivo la que se mueve es la página de afuera. */
+    var seguidas = [], siguiendo = false;
+    function seguirEncabezado(t) {
+        seguidas.push(t);
+        if (siguiendo) return; siguiendo = true;
+        var fuera = null; try { if (window.parent !== window && window.parent.document) fuera = window.parent; } catch (e) {}
+        var mover = function () {
+            seguidas = seguidas.filter(function (x) { return x.isConnected; });
+            var tope = 0;
+            if (fuera && window.frameElement) { var b = fuera.document.querySelector(".ej-pestanas"); tope = (b ? b.getBoundingClientRect().bottom : 0) - window.frameElement.getBoundingClientRect().top; }
+            seguidas.forEach(function (x) {
+                var r = x.getBoundingClientRect(), th = x.tHead.getBoundingClientRect().height;
+                x.style.setProperty("--pe-baja", Math.round(Math.max(0, Math.min(tope - r.top, r.height - th * 2))) + "px");
+            });
+        };
+        window.addEventListener("scroll", mover, { passive: true }); window.addEventListener("resize", mover);
+        if (fuera) { fuera.addEventListener("scroll", mover, { passive: true }); window.addEventListener("pagehide", function () { fuera.removeEventListener("scroll", mover); }); }
     }
     function tabla(h, url) {
         var CLAVE = /punto de equilibrio|equilibrio|costos? fijos?|margen|utilidad|resultado/i;
@@ -209,21 +245,22 @@
             }));
             if (!tab) return [tr];
             hayDesp = true;
-            var fd = el("tr", { class: "pe-desp" }), cd = el("td", { colspan: String(orden.length) }); fd.appendChild(cd);
-            if (!abierta) fd.hidden = true; else detalleFila(url, tab, cd);
+            var ctx = { h: h, fila: f, orden: orden, nFijas: nFijas, clase: function (j) { return cls(j, orden.indexOf(j)) + cuando(j); }, num: function (n) { return num2({ n: n }); },
+                ancho: function () { var w = 0; t.querySelectorAll("thead th.is-fija").forEach(function (x) { w += x.getBoundingClientRect().width; }); return Math.max(170, Math.round(w) - 26); } };
+            if (abierta) requestAnimationFrame(function () { if (S.abre[kd]) detalleFila(url, tab, tr, ctx); });
             tr.addEventListener("click", function (ev) {
                 if (ev.target.closest("a")) return;
                 var ab = !S.abre[kd]; if (ab) S.abre[kd] = true; else delete S.abre[kd];
-                tr.classList.toggle("is-abierta", ab); fd.hidden = !ab;
+                tr.classList.toggle("is-abierta", ab);
                 var b = tr.querySelector(".pe-abrir"); if (b) { b.setAttribute("aria-expanded", ab ? "true" : "false"); b.textContent = (ab ? "▾ " : "▸ ") + b.textContent.slice(2); }
-                if (ab) detalleFila(url, tab, cd);
+                detalleFila(url, tab, tr, ctx);
             });
-            return [tr, fd];
+            return [tr];
         })));
         var hayTot = h.totales.some(function (x) { return x != null; }) && !h.filas.some(function (f) { return P.esFilaTotal(f, h.num); });
         if (hayTot) tb.appendChild(el("tr", { class: "is-total" }, orden.map(function (j, pos) { return el("td", { class: cls(j, pos), text: pos === 0 ? "Total" : h.totales[j] != null ? (h.prom && h.prom[j] ? "≈ " + P.fmt(h.totales[j], true) : num2({ n: h.totales[j] })) : "", title: h.prom && h.prom[j] && h.totales[j] != null ? "Promedio" : null }); })));
         var t = el("table", { class: "pe-tabla" }, [thead, tb]);
-        if (hayDesp) t.dataset.desp = "1";
+        if (hayDesp) { t.dataset.desp = "1"; seguirEncabezado(t); }
         if (nFijas > 1) requestAnimationFrame(function () {   // cada columna fija empieza donde termina la anterior
             var izq = 0;
             for (var k = 0; k < nFijas; k++) {
