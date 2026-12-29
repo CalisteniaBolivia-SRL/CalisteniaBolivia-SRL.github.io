@@ -13,7 +13,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=22"></script>
-<script src="modulos.js?v=99"></script>
+<script src="modulos.js?v=100"></script>
 <script>
 (function () {
     var s = null;
@@ -33,6 +33,7 @@
   .md-tabla th.c, .md-tabla td.c { text-align: center; width: 120px; }
   .md-grupo td { background: var(--kb-0D0E10); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--kt-A4A8AF); font-weight: 600; }
   .md-tabla small { display: block; color: var(--kt-A4A8AF); font-size: 12px; margin-top: 2px; }
+  .md-tabla small.md-dentro { color: var(--kt-FFFFFF); }
   .md-prox { color: var(--kt-D9AE5B); }
   .md-tabla input { width: 20px; height: 20px; accent-color: #E30613; cursor: pointer; }
   .md-acc { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; position: sticky; bottom: 0; padding: 12px 0; background: var(--kb-0D0E10); }
@@ -77,6 +78,8 @@
         var tr = document.createElement("tr"), td = document.createElement("td");
         var b = document.createElement("b"); b.textContent = (m.num ? m.num.replace("b", "") + " · " : "") + m.nombre; td.appendChild(b);
         var sm = document.createElement("small"); sm.textContent = m.que; td.appendChild(sm);
+        var pa = M.adentroDe(m.id);
+        if (pa) { var ad = document.createElement("small"); ad.className = "md-dentro"; ad.textContent = "No tiene tarjeta suelta: está dentro de «" + pa.nombre + "»."; td.appendChild(ad); }
         if (!m.datosPY) { var pr = document.createElement("small"); pr.className = "md-prox"; pr.textContent = "Paraguay: falta conectar sus datos (si se marca, muestra el aviso)."; td.appendChild(pr); }
         tr.appendChild(td);
         PAISES.forEach(function (p) {

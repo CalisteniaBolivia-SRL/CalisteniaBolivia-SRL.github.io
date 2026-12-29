@@ -19,6 +19,7 @@
     function direccion() { return (U.tableros || []).indexOf("direccion") >= 0; }
     function armar() {
         var r = porRol(), mods = r && r.modulos && Array.isArray(r.modulos[PAIS]) ? r.modulos[PAIS] : null;
+        if (window.HOLD && HOLD.esDueno(U.key_usuario)) mods = null;   // Dirección General ve todo siempre
         /* Sin saber qué rol tiene, no se muestra de más: el portal lo averigua al entrar. */
         if (!r && !direccion()) return null;
         var F = M.filtrar({ pais: PAIS, permisos: permisos(), modulos: mods });
