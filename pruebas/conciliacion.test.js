@@ -198,3 +198,13 @@ test("resumen por día de las ventas del ERP; las ventas sin medio de pago no se
   const r = C.conciliarCupos(d, [], { ultimo: "2026-12-15" });
   assert.ok(r.faltaInfo.some((t) => /sin medio de pago/.test(t)));
 });
+test("aparecen todas las cuentas del ERP, sin las de prueba ni las de Hybrid", () => {
+    const c = (banco, descripcion, ultimo_movimiento) => ({ key_cuenta_banco: descripcion, banco, descripcion, ultimo_movimiento });
+    const l = C.cuentasERP([c("BANCO UNO", "SOCIOS", "2023-03-31T11:14:34"), c("BANCO UNO", "QR", "2026-07-12T18:23:47"), c("BANCO UNO", "TRANSFERENCIA Bs", "2026-12-29T13:33:46"), c("BANCO DOS", "DIARIOS ", "2026-12-29T13:49:35"), c("BANCO UNO", "Hybrid QR", "2026-12-01T00:00:00"), c("BANCO TRES", "asdasd", null)], "2026-12-29");
+    assert.deepStrictEqual(l.map((x) => [x.nombre, x.tipo, x.quieta]), [["BANCO DOS · DIARIOS", "efectivo", false], ["BANCO UNO · TRANSFERENCIA Bs", "transferencia", false], ["BANCO UNO · QR", "qr", true], ["BANCO UNO · SOCIOS", "otra", true]]);
+});
+test("las cuentas que no son de cobros se cruzan con los ingresos de banco del ERP", () => {
+    const e = C.esperadosBanco([{ tipo: "ingreso", monto: 500, fecha: "2026-12-10T10:00:00" }, { tipo: "ingreso", monto: 0, fecha: "2026-12-10T10:00:00" }, { tipo: "egreso", monto: 80, fecha: "2026-12-10T10:00:00" }]);
+    assert.equal(e.length, 1); const r = C.conciliar(e, [{ f: "2026-12-11", m: 500, d: "x" }, { f: "2026-12-11", m: -80, d: "y" }, { f: "2026-12-11", m: 20, d: "z" }], "otra");
+    assert.equal(r.pares.length, 1); assert.equal(r.faltan.length, 0); assert.deepStrictEqual(r.sobran.map((b) => b.m), [20]);
+});

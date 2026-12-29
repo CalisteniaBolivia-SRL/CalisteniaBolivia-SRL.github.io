@@ -34,23 +34,30 @@
     function parse(r) { if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } } r = r || {}; if (r.error) throw new Error(typeof r.error === "string" ? r.error : r.error.message || "Error del sistema"); return r; }
     function quien() { return (window.CM_USUARIO && CM_USUARIO.nombre) || (window.CMFB && CMFB.nombre()) || ""; }
 
-    var M = { cuentas: [], cuenta: "", desde: "", hasta: "", notas: {}, ventasCache: {}, sugeridas: [] };
+    var M = { cuentas: [], cuenta: "", desde: "", hasta: "", notas: {}, ventasCache: {}, sugeridas: [], guardadas: [], sinERP: false };
 
     /* ---------- cuentas ---------- */
     function cargarCuentas() {
         return col("conc_cuenta").get().then(function (s) {
-            M.cuentas = s.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
-            if (!M.cuenta && M.cuentas[0]) M.cuenta = M.cuentas[0].id;
+            M.guardadas = s.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
+            juntar();
         });
     }
-    /* Bolivia: las cuentas del ERP con movimiento en los últimos 90 días, como sugerencia para agregarlas con un toque. */
+    /* Las cuentas del ERP aparecen solas, sin agregarlas. Las guardadas a mano mandan sobre la del ERP del mismo nombre (por ejemplo, para pasarla a Cupos).
+       Paraguay: su ERP no tiene lista de cuentas de banco; van las dos de su contabilidad. */
+    var PY_CUENTAS = [{ nombre: "Banco Continental · Cta. Cte. Gs.", tipo: "transferencia", erp: true }, { nombre: "Banco Continental · Caja de Ahorro USD", tipo: "otra", quieta: true, erp: true }];
     function sugerir() {
-        if (PY) return Promise.resolve();
+        if (PY) { M.sugeridas = PY_CUENTAS; return Promise.resolve(); }
         return CM.llamar("listar_cuentas_banco", {}).then(function (r) {
-            var l = Array.isArray(r) ? r : (r && (r.result || r.filas)) || [], lim = sumar(hoy(), -90);
-            M.sugeridas = l.filter(function (c) { return c.ultimo_movimiento && c.ultimo_movimiento.slice(0, 10) >= lim && L.tipoDeNombre(c.descripcion); })
-                .map(function (c) { return { nombre: (c.banco || "").trim() + " · " + (c.descripcion || "").trim(), tipo: L.tipoDeNombre(c.descripcion) }; });
-        }).catch(function () { M.sugeridas = []; });
+            if (typeof r === "string") r = JSON.parse(r);
+            M.sugeridas = L.cuentasERP(Array.isArray(r) ? r : (r && (r.result || r.filas)) || [], hoy()); M.sinERP = !M.sugeridas.length;
+        }).catch(function () { M.sugeridas = []; M.sinERP = true; });
+    }
+    function juntar() {
+        var ids = {}; M.guardadas.forEach(function (c) { ids[c.id] = c; });
+        var del = M.sugeridas.map(function (x) { var id = slug(x.nombre.toLowerCase()), g = ids[id]; delete ids[id]; return Object.assign({ id: id }, x, g || {}); });
+        M.cuentas = del.concat(M.guardadas.filter(function (c) { return ids[c.id]; }));
+        if (!M.cuentas.some(function (c) { return c.id === M.cuenta; })) M.cuenta = M.cuentas[0] ? M.cuentas[0].id : "";
     }
     function guardarCuenta(nombre, tipo, extra) {
         nombre = String(nombre || "").trim().slice(0, 80);
@@ -65,8 +72,8 @@
     function pintarCuentas() {
         var box = $("cc-cuentas"); box.textContent = "";
         var sel = el("select", { id: "cc-sel", "aria-label": "Cuenta" });
-        M.cuentas.forEach(function (c) { var o = el("option", { value: c.id, text: c.nombre + " · " + L.TIPOS[c.tipo] }); if (c.id === M.cuenta) o.selected = true; sel.appendChild(o); });
-        sel.onchange = function () { M.cuenta = sel.value; conciliar(); };
+        M.cuentas.forEach(function (c) { var o = el("option", { value: c.id, text: c.nombre + " · " + L.nombreTipo(c.tipo) + (c.quieta ? " (sin movimiento en el ERP" + (c.ultimo ? " desde " + c.ultimo.slice(5, 7) + "/" + c.ultimo.slice(0, 4) : "") + ")" : "") }); if (c.id === M.cuenta) o.selected = true; sel.appendChild(o); });
+        sel.onchange = function () { M.cuenta = sel.value; PEND = null; pintarCuentas(); pintarSubir(); conciliar(); };
         /* Período: un día o un rango de fechas (por defecto, ayer). «Hasta» no puede ser después de hoy ni el rango pasar de 62 días. */
         var h = hoy(), fd = el("input", { type: "date", value: M.desde, max: h, "aria-label": "Desde" }), fh = el("input", { type: "date", value: M.hasta, max: h, "aria-label": "Hasta" });
         function poner(d, a) { M.desde = d; M.hasta = a; fd.value = d; fh.value = a; msg(""); conciliar(); }
@@ -88,17 +95,15 @@
                 el("button", { type: "button", class: "op-btn", text: "Este mes", onclick: function () { poner(h.slice(0, 8) + "01", h); } })
             ]));
         }
+        if (M.sinERP) box.appendChild(el("p", { class: "op-msg is-warn", text: "No pude leer las cuentas del ERP: se ven solo las guardadas. Actualizá la página." }));
         /* agregar cuenta */
-        var faltan = M.sugeridas.filter(function (s) { return !M.cuentas.some(function (c) { return c.nombre === s.nombre; }); });
         var nom = el("input", { type: "text", placeholder: "Ej.: Banco Ganadero · Transferencias", maxlength: "80" });
         var tipo = el("select", {}, Object.keys(L.TIPOS).map(function (k) { return el("option", { value: k, text: L.TIPOS[k] }); }));
         var nuevosCupos = camposCupos({});
         nuevosCupos.caja.hidden = true;
         tipo.onchange = function () { nuevosCupos.caja.hidden = tipo.value !== "cupos"; };
         var det = el("details", { class: "cc-agregar" }, [
-            el("summary", { text: M.cuentas.length ? "Agregar otra cuenta" : "Primero, agregá las cuentas del banco que querés controlar" }),
-            faltan.length ? el("p", { class: "op-muted", text: "Cuentas del ERP con movimiento reciente (un toque para agregarla):" }) : null,
-            faltan.length ? el("div", { class: "op-acc" }, faltan.map(function (s) { return el("button", { type: "button", class: "op-btn", text: s.nombre + " · " + L.TIPOS[s.tipo], onclick: function () { guardarCuenta(s.nombre, s.tipo); } }); })) : null,
+            el("summary", { text: M.cuentas.length ? "Agregar una cuenta que no está en el ERP" : "Agregar una cuenta del banco" }),
             el("div", { class: "op-acc" }, [el("label", { class: "op-campo" }, ["Nombre", nom]), el("label", { class: "op-campo" }, ["Qué cobros entran", tipo]),
                 el("button", { type: "button", class: "op-btn is-fuerte", text: "Agregar", onclick: function () { guardarCuenta(nom.value, tipo.value, tipo.value === "cupos" ? nuevosCupos.valores() : null); } })]),
             nuevosCupos.caja
@@ -232,6 +237,17 @@
         }
         return M.ventasCache[k] = pagina(0).catch(function (e) { delete M.ventasCache[k]; throw e; });
     }
+    /* Movimientos que el ERP tiene anotados en esa cuenta de banco. */
+    function movERP(cta, desde, hasta) {
+        if (!cta.key) return Promise.resolve([]);
+        var todos = [];
+        return (function pagina(off) {
+            return CM.llamar("movimientos_banco", { desde: desde, hasta: hasta, key_cuenta_banco: cta.key, limite: 200, offset: off }).then(parse).then(function (r) {
+                todos = todos.concat(r.filas || []);
+                return r.siguiente_offset != null && r.siguiente_offset > off && todos.length < 6000 ? pagina(r.siguiente_offset) : todos;
+            });
+        })(0);
+    }
     function extractos(cuenta, desde, hasta) {
         var ID = firebase.firestore.FieldPath.documentId();   /* por el nombre del documento (<cuenta>_<fecha>): no necesita índice */
         return col("conc_banco").where(ID, ">=", cuenta + "_" + desde).where(ID, "<=", cuenta + "_" + hasta).get()
@@ -259,15 +275,16 @@
         /* el banco se mira desde un día antes hasta los días que puede tardar en llegar lo del último día del período */
         var bHasta = sumar(hasta, maxD) > h ? h : sumar(hasta, maxD);
         box.textContent = ""; box.appendChild(el("p", { class: "op-muted", text: "Conciliando " + cta.nombre + "…" }));
-        return Promise.all([ventas(desde, hasta), extractos(cta.id, sumar(desde, -1), bHasta), notas(cta.id)]).then(function (a) {
+        var otra = cta.tipo === "otra";
+        return Promise.all([otra ? movERP(cta, desde, hasta) : ventas(desde, hasta), extractos(cta.id, sumar(desde, -1), bHasta), notas(cta.id)]).then(function (a) {
             if (mio !== turno) return;
             var v = a[0], ext = a[1], nts = a[2];
             var banco = []; ext.forEach(function (d) { banco = banco.concat(d.movs || []); });
             var dCarg = ext.map(function (d) { return d.fecha; }).sort();
             var ultimo = dCarg[dCarg.length - 1] || "";
             /* lo esperado solo de días con extracto cargado (y la ventana de llegada), para no marcar como faltante lo que no se subió */
-            var esp = L.esperados(v, cta.tipo).filter(function (e) { return e.f >= desde && e.f <= hasta && ultimo && e.f <= ultimo; });
-            var sinMedio = PY && v.length && !v.some(function (x) { return x.pagos; });
+            var esp = (otra ? L.esperadosBanco(v) : L.esperados(v, cta.tipo)).filter(function (e) { return e.f >= desde && e.f <= hasta && ultimo && e.f <= ultimo; });
+            var sinMedio = PY && !otra && v.length && !v.some(function (x) { return x.pagos; });
             var r = L.conciliar(esp, banco, cta.tipo);
             /* Se muestra solo el período: los ingresos del banco de días posteriores sirven para cruzar, pero no se listan como «sin venta». */
             var dentro = function (f) { return f >= desde && f <= hasta; };
@@ -277,7 +294,7 @@
             r.porDia.forEach(function (d) { Object.keys(t).forEach(function (k) { t[k] = Math.round((t[k] + d[k]) * 100) / 100; }); });
             t.pct = t.esperado ? Math.round(t.conciliado / t.esperado * 1000) / 10 : null; r.total = t;
             dCarg = dCarg.filter(dentro);
-            pintarResultado(cta, r, { desde: desde, hasta: hasta, ultimo: ultimo, cargados: dCarg, notas: nts, hoy: h, sinMedio: sinMedio, maxD: maxD });
+            pintarResultado(cta, r, { desde: desde, hasta: hasta, ultimo: ultimo, cargados: dCarg, notas: nts, hoy: h, sinMedio: sinMedio, maxD: maxD, sale: banco.filter(function (b) { return b.m < 0 && dentro(b.f); }).reduce(function (t, b) { return t - b.m; }, 0) });
         }).catch(function (e) {
             if (mio !== turno) return;
             box.textContent = "";
@@ -291,12 +308,14 @@
         var faltanAlerta = r.faltan.filter(function (e) { return L.vencido(e, o.hoy, cta.tipo) && !o.notas[e.id]; });
         var sobranAlerta = r.sobran.filter(function (b) { return !o.notas[b.id]; });
         var mF = faltanAlerta.reduce(function (s, e) { return s + e.m; }, 0), mS = sobranAlerta.reduce(function (s, b) { return s + b.m; }, 0);
+        var otra = cta.tipo === "otra";
+        if (otra) box.appendChild(el("p", { class: "op-msg is-warn", text: (r.total.esperado ? "" : "El ERP no tiene ingresos anotados en esta cuenta en esas fechas: todo lo del extracto va a figurar sin registro. ") + "Esta cuenta no recibe cobros de planes: se cruza con los movimientos de banco del ERP. Salidas según el extracto: " + plata(o.sale) + "." }));
         box.appendChild(el("div", { class: "cc-kpis" }, [
-            kpi("Cobrado en caja", plata(r.total.esperado), "Ventas por " + L.TIPOS[cta.tipo].toLowerCase()),
+            otra ? kpi("Anotado en el ERP", plata(r.total.esperado), "Ingresos de esta cuenta") : kpi("Cobrado en caja", plata(r.total.esperado), "Ventas por " + L.TIPOS[cta.tipo].toLowerCase()),
             kpi("Llegó al banco", plata(r.total.banco), "Ingresos del extracto"),
             kpi("Conciliado", r.total.pct == null ? "—" : r.total.pct + " %", plata(r.total.conciliado) + (r.total.comision ? " · comisión " + plata(r.total.comision) : ""), r.total.pct != null && r.total.pct < 98 ? "is-bad" : "is-ok"),
-            kpi("Cobrado sin llegar", plata(mF), faltanAlerta.length + " movimientos sin justificar", mF > 0 ? "is-bad" : "is-ok"),
-            kpi("En el banco sin venta", plata(mS), sobranAlerta.length + " ingresos sin justificar", mS > 0 ? "is-warn" : "is-ok")
+            kpi(otra ? "Anotado sin llegar" : "Cobrado sin llegar", plata(mF), faltanAlerta.length + " movimientos sin justificar", mF > 0 ? "is-bad" : "is-ok"),
+            kpi(otra ? "En el banco sin registro" : "En el banco sin venta", plata(mS), sobranAlerta.length + " ingresos sin justificar", mS > 0 ? "is-warn" : "is-ok")
         ]));
         box.appendChild(el("p", { class: "op-muted", text: "Extracto cargado hasta el " + corta(o.ultimo) + ". Se cruza cada venta con un ingreso del mismo monto que haya llegado hasta " + o.maxD + " días después" +
             (cta.tipo === "tarjeta" ? "; la tarjeta también se cruza por lote del día, aceptando hasta " + Math.round(L.COMISION_TARJETA * 100) + " % de comisión." : cta.tipo === "efectivo" ? "; el efectivo se compara por sucursal y día (el depósito del cierre de caja) o por día completo." : ".") +
@@ -308,7 +327,7 @@
             return [corta(d.dia), plata(d.esperado), plata(d.banco), plata(d.conciliado), { t: plata(d.faltan), c: d.faltan > 0 ? "is-bad" : "" }, { t: plata(d.sobran), c: d.sobran > 0 ? "is-warn" : "" }, carg ? "Cargado" : { t: "Falta", c: "is-bad" }];
         }), [1, 2, 3, 4, 5]));
         /* faltan */
-        box.appendChild(el("h2", { class: "cc-sec", text: "Cobrado en caja que no aparece en el banco (" + r.faltan.length + ")" }));
+        box.appendChild(el("h2", { class: "cc-sec", text: (otra ? "Anotado en el ERP" : "Cobrado en caja") + " que no aparece en el banco (" + r.faltan.length + ")" }));
         if (!r.faltan.length) box.appendChild(el("p", { class: "op-muted", text: "Nada: todo lo cobrado llegó al banco." }));
         else box.appendChild(tabla(["Día", "Hora", "Sucursal", "Cajero", cta.tipo === "efectivo" ? "Ventas" : "Paquete", "Monto", "Estado", ""], r.faltan.map(function (e) {
             var n = o.notas[e.id], venc = L.vencido(e, o.hoy, cta.tipo);
@@ -317,11 +336,11 @@
                 { b: n ? "Cambiar nota" : "Justificar", fn: function () { justificar(cta.id, e.id, n && n.nota); } }];
         }), [5]));
         /* sobran */
-        box.appendChild(el("h2", { class: "cc-sec", text: "Ingresos del banco sin venta en el ERP (" + r.sobran.length + ")" }));
+        box.appendChild(el("h2", { class: "cc-sec", text: "Ingresos del banco sin " + (otra ? "registro" : "venta") + " en el ERP (" + r.sobran.length + ")" }));
         if (!r.sobran.length) box.appendChild(el("p", { class: "op-muted", text: "Nada: cada ingreso del banco tiene su venta." }));
         else box.appendChild(tabla(["Día", "Hora", "Descripción", "Referencia", "Monto", "Estado", ""], r.sobran.map(function (b) {
             var n = o.notas[b.id];
-            return [corta(b.f), b.h || "", b.d, b.r, plata(b.m), n ? { t: "Justificado: " + n.nota + " (" + n.por + ")", c: "is-ok" } : { t: "Sin venta registrada", c: "is-warn" },
+            return [corta(b.f), b.h || "", b.d, b.r, plata(b.m), n ? { t: "Justificado: " + n.nota + " (" + n.por + ")", c: "is-ok" } : { t: otra ? "Sin registro en el ERP" : "Sin venta registrada", c: "is-warn" },
                 { b: n ? "Cambiar nota" : "Justificar", fn: function () { justificar(cta.id, b.id, n && n.nota); } }];
         }), [4]));
         /* conciliados */
@@ -447,7 +466,7 @@
                 var f = docs.map(function (d) { return d.fecha; }).sort(); return { c: c, ultimo: f[f.length - 1] || "" };
             });
         })).then(function (l) {
-            var faltan = l.filter(function (x) { return x.ultimo < ayer; });
+            var faltan = l.filter(function (x) { return x.ultimo < ayer && (x.ultimo || !x.c.quieta); });   /* las quietas avisan recién cuando se les sube un extracto */
             box.appendChild(el("p", { class: "op-msg " + (faltan.length ? "is-warn" : "is-ok"), text: faltan.length
                 ? "Hoy: falta subir el extracto de ayer (" + corta(ayer) + ") de " + faltan.map(function (x) { return x.c.nombre + (x.ultimo ? " (último: " + corta(x.ultimo) + ")" : " (nunca se subió)"); }).join(", ") + "."
                 : "Hoy: todas las cuentas tienen el extracto de ayer cargado." }));
@@ -458,7 +477,7 @@
     function arrancar() {
         $("cc-eyebrow").textContent = "Calistenia Company · " + (PY ? "Paraguay" : "Bolivia") + " · Contabilidad";
         msg("Cargando…");
-        CMFB.listo.then(function () { return Promise.all([cargarCuentas(), sugerir()]); }).then(function () { msg(""); return pintarTodo(); })
+        CMFB.listo.then(function () { return sugerir().then(cargarCuentas); }).then(function () { msg(""); return pintarTodo(); })
             .catch(function (e) { msg(errTxt(e), "bad"); });
     }
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", arrancar); else arrancar();
