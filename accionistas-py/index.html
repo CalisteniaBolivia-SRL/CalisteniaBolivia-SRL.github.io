@@ -160,7 +160,9 @@ tfoot td { font-weight: 700; }
 footer { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; font-size: 12px; color: var(--muted); }
 @media (max-width: 560px) { .kpi__v { font-size: 22px; } .bd__v { font-size: 18px; } .top__user span { display: none; } }
 </style>
-<link rel="stylesheet" href="../dashboard/sobrio.css?v=7">
+<link rel="stylesheet" href="../dashboard/sobrio.css?v=12">
+<!-- Los colores de sobrio.css salen de tema.css: sin este archivo la página queda sin fondos ni colores. -->
+<link rel="stylesheet" href="../dashboard/tema.css?v=6">
 <script>if (/[?&]embebido=1\b/.test(location.search) && window.top !== window.self) document.documentElement.classList.add("embebido");</script>
 <style>html.embebido .cm-barra, html.embebido #cabecera, html.embebido header.top, html.embebido .op-top, html.embebido #cm-fb-barra { display: none !important; } /* Dentro del Pulso ejecutivo: todo el ancho de la pantalla. */ html.embebido .op, html.embebido main, html.embebido .sala-marco, html.embebido .top__in, html.embebido footer { max-width: none !important; } html.embebido .op { padding: 0 0 24px !important; } html.embebido .tema-btn { display: none !important; }</style>
 </head>
@@ -1114,7 +1116,8 @@ footer { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; font-size: 12p
   }
 
   var tr; window.addEventListener("resize", function () { clearTimeout(tr); tr = setTimeout(function () { if (semanas.length) { dibujarSem(); dibujarMes(); } }, 120); });
-  if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { if (semanas.length) { dibujarSem(); dibujarMes(); } });
+  /* Los gráficos llevan el color escrito adentro: al pasar de negro a blanco (o al revés) se dibujan de nuevo. */
+  new MutationObserver(function () { if (semanas.length) { dibujarSem(); dibujarMes(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
   /* ================= Inicio ================= */
   mostrarUsuario();

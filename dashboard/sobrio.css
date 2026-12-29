@@ -87,18 +87,19 @@ b, strong { font-weight: 600; }
 }
 .cb-card, .co-card, .pj-card, .crm-card, .crm-kpi, .rp-card, .rp-kpi, .lg-card { background: var(--s-panel) !important; border-color: var(--s-linea) !important; }
 
-/* ---------- Ingresos en vivo: siempre en negro y con gama sobria ----------
+/* ---------- Ingresos en vivo: gama sobria, en negro y en blanco (necesita tema.css) ----------
    Solo en esa página (body.acc): las variables --ink/--muted/... también las usa el portal con otro sentido
    (por ejemplo, el fondo de los campos de ingreso), así que no se tocan en el resto. */
 html body.acc {
     --page: var(--s-negro); --surface: var(--s-panel); --surface-2: var(--s-panel-2); --border: var(--s-linea);
-    --ink: var(--s-blanco); --ink-2: var(--s-plata); --muted: var(--s-plata-2); --grid: var(--kt-1D1F22); --axis: var(--s-linea-2);
+    --ink: var(--s-blanco); --ink-2: var(--s-plata); --muted: var(--s-plata-2); --grid: var(--s-linea); --axis: var(--s-linea-2);
     /* Un color bien distinto por concepto (validado para fondo oscuro y daltonismo): azul, naranja, verde agua, violeta.
        El plateado/dorado/lavanda anterior quedaba casi gris y no se distinguía. */
     --s-memb: #3987e5; --s-snack: var(--kt-D95926); --s-alq: var(--kt-199E70); --s-otros: #9085e9;
     --sel: rgba(255,255,255,.06); --up: var(--s-ok); --down: var(--kt-C76A62); --error: var(--kt-C76A62);
-    color-scheme: dark;
 }
+html[data-theme="light"] body.acc { --s-memb: #2A78D6; --s-snack: #D95926; --s-alq: #15803D; --s-otros: #6250D6; --sel: rgba(15,23,42,.07); --down: #B91C1C; --error: #B91C1C; }
+body.acc *:not(.vivo i) { border-radius: 0 !important; }   /* esquinas rectas, como el resto (queda redondo el punto «en vivo») */
 
 /* Campos de texto del portal: siempre fondo oscuro y letra clara (también con autocompletar del navegador). */
 .cm-form input { background: var(--s-panel) !important; color: var(--s-blanco) !important; border-color: var(--s-linea-2) !important; caret-color: var(--s-blanco); }
