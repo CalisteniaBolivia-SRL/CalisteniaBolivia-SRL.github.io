@@ -46,11 +46,10 @@
         if (!/[?&]embebido=1\b/.test(base)) base += (base.indexOf("?") >= 0 ? "&" : "?") + "embebido=1";
         return base + (h ? "#" + h : "");
     }
-    /* La función «crm» todavía no tiene su primera publicación en Google: hasta entonces Contactos y Embudo no se muestran a nadie
-       (Dirección ve «Contactos» en preparación). Cuando esté publicada y probada, poner servidor en true y subir ?v= en crm.html. */
+    /* Contactos y Embudo usan la función «crm» (publicada el 29/12/2026). Con servidor en false se esconden las dos pestañas. */
     /* Lo mismo para Correo masivo y su función «crmCorreo»: necesita además la clave de Bird. */
     /* Reclamos: necesita sus reglas publicadas (crm_reclamo). */
-    var CONF = { servidor: false, correo: false, reclamos: true };
+    var CONF = { servidor: true, correo: false, reclamos: true };
     /* Páginas propias del CRM (src con permisos): no son módulos. Las ve quien tiene uno de esos permisos y además alguno de los módulos
        de «con»: así, si Dirección eligió los módulos de su rol, manda el rol. El servidor vuelve a revisar el permiso. */
     function propia(t, o, por) {
