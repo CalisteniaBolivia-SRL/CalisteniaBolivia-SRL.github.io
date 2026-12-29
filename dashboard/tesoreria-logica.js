@@ -32,6 +32,8 @@
         (lista || []).forEach(function (x) {
             var v = (Number(x.saldo) || 0) * (Number(x.tasa) || 0) / 1200; if (!(v > 0)) return;
             r.n++;
+            /* sin pagos anotados en la planilla: no sale de la caja del mes, va aparte */
+            if (x.sinPago) { if (x.moneda !== "USD" || tc > 0) r.aparte = r2((r.aparte || 0) + v * (x.moneda === "USD" ? tc : 1)); else r.sinTc += v; return; }
             if (x.moneda !== "USD") r.mensual += v; else if (tc > 0) r.mensual += v * tc; else r.sinTc += v;
         });
         r.mensual = r2(r.mensual); r.sinTc = r2(r.sinTc); return r;

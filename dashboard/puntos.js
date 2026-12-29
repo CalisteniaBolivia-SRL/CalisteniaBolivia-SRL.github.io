@@ -499,6 +499,7 @@
         li.push("Sale: pagos con su vencimiento, leídos de las planillas" + (TES.comp && TES.comp.fecha ? " el " + diaMes(String(TES.comp.fecha).slice(0, 10)) : "") + ". Lo que la planilla no fecha va a fin de mes.");
         li.push(TES.base ? "Los meses que vienen se completan con lo habitual de cada rubro (lo más alto de los últimos 3 meses), porque la planilla todavía no los trae enteros. Temporales, finiquitos y préstamos no se estiman." : "Falta el costo habitual de cada rubro: abrí una vez «Proyectado» y queda guardado. Hasta entonces, los meses que vienen pueden mostrar menos gasto del real.");
         if (r.interesAparte) li.push("Intereses de inversionistas: " + plata(intr.mensual) + " por mes según sus tasas, a fin de mes. No incluye devolución de capital.");
+        if (intr.aparte) li.push("Aparte, no sumado: " + plata(intr.aparte) + " por mes de intereses de préstamos sin ningún pago anotado en la planilla. Se acumulan.");
         if (r.sinTc || intr.sinTc) li.push("Falta el tipo de cambio: hay pagos en dólares que no están sumados.");
         ((TES.comp && TES.comp.errores) || []).forEach(function (e) { li.push("Sin leer · " + e); });
         w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "De dónde sale cada número" }), el("ul", { class: "pe-pasos" }, li.map(function (t) { return el("li", { text: t }); })),

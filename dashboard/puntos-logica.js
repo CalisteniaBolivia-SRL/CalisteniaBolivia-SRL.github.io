@@ -847,7 +847,23 @@
        como préstamos, con el mismo criterio que muestra Puntos de equilibrio: una fila numerada por préstamo, el grupo sale
        del subtotal de arriba («Interes Fijos»…) y no se suman subtotales ni totales. Si una fila trae las dos monedas, son dos.
        Mismo formato que FRANQ.prestamos: [{ id, n, grupo, acreedor, moneda, saldo, atrasos, tasa, frecuencia, cuotas }] */
+    /* Préstamos sin NADA anotado en los meses del calendario de pagos (ni un monto ni un guion): Dirección decidió (29/12/2026)
+       que su interés no va en el gasto de cada mes, se muestra aparte porque se acumula. Al anotar un pago (o un guion) vuelve solo.
+       Sin calendario, o si nadie tiene nada anotado, no se aparta a ninguno. Devuelve { "n|nombre|saldo": anotado }. */
+    var MES_COL = /^\s*(enero|febrero|marzo|abril|mayo|junio|julio|agosto|sept?iembre|octubre|noviembre|diciembre)\b/i;
+    function claveInv(n, nom) { return String(n || "").trim() + "|" + norm(nom).replace(/\s+/g, " ").trim(); }
+    function pagosAnotados(filas) {
+        var o = {}, alguno = false, jN = -1, js = [];
+        for (var i = 0; i < (filas || []).length; i++) {
+            var f = filas[i], c = -1; f.forEach(function (x, j) { if (c < 0 && /nombre y apellido|inversionista/i.test(x || "")) c = j; });
+            if (c >= 0) { if (jN >= 0) break; jN = c; f.forEach(function (x, j) { if (j > c && MES_COL.test(x || "")) js.push(j); }); if (!js.length) return {}; continue; }
+            if (jN < 0 || !String(f[jN] || "").trim() || !/^\d+$/.test(String(f[0] || "").trim())) continue;
+            var v = js.some(function (j) { return String(f[j] == null ? "" : f[j]).trim() !== ""; }), k = claveInv(f[0], f[jN]); o[k] = o[k] || v; alguno = alguno || v;
+        }
+        return alguno ? o : {};
+    }
     function inversionistas(filas) {
+        var anotado = pagosAnotados(filas);
         var h = ordenar(filas), cab = h.cab, out = [], jNom = -1;
         cab.forEach(function (c, j) { if (jNom < 0 && /nombre|apellido|inversionista|inversor|acreedor|prestamista/i.test(c)) jNom = j; });
         if (jNom < 0) return out;
@@ -868,7 +884,9 @@
             caps.forEach(function (j) {
                 var x = numero(f[j]); if (!x || x.pct || !(x.n > 0)) return;
                 var usd = monedaDe(cab[j], f[j], TC.moneda || "Bs") === "USD";
-                out.push({ id: "i" + i + "_" + j, n: Number(n) || i + 1, grupo: grupo, acreedor: nom.replace(/\s+/g, " "), moneda: usd ? "USD" : "LOCAL", saldo: x.n, atrasos: 0, tasa: tasa, frecuencia: jTipo >= 0 ? f[jTipo] : "", cuotas: {} });
+                var reg = { id: "i" + i + "_" + j, n: Number(n) || i + 1, grupo: grupo, acreedor: nom.replace(/\s+/g, " "), moneda: usd ? "USD" : "LOCAL", saldo: x.n, atrasos: 0, tasa: tasa, frecuencia: jTipo >= 0 ? f[jTipo] : "", cuotas: {} }, an = anotado[claveInv(n, nom)];
+                if (an != null) reg.sinPago = !an;
+                out.push(reg);
             });
         }
         return out;
@@ -879,7 +897,7 @@
     function cuotasInteres(lista, desde, n) {
         return (lista || []).map(function (x) {
             var c = {}, v = Math.round(x.saldo * (x.tasa || 0) / 12) / 100;
-            if (v > 0) for (var i = 0; i < n; i++) c[sumarMes(desde, i)] = v;
+            if (v > 0 && !x.sinPago) for (var i = 0; i < n; i++) c[sumarMes(desde, i)] = v;
             return Object.assign({}, x, { cuotas: c });
         });
     }
@@ -889,7 +907,12 @@
         var out = [], hay = {};
         (listas || []).slice().sort(function (a, b) { return b.length - a.length; }).forEach(function (l) {
             var va = {};
-            l.forEach(function (x) { var k = norm(x.acreedor) + "|" + x.moneda + "|" + x.saldo; va[k] = (va[k] || 0) + 1; if (va[k] > (hay[k] || 0)) { hay[k] = va[k]; out.push(Object.assign({}, x, { id: idInv(x, va[k]) })); } });
+            l.forEach(function (x) {
+                var k = norm(x.acreedor) + "|" + x.moneda + "|" + x.saldo, id; va[k] = (va[k] || 0) + 1; id = idInv(x, va[k]);
+                if (va[k] > (hay[k] || 0)) { hay[k] = va[k]; out.push(Object.assign({}, x, { id: id })); return; }
+                /* el mismo préstamo en otra pestaña: vale la que trae el calendario, y con un solo pago anotado alcanza */
+                if (x.sinPago != null) out.forEach(function (y) { if (y.id === id) y.sinPago = y.sinPago == null ? x.sinPago : y.sinPago && x.sinPago; });
+            });
         });
         return out;
     }
@@ -919,6 +942,6 @@
     }
     /* gid de las pestañas visibles, leídos de la vista web (htmlview) de la planilla: las ocultas no aparecen ahí */
     function gidsVisibles(html) { var out = [], re = /items\.push\(\{name:\s*"[^"]*"[^}]*?gid:\s*"(\d+)"/g, m; while ((m = re.exec(String(html || "")))) out.push(m[1]); return out; }
-    var API = { sueldosHistorial: sueldosHistorial, leerHistoriales: leerHistoriales, inversionistas: inversionistas, unirInversionistas: unirInversionistas, cuotasInteres: cuotasInteres, leerTc: leerTc, ponerTc: ponerTc, TC: TC, gidsVisibles: gidsVisibles, detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, sueldosMancomunado: sueldosMancomunado, resumenSueldos: resumenSueldos, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, tabDeFila: tabDeFila, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, esFilaTotal: esFilaTotal, fmt: fmt, fija: fija, fijaTabla: fijaTabla, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas, PISO_SUC: PISO_SUC, costosPorMes: costosPorMes, cuotasPorMes: cuotasPorMes, proyectarIngresos: proyectarIngresos, proyeccionPE: proyeccionPE, ingresosDe: ingresosDe, sumarMes: sumarMes, costosTab: costosTab, unirCostos: unirCostos, pisos: pisos, baseCostos: baseCostos };
+    var API = { sueldosHistorial: sueldosHistorial, leerHistoriales: leerHistoriales, inversionistas: inversionistas, pagosAnotados: pagosAnotados, unirInversionistas: unirInversionistas, cuotasInteres: cuotasInteres, leerTc: leerTc, ponerTc: ponerTc, TC: TC, gidsVisibles: gidsVisibles, detalleDe: detalleDe, detallesDe: detallesDe, areasDe: areasDe, indiceMeses: indiceMeses, mesDelIndice: mesDelIndice, sueldosMes: sueldosMes, sueldosMancomunado: sueldosMancomunado, resumenSueldos: resumenSueldos, aplicarSueldos: aplicarSueldos, elegirPE: elegirPE, HIST_PE: ["Historial", "Histrorial", "Histórico", "Historico"], TABS_PE: TABS_PE, tabDeFila: tabDeFila, urlTab: urlTab, filasPE: filasPE, repartirPE: repartirPE, completarAlquiler: completarAlquiler, memoriaAlquiler: memoriaAlquiler, egresosPorSede: egresosPorSede,  idDe: idDe, gidDe: gidDe, urlCsv: urlCsv, enlaces: enlaces, csv: csv, numero: numero, ordenar: ordenar, esFilaTotal: esFilaTotal, fmt: fmt, fija: fija, fijaTabla: fijaTabla, pagos: pagos, norm: norm, fechaDe: fechaDe, totalMes: totalMes, columnasFecha: columnasFecha, monedaDe: monedaDe, sumaMonedas: sumaMonedas, textoMonedas: textoMonedas, PISO_SUC: PISO_SUC, costosPorMes: costosPorMes, cuotasPorMes: cuotasPorMes, proyectarIngresos: proyectarIngresos, proyeccionPE: proyeccionPE, ingresosDe: ingresosDe, sumarMes: sumarMes, costosTab: costosTab, unirCostos: unirCostos, pisos: pisos, baseCostos: baseCostos };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.PUNTOS = API;
 })(this);

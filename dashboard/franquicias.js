@@ -529,7 +529,7 @@
                 fila("Resultado", function (x) { return x.venta.resultado; }, R.total.venta.resultado, "fr-tot"),
                 fila("Diferencia contra hoy", function (x) { return x.diferencia; }, R.diferencia12, "fr-tot"),
                 fila("Caja acumulada (con lo que sobra de la venta)", function (x) { return x.venta.acumulado; }, null, "fr-tot")])])]),
-            el("p", { class: "op-muted", text: "Ingresos y costos se repiten cada mes con el promedio de hoy; " + (E.soloInteres ? "de los préstamos va el interés de cada mes (capital × tasa anual ÷ 12): la planilla no dice cuándo se devuelve el capital." : "las cuotas de préstamos son las de cada mes en la planilla (incluye devoluciones de capital). Los atrasos no entran mes a mes: están en «Deuda hoy» y se pagan si marcás el préstamo.") })]);
+            el("p", { class: "op-muted", text: "Ingresos y costos se repiten cada mes con el promedio de hoy; " + (E.soloInteres ? "de los préstamos va el interés de cada mes (capital × tasa anual ÷ 12; sin los préstamos que no tienen ningún pago anotado): la planilla no dice cuándo se devuelve el capital." : "las cuotas de préstamos son las de cada mes en la planilla (incluye devoluciones de capital). Los atrasos no entran mes a mes: están en «Deuda hoy» y se pagan si marcás el préstamo.") })]);
         w.appendChild(s3);
         /* 4. préstamos */
         var s4 = el("section", { class: "op-card" }, [el("h2", { text: "4. Préstamos: cuáles se pagan con la venta" }),

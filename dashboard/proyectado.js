@@ -248,7 +248,7 @@
         if (u.cambio) { S.hist = u.historial; ref("proyectado").set({ historial: u.historial, fecha_hist: new Date().toISOString() }, { merge: true }).catch(function () {}); }
         var it = E.interesMes(S.cf || [], P.monedaDe, MON, tcHoy());
         /* si la planilla trae la lista de préstamos, el interés sale de ahí: cada uno con su tasa */
-        var ip = E.interesPrest(S.prest || [], tcHoy()); if (ip.mes > 0 || ip.sinTipoCambioUSD > 0) it = ip;
+        var ip = E.interesPrest(S.prest || [], tcHoy()); if (ip.mes > 0 || ip.aparte.mes > 0 || ip.sinTipoCambioUSD > 0) it = ip;
         /* manda la planilla; lo puesto a mano en Ajustes solo vale si ella no trae el interés */
         var manual = !(it.mes > 0) && S.aj.interes_mes > 0, extra = manual ? S.aj.interes_mes : it.mes;
         var cuotas = cuotasDe(/prestamo|finiquito/), temporales = temporalesDe(hoy.slice(0, 7)), base = { ingresos: u.ingresos, hoy: hoy, ajustes: S.aj };
@@ -467,12 +467,12 @@
         var t = D.lista.reduce(function (a, l) { a.cap += l.saldo; a.i += l.interesMes; a.q += l.interesQueda; return a; }, { cap: 0, i: 0, q: 0 });
         var filas = D.lista.map(function (l) {
             return el("tr", { class: l.completo ? "op-muted" : "" }, [el("td", {}, [l.acreedor, l.grupo ? el("small", { class: "py-nota", text: l.grupo }) : null]), el("td", { text: l.tasa != null ? (Math.round(l.tasa * 100) / 100) + " %" : "—" }),
-                el("td", {}, [fmt(l.saldo), l.moneda === "USD" ? el("small", { class: "py-nota", text: "USD " + fmt(l.capital) }) : null]), el("td", { text: l.enPE ? "En el equilibrio" : l.interesMes ? fmt(l.interesMes) : "—" }),
+                el("td", {}, [fmt(l.saldo), l.moneda === "USD" ? el("small", { class: "py-nota", text: "USD " + fmt(l.capital) }) : null]), el("td", { text: l.enPE ? "En el equilibrio" : l.interesAparte ? "Aparte: " + fmt(l.interesAparte) : l.interesMes ? fmt(l.interesMes) : "—" }),
                 el("td", {}, [l.paga ? fmt(l.paga) : "—", l.paga && l.deuda > l.saldo + 0.5 ? el("small", { class: "py-nota", text: "con " + fmt(Math.min(l.paga, l.deuda - l.saldo)) + " de atrasos" }) : null]),
-                el("td", { class: l.completo ? "pos" : "", text: l.completo ? "Eliminado" : fmt(l.resta) }), el("td", { class: l.interesQueda < l.interesMes ? "pos" : "", text: l.enPE ? "En el equilibrio" : fmt(l.interesQueda) })]);
+                el("td", { class: l.completo ? "pos" : "", text: l.completo ? "Eliminado" : fmt(l.resta) }), el("td", { class: l.interesQueda < l.interesMes ? "pos" : "", text: l.enPE ? "En el equilibrio" : l.interesAparte ? (l.completo ? "—" : "Aparte") : fmt(l.interesQueda) })]);
         });
         return el("details", { class: "py-mas" }, [el("summary", { text: "Ver préstamo por préstamo (" + D.lista.filter(function (l) { return l.completo; }).length + " de " + D.lista.length + " quedan eliminados)" }),
-            el("p", { class: "op-muted", style: "margin:8px 0", text: "Pago por mes = capital × tasa anual ÷ 12" + (D.conTasa ? "" : " (la planilla no trae tasas: el interés se reparte por saldo)") + ". La venta elimina primero las tasas más altas; los bancos y préstamos sueltos van al final." }),
+            el("p", { class: "op-muted", style: "margin:8px 0", text: "Pago por mes = capital × tasa anual ÷ 12" + (D.conTasa ? "" : " (la planilla no trae tasas: el interés se reparte por saldo)") + ". «Aparte» = sin ningún pago anotado en la planilla: se acumula y no se suma. La venta elimina primero las tasas más altas; los bancos y préstamos sueltos van al final." }),
             el("div", { class: "py-scroll py-alto" }, [el("table", { class: "py-tabla" }, [el("thead", {}, [el("tr", {}, ["Préstamo", "Tasa anual", "Capital (" + MON + ")", "Pago por mes hoy", "Se paga con la venta", "Queda debiendo", "Pago por mes después"].map(function (x) { return el("th", { text: x }); }))]),
                 el("tbody", {}, filas), el("tfoot", {}, [el("tr", { class: "is-total" }, [el("td", { text: "Total" }), el("td"), el("td", { text: fmt(t.cap) }), el("td", { text: fmt(t.i) }), el("td", { text: fmt(D.pagado) }), el("td", { text: fmt(D.deudaDespues) }), el("td", { text: fmt(t.q) })])])])])]);
     }
@@ -773,6 +773,14 @@
         w.appendChild(el("section", { class: "op-card" }, [el("div", { class: "py-cab" }, [el("h2", { text: "Año por año" }), el("span", { class: "op-muted", text: "Ingresos − egresos = resultado. Tocá un año para ver sus meses y un mes para ver sus egresos." + (conD ? " Deuda de crowdfunding: lo que se debe al cerrar cada año; mientras haya deuda se pagan intereses" + (id === "migracion" && p.crowdDespues < 1 ? ", y con la venta queda en cero." : ".") : "") })]),
             el("div", { class: "py-scroll", style: "margin-top:10px" }, [el("table", { class: "py-tabla" }, [el("thead", {}, [el("tr", {}, ["Año", "Ingresos", "Egresos", "Resultado", "Margen", "Acumulado"].concat(conK ? ["Capital de crowdfunding que se paga"] : []).concat(conD ? ["Intereses de crowdfunding", "Deuda de crowdfunding que queda"] : []).map(function (t) { return el("th", { text: t }); }))]), tb])])]));
     }
+    /* Intereses de los préstamos sin ningún pago anotado: no están en el gasto mensual, se acumulan. */
+    function vistaAparte(a) {
+        var f = function (x) { return el("tr", {}, [el("td", { text: x.n }), el("td", { text: (x.moneda === "USD" ? "USD " : MON + " ") + fmt(x.capital) }), el("td", { text: x.tasa + " %" }), el("td", { text: fmt(x.mes) }), el("td", { text: fmt(x.mes * 12) })]); };
+        return el("section", { class: "op-card", id: "py-aparte", "data-res": plata(a.mes) + " por mes" }, [el("h2", { text: "Intereses que se acumulan, aparte del gasto mensual" }),
+            el("p", { class: "op-muted", text: (a.lista.length === 1 ? "Este préstamo no tiene" : "Estos " + a.lista.length + " préstamos no tienen") + " ningún pago anotado en los meses de la planilla «Crowdfunding». Su interés no está sumado en el egreso ni en el resultado, pero se sigue debiendo. Si se empieza a pagar uno, anotá el pago en su mes y vuelve solo al gasto mensual." }),
+            el("div", { class: "py-scroll" }, [el("table", { class: "py-tabla" }, [th(["Préstamo", "Capital", "Tasa anual", "Por mes (" + MON + ")", "En un año (" + MON + ")"]), el("tbody", {}, a.lista.map(f)),
+                el("tfoot", {}, [el("tr", { class: "is-total" }, [el("td", { text: "Total aparte" }), el("td"), el("td"), el("td", { text: fmt(a.mes) }), el("td", { text: fmt(a.mes * 12) })])])])])]);
+    }
     function vistaEscenario(id, T) {
         var p = T[id], esc = E.ESCENARIOS.filter(function (e) { return e.id === id; })[0], w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
         if (id === "migracion") { vistaMigracion(p, T).forEach(function (x) { w.appendChild(x); }); anioPorAnio(p, id, w); return w; }
@@ -788,7 +796,7 @@
             el("div", { class: "py-kpi" }, [el("span", { text: "Ingreso por mes" }), el("b", { text: plata(eq.ingresoMes) }), el("small", { text: "Base: " + p.baseIng.texto })]),
             el("div", { class: "py-kpi" }, [el("span", { text: "Ingresos " + (anioHoy ? anioHoy.anio : "") }), el("b", { text: anioHoy ? plata(anioHoy.ingresos) : "—" }), el("small", { text: "Lo real del año + lo que falta proyectado" })])])); }
         else s1.appendChild(el("div", { class: "py-kpis", style: "margin-top:12px" }, [
-            el("div", { class: "py-kpi is-fuerte" }, [el("span", { text: "Punto de equilibrio (egreso por mes)" }), el("b", { text: plata(eq.egresoMes) }), el("small", { text: "Base: " + p.baseGas.texto + (p.cuotaMes ? " + préstamos y finiquitos de este mes " + plata(p.cuotaMes) + " (después, solo lo que trae la planilla)" : "") + (p.tempMes ? " + proveedores temporales " + plata(p.tempMes) + " (cada uno hasta su último mes)" : "") + (p.extraMes ? " + intereses " + plata(p.extraMes) : "") })]),
+            el("div", { class: "py-kpi is-fuerte" }, [el("span", { text: "Punto de equilibrio (egreso por mes)" }), el("b", { text: plata(eq.egresoMes) }), el("small", { text: "Base: " + p.baseGas.texto + (p.cuotaMes ? " + préstamos y finiquitos de este mes " + plata(p.cuotaMes) + " (después, solo lo que trae la planilla)" : "") + (p.tempMes ? " + proveedores temporales " + plata(p.tempMes) + " (cada uno hasta su último mes)" : "") + (p.extraMes ? " + intereses " + plata(p.extraMes) : "") + (id === "crowdfunding" && !T.manual && T.interes.aparte && T.interes.aparte.mes ? ". Aparte, sin sumar: " + plata(T.interes.aparte.mes) + " de intereses que se acumulan" : "") })]),
             el("div", { class: "py-kpi" }, [el("span", { text: "Ingreso por mes" }), el("b", { text: plata(eq.ingresoMes) }), el("small", { text: "Base: " + p.baseIng.texto })]),
             el("div", { class: "py-kpi " + (eq.margenMes >= 0 ? "is-ok" : "is-bad") }, [el("span", { text: "Resultado por mes" }), el("b", { text: plata(eq.margenMes) }), el("small", { text: "Cubre " + pct(eq.cobertura) + " del equilibrio" })]),
             flojos ? el("div", { class: "py-kpi" }, [el("span", { text: "Resultado " + anioHoy.anio }), el("b", { text: "Incompleto" }), el("small", { text: "En " + flojos + (flojos === 1 ? " mes" : " meses") + " de este año la planilla no guardó todos los egresos. Con lo que hay daría " + plata(anioHoy.resultado) + ", pero está inflado." })])
@@ -817,6 +825,7 @@
             else s3.appendChild(el("p", { class: "op-muted", text: S.cfErr || "La planilla «Crowdfunding» no trae columnas de capital y tasa para calcular los intereses. Podés cargar el interés por mes en Ajustes." }));
             if (it.sinTipoCambioUSD > 0 && !T.manual) s3.appendChild(el("p", { class: "op-msg is-warn", text: "Hay USD " + fmt(it.sinTipoCambioUSD) + " de intereses al año en dólares que no se suman: cargá el tipo de cambio en Ajustes." }));
             w.appendChild(s3);
+            if (!T.manual && it.aparte && it.aparte.mes > 0) w.appendChild(vistaAparte(it.aparte));
         }
         return w;
     }

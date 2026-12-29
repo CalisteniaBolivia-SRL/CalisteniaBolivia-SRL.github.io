@@ -45,7 +45,7 @@
             var usd = l.moneda === "USD", f = usd ? (tc > 0 ? tc : 0) : 1, t = Number(l.tasa) > 0 ? Number(l.tasa) : null, g = norm(l.grupo); if (t != null && t <= 1) t *= 100;
             if (!((l.saldo || 0) + (l.atrasos || 0) > 0)) return;
             if (!f) { sinTC += Math.max(l.saldo || 0, l.atrasos || 0); return; }
-            var o = { id: l.id, acreedor: l.acreedor, grupo: l.grupo || "", moneda: l.moneda, tasa: t, capital: r2(l.saldo || 0), saldo: r2((l.saldo || 0) * f), atrasos: r2((l.atrasos || 0) * f), cuotas: {}, enPE: esPE(g) };
+            var o = { id: l.id, acreedor: l.acreedor, grupo: l.grupo || "", moneda: l.moneda, tasa: t, capital: r2(l.saldo || 0), saldo: r2((l.saldo || 0) * f), atrasos: r2((l.atrasos || 0) * f), cuotas: {}, enPE: esPE(g), sinPago: !!l.sinPago };
             Object.keys(l.cuotas || {}).forEach(function (k) { o.cuotas[k] = r2(l.cuotas[k] * f); });
             o.capitalVencido = o.saldo > 0 && o.atrasos >= o.saldo * 0.8;
             o.deuda = o.capitalVencido ? Math.max(o.saldo, o.atrasos) : r2(o.saldo + o.atrasos);
@@ -53,14 +53,17 @@
         });
         var M = L.filter(function (l) { return !l.enPE; }), conTasa = M.some(function (l) { return l.tasa != null; }), totSaldo = M.reduce(function (s, l) { return s + l.saldo; }, 0);
         L.forEach(function (l) { l.interesMes = l.enPE ? 0 : l.tasa != null ? r2(l.saldo * l.tasa / 1200) : (!conTasa && totSaldo ? r2((interesMes || 0) * l.saldo / totSaldo) : 0); });
+        /* sin ningún pago anotado en la planilla: no es gasto del mes, se acumula aparte */
+        L.forEach(function (l) { l.interesAparte = l.sinPago ? l.interesMes : 0; if (l.sinPago) l.interesMes = 0; });
         return { lista: L, conTasa: conTasa, sinTC: r2(sinTC) };
     }
     /* Intereses por mes que salen de la lista de préstamos (cada uno con su tasa), por grupo. Mismo formato que interesMes. */
     function interesPrest(prest, tc) {
-        var D = deudas(prest, tc, 0), g = {}, tot = 0, sin = 0;
+        var D = deudas(prest, tc, 0), g = {}, tot = 0, sin = 0, ap = D.lista.filter(function (l) { return l.interesAparte > 0; }).sort(function (a, b) { return b.interesAparte - a.interesAparte; });
         D.lista.forEach(function (l) { if (l.interesMes > 0) { var k = l.grupo || "Crowdfunding"; g[k] = (g[k] || 0) + l.interesMes * 12; tot += l.interesMes; } });
         if (!(tc > 0)) (prest || []).forEach(function (l) { if (l.moneda === "USD" && l.tasa > 0) sin += l.saldo * (l.tasa <= 1 ? l.tasa * 100 : l.tasa) / 100; });
-        return { mes: r2(tot), anual: r2(tot * 12), sinTipoCambioUSD: r2(sin), detalle: Object.keys(g).map(function (k) { return { t: k, anual: r2(g[k]) }; }) };
+        return { mes: r2(tot), anual: r2(tot * 12), sinTipoCambioUSD: r2(sin), detalle: Object.keys(g).map(function (k) { return { t: k, anual: r2(g[k]) }; }),
+            aparte: { mes: r2(ap.reduce(function (s, l) { return s + l.interesAparte; }, 0)), lista: ap.map(function (l) { return { n: l.acreedor, capital: l.capital, moneda: l.moneda, tasa: l.tasa, mes: l.interesAparte }; }) } };
     }
     /* Con lo que entra por la venta se pagan préstamos del crowdfunding: primero los de tasa más alta (pedido de Dirección);
        con la misma tasa, los que más interés por mes sacan por cada peso pagado y después los más chicos.
