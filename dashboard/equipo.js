@@ -38,7 +38,7 @@
     }
 
     /* ---------- chats ---------- */
-    function nombreDe(uid) { var p = E.personas.filter(function (x) { return x.key === uid; })[0]; return p ? p.nombre : "Usuario"; }
+    function nombreDe(uid) { var p = E.personas.filter(function (x) { return x.key === uid; })[0]; return p ? p.nombre : E.jefa && E.jefa.key === uid ? E.jefa.nombre : "Usuario"; }
     function titulo(c) {
         if (c.key === "general") return "General";
         if (c.tipo === "privado") return nombreDe((c.miembros || []).filter(function (u) { return u !== E.uid; })[0] || E.uid);
@@ -46,17 +46,32 @@
     }
     function visto(id) { try { return localStorage.getItem("cm_eq_" + P + E.uid + "_" + id) || ""; } catch (e) { return ""; } }
     function marcarVisto(id) { try { localStorage.setItem("cm_eq_" + P + E.uid + "_" + id, ahora()); } catch (e) {} }
+    /* Una ATC solo se escribe con la Jefa de ATC, no con las otras ATC (equipo-regla.js). */
+    function visibles(l) { return E.soloATC ? l.filter(function (c) { return EQ_REGLA.chatPermitido(c, E.uid, E.jefa && E.jefa.key, E.atcs); }) : l; }
+    function puedoEscribir() { return !E.soloATC || visibles([chatActual()]).length > 0; }
+    function destinos() {
+        if (!E.soloATC) return E.personas.filter(function (p) { return p.key !== E.uid; });
+        return E.jefa && E.jefa.key && E.jefa.key !== E.uid ? [{ key: E.jefa.key, nombre: E.jefa.nombre + " (Jefa de ATC)" }] : [];
+    }
+    function abrirJefa() {
+        if (!E.soloATC || !E.jefaLista || !E.chatsListos) return;
+        $("eq-grupo").hidden = true; $("eq-persona").hidden = !destinos().length;
+        if (!E.jefa || !E.jefa.key) { msg("Todavía no hay una Jefa de ATC asignada. La asigna Administración, y ahí vas a poder escribirle.", "warn"); $("eq-form").hidden = true; pintarLista(); return; }
+        msg("Desde acá te escribís con la Jefa de ATC."); $("eq-form").hidden = false;
+        var c = privadoCon(E.jefa.key); if (E.creando || E.actual && (E.actual !== c.key || E.dejar)) return;   // ya está en un chat
+        if (E.chats.indexOf(c) >= 0) abrir(c.key); else { E.actual = c.key; E.creando = true; escribirA(E.jefa.key); }
+    }
     function pintarLista() {
         var l = $("eq-lista"); l.textContent = "";
         var general = E.chats.filter(function (c) { return c.key === "general"; })[0] || { key: "general" };
         var otros = E.chats.filter(function (c) { return c.key !== "general"; }).sort(function (a, b) { return String(b.actualizado || "").localeCompare(String(a.actualizado || "")); });
-        [general].concat(otros).forEach(function (c) {
+        (E.soloATC ? visibles(otros) : [general].concat(otros)).forEach(function (c) {
             var nuevo = c.key !== E.actual && c.actualizado && c.ultimo_uid !== E.uid && c.actualizado > visto(c.key);
             l.appendChild(el("button", { type: "button", class: "eq-item" + (c.key === E.actual ? " is-on" : "") + (nuevo ? " is-nuevo" : ""), onclick: function () { abrir(c.key); } },
                 [el("b", { text: titulo(c) }), el("small", { text: c.ultimo || "Sin mensajes" })]));
         });
-        var actual = E.chats.filter(function (c) { return c.key === E.actual; })[0] || { key: E.actual };
-        $("eq-titulo").textContent = titulo(actual);
+        var actual = E.soloATC ? chatActual() : E.chats.filter(function (c) { return c.key === E.actual; })[0] || { key: E.actual };
+        $("eq-titulo").textContent = E.soloATC && actual.tipo !== "privado" ? "Jefa de ATC" : titulo(actual);
     }
     function pintarMensajes() {
         var m = $("eq-msgs"); m.textContent = "";
@@ -93,7 +108,7 @@
     function escribirA(uid) {
         var c = privadoCon(uid);
         var listo = E.chats.indexOf(c) >= 0 ? Promise.resolve() : col("eq_chat").doc(c.key).set({ tipo: "privado", nombre: "", miembros: c.miembros, ultimo: "", ultimo_uid: E.uid, actualizado: ahora() });
-        listo.then(function () { if (E.chats.every(function (x) { return x.key !== c.key; })) E.chats.push(c); abrir(c.key); }, falla("No se pudo abrir el chat"));
+        listo.then(function () { if (E.chats.every(function (x) { return x.key !== c.key; })) E.chats.push(c); E.creando = false; abrir(c.key); }, function (e) { E.creando = false; falla("No se pudo abrir el chat")(e); });
     }
     function formGrupo() {
         var f = $("eq-grupo-form"); f.textContent = ""; f.hidden = !f.hidden;
@@ -154,7 +169,7 @@
 
     /* ---------- personas ---------- */
     function pintarPersonas() {
-        var otros = E.personas.filter(function (p) { return p.key !== E.uid; });
+        var otros = destinos();
         var s = $("eq-persona"); s.textContent = ""; s.appendChild(el("option", { value: "", text: "Escribirle a…" }));
         otros.forEach(function (p) { s.appendChild(el("option", { value: p.key, text: p.nombre })); });
         var t = $("eq-t-para"), antes = t.value; t.textContent = ""; t.appendChild(el("option", { value: "", text: "Elegir…" }));
@@ -173,17 +188,24 @@
             pintarPersonas(); pintarLista(); pintarTareas();
         }, falla("No se pudo leer el equipo"));
         var mios = [], general = null;
-        var juntar = function () { E.chats = (general ? [general] : []).concat(mios); pintarLista(); };
+        var juntar = function () { E.chats = (general ? [general] : []).concat(mios); pintarLista(); abrirJefa(); };
+        E.soloATC = EQ_REGLA.soloATC(CMFB.tieneRolPais); E.atcs = {};
+        if (E.soloATC) {
+            $("eq-form").hidden = true; $("eq-grupo").hidden = true;
+            col("com_ejecutiva").get().then(function (q) { q.docs.forEach(function (d) { E.atcs[d.id] = 1; }); }, function () {}).then(function () {
+                col("com_config").doc("atc_jefa").onSnapshot(function (d) { E.jefa = d.exists ? d.data() : null; E.jefaLista = true; pintarPersonas(); pintarLista(); abrirJefa(); }, falla("No se pudo leer quién es la Jefa de ATC"));
+            });
+        }
         col("eq_chat").where("miembros", "array-contains", E.uid).onSnapshot(function (q) {
-            mios = q.docs.map(function (d) { return Object.assign({ key: d.id }, d.data()); }); juntar();
+            mios = q.docs.map(function (d) { return Object.assign({ key: d.id }, d.data()); }); E.chatsListos = true; juntar();
         }, falla("No se pudieron leer los chats"));
-        col("eq_chat").doc("general").onSnapshot(function (d) {
+        if (!E.soloATC) col("eq_chat").doc("general").onSnapshot(function (d) {
             general = d.exists ? Object.assign({ key: "general" }, d.data()) : null; juntar();
         }, falla("No se pudo leer el chat general"));
         col("eq_tarea").where("miembros", "array-contains", E.uid).onSnapshot(function (q) {
             E.tareas = q.docs.map(function (d) { return Object.assign({ key: d.id }, d.data()); }); pintarTareas();
         }, falla("No se pudieron leer las tareas"));
-        abrir("general");
+        if (E.soloATC) { E.actual = ""; pintarLista(); pintarMensajes(); } else abrir("general");
 
         $("eq-tab-chat").addEventListener("click", function () { pestana("chat"); });
         $("eq-tab-tareas").addEventListener("click", function () { pestana("tareas"); });
@@ -198,6 +220,7 @@
             ev.preventDefault();
             var caja = $("eq-texto"), texto = caja.value.trim();
             if (!texto) return;
+            if (!puedoEscribir()) { msg("Solo podés escribirle a la Jefa de ATC.", "warn"); return; }
             caja.value = "";
             publicar(chatActual(), texto).catch(function (e) { caja.value = texto; falla("No se envió")(e); });
         });

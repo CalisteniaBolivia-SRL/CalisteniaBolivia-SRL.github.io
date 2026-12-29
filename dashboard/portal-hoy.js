@@ -29,7 +29,7 @@
     /* Cada aviso: quién lo ve, cómo se cuenta y a dónde lleva. */
     var AVISOS = [
         { dueno: "ATC", sinReloj: true, roles: ["atencion", "atc"], texto: function (n) { return n === 1 ? "cliente en tu lista para llamar" : "clientes en tu lista para llamar"; }, href: "comercial.html?vista=atc",
-          contar: function (db, pre, uid) { return db.collection(pre + "com_asignacion").where("key_ejecutiva", "==", uid).get().then(function (q) { return R(todos(q).filter(function (x) { return x.lote && Number(x.estado == null ? 1 : x.estado) > 0; })); }); } },
+          contar: function (db, pre, uid) { return db.collection(pre + "com_asignacion").where("key_ejecutiva", "==", uid).get().then(function (q) { var r = R(todos(q).filter(function (x) { return x.lote && !x.renovo && Number(x.estado == null ? 1 : x.estado) > 0; })); r.n = Math.min(40, r.n); return r; }); } },   // hasta 40 por día
         /* Referidos: a la Jefa de ATC, los nuevos que nadie tomó (para asignar); a cada ATC, solo los que tiene asignados. */
         { dueno: "Jefa de ATC", plazo: 5 / 60, roles: ["jefe_atc"], urgente: true, texto: function (n) { return n === 1 ? "referido nuevo sin asignar" : "referidos nuevos sin asignar"; }, href: "referidos-ventas.html",
           contar: function (db, pre) { return db.collection(pre + "ref_inscripcion").where("fecha_on", ">=", hace(14)).get().then(function (q) { return R(todos(q).filter(function (x) { return !x.seguimiento && x.estado !== "rechazada"; })); }); } },

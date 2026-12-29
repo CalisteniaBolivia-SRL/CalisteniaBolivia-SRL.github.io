@@ -17,6 +17,11 @@ Un solo CRM que reúne los módulos que ya existen (pestañas embebidas), en Bol
 - Decide Dirección: con cuál sigue WhatsApp de Bolivia, MyChatBot (donde está hoy el número, sin plan activo) o ManyChat (ya integrado; faltan cuenta, clave y mensajes aprobados). Hasta entonces no se toca nada de WhatsApp.
 - Punto de equilibrio de Bolivia corregido a Bs 700.000 en `meta.js` y `sedes.js` (era 600.000).
 
+## ATC: 40 por día, chat solo con la Jefa (29/12/2026) · `atc-cupo.js`, `equipo-regla.js`, `atc-jefa.js`
+- ✓ Tope de 40 clientes por ATC por día en Bolivia y Paraguay (misma cuenta en «Mi lista», Plan de hoy, Panel y tablero). Lo demás queda en espera; no se borra nada.
+- ✓ Chat: la pantalla de «Equipo» deja a la ATC escribirse solo con la Jefa (`(py_)com_config/atc_jefa`).
+- Falta publicar las reglas nuevas de Firestore (`soloATC`, `chatATC`, `atc_jefa`): hasta entonces el límite del chat está solo en la pantalla, y para asignar a la Jefa hace falta tener también el permiso de Jefe de ATC. Probadas con el emulador (`pruebas/equipo-atc.reglas.test.mjs`).
+
 ## Virales (29/12/2026) · `dashboard/virales.*` + `functions/virales.js` + `virales-logica.js`
 Hecho en los dos países: búsqueda, puntaje, análisis, guion, tareas, vista para grabar, resultados y tope de gasto. 23 pruebas en `pruebas/virales.test.js`.
 Falta para ponerlo en marcha:

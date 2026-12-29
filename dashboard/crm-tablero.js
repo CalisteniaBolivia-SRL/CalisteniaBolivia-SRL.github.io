@@ -56,17 +56,18 @@
         var confPorCliente = {}; conf.forEach(function (c) { confPorCliente[c.key_cliente] = c; });
 
         /* Por ATC */
+        var ultC = ATC_cupo.indice(D.gest);
         var porAtc = activas.map(function (e) {
             var g = gest.filter(function (x) { return x.key_ejecutiva === e.key; }), todas = D.gest.filter(function (x) { return x.key_ejecutiva === e.key; });
             var cli = {}, dias = {}; g.forEach(function (x) { cli[x.key_cliente] = 1; dias[String(x.fecha_on).slice(0, 10)] = 1; });
             var lista = asig.filter(function (a) { return a.key_ejecutiva === e.key; });
-            var tocados = lista.filter(function (a) { return todas.some(function (x) { return x.key_cliente === (a.key_cliente || a.key) && String(x.fecha_on) >= String(a.fecha_on); }); }).length;
+            var delDia = ATC_cupo.dia(asig, ultC, h, e.key), tocados = delDia.hechos.length;   // hasta 40 por día (atc-cupo.js)
             var hoyN = {}; g.forEach(function (x) { if (String(x.fecha_on).slice(0, 10) === h) hoyN[x.key_cliente] = 1; });
             var c = conf.filter(function (x) { return x.key_ejecutiva === e.key; });
             var ult = todas.map(function (x) { return String(x.fecha_on); }).sort().pop() || null;
             var diasSin = ult ? Math.round((new Date(h) - new Date(ult.slice(0, 10))) / 864e5) : null;
             var estado = !lista.length ? ["muted", "Sin lista"] : Object.keys(hoyN).length ? ["ok", "Trabajando hoy"] : diasSin == null ? ["bad", "Nunca contactó"] : diasSin >= 2 ? ["bad", "Inactiva " + diasSin + " días"] : ["warn", "Sin actividad hoy"];
-            return { key: e.key, nombre: e.nombre, sucursal: (e.sucursales || []).join(", "), lista: lista.length, tocados: tocados, hoy: Object.keys(hoyN).length,
+            return { key: e.key, nombre: e.nombre, sucursal: (e.sucursales || []).join(", "), lista: tocados + delDia.pendientes.length, tocados: tocados, hoy: Object.keys(hoyN).length,
                 contactos: Object.keys(cli).length, dias: Object.keys(dias).length, reportadas: g.filter(function (x) { return x.resultado === "agendado"; }).length,
                 confirmadas: c.filter(esVenta).length, bs: sumaCom(c), ultimo: ult, estado: estado };
         }).sort(function (a, b) { return b.confirmadas - a.confirmadas || b.contactos - a.contactos; });

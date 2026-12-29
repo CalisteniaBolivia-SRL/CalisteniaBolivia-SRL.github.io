@@ -440,6 +440,13 @@
             return b.commit().then(tanda).then(function () { return { estado: "exito", data: { pasados: r.mover.length, esperan: r.esperan } }; });
         });
     });
+    /* Jefa de ATC (com_config/atc_jefa): la asigna Administración. Si todavía no hay nadie, queda quien dirige al equipo al abrir su módulo
+       (con el permiso de Jefe de ATC y sin ser Dirección ni Administración). */
+    CMFB.registrar("comercial_jefa_asegurar", function () {
+        if (!CMFB.tieneRolPais("jefe_atc") || CMFB.tieneRolPais("direccion") || CMFB.tieneRolPais("administracion")) return Promise.resolve({ estado: "exito" });
+        var r = col("com_config").doc("atc_jefa");
+        return r.get().then(function (d) { if (d.exists && d.data().key) return; return r.set({ key: CMFB.usuarioKey(), nombre: CMFB.nombre() || "Jefa de ATC", por: CMFB.usuarioKey(), fecha: U.ahora() }); }).then(function () { return { estado: "exito" }; });
+    });
     CMFB.registrar("comercial_asignar", function (a) {
         var k = U.txt(a, "key_cliente", 120, true), ej = a.key_ejecutiva ? clave(a.key_ejecutiva) : null;
         if (/[/]/.test(k)) throw U.err("El cliente no es válido.");
@@ -455,8 +462,8 @@
         var nota = U.txt(a, "nota", 600, false), lote = U.ahora(), clientes = Array.isArray(a.clientes) ? a.clientes : [];
         if (!ej) throw U.err("Elige la ATC.");
         if (!clientes.length) throw U.err("La lista está vacía.");
-        /* Hasta 1000: las dos listas de una sucursal pueden ir juntas a la misma ATC. */
-        if (clientes.length > 1000) throw U.err("Una asignación admite hasta 1000 clientes.");
+        /* Hasta 40 clientes por ATC (atc-cupo.js). */
+        if (clientes.length > 40) throw U.err("Cada ATC recibe hasta 40 clientes. Actualizá la página y volvé a asignar.");
         /* La foto de cada cliente se RECORTA (no se rechaza): un teléfono con varios números o un mensaje largo
            no puede tirar abajo la lista entera de la sucursal. */
         function rec(c, campo, max) { var v = c[campo]; if (v == null) return null; var s = String(v).trim(); return s ? s.slice(0, max) : null; }
@@ -538,7 +545,7 @@
        el cliente siga libre en la cola en el mismo momento en que se lo asigna. */
     var COLA_MAX = 3000;
     CMFB.registrar("comercial_cola_guardar", function (a) {
-        var suc = U.txt(a, "sucursal", 120, true), tanda = Math.min(200, Math.max(5, parseInt(a.tanda, 10) || 40)), lote = U.ahora();
+        var suc = U.txt(a, "sucursal", 120, true), tanda = Math.min(40, Math.max(5, parseInt(a.tanda, 10) || 40)), lote = U.ahora();
         var clientes = (Array.isArray(a.clientes) ? a.clientes : []).slice(0, COLA_MAX);
         function rec(c, campo, max) { var v = c[campo]; if (v == null) return null; var t = String(v).trim(); return t ? t.slice(0, max) : null; }
         var vistos = {}, docs = [];
@@ -570,7 +577,8 @@
         });
     });
     CMFB.registrar("comercial_cola_tomar", function (args) {
-        var ayudar = !!(args && args.ayudar);
+        /* cupo = cuántos le faltan a la ATC para llegar a los 40 del día. */
+        var ayudar = !!(args && args.ayudar), cupo = args && args.cupo != null ? Math.max(0, Math.min(40, parseInt(args.cupo, 10) || 0)) : 40;
         return yo().then(function (e) {
             var sucs = (e.sucursales || []).filter(Boolean);
             if (!sucs.length && !ayudar) return { estado: "exito", data: { tomados: 0, sin_sucursal: true } };
@@ -602,7 +610,7 @@
             });
             return porSuc.then(function (lista) {
                 lista = lista || [];
-                var tanda = lista.length ? (Number(lista[0].tanda) || 40) : 0, cand = lista.slice(0, tanda + 20), j = 0, reservados = 0;
+                var tanda = lista.length ? Math.min(cupo, Number(lista[0].tanda) || 40) : 0, cand = lista.slice(0, tanda + 20), j = 0, reservados = 0;
                 /* De a uno: si otra ATC lo tomó un instante antes, las reglas lo rechazan y se pasa al siguiente. */
                 function sig() {
                     if (reservados >= tanda || j >= cand.length) return Promise.resolve();
