@@ -28,6 +28,25 @@
         return "";
     }
 
+    /* Todas las cuentas de la empresa en el ERP. Quedan afuera las de Hybrid (otra empresa) y las de prueba, que nunca tuvieron un movimiento.
+       Las que no son de cobros (crowdfunding, mancomunada, snack, tienda) van como «otra»: se cruzan con los movimientos de banco del ERP, no con las ventas. */
+    function cuentasERP(l, hoy) {
+        var lim = new Date(Date.parse(hoy + "T12:00:00Z") - 90 * 864e5).toISOString().slice(0, 10);
+        return (l || []).filter(function (c) { return c.ultimo_movimiento && !/hybrid/i.test(c.descripcion || ""); }).map(function (c) {
+            var u = String(c.ultimo_movimiento).slice(0, 10);
+            return { nombre: (c.banco || "").trim() + " · " + (c.descripcion || "").trim(), tipo: tipoDeNombre(c.descripcion) || "otra", key: c.key_cuenta_banco, ultimo: u, quieta: u < lim, erp: true };
+        }).sort(function (a, b) { return (a.quieta ? 1 : 0) - (b.quieta ? 1 : 0) || a.nombre.localeCompare(b.nombre); });
+    }
+    function nombreTipo(t) { return TIPOS[t] || "Otros movimientos"; }
+    /* Ingresos que el ERP anotó en una cuenta de banco, con la misma forma que «esperados». */
+    function esperadosBanco(movs) {
+        var vistos = {};
+        return (movs || []).filter(function (m) { return m.tipo === "ingreso" && Number(m.monto) > 0; }).map(function (m) {
+            var k = "m:" + m.fecha + "|" + m.monto; vistos[k] = (vistos[k] || 0) + 1;
+            return { id: vistos[k] > 1 ? k + "#" + vistos[k] : k, f: String(m.fecha || "").slice(0, 10), h: String(m.fecha || "").slice(11, 16), suc: m.sucursal || "", m: r2(Number(m.monto)), n: 1, quien: m.registrado_por || "", paq: m.descripcion || "" };
+        });
+    }
+
     /* «1.234,56», «1,234.56», «-500», «(500)», «Bs 1.200», 1234.5 → número. */
     function numero(v) {
         if (typeof v === "number") return isFinite(v) ? v : null;
@@ -438,7 +457,7 @@
             abiertos: R.filter(function (d) { return ["diferencia", "no_recibido", "falta_extracto"].indexOf(d.estado) >= 0 || d.efPendiente > tol; }) };
     }
 
-    var API = { TIPOS: TIPOS, DIAS: DIAS, COMISION_TARJETA: COMISION_TARJETA, tipoDeNombre: tipoDeNombre, numero: numero, fechaISO: fechaISO,
+    var API = { TIPOS: TIPOS, DIAS: DIAS, COMISION_TARJETA: COMISION_TARJETA, tipoDeNombre: tipoDeNombre, cuentasERP: cuentasERP, nombreTipo: nombreTipo, esperadosBanco: esperadosBanco, numero: numero, fechaISO: fechaISO,
         columnas: columnas, leerExtracto: leerExtracto, leerCSV: leerCSV, esperados: esperados, conciliar: conciliar, vencido: vencido, dias: dias,
         CUPOS: CUPOS, ESTADOS: ESTADOS, pascua: pascua, feriados: feriados, listaFechas: listaFechas, esHabil: esHabil, habilSiguiente: habilSiguiente,
         habilesEntre: habilesEntre, diasVenta: diasVenta, clase: clase, fechaEnGlosa: fechaEnGlosa, conciliarCupos: conciliarCupos };
