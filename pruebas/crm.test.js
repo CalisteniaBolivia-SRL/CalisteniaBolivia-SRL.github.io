@@ -1,8 +1,9 @@
 /* CRM, fase 1: qué secciones ve cada quien, tarjetas ocultas solo a quien ve el CRM y enlaces entre módulos. Datos inventados. */
 const test = require("node:test"), assert = require("node:assert"), fs = require("fs"), vm = require("vm"), path = require("path");
 const D = path.join(__dirname, "../dashboard/"), leer = (f) => fs.readFileSync(D + f, "utf8"), L = require("../dashboard/crm-logica.js");
+L.CONF.servidor = true;   // se prueba como queda con el servidor publicado
 const w = { localStorage: { getItem: () => null, setItem() {} }, document: {}, console }; w.window = w; vm.runInNewContext(leer("modulos.js"), w); const M = w.CM_MODULOS;
-const ver = (perms, pais, mods) => { const F = M.filtrar({ pais, permisos: perms, modulos: mods || null }); return { ids: [...F.pant, ...F.tabs].map((m) => m.id), secs: L.armar({ pais, modulos: [...F.pant, ...F.tabs], direccion: perms.includes("direccion"), sinDatos: (m) => pais === "paraguay" && !m.datosPY }) }; };
+const ver = (perms, pais, mods) => { const F = M.filtrar({ pais, permisos: perms, modulos: mods || null }); return { ids: [...F.pant, ...F.tabs].map((m) => m.id), secs: L.armar({ pais, permisos: perms, modulos: [...F.pant, ...F.tabs], direccion: perms.includes("direccion"), sinDatos: (m) => pais === "paraguay" && !m.datosPY }) }; };
 const ruta = (x) => x.secs.flatMap((s) => s.tabs.map((t) => s.id + "/" + t.id));
 /* Portal de mentira: junta los nombres de las tarjetas que pinta. */
 function tarjetas(perms, pais, mods) {
@@ -19,9 +20,9 @@ test("todo lo que reúne existe, y lo que se oculta del portal es exactamente lo
 test("cada página que se abre en el CRM carga embebido.js", () => { L.SECCIONES.forEach((s) => s.tabs.forEach((t) => { const f = (t.src || M.lista.find((m) => m.id === t.mod).href("bolivia")).split(/[?#]/)[0]; assert.ok(leer(f).includes("embebido.js"), f); })); });
 test("cada rol ve solo lo suyo, igual en los dos países", () => {
   for (const p of ["bolivia", "paraguay"]) {
-    assert.deepStrictEqual(ruta(ver(["atc"], p)), ["ventas/referidos", "atencion/atc", "tareas/equipo"], p);
+    assert.deepStrictEqual(ruta(ver(["atc"], p)), ["contactos/clientes", "ventas/embudo", "ventas/referidos", "atencion/atc", "tareas/equipo"], p);
     const j = ruta(ver(["jefe_atc"], p)); assert.ok(j.includes("atencion/jefa") && j.includes("marketing/creativo") && j.includes("automatizaciones/reglas") && j.includes("reportes/meta")); assert.ok(!j.some((x) => /cobros|permisos|publicidad|rendimiento/.test(x)), j.join());
-    const d = ver(["direccion"], p); assert.ok(ruta(d).includes("permisos/roles")); assert.ok(d.secs.some((s) => s.id === "contactos" && !s.tabs.length)); assert.ok(!ver(["marketing"], p).secs.some((s) => !s.tabs.length), "lo que está en preparación lo ve solo Dirección");
+    const d = ver(["direccion"], p); assert.ok(ruta(d).includes("permisos/roles")); assert.ok(ruta(d).includes("contactos/clientes") && ruta(d).includes("ventas/embudo")); assert.ok(!ver(["marketing"], p).secs.some((s) => !s.tabs.length), "lo que está en preparación lo ve solo Dirección");
   }
 });
 test("si el rol tiene módulos elegidos, manda el rol", () => { const x = ver(["marketing", "jefe_atc"], "bolivia", ["redes"]); assert.ok(x.ids.includes("crm")); assert.deepStrictEqual(ruta(x), ["marketing/redes", "conversaciones/chats", "tareas/equipo"]); assert.ok(!ver(["marketing"], "bolivia", ["pantallas"]).ids.includes("crm")); });
@@ -32,11 +33,11 @@ test("portal: la tarjeta suelta se oculta solo a quien ve el CRM", () => {
 });
 test("Paraguay: siempre con su país en la dirección, y lo que no tiene datos va al final", () => {
   const x = ver(["marketing", "direccion"], "paraguay"); x.secs.forEach((s) => s.tabs.forEach((t) => { assert.match(t.src, /pais=paraguay/, t.src); assert.match(t.src, /embebido=1/); }));
-  const m = x.secs.find((s) => s.id === "marketing").tabs; assert.equal(m.at(-1).id, "resumen"); assert.equal(m.at(-1).falta, true); assert.ok(ver(["marketing"], "bolivia").secs[0].tabs[0].id === "resumen");
+  const m = x.secs.find((s) => s.id === "marketing").tabs; assert.equal(m.at(-1).id, "resumen"); assert.equal(m.at(-1).falta, true); assert.ok(ver(["marketing"], "bolivia").secs.find((s) => s.id === "marketing").tabs[0].id === "resumen");
 });
 test("entrada: lo pedido, lo último, o la lista para las ATC", () => {
   const a = ver(["atc"], "bolivia").secs, d = ver(["direccion", "atc"], "bolivia").secs;
-  assert.deepStrictEqual(L.destino(a, "", null), { sec: "atencion", tab: "atc" }); assert.deepStrictEqual(L.destino(a, "#ventas", "#atencion/atc"), { sec: "ventas", tab: "referidos" }); assert.deepStrictEqual(L.destino(a, "#cobros/debito", "#ventas/referidos"), { sec: "ventas", tab: "referidos" }, "una sección que no puede ver no se abre"); assert.equal(L.destino(d, "", null).sec, "ventas"); assert.equal(L.destino([], "", null), null);
+  assert.deepStrictEqual(L.destino(a, "", null), { sec: "atencion", tab: "atc" }); assert.deepStrictEqual(L.destino(a, "#ventas", "#atencion/atc"), { sec: "ventas", tab: "embudo" }); assert.deepStrictEqual(L.destino(a, "#cobros/debito", "#ventas/referidos"), { sec: "ventas", tab: "referidos" }, "una sección que no puede ver no se abre"); assert.equal(L.destino(d, "", null).sec, "contactos"); assert.equal(L.destino([], "", null), null);
 });
 test("enlaces entre módulos: cambian de pestaña si la puede ver y es del mismo país", () => {
   const s = ver(["jefe_atc", "marketing", "muro"], "bolivia").secs, r = (u, p) => L.resolver(s, "https://x.io/dashboard/" + u, p || "bolivia");
@@ -45,3 +46,9 @@ test("enlaces entre módulos: cambian de pestaña si la puede ver y es del mismo
   assert.equal(r("muro.html#p8").tab, "retencion"); assert.equal(r("muro.html#p1"), null); assert.equal(r("redes.html?pais=paraguay"), null); assert.equal(r("rrhh.html"), null);
 });
 test("el punto de equilibrio de Bolivia es Bs 700.000 en todos lados", () => { ["meta.js", "sedes.js"].forEach((f) => { assert.match(leer(f), /EQUILIBRIO = PY \? 55000000 : 700000/); assert.ok(!/Bolivia Bs 600\.000/.test(leer(f))); }); assert.ok(!/Bolivia Bs 600\.000/.test(leer("manual.html"))); });
+test("Contactos y Embudo: Marketing solo el embudo, y si el rol tiene módulos elegidos manda el rol", () => {
+  for (const p of ["bolivia", "paraguay"]) { const m = ruta(ver(["marketing"], p)); assert.ok(m.includes("ventas/embudo") && !m.includes("contactos/clientes"), p); assert.ok(!ruta(ver(["jefe_atc"], p, ["redes", "creativo"])).some((x) => /embudo|clientes/.test(x)), p); assert.ok(!ruta(ver(["rrhh"], p)).some((x) => /embudo|clientes/.test(x)), p); }
+});
+test("sin el servidor publicado, Contactos y Embudo no se muestran a nadie y Dirección ve que falta", () => {
+  L.CONF.servidor = false; for (const p of ["bolivia", "paraguay"]) { assert.deepStrictEqual(ruta(ver(["atc"], p)), ["ventas/referidos", "atencion/atc", "tareas/equipo"]); const d = ver(["direccion"], p); assert.ok(d.secs.some((s) => s.id === "contactos" && !s.tabs.length)); assert.equal(L.destino(d.secs, "", null).sec, "ventas"); } L.CONF.servidor = true;
+});

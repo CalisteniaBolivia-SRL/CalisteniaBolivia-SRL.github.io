@@ -5,8 +5,10 @@
     "use strict";
     /* mod: id en modulos.js · src: página propia (sin módulo) · hash/vista: parte del módulo que se abre · datos: necesita la sesión de Calistenia en Bolivia. */
     var SECCIONES = [
-        { id: "contactos", nombre: "Contactos", que: "Buscador y ficha única de cada cliente", fase: 2, tabs: [] },
+        { id: "contactos", nombre: "Contactos", que: "Buscador y ficha única de cada cliente", fase: 2, tabs: [
+            { id: "clientes", nombre: "Contactos", src: "crm-contactos.html", permisos: ["direccion", "administracion", "jefe_atc", "atc", "atencion"], con: ["jefe_atc", "atc", "ref_ventas"] }] },
         { id: "ventas", nombre: "Ventas", que: "Interesados y referidos, del primer contacto a la venta", tabs: [
+            { id: "embudo", nombre: "Embudo", src: "crm-embudo.html", permisos: ["direccion", "administracion", "jefe_atc", "atc", "atencion", "marketing"], con: ["ref_ventas", "publicidad", "jefe_atc", "atc"] },
             { id: "referidos", nombre: "Referidos nuevos", mod: "ref_ventas", datos: true }] },
         { id: "marketing", nombre: "Marketing", que: "Campañas, publicidad, redes y piezas", tabs: [
             { id: "resumen", nombre: "Marketing", mod: "marketing", datos: true }, { id: "publicidad", nombre: "Publicidad", mod: "publicidad", datos: true }, { id: "promociones", nombre: "Promociones", mod: "promociones", datos: true },
@@ -40,13 +42,22 @@
         if (!/[?&]embebido=1\b/.test(base)) base += (base.indexOf("?") >= 0 ? "&" : "?") + "embebido=1";
         return base + (h ? "#" + h : "");
     }
-    /* o: { pais, modulos: [módulos que esta persona puede ver, de modulos.js], direccion: bool, sinDatos: fn(m) } → secciones con sus pestañas.
+    /* La función «crm» todavía no tiene su primera publicación en Google: hasta entonces Contactos y Embudo no se muestran a nadie
+       (Dirección ve «Contactos» en preparación). Cuando esté publicada y probada, poner servidor en true y subir ?v= en crm.html. */
+    var CONF = { servidor: false };
+    /* Páginas propias del CRM (src con permisos): no son módulos. Las ve quien tiene uno de esos permisos y además alguno de los módulos
+       de «con»: así, si Dirección eligió los módulos de su rol, manda el rol. El servidor vuelve a revisar el permiso. */
+    function propia(t, o, por) {
+        if (t.soloDireccion) return !!o.direccion;
+        return CONF.servidor && t.permisos.concat("todo").some(function (x) { return (o.permisos || []).indexOf(x) >= 0; }) && t.con.some(function (id) { return !!por[id]; });
+    }
+    /* o: { pais, permisos: [los del país], modulos: [módulos que esta persona puede ver, de modulos.js], direccion: bool, sinDatos: fn(m) } → secciones con sus pestañas.
        Lo que en este país todavía no tiene sus datos va al final de su sección. «Sin pestañas» solo lo ve Dirección, como parte en preparación. */
     function armar(o) {
         var por = {}; (o.modulos || []).forEach(function (m) { por[m.id] = m; });
         return SECCIONES.map(function (s) {
             var tabs = s.tabs.map(function (t) {
-                if (t.src) return t.soloDireccion && !o.direccion ? null : { id: t.id, nombre: t.nombre, src: embeber(t.src + (o.pais === "paraguay" ? "?pais=paraguay" : "")), datos: false, falta: false };
+                if (t.src) return !propia(t, o, por) ? null : { id: t.id, nombre: t.nombre, src: embeber(t.src + (o.pais === "paraguay" ? "?pais=paraguay" : "")), datos: false, falta: false };
                 var m = por[t.mod]; if (!m) return null;
                 return { id: t.id, nombre: t.nombre, mod: t.mod, src: embeber(m.href(o.pais), t.hash), datos: !!t.datos && o.pais === "bolivia", falta: !!(o.sinDatos && o.sinDatos(m)) };
             }).filter(Boolean);
@@ -81,6 +92,6 @@
         var extra = Object.keys(u.q).some(function (k) { return ["pais", "vista", "embebido"].indexOf(k) < 0; });
         return { sec: hall.sec, tab: hall.tab, src: embeber(String(url)), hash: u.hash, recargar: extra };
     }
-    var api = { SECCIONES: SECCIONES, guardados: guardados, embeber: embeber, armar: armar, destino: destino, resolver: resolver };
+    var api = { CONF: CONF, SECCIONES: SECCIONES, guardados: guardados, embeber: embeber, armar: armar, destino: destino, resolver: resolver };
     if (typeof module !== "undefined" && module.exports) module.exports = api; else raiz.CRM_LOG = api;
 })(typeof window !== "undefined" ? window : this);

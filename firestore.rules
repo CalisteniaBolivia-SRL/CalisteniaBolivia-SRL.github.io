@@ -2076,5 +2076,17 @@ service cloud.firestore {
         && request.resource.data.para is string && request.resource.data.para.size() <= 40 && request.resource.data.n is int
         && request.resource.data.m is string && request.resource.data.m.size() <= 40000;
     }
+    // CRM (functions/crm.js): índice de clientes, etapas del embudo, duplicados, consentimiento y control. Solo el servidor los lee
+    // y escribe, después de revisar la sesión, el país y qué clientes puede ver esa persona. El navegador, nunca directo.
+    match /crm_indice/{id} { allow read, write: if false; }
+    match /crm_prospecto/{id} { allow read, write: if false; }
+    match /crm_duplicado/{id} { allow read, write: if false; }
+    match /crm_consentimiento/{id} { allow read, write: if false; }
+    match /crm_estado/{id} { allow read, write: if false; }
+    match /py_crm_indice/{id} { allow read, write: if false; }
+    match /py_crm_prospecto/{id} { allow read, write: if false; }
+    match /py_crm_duplicado/{id} { allow read, write: if false; }
+    match /py_crm_consentimiento/{id} { allow read, write: if false; }
+    match /py_crm_estado/{id} { allow read, write: if false; }
   }
 }
