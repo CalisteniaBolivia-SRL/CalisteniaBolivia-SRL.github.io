@@ -110,7 +110,7 @@ function crear(deps) {
             if (!A.aprueba) throw mal("Los ajustes los cambia Dirección.", 403);
             const nombre = C.corto(b.nombre, 60).replace(/[<>"\r\n]/g, ""), usuario = String(b.usuario || "").trim().toLowerCase(), responder = b.responder ? C.correoClave(b.responder) : "";
             if (nombre.length < 3) throw mal("Falta el nombre de quien envía."); if (!/^[a-z0-9][a-z0-9._-]{1,30}$/.test(usuario)) throw mal("La dirección de envío no es válida."); if (b.responder && !responder) throw mal("El correo para respuestas no es válido.");
-            await comun("cfg").doc(pais).set({ nombre, usuario, responder, por: A.uid, fecha: iso() });
+            await comun("cfg").doc(pais).set({ nombre, usuario, responder, avisos: !!b.avisos, por: A.uid, fecha: iso() });
             await comun("cfg").doc("general").set({ tope_dia: L.entero(b.tope_dia, 1, 50000, 50), seguimiento: !!b.seguimiento, por: A.uid, fecha: iso() }); return { ok: true };
         }
     };
@@ -167,11 +167,34 @@ function crear(deps) {
         const por = {}; (z.datos.data || []).forEach((f) => { por[String(f.tag).split(":")[1]] = f; });
         for (const c of l) { const x = L.resultados(por[c.id], iso()); if (!x) continue; const r = col(pais, "campana").doc(c.id), riesgo = !c.sin_freno && L.peligro(x); await db.runTransaction(async (t) => { const v = (await t.get(r)).data(); t.update(r, Object.assign({ resultados: x }, riesgo && ["programada", "enviando"].indexOf(v.estado) >= 0 ? { estado: "pausada", aviso: "Se pausó sola. " + riesgo } : {})); }); }
     }
+    /* Aviso de vencimiento por correo: apagado hasta que Dirección lo encienda en Ajustes. Una vez por día desde las 12 (el de WhatsApp sale de 9 a 11),
+       solo con los avisos que siguen pendientes en (py_)auto_renov. Cada uno se toma en una transacción antes de armar el envío: el que ya salió por
+       WhatsApp no va por correo, y el que va por correo deja de estar pendiente para WhatsApp. */
+    async function avisos(pais) {
+        const k = await cfg(pais), tz = PAISES[pais].tz, h = hoy(tz), hora = Number(new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date(ahora())));
+        if (!k.avisos || hora < 12 || hora >= 20) return 0;
+        const id = "aviso-" + pais + "-" + h, rc = col(pais, "campana").doc(id); if ((await rc.get()).exists) return 0;
+        const R = db.collection(PAISES[pais].pre + "auto_renov"), pend = (await docs(R.where("estado", "==", "pendiente"))).filter((x) => String(x.fecha_fin || "") >= h).sort((a, b) => String(a.fecha_fin).localeCompare(String(b.fecha_fin)));
+        if (!pend.length) return 0;
+        const [filas, ex, d] = await Promise.all([deps.filas(pais), excluidos(pais), comun("dia").doc(hoy(PAISES.bolivia.tz)).get()]), seg = L.segmento({ tipo: "por_vencer", dias: 60 });
+        const x = L.elegir(Object.assign({ filas, plan: pend, segmento: seg, hoy: h }, ex)), lugar = Math.max(0, k.tope_dia - (d.exists ? Number(d.data().n) || 0 : 0)), van = x.dest.slice(0, lugar), dest = [];
+        if (!van.length) return 0;
+        await rc.set({ nombre: "Aviso de vencimiento " + h.split("-").reverse().join("/"), automatica: true, segmento: seg, contenido: L.AVISO, por: "automatico", nombre_por: "Automático", editado: iso(), probada: true, estado: "preparando", enviados: 0, revisar: 0, para: iso(), historial: nota({}, { nombre: "Automático" }, "Aviso de vencimiento por correo") });
+        for (const p of van) {
+            const doc = pend.find((y) => y.key_usuario === p.id && String(y.fecha_fin).slice(0, 10) === p.vence); if (!doc) continue;
+            const mio = await db.runTransaction(async (t) => { const r = R.doc(doc.id), v = await t.get(r); if (!v.exists || v.data().estado !== "pendiente") return false; t.update(r, { estado: "enviado", canal: "correo", enviado_por: "auto", fecha_envio: iso() }); return true; });
+            if (mio) dest.push({ id: p.id, nombre: p.nombre, correo: p.correo, vence: p.vence, sucursal: p.sucursal, plan: p.plan });
+        }
+        for (let i = 0, t = 0; i < dest.length; i += L.TANDA, t++) await col(pais, "lista").doc(id + "_" + String(t).padStart(5, "0")).set({ c: id, estado: "pendiente", dest: dest.slice(i, i + L.TANDA) });
+        await cambiar(rc, ["preparando"], () => ({ estado: dest.length ? "programada" : "cancelada", total: dest.length })); return dest.length;
+    }
     async function vuelta(max) {
         const abiertas = {}; let n = 0, hay = false;
+        for (const p of Object.keys(PAISES)) if ((await cfg(p)).avisos) hay = true;
         for (const p of Object.keys(PAISES)) { abiertas[p] = await docs(col(p, "campana").orderBy("editado", "desc").limit(60)); if (abiertas[p].some((c) => c.inicio || c.estado === "programada")) hay = true; }
         if (!hay) return { enviados: 0 };
         await bajas();   // si no se pueden leer las bajas, no se envía nada
+        for (const p of Object.keys(PAISES)) await avisos(p).catch((e) => console.error("aviso por correo", p, e.message));
         const listas = {};
         for (const p of Object.keys(PAISES)) {
             await medir(p, abiertas[p]); if (!L.enHorario(ahora(), PAISES[p].tz)) continue;

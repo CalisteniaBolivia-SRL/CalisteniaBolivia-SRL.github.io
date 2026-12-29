@@ -95,4 +95,6 @@ function resultados(fila, ahora) {
     if (!fila) return null; const d = fila.delivery || {}, e = fila.engagement || {};
     return { procesados: d.processed || 0, entregados: d.effective_delivered != null ? d.effective_delivered : d.delivered || 0, rebotes: d.all_bounces != null ? d.all_bounces : d.bounced || 0, quejas: d.complained || 0, frenados: d.rejected || 0, bajas: e.unsubscribes || 0, abiertos: e.unique_opens_non_prefetched || 0, clics: e.unique_clicks || 0, al: ahora };
 }
-module.exports = { DOMINIO, TANDA, TIPOS, CON_PLAN, huella, segmento, elegir, contenido, armar, enHorario, peligro, resultados, entero };
+/* Aviso automático de vencimiento, para quien no lo recibió por WhatsApp. */
+const AVISO = { asunto: "{nombre}, tu plan vence el {vence}", adelanto: "Renová antes y seguí entrenando sin cortes.", titulo: "Tu plan está por vencer", cuerpo: "Hola {nombre}, tu plan de Calistenia {sucursal} vence el {vence}.\n\nSi renovás antes de esa fecha no perdés ningún día de entrenamiento. Acercate a recepción o escribile a tu sucursal por WhatsApp.\n\nSi ya renovaste, no hace falta que hagas nada.", imagen: "", boton: "", boton_url: "" };
+module.exports = { AVISO, DOMINIO, TANDA, TIPOS, CON_PLAN, huella, segmento, elegir, contenido, armar, enHorario, peligro, resultados, entero };

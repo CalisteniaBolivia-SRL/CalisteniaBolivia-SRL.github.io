@@ -113,9 +113,11 @@
     }
     function ajustes() {
         var c = Object.assign({}, E.d.cfg), v = $("cd-vista"), sg = el("input", { type: "checkbox", onchange: function () { c.seguimiento = sg.checked; } }); sg.checked = !!c.seguimiento;
+        var av = el("input", { type: "checkbox", onchange: function () { c.avisos = av.checked; } }); av.checked = !!c.avisos;
         var i = function (t, k, at) { var x = el("input", Object.assign({ value: String(c[k] == null ? "" : c[k]), oninput: function () { c[k] = x.value; } }, at)); return el("label", { class: "is-ancho" }, [t, x]); };
         v.appendChild(el("div", { class: "cd-form", style: "max-width:560px" }, [i("Nombre de quien envía", "nombre", { maxlength: "60" }), i("Dirección de envío, antes de @" + E.d.dominio, "usuario", { maxlength: "30" }), i("Las respuestas van a (opcional)", "responder", { type: "email", maxlength: "120" }), i("Máximo de correos por día, entre los dos países", "tope_dia", { type: "number", min: "1", max: "50000" }),
-            el("p", { class: "op-muted is-ancho", style: "margin:0", text: "Conviene empezar bajo e ir subiendo: un dominio nuevo que manda miles de golpe termina en spam." }), el("label", { class: "is-ancho cm-tilde" }, [sg, "Medir abiertos y clics (solo con el seguimiento conectado en Bird)"]), boton("Guardar ajustes", function () { return pedir("ajustes", c).then(function () { return cargar("Ajustes guardados."); }); })]));
+            el("p", { class: "op-muted is-ancho", style: "margin:0", text: "Conviene empezar bajo e ir subiendo: un dominio nuevo que manda miles de golpe termina en spam." }), el("label", { class: "is-ancho cm-tilde" }, [sg, "Medir abiertos y clics (solo con el seguimiento conectado en Bird)"]),
+            el("label", { class: "is-ancho cm-tilde" }, [av, "Avisar por correo a quien se le vence el plan y no recibió el WhatsApp. Sale solo una vez por día, desde las 12, y nadie lo recibe por los dos lados."]), boton("Guardar ajustes", function () { return pedir("ajustes", c).then(function () { return cargar("Ajustes guardados."); }); })]));
     }
     function pintar() {
         var t = $("cm-tabs"), v = $("cd-vista"); clearTimeout(T); v.textContent = ""; t.textContent = ""; t.hidden = E.v === "editor";

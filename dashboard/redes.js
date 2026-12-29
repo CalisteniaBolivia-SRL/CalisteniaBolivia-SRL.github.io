@@ -735,6 +735,8 @@
         ]));
         box.appendChild(el("div", { class: "rs-cab" }, [chip(TONO_AT[c.estado_atencion] || "muted", ATENCION[c.estado_atencion] || ""), c.asignado_nombre ? el("span", { class: "lg-muted", text: "Asignada a " + c.asignado_nombre }) : null, el("span", { class: "lg-muted", text: c.bot === "pausado" ? "Bot en pausa" : "Bot activo" })]));
         if (c.motivo && c.estado_atencion === "por_atender") box.appendChild(el("p", { class: "rs-nota-det", text: "Por qué necesita a una persona: " + c.motivo }));
+        var crm = null; try { crm = window.top !== window.self && window.parent.CM_CRM; } catch (e) {}
+        if (crm && crm.fichas && crm.fichas() && (c.telefono || c.usuario_nombre)) acc.push(el("a", { class: "lg-btn", href: "crm-contactos.html" + (estado.pais === "paraguay" ? "?pais=paraguay" : "") + "#q=" + encodeURIComponent(c.telefono || c.usuario_nombre) }, ["Buscar su ficha"]));
         box.appendChild(el("div", { class: "rs-acc" }, acc));
         var hilo = el("div", { class: "rs-hilo" });
         estado.mensajes.forEach(function (m) {

@@ -93,3 +93,14 @@ test("pausar y cancelar frenan el envío", si, async () => {
   const w = mundo("bolivia"), id = await w.lista(); await w.pedir(DIR, "aprobar", { id, esperado: 2 }); await w.pedir(MKT, "pausar", { id }); await w.m.vuelta(); assert.equal(w.envios.length, 0); await falla(w.pedir(MKT, "cancelar", { id }), /Dirección/, 403); await w.pedir(DIR, "cancelar", { id }); await w.m.vuelta(); assert.equal(w.envios.length, 0);
 });
 test("un cliente con dos planes cuenta una vez, con el que termina más tarde", si, () => assert.deepStrictEqual(S.ultimo([{ key_usuario: "a", fecha_fin: "2026-12-01" }, { key_usuario: "a", fecha_fin: "2026-12-20" }]).map((x) => x.fecha_fin), ["2026-12-20"]));
+for (const pais of ["bolivia", "paraguay"]) test(pais + ": aviso de vencimiento, apagado de entrada, una vez por día y nunca por los dos canales", si, async () => {
+  const pre = pais === "paraguay" ? "py_" : "", r = (k, estado, fin) => ({ key_usuario: k, cliente: "Nombre", sucursal: "Centro", paquete: "Plan mensual", fecha_fin: fin || "2027-01-02", estado }), R = pre + "auto_renov/";
+  const datos = { [R + "1"]: r("k1", "pendiente"), [R + "2"]: r("k2", "pendiente"), [R + "3"]: r("k3", "enviado"), [R + "6"]: r("k6", "pendiente"), [R + "v"]: r("k1", "pendiente", "2026-12-20") };
+  const apagado = mundo(pais, datos); await apagado.m.vuelta(); assert.equal(apagado.envios.length, 0); assert.equal(apagado.db.D.get(R + "1").estado, "pendiente");
+  const w = mundo(pais, Object.assign({ ["crm_correo_cfg/" + pais]: { nombre: "Calistenia", usuario: "avisos", responder: "", avisos: true } }, datos));
+  w.ahora = Date.parse("2026-12-29T14:00:00Z"); await w.m.vuelta(); assert.equal(w.envios.length, 0, "antes de las 12 es el turno de WhatsApp");
+  w.ahora = Date.parse("2026-12-29T17:00:00Z"); await w.m.vuelta(); await w.m.vuelta(); assert.equal(w.envios.length, 1); assert.deepStrictEqual(w.envios[0].m.map((x) => x.to[0].email), ["ana@ejemplo.test"]); assert.match(w.envios[0].m[0].subject, /vence el 2 de enero/);
+  assert.deepStrictEqual([w.db.D.get(R + "1").estado, w.db.D.get(R + "1").canal], ["enviado", "correo"]); assert.equal(w.db.D.get(R + "2").estado, "pendiente", "sin correo sigue para WhatsApp"); assert.equal(w.db.D.get(R + "6").estado, "pendiente", "pidió que no"); assert.equal(w.db.D.get(R + "v").estado, "pendiente");
+  assert.equal(w.camp("aviso-" + pais + "-2026-12-29").estado, "enviada");
+  const t = mundo(pais, Object.assign({ ["crm_correo_cfg/" + pais]: { avisos: true, usuario: "avisos", nombre: "Calistenia" }, "crm_correo_dia/2026-12-29": { n: 500 } }, datos)); t.ahora = w.ahora; await t.m.vuelta(); assert.equal(t.envios.length, 0); assert.equal(t.db.D.get(R + "1").estado, "pendiente", "sin lugar en el tope no se toma");
+});

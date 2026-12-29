@@ -10,7 +10,11 @@ Un solo CRM que reúne los módulos que ya existen (pestañas embebidas), en Bol
   - `adsSync` todavía sin su primera publicación: sin ella no entran leads de anuncios.
   - Paraguay: sin asistencias en el ERP; cerca de la mitad de los clientes no tiene teléfono cargado, y sin teléfono ni CI no se puede unir un interesado con su compra.
 - **Fase 3**: «Mi día», hecha (`mi-dia.*`, `mi-dia-logica.js`): lee com_tarea, adm_tarea y eq_tarea con sus reglas de siempre, sin copiar nada; los pagos se cierran en su módulo. **Correo masivo**, programado y oculto (`functions/crm-correo*.js`, `crm-correo.*`): falta el secreto `BIRD_API_KEY`, la primera publicación a mano de `crmCorreo` y `crmCorreoVuelta` (necesitan también `crm`), publicar las reglas, confirmar nombre y dirección de envío, y `CONF.correo = true` en `crm-logica.js` (subir su `?v=`). El tope arranca en 50 por día, el del plan gratis de Bird; subirlo en Ajustes al contratar un plan. Abiertos y clics: falta el CNAME `links` del dominio. Paraguay no tiene correos en el ERP. **Fase 4**: bandeja única, avisos sin repetir canal, reclamos y portada de reportes. **Fase 5**: niveles Lectura / Operar / Total en las reglas.
-- Decide Dirección antes de la Fase 4: con cuál sigue WhatsApp de Bolivia, MyChatBot (donde está hoy el número) o ManyChat.
+- **Fase 4, hecha en el código**: «Resumen», portada de Reportes, funcionando en los dos países (`crm-resumen.*`, solo lectura). Programados y ocultos:
+  - **Reclamos** (`crm-reclamos.*`, `(py_)crm_reclamo`): falta publicar las reglas y después `CONF.reclamos = true` en `crm-logica.js`. Reglas probadas con el emulador (`pruebas/reclamos.reglas.test.mjs`).
+  - **Aviso de vencimiento por correo** (`avisos` en `functions/crm-correo.js`): va con la publicación del correo masivo; apagado hasta que Dirección lo encienda en Ajustes. En Paraguay no tiene a quién hasta que el ERP cargue correos.
+  - **«Buscar su ficha» en los chats**: aparece solo cuando se encienda Contactos.
+- Decide Dirección: con cuál sigue WhatsApp de Bolivia, MyChatBot (donde está hoy el número, sin plan activo) o ManyChat (ya integrado; faltan cuenta, clave y mensajes aprobados). Hasta entonces no se toca nada de WhatsApp.
 - Punto de equilibrio de Bolivia corregido a Bs 700.000 en `meta.js` y `sedes.js` (era 600.000).
 
 ## Virales (29/12/2026) · `dashboard/virales.*` + `functions/virales.js` + `virales-logica.js`
@@ -240,7 +244,7 @@ Falta:
 
 ## Hoja de ruta «como Smart Fit» (adaptada a Calistenia, nov 2026)
 Hecho: **Tablero de sedes** (`dashboard/sedes.html`): cada sede medida igual (alumnos, ticket, ingreso por alumno, mezcla
-de planes, visitas por alumno, molinete, crecimiento, año de apertura y punto de equilibrio Bs 600.000 del mes).
+de planes, visitas por alumno, molinete, crecimiento, año de apertura y punto de equilibrio Bs 700.000 del mes).
 
 Sigue, en orden de impacto:
 1. ✓ (tablero) **Margen por sede**: ya se cargan los costos por sede en el Tablero de sedes. Más adelante, tomarlos del S-ERP: cargar los costos de cada sede (alquiler, sueldos, servicios) como centro de costo en

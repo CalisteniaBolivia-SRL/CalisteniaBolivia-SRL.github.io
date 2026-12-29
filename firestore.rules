@@ -2098,5 +2098,37 @@ service cloud.firestore {
     match /py_crm_correo_campana/{id} { allow read, write: if false; }
     match /py_crm_correo_lista/{id} { allow read, write: if false; }
     match /py_crm_correo_plantilla/{id} { allow read, write: if false; }
+    // Reclamos de clientes: quien dirige ve todos y asigna; cada ATC carga y ve los que cargó o le tocan. No se borran.
+    function reclamoForma() {
+      let d = request.resource.data;
+      return d.estado in ['abierto', 'en_curso', 'resuelto', 'descartado'] && d.responsable is string && d.responsable.size() > 0 && d.responsable.size() <= 128
+        && d.plazo is string && d.plazo.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && d.solucion is string && d.solucion.size() <= 1500
+        && d.historial is list && d.historial.size() <= 40 && d.editado_por == yo();
+    }
+    function reclamoNuevo() {
+      let d = request.resource.data;
+      return reclamoForma() && d.estado == 'abierto' && d.creado_por == yo()
+        && d.keys().hasOnly(['cliente', 'telefono', 'sucursal', 'canal', 'detalle', 'plazo', 'responsable', 'responsable_nombre', 'estado', 'solucion', 'fecha_on', 'fecha_edicion', 'creado_por', 'creado_nombre', 'editado_por', 'historial'])
+        && d.cliente is string && d.cliente.size() >= 3 && d.cliente.size() <= 120 && d.detalle is string && d.detalle.size() >= 10 && d.detalle.size() <= 1500 && d.telefono is string && d.telefono.size() <= 40;
+    }
+    function reclamoCambio() {
+      return reclamoForma() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'solucion', 'historial', 'fecha_edicion', 'editado_por', 'plazo', 'responsable', 'responsable_nombre']);
+    }
+    function mandaRecl() { return permiso('direccion') || permiso('administracion') || permiso('jefe_atc'); }
+    match /crm_reclamo/{id} {
+      allow read: if mandaRecl() || (equipoATC() && (resource.data.responsable == yo() || resource.data.creado_por == yo()));
+      allow create: if (mandaRecl() || equipoATC()) && reclamoNuevo();
+      allow update: if reclamoCambio() && (mandaRecl() || (equipoATC() && (resource.data.responsable == yo() || resource.data.creado_por == yo())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'solucion', 'historial', 'fecha_edicion', 'editado_por'])));
+      allow delete: if false;
+    }
+    function mandaReclPY() { return permisoPY('direccion') || permisoPY('administracion') || permisoPY('jefe_atc'); }
+    match /py_crm_reclamo/{id} {
+      allow read: if mandaReclPY() || (equipoATCPY() && (resource.data.responsable == yo() || resource.data.creado_por == yo()));
+      allow create: if (mandaReclPY() || equipoATCPY()) && reclamoNuevo();
+      allow update: if reclamoCambio() && (mandaReclPY() || (equipoATCPY() && (resource.data.responsable == yo() || resource.data.creado_por == yo())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'solucion', 'historial', 'fecha_edicion', 'editado_por'])));
+      allow delete: if false;
+    }
   }
 }
