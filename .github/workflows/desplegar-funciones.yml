@@ -44,7 +44,7 @@ jobs:
         env:
           ONLY: ${{ steps.prep.outputs.only }}
         # De a 6 funciones: todas juntas superan el límite de CPU por región de Google al arrancar las versiones nuevas
-        # («Quota exceeded for total allowable CPU»). Si un lote falla, espera y reintenta (hasta 3 intentos). Mientras
+        # («Quota exceeded for total allowable CPU»). Si alguna falla, espera y la reintenta sola (hasta 4 intentos). Mientras
         # tanto la función sigue atendiendo con su versión anterior.
         run: |
           set -uo pipefail
@@ -54,13 +54,23 @@ jobs:
           for ((i = 0; i < total; i += 6)); do
             lote=$(IFS=,; echo "${F[*]:i:6}")
             echo "::group::Lote $((i / 6 + 1)): $lote"
-            ok=0
-            for intento in 1 2 3; do
-              if firebase deploy --only "$lote" --project centro-de-comando-a57cf --non-interactive; then ok=1; break; fi
-              [ "$intento" -lt 3 ] && { echo "Falló el intento $intento; se reintenta en 90 segundos."; sleep 90; }
+            falta="$lote"
+            for intento in 1 2 3 4; do
+              # Los reintentos van de a una y solo con las que fallaron: repetir el lote entero volvía a pasar el límite.
+              if [ "$intento" = 1 ]; then tandas="$falta"; else tandas=${falta//,/ }; fi
+              queda=""
+              for t in $tandas; do
+                if ! firebase deploy --only "$t" --project centro-de-comando-a57cf --non-interactive 2>&1 | tee /tmp/salida.txt; then
+                  malas=$(sed 's/\x1b\[[0-9;]*m//g' /tmp/salida.txt | grep -oE 'Failed to update function [A-Za-z0-9]+' | awk '{print "functions:"$NF}' | sort -u | paste -sd, - || true)
+                  queda="$queda,${malas:-$t}"
+                fi
+              done
+              falta="${queda#,}"
+              [ -z "$falta" ] && break
+              [ "$intento" -lt 4 ] && { echo "Falta $falta; se reintenta en 90 segundos."; sleep 90; }
             done
             echo "::endgroup::"
-            [ "$ok" = 1 ] || fallidos="$fallidos $lote"
+            [ -z "$falta" ] || fallidos="$fallidos $falta"
           done
           if [ -n "$fallidos" ]; then echo "::error::No se pudieron publicar:$fallidos (siguen con su versión anterior)"; exit 1; fi
           echo "Publicadas las $total funciones."

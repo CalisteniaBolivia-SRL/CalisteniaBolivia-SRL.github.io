@@ -24,8 +24,9 @@
             { id: "administracion", nombre: "Tareas de Administración", mod: "tareas" }, { id: "equipo", nombre: "Equipo", mod: "equipo", suelto: true }] },
         { id: "automatizaciones", nombre: "Automatizaciones", que: "Lo que el sistema hace solo", tabs: [
             { id: "reglas", nombre: "Automatizaciones", mod: "automatizaciones" }] },
-        { id: "cobros", nombre: "Cotizaciones y cobros", que: "Planes en cuotas y QR de cobro", tabs: [
-            { id: "debito", nombre: "Débito automático", mod: "debito" }, { id: "qr", nombre: "Cobros QR", mod: "cobros_qr", datos: true }] },
+        { id: "cobros", nombre: "Cotizaciones y cobros", que: "Planes en cuotas, QR de cobro y propuestas para empresas", tabs: [
+            { id: "debito", nombre: "Débito automático", mod: "debito" }, { id: "qr", nombre: "Cobros QR", mod: "cobros_qr", datos: true },
+            { id: "propuestas", nombre: "Propuestas para empresas", src: "crm-propuestas.html", llave: "propuestas", permisos: ["direccion", "administracion", "jefe_atc"], con: ["debito", "cobros_qr", "jefe_atc"] }] },
         { id: "reportes", nombre: "Reportes", que: "Resumen, meta del mes, ventas por ATC, retención y rendimiento", tabs: [
             { id: "resumen", nombre: "Resumen", src: "crm-resumen.html", libre: true, datos: true, permisos: ["direccion", "administracion", "jefe_atc"], con: ["jefe_atc", "meta", "m_ventas_atc", "m_retencion"] },
             { id: "meta", nombre: "Camino a la meta", mod: "meta", datos: true }, { id: "ventas-atc", nombre: "Ventas ATC", mod: "m_ventas_atc", datos: true }, { id: "retencion", nombre: "Retención", mod: "m_retencion", datos: true },
@@ -49,7 +50,7 @@
     /* Contactos y Embudo usan la función «crm» (publicada el 29/12/2026). Con servidor en false se esconden las dos pestañas. */
     /* Lo mismo para Correo masivo y su función «crmCorreo»: necesita además la clave de Bird. */
     /* Reclamos: necesita sus reglas publicadas (crm_reclamo). */
-    var CONF = { servidor: true, correo: false, reclamos: true };
+    var CONF = { servidor: true, correo: false, reclamos: true, propuestas: false };   // propuestas: encender cuando sus reglas (crm_propuesta) estén publicadas
     /* Páginas propias del CRM (src con permisos): no son módulos. Las ve quien tiene uno de esos permisos y además alguno de los módulos
        de «con»: así, si Dirección eligió los módulos de su rol, manda el rol. El servidor vuelve a revisar el permiso. */
     function propia(t, o, por) {
