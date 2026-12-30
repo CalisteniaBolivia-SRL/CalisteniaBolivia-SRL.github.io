@@ -31,12 +31,13 @@
     function ul(l) { return el("ul", { class: "vi-ul" }, (l || []).map(function (x) { return el("li", { text: x }); })); }
     function campo(t, i) { return el("label", { class: "op-campo" }, [t, i]); }
 
+    var SIN_ACTIVAR = "Virales todavía no está activado: falta la clave de ScrapeCreators (el servicio que busca los videos) y publicar su servidor. No es un problema de tu computadora ni de tu usuario. Si ya venía funcionando, probá de nuevo en un momento.";
     function api(c) {
         var u = firebase.auth().currentUser;
         if (!u || !URL_FN) return Promise.reject(new Error("Se cerró tu sesión. Volvé a entrar al centro de mando."));
         return u.getIdToken().then(function (tk) { return fetch(URL_FN, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify(Object.assign({ pais: PAIS }, c)) }); })
-            .catch(function (e) { throw e instanceof TypeError ? new Error(navigator.onLine === false ? "Estás sin internet. Conectate y probá de nuevo." : "El servidor de Virales no responde. Si el módulo es nuevo, todavía falta conectarlo; si ya funcionaba, probá de nuevo en un momento.") : e; })
-            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || (r.status === 404 ? "El servidor de Virales todavía no está publicado." : "El servidor no respondió (" + r.status + ").")); return d; }); });
+            .catch(function (e) { throw e instanceof TypeError ? new Error(navigator.onLine === false ? "Estás sin internet. Conectate y probá de nuevo." : SIN_ACTIVAR) : e; })
+            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || (r.status === 404 ? SIN_ACTIVAR : "El servidor no respondió (" + r.status + ").")); return d; }); });
     }
     /* Corre una acción con el botón apagado y muestra el error al lado. */
     function correr(b, texto, c, luego) {
@@ -44,7 +45,7 @@
         return api(c).then(function (d) { b.disabled = false; b.textContent = t; if (luego) luego(d); }, function (e) { b.disabled = false; b.textContent = t; decir(e.message, "mal"); });
     }
     function guardar(t) { var l = M.d.tareas, i = l.findIndex(function (x) { return x.id === t.id; }); if (i >= 0) l[i] = Object.assign(l[i], t); else l.unshift(t); }
-    function cargar() { return api({ accion: "tablero" }).then(function (d) { M.d = d; msg(""); pintar(); }, function (e) { msg(e.message, "mal"); }); }
+    function cargar() { return api({ accion: "tablero" }).then(function (d) { M.d = d; msg(""); pintar(); }, function (e) { $("vi-buscar").disabled = true; msg(e.message, "mal"); }); }
 
     /* ---------- búsqueda y análisis ---------- */
     function buscar() {

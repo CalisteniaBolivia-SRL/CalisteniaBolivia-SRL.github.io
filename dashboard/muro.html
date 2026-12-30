@@ -59,7 +59,9 @@
         if (/[?&](pc|gira)=/.test(location.search)) { try { localStorage.setItem("cm_volver", JSON.stringify({ u: volver, t: Date.now() })); } catch (e) {} }
         location.replace("./"); return;
     }
-    if (s.tableros.indexOf(TABLERO) < 0) { location.replace("./?sin=" + TABLERO); return; }
+    /* Cada país con sus permisos; Dirección de Bolivia también ve Paraguay. */
+    var t = window.CM_PAIS === "paraguay" ? (s.tableros_py || []).concat(s.tableros.indexOf("direccion") >= 0 ? ["direccion", TABLERO] : []) : s.tableros;
+    if (t.indexOf(TABLERO) < 0) { location.replace("./?sin=" + TABLERO); return; }
     window.CM_USUARIO = s;
     if (!window.CM.conSesion()) { window.CM.iniciarSesion(volver); }
 })();

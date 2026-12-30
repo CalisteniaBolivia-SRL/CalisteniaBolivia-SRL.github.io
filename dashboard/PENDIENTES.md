@@ -44,7 +44,7 @@ Falta para ponerlo en marcha:
 
 ## Puertas de los módulos (28/12/2026) · `aviso-permiso.js` + `pruebas/puertas-modulos.test.js`
 - ✓ «Supervisores» ya no devuelve al portal a los roles que también tienen RRHH; si un módulo no abre, el portal dice qué permiso falta.
-- Falta: en Paraguay, Dirección, Administración, Contabilidad, Marketing, RRHH, Reportes, Legal y el muro miran solo los permisos de Bolivia: una persona que tenga permisos únicamente en Paraguay vuelve al portal. Revisar a la vez que no le pidan la sesión de datos de Bolivia.
+- Falta: en Paraguay, Dirección, Administración, Contabilidad, RRHH, Reportes y Legal miran solo los permisos de Bolivia: una persona que tenga permisos únicamente en Paraguay vuelve al portal. Revisar a la vez que no le pidan la sesión de datos de Bolivia.
 
 ## Listas del día de cada ATC (28/12/2026) · `functions/auto.js` «basicas» + `mi-lista.js`
 Hecho en los dos países: vencen hoy, ayer, la semana, mañana y pasado, repartidas solas por sucursal (`(py_)com_asignacion`, campo `vence`).
