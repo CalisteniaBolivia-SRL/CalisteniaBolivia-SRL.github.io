@@ -31,9 +31,9 @@ test("portal: la tarjeta suelta se oculta solo a quien ve el CRM", () => {
   w.localStorage.getItem = () => JSON.stringify({ bolivia: { visibles: { crm: false } } }); const t = tarjetas(["atc"], "bolivia"); w.localStorage.getItem = () => null; assert.ok(!t.includes("CRM") && t.includes("Referidos nuevos"), "con el CRM apagado en el checklist vuelven las tarjetas");
   assert.ok(!tarjetas(["todo"], "hybrid").includes("CRM")); assert.ok(tarjetas(["todo"], "hybrid").includes("Tareas de Administración") || tarjetas(["todo"], "hybrid").length > 20);
 });
-test("Paraguay: siempre con su país en la dirección, y lo que no tiene datos va al final", () => {
+test("Paraguay: siempre con su país en la dirección, y Marketing ya tiene datos y abre primero", () => {
   const x = ver(["marketing", "direccion"], "paraguay"); x.secs.forEach((s) => s.tabs.forEach((t) => { assert.match(t.src, /pais=paraguay/, t.src); assert.match(t.src, /embebido=1/); }));
-  const m = x.secs.find((s) => s.id === "marketing").tabs; assert.equal(m.at(-1).id, "resumen"); assert.equal(m.at(-1).falta, true); assert.ok(ver(["marketing"], "bolivia").secs.find((s) => s.id === "marketing").tabs[0].id === "resumen");
+  const m = x.secs.find((s) => s.id === "marketing").tabs; assert.equal(m[0].id, "resumen"); assert.ok(!m[0].falta); assert.match(leer("pais.js"), /LISTOS = \[[^\]]*"marketing\.html"/); assert.ok(ver(["marketing"], "bolivia").secs.find((s) => s.id === "marketing").tabs[0].id === "resumen");
 });
 test("entrada: lo pedido, lo último, o la lista para las ATC", () => {
   const a = ver(["atc"], "bolivia").secs, d = ver(["direccion", "atc"], "bolivia").secs;

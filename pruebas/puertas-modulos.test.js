@@ -11,7 +11,7 @@ function puerta(archivo, perms, pais) {
   const code = [...leer(archivo).matchAll(/<script>([\s\S]*?)<\/script>/g)].map((x) => x[1]).find((x) => /cb_centro_mando/.test(x) && /location\.replace/.test(x));
   if (!code) return "";
   let dest = ""; const s = { vence: Date.now() + 9e6, nombre: "Ana Ejemplo", tableros: pais === "bolivia" ? perms : [], tableros_py: pais === "bolivia" ? [] : perms };
-  const g = { Date, JSON, Array, String, RegExp, URLSearchParams, localStorage: { getItem: (k) => (k === "cb_centro_mando" ? JSON.stringify(s) : null), setItem() {} }, location: { search: pais === "paraguay" ? "?pais=paraguay" : "", hash: "", pathname: "/dashboard/" + archivo, replace(u) { dest = dest || u; } }, document: { addEventListener() {}, documentElement: { classList: { add() {} } } } };
+  const g = { CM_PAIS: pais, Date, JSON, Array, String, RegExp, URLSearchParams, localStorage: { getItem: (k) => (k === "cb_centro_mando" ? JSON.stringify(s) : null), setItem() {} }, location: { search: pais === "paraguay" ? "?pais=paraguay" : "", hash: "", pathname: "/dashboard/" + archivo, replace(u) { dest = dest || u; } }, document: { addEventListener() {}, documentElement: { classList: { add() {} } } } };
   g.window = g; g.top = g; g.self = g; try { vm.runInNewContext(code, g); } catch (e) { /* lo que sigue a la puerta necesita la página completa */ }
   return dest;
 }
@@ -39,4 +39,12 @@ test("Dirección General ve todo aunque su rol tenga una lista elegida; y cada m
   assert.strictEqual(de(true), null); assert.deepStrictEqual([...de(false)], ["direccion"]);
   assert.match(leer("crm.js"), /HOLD\.esDueno\(U\.key_usuario\)\) mods = null/); assert.match(leer("crm.html"), /holding-logica\.js/);
   assert.strictEqual(M.adentroDe("redes").id, "crm"); assert.strictEqual(M.adentroDe("sedes").id, "ejecutiva"); assert.strictEqual(M.adentroDe("crm"), null);
+});
+
+test("CRM en Paraguay: Marketing y las pantallas del muro abren con permisos solo de Paraguay, con Dirección de Bolivia, y no sin permiso", () => {
+  [["marketing.html", "marketing"], ["muro.html", "muro"]].forEach(([f, perm]) => {
+    assert.strictEqual(puerta(f, [perm], "paraguay"), "", f); assert.strictEqual(puerta(f, [perm], "bolivia"), "", f);
+    ["bolivia", "paraguay"].forEach((p) => assert.strictEqual(puerta(f, ["atc"], p), "./?sin=" + perm, f));
+    assert.match(leer(f), /indexOf\("direccion"\) >= 0 \? \["direccion", TABLERO\]/);
+  });
 });
