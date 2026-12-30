@@ -115,7 +115,7 @@
         ]);
     }
     function detalle(id) {
-        var s = M.suc[id], est = L.estado(s, M.enPuente, M.pruebas[id]), pr = M.pruebas[id], cont = el("div", { style: "display:flex;flex-direction:column;gap:12px" });
+        var s = M.suc[id], est = L.estado(s, M.enPuente, M.pruebas[id]), pr = M.pruebas[id], cont = el("div", { style: "display:flex;flex-direction:column;gap:16px" });
         /* Pasos del técnico en el grabador (se tildan a medida que se hacen). */
         var pasos = el("div", { class: "vw-lista" });
         L.pasos(s).forEach(function (p) {
@@ -146,7 +146,7 @@
                 ligar(id, u, c, bl, decir);
             });
             cont.appendChild(el("div", {}, [
-                el("p", { class: "op-muted", style: "margin:0 0 6px", text: "2. Ligar al puente de la oficina. El usuario y la contraseña van directo al puente y no se guardan acá:" }),
+                el("p", { class: "op-muted", style: "margin:0 0 8px", text: "2. Ligar al puente de la oficina. El usuario y la contraseña van directo al puente y no se guardan acá:" }),
                 el("div", { class: "cs-clave" }, [el("label", {}, ["Usuario del grabador", usu]), el("label", {}, ["Contraseña", cla]), bl]), av,
                 M.yaml[id] ? el("div", {}, [el("textarea", { class: "cs-yaml", readonly: true, "aria-label": "Líneas para el archivo del puente" }, [M.yaml[id]]),
                     el("div", { class: "vw-acc" }, [el("button", { type: "button", class: "op-btn", text: "Borrar estas líneas de la pantalla", onclick: function () { delete M.yaml[id]; pintar(); } })])]) : null
@@ -158,7 +158,7 @@
             var n = L.nombreCamara(s, c), cargada = (M.enPuente || []).indexOf(n) >= 0, img = pr && pr.det[n];
             lista.appendChild(el("span", { class: "op-chip " + (!cargada ? "" : img === false ? "is-bad" : img ? "is-ok" : ""), text: (c.nombre || "Cámara " + c.n) + " · " + (!cargada ? "sin cargar" : img === false ? "sin imagen" : img ? "con imagen" : "cargada") }));
         });
-        cont.appendChild(el("div", {}, [el("p", { class: "op-muted", style: "margin:0 0 6px", text: "3. Estado de cada cámara:" }), lista]));
+        cont.appendChild(el("div", {}, [el("p", { class: "op-muted", style: "margin:0 0 8px", text: "3. Estado de cada cámara:" }), lista]));
         cont.appendChild(el("div", { class: "vw-acc" }, [
             pr && pr.foto ? el("img", { class: "cs-thumb", src: pr.foto, alt: "Imagen de una cámara de " + s.nombre }) : null,
             est.cargadas ? el("button", { type: "button", class: "op-btn", text: pr && pr.corriendo ? "Probando…" : "Probar imagen", disabled: !!(pr && pr.corriendo), onclick: function () { probar(id); } }) : null,
@@ -188,7 +188,7 @@
         var v = $("cs-vista"); v.textContent = "";
         var ids = Object.keys(M.suc).filter(function (k) { return (M.suc[k].pais || "bolivia") === M.verPais; }).sort(function (a, b) { return M.suc[a].nombre.localeCompare(M.suc[b].nombre); });
         var ligadas = ids.filter(function (k) { return L.estado(M.suc[k], M.enPuente).cargadas > 0; }).length;
-        v.appendChild(el("div", { class: "vw-acc", style: "margin:14px 0 4px" }, Object.keys(PAISES).map(function (k) {
+        v.appendChild(el("div", { class: "vw-acc", style: "margin:16px 0 4px" }, Object.keys(PAISES).map(function (k) {
             var n = Object.keys(M.suc).filter(function (x) { return (M.suc[x].pais || "bolivia") === k; }).length;
             return el("button", { type: "button", class: "op-btn" + (M.verPais === k ? " is-fuerte" : ""), text: PAISES[k] + " (" + n + ")", onclick: function () { M.verPais = k; M.abierta = null; M.editando = null; M.forzar = true; pintar(); } });
         }).concat([el("span", { class: "op-muted", text: ids.length ? ligadas + " de " + ids.length + " sucursales ligadas" + (M.enPuente == null ? " (sin puente a la vista no se puede saber)" : "") : "" }),

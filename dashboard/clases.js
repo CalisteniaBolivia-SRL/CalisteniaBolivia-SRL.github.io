@@ -134,7 +134,7 @@
         var ini = el("input", { type: "date", value: borrador.inicio }), nSem = el("select", {}, [1, 2, 3, 4].map(function (n) { return el("option", { value: n, text: n + (n === 1 ? " semana" : " semanas") }); }));
         nSem.value = String(borrador.semanas.length);
         card.appendChild(el("div", { class: "pc-form" }, [el("label", {}, ["Inicio del ciclo (lunes)", ini]), el("label", {}, ["Largo del ciclo", nSem])]));
-        var grilla = el("div", { style: "display:flex;flex-direction:column;gap:8px;margin-top:10px" });
+        var grilla = el("div", { style: "display:flex;flex-direction:column;gap:8px;margin-top:8px" });
         var dibujarGrilla = function () {
             grilla.textContent = "";
             var semHoy = M.plan ? C.semanaDelCiclo(M.plan, h) : 0, wHoy = C.diaSemana(h);
@@ -158,7 +158,7 @@
         if (M.plan && M.plan.por) card.appendChild(el("p", { class: "op-muted", text: "Último cambio: " + M.plan.por + " · " + fecha(M.plan.fecha) }));
         v.appendChild(card);
         /* Vista previa: la semana actual, como la ve el entrenador. */
-        if (M.plan) v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Esta semana" }), el("ul", { class: "op-muted", style: "margin:0;padding-left:18px;line-height:1.8" }, C.semana(M.plan, h).map(function (d) {
+        if (M.plan) v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Esta semana" }), el("ul", { class: "op-muted", style: "margin:0;padding-left:16px;line-height:1.8" }, C.semana(M.plan, h).map(function (d) {
             var c = clase(d.clase); return el("li", {}, [el("b", { text: d.dia + " " + fecha(d.fecha).replace(/^\S+\s/, "") + ": " }), c ? c.nombre + " (" + (C.NIVELES[c.nivel] || "") + ")" : "sin clase"]);
         }))]));
     }
@@ -191,7 +191,7 @@
             return el("tr", {}, [el("td", { text: s.sucursal }), el("td", { text: String(s.clases) }), el("td", { text: String(s.alumnos) }), el("td", { text: String(s.entrenadores) })]);
         }))]));
         var notas = []; cu.personas.forEach(function (p) { p.notas.forEach(function (n) { notas.push(Object.assign({ nombre: p.nombre }, n)); }); });
-        if (notas.length) v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Lo que avisaron los entrenadores" }), el("ul", { style: "margin:0;padding-left:18px;line-height:1.7" }, notas.sort(function (a, b) { return b.fecha.localeCompare(a.fecha); }).slice(0, 40).map(function (n) {
+        if (notas.length) v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Lo que avisaron los entrenadores" }), el("ul", { style: "margin:0;padding-left:16px;line-height:1.7" }, notas.sort(function (a, b) { return b.fecha.localeCompare(a.fecha); }).slice(0, 40).map(function (n) {
             return el("li", {}, [el("b", { text: n.nombre }), " · " + fecha(n.fecha) + (n.sucursal ? " · " + n.sucursal : "") + ": " + n.nota]);
         }))]));
     }
@@ -266,7 +266,7 @@
             [["historia", "Historia"], ["post", "Post"], ["impreso", "Impreso A4"]].forEach(function (f) {
                 var cv = el("canvas", { "aria-label": f[1] + " de " + g.nombre });
                 ARTE.dibujar(cv, { formato: f[0], foto: foto, nombre: g.nombre, sucursal: g.sucursal, mes: C.nombreMes(g.mes), pais: PAIS });
-                caja.appendChild(el("div", { style: "display:flex;flex-direction:column;gap:6px" }, [cv, el("button", { type: "button", class: "op-btn", text: "Bajar " + f[1], onclick: function () { ARTE.bajar(cv, "trabajador-del-mes-" + C.slug(g.nombre) + "-" + f[0]); } })]));
+                caja.appendChild(el("div", { style: "display:flex;flex-direction:column;gap:8px" }, [cv, el("button", { type: "button", class: "op-btn", text: "Bajar " + f[1], onclick: function () { ARTE.bajar(cv, "trabajador-del-mes-" + C.slug(g.nombre) + "-" + f[0]); } })]));
             });
         });
         return sec;
@@ -285,13 +285,13 @@
             var fs = el("fieldset", {}, [el("legend", { text: p.titulo })]);
             p.ideas.forEach(function (t) { var ch = el("input", { type: "checkbox", checked: !!elegidos[p.tipo + "|" + t], disabled: !M.puedePremios }); cajas.push([p.tipo, t, ch]); fs.appendChild(el("label", {}, [ch, t])); });
             var propio = ((M.premio && M.premio.items) || []).filter(function (x) { return x.tipo === p.tipo && p.ideas.indexOf(x.texto) < 0; }).map(function (x) { return x.texto; }).join("; ");
-            otros[p.tipo] = el("input", { type: "text", maxlength: 200, value: propio, placeholder: "Otro (escribilo)", disabled: !M.puedePremios, style: "width:100%;margin-top:6px;font:inherit;font-size:13px;padding:6px 8px;background:var(--kb-0D0E10);color:var(--kt-FFFFFF);border:1px solid var(--kl-3A3E44)" });
+            otros[p.tipo] = el("input", { type: "text", maxlength: 200, value: propio, placeholder: "Otro (escribilo)", disabled: !M.puedePremios, style: "width:100%;margin-top:8px;font:inherit;font-size:13px;padding:8px 8px;background:var(--kb-0D0E10);color:var(--kt-FFFFFF);border:1px solid var(--kl-3A3E44)" });
             fs.appendChild(otros[p.tipo]); return fs;
         }));
         card.appendChild(grid);
         var mayor = el("input", { type: "text", maxlength: 300, value: (M.premio && M.premio.mayor) || "", placeholder: "Ej.: " + C.PREMIO_MAYOR.join(" · "), disabled: !M.puedePremios });
         var nota = el("input", { type: "text", maxlength: 500, value: (M.premio && M.premio.nota) || "", placeholder: "Ej.: se entrega el primer lunes del mes en la sucursal", disabled: !M.puedePremios });
-        card.appendChild(el("div", { class: "pc-form", style: "margin-top:12px" }, [el("label", {}, ["Premio mayor del trimestre (" + C.trimestre(M.mes).replace("-T", " · trimestre ") + ", el mejor del país)", mayor]), el("label", {}, ["Nota para el equipo", nota])]));
+        card.appendChild(el("div", { class: "pc-form", style: "margin-top:16px" }, [el("label", {}, ["Premio mayor del trimestre (" + C.trimestre(M.mes).replace("-T", " · trimestre ") + ", el mejor del país)", mayor]), el("label", {}, ["Nota para el equipo", nota])]));
         if (M.puedePremios) card.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar premios del mes", onclick: function (e) {
             var items = cajas.filter(function (x) { return x[2].checked; }).map(function (x) { return { tipo: x[0], texto: x[1] }; });
             Object.keys(otros).forEach(function (k) { otros[k].value.split(";").map(function (t) { return t.trim(); }).filter(Boolean).forEach(function (t) { items.push({ tipo: k, texto: t.slice(0, 120) }); }); });

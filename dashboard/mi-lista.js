@@ -242,9 +242,9 @@
                 wa ? el("a", { class: "ml-btn ml-wa", href: wa + "?text=" + encodeURIComponent(msj), target: "_blank", rel: "noopener", onclick: function () { marcar("whatsapp")(); if (arte) copiarArte(arte, avisar); } }, [ico("whatsapp", "cmi-wa"), "WhatsApp"]) : null,
                 correoDe(c) ? el("a", { class: "ml-btn ml-correo", href: mailto(c, msj), onclick: marcar("correo") }, [ico("correo"), "Correo"]) : null
             ]),
-            arte ? el("div", { class: "ml-arte-cli", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0" }, [
+            arte ? el("div", { class: "ml-arte-cli", style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0" }, [
                 el("img", { src: arte, alt: "Arte de " + (c.grupo_titulo || c.grupo), style: "width:96px;height:96px;object-fit:contain" }),
-                el("div", { style: "display:flex;gap:6px;flex-wrap:wrap" }, [
+                el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, [
                     el("button", { type: "button", class: "ml-btn", text: "Copiar arte para WhatsApp", onclick: function () { copiarArte(arte, avisar); } }),
                     el("a", { class: "ml-btn", href: arte, download: nombreArte(c), text: "Bajar el arte" })
                 ]),

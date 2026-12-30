@@ -203,7 +203,7 @@
         var a = L.avance([mia], M.visitas);
         w.appendChild(el("p", { class: "op-muted", text: (nombreTurno(M.yo) ? "Turno " + nombreTurno(M.yo).toLowerCase() + ". " : "") + a.hechas + " de " + a.total + " sucursales visitadas esta semana." }));
         w.appendChild(el("div", { class: "rt-barra" }, [el("i", { style: "width:" + a.pct + "%" })]));
-        var g = el("div", { class: "rt-dias", style: "margin-top:12px" });
+        var g = el("div", { class: "rt-dias", style: "margin-top:16px" });
         mia.dias.forEach(function (d, i) { g.appendChild(tarjetaDia(d, i, true, M.yo)); });
         w.insertBefore(mapa(misSucursales(M.yo), mia), w.children[2] || null);
         w.appendChild(g);
@@ -213,7 +213,7 @@
     function misSucursales(key) { if (modoPlan()) return activasSuc(); var as = asignacion(); return activasSuc().filter(function (s) { return key ? as[s.key] === key : true; }); }
     /* Mapa (OpenStreetMap): sus sucursales numeradas en el orden del recorrido y la línea que las une. */
     function mapa(sucs, ruta) {
-        var caja = el("div", { class: "op-card", style: "margin:12px 0" }, [el("h2", { text: "Mis sucursales en el mapa" })]);
+        var caja = el("div", { class: "op-card", style: "margin:16px 0" }, [el("h2", { text: "Mis sucursales en el mapa" })]);
         var conUb = sucs.filter(function (s) { return s.lat != null && s.lon != null; });
         var veces = {}; ((ruta && ruta.dias) || []).forEach(function (d) { d.forEach(function (s) { veces[s.key] = (veces[s.key] || 0) + 1; }); });
         var lista = el("ol", { class: "rt-mapa-lista" }, sucs.map(function (s) { return el("li", {}, [el("b", { text: s.nombre }), " · " + (veces[s.key] || 0) + (veces[s.key] === 1 ? " visita" : " visitas") + " esta semana · ", el("a", { href: L.linkSucursal(s), target: "_blank", rel: "noopener", text: "Cómo llegar" })]); }));
@@ -283,7 +283,7 @@
                     el("td", {}, [varEl(pct(mes, ant))]), el("td", {}, [varEl(pct(mes, anio))]),
                     M.esSup ? el("td", {}, [el("button", { type: "button", class: "op-link", text: "Proponer propaganda", onclick: function () { M.vista = "propuestas"; M.propSuc = s.key; pintar(); } })]) : null]);
             });
-            var card = el("section", { class: "op-card", style: "margin-top:12px" }, [el("h2", { text: g.nombre + " · " + sucs.length + (sucs.length === 1 ? " sucursal" : " sucursales") })]);
+            var card = el("section", { class: "op-card", style: "margin-top:16px" }, [el("h2", { text: g.nombre + " · " + sucs.length + (sucs.length === 1 ? " sucursal" : " sucursales") })]);
             card.appendChild(el("div", { class: "op-kpis" }, [
                 el("div", { class: "op-kpi " + (tot.sem >= tot.metaSem ? "is-ok" : "is-warn") }, [el("span", { text: "Semana" }), el("b", { text: tot.sem + " / " + tot.metaSem }), el("small", { text: "inscripciones contra la meta semanal" })]),
                 el("div", { class: "op-kpi " + (tot.mes >= tot.meta ? "is-ok" : "is-warn") }, [el("span", { text: "Mes" }), el("b", { text: tot.mes + " / " + tot.meta }), el("small", { text: Math.round(tot.meta ? tot.mes / tot.meta * 100 : 0) + " % de la meta · día " + dia + " de " + diasMes })]),
@@ -322,7 +322,7 @@
             } });
             w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Proponer una propaganda para tu sucursal" }), el("div", { class: "rt-form" }, [suc, tit]), idea, el("div", { class: "rt-form" }, [pres, b])]));
         }
-        var lista = el("section", { class: "op-card", style: "margin-top:12px" }, [el("h2", { text: M.esSup ? "Mis propuestas" : "Propuestas de los supervisores" })]);
+        var lista = el("section", { class: "op-card", style: "margin-top:16px" }, [el("h2", { text: M.esSup ? "Mis propuestas" : "Propuestas de los supervisores" })]);
         if (!M.propuestas.length) lista.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay propuestas." }));
         M.propuestas.forEach(function (p) {
             lista.appendChild(el("div", { class: "rt-parada" }, [el("b", { text: p.sucursal + " · " + p.titulo }), el("p", { class: "op-muted", text: p.idea }),
@@ -346,11 +346,11 @@
                     return el("td", {}, d.map(function (s) { var v = visitaDe(s.key, di, r.supervisor.key); return el("div", { class: v ? "rt-ok" : "", text: (v ? "✓ " : "· ") + s.nombre + (v ? " " + hora(v.fecha) : "") }); }));
                 }))));
             });
-            w.appendChild(el("div", { class: "lg-tablewrap", style: "overflow-x:auto;margin-top:12px" }, [t]));
+            w.appendChild(el("div", { class: "lg-tablewrap", style: "overflow-x:auto;margin-top:16px" }, [t]));
             var lejos = M.visitas.filter(function (v) { return v.dist_m > 500; });
             if (lejos.length) w.appendChild(el("p", { class: "op-msg is-warn", text: "Marcadas lejos de la sucursal: " + lejos.map(function (v) { return v.sucursal + " (" + Math.round(v.dist_m / 100) / 10 + " km, " + v.supervisor + ")"; }).join(", ") + "." }));
         }
-        if (M.esDir || M.esSup) w.appendChild(el("div", { class: "op-acc", style: "margin-top:12px" }, [el("button", { type: "button", class: "op-btn", text: M.ruta ? "Volver a armar la ruta" : "Armar la ruta", onclick: function () {
+        if (M.esDir || M.esSup) w.appendChild(el("div", { class: "op-acc", style: "margin-top:16px" }, [el("button", { type: "button", class: "op-btn", text: M.ruta ? "Volver a armar la ruta" : "Armar la ruta", onclick: function () {
             if (M.ruta && M.visitas.length && !confirm("Ya hay visitas marcadas esta semana. ¿Volver a repartir igual? Las visitas hechas quedan registradas.")) return;
             msg("Armando…"); armar().then(function () { msg("Ruta armada.", "ok"); pintar(); }, function (e) { msg(errTxt(e), "bad"); });
         } })]));
@@ -366,7 +366,7 @@
             cs.appendChild(el("label", { class: "rt-chk" }, [i, s.nombre]));
         });
         w.appendChild(cs);
-        var ss = el("section", { class: "op-card", style: "margin-top:12px" }, [el("h2", { text: "Sucursales en la ruta" }), el("p", { class: "op-muted", text: (PY ? "Agregá cada sucursal con su dirección (y, si querés, el punto de Google Maps)." : "Salen del sistema; vienen marcadas las que vendieron en los últimos 60 días. Desmarcá las cerradas.") + " Con «Editar» cambiás el nombre, la dirección o la ubicación; después tocá «Volver a armar la ruta» en «Semana»." })]);
+        var ss = el("section", { class: "op-card", style: "margin-top:16px" }, [el("h2", { text: "Sucursales en la ruta" }), el("p", { class: "op-muted", text: (PY ? "Agregá cada sucursal con su dirección (y, si querés, el punto de Google Maps)." : "Salen del sistema; vienen marcadas las que vendieron en los últimos 60 días. Desmarcá las cerradas.") + " Con «Editar» cambiás el nombre, la dirección o la ubicación; después tocá «Volver a armar la ruta» en «Semana»." })]);
         var lista = (M.config && M.config.sucursales) || [];
         var guardarCfg = function () { M.config = M.config || {}; M.config.sucursales = lista; M.config.fecha_mod = ahora(); M.config.por = M.nombre; return col("sup_config").doc("general").set(M.config).then(function () { msg("Guardado. Tocá «Volver a armar la ruta» en «Semana» para aplicarlo.", "ok"); }, function (e) { msg(errTxt(e), "bad"); }); };
         var puede = M.esDir || M.esSup;
@@ -410,7 +410,7 @@
                 lista.push({ key: "manual-" + nom.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), nombre: nom, direccion: dir.value.trim(), lat: m ? Number(m[1]) : null, lon: m ? Number(m[2]) : null, mapa: esLink(u) ? u : "", activa: true });
                 guardarCfg().then(function () { pintar(); if (u && !m) msg(AYUDA_UB, "warn"); });
             } });
-            ss.appendChild(el("div", { class: "rt-form", style: "margin-top:10px" }, [n, dir, ub, agregar]));
+            ss.appendChild(el("div", { class: "rt-form", style: "margin-top:8px" }, [n, dir, ub, agregar]));
         }
         w.appendChild(ss);
         if (M.esDir && lista.length) w.appendChild(configTurnos(lista));
@@ -429,7 +429,7 @@
     /* Dirección: turno de cada supervisor y qué sucursales visita cada uno, cada día. Los dos ven todas las sucursales. */
     function configTurnos(lista) {
         var sups = activosSup(), sucs = lista.filter(function (s) { return s.activa !== false; });
-        var c = el("section", { class: "op-card", style: "margin-top:12px" }, [el("h2", { text: "Turnos y plan por día" }),
+        var c = el("section", { class: "op-card", style: "margin-top:16px" }, [el("h2", { text: "Turnos y plan por día" }),
             el("p", { class: "op-muted", text: "Elegí el turno de cada supervisor y marcá, en cada día, a qué sucursales va cada uno. Los dos ven todas las sucursales y sus números. Si marcás el plan, la ruta de cada semana sale de acá (en vez del reparto por zonas de abajo)." })]);
         if (!sups.length) { c.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay supervisores: aparecen al abrir la Hoja de ruta con su usuario." })); return c; }
         var turnos = Object.assign({}, cfg("turnos", {}) || {}), plan = JSON.parse(JSON.stringify(planDias())), th = JSON.parse(JSON.stringify(cfg("turno_horas", {}) || {}));
@@ -453,7 +453,7 @@
         });
         c.appendChild(filaH);
         /* Grilla: sucursal × día, un botón por supervisor */
-        var grilla = el("div", { style: "overflow-x:auto;margin-top:12px" }), resumen = el("p", { class: "op-muted" });
+        var grilla = el("div", { style: "overflow-x:auto;margin-top:16px" }), resumen = el("p", { class: "op-muted" });
         function sigla(u) { var t = turnos[u.key]; var mismos = sups.filter(function (x) { return turnos[x.key] && turnos[x.key] === t; }).length > 1; return t && !mismos ? (t === "manana" ? "M" : "T") : u.nombre.trim().charAt(0).toUpperCase(); }
         function etiqueta(u) { return u.nombre.split(" ")[0] + (turnos[u.key] ? " (" + L.TURNOS[turnos[u.key]].nombre.toLowerCase() + ")" : ""); }
         function pintarGrilla() {
@@ -485,7 +485,7 @@
             M.config = Object.assign({}, M.config || {}, { turnos: turnos, turno_horas: th, plan: borrar ? {} : plan, fecha_mod: ahora(), por: M.nombre });
             col("sup_config").doc("general").set(M.config).then(function () { return armar(); }).then(function () { msg(borrar ? "Plan borrado: la ruta vuelve al reparto por sucursales de cada supervisor." : "Guardado. La ruta de esta semana ya sigue el plan por día.", "ok"); pintar(); }, function (e) { msg(errTxt(e), "bad"); ev.target.disabled = false; });
         }
-        c.appendChild(el("div", { class: "op-acc", style: "margin-top:10px" }, [
+        c.appendChild(el("div", { class: "op-acc", style: "margin-top:8px" }, [
             el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar y volver a armar la ruta", onclick: function (ev) { guardar(ev, false); } }),
             modoPlan() ? el("button", { type: "button", class: "op-btn", text: "Borrar el plan", onclick: function (ev) { if (confirm("¿Borrar el plan por día? La ruta vuelve al reparto de abajo.")) guardar(ev, true); } }) : null]));
         return c;
@@ -493,7 +493,7 @@
     /* Dirección: qué sucursales tiene cada supervisor, la jornada y las metas. */
     function configAsignacion(lista) {
         var sups = activosSup(), as = Object.assign({}, asignacion());
-        var c = el("section", { class: "op-card", style: "margin-top:12px" }, [el("h2", { text: "Sucursales de cada supervisor" }),
+        var c = el("section", { class: "op-card", style: "margin-top:16px" }, [el("h2", { text: "Sucursales de cada supervisor" }),
             el("p", { class: "op-muted", text: modoPlan() ? "Ahora manda el «Plan por día» de arriba: este reparto se usa solo si borrás el plan. Las metas y el crecimiento sí se usan siempre." : "Cada supervisor recorre solo sus sucursales, toda la semana; las que tienen más alumnos se visitan más veces. Sin asignar, la ruta reparte todas entre todos." })]);
         if (!sups.length) { c.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay supervisores: aparecen al abrir la Hoja de ruta con su usuario." })); return c; }
         var tam = el("input", { type: "text", value: sups.length === 2 ? "5, 6" : "", placeholder: "Ej.: 5, 6", style: "width:90px" });
@@ -517,7 +517,7 @@
         function cuenta() { resumen.textContent = sups.map(function (u) { return u.nombre + ": " + Object.keys(as).filter(function (k) { return as[k] === u.key; }).length; }).join(" · "); }
         pintarSel(); c.appendChild(tabla); c.appendChild(resumen);
         var ini = el("input", { type: "time", value: cfg("hora_inicio", "08:00") }), hs = el("input", { type: "number", min: "4", max: "12", value: String(cfg("horas", 8)) }), vpd = el("input", { type: "number", min: "1", max: "4", value: String(cfg("visitas_por_dia", 2)) }), cre = el("input", { type: "number", min: "0", max: "50", value: String(cfg("crecimiento", 10)) });
-        c.appendChild(el("div", { class: "rt-form", style: "margin-top:10px" }, [el("label", { class: "op-campo" }, ["Entrada", ini]), el("label", { class: "op-campo" }, ["Horas del turno", hs]), el("label", { class: "op-campo" }, ["Visitas por día", vpd]), el("label", { class: "op-campo" }, ["Meta: crecer sobre el promedio de 3 meses (%)", cre])]));
+        c.appendChild(el("div", { class: "rt-form", style: "margin-top:8px" }, [el("label", { class: "op-campo" }, ["Entrada", ini]), el("label", { class: "op-campo" }, ["Horas del turno", hs]), el("label", { class: "op-campo" }, ["Visitas por día", vpd]), el("label", { class: "op-campo" }, ["Meta: crecer sobre el promedio de 3 meses (%)", cre])]));
         var metas = Object.assign({}, cfg("metas", {}) || {});
         var mm = el("details", {}, [el("summary", { text: "Meta mensual a mano por sucursal (opcional)" })].concat(lista.filter(function (s) { return s.activa !== false; }).map(function (s) {
             var i = el("input", { type: "number", min: "0", placeholder: "automática", value: metas[s.key] ? String(metas[s.key]) : "", style: "width:110px" });
@@ -525,7 +525,7 @@
             return el("label", { class: "rt-chk", style: "justify-content:space-between" }, [s.nombre, i]);
         })));
         c.appendChild(mm);
-        c.appendChild(el("div", { class: "op-acc", style: "margin-top:10px" }, [el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar y volver a armar la ruta", onclick: function (ev) {
+        c.appendChild(el("div", { class: "op-acc", style: "margin-top:8px" }, [el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar y volver a armar la ruta", onclick: function (ev) {
             ev.target.disabled = true;
             M.config = Object.assign({}, M.config || {}, { asignacion: as, hora_inicio: ini.value || "08:00", horas: Number(hs.value) || 8, visitas_por_dia: Math.max(1, Math.min(4, Number(vpd.value) || 2)), crecimiento: Number(cre.value) || 0, metas: metas, fecha_mod: ahora(), por: M.nombre });
             col("sup_config").doc("general").set(M.config).then(function () { return armar(); }).then(function () { msg("Guardado. La ruta de esta semana ya usa las sucursales de cada supervisor.", "ok"); pintar(); }, function (e) { msg(errTxt(e), "bad"); ev.target.disabled = false; });

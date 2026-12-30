@@ -359,7 +359,7 @@
         return barra;
     }
     function vistaArchivo(a) {
-        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" }), hs = S.hojas[a.id];
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:16px" }), hs = S.hojas[a.id];
         if (!enlacesDe(a).length) {
             w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: nombreDe(a) }), el("p", { class: "pe-vacio", text: "Todavía no está enlazada la planilla. " + (S.admin ? "Andá a «Enlazar planillas» y pegá el enlace de Google Sheets." : "") }), el("p", { class: "op-muted", text: a.ayuda })]));
             return w;
@@ -371,7 +371,7 @@
             sec.appendChild(el("div", { class: "pe-cab" }, [el("h2", { text: tit }), el("span", {}, [el("a", { href: r.url, target: "_blank", rel: "noopener", text: "Abrir en Google Sheets ↗" }), el("span", { class: "pe-hora", text: S.ultima ? " · leído " + hora(S.ultima) : "" })])]));
             if (r.error) { sec.appendChild(el("p", { class: "op-msg is-bad", text: r.error })); w.appendChild(sec); return; }
             if (!r.hoja.filas.length) { sec.appendChild(el("p", { class: "pe-vacio", text: "La pestaña está vacía." })); w.appendChild(sec); return; }
-            var cuerpo = el("div", { style: "display:flex;flex-direction:column;gap:12px" });
+            var cuerpo = el("div", { style: "display:flex;flex-direction:column;gap:16px" });
             var dibujar = function (hoja, nota) {
                 cuerpo.textContent = "";
                 if (nota) cuerpo.appendChild(nota);
@@ -393,7 +393,7 @@
     var CAT = { alquiler: "Alquiler", servicios_basicos: "Servicios básicos", sueldos: "Sueldos", mercaderia: "Mercadería", impuestos: "Impuestos", mantenimiento: "Mantenimiento", marketing: "Marketing", otros: "Otros" };
     /* Cuentas por pagar: primero las de la planilla del punto de equilibrio, con las prioridades numeradas para el contador. */
     function vistaPagar() {
-        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:16px" });
         /* arriba: los compromisos con su fecha (por día, semana y calendario) y el registro de pagos en la planilla */
         if (window.PAGOS) { var pg = el("section", { class: "op-card", id: "c-pagos" }); w.appendChild(pg); PAGOS.montar(pg, "h2"); }
         var c = el("section", { class: "op-card" }); w.appendChild(c);
@@ -417,16 +417,16 @@
         ]));
         if (resumen) return sec;
         var cats = Object.keys(t.cat).sort(function (x, y) { return t.cat[y] - t.cat[x]; });
-        if (cats.length) sec.appendChild(el("div", { class: "pe-scroll", style: "max-height:none;margin-top:12px" }, [el("table", { class: "pe-tabla" }, [el("thead", {}, [el("tr", {}, [el("th", { text: "Categoría" }), el("th", { class: "is-num", text: "Saldo" })])]),
+        if (cats.length) sec.appendChild(el("div", { class: "pe-scroll", style: "max-height:none;margin-top:16px" }, [el("table", { class: "pe-tabla" }, [el("thead", {}, [el("tr", {}, [el("th", { text: "Categoría" }), el("th", { class: "is-num", text: "Saldo" })])]),
             el("tbody", {}, cats.map(function (k) { return el("tr", {}, [el("td", { text: CAT[k] || k }), el("td", { class: "is-num", text: plata(t.cat[k]) })]); }))])]));
-        if (t.lista.length) sec.appendChild(el("div", { class: "pe-scroll", style: "margin-top:12px" }, [el("table", { class: "pe-tabla" }, [el("thead", {}, [el("tr", {}, ["Proveedor", "Concepto", "Vence", "Tipo", "Saldo"].map(function (x, i) { return el("th", { class: i === 4 ? "is-num" : "", text: x }); }))]),
+        if (t.lista.length) sec.appendChild(el("div", { class: "pe-scroll", style: "margin-top:16px" }, [el("table", { class: "pe-tabla" }, [el("thead", {}, [el("tr", {}, ["Proveedor", "Concepto", "Vence", "Tipo", "Saldo"].map(function (x, i) { return el("th", { class: i === 4 ? "is-num" : "", text: x }); }))]),
             el("tbody", {}, t.lista.map(function (c) { var venc = c.estado_pago === "vencida"; return el("tr", {}, [el("td", { text: c.proveedor || "" }), el("td", { text: c.concepto || c.descripcion || "" }), el("td", { class: venc ? "is-neg" : "", text: (c.fecha_vencimiento || "") + (venc ? " · vencida" : "") }), el("td", { text: c.tipo_costo === "fijo" ? "Fijo" : "Variable" }), el("td", { class: "is-num", text: plata(c.saldo) })]); }))])]));
         return sec;
     }
 
     /* ---------- resumen: lo clave de cada archivo + cuentas por pagar ---------- */
     function vistaResumen() {
-        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:16px" });
         ARCH.forEach(function (a) {
             var hs = S.hojas[a.id] || [], cl = [];
             hs.forEach(function (r) { if (r.hoja) cl = cl.concat(clavesDe(a, r.hoja, r.url)); });
@@ -479,7 +479,7 @@
     }
     function kpi(t, v, nota, cls) { return el("div", { class: "pe-kpi" + (cls ? " " + cls : "") }, [el("span", { text: t }), el("b", { text: v }), nota ? el("small", { text: nota }) : null]); }
     function vistaTesoreria() {
-        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:16px" });
         if (!TES.listo) {
             if (!TES.leyendo) leerTes().then(function () { if (S.vista === "tesoreria") pintar(); });
             w.appendChild(el("p", { class: "op-muted", text: "Leyendo ventas, compromisos y caja…" })); return w;
@@ -499,7 +499,7 @@
         var esc = el("select", { id: "tes-esc" }, [[1, "Lo proyectado"], [0.9, "10 % menos"], [0.8, "20 % menos"], [0.7, "30 % menos"]].map(function (o) { return el("option", { value: o[0], text: o[1], selected: TES.factor === o[0] }); }));
         esc.addEventListener("change", function () { TES.factor = Number(esc.value); pintar(); });
         var vieja = caja != null && TES.saldo.fecha < T.mas(hoy, -6);
-        var sec = el("section", { class: "op-card", style: "display:flex;flex-direction:column;gap:12px" }, [el("h2", { text: "Tesorería: las próximas 13 semanas" }),
+        var sec = el("section", { class: "op-card", style: "display:flex;flex-direction:column;gap:16px" }, [el("h2", { text: "Tesorería: las próximas 13 semanas" }),
             el("p", { class: "op-muted", style: "margin:0", text: "Cuánto entra, cuánto sale y si la caja alcanza, del " + diaMes(r.desde) + " al " + diaMes(r.hasta) + "." }),
             el("div", { class: "pe-fil" }, [el("label", { for: "tes-caja", text: "Caja y bancos hoy (" + MON + ")" }), ent, guardar, el("label", { for: "tes-esc", text: "Si se vende" }), esc]),
             caja == null ? el("p", { class: "op-msg is-warn", text: "Falta cargar cuánto hay hoy en caja y bancos. Mientras tanto la cuenta arranca en cero." })
@@ -526,7 +526,7 @@
             return ab && its.length ? [tr, el("tr", { class: "pe-desp" }, [el("td", { colspan: "6" }, [detalle(its)])])] : [tr];
         };
         var cab = ["Semana", "Entra", "Sale", "Diferencia", r.conSaldo ? "Caja al cierre" : "Acumulado", "Pagando lo atrasado"];
-        w.appendChild(el("section", { class: "op-card", style: "display:flex;flex-direction:column;gap:10px" }, [el("h2", { text: "Semana a semana" }), el("p", { class: "op-muted", style: "margin:0", text: "Tocá una semana para ver qué se paga." }),
+        w.appendChild(el("section", { class: "op-card", style: "display:flex;flex-direction:column;gap:8px" }, [el("h2", { text: "Semana a semana" }), el("p", { class: "op-muted", style: "margin:0", text: "Tocá una semana para ver qué se paga." }),
             el("div", { class: "pe-scroll", style: "max-height:none" }, [el("table", { class: "pe-tabla" }, [el("thead", {}, [el("tr", {}, cab.map(function (c, i) { return el("th", { class: i ? "is-num" : "", style: "max-width:none", text: c }); }))]),
                 el("tbody", {}, [].concat.apply(r.atrasados.length ? fila("atr", ["Ya vencido", null, r.atrasado, null, null, null], r.atrasados, "is-grupo") : [], r.semanas.map(function (s) { return fila(s.desde, [diaMes(s.desde) + " al " + diaMes(s.hasta), s.ing, s.eg, s.neto, s.saldo, s.saldoAtr], s.items); })))])])]));
 
@@ -546,7 +546,7 @@
 
     /* ---------- enlazar planillas ---------- */
     function vistaConfig() {
-        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" }), ent = {};
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:16px" }), ent = {};
         w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Cómo enlazar una planilla de Google Sheets" }), el("ol", { class: "pe-pasos" }, [
             el("li", { text: "Abrí la planilla en Google Sheets → botón «Compartir» → en «Acceso general» elegí «Cualquier persona con el enlace» → «Lector»." }),
             el("li", { text: "Abrí la pestaña que querés ver y copiá el enlace de la barra del navegador (termina en #gid=…)." }),
@@ -559,7 +559,7 @@
             var hijos = [el("b", { text: a.nombre }), el("small", { class: "op-muted", text: a.ayuda })];
             if (a.id === "tercero") { var n = el("input", { type: "text", maxlength: "40", placeholder: "Nombre (por ejemplo: Flujo de caja)", value: S.cfg.tercero_nombre || "" }); ent.tercero_nombre = n; hijos.push(el("label", { class: "op-campo" }, ["Nombre del archivo", n])); }
             hijos.push(el("label", { class: "op-campo" }, ["Enlace de Google Sheets (uno por pestaña)", ta]));
-            form.appendChild(el("div", { class: "op-card", style: "display:flex;flex-direction:column;gap:6px" }, hijos));
+            form.appendChild(el("div", { class: "op-card", style: "display:flex;flex-direction:column;gap:8px" }, hijos));
         });
         var g = el("button", { type: "button", class: "op-btn is-fuerte", text: "Guardar y leer las planillas", onclick: function () {
             var d = { fecha_mod: new Date().toISOString(), por: S.nombre }, malos = [];

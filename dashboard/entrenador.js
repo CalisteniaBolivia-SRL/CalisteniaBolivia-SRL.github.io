@@ -159,7 +159,7 @@
         v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "¿Diste la clase?" }),
             el("p", { class: "op-muted", text: "Marcala al terminar cada turno: cuenta para tu puntaje del mes y para el trabajador del mes." }),
             el("div", { class: "me-form" }, [el("label", {}, ["Sucursal", suc]), el("label", {}, ["Turno", tur]), el("label", {}, ["Alumnos", alu]), el("label", { style: "grid-column:1/-1" }, ["Nota", nota])]),
-            el("div", { class: "op-acc", style: "margin-top:10px" }, [btn]),
+            el("div", { class: "op-acc", style: "margin-top:8px" }, [btn]),
             mias.length ? el("p", { class: "me-ok", text: "Hoy ya marcaste: " + mias.map(function (d) { return d.turno + " en " + d.sucursal + " (" + d.alumnos + " alumnos)"; }).join(" · ") }) : null]));
     }
 
@@ -191,7 +191,7 @@
             [["historia", "Historia"], ["post", "Post"]].forEach(function (f) {
                 var cv = el("canvas", { "aria-label": f[1] });
                 ARTE.dibujar(cv, { formato: f[0], foto: M.foto, nombre: gane.nombre, sucursal: gane.sucursal, mes: C.nombreMes(gane.mes), pais: PAIS });
-                caja.appendChild(el("div", { style: "display:flex;flex-direction:column;gap:6px" }, [cv, el("button", { type: "button", class: "op-btn is-fuerte", text: "Bajar " + f[1], onclick: function () { ARTE.bajar(cv, "trabajador-del-mes-" + f[0]); } })]));
+                caja.appendChild(el("div", { style: "display:flex;flex-direction:column;gap:8px" }, [cv, el("button", { type: "button", class: "op-btn is-fuerte", text: "Bajar " + f[1], onclick: function () { ARTE.bajar(cv, "trabajador-del-mes-" + f[0]); } })]));
             });
             v.appendChild(sec);
         }
@@ -210,11 +210,11 @@
         [mes, ant].forEach(function (m) {
             var l = M.ganadores.filter(function (g) { return g.mes === m; }).sort(function (a, b) { return a.sucursal.localeCompare(b.sucursal); });
             if (!l.length) return;
-            v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Trabajadores del mes · " + C.nombreMes(m) }), el("ul", { style: "margin:0;padding-left:18px;line-height:1.9" }, l.map(function (g) {
+            v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Trabajadores del mes · " + C.nombreMes(m) }), el("ul", { style: "margin:0;padding-left:16px;line-height:1.9" }, l.map(function (g) {
                 return el("li", {}, [el("b", { text: g.sucursal + ": " }), g.nombre + (g.uid === M.yo ? " (¡vos!)" : "")]);
             }))]));
         });
-        if (M.misPremios.length) v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Mis reconocimientos" }), el("ul", { style: "margin:0;padding-left:18px;line-height:1.9" }, M.misPremios.map(function (g) {
+        if (M.misPremios.length) v.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Mis reconocimientos" }), el("ul", { style: "margin:0;padding-left:16px;line-height:1.9" }, M.misPremios.map(function (g) {
             return el("li", { text: "Trabajador del mes · " + C.nombreMes(g.mes) + " · " + g.sucursal });
         }))]));
     }
@@ -235,9 +235,9 @@
             col("cl_foto").doc(M.yo).set({ img: nueva, nombre: (M.nombre || "").slice(0, 120), fecha: ahora() }).then(function () { M.foto = nueva; msg("Foto guardada.", "ok"); pintar(); }, function (e) { msg(errTxt(e), "bad"); btn.disabled = false; });
         };
         card.appendChild(prev);
-        card.appendChild(el("div", { class: "me-form", style: "margin-top:10px" }, [el("label", {}, ["Elegí o sacá una foto", file])]));
+        card.appendChild(el("div", { class: "me-form", style: "margin-top:8px" }, [el("label", {}, ["Elegí o sacá una foto", file])]));
         card.appendChild(el("label", { style: "display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--kt-D6D8DC);margin-top:8px" }, [ok, "Autorizo a Calistenia Company a usar esta foto en mis reconocimientos, en redes sociales y en el cuadro impreso."]));
-        card.appendChild(el("div", { class: "op-acc", style: "margin-top:10px" }, [btn]));
+        card.appendChild(el("div", { class: "op-acc", style: "margin-top:8px" }, [btn]));
         v.appendChild(card);
     }
 

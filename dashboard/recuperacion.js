@@ -781,7 +781,7 @@
         });
         return el("div", { class: "pl-foto" }, [
             el("span", { class: "pl-promo-k", text: "Arte gráfico para enviar con el texto" }),
-            f ? el("img", { src: f, alt: "Arte de " + s.titulo, style: "display:block;max-width:100%;max-height:160px;margin:6px 0;object-fit:contain" }) : null,
+            f ? el("img", { src: f, alt: "Arte de " + s.titulo, style: "display:block;max-width:100%;max-height:160px;margin:8px 0;object-fit:contain" }) : null,
             el("div", {}, [btn, inp, aviso, f ? el("button", { "data-op": "atencion", type: "button", class: "co-btn", text: "Quitar arte", onclick: function () { ATC_fotos.quitarGrupo(s.id).catch(function (e) { alert("No se pudo quitar: " + ((e && e.message) || e)); }); } }) : null])
         ]);
     }

@@ -9,8 +9,8 @@
     function esDireccion() { try { var x = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); return !!(x && x.vence > Date.now() && (x.tableros || []).indexOf("direccion") >= 0); } catch (e) { return false; } }
     var franja = document.createElement("div"); franja.className = "apv-aviso"; franja.hidden = true; franja.setAttribute("role", "status");
     var css = document.createElement("style");
-    css.textContent = ".apv-aviso{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:10px 16px;background:#121316;color:#E6E7E9;border-bottom:1px solid #2B2E33;border-left:3px solid #E30613;font-size:13px;position:relative;z-index:5}"
-        + ".apv-aviso[hidden]{display:none}.apv-aviso b{color:#FFFFFF}.apv-aviso a,.apv-aviso button{font:inherit;font-size:12px;font-weight:600;padding:5px 12px;border:1px solid #5A5F66;background:none;color:#FFFFFF;cursor:pointer;text-decoration:none;border-radius:0}"
+    css.textContent = ".apv-aviso{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:8px 16px;background:#121316;color:#E6E7E9;border-bottom:1px solid #2B2E33;border-left:3px solid #E30613;font-size:13px;position:relative;z-index:5}"
+        + ".apv-aviso[hidden]{display:none}.apv-aviso b{color:#FFFFFF}.apv-aviso a,.apv-aviso button{font:inherit;font-size:12px;font-weight:600;padding:4px 16px;border:1px solid #5A5F66;background:none;color:#FFFFFF;cursor:pointer;text-decoration:none;border-radius:0}"
         + ".apv-aviso a{background:#E30613;border-color:#E30613}.apv-aviso small{color:#9AA0A6}"
         + "html[data-theme=light] .apv-aviso{background:#FFFFFF;color:#1A1D21;border-bottom-color:#D9DCE1}html[data-theme=light] .apv-aviso b{color:#1A1D21}html[data-theme=light] .apv-aviso button{color:#1A1D21;border-color:#B8BDC5}html[data-theme=light] .apv-aviso small{color:#5A6068}";
     document.head.appendChild(css);

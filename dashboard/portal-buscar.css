@@ -1,14 +1,14 @@
 /* Portal · buscador de módulos. Colores de sobrio.css: sirve en oscuro y en blanco. */
 .pb { position: relative; max-width: 720px; }
 .pb[hidden], .pb-lista[hidden] { display: none; }
-.pb-campo { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 13px 16px; border: 1px solid var(--s-linea-2); border-radius: 0; background: var(--s-panel); color: var(--s-blanco); -webkit-appearance: none; appearance: none; }
+.pb-campo { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 16px 16px; border: 1px solid var(--s-linea-2); border-radius: 0; background: var(--s-panel); color: var(--s-blanco); -webkit-appearance: none; appearance: none; }
 .pb-campo:focus-visible { outline: 1px solid var(--s-plata); outline-offset: 0; }
 .pb-lista { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; max-height: min(460px, 60vh); overflow-y: auto; background: var(--s-panel); border: 1px solid var(--s-linea-2); border-top: 0; box-shadow: 0 12px 28px rgba(0, 0, 0, .35); }
-.pb-item { display: block; padding: 10px 16px; border-left: 3px solid transparent; border-bottom: 1px solid var(--s-linea); color: var(--s-blanco); text-decoration: none; }
+.pb-item { display: block; padding: 8px 16px; border-left: 3px solid transparent; border-bottom: 1px solid var(--s-linea); color: var(--s-blanco); text-decoration: none; }
 .pb-item:last-child { border-bottom: 0; }
 .pb-item:hover, .pb-item.is-on { background: var(--s-panel-2); }
 .pb-item.is-on { border-left-color: #E30613; }
 .pb-nombre { display: block; font-weight: 600; font-size: 15px; }
 .pb-nombre small { margin-left: 8px; font-weight: 400; font-size: 13px; color: var(--s-plata-2); }
 .pb-det { display: block; margin-top: 2px; font-size: 13px; color: var(--s-plata-2); }
-.pb-nada { margin: 0; padding: 14px 16px; font-size: 14px; color: var(--s-plata); overflow-wrap: anywhere; }
+.pb-nada { margin: 0; padding: 16px 16px; font-size: 14px; color: var(--s-plata); overflow-wrap: anywhere; }

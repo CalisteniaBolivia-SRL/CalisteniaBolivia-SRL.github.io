@@ -17,7 +17,7 @@ html, body { margin: 0; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); f
 #dash-root { padding: 0; }
 .dash-select {
     font: inherit; color: var(--color-fg); background-color: var(--color-panel); border: 1px solid var(--color-border-line);
-    padding: 6px 30px 6px 10px; border-radius: 0; appearance: none; -webkit-appearance: none;
+    padding: 8px 32px 8px 8px; border-radius: 0; appearance: none; -webkit-appearance: none;
     background-image: linear-gradient(45deg, transparent 50%, var(--kb-A4A8AF) 50%), linear-gradient(135deg, var(--kb-A4A8AF) 50%, transparent 50%);
     background-position: calc(100% - 15px) 55%, calc(100% - 10px) 55%; background-size: 5px 5px; background-repeat: no-repeat;
 }
@@ -32,9 +32,9 @@ html, body { margin: 0; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); f
 
 /* Barra superior de los tableros: volver al portal */
 .cm-barra { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 10px max(16px, env(safe-area-inset-left, 0px)); border-bottom: 1px solid var(--kl-2B2E33); background: var(--kb-0D0E10); font-size: 13px; }
-.cm-barra a, .cm-barra button { color: var(--kt-D6D8DC); text-decoration: none; font: inherit; background: none; border: 1px solid var(--kl-2B2E33); padding: 4px 10px; cursor: pointer; }
+.cm-barra a, .cm-barra button { color: var(--kt-D6D8DC); text-decoration: none; font: inherit; background: none; border: 1px solid var(--kl-2B2E33); padding: 4px 8px; cursor: pointer; }
 .cm-barra a:hover, .cm-barra button:hover { border-color: #E30613; color: var(--kt-FFFFFF); }
 .cm-barra .cm-quien { color: var(--kt-A4A8AF); }
-.cm-aviso-sesion { margin: 16px; padding: 14px 16px; border: 1px solid #D9AE5B; background: var(--kb-1D2024); color: var(--kt-FFFFFF); display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
-.cm-aviso-sesion button { font: inherit; font-weight: 600; color: #FFFFFF; background: #B8050F; border: 0; padding: 8px 14px; cursor: pointer; }
+.cm-aviso-sesion { margin: 16px; padding: 16px 16px; border: 1px solid #D9AE5B; background: var(--kb-1D2024); color: var(--kt-FFFFFF); display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.cm-aviso-sesion button { font: inherit; font-weight: 600; color: #FFFFFF; background: #B8050F; border: 0; padding: 8px 16px; cursor: pointer; }
 body.cm-muro .cm-barra { display: none; }

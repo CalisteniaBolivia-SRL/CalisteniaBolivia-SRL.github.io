@@ -78,7 +78,7 @@
             if (M.sucursales.some(function (x) { return x.key === key; })) { msg("Esa sucursal ya está.", "warn"); return; }
             M.sucursales.push({ key: key, nombre: n }); pintar(); editar({ id: Q.idSucursal(key), sucursal: key, nombre: n });
         });
-        box.appendChild(el("div", { class: "op-acc", style: "margin-top:12px" }, [nombre, b]));
+        box.appendChild(el("div", { class: "op-acc", style: "margin-top:16px" }, [nombre, b]));
     }
 
     /* ---------- cargar / cambiar ---------- */

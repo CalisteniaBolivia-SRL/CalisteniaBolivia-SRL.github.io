@@ -165,12 +165,12 @@
         var falta = P.TABS_PE.filter(function (t) { return (S.cerradas || {})[t] && !(S.cargado || {})[t]; });
         var tr = function (n, val, cls, nota) { return el("tr", { class: cls || "" }, [el("td", {}, [n, nota ? el("small", { class: "py-soloFalta", text: nota }) : null])].concat(ks.map(function (k) { var v = val(k); return el("td", { text: v > 0 ? fmt(v) : "—" }); }))); };
         var w = el("section", { class: "op-card", id: "py-historial" }, [el("div", { class: "py-cab" }, [el("h2", { text: "Historial de egresos · mes por mes" }), el("span", { class: "op-muted", text: "El costo completo de cada mes, también lo que ya se pagó. Con esto se arma el proyectado." })]),
-            el("div", { class: "py-scroll", style: "margin-top:10px" }, [el("table", { class: "py-tabla" }, [el("thead", {}, [el("tr", {}, [el("th", { text: "Egreso" })].concat(ks.map(function (k) { return el("th", { text: nomMes(k) }); })))]),
+            el("div", { class: "py-scroll", style: "margin-top:8px" }, [el("table", { class: "py-tabla" }, [el("thead", {}, [el("tr", {}, [el("th", { text: "Egreso" })].concat(ks.map(function (k) { return el("th", { text: nomMes(k) }); })))]),
                 el("tbody", {}, filas.map(function (t) { return tr(nomTab(t), function (k) { return R[k][t]; }, "", falta.indexOf(t) >= 0 ? "Solo lo pendiente" : (S.cargado || {})[t] ? "Cargado el " + String(S.cargado[t].fecha).slice(0, 10).split("-").reverse().join("/") : ""); })
                     .concat([tr("Total de sucursales", function (k) { return total(k, function (t) { return P.PISO_SUC.indexOf(t) >= 0; }); }, "is-total"), tr("Total con responsabilidades", function (k) { return total(k, function () { return true; }); }, "is-total")]))])])]);
         if (falta.length) w.setAttribute("data-res", falta.length === 1 ? "Falta 1 archivo" : "Faltan " + falta.length + " archivos");
-        if (falta.length) w.appendChild(el("div", { class: "op-msg is-warn", style: "margin-top:10px" }, [el("p", { style: "margin:0 0 6px", text: "Estos archivos son privados y el tablero no puede abrir su «Historial». De ellos solo se ve lo que falta pagar, así que sus meses quedan incompletos:" }),
-            el("ul", { style: "margin:0;padding-left:18px" }, falta.map(function (t) { return el("li", {}, [nomTab(t) + " "].concat(S.cerradas[t].map(function (x) { return el("a", { href: x.url, target: "_blank", rel: "noopener", text: (x.n || "Abrir") + " ↗ " }); }))); }))]));
+        if (falta.length) w.appendChild(el("div", { class: "op-msg is-warn", style: "margin-top:8px" }, [el("p", { style: "margin:0 0 8px", text: "Estos archivos son privados y el tablero no puede abrir su «Historial». De ellos solo se ve lo que falta pagar, así que sus meses quedan incompletos:" }),
+            el("ul", { style: "margin:0;padding-left:16px" }, falta.map(function (t) { return el("li", {}, [nomTab(t) + " "].concat(S.cerradas[t].map(function (x) { return el("a", { href: x.url, target: "_blank", rel: "noopener", text: (x.n || "Abrir") + " ↗ " }); }))); }))]));
         var av = el("p", { class: "op-msg", role: "status" }), ar = el("input", { type: "file", accept: ".csv,.txt", id: "py-hist-arch" }), sl = el("select", { id: "py-hist-tab" }, P.TABS_PE.map(function (t) { return el("option", { value: t, text: nomTab(t), selected: t === (falta[0] || P.TABS_PE[0]) ? "selected" : null }); })), tx = el("textarea", { id: "py-hist-txt", rows: "4", placeholder: "Pegá acá la hoja «Historial» copiada de Google Sheets (con los títulos de los meses)" });
         ar.addEventListener("change", function () { var f = ar.files && ar.files[0]; if (!f) return; var fr = new FileReader(); fr.onload = function () { guardarHistorial(fr.result, null, av); ar.value = ""; }; fr.readAsText(f); });
         w.appendChild(el("details", { class: "py-hist-carga" }, [el("summary", { text: "Cargar historial" }), el("label", {}, [el("span", { text: "Un archivo con todos los historiales" }), ar]),
@@ -489,7 +489,7 @@
     /* Qué préstamos del crowdfunding se pagan con la venta, en el orden más conveniente. */
     function tablaDeuda(p) {
         var D = p.deuda;
-        if (!D) return el("p", { class: "op-msg is-warn", style: "margin-top:10px", text: (S.prest && S.prest.length === 0 && (S.cf || []).length ? "Leí la planilla «Crowdfunding» pero no encontré la lista de préstamos (una fila por préstamo, con el nombre, lo invertido y el interés anual)." : "Sin la planilla «Crowdfunding» enlazada no se puede simular qué deuda se paga con la venta.") + " Por ahora la venta entra completa a la caja." });
+        if (!D) return el("p", { class: "op-msg is-warn", style: "margin-top:8px", text: (S.prest && S.prest.length === 0 && (S.cf || []).length ? "Leí la planilla «Crowdfunding» pero no encontré la lista de préstamos (una fila por préstamo, con el nombre, lo invertido y el interés anual)." : "Sin la planilla «Crowdfunding» enlazada no se puede simular qué deuda se paga con la venta.") + " Por ahora la venta entra completa a la caja." });
         var t = D.lista.reduce(function (a, l) { a.cap += l.saldo; a.i += l.interesMes; a.q += l.interesQueda; return a; }, { cap: 0, i: 0, q: 0 });
         var filas = D.lista.map(function (l) {
             return el("tr", { class: l.completo ? "op-muted" : "" }, [el("td", {}, [l.acreedor, l.grupo ? el("small", { class: "py-nota", text: l.grupo }) : null]), el("td", { text: l.tasa != null ? (Math.round(l.tasa * 100) / 100) + " %" : "—" }),
@@ -789,7 +789,7 @@
             tr.onclick = function () { S.anio = S.anio === a.anio ? null : a.anio; pintar(); };
             tb.appendChild(tr);
             if (S.anio === a.anio) p.meses.filter(function (m) { return m.mes.slice(0, 4) === String(a.anio); }).forEach(function (m) {
-                var ab = !!S.mesA[m.mes], trM = el("tr", { "data-mes": m.mes, class: m.mes === p.mesHoy ? "is-hoy" : "", title: "Ver los egresos de " + nomMes(m.mes) }, [el("td", { style: "padding-left:26px" }, [el("button", { type: "button", class: "pe-abrir", "aria-expanded": ab ? "true" : "false", text: (ab ? "▾ " : "▸ ") + nomMes(m.mes) }), tag(m.migrado || (m.fuenteIng === "proy" && m.fuenteGas === "proy") ? "proy" : m.fuenteIng === "curso" ? "curso" : m.fuenteIng === "real" && (m.fuenteGas === "real" || m.fuenteGas === "sin") ? "real" : "mixto")]),
+                var ab = !!S.mesA[m.mes], trM = el("tr", { "data-mes": m.mes, class: m.mes === p.mesHoy ? "is-hoy" : "", title: "Ver los egresos de " + nomMes(m.mes) }, [el("td", { style: "padding-left:24px" }, [el("button", { type: "button", class: "pe-abrir", "aria-expanded": ab ? "true" : "false", text: (ab ? "▾ " : "▸ ") + nomMes(m.mes) }), tag(m.migrado || (m.fuenteIng === "proy" && m.fuenteGas === "proy") ? "proy" : m.fuenteIng === "curso" ? "curso" : m.fuenteIng === "real" && (m.fuenteGas === "real" || m.fuenteGas === "sin") ? "real" : "mixto")]),
                     el("td", { text: fmt(m.ingresos), title: m.fuenteIng === "curso" ? "Proyectado (" + p.baseIng.texto + "). Cobrado hasta hoy: " + plata(m.realHasta) + "; lo real entra cuando cierra el mes" : m.fuenteIng === "real" ? "Ingreso real del sistema" : "Proyectado" }),
                     el("td", { text: fmtN(m.egresos), title: m.fuenteGas === "sin" ? "Antes de la planilla: sin egresos" : (m.fuenteGas === "real" ? "Egreso de la planilla" : "Proyectado") + (m.extra ? " + intereses " + plata(m.extra) : "") }), celdaRes(m.resultado), el("td", { text: m.ingresos && m.resultado != null ? pct(m.resultado / m.ingresos) : "—" }), el("td", { text: "" })].concat(celD(m)));
                 trM.onclick = function () { if (S.mesA[m.mes]) delete S.mesA[m.mes]; else S.mesA[m.mes] = true; pintar(); };
@@ -797,7 +797,7 @@
             });
         });
         w.appendChild(el("section", { class: "op-card" }, [el("div", { class: "py-cab" }, [el("h2", { text: "Año por año" }), el("span", { class: "op-muted", text: "Ingresos − egresos = resultado. Tocá un año para ver sus meses y un mes para ver sus egresos." + (conD ? " Deuda de crowdfunding: lo que se debe al cerrar cada año; mientras haya deuda se pagan intereses" + (id === "migracion" && p.crowdDespues < 1 ? ", y con la venta queda en cero." : ".") : "") })]),
-            el("div", { class: "py-scroll", style: "margin-top:10px" }, [el("table", { class: "py-tabla" }, [el("thead", {}, [el("tr", {}, ["Año", "Ingresos", "Egresos", "Resultado", "Margen", "Acumulado"].concat(conK ? ["Capital de crowdfunding que se paga"] : []).concat(conD ? ["Intereses de crowdfunding", "Deuda de crowdfunding que queda"] : []).map(function (t) { return el("th", { text: t }); }))]), tb])])]));
+            el("div", { class: "py-scroll", style: "margin-top:8px" }, [el("table", { class: "py-tabla" }, [el("thead", {}, [el("tr", {}, ["Año", "Ingresos", "Egresos", "Resultado", "Margen", "Acumulado"].concat(conK ? ["Capital de crowdfunding que se paga"] : []).concat(conD ? ["Intereses de crowdfunding", "Deuda de crowdfunding que queda"] : []).map(function (t) { return el("th", { text: t }); }))]), tb])])]));
         seguirEncabezado(tb.parentNode);
     }
     /* Intereses de los préstamos sin ningún pago anotado: no están en el gasto mensual, se acumulan. */
@@ -809,7 +809,7 @@
                 el("tfoot", {}, [el("tr", { class: "is-total" }, [el("td", { text: "Total aparte" }), el("td"), el("td"), el("td", { text: fmt(a.mes) }), el("td", { text: fmt(a.mes * 12) })])])])])]);
     }
     function vistaEscenario(id, T) {
-        var p = T[id], esc = E.ESCENARIOS.filter(function (e) { return e.id === id; })[0], w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+        var p = T[id], esc = E.ESCENARIOS.filter(function (e) { return e.id === id; })[0], w = el("div", { style: "display:flex;flex-direction:column;gap:16px" });
         if (id === "migracion") { vistaMigracion(p, T).forEach(function (x) { w.appendChild(x); }); anioPorAnio(p, id, w); return w; }
         var eq = p.equilibrio, ult = p.anios[p.anios.length - 1], doce = p.anios.filter(function (a) { return a.anio > +p.mesHoy.slice(0, 4); }).reduce(function (s, a) { return s + a.resultado; }, 0);
         var anioHoy = p.anios.filter(function (a) { return a.anio === +p.mesHoy.slice(0, 4); })[0];
@@ -818,11 +818,11 @@
         var s1 = el("section", { class: "op-card" }, [el("div", { class: "py-cab" }, [el("h2", { text: esc.nombre }), el("span", { class: "op-muted", text: esc.ayuda })])]);
         /* sin planilla (ni historial) no hay egresos: no se muestra un resultado como si costara 0 */
         var sinGas = !(eq.egresoMes > 0), falta = "Falta enlazar la planilla «Punto de equilibrio» de este país";
-        if (sinGas) { s1.appendChild(el("div", { class: "py-kpis", style: "margin-top:12px" }, [
+        if (sinGas) { s1.appendChild(el("div", { class: "py-kpis", style: "margin-top:16px" }, [
             el("div", { class: "py-kpi is-fuerte" }, [el("span", { text: "Punto de equilibrio (egreso por mes)" }), el("b", { text: "—" }), el("small", { text: falta + " (Puntos de equilibrio → «Enlazar planillas»)." })]),
             el("div", { class: "py-kpi" }, [el("span", { text: "Ingreso por mes" }), el("b", { text: plata(eq.ingresoMes) }), el("small", { text: "Base: " + p.baseIng.texto })]),
             el("div", { class: "py-kpi" }, [el("span", { text: "Ingresos " + (anioHoy ? anioHoy.anio : "") }), el("b", { text: anioHoy ? plata(anioHoy.ingresos) : "—" }), el("small", { text: "Lo real del año + lo que falta proyectado" })])])); }
-        else s1.appendChild(el("div", { class: "py-kpis", style: "margin-top:12px" }, [
+        else s1.appendChild(el("div", { class: "py-kpis", style: "margin-top:16px" }, [
             el("div", { class: "py-kpi is-fuerte" }, [el("span", { text: "Punto de equilibrio (egreso por mes)" }), el("b", { text: plata(eq.egresoMes) }), el("small", { text: "Base: " + p.baseGas.texto + (p.cuotaMes ? " + préstamos y finiquitos de este mes " + plata(p.cuotaMes) + " (después, solo lo que trae la planilla)" : "") + (p.tempMes ? " + proveedores temporales " + plata(p.tempMes) + " (cada uno hasta su último mes)" : "") + (p.extraMes ? " + intereses " + plata(p.extraMes) : "") + (id === "crowdfunding" && !T.manual && T.interes.aparte && T.interes.aparte.mes ? ". Aparte, sin sumar: " + plata(T.interes.aparte.mes) + " de intereses que se acumulan" : "") })]),
             el("div", { class: "py-kpi" }, [el("span", { text: "Ingreso por mes" }), el("b", { text: plata(eq.ingresoMes) }), el("small", { text: "Base: " + p.baseIng.texto })]),
             el("div", { class: "py-kpi " + (eq.margenMes >= 0 ? "is-ok" : "is-bad") }, [el("span", { text: "Resultado por mes" }), el("b", { text: plata(eq.margenMes) }), el("small", { text: "Cubre " + pct(eq.cobertura) + " del equilibrio" })]),
@@ -873,7 +873,7 @@
                 svg.append("text").attr("class", "py-cx-n").attr("text-anchor", "middle").attr("x", x(a.anio) + x.bandwidth() / 2).attr("y", y(Math.max(0, a.gana)) - 6).text(a.abiertas + (W > 760 ? " abiertas" : ""));
             });
         });
-        cont.appendChild(el("p", { class: "op-muted", style: "margin:6px 0 0", text: "La barra es lo que ganamos ese año; el número de arriba, cuántas franquicias hay abiertas al terminarlo." }));
+        cont.appendChild(el("p", { class: "op-muted", style: "margin:8px 0 0", text: "La barra es lo que ganamos ese año; el número de arriba, cuántas franquicias hay abiertas al terminarlo." }));
         return cont;
     }
     function vistaCrecer(p) {
@@ -905,7 +905,7 @@
         });
         tb.appendChild(el("tr", { class: "is-total" }, [el("td", { text: "En " + CX + " años" }), el("td", { text: "+" + X.nuevas }), el("td", { text: fmt(X.abiertas) })].concat(["ventas", "cobro", "cuotas", "gasto"].concat(conD ? ["deuda"] : []).map(function (k) { return cel(X.anios.reduce(function (s2, a) { return s2 + a[k]; }, 0)); })).concat([celdaRes(X.total), el("td")])));
         var comp = [["Sin abrir ninguna", X0]].concat(RITMOS.map(function (q) { return [q[0] + " (" + q[1] + " % por año)", calc(q[1], null)]; })).concat(hayMano || !RITMOS.some(function (q) { return q[1] === ritmo; }) ? [["Tu plan", X]] : []);
-        return el("div", { style: "display:flex;flex-direction:column;gap:14px" }, [
+        return el("div", { style: "display:flex;flex-direction:column;gap:16px" }, [
             bloque("Resultado a " + CX + " años", "Las " + c.sedes + " de hoy como franquicia desde " + mesLargo(p.desde) + ", más las que se van abriendo.", [
                 sinGas ? el("p", { class: "op-msg is-warn", text: "Falta enlazar la planilla «Punto de equilibrio» de este país: no están descontados nuestros gastos de hoy." }) : null,
                 el("div", { class: "py-kpis" }, [
@@ -934,7 +934,7 @@
                 .then(function () { S.aj = a; msg("Ajustes guardados para este país.", "ok"); S.vista = "limpio"; pintar(); }, function (e) { msg(errTxt(e), "bad"); g.disabled = false; });
         } });
         var general = el("section", { class: "op-card" }, [el("h2", { text: "Ajustes de la proyección" }), el("p", { class: "op-muted", text: "Se guardan para este país y valen para las tres versiones. Los meses que ya pasaron siempre usan lo real." }),
-            el("div", { class: "py-form", style: "margin-top:10px" }, [
+            el("div", { class: "py-form", style: "margin-top:8px" }, [
                 campo("crec_ing", "Crecimiento de ingresos por año (%)", "Cuánto suben los ingresos cada año desde el próximo (no se usa con el histórico: ahí manda la tendencia real)."),
                 campo("crec_gas", "Crecimiento de egresos por año (%)", "Inflación de alquileres, sueldos y servicios."),
                 sel("base_ing", "Cómo se proyectan los ingresos", [["doce", "Promedio de los últimos 12 meses cerrados"], ["historico", "Con el histórico: el mismo mes del año pasado × la tendencia de los últimos 12 meses"], ["tres", "Promedio de los 3 últimos meses cerrados"], ["ultimo", "Último mes cerrado"], ["curso", "Mes en curso estimado a fin de mes"]], "Por defecto, el promedio de los últimos 12 meses cerrados (un año completo, con meses buenos y malos). Con el histórico se respeta la temporada de cada mes (enero, julio y diciembre bajan; septiembre y octubre suben). Las otras parten de un monto fijo y crecen con el % de arriba."),
@@ -942,10 +942,10 @@
                 campo("anios", "Años a proyectar", "De 1 a 20.", { step: "1", min: "1", max: "20" }),
                 campo("interes_mes", "Interés de crowdfunding por mes (" + MON + ")", "Solo se usa si la planilla «Crowdfunding» no trae el interés.")
             ]),
-            (S.temps || []).length ? el("div", { style: "margin-top:14px" }, [el("h3", { text: "Proveedores temporales: último mes de cada uno" }), el("p", { class: "op-muted", text: "Vacío: termina con lo que trae la planilla. Los préstamos por pagar y finiquitos terminan solos, con sus cuotas." }),
+            (S.temps || []).length ? el("div", { style: "margin-top:16px" }, [el("h3", { text: "Proveedores temporales: último mes de cada uno" }), el("p", { class: "op-muted", text: "Vacío: termina con lo que trae la planilla. Los préstamos por pagar y finiquitos terminan solos, con sus cuotas." }),
                 el("div", { class: "py-form" }, S.temps.map(function (x) { var i = el("input", { type: "month", value: E.finProv(x.n, A.fin_prov) }); prov[E.norm(x.n)] = i; return el("label", {}, [x.n, i, el("small", { text: plata(x.monto) + " por mes" })]); }))]) : null,
-            el("div", { class: "op-acc", style: "margin-top:12px" }, [g])]);
-        return el("div", { style: "display:flex;flex-direction:column;gap:14px" }, [general]);
+            el("div", { class: "op-acc", style: "margin-top:16px" }, [g])]);
+        return el("div", { style: "display:flex;flex-direction:column;gap:16px" }, [general]);
     }
 
     function avisos() {

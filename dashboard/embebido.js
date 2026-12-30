@@ -12,7 +12,7 @@
     s.textContent = "html.en-crm .cm-barra, html.en-crm .tema-btn, html.en-crm #cm-fb-barra, html.en-crm .cb #cabecera, html.en-crm .cc-autorizar { display: none !important; }" +
         "html.en-crm .op-eyebrow, html.en-crm .op-titulo, html.en-crm .lg-eyebrow, html.en-crm .lg-title, html.en-crm .rp-eyebrow, html.en-crm .rp-titulo, html.en-crm .co-eyebrow, html.en-crm .co-title, html.en-crm .op-top .op-eyebrow ~ .op-muted, html.en-crm .lg-top .lg-eyebrow ~ .lg-muted, html.en-crm .rp-top .rp-eyebrow ~ .rp-muted { display: none !important; }" +
         "html.en-crm .op-top:not([hidden]):has(button, select, input) { display: flex !important; } html.en-crm .op-top, html.en-crm .lg-top, html.en-crm .rp-top, html.en-crm .co-top { padding-bottom: 0 !important; border-bottom: 0 !important; margin-bottom: 0 !important; }" +
-        "html.en-crm .op, html.en-crm .lg, html.en-crm .rp, html.en-crm .co { padding-top: 12px !important; max-width: none !important; }" +
+        "html.en-crm .op, html.en-crm .lg, html.en-crm .rp, html.en-crm .co { padding-top: 16px !important; max-width: none !important; }" +
         "html.en-crm .cb-fit { height: calc(100vh - 24px); } @media (max-width: 760px) { html.en-crm .cb-fit { height: auto; overflow: visible; } }";
     document.head.appendChild(s);
     document.addEventListener("click", function (e) {
