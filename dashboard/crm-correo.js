@@ -67,7 +67,7 @@
         }
         pinta(); return z;
     }
-    function tocar(seg) { E.sucia = true; E.b.probada = false; if (seg) { E.cuenta = null; var l = $("cm-cuenta"); if (l) l.textContent = ""; } clearTimeout(T); T = setTimeout(vista, 700); acciones(); }
+    function tocar(seg) { E.sucia = true; if (seg) { E.cuenta = null; var l = $("cm-cuenta"); if (l) l.textContent = ""; } clearTimeout(T); T = setTimeout(vista, 700); acciones(); }
     function vista() {
         var c = E.b && E.b.contenido; if (E.v !== "editor") return; var p = $("cm-prev"); if (!p) return;
         if (String(c.asunto || "").trim().length < 3 || String(c.cuerpo || "").trim().length < 10) { p.textContent = ""; p.appendChild(el("p", { text: "Escribí el asunto y el texto para ver cómo queda." })); return; }
@@ -84,7 +84,7 @@
             acciones();
         });
     }
-    function guardar() { return pedir("guardar", { id: E.b.id, nombre: E.b.nombre, segmento: E.b.segmento, contenido: E.b.contenido }).then(function (r) { E.b.id = r.id; E.sucia = false; E.b.probada = false; acciones(); D.msg("Guardada.", "ok"); }); }
+    function guardar() { return pedir("guardar", { id: E.b.id, nombre: E.b.nombre, segmento: E.b.segmento, contenido: E.b.contenido }).then(function (r) { E.b.id = r.id; E.sucia = false; E.b.probada = !!r.probada; acciones(); D.msg("Guardada.", "ok"); }); }
     function probar() {
         var i = $("cm-prueba"), a = i.value.trim(); if (!a) { i.focus(); throw new Error("Escribí a qué correo mando la prueba."); }
         return (E.sucia ? guardar() : Promise.resolve()).then(function () { return pedir("probar", { id: E.b.id, correo: a }); }).then(function () { E.b.probada = true; acciones(); D.msg("Prueba enviada a " + a + ". Miralá en el correo antes de aprobar.", "ok"); });
@@ -102,9 +102,9 @@
     }
     function acciones() {
         var z = $("cm-acciones"); if (!z || !E.b) return; var A = E.d.aprueba, listo = E.b.id && !E.sucia && E.b.probada; z.textContent = "";
-        z.appendChild(boton(E.sucia ? "Guardar" : "Guardada", guardar)); if (A) { var b = boton("Aprobar y enviar…", aprobar, true); b.disabled = !listo; z.appendChild(b); }
+        var g = boton(E.sucia ? "Guardar" : "Guardada", guardar); g.disabled = !E.sucia; z.appendChild(g); if (A) { var b = boton("Aprobar y enviar…", aprobar, true); b.disabled = !listo; z.appendChild(b); }
         z.appendChild(boton("Guardar como plantilla", function () { var n = prompt("Nombre de la plantilla", E.b.nombre); if (n) return pedir("plantilla", { nombre: n, contenido: E.b.contenido }).then(function () { return pedir("inicio"); }).then(function (d) { E.d = d; D.msg("Plantilla guardada.", "ok"); }); }));
-        var a = $("cm-falta"); a.textContent = listo ? (A ? "" : "Lista. Avisale a Dirección para que la apruebe.") : !E.b.id || E.sucia ? "Guardala y mandate una prueba" + (A ? " para poder aprobarla." : ". Después la aprueba Dirección.") : "Falta mandar la prueba.";
+        var a = $("cm-falta"); a.textContent = listo ? (A ? "" : "Lista. Avisale a Dirección para que la apruebe.") : E.b.id && E.sucia && E.b.probada ? "Hay cambios sin guardar. Tocá «Guardar». Si cambiaste lo que dice el correo, hay que mandar otra prueba." : !E.b.id || E.sucia ? "Guardala y mandate una prueba" + (A ? " para poder aprobarla." : ". Después la aprueba Dirección.") : "Falta mandar la prueba.";
     }
     function editor() {
         var v = $("cd-vista"), b = E.b, s = b.segmento, k = b.contenido, conPlan = /activos|por_vencer|vencidos/.test(s.tipo);

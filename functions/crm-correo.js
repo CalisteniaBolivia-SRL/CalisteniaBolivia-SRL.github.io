@@ -74,8 +74,9 @@ function crear(deps) {
         async guardar(pais, A, b) {
             const nombre = C.corto(b.nombre, 80); if (nombre.length < 3) throw mal("Ponele un nombre a la campaña.");
             const segmento = L.segmento(b.segmento), contenido = L.contenido(b.contenido || {}, segmento), base = { nombre, segmento, contenido, por: A.uid, nombre_por: A.nombre, editado: iso(), probada: false };
-            if (b.id) { const { r } = await leer(pais, b.id); await cambiar(r, ["borrador"], (c) => Object.assign({}, base, { historial: nota(c, A, "Editó") })); return { id: r.id }; }
-            const id = nuevoId(); await col(pais, "campana").doc(id).set(Object.assign(base, { estado: "borrador", enviados: 0, revisar: 0, historial: nota({}, A, "Creó") })); return { id };
+            /* La prueba vale mientras no cambie lo que dice el correo: guardar sin cambios, o cambiar el nombre o el grupo, no obliga a probar de nuevo. */
+            if (b.id) { const { r } = await leer(pais, b.id); let sigue = false; await cambiar(r, ["borrador"], (c) => { const k = c.contenido || {}; sigue = !!c.probada && Object.keys(contenido).every((x) => contenido[x] === (k[x] || "")); return Object.assign({}, base, { probada: sigue, historial: nota(c, A, "Editó") }); }); return { id: r.id, probada: sigue }; }
+            const id = nuevoId(); await col(pais, "campana").doc(id).set(Object.assign(base, { estado: "borrador", enviados: 0, revisar: 0, historial: nota({}, A, "Creó") })); return { id, probada: false };
         },
         /* Un correo de prueba a una dirección escrita a mano por la persona. */
         async probar(pais, A, b) {

@@ -119,3 +119,9 @@ test("botón: la página se puede escribir sin https", si, () => {
   const c = (u) => L.contenido({ asunto: "Hola", cuerpo: "Texto largo", boton: "Ir", boton_url: u }).boton_url;
   assert.equal(c("calisteniabolivia.com/planes"), "https://calisteniabolivia.com/planes"); assert.equal(c("https://a.test/"), "https://a.test/"); assert.throws(() => c("http://a.test"), /https/); assert.throws(() => c("javascript:alert(1)"), /https/); assert.throws(() => c("hola"), /válido/);
 });
+for (const pais of ["bolivia", "paraguay"]) test(pais + ": guardar después de la prueba no la borra; cambiar lo que dice el correo, sí", si, async () => {
+  const w = mundo(pais), id = await w.lista(), g = (x) => w.pedir(MKT, "guardar", Object.assign({ id, nombre: "Campaña de prueba", segmento: { tipo: "todos" }, contenido: CONT }, x));
+  assert.equal((await g()).probada, true); assert.equal((await g({ nombre: "Otro nombre", segmento: { tipo: "nuevos", dias: 30 } })).probada, true); assert.equal(w.camp(id).probada, true);
+  assert.equal((await g({ contenido: Object.assign({}, CONT, { imagen: "https://a.test/x.jpg" }) })).probada, false); await falla(w.pedir(DIR, "aprobar", { id, esperado: 2 }), /prueba/, 409);
+  await w.pedir(MKT, "probar", { id, correo: "prueba@ejemplo.test" }); await g({ contenido: Object.assign({}, CONT, { imagen: "https://a.test/x.jpg" }) }); assert.ok((await w.pedir(DIR, "aprobar", { id, esperado: 2 })).ok);
+});
