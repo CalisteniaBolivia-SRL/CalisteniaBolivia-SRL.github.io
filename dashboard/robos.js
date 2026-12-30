@@ -17,7 +17,7 @@
     var FUNCION = "https://southamerica-east1-" + ((window.CM_FIREBASE_CONFIG && window.CM_FIREBASE_CONFIG.projectId) || "centro-de-comando-a57cf") + ".cloudfunctions.net/auto";
     var MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
     var hoy = new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10);
-    var M = { mes: hoy.slice(0, 7), alertas: [], dias: {}, baja: null, tipo: "sucursales", estado: "pendientes", gravedad: "", sucursal: "", cliente: "", atc: "", jefas: [], jefasListo: false, turnos: {}, revisando: false };
+    var M = { mes: hoy.slice(0, 7), alertas: [], crudas: [], jefas: [], dias: {}, baja: null, tipo: "sucursales", estado: "pendientes", gravedad: "", sucursal: "", cliente: "", atc: "", turnos: {}, revisando: false };
     function db() { return firebase.firestore(); }
     function nombreMes(m) { return MESES[+m.slice(5, 7) - 1] + " " + m.slice(0, 4); }
     function fechaLarga(d) { var x = new Date(d + "T12:00:00Z"); return ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"][x.getUTCDay()] + " " + (+d.slice(8, 10)) + " de " + MESES[+d.slice(5, 7) - 1]; }
@@ -27,7 +27,7 @@
     function escuchar() {
         if (M.baja) M.baja(); msg("Cargando " + nombreMes(M.mes) + "…");
         M.baja = db().collection("rob_alerta").where("mes", "==", M.mes).onSnapshot(function (r) {
-            M.alertas = r.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).filter(function (a) { return (a.pais || "bolivia") === PAIS; });
+            M.crudas = r.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).filter(function (a) { return (a.pais || "bolivia") === PAIS; }); M.alertas = L.sinJefas(M.crudas, M.jefas);
             msg(""); pintar();
         }, function (e) { msg(e && e.code === "permission-denied" ? "Este módulo es solo para Dirección." : "No se pudieron leer las alertas" + (e && e.code ? " (" + e.code + ")" : "") + ".", "bad"); });
     }
@@ -51,28 +51,19 @@
         };
         uno();
     }
-    function leerEstado() { return db().collection("rob_estado").doc(PAIS).get().then(function (d) { M.dias = (d.exists && d.data().dias) || {}; pintar(); traerTurnos(); }, function () {}); }
+    function leerEstado() { return db().collection("rob_estado").doc(PAIS).get().then(function (d) { M.dias = (d.exists && d.data().dias) || {}; M.jefas = (d.exists && d.data().jefatura) || []; M.alertas = L.sinJefas(M.crudas, M.jefas); pintar(); traerTurnos(); }, function () {}); }
 
-    /* Quién es la jefatura de ATC: la asignada en Administración y quien tenga ese rol en el ERP. Si algo no se puede leer, se sigue con lo que haya. */
-    function leerJefas() {
-        var nada = function () { return null; }, pre = PAIS === "paraguay" ? "py_" : "", campo = PAIS === "paraguay" ? "roles_py" : "roles_bo";
-        return Promise.all([db().collection(pre + "com_config").doc("atc_jefa").get().then(function (d) { return d.exists ? d.data() : null; }, nada),
-            db().collection("cm_usuario").get().then(function (q) { return q.docs.map(function (d) { return { nombre: d.data().nombre, roles: d.data()[campo] || [] }; }); }, nada),
-            db().collection("cm_roles").doc(PAIS).get().then(function (d) { return d.exists ? d.data().roles : null; }, nada)
-        ]).then(function (r) { M.jefas = L.jefas(r[0], r[1], r[2]); M.jefasListo = true; pintar(); });
-    }
-
-    /* Días revisados antes de que se guardara quién estaba en turno: se completa solo, una vez por mes abierto. */
+    /* Días guardados sin quién tenía la caja abierta, o antes de dejar afuera a la jefatura (turnos distinto de 2): se rehace solo, una vez por mes abierto. */
     function traerTurnos() {
-        var mes = M.mes, faltan = L.dias(mes + "-01", ultimoDia(mes)).filter(function (d) { return M.dias[d] && !M.dias[d].turnos; }); if (!faltan.length || M.turnos[mes]) return;
+        var mes = M.mes, faltan = L.dias(mes + "-01", ultimoDia(mes)).filter(function (d) { return M.dias[d] && M.dias[d].turnos !== 2; }); if (!faltan.length || M.turnos[mes]) return;
         M.turnos[mes] = "va"; pintar();
         firebase.auth().currentUser.getIdToken().then(function (tok) {
             return fetch(FUNCION, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ accion: "robos_turnos", pais: PAIS, desde: faltan[0], hasta: faltan[faltan.length - 1] }) });
         }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error === "Acción desconocida." ? "el servidor todavía se está actualizando" : d.error || "el servidor respondió " + r.status); }); })
-          .then(function () { M.turnos[mes] = "ok"; faltan.forEach(function (d) { M.dias[d].turnos = true; }); pintar(); }, function (e) { M.turnos[mes] = "No se pudo traer quién tenía la caja abierta: " + e.message + "."; pintar(); });
+          .then(function () { M.turnos[mes] = "ok"; faltan.forEach(function (d) { M.dias[d].turnos = 2; }); leerEstado(); }, function (e) { M.turnos[mes] = "No se pudo traer quién tenía la caja abierta: " + e.message + "."; pintar(); });
     }
     function descargar(lista) {
-        var a = el("a", { href: URL.createObjectURL(new Blob([L.planilla(lista, M.jefas)], { type: "text/csv;charset=utf-8" })), download: "evidencia-asistencias-" + M.mes + (M.atc ? "-" + M.atc.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-") : "") + ".csv" });
+        var a = el("a", { href: URL.createObjectURL(new Blob([L.planilla(lista)], { type: "text/csv;charset=utf-8" })), download: "evidencia-asistencias-" + M.mes + (M.atc ? "-" + M.atc.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-") : "") + ".csv" });
         document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
     }
 
@@ -87,7 +78,7 @@
         var est = a.estado || "nueva", nota = el("input", { type: "text", class: "rb-nota", maxlength: 500, value: a.nota || "", placeholder: "Nota (qué se averiguó, con quién se habló)" });
         var pasos = el("ul", { class: "rb-regs" }, (a.registros || []).map(function (r) {
             return el("li", { class: r.o === "manual" ? "is-manual" : "" }, [el("b", { text: r.h }), el("span", {}, [r.s + " · " + (r.o === "manual" ? "a mano" : "molinete")]),
-                r.o === "manual" ? el("span", { class: "rb-quien" }, [el("small", { text: "Tenía la caja abierta" }), L.turnoTxt(r, M.jefas)]) : null]);
+                r.o === "manual" ? el("span", { class: "rb-quien" }, [el("small", { text: "Tenía la caja abierta" }), L.turnoTxt(r)]) : null]);
         }));
         var paquete = (a.registros || []).map(function (r) { return r.p; }).filter(function (p, i, l) { return p && l.indexOf(p) === i; }).join(" · ");
         var b = function (t, e, clase) { return el("button", { type: "button", class: "op-btn" + (clase ? " " + clase : ""), text: t, onclick: function () { marcar(a, e, nota.value); } }); };
@@ -126,16 +117,13 @@
             el("div", { class: "rb-kpi" }, [el("b", { text: String(repiten) }), el("span", { text: "clientes con 3 días o más" })])
         ]));
         if (delTipo.length) {
-            var todos = L.porATC(delTipo, M.jefas), atc = todos.filter(function (x) { return !x.jefa; }), jef = todos.filter(function (x) { return x.jefa; }), est = M.turnos[M.mes];
+            var atc = L.porATC(delTipo), est = M.turnos[M.mes];
             v.appendChild(el("section", { class: "vw-card" }, [el("b", { text: "ATC con la caja abierta cuando se cargó a mano" }),
-                el("p", { class: "op-muted", style: "margin:0", text: "El sistema no guarda quién cargó cada asistencia. Acá está quién tenía la caja abierta en esa sucursal a esa hora: señala a quién preguntarle, no prueba que haya sido esa persona. Para confirmarlo, mirá la cámara de esa sucursal en el día y la hora de cada registro." }),
+                el("p", { class: "op-muted", style: "margin:0", text: "El sistema no guarda quién cargó cada asistencia. Acá está quién tenía la caja abierta en esa sucursal a esa hora: señala a quién preguntarle, no prueba que haya sido esa persona. La jefatura de ATC no se cuenta: carga becas a distancia y no está en la sucursal. Para confirmarlo, mirá la cámara de esa sucursal en el día y la hora de cada registro." }),
                 est && est !== "ok" ? el("p", { class: "op-msg" + (est === "va" ? "" : " is-warn"), text: est === "va" ? "Trayendo quién tenía la caja abierta…" : est }) : null,
                 atc.length ? el("div", { class: "op-scroll" }, [el("table", { class: "rb-tabla" }, [el("thead", {}, [el("tr", {}, ["ATC", "Registros a mano", "Única ATC", "Clientes", "Días", "Sucursales"].map(function (t, i) { return el("th", { class: i && i < 5 ? "n" : "", text: t }); }))]),
                     el("tbody", {}, atc.slice(0, M.todasATC ? 999 : 12).map(function (x) { return el("tr", { class: M.atc === x.nombre ? "is-on" : "" }, [el("td", {}, [el("button", { type: "button", class: "rb-link", text: x.nombre, onclick: function () { M.atc = M.atc === x.nombre ? "" : x.nombre; M.estado = "todas"; pintar(); } })])].concat([x.registros, x.sola, x.clientes, x.dias].map(function (n) { return el("td", { class: "n", text: String(n) }); }), [el("td", { text: x.sucursales.join(", ") })])); }))])]) : null,
-                atc.length > 12 && !M.todasATC ? el("button", { type: "button", class: "op-btn", text: "Ver las " + atc.length, onclick: function () { M.todasATC = true; pintar(); } }) : null].concat(jef.map(function (x) {
-                    return el("p", { class: "rb-jefa" }, [el("b", { text: "Jefatura, aparte: " }), el("button", { type: "button", class: "rb-link", text: x.nombre, onclick: function () { M.atc = M.atc === x.nombre ? "" : x.nombre; M.estado = "todas"; pintar(); } }),
-                        " tenía alguna caja abierta en " + x.registros + (x.registros === 1 ? " registro" : " registros") + " (" + x.sucursales.join(", ") + "). " + (x.sola ? "En " + x.sola + " no había ninguna ATC con caja abierta: por esos conviene preguntarle." : "En todos había además una ATC con caja abierta.") + " La jefatura abre cajas de paso: no quiere decir que estuviera de turno."]);
-                }), M.jefasListo && !M.jefas.length ? [el("p", { class: "op-muted", style: "margin:0" }, ["La Jefa de ATC todavía no está asignada, y por eso puede salir mezclada con las ATC. Se asigna en ", el("a", { href: "administracion.html?pais=" + PAIS + "#atc-jefa", text: "Administración" }), "."])] : [])));
+                atc.length > 12 && !M.todasATC ? el("button", { type: "button", class: "op-btn", text: "Ver las " + atc.length, onclick: function () { M.todasATC = true; pintar(); } }) : null]));
             var ps = L.porSucursal(delTipo);
             v.appendChild(el("div", { class: "rb-dos" }, [
                 el("section", { class: "vw-card" }, [el("b", { text: "Los que más se repiten en " + nombreMes(M.mes) }), el("p", { class: "op-muted", style: "margin:0", text: "El mismo código, varios días: es lo que más delata que lo usa otra persona." }),
@@ -167,6 +155,6 @@
         if (!CMFB.sesionVigente()) { msg("Salí del centro de mando y volvé a entrar con tu usuario del ERP.", "bad"); return; }
         if (!CMFB.tieneRol("direccion")) { msg("Este módulo es solo para Dirección.", "warn"); return; }
         if (PAIS === "paraguay") { pintar(); return; }
-        leerEstado(); leerJefas(); escuchar();
+        leerEstado(); escuchar();
     });
 })();

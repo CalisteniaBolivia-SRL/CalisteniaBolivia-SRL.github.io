@@ -15,19 +15,29 @@ const db = () => admin.firestore();
 const hoyBolivia = (ms) => new Date((ms || Date.now()) - 4 * 3600000).toISOString().slice(0, 10);
 
 const antesDe = (dia, n) => new Date(Date.parse(dia + "T12:00:00Z") - n * 864e5).toISOString().slice(0, 10);
-/* Cajas de esos días y del anterior (una caja puede quedar abierta de un día para otro). Si el ERP no las da, null: la alerta sale igual. */
-const cajasDe = (mcp, desde, hasta) => mcp.todas("listar_cajas", { desde: antesDe(desde, 1), hasta }, 4000).catch((e) => { console.error("robos: sin cajas", e && e.message); return null; });
+/* Cajas de esos días y de los 30 anteriores al último (así se ve quién abre cajas de paso en muchas sucursales: la jefatura). Si el ERP no las da, null: la alerta sale igual. */
+const cajasDe = (mcp, desde, hasta) => mcp.todas("listar_cajas", { desde: [antesDe(desde, 1), antesDe(hasta, 30)].sort()[0], hasta }, 4000).catch((e) => { console.error("robos: sin cajas", e && e.message); return null; });
+
+/* Quién es la jefatura de ATC: asignada en Administración, por su rol del ERP o por cómo usa las cajas. Lo que no se pueda leer no corta nada. */
+async function jefatura(base, pais, cajas) {
+    const nada = () => null, py = pais === "paraguay";
+    const [cfg, per] = await Promise.all([
+        Promise.resolve().then(() => base.collection((py ? "py_" : "") + "com_config").doc("atc_jefa").get()).then((d) => (d.exists ? d.data() : null)).catch(nada),
+        Promise.resolve().then(() => base.collection("rh_personal").get()).then((q) => q.docs.map((d) => ({ nombre: d.data().nombre, roles: d.data()[py ? "roles_py" : "roles_bo"] || [] }))).catch(nada)
+    ]);
+    return L.jefas(cfg, per, cajas);
+}
 
 /* Alertas ya guardadas: les agrega quién estaba en turno, sin volver a bajar las asistencias ni tocar estado y nota. */
 async function turnos(pais, desde, hasta, deps) {
     if (pais !== "bolivia") return { alertas: 0 };
     const D = deps || {}, cajas = await cajasDe(D.mcp || require("./auto")._internos.clienteMcp(), desde, hasta);
     if (!cajas) throw new Error("El sistema no devolvió las cajas. Probá de nuevo en unos minutos.");
-    const base = D.db || db(), docs = (await base.collection("rob_alerta").where("dia", ">=", desde).where("dia", "<=", hasta).get()).docs.filter((x) => (x.data().pais || "bolivia") === pais);
-    for (let i = 0; i < docs.length; i += 400) { const b = base.batch(); docs.slice(i, i + 400).forEach((x) => b.update(x.ref, { registros: L.conTurno(x.data(), cajas).registros })); await b.commit(); }
+    const base = D.db || db(), jefas = await jefatura(base, pais, cajas), docs = (await base.collection("rob_alerta").where("dia", ">=", desde).where("dia", "<=", hasta).get()).docs.filter((x) => (x.data().pais || "bolivia") === pais);
+    for (let i = 0; i < docs.length; i += 400) { const b = base.batch(); docs.slice(i, i + 400).forEach((x) => b.update(x.ref, { registros: L.conTurno(x.data(), cajas, jefas).registros })); await b.commit(); }
     const est = base.collection("rob_estado").doc(pais), dias = ((await est.get()).data() || {}).dias || {}, listo = {};
-    L.dias(desde, hasta).forEach((d) => { if (dias[d]) listo[d] = { turnos: true }; });
-    if (Object.keys(listo).length) await est.set({ dias: listo }, { merge: true });
+    L.dias(desde, hasta).forEach((d) => { if (dias[d]) listo[d] = { turnos: 2 }; });
+    if (Object.keys(listo).length) await est.set({ dias: listo, jefatura: jefas }, { merge: true });
     return { alertas: docs.length };
 }
 
@@ -35,13 +45,13 @@ async function turnos(pais, desde, hasta, deps) {
 async function escanear(pais, desde, hasta, deps) {
     if (pais !== "bolivia") throw Object.assign(new Error("Por ahora solo Bolivia tiene el detalle de asistencias por sucursal."), { codigo: "sin_datos" });
     const D = deps || {}, mcp = D.mcp || require("./auto")._internos.clienteMcp();
-    const dias = L.dias(desde, hasta); let alertas = 0, registros = 0;
+    const dias = L.dias(desde, hasta); let alertas = 0, registros = 0, jefas = null;
     for (const dia of dias) {
         const filas = await mcp.todas("detalle_asistencias", { desde: dia, hasta: dia }, 8000);
         registros += filas.length;
         let lista = L.alertasDelDia(filas, pais);
         const cajas = lista.length ? await cajasDe(mcp, dia, dia) : [];
-        if (cajas) lista = lista.map((a) => L.conTurno(a, cajas));
+        if (cajas && lista.length) { jefas = await jefatura(D.db || db(), pais, cajas); lista = lista.map((a) => L.conTurno(a, cajas, jefas)); }
         alertas += lista.length;
         if (D.guardar) { await D.guardar(dia, lista); continue; }
         /* Se guarda con «merge» y sin tocar estado ni nota: lo que Dirección ya marcó se conserva. */
@@ -50,7 +60,7 @@ async function escanear(pais, desde, hasta, deps) {
             lista.slice(i, i + 400).forEach((a) => b.set(db().collection("rob_alerta").doc(L.id(a)), Object.assign({}, a, { actualizado: admin.firestore.FieldValue.serverTimestamp() }), { merge: true }));
             await b.commit();
         }
-        await db().collection("rob_estado").doc(pais).set({ dias: { [dia]: { alertas: lista.length, registros: filas.length, turnos: !!cajas } }, ultimo_dia: dia, corrida: new Date().toISOString() }, { merge: true });
+        await db().collection("rob_estado").doc(pais).set({ dias: { [dia]: { alertas: lista.length, registros: filas.length, turnos: cajas ? 2 : false } }, ...(jefas ? { jefatura: jefas } : {}), ultimo_dia: dia, corrida: new Date().toISOString() }, { merge: true });
     }
     return { dias: dias.length, registros, alertas };
 }

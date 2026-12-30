@@ -144,3 +144,17 @@ test("franja del portal: junta los días guardados con los recién pedidos", () 
     // sin nada guardado: queda solo lo pedido
     assert.equal(H.juntarDias(null, nuevas, "2026-11-01", "2026-11-01").filas.length, 2);
 });
+
+test("si una empresa no responde se conserva lo último leído, con la hora y solo del mismo mes", () => {
+  const e = { id: "x", nombre: "Ejemplo" }, antes = { empresa: e, hoy: "2026-12-30", d: { dias: {} }, r: { mes: 10 }, cuando: new Date(2026, 11, 30, 9, 5) }, falla = { empresa: e, hoy: "2026-12-30", d: null, aviso: "No respondió." };
+  const f = H.conservar(antes, falla); assert.equal(f.r.mes, 10); assert.match(f.aviso, /09:05/);
+  assert.equal(H.conservar(antes, Object.assign({}, falla, { hoy: "2027-01-01" })).d, null, "nunca muestra cifras de otro mes");
+  assert.equal(H.conservar({ empresa: e, hoy: "2026-12-30", d: null }, falla).aviso, "No respondió.");
+  const nueva = { empresa: e, hoy: "2026-12-30", d: { dias: {} } }; assert.equal(H.conservar(antes, nueva), nueva);
+});
+
+test("la pantalla no espera a todas las empresas para mostrar la primera", () => {
+  const s = require("node:fs").readFileSync(require("node:path").join(__dirname, "../dashboard/holding.js"), "utf8");
+  assert.match(s, /S\.filas\[i\] = H\.conservar\(S\.filas\[i\], f\); if \(primera\) pintarPronto\(\)/);
+  assert.doesNotMatch(s, /sync\("(bolivia|paraguay)"\)\.then\(function \(\) \{ return docsDe/, "lo guardado se lee sin esperar al servidor");
+});
