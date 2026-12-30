@@ -15,7 +15,7 @@ Pedido del director: aplicar a todo el centro de mando, de a uno, los seis pedid
 Pestaña de `estudio-mercado.html` (`?tab=ciudades`): mapa de calor por ciudad, 2.648 ciudades de 35 países. Todo se calcula en el navegador con datos públicos (WorldPop, OpenStreetMap, GeoNames); no escribe en la base ni usa funciones. Prueba: `pruebas/ciudades.test.js`.
 - Acierto al ubicar cadenas escondidas: Santa Cruz 93 %, Asunción 86 %, Lima 84 %, Ciudad de México 79 %.
 - La nota no es un pronóstico de ventas: con nuestras sucursales la relación es débil. No agregar uno sin más datos.
-- Falta: ubicación exacta de las sucursales en el Mapa del grupo (hoy con 2 decimales, hasta 700 m de error) y alquiler y poder de compra por barrio (no hay dato público).
+- Las ubicaciones del Mapa del grupo son exactas (revisadas con Google Maps el 30/12/2026); las del ERP tienen 2 decimales y no se usan acá. Falta: alquiler y poder de compra por barrio (no hay dato público).
 
 ## Estudio de mercado interno (29/12/2026) · `mercado-interno.{html,js,css}` + `mercado-interno-logica.js` + `functions/crm-mercado.js`
 Quién compra, mes a mes, por sucursal, género, edad, plan y si es nuevo. Bolivia y Paraguay. No es `estudio-mercado` (compara países).
