@@ -125,6 +125,8 @@ Falta:
 - Pedido del director. Primera alerta: mismo cliente con asistencia en más de una sucursal el mismo día (códigos cargados a mano para que pase otra persona). Segunda: dos registros el mismo día en la misma sucursal con ≥2 h de diferencia y algo a mano.
 - Servidor: `robosDiario` (6:00, revisa ayer y anteayer con la conexión de Automatizaciones) y la acción `robos_revisar` de la función `auto` (Dirección pide un período, hasta 7 días por pedido). Guarda en `rob_alerta` (sin pisar estado/nota) y `rob_estado/<pais>`. Solo Dirección (reglas).
 - Bolivia: con datos. Paraguay: aviso (una sola sucursal y sin detalle de asistencias por registro); el módulo queda listo.
+- 30/12/2026: cada registro lleva `q` = quién tenía la caja abierta (`listar_cajas`), ranking por ATC y planilla de evidencia. Los días viejos se completan solos al abrir el mes (`robos_turnos` de la función `auto`).
+- Para saber el AUTOR exacto: la app de administración manda `key_usuario` de quien carga, pero el servidor (`server`, `Asistencia.registro`) no lo guarda (la línea de `historico` está comentada). Falta que Servisofts lo guarde y lo devuelva en `detalle_asistencias`; hacia atrás solo existe `entrenamiento.key_usuario` (quien cargó el primer registro a mano de esa sucursal y hora).
 - Falta / ideas: el MCP de Calistenia no dice QUÉ usuario cargó la asistencia manual (solo la sucursal) → pedir a Servisofts ese campo en `detalle_asistencias`. Otras alertas posibles: asistencia con paquete vencido, anulaciones de venta, cambios de fecha de paquete, prórrogas repetidas, cajas con faltante.
 
 ## Estado al cierre del 12/12/2026 (madrugada) · para retomar

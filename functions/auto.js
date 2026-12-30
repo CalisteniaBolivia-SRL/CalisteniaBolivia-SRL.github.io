@@ -686,6 +686,13 @@ async function atender(b, t) {
         try { return { status: 200, cuerpo: await R.escanear(pais, desde, hasta) }; }
         catch (e) { return { status: e.codigo === "sin_datos" ? 400 : e.sinConexion ? 409 : 502, cuerpo: { error: String(e.message || e).slice(0, 300) } }; }
     }
+    /* A las alertas que ya están guardadas les agrega quién tenía la caja abierta en cada registro. */
+    if (b.accion === "robos_turnos") {
+        const R = require("./robos")._internos, LR = require("./robos-logica"), desde = String(b.desde || ""), hasta = String(b.hasta || "");
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(desde) || !/^\d{4}-\d{2}-\d{2}$/.test(hasta) || hasta < desde || LR.dias(desde, hasta).length > 31) return { status: 400, cuerpo: { error: "Elegí un período de hasta un mes." } };
+        try { return { status: 200, cuerpo: await R.turnos(pais, desde, hasta) }; }
+        catch (e) { return { status: e.sinConexion ? 409 : 502, cuerpo: { error: String(e.message || e).slice(0, 300) } }; }
+    }
     return { status: 400, cuerpo: { error: "Acción desconocida." } };
 }
 
