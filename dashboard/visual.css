@@ -79,3 +79,55 @@
 @media (min-width: 601px) { :is(.cb-kpis, .op-kpis, .co-kpis, .lg-kpis, .crm-kpis, .fd-kpis, .rp-kpis, .pe-kpis, .rf-kpis, .sn-kpis, .pp-kpis, .py-kpis, .pg-kpis, .ia-kpis, .cc-kpis, .db-kpis, .pr-kpis, .ad-kpis, .rb-kpis):not(.cb-fit *, .op-fila *) > :not(:is(.is-fuerte, :first-child:not(:has(~ .is-fuerte)))) > :is(b, strong, [class*="-kpi-v"], .cc-v, .db-v, .pr-v, p:not([class])) { font-size: var(--l-3) !important; } }
 @media (max-width: 600px) { .sala-grilla > .sala-kpi:not(:first-child) > b { font-size: var(--l-2); } }
 .sala-kpis__cab span { font-size: var(--l-1); }
+
+/* ---------- 5 · Vidrio en capas y 6 · Luz ambiental ----------
+   Van juntas: el vidrio se nota porque detrás hay luz. Sin fotos (decisión del director). Esquinas rectas y la paleta de siempre.
+   Tres capas: fondo con luz < ficha de vidrio < ficha protagonista. El desenfoque real va solo en las barras que quedan pegadas
+   al desplazarse; en las fichas no se usa porque no se notaría y haría lentos los celulares. */
+:root {
+    --v-luz: radial-gradient(60vmax 42vmax at 12% -8%, rgba(196,200,206,.15), transparent 70%), radial-gradient(56vmax 46vmax at 104% 8%, rgba(227,6,19,.13), transparent 70%), radial-gradient(70vmax 40vmax at 60% 112%, rgba(196,200,206,.07), transparent 70%);
+    --v-1: linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.025));
+    --v-2: linear-gradient(135deg, rgba(255,255,255,.12), rgba(255,255,255,.04) 60%);
+    --v-hover: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.05));
+    --v-barra: rgba(9,9,10,.72);
+    --v-canto: inset 0 1px 0 rgba(255,255,255,.09);
+    --v-sombra: 0 8px 24px rgba(0,0,0,.35);
+}
+:root[data-theme="light"] {
+    --v-luz: radial-gradient(60vmax 42vmax at 12% -8%, #FFFFFF, transparent 70%), radial-gradient(56vmax 46vmax at 104% 8%, rgba(227,6,19,.07), transparent 70%), radial-gradient(70vmax 40vmax at 60% 112%, rgba(26,29,33,.05), transparent 70%);
+    --v-1: linear-gradient(180deg, rgba(255,255,255,.88), rgba(255,255,255,.68));
+    --v-2: linear-gradient(135deg, #FFFFFF, rgba(255,255,255,.8));
+    --v-hover: #FFFFFF;
+    --v-barra: rgba(255,255,255,.8);
+    --v-canto: inset 0 1px 0 #FFFFFF;
+    --v-sombra: 0 8px 24px rgba(26,29,33,.07);
+}
+@media screen {
+    /* Luz: fija detrás de todo. Las páginas embebidas en otra (CRM) no la repiten. */
+    html:not(.embebido) body:not(.est-body, .rc-tele, .cm-muro) { background: transparent !important; }
+    html:not(.embebido) body:not(.est-body, .rc-tele, .cm-muro)::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--v-luz); }
+
+    /* Los tableros de área traían fondo propio en su contenedor y tapaban la luz. */
+    html:not(.embebido) body:not(.cm-muro) .cb:not(.cb-fit, .cb-fit *) { background: transparent; }
+
+    /* Fichas de vidrio */
+    :is(.cm-card, .cb-card, .co-card, .pj-card, .crm-card, .rp-card, .lg-card, .op-card, .op-cli, .cm-help, .cc-opcion, .cm-form, .sala-kpi, .cm-muro, .cm-muro-go):not(.cb-fit *),
+    .sala-marco .cm-card.cm-card--corta, body.cc .cm-form,
+    :is(.cb-kpis, .op-kpis, .co-kpis, .lg-kpis, .crm-kpis, .fd-kpis, .rp-kpis, .pe-kpis, .rf-kpis, .sn-kpis, .pp-kpis, .py-kpis, .pg-kpis, .ia-kpis, .cc-kpis, .db-kpis, .pr-kpis, .ad-kpis, .rb-kpis):not(.cb-fit *) > * {
+        background: var(--v-1) !important; box-shadow: var(--v-canto), var(--v-sombra) !important;
+    }
+    .sala-grilla { background: none; border-color: transparent; }
+    .sala-grilla > .sala-kpi { box-shadow: 0 0 0 1px var(--s-linea), var(--v-canto) !important; }
+
+    /* La protagonista: una capa más cerca */
+    .sala-grilla > .sala-kpi:first-child,
+    :is(.cb-kpis, .op-kpis, .co-kpis, .lg-kpis, .crm-kpis, .fd-kpis, .rp-kpis, .pe-kpis, .rf-kpis, .sn-kpis, .pp-kpis, .py-kpis, .pg-kpis, .ia-kpis, .cc-kpis, .db-kpis, .pr-kpis, .ad-kpis, .rb-kpis):not(.cb-fit *, .op-fila *) > :is(.is-fuerte, :first-child:not(:has(~ .is-fuerte))) {
+        background: var(--v-2) !important;
+    }
+    :is(a, button):is(.cm-card, .cc-opcion, .sala-kpi, .cb-kpi, .op-kpi, .cm-muro-go, .cm-card--corta):is(:hover, :focus-visible):not(:disabled) { background: var(--v-hover) !important; }
+
+    /* Barras: vidrio con desenfoque real */
+    .sala-riel, .cb-secciones:not(.cb-fit *), .cm-barra, body.cc .nav { background: var(--v-barra) !important; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+}
+/* Quien pide menos transparencia en su equipo ve todo liso. */
+@media (prefers-reduced-transparency: reduce) { :root, :root[data-theme="light"] { --v-luz: none; --v-1: var(--s-panel); --v-2: var(--s-panel-2); --v-hover: var(--s-panel-2); --v-barra: var(--s-negro); } }

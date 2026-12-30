@@ -8,8 +8,8 @@ Pedido del director: aplicar a todo el centro de mando, de a uno, los seis pedid
 - ✓ **2 Cuadrícula de 8 puntos**: espacios de 8, 16, 24, 32 y 48 (4 entre texto y aclaración; 12 solo en celdas de tabla). Lo nuevo usa esa escala (`--e-1` a `--e-6` en `visual.css`). Las teles no se tocan.
 - ✓ **3 Escala de letra**: 13, 16, 24 y 32 (la cifra principal crece si tiene lugar). Lo nuevo usa solo esos cuatro (`--l-1` a `--l-4` en `visual.css`). Gráficos, impresión y teles no se tocan.
 - ✗ **4 Imagen a pantalla completa**: se probó y el director la descartó el 29/12/2026. Sin fotos de fondo.
-- **5 Vidrio en capas**: las fichas flotan sobre el fondo negro, sin foto. Esquinas rectas, como siempre.
-- **6 Luz ambiental**: luz tenue detrás de lo importante. Se mantienen negro, gris, blanco y rojo.
+- ✓ **5 Vidrio en capas**: fichas translúcidas sobre el fondo, la protagonista una capa más clara (`--v-1`, `--v-2`); desenfoque solo en las barras pegadas. Sin foto y con esquinas rectas.
+- ✓ **6 Luz ambiental**: luz gris y roja muy tenue detrás de todo (`--v-luz`), en negro y en blanco. No va en teles, muro, impresión ni páginas embebidas.
 
 ## Estudio de mercado interno (29/12/2026) · `mercado-interno.{html,js,css}` + `mercado-interno-logica.js` + `functions/crm-mercado.js`
 Quién compra, mes a mes, por sucursal, género, edad, plan y si es nuevo. Bolivia y Paraguay. No es `estudio-mercado` (compara países).
