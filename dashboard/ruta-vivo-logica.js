@@ -86,6 +86,26 @@
         if (vel != null && vel >= 4) return { clave: "mueve", color: "#4FA3E0", texto: "En movimiento · " + vel + " km/h", seg: seg };
         return { clave: "quieto", color: "#6FBF95", texto: "En vivo · quieto", seg: seg };
     }
+    /* Registro del día de un supervisor a partir de sus puntos: horario, km, paradas en cada sucursal y ratos sin señal.
+       Una parada cuenta desde 3 minutos (pasar por la puerta no es una visita); salir menos de 5 minutos no la corta. */
+    var PARADA_MIN_S = 180, HUECO_S = 300;
+    function registroDia(p, sucursales) {
+        var pts = (p || []).filter(function (q) { return q && q.t > 0 && posValida({ lat: q.a, lon: q.o }); }).sort(function (x, y) { return x.t - y.t; });
+        if (!pts.length) return null;
+        var par = [], huecos = [], act = null, prev = null;
+        pts.forEach(function (q) {
+            if (prev && q.t - prev.t > HUECO_S) huecos.push({ de: prev.t, a: q.t, min: Math.round((q.t - prev.t) / 60) });
+            prev = q;
+            var c = cercana({ lat: q.a, lon: q.o }, sucursales), n = c && c.en_sucursal ? c.nombre : null;
+            if (act && (n === act.nombre)) { act.a = q.t; return; }
+            if (act && !n && q.t - act.a < HUECO_S) return;
+            if (act) { par.push(act); act = null; }
+            if (n) act = { nombre: n, de: q.t, a: q.t };
+        });
+        if (act) par.push(act);
+        par = par.filter(function (x) { return x.a - x.de >= PARADA_MIN_S; }).map(function (x) { x.min = Math.round((x.a - x.de) / 60); return x; });
+        return { de: pts[0].t, a: pts[pts.length - 1].t, min: Math.round((pts[pts.length - 1].t - pts[0].t) / 60), km: kmRecorrido(pts), puntos: pts, paradas: par, huecos: huecos, sin_senal_min: huecos.reduce(function (t, h) { return t + h.min; }, 0) };
+    }
     function jornadaVencida(inicioIso, ahoraMs) {
         var t = Date.parse(inicioIso || "");
         return !(t > 0) || ahoraMs - t > HORAS_MAX * 3600000;
@@ -149,6 +169,6 @@
         return v.dist_m <= 500 ? { clave: "ok", color: "#6FBF95", texto: "En la sucursal (a " + v.dist_m + " m)" }
             : { clave: "lejos", color: "#E5736B", texto: "Lejos: a " + (Math.round(v.dist_m / 100) / 10) + " km de la sucursal" };
     }
-    var API = { VIVO: VIVO, enVivo: enVivo, debeEnviarVivo: debeEnviarVivo, punto: punto, kmRecorrido: kmRecorrido, velocidad: velocidad, estadoVivo: estadoVivo, CADA_MS: CADA_MS, HORAS_MAX: HORAS_MAX, EN_SUCURSAL_M: EN_SUCURSAL_M, km: km, posValida: posValida, cercana: cercana, debeEnviar: debeEnviar, jornadaVencida: jornadaVencida, armarDoc: armarDoc, ROLES: ROLES, rolDe: rolDe, diaLocal: diaLocal, armarIngreso: armarIngreso, equipo: equipo, estado: estado, visitaTono: visitaTono, duracion: duracion };
+    var API = { registroDia: registroDia, duracion: duracion, VIVO: VIVO, enVivo: enVivo, debeEnviarVivo: debeEnviarVivo, punto: punto, kmRecorrido: kmRecorrido, velocidad: velocidad, estadoVivo: estadoVivo, CADA_MS: CADA_MS, HORAS_MAX: HORAS_MAX, EN_SUCURSAL_M: EN_SUCURSAL_M, km: km, posValida: posValida, cercana: cercana, debeEnviar: debeEnviar, jornadaVencida: jornadaVencida, armarDoc: armarDoc, ROLES: ROLES, rolDe: rolDe, diaLocal: diaLocal, armarIngreso: armarIngreso, equipo: equipo, estado: estado, visitaTono: visitaTono, duracion: duracion };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.RUTA_VIVO_LOGICA = API;
 })(typeof window !== "undefined" ? window : globalThis);

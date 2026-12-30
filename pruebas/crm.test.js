@@ -21,7 +21,7 @@ test("cada página que se abre en el CRM carga embebido.js", () => { L.SECCIONES
 test("cada rol ve solo lo suyo, igual en los dos países", () => {
   for (const p of ["bolivia", "paraguay"]) {
     assert.deepStrictEqual(ruta(ver(["atc"], p)), ["contactos/clientes", "ventas/embudo", "ventas/referidos", "atencion/atc", "atencion/reclamos", "tareas/mi-dia", "tareas/equipo"], p);
-    const j = ruta(ver(["jefe_atc"], p)); assert.ok(j.includes("atencion/jefa") && j.includes("marketing/creativo") && j.includes("automatizaciones/reglas") && j.includes("reportes/meta")); assert.ok(!j.some((x) => /cobros|permisos|publicidad|rendimiento/.test(x)), j.join());
+    const j = ruta(ver(["jefe_atc"], p)); assert.ok(j.includes("atencion/jefa") && j.includes("marketing/creativo") && j.includes("automatizaciones/reglas") && j.includes("reportes/meta") && j.includes("cobros/propuestas")); assert.ok(!j.some((x) => /cobros.(debito|qr)|permisos|publicidad|rendimiento/.test(x)), j.join());
     const d = ver(["direccion"], p); assert.ok(ruta(d).includes("permisos/roles")); assert.ok(ruta(d).includes("contactos/clientes") && ruta(d).includes("ventas/embudo")); assert.ok(!ver(["marketing"], p).secs.some((s) => !s.tabs.length), "lo que está en preparación lo ve solo Dirección");
   }
 });

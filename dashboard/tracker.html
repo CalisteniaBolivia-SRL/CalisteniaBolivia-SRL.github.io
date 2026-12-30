@@ -16,7 +16,7 @@
 <script src="firebase-config.js?v=2"></script>
 <script src="cm-firebase.js?v=23"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="ruta-vivo-logica.js?v=7"></script>
+<script src="ruta-vivo-logica.js?v=8"></script>
 <script>
 /* Tracker en vivo de supervisores: lo ven Dirección y Administración, con su usuario del ERP. */
 (function () {
@@ -52,6 +52,13 @@
   .tk-pin-in { display: block; width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fff; color: #fff; font: 700 13px/26px Arial, sans-serif; text-align: center; box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
   .tk-pin-in.is-mueve { animation: tk-pulso 1.4s ease-out infinite; }
   @keyframes tk-pulso { 0% { box-shadow: 0 0 0 0 rgba(79,163,224,.7); } 100% { box-shadow: 0 0 0 14px rgba(79,163,224,0); } }
+  .tk-lado[hidden] { display: none; }
+  .tk-vistas { margin-bottom: 12px; }
+  .tk-cab select { flex: 1 1 100%; font: inherit; font-size: 16px; min-height: 44px; padding: 8px; color: var(--kt-E6E7E9); background: var(--kb-0D0E10); border: 1px solid var(--kl-3A3E44); border-radius: 0; }
+  #tk-dias, .tk-paradas { list-style: none; margin: 0; padding: 0; } #tk-dias { overflow-y: auto; flex: 1; } #tk-dias > li { border-bottom: 1px solid var(--kl-17181B); } #tk-dias > li.is-on { background: var(--kb-16181B); }
+  .tk-dia { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 12px 14px; text-align: left; font: inherit; background: none; border: 0; cursor: pointer; } .tk-dia b { color: var(--kt-FFFFFF); font-size: 14px; }
+  .tk-paradas { padding: 0 14px 12px; } .tk-paradas li { padding: 6px 0 6px 12px; border-left: 2px solid var(--kl-3A3E44); display: flex; flex-direction: column; font-size: 13px; color: var(--kt-E6E7E9); } .tk-paradas .is-hueco b { color: var(--kt-D9AE5B); }
+  #tk-mas { margin: 12px 14px; min-height: 44px; }
   .tk-nota { font-size: 12px; color: var(--kt-8D9299); margin-top: 8px; }
 </style>
 <link rel="stylesheet" href="sobrio.css?v=9">
@@ -65,19 +72,25 @@
     <div>
       <span class="op-eyebrow" id="tk-eyebrow">Calistenia Company · Dirección y Administración</span>
       <h1 class="op-titulo">Tracker en vivo · Supervisores</h1>
-      <p class="op-muted">Cada supervisor se mueve en el mapa en el momento, con su recorrido de hoy. Tocá un nombre para seguirlo.</p>
+      <p class="op-muted">Cada supervisor se mueve en el mapa en el momento, con su recorrido de hoy. En «Registro por supervisor» está guardado cada día anterior.</p>
     </div>
   </header>
   <p class="op-msg" id="tk-estado" role="status" aria-live="polite"></p>
+  <div class="op-tabs tk-vistas"><button type="button" id="tk-v-vivo" class="is-on" aria-pressed="true">En vivo</button><button type="button" id="tk-v-reg" aria-pressed="false">Registro por supervisor</button></div>
   <div class="tk-grid">
     <div id="tk-mapa" role="img" aria-label="Mapa en vivo de los supervisores"></div>
-    <aside class="tk-lado">
+    <aside class="tk-lado" id="tk-vivo">
       <div class="tk-cab"><b id="tk-cuenta">—</b><label><input type="checkbox" id="tk-rec" checked> Recorridos de hoy</label><button type="button" id="tk-todos">Ver a todos</button></div>
       <ul id="tk-lista"></ul>
+    </aside>
+    <aside class="tk-lado" id="tk-registro" hidden>
+      <div class="tk-cab"><label for="tk-quien">Supervisor</label><select id="tk-quien"></select></div>
+      <ul id="tk-dias"></ul>
+      <button type="button" class="op-btn" id="tk-mas" hidden>Ver dos semanas más atrás</button>
     </aside>
   </div>
   <p class="tk-nota">El celular del supervisor manda su posición cada 10 segundos cuando se mueve y cada 30 segundos quieto, mientras su jornada está empezada y el centro de mando abierto. Para que siga con el celular bloqueado, el supervisor tiene que usar la app <a href="app/" style="color:inherit">Capitalcorp Equipo</a> (Android); en el navegador, con la pantalla apagada sale «Sin señal».</p>
 </main>
-<script src="tracker.js?v=1"></script>
+<script src="tracker.js?v=2"></script>
 </body>
 </html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Propuestas para empresas · Calistenia Company</title>
+<link rel="icon" href="../images/132458707.png">
+<link rel="stylesheet" href="tablero-base.css?v=1">
+<link rel="stylesheet" href="operaciones.css?v=10">
+<script src="pais.js?v=65"></script>
+<script src="embebido.js?v=1"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=2"></script>
+<script src="cm-firebase.js?v=23"></script>
+<script src="crm-niveles.js?v=2"></script>
+<script src="crm-nivel-pantalla.js?v=2" data-secciones="cobros"></script>
+<script>
+/* CRM · Propuestas para empresas: Dirección, Administración y Jefe de ATC. */
+(function () {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+    if (!s || !(s.vence > Date.now()) || !Array.isArray(s.tableros)) { location.replace("./"); return; }
+    var t = window.CM_PAIS === "paraguay" ? (s.tableros_py || []).concat(s.tableros.indexOf("direccion") >= 0 ? ["direccion"] : []) : s.tableros;
+    if (!["direccion", "administracion", "jefe_atc"].some(function (x) { return t.indexOf(x) >= 0; })) { location.replace("./?sin=crm"); return; }
+    window.CM_USUARIO = s;
+})();
+</script>
+<link rel="stylesheet" href="sobrio.css?v=9">
+<link rel="stylesheet" href="sala.css?v=3">
+<link rel="stylesheet" href="crm-datos.css?v=1">
+<link rel="stylesheet" href="crm-resumen.css?v=1">
+<link rel="stylesheet" href="crm-propuestas.css?v=1">
+<link rel="stylesheet" href="tema.css?v=7">
+<script src="tema.js?v=8"></script>
+</head>
+<body>
+<div class="cm-barra"><a href="crm.html" id="cd-volver">← CRM</a><a href="manual.html#crm">Manual</a><span class="cm-quien" id="cm-quien"></span></div>
+<main class="op" lang="es">
+  <header class="op-top"><div><span class="op-eyebrow">CRM</span><h1 class="op-titulo">Propuestas para empresas</h1><p class="op-muted">Armá la oferta, mandala y seguila hasta que la empresa conteste.</p></div><button type="button" class="op-btn is-rojo" id="pp-nuevo" data-op="cobros">Nueva propuesta</button></header>
+  <nav class="op-tabs" id="pp-tabs" aria-label="Cuáles"></nav>
+  <p class="op-msg" id="op-estado" role="status" aria-live="polite">Cargando…</p>
+  <div id="cd-vista"></div>
+</main>
+<div id="cd-capa"></div>
+<div id="pp-hoja" hidden></div>
+<script src="crm-datos.js?v=3"></script>
+<script src="crm-propuestas-logica.js?v=1"></script>
+<script src="crm-propuestas.js?v=1"></script>
+</body>
+</html>

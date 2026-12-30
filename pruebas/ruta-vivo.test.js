@@ -108,3 +108,9 @@ test("tracker en vivo: kilómetros, velocidad y estado", () => {
   assert.equal(V.estadoVivo({ fecha: "2026-12-24T11:55:00Z", activo: true }, 0, ahora).clave, "sin_senal");
   assert.equal(V.estadoVivo({ fecha: "2026-12-24T11:59:50Z", activo: false }, 0, ahora).clave, "terminada");
 });
+test("registro del día: paradas, ratos sin señal y horario, con puntos desordenados", () => {
+  const V = require("../dashboard/ruta-vivo-logica.js"), S = [{ nombre: "Uno", lat: -17.78, lon: -63.18 }, { nombre: "Dos", lat: -17.80, lon: -63.20 }], t0 = 1700000000, P = [], pon = (a, o, de, hasta, paso) => { for (let t = de; t <= hasta; t += paso) P.push({ a, o, t: t0 + t, v: null }); };
+  pon(-17.78, -63.18, 0, 1200, 30); pon(-17.784, -63.18, 1230, 1290, 30); pon(-17.78, -63.18, 1320, 1800, 30); pon(-17.79, -63.19, 1900, 2100, 50); pon(-17.80, -63.20, 2700, 2760, 30); pon(-17.79, -63.19, 3200, 3400, 50); pon(-17.80, -63.20, 3600, 4200, 60);
+  const r = V.registroDia(P.reverse().concat([{ a: 0, o: 0, t: t0 }]), S);
+  assert.deepStrictEqual(r.paradas.map((p) => [p.nombre, p.min]), [["Uno", 30], ["Dos", 10]]); assert.deepStrictEqual(r.huecos.map((h) => h.min), [10, 7]); assert.equal(r.sin_senal_min, 17); assert.equal(r.min, 70); assert.ok(r.km > 2 && r.km < 15); assert.equal(V.registroDia([], S), null); assert.equal(V.registroDia(null, null), null);
+});

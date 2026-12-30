@@ -25,7 +25,8 @@ Un solo CRM que reúne los módulos que ya existen (pestañas embebidas), en Bol
 - **Fase 5, hecha en el código** (niveles Lectura, Operar y Total por sección; `crm-niveles.js` igual en `functions/` y `dashboard/`, `crm-nivel-pantalla.js`): se eligen en `roles.html` y quedan en `cm_rol_cfg/<rol>.niveles`; la sesión los lleva en `niv` y `niv_py`, y los aplican `firestore.rules` y las funciones. Sin elegir es Total. Dirección siempre Total. Con varios roles vale el más alto.
   - Falta ponerlos en vigor: publicar **primero las reglas** y después las funciones (`erpLogin`, `cmRenovar`, `crm`, `creativo`, `igConectar`, `manychatEnviar`, `auto`). El selector aparece solo en Roles cuando `cmRenovar` nueva está publicada.
   - Una colección nueva del CRM: agregar su nivel en `firestore.rules` (los dos países) y en la tabla de `crm-nivel-pantalla.js`; un botón que guarda lleva `data-op` o `data-tot` con su sección.
-  - Falta de la sección 8: propuestas para empresas.
+  - ✓ **Propuestas para empresas** (sección 8; `crm-propuestas.*`, `(py_)crm_propuesta`): reglas publicadas y encendida el 29/12/2026 en los dos países. No escribe en el ERP ni manda mensajes.
+  - «Publicar funciones» falla a veces por el límite de CPU de Google: ahora reintenta de a una y solo las que fallaron.
 - Decide Dirección: con cuál sigue WhatsApp de Bolivia, MyChatBot (donde está hoy el número, sin plan activo) o ManyChat (ya integrado; faltan cuenta, clave y mensajes aprobados). Hasta entonces no se toca nada de WhatsApp.
 - Punto de equilibrio de Bolivia corregido a Bs 700.000 en `meta.js` y `sedes.js` (era 600.000).
 
@@ -124,6 +125,8 @@ Falta:
 - Pedido del director. Primera alerta: mismo cliente con asistencia en más de una sucursal el mismo día (códigos cargados a mano para que pase otra persona). Segunda: dos registros el mismo día en la misma sucursal con ≥2 h de diferencia y algo a mano.
 - Servidor: `robosDiario` (6:00, revisa ayer y anteayer con la conexión de Automatizaciones) y la acción `robos_revisar` de la función `auto` (Dirección pide un período, hasta 7 días por pedido). Guarda en `rob_alerta` (sin pisar estado/nota) y `rob_estado/<pais>`. Solo Dirección (reglas).
 - Bolivia: con datos. Paraguay: aviso (una sola sucursal y sin detalle de asistencias por registro); el módulo queda listo.
+- 30/12/2026: cada registro lleva `q` = quién tenía la caja abierta (`listar_cajas`), ranking por ATC y planilla de evidencia. Los días viejos se completan solos al abrir el mes (`robos_turnos` de la función `auto`).
+- Para saber el AUTOR exacto: la app de administración manda `key_usuario` de quien carga, pero el servidor (`server`, `Asistencia.registro`) no lo guarda (la línea de `historico` está comentada). Falta que Servisofts lo guarde y lo devuelva en `detalle_asistencias`; hacia atrás solo existe `entrenamiento.key_usuario` (quien cargó el primer registro a mano de esa sucursal y hora).
 - Falta / ideas: el MCP de Calistenia no dice QUÉ usuario cargó la asistencia manual (solo la sucursal) → pedir a Servisofts ese campo en `detalle_asistencias`. Otras alertas posibles: asistencia con paquete vencido, anulaciones de venta, cambios de fecha de paquete, prórrogas repetidas, cajas con faltante.
 
 ## Estado al cierre del 12/12/2026 (madrugada) · para retomar
@@ -630,6 +633,7 @@ Falta:
 - Ubicación de supervisores (Hoja de ruta): «Mi jornada» (supervisor) y «Dónde están» + visitas en el mapa (Dirección/Administración), Bolivia y Paraguay. Seguimiento con la pantalla bloqueada: solo con la app instalada (APK).
 - App iPhone «Capitalcorp Equipo» (24/12, app-iphone/): armada y compilando en GitHub (workflow «App iPhone»). Falta la cuenta de Apple Developer para firmar y subir a TestFlight: el director le pide a Servisofts una clave de API de App Store Connect (rol App Manager). Con eso se agrega el paso de firma al workflow.
 - App Android «Capitalcorp Equipo» (24/12, app-equipo/): ubicación con la pantalla apagada. La clave de firma está en el Drive del director («Firma app Capitalcorp Equipo (NO COMPARTIR).zip»); pasarla a Secret Manager (APK_EQUIPO_JKS / APK_EQUIPO_CLAVE) cuando vuelva la facturación.
+- Registro por supervisor (30/12/2026): segunda vista del Tracker en vivo, en los dos países; lee los recorridos ya guardados en `ub_rec` / `py_ub_rec` de a dos semanas (`registroDia` en `ruta-vivo-logica.js`). Sin reglas nuevas.
 - Tracker en vivo de supervisores (24/12): posición cada 10-30 s y recorrido del día (ub_rec / py_ub_rec). Reglas achicadas (9 grupos de colecciones por país unidos en una sola regla) para entrar en el límite de 256.000 bytes de Google.
 - Ubicación del equipo (módulo nuevo, todos): cada persona empieza su jornada y Dirección ve el mapa del equipo con filtro por cargo (ub_vivo / py_ub_vivo). Reglas nuevas por publicar (código de Google). Con la pantalla bloqueada se corta: seguimiento real solo con la app (APK).
 - Tareas de Administración: filtro por tipo (Pagos, Solicitudes a Dirección, Otras). «Solicitud» = tarea marcada «necesita una decisión de Dirección»; si querés otro criterio, se cambia.

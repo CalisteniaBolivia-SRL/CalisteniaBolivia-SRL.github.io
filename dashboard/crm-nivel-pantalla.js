@@ -10,7 +10,7 @@
         com_config: ["atencion", 1], com_ejecutiva: ["atencion", 1], com_pago: ["atencion", 1], com_corte: ["atencion", 1], com_comision_anulada: ["atencion", 3], co_foto_lista: ["atencion", 2], crm_reclamo: ["atencion", 2], rh_sugerencia: ["atencion", 2],
         ref_inscripcion: ["ventas", 2], ref_pago: ["ventas", 2], ref_publico: ["ventas", 3], ref_config: ["ventas", 3], ads_lead: ["marketing", 2], ads_config: ["marketing", 3],
         rs_conversacion: ["conversaciones", 2], rs_mensaje: ["conversaciones", 2], rs_comentario: ["conversaciones", 2], rs_config: ["conversaciones", 3], rs_cuenta: ["conversaciones", 3], rs_token: ["conversaciones", 3], rs_vinculo: ["conversaciones", 3], mc_api: ["conversaciones", 3], mc_cfg: ["conversaciones", 3], mc_clave: ["conversaciones", 3],
-        adm_tarea: ["tareas", 2], auto_renov: ["automatizaciones", 2], auto_tarea: ["automatizaciones", 2], cobro_qr: ["cobros", 3], com_meta: ["reportes", 3] };
+        adm_tarea: ["tareas", 2], auto_renov: ["automatizaciones", 2], auto_tarea: ["automatizaciones", 2], cobro_qr: ["cobros", 3], crm_propuesta: ["cobros", 2], com_meta: ["reportes", 3] };
     var mapa = {};
     try { var r = JSON.parse(localStorage.getItem("cm_por_rol") || "null"), u = window.CM_USUARIO || JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); if (r && u && u.key_usuario && String(r.uid) === String(u.key_usuario)) mapa = r.niveles || {}; } catch (e) {}
     function nivel(sec, pais) { return N.de({ niv: mapa.bolivia, niv_py: mapa.paraguay }, pais || PAIS, sec); }
