@@ -43,7 +43,8 @@ Un solo CRM que reúne los módulos que ya existen (pestañas embebidas), en Bol
 - Punto de equilibrio de Bolivia corregido a Bs 700.000 en `meta.js` y `sedes.js` (era 600.000).
 
 ## ATC: 40 por día, chat solo con la Jefa (29/12/2026) · `atc-cupo.js`, `equipo-regla.js`, `atc-jefa.js`
-- ✓ Tope de 40 clientes por ATC por día en Bolivia y Paraguay (misma cuenta en «Mi lista», Plan de hoy, Panel y tablero). Lo demás queda en espera; no se borra nada.
+- ✓ (30/12/2026) El 40 es por tanda, no por día: al terminar se abre otra y la Jefa puede asignar más.
+- ✓ Tope de 40 clientes por ATC a la vez en Bolivia y Paraguay (misma cuenta en «Mi lista», Plan de hoy, Panel y tablero). Lo demás queda en espera; no se borra nada.
 - ✓ Chat: la pantalla de «Equipo» deja a la ATC escribirse solo con la Jefa (`(py_)com_config/atc_jefa`).
 - ✓ Reglas publicadas el 29/12/2026 (`soloATC`, `chatATC`, `atc_jefa`; pruebas en `pruebas/equipo-atc.reglas.test.mjs`).
 
