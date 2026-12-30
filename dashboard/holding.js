@@ -37,20 +37,27 @@
     }
     function msg(t, tono) { var m = $("op-estado"); m.textContent = t || ""; m.className = "op-msg" + (tono ? " is-" + tono : ""); m.hidden = !t; }
     function db() { return firebase.firestore(); }
-    function docsDe(col, meses) { return Promise.all(meses.map(function (m) { return db().collection(col).doc(m).get().then(function (d) { return d.exists ? d.data() : null; }, function () { return null; }); })); }
+    /* Documentos por mes. Si TODOS fallan, avisa (no es lo mismo «no hay datos» que «no se pudieron leer»). */
+    function docsDe(col, meses) {
+        var fallas = 0, error = null;
+        return Promise.all(meses.map(function (m) { return conTiempo(db().collection(col).doc(m).get(), 20000).then(function (d) { return d.exists ? d.data() : null; }, function (e) { fallas++; error = e; return null; }); }))
+            .then(function (l) { if (meses.length && fallas === meses.length) throw error; return l; });
+    }
+    function vacios(meses) { return function () { return meses.map(function () { return null; }); }; }
+    function leido(p, nada) { return conTiempo(p, 20000).then(null, function () { return nada; }); }
     function sync(pais) { return Promise.race([fetch(SYNC + "?pais=" + pais, { method: "POST" }).catch(function () {}), new Promise(function (r) { setTimeout(r, 20000); })]); }
     function conTiempo(p, ms) { return Promise.race([p, new Promise(function (_, no) { setTimeout(function () { no(new Error("tiempo")); }, ms); })]); }
-    function contar(q) { return q.get().then(function (r) { return r.size; }, function () { return null; }); }
+    function contar(q) { return conTiempo(q.get(), 20000).then(function (r) { return r.size; }, function () { return null; }); }
     function lista(d) { return !d ? [] : Array.isArray(d) ? d : Object.keys(d).map(function (k) { return d[k]; }); }
-    function mcp(nombre, args) { return conTiempo(CM.llamar(nombre, args), 60000).then(function (r) { if (typeof r === "string") r = JSON.parse(r); return r && r.result && !r.filas ? r.result : r; }); }
+    function mcp(nombre, args) { return conTiempo(CM.llamar(nombre, args), 45000).then(function (r) { if (typeof r === "string") r = JSON.parse(r); return r && r.result && !r.filas ? r.result : r; }); }
 
     /* ---------- lectura por empresa: { d (datos) | null, aviso } ---------- */
     var LEER = {
         calistenia_bo: function (e, hoy) {
             var p = H.periodos(hoy), meses = H.mesesHasta(hoy, MESES_ATRAS);
-            var snk = sync("bolivia").then(function () { return docsDe("snk_bo", [hoy.slice(0, 7), H.mesAnterior(hoy.slice(0, 7))]); });
-            var snackMeses = docsDe("bo_snack_mes", meses.slice(0, -2)).then(function (ds) { var o = {}; ds.forEach(function (d, i) { if (d) o[meses[i]] = d; }); return o; });
-            if (!window.CM || !CM.conSesion || !CM.conSesion()) return Promise.resolve({ d: null, aviso: "Falta conectar Calistenia en este navegador: entrá una vez a Calistenia Company › Bolivia desde el portal." });
+            var ult = [hoy.slice(0, 7), H.mesAnterior(hoy.slice(0, 7))], snk = docsDe("snk_bo", ult).then(null, vacios(ult));
+            var snackMeses = docsDe("bo_snack_mes", meses.slice(0, -2)).then(null, vacios(meses.slice(0, -2))).then(function (ds) { var o = {}; ds.forEach(function (d, i) { if (d) o[meses[i]] = d; }); return o; });
+            if (!window.CM || !CM.conSesion || !CM.conSesion()) return Promise.resolve({ d: null, conectar: true, aviso: "Se venció tu conexión con Calistenia Bolivia en este navegador." });
             return Promise.all([mcp("reporte_ventas", { desde: p.antIni, hasta: hoy, agrupar_por: "dia" }), mcp("reporte_ventas", { desde: meses[0] + "-01", hasta: hoy, agrupar_por: "mes" }),
                 mcp("reporte_ventas", { desde: p.ini, hasta: hoy, agrupar_por: "sucursal" }).then(null, function () { return null; }),
                 mcp("reporte_ventas", { desde: p.antIni, hasta: p.antHasta, agrupar_por: "sucursal" }).then(null, function () { return null; }), snk, snackMeses])
@@ -58,7 +65,7 @@
                     /* Los dos meses más recientes de snacks salen de las ventas (snk_bo), así coinciden con los días. */
                     var d = H.datosBo({ porDia: a[0], porMes: a[1], sucMes: a[2], sucAnt: a[3], snk: a[4], snackMeses: a[5] });
                     return { d: d };
-                }, function () { return { d: null, aviso: "Calistenia no respondió. Se reintenta en la próxima actualización." }; });
+                }, function (err) { return err && err.sinSesion ? { d: null, conectar: true, aviso: "Se venció tu conexión con Calistenia Bolivia en este navegador." } : { d: null, aviso: "Calistenia no respondió. Se reintenta en la próxima actualización." }; });
         },
         erp_py: function (e, hoy) {
             var meses = H.mesesHasta(hoy, MESES_ATRAS);
@@ -68,16 +75,16 @@
             var sucs = S.sucPy ? Promise.resolve(S.sucPy) : !window.ERP || !ERP.pedir ? Promise.resolve({})
                 : conTiempo(ERP.pedir({ version: "1.0", service: "empresa", component: "sucursal", type: "getAll", key_empresa: ERP.KEY_EMPRESA, key_usuario: (window.CM_USUARIO && CM_USUARIO.key_usuario) || "" }, 30000), 32000)
                     .then(function (r) { var o = {}; lista(r && r.data).forEach(function (x) { if (x && x.key) o[x.key] = String(x.descripcion || "").trim(); }); if (Object.keys(o).length) S.sucPy = o; return o; }, function () { return {}; });
-            return Promise.all([sync("paraguay").then(function () { return docsDe("snk_py", meses); }), modelos, sucs]).then(function (a) {
+            return Promise.all([docsDe("snk_py", meses), modelos, sucs]).then(function (a) {
                 var docs = a[0].filter(Boolean);
                 if (!docs.length) return { d: null, aviso: "Todavía no hay ventas guardadas del ERP de Paraguay." };
                 return { d: H.datosPy(docs, a[1], hoy, a[2]) };
-            });
+            }, function () { return { d: null, aviso: "No se pudieron leer las ventas guardadas de Paraguay. Se reintenta en la próxima actualización." }; });
         },
         sin_fuente: function (e) { return Promise.resolve({ d: null, aviso: "Todavía no está en el ERP. Cuando tenga su empresa en el ERP (o se defina de dónde salen sus números), se suma acá sola." }); },
         hx: function (e, hoy) {
             var desde = H.mesesHasta(hoy, MESES_ATRAS)[0], dd = H.mesAnterior(hoy.slice(0, 7)) + "-01";
-            return Promise.all([db().collection("hx_mensual").where("empresa", "==", e.id).get(), db().collection("hx_diario").where("empresa", "==", e.id).where("fecha", ">=", dd).get().then(null, function () { return { docs: [] }; })])
+            return Promise.all([conTiempo(db().collection("hx_mensual").where("empresa", "==", e.id).get(), 20000), conTiempo(db().collection("hx_diario").where("empresa", "==", e.id).where("fecha", ">=", dd).get(), 20000).then(null, function () { return { docs: [] }; })])
                 .then(function (a) {
                     var m = a[0].docs.map(function (x) { return x.data(); }).filter(function (x) { return x.mes >= desde; });
                     if (!m.length) return { d: null, aviso: "Todavía no se cargaron los totales de Xperto. Cargalos en el módulo Ventas de Hybrid y Xtreme." };
@@ -87,7 +94,7 @@
         erp: function (e, hoy) {
             if (!window.ERP || !ERP.pedir) return Promise.resolve({ d: null, aviso: "No se pudo abrir el ERP." });
             var desde = H.mesesHasta(hoy, MESES_ATRAS)[0] + "-01";
-            return conTiempo(ERP.pedir({ service: "caja", component: "caja", type: "getAllMovimientosCajasByEmpresa", key_empresa: e.key_erp, fecha_inicio: desde, fecha_fin: hoy }, 90000), 95000)
+            return conTiempo(ERP.pedir({ service: "caja", component: "caja", type: "getAllMovimientosCajasByEmpresa", key_empresa: e.key_erp, fecha_inicio: desde, fecha_fin: hoy }, 45000), 47000)
                 .then(function (m) { var movs = lista(m && m.data); return { d: H.datosErp(movs), aviso: !movs.length ? "Sin movimientos de caja en el ERP en los últimos " + MESES_ATRAS + " meses." : null }; },
                     function () { return { d: null, aviso: "El ERP no respondió. Se reintenta en la próxima actualización." }; });
         }
@@ -99,28 +106,50 @@
             contar(db().collection(pre + "auto_alerta").where("estado", "==", "abierta")),
             contar(db().collection(pre + "auto_renov").where("estado", "==", "pendiente")),
             contar(db().collection(pre + "auto_tarea").where("estado", "==", "pendiente")),
-            db().collection(pre + "auto_cierre").orderBy("fecha", "desc").limit(1).get().then(function (q) { return q.empty ? null : q.docs[0].data(); }, function () { return null; }),
+            leido(db().collection(pre + "auto_cierre").orderBy("fecha", "desc").limit(1).get().then(function (q) { return q.empty ? null : q.docs[0].data(); }), null),
             /* costo del mes por sede (lo deja el Tablero de sedes al leer la planilla de punto de equilibrio) */
-            db().collection(pre + "sede_costo").doc("planilla").get().then(function (d) { return d.exists ? d.data() : null; }, function () { return null; }),
+            leido(db().collection(pre + "sede_costo").doc("planilla").get().then(function (d) { return d.exists ? d.data() : null; }), null),
             /* ¿el recordatorio de renovación sale solo? (Redes → Instagram y WhatsApp) */
-            db().collection("mc_cfg").doc(pais).get().then(function (d) { try { var a = JSON.parse((d.exists && d.data().auto) || "{}"); return !!(a.activo && a.ns); } catch (e) { return false; } }, function () { return null; })
+            leido(db().collection("mc_cfg").doc(pais).get().then(function (d) { try { var a = JSON.parse((d.exists && d.data().auto) || "{}"); return !!(a.activo && a.ns); } catch (e) { return false; } }), null)
         ]).then(function (a) { return { alertas: a[0], renov: a[1], tareas: a[2], cierre: a[3], costo: a[4], renovAuto: a[5] }; });
     }
 
+    /* Cada empresa se muestra apenas llega: una lenta o caída nunca deja en blanco a las demás. En las actualizaciones, si una falla se
+       conserva lo último que se leyó de ella (con la hora) y se pinta una sola vez, al final. */
+    var relojPintar = null;
+    function pintarPronto() { clearTimeout(relojPintar); relojPintar = setTimeout(pintarSeguro, 200); }
+    function pintarSeguro() { try { pintar(); } catch (e) { console.error("holding", e); msg("No se pudo armar la vista. Se reintenta en 3 minutos.", "bad"); } }
+    function sesionViva() {
+        if (!window.CMFB || !CMFB.sesionVigente) return Promise.resolve(true);
+        if (!CMFB.sesionVigente()) return Promise.resolve(false);
+        var v = Number(CMFB.estado && CMFB.estado.claims && CMFB.estado.claims.vence);
+        if (!CMFB.renovar || !(v - Date.now() < 3600000)) return Promise.resolve(true);
+        return leido(CMFB.renovar(), null).then(function () { return CMFB.sesionVigente(); });
+    }
     function cargar() {
         if (S.cargando) return; S.cargando = true;
-        msg(S.leido ? "" : "Leyendo las empresas del grupo…");
-        var empresas = Promise.all(H.EMPRESAS.map(function (e) {
-            var hoy = H.hoyEn(e.tz);
-            return Promise.resolve().then(function () { return LEER[e.fuente](e, hoy); }).then(function (x) { return Object.assign({ empresa: e, hoy: hoy }, x); }, function () { return { empresa: e, hoy: hoy, d: null, aviso: "No se pudo leer." }; });
-        }));
-        var oper = Promise.all(["bolivia", "paraguay"].map(leerOperacion)).then(function (a) { return { bolivia: a[0], paraguay: a[1] }; }, function () { return {}; });
-        /* Tipos de cambio de cada día (los guarda el servidor desde los bancos centrales): hold_tc/AAAA-MM. */
-        var mesesTc = H.mesesHasta(H.hoyEn("America/La_Paz"), MESES_ATRAS + 1);
-        var tc = docsDe("hold_tc", mesesTc).then(function (ds) { S.cambio.tc = H.unirTc(ds.map(function (d, i) { return d ? Object.assign({ mes: mesesTc[i] }, d) : null; })); }, function () {});
-        Promise.all([empresas, oper, tc]).then(function (a) {
-            S.filas = a[0].map(function (f) { if (f.d) f.r = H.resumen(f.d.dias, f.hoy); return f; }); S.oper = a[1]; S.leido = new Date(); msg(""); pintar();
-        }).catch(function () { msg("No se pudo armar la vista. Se reintenta en 3 minutos.", "bad"); }).then(function () { S.cargando = false; }, function () { S.cargando = false; });
+        var primera = !S.leido;
+        if (primera) { S.filas = H.EMPRESAS.map(function (e) { return { empresa: e, hoy: H.hoyEn(e.tz), d: null, espera: true, aviso: "Leyendo…" }; }); msg("Leyendo las empresas del grupo…"); }
+        return sesionViva().then(function (viva) {
+            if (!viva) { S.vencida = true; S.filas.forEach(function (f) { if (!f.d) { f.espera = false; f.aviso = "Sin leer: tu sesión venció."; } }); if (S.leido) pintarSeguro(); msg("Tu sesión del centro de mando venció. Tocá «Salir», arriba a la derecha, y volvé a entrar con tu usuario del ERP.", "bad"); return; }
+            /* El servidor trae lo nuevo de snacks y de Paraguay mientras se muestra lo que ya está guardado. */
+            var nuevo = Promise.all([sync("bolivia"), sync("paraguay")]);
+            var empresas = H.EMPRESAS.map(function (e, i) {
+                var hoy = H.hoyEn(e.tz);
+                return Promise.resolve().then(function () { return LEER[e.fuente](e, hoy); }).then(function (x) {
+                    var f = Object.assign({ empresa: e, hoy: hoy }, x); if (f.d) { f.r = H.resumen(f.d.dias, hoy); f.cuando = new Date(); } return f;
+                }).then(null, function (er) { console.warn("holding", e.id, er && er.message); return { empresa: e, hoy: hoy, d: null, aviso: "No se pudo leer. Se reintenta en la próxima actualización." }; })
+                    .then(function (f) { S.filas[i] = H.conservar(S.filas[i], f); if (primera) pintarPronto(); });
+            });
+            var oper = Promise.all(["bolivia", "paraguay"].map(leerOperacion)).then(function (a) { S.oper = { bolivia: a[0], paraguay: a[1] }; if (primera) pintarPronto(); }, function () {});
+            /* Tipos de cambio de cada día (los guarda el servidor desde los bancos centrales): hold_tc/AAAA-MM. */
+            var mesesTc = H.mesesHasta(H.hoyEn("America/La_Paz"), MESES_ATRAS + 1);
+            var tc = docsDe("hold_tc", mesesTc).then(function (ds) { S.cambio.tc = H.unirTc(ds.map(function (d, i) { return d ? Object.assign({ mes: mesesTc[i] }, d) : null; })); if (primera) pintarPronto(); }, function () {});
+            return Promise.all(empresas.concat([oper, tc])).then(function () {
+                clearTimeout(relojPintar); S.leido = new Date(); msg(""); pintarSeguro();
+                if (primera) nuevo.then(function () { cargar(); });
+            });
+        }).then(null, function (e) { console.error("holding", e); msg("No se pudo armar la vista. Se reintenta en 3 minutos.", "bad"); }).then(function () { S.cargando = false; });
     }
 
     /* ---------- piezas ---------- */
@@ -289,6 +318,9 @@
             kpi("Contra el mes pasado", variacion(t.variacion), "mismo tramo: " + usd(t.ant) + (t.variacionSinCambio != null && t.variacionSinCambio !== t.variacion ? " · sin el efecto del cambio: " + variacion(t.variacionSinCambio) : ""), tono(t.variacion)),
             kpi("Proyección del mes", usd(t.proyeccion), "según cómo vino el mes pasado, corregido por calendario (qué días de la semana quedan)"),
             kpi("MRR · ingreso recurrente", t.mrr > 0 ? usd(t.mrr) : "—", "aprox.: membresías cobradas en los últimos 30 días")]));
+        var leyendo = S.filas.filter(function (f) { return f.espera; }), faltan = S.filas.filter(function (f) { return !f.d && !f.espera && f.empresa.fuente !== "sin_fuente"; }), nombres = function (l) { return l.map(function (f) { return f.empresa.nombre; }).join(", "); };
+        if (leyendo.length) grupo.appendChild(el("p", { class: "op-msg", text: "Leyendo " + nombres(leyendo) + "… (todavía fuera del total)" }));
+        if (faltan.length) grupo.appendChild(el("p", { class: "op-msg is-warn", text: "El total no incluye a " + nombres(faltan) + ": mirá el motivo en «Empresas», más abajo." }));
         v.appendChild(grupo);
         var soloMes = S.filas.filter(function (f) { return f.empresa.fuente === "hx" && f.d && !Object.keys(f.d.dias || {}).length; });
         if (soloMes.length) v.appendChild(el("p", { class: "op-msg", text: soloMes.map(function (f) { return f.empresa.nombre; }).join(" y ") + ": por ahora solo tienen totales por mes (histórico cargado de Xperto). Se ven en «Últimos 12 meses» y en la tabla por mes. «Hoy» y «Mes a la fecha» se llenan cuando la computadora de Xperto mande los días." }));
@@ -331,7 +363,7 @@
             var e = f.empresa, r = f.r, mo = e.moneda;
             var nombre = el("td", {}, [el("span", { class: "ho-emp" }, [el("i", { class: "ho-muestra", style: "--c:" + e.color }), el("b", { text: e.nombre })]), el("br"), el("span", { class: "op-muted", text: e.rubro })]);
             var ir = el("td", {}, [e.href ? el("a", { class: "op-btn", href: e.href, text: "Entrar" }) : null]);
-            if (!r) { tb.appendChild(el("tr", {}, [nombre, el("td", { colspan: "8", class: "op-muted", text: f.aviso || "Sin datos." }), ir])); return; }
+            if (!r) { tb.appendChild(el("tr", {}, [nombre, el("td", { colspan: "8", class: "op-muted", text: f.aviso || "Sin datos." }, [f.conectar ? el("button", { type: "button", class: "op-btn ho-conectar", text: "Conectar Calistenia Bolivia", onclick: function () { CM.iniciarSesion("holding.html").catch(function () { msg("No se pudo abrir el ingreso de Calistenia. Probá de nuevo en un minuto.", "bad"); }); } }) : null]), ir])); return; }
             tb.appendChild(el("tr", {}, [nombre,
                 el("td", { text: H.plata(r.hoy, mo) }), el("td", { text: H.plata(r.mes, mo) }), el("td", { text: H.plata(r.ant, mo) }),
                 el("td", {}, [el("span", { class: "op-chip is-" + (tono(r.variacion) || "warn"), text: variacion(r.variacion) })]),
@@ -396,7 +428,7 @@
         /* 9. Tipo de cambio y su efecto */
         v.appendChild(seccionCambio(t, hoyRef));
 
-        v.appendChild(el("p", { class: "op-muted", text: "Actualizado " + S.leido.toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit" }) + " · se actualiza solo cada 3 minutos." }));
+        v.appendChild(el("p", { class: "op-muted", text: (S.leido ? "Actualizado " + S.leido.toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit" }) : "Leyendo…") + " · se actualiza solo cada 3 minutos." }));
     }
 
     function arrancar() {

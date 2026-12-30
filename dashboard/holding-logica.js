@@ -248,6 +248,12 @@
             tcMes: ru.mes > 0 ? r.mes / ru.mes : null, tcAnt: r.ant / ru.ant };
     }
     /* filas: [{ empresa, r (resumen) | null, d, hoy }] → total del grupo en USD (solo empresas con datos). */
+    /* Si una empresa no respondió en esta actualización, se queda lo último que se leyó de ella (nunca de otro mes), diciendo la hora. */
+    function conservar(antes, ahora) {
+        if (ahora.d || !antes || !antes.d || String(antes.hoy).slice(0, 7) !== String(ahora.hoy).slice(0, 7)) return ahora;
+        var h = antes.cuando ? String(antes.cuando.getHours()).padStart(2, "0") + ":" + String(antes.cuando.getMinutes()).padStart(2, "0") : "antes";
+        return Object.assign({}, antes, { aviso: "No respondió en la última actualización: se muestra lo leído a las " + h + "." });
+    }
     function consolidar(filas, cambio) {
         var t = { hoy: 0, mes: 0, ant: 0, proyeccion: 0, n: 0, empresas: 0, efecto: 0, sinCambio: 0, mrr: 0 };
         filas.forEach(function (f) {
@@ -388,7 +394,7 @@
     }
     var API = { juntarDias: juntarDias, calendario: calendario, recurrenteUsd: recurrenteUsd, alertaPrecios: alertaPrecios, ESCALA_SCORE: ESCALA_SCORE, estadoScore: estadoScore, retencion: retencion, clientesPy: clientesPy, DUENOS: DUENOS, EMPRESAS: EMPRESAS, MONEDAS: MONEDAS, CAMBIO: CAMBIO, TIPOS_PY: TIPOS_PY, MEZCLA: MEZCLA, esDueno: esDueno, hoyEn: hoyEn, periodos: periodos,
         mismoDiaMesAnterior: mismoDiaMesAnterior, mesAnterior: mesAnterior, mesesHasta: mesesHasta, nombreMes: nombreMes, resumen: resumen, mezcla: mezcla, lineas: lineas,
-        datosPy: datosPy, datosBo: datosBo, datosErp: datosErp, datosHx: datosHx, soloTotales: soloTotales, aUsd: aUsd, tasaDia: tasaDia, tasaMes: tasaMes, resumenUsd: resumenUsd, efectoCambio: efectoCambio, mesUsd: mesUsd, movimiento: movimiento, brecha: brecha, unirTc: unirTc, consolidar: consolidar, serieDias: serieDias, acumulados: acumulados,
+        datosPy: datosPy, datosBo: datosBo, datosErp: datosErp, datosHx: datosHx, soloTotales: soloTotales, aUsd: aUsd, tasaDia: tasaDia, tasaMes: tasaMes, resumenUsd: resumenUsd, efectoCambio: efectoCambio, mesUsd: mesUsd, movimiento: movimiento, brecha: brecha, unirTc: unirTc, consolidar: consolidar, conservar: conservar, serieDias: serieDias, acumulados: acumulados,
         serieMeses: serieMeses, escala: escala, plata: plata, corto: corto };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.HOLD = API;
 })(this);

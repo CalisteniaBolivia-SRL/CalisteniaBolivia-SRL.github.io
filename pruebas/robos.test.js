@@ -36,8 +36,8 @@ test("el servidor revisa día por día y solo Bolivia", async () => {
   let R; try { R = require("../functions/robos.js")._internos; } catch (e) { if (e.code === "MODULE_NOT_FOUND") return; throw e; }
   const pedidos = [], guardado = {}, cajas = [];
   const mcp = { todas: async (t, a) => { if (t === "listar_cajas") { cajas.push(a.desde + ".." + a.hasta); return [{ key_caja: "c1", sucursal: "Berea ", apertura: "2026-10-02T14:00:00", cierre: "2026-10-02T20:00:00", cajero: "Ana Inventada" }]; } pedidos.push(t + " " + a.desde + ".." + a.hasta); return a.desde === "2026-10-02" ? [r("u1", "07:00", "Busch"), r("u1", "19:00", "Berea")].map((x) => Object.assign({}, x, { fecha: x.fecha.replace("2026-10-01", "2026-10-02") })) : [r("u9", "07:00", "Busch")]; } };
-  const out = await R.escanear("bolivia", "2026-10-01", "2026-10-03", { mcp, guardar: async (d, l) => { guardado[d] = l.length; if (l.length) assert.deepEqual(l[0].registros.map((x) => x.q.map((y) => y.n).join()), ["", "Ana Inventada"]); } });
-  assert.deepEqual(cajas, ["2026-10-01..2026-10-02"], "cajas solo de los días con alertas, desde el día anterior");
+  const out = await R.escanear("bolivia", "2026-10-01", "2026-10-03", { mcp, db: { collection: () => { throw new Error("sin base"); } }, guardar: async (d, l) => { guardado[d] = l.length; if (l.length) assert.deepEqual(l[0].registros.map((x) => x.q.map((y) => y.n).join()), ["", "Ana Inventada"]); } });
+  assert.deepEqual(cajas, ["2026-09-02..2026-10-02"], "cajas solo de los días con alertas, con los 30 días anteriores");
   assert.deepEqual(pedidos, ["detalle_asistencias 2026-10-01..2026-10-01", "detalle_asistencias 2026-10-02..2026-10-02", "detalle_asistencias 2026-10-03..2026-10-03"]);
   assert.deepEqual(out, { dias: 3, registros: 4, alertas: 1 }); assert.deepEqual(guardado, { "2026-10-01": 0, "2026-10-02": 1, "2026-10-03": 0 });
   await assert.rejects(R.escanear("paraguay", "2026-10-01", "2026-10-01", { mcp }), /solo Bolivia/);
@@ -62,16 +62,17 @@ test("días ya revisados: agrega el turno sin tocar estado ni nota", async () =>
   const a = Object.assign(L.alertasDelDia([r("u1", "07:00", "Busch"), r("u1", "18:00", "Berea")], "bolivia")[0], { estado: "revisada" }), up = [], est = [];
   const q = { where: () => q, get: async () => ({ docs: [{ ref: "r1", data: () => a }] }), doc: () => ({ get: async () => ({ data: () => ({ dias: { "2026-10-01": { alertas: 1 } } }) }), set: async (x) => est.push(x) }) };
   const db = { collection: () => q, batch: () => ({ update: (ref, d) => up.push(d), commit: async () => {} }) }, C = [caja("Ana", "Busch", "2026-10-01T06:00:00", null)];
-  assert.deepEqual(await R.turnos("bolivia", "2026-10-01", "2026-10-02", { db, mcp: { todas: async () => C } }), { alertas: 1 }); assert.deepEqual(Object.keys(up[0]), ["registros"]); assert.equal(up[0].registros[0].q[0].n, "Ana"); assert.deepEqual(est, [{ dias: { "2026-10-01": { turnos: true } } }]);
+  assert.deepEqual(await R.turnos("bolivia", "2026-10-01", "2026-10-02", { db, mcp: { todas: async () => C } }), { alertas: 1 }); assert.deepEqual(Object.keys(up[0]), ["registros"]); assert.equal(up[0].registros[0].q[0].n, "Ana"); assert.deepEqual(est, [{ dias: { "2026-10-01": { turnos: 2 } }, jefatura: [] }]);
   await assert.rejects(R.turnos("bolivia", "2026-10-01", "2026-10-01", { db, mcp: { todas: async () => { throw new Error("caído"); } } }), /cajas/); assert.equal(up.length, 1);
 });
-test("la jefatura de ATC no figura como ATC de turno: sale aparte y no se esconde", () => {
-  const J = L.jefas({ nombre: "Julia Ejemplo" }, [{ nombre: "JULIA EJEMPLO Inventada", roles: ["r1"] }, { nombre: "Otra Jefa", roles: ["r1"] }, { nombre: "Ana Uno", roles: ["r2"] }], { r1: "Jefe de Atención al Cliente", r2: "ATC" });
+test("la jefatura de ATC no se cuenta: se reconoce sola y en su lugar sale la ATC que estaba", () => {
+  const J = L.jefas({ nombre: "Julia Ejemplo" }, [{ nombre: "JULIA EJEMPLO Inventada", roles: ["Jefe ATC"] }, { nombre: "Otra Jefa", roles: ["Jefe de Atención al Cliente"] }, { nombre: "Ana Uno", roles: ["ATC"] }], []);
   assert.deepEqual(J, ["Julia Ejemplo", "Otra Jefa"]); assert.ok(L.esJefa("Julia  Ejemplo Inventáda", J)); assert.ok(!L.esJefa("Julia Otra", J)); assert.ok(!L.esJefa("Julia", J)); assert.ok(!L.esRolJefa("Jefe de Mantenimiento"));
-  const C = [caja("Ana Uno", "Busch", "2026-10-01T06:00:00", "2026-10-01T13:00:00"), caja("Julia Ejemplo Inventada", "Busch", "2026-10-01T06:50:00", "2026-10-01T07:20:00"), caja("Julia Ejemplo Inventada", "Berea", "2026-10-01T17:50:00", "2026-10-01T18:20:00")];
-  const a = L.conTurno(L.alertasDelDia([r("u1", "07:00", "Busch"), r("u1", "18:00", "Berea")])[0], C);
-  assert.deepEqual(L.porATC([a], J).map((x) => [x.nombre, x.jefa, x.registros, x.sola]), [["Ana Uno", false, 1, 1], ["Julia Ejemplo Inventada", true, 2, 1]]);
-  assert.equal(L.turnoTxt(a.registros[0], J), "Ana Uno. Aparte, jefatura: Julia Ejemplo Inventada"); assert.match(L.turnoTxt(a.registros[1], J), /^Ninguna ATC con caja abierta\. Aparte, jefatura: Julia/);
-  assert.match(L.planilla([a], J), /Aparte, jefatura/); assert.equal(L.turnoTxt(a.registros[0]), "Ana Uno y Julia Ejemplo Inventada", "sin jefatura conocida, como antes");
+  const uso = (n, sucs, mov) => sucs.flatMap((s, i) => [1, 2].map((d) => Object.assign(caja(n, s, "2026-10-0" + d + "T0" + i + ":00:00", "2026-10-0" + d + "T0" + i + ":10:00"), { movimientos: mov })));
+  assert.deepEqual(L.jefasPorCajas([].concat(uso("Julia Paso", ["A", "B", "C", "D"], 3), uso("Rota Mucho", ["A", "B", "C", "D"], 12), uso("Poco Movimiento", ["A", "B"], 3))), ["Julia Paso"]);
+  const C = [caja("Ana Uno", "Busch", "2026-10-01T06:00:00", "2026-10-01T13:00:00"), caja("Julia Ejemplo Inventada", "Busch", "2026-10-01T06:50:00", "2026-10-01T07:20:00"), caja("Julia Ejemplo Inventada", "Berea", "2026-10-01T17:50:00", "2026-10-01T18:20:00"), caja("Bea Dos", "Berea", "2026-10-01T13:00:00", "2026-10-01T17:45:00")];
+  const a0 = L.alertasDelDia([r("u1", "07:00", "Busch"), r("u1", "18:00", "Berea")])[0], a = L.conTurno(a0, C, J);
+  assert.deepEqual(a.registros.map((x) => L.turnoTxt(x)), ["Ana Uno", "Bea Dos (sin caja abierta; la más cercana, a 15 min)"]); assert.deepEqual(L.porATC([a]).map((x) => [x.nombre, x.registros, x.sola]), [["Ana Uno", 1, 1]]);
+  const v = L.sinJefas([L.conTurno(a0, C)], J); assert.deepEqual(L.porATC(v).map((x) => x.nombre), ["Ana Uno"]); assert.doesNotMatch(L.planilla(v), /Julia/); assert.deepEqual(L.sinJefas([a0], J)[0].registros[0].q, undefined, "sin dato sigue sin dato");
 });
 test("la lógica del servidor y la de la pantalla son el mismo archivo", () => { const fs = require("fs"), p = require("path").join(__dirname, ".."); assert.equal(fs.readFileSync(p + "/functions/robos-logica.js", "utf8"), fs.readFileSync(p + "/dashboard/robos-logica.js", "utf8")); });

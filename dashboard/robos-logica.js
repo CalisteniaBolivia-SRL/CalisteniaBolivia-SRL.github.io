@@ -85,45 +85,53 @@
         var ya = todas.filter(function (x) { return x.c === 0; }); if (!ya.length) { todas.sort(function (a, b) { return a.c - b.c; }); ya = todas.filter(function (x) { return x.c <= L.TURNO_CERCA; }).slice(0, 1); }
         var vistos = {}; return ya.filter(function (x) { if (vistos[x.n]) return false; vistos[x.n] = 1; return true; }).slice(0, 6);
     };
-    L.conTurno = function (a, cajas) { return Object.assign({}, a, { registros: (a.registros || []).map(function (r) { return Object.assign({}, r, { q: L.enTurno(a.dia + "T" + r.h, r.s, cajas) }); }) }); };
-    /* Jefatura de Atención al Cliente: abre cajas de paso en varias sucursales, así que tener una caja abierta NO quiere decir que esté de turno.
-       Se muestra aparte de las ATC (nunca se esconde: el dato queda en la evidencia). «jefas» = nombres. */
+    /* Jefatura de Atención al Cliente: abre cajas a distancia, en muchas sucursales, para cargar becas. No está en el local, así que NO se
+       cuenta: se la quita y se busca a la ATC que sí estaba. Se la reconoce de tres maneras: asignada en Administración, por su rol del ERP
+       o por cómo usa las cajas (muchas sucursales y casi sin movimientos). */
+    L.JEFA = { sucursales: 4, cajas: 8, movimientos: 5 };   // en unos 30 días; una caja de ATC promedia de 5 a 17 movimientos (apertura y cierre incluidos)
     function palabras(t) { return limpio(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(" ").filter(Boolean); }
     L.esJefa = function (nombre, jefas) {
         var a = palabras(nombre);
         return (jefas || []).some(function (j) { var b = palabras(j), corto = a.length < b.length ? a : b, largo = corto === a ? b : a; return corto.length >= 2 ? corto.every(function (p) { return largo.indexOf(p) >= 0; }) : a.length > 0 && a.join(" ") === b.join(" "); });
     };
-    /* Quiénes son: la asignada en Administración + quienes tienen en el ERP un rol de jefatura de ATC. roles: { key_rol: nombre }. */
     L.esRolJefa = function (t) { t = palabras(t).join(" "); return /\bjef[ea]?\b|\bjefatura\b|\bcoordinador|\bencargad/.test(t) && /\batc\b|atencion/.test(t); };
-    L.jefas = function (asignada, usuarios, roles) {
-        var out = asignada && asignada.nombre ? [asignada.nombre] : [];
-        (usuarios || []).forEach(function (u) { if (u && u.nombre && (u.roles || []).some(function (k) { return L.esRolJefa((roles || {})[k]); }) && !L.esJefa(u.nombre, out)) out.push(u.nombre); });
-        return out;
+    L.jefasPorCajas = function (cajas) {
+        var por = {};
+        (cajas || []).forEach(function (c) { var n = limpio(c.cajero); if (!n || !c.cierre || c.movimientos == null) return; var x = por[n] = por[n] || { n: 0, mov: 0, suc: {} }; x.n++; x.mov += Number(c.movimientos) || 0; x.suc[limpio(c.sucursal).toLowerCase()] = 1; });
+        return Object.keys(por).filter(function (n) { var x = por[n]; return x.n >= L.JEFA.cajas && Object.keys(x.suc).length >= L.JEFA.sucursales && x.mov / x.n < L.JEFA.movimientos; });
     };
-    /* Personas con caja abierta en los registros A MANO de estas alertas. «sola»: era la única ATC con caja abierta en esa sucursal
-       (para la jefatura: no había ninguna ATC). La jefatura sale con jefa: true, al final. */
-    L.porATC = function (alertas, jefas) {
+    /* usuarios: [{ nombre, roles: [nombres de rol] }] */
+    L.jefas = function (asignada, usuarios, cajas) {
+        var out = [], sumar = function (n) { n = limpio(n); if (n && !L.esJefa(n, out)) out.push(n); };
+        if (asignada) sumar(asignada.nombre);
+        (usuarios || []).forEach(function (u) { if (u && (u.roles || []).some(L.esRolJefa)) sumar(u.nombre); });
+        L.jefasPorCajas(cajas).forEach(sumar); return out;
+    };
+    L.sinJefas = function (alertas, jefas) {
+        if (!jefas || !jefas.length) return alertas;
+        return alertas.map(function (a) { return Object.assign({}, a, { registros: (a.registros || []).map(function (r) { return r.q ? Object.assign({}, r, { q: r.q.filter(function (x) { return !L.esJefa(x.n, jefas); }) }) : r; }) }); });
+    };
+    L.conTurno = function (a, cajas, jefas) { cajas = (cajas || []).filter(function (c) { return !L.esJefa(c.cajero, jefas); }); return Object.assign({}, a, { registros: (a.registros || []).map(function (r) { return Object.assign({}, r, { q: L.enTurno(a.dia + "T" + r.h, r.s, cajas) }); }) }); };
+    /* Personas en turno en los registros A MANO de estas alertas. «sola»: era la única con caja abierta en esa sucursal. */
+    L.porATC = function (alertas) {
         var por = {}, vistos = {};
         (alertas || []).forEach(function (a) { if (a.estado === "descartada") return; (a.registros || []).forEach(function (r) {
             var id = r.k || a.dia + a.key_usuario + r.h + r.s; if (r.o !== "manual" || vistos[id]) return; vistos[id] = 1; var q = (r.q || []).filter(function (x) { return x.c === 0; });
-            var atcs = q.filter(function (x) { return !L.esJefa(x.n, jefas); }).length;
-            q.forEach(function (p) { var j = L.esJefa(p.n, jefas), x = por[p.n] = por[p.n] || { nombre: p.n, jefa: j, registros: 0, sola: 0, clientes: {}, dias: {}, sucursales: {} }; x.registros++; if (j ? !atcs : atcs === 1) x.sola++; x.clientes[a.key_usuario] = 1; x.dias[a.dia] = 1; x.sucursales[r.s] = 1; });
+            q.forEach(function (p) { var x = por[p.n] = por[p.n] || { nombre: p.n, registros: 0, sola: 0, clientes: {}, dias: {}, sucursales: {} }; x.registros++; if (q.length === 1) x.sola++; x.clientes[a.key_usuario] = 1; x.dias[a.dia] = 1; x.sucursales[r.s] = 1; });
         }); });
-        return Object.keys(por).map(function (k) { var x = por[k]; return { nombre: k, jefa: x.jefa, registros: x.registros, sola: x.sola, clientes: Object.keys(x.clientes).length, dias: Object.keys(x.dias).length, sucursales: Object.keys(x.sucursales).sort() }; })
-            .sort(function (a, b) { return a.jefa - b.jefa || b.registros - a.registros || b.sola - a.sola || a.nombre.localeCompare(b.nombre); });
+        return Object.keys(por).map(function (k) { var x = por[k]; return { nombre: k, registros: x.registros, sola: x.sola, clientes: Object.keys(x.clientes).length, dias: Object.keys(x.dias).length, sucursales: Object.keys(x.sucursales).sort() }; })
+            .sort(function (a, b) { return b.registros - a.registros || b.sola - a.sola || a.nombre.localeCompare(b.nombre); });
     };
     L.tieneTurno = function (a, nombre) { return (a.registros || []).some(function (r) { return r.o === "manual" && (r.q || []).some(function (x) { return x.n === nombre && x.c === 0; }); }); };
-    L.turnoTxt = function (r, jefas) {
+    L.turnoTxt = function (r) {
         if (!r.q) return "Falta traer quién tenía la caja abierta"; if (!r.q.length) return "Nadie con caja abierta a esa hora";
-        var uno = function (x) { return x.n + (x.c === 0 ? "" : " (sin caja abierta; la más cercana, a " + x.c + " min)"); };
-        var es = function (x) { return L.esJefa(x.n, jefas); }, atcs = r.q.filter(function (x) { return !es(x); }).map(uno), jef = r.q.filter(es).map(uno);
-        return (atcs.length ? atcs.join(" y ") : "Ninguna ATC con caja abierta") + (jef.length ? ". Aparte, jefatura: " + jef.join(" y ") : "");
+        return r.q.map(function (x) { return x.n + (x.c === 0 ? "" : " (sin caja abierta; la más cercana, a " + x.c + " min)"); }).join(" y ");
     };
     /* Planilla de evidencia: una fila por registro. */
-    L.planilla = function (alertas, jefas) {
-        var f = [["Día", "Hora", "Sucursal", "Cómo se registró", "Quién tenía la caja abierta", "Caja abierta desde", "Caja cerrada", "Código de caja", "Cliente", "Código del cliente", "Paquete", "Código de la asistencia", "Tipo de alerta", "Gravedad", "Motivo", "Estado", "Nota", "Revisó"]];
+    L.planilla = function (alertas) {
+        var f = [["Día", "Hora", "Sucursal", "Cómo se registró", "En turno (caja abierta)", "Caja abierta desde", "Caja cerrada", "Código de caja", "Cliente", "Código del cliente", "Paquete", "Código de la asistencia", "Tipo de alerta", "Gravedad", "Motivo", "Estado", "Nota", "Revisó"]];
         (alertas || []).forEach(function (a) { (a.registros || []).forEach(function (r) { var q = r.q || [], j = function (k) { return q.map(function (x) { return String(x[k] || "").replace("T", " "); }).join(" / "); };
-            f.push([a.dia, r.h, r.s, r.o === "manual" ? "A mano" : "Molinete", L.turnoTxt(r, jefas), j("d"), j("a"), j("k"), a.cliente, a.key_usuario, r.p, r.k, L.TIPOS[a.tipo], L.GRAVEDAD[a.gravedad], a.motivo, L.ESTADOS[a.estado || "nueva"], a.nota || "", a.revisado_por || ""]); }); });
+            f.push([a.dia, r.h, r.s, r.o === "manual" ? "A mano" : "Molinete", L.turnoTxt(r), j("d"), j("a"), j("k"), a.cliente, a.key_usuario, r.p, r.k, L.TIPOS[a.tipo], L.GRAVEDAD[a.gravedad], a.motivo, L.ESTADOS[a.estado || "nueva"], a.nota || "", a.revisado_por || ""]); }); });
         /* Un texto que empieza con = + - @ Excel lo toma como fórmula: se le pone un apóstrofo. */
         return "\ufeff" + f.map(function (l) { return l.map(function (c) { c = String(c == null ? "" : c); if (/^[=+\-@\t]/.test(c)) c = "'" + c; return '"' + c.replace(/"/g, '""') + '"'; }).join(";"); }).join("\r\n");
     };

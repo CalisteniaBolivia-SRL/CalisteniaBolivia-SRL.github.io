@@ -138,7 +138,7 @@ Falta:
 - Servidor: `robosDiario` (6:00, revisa ayer y anteayer con la conexión de Automatizaciones) y la acción `robos_revisar` de la función `auto` (Dirección pide un período, hasta 7 días por pedido). Guarda en `rob_alerta` (sin pisar estado/nota) y `rob_estado/<pais>`. Solo Dirección (reglas).
 - Bolivia: con datos. Paraguay: aviso (una sola sucursal y sin detalle de asistencias por registro); el módulo queda listo.
 - 30/12/2026: cada registro lleva `q` = quién tenía la caja abierta (`listar_cajas`), ranking por ATC y planilla de evidencia. Los días viejos se completan solos al abrir el mes (`robos_turnos` de la función `auto`).
-- ✓ 30/12/2026: la jefatura de ATC (asignada en `com_config/atc_jefa` o con ese rol en el ERP) sale aparte del ranking de ATC: abre cajas de paso para cargar becas y no está de turno. Se decide al mostrar, sin tocar lo guardado. Idea: alerta de becas (paquetes de Bs 0) por persona y sucursal.
+- ✓ 30/12/2026 (Dirección): la jefatura de ATC NO se cuenta en estas alertas: carga becas a distancia. El servidor la reconoce (`com_config/atc_jefa`, rol del ERP en `rh_personal` o uso de cajas: `L.JEFA`), la saca antes de buscar y queda la ATC que estaba. Los días viejos se rehacen solos (`turnos: 2`). Idea: alerta de becas (paquetes de Bs 0) por persona y sucursal.
 - Para saber el AUTOR exacto: la app de administración manda `key_usuario` de quien carga, pero el servidor (`server`, `Asistencia.registro`) no lo guarda (la línea de `historico` está comentada). Falta que Servisofts lo guarde y lo devuelva en `detalle_asistencias`; hacia atrás solo existe `entrenamiento.key_usuario` (quien cargó el primer registro a mano de esa sucursal y hora).
 - Falta / ideas: el MCP de Calistenia no dice QUÉ usuario cargó la asistencia manual (solo la sucursal) → pedir a Servisofts ese campo en `detalle_asistencias`. Otras alertas posibles: asistencia con paquete vencido, anulaciones de venta, cambios de fecha de paquete, prórrogas repetidas, cajas con faltante.
 
@@ -386,6 +386,7 @@ Falta (necesita revisar el ERP de Paraguay con mcp_serp, que estaba caído):
 - Alternativa propia: un puente en Firebase que lea el MCP con un usuario de Calistenia solo lectura, guardado como secreto, y entregue a cada persona solo lo de sus permisos. Así nadie vuelve a ingresar. Necesita que Dirección cree ese usuario y lo autorice una vez.
 
 ## Capital Corp · Vista general (holding.html)
+- ✓ 30/12/2026: ya no queda en blanco. Antes esperaba a TODAS las empresas (una colgada tapaba al resto); ahora cada una se pinta al llegar, con tiempo límite, lo guardado se lee sin esperar a `snacksSync` y se avisa sesión vencida o conexión de Calistenia vencida (botón).
 - Hecho: grupo en USD + una fila por empresa (Calistenia Bolivia, Calistenia Paraguay, S&P), solo para Dirección General (usuario del ERP), tipo de cambio editable (hold_cfg/general).
 - Empresas: Calistenia Bolivia, Calistenia Paraguay, S&P Desarrolladora (ERP) y Pavelcorp (dic 2026, sin fuente: no está en el ERP).
 - Falta: S&P Desarrolladora todavía no tiene ventas ni cajas en el ERP (la fila lo avisa). Pavelcorp: crear su empresa en el ERP o definir de dónde salen sus números, y su moneda (quedó en USD).
