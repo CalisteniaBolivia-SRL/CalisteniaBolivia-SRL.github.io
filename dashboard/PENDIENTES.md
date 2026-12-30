@@ -30,7 +30,8 @@ Un solo CRM que reúne los módulos que ya existen (pestañas embebidas), en Bol
 - **Fase 4, hecha en el código**: «Resumen», portada de Reportes, funcionando en los dos países (`crm-resumen.*`, solo lectura). Programados y ocultos:
   - ✓ **Reclamos** (`crm-reclamos.*`, `(py_)crm_reclamo`): reglas publicadas y encendido el 29/12/2026 en los dos países.
   - **Aviso de vencimiento por correo** (`avisos` en `functions/crm-correo.js`): va con la publicación del correo masivo; apagado hasta que Dirección lo encienda en Ajustes. En Paraguay no tiene a quién hasta que el ERP cargue correos.
-  - **«Buscar su ficha» en los chats**: aparece solo cuando se encienda Contactos.
+  - ✓ «Buscar su ficha» en los chats (Contactos ya está encendido).
+  - ✓ 30/12/2026: los reclamos salen en la ficha del cliente (por teléfono; por nombre exacto si falta el teléfono), y los reclamos y propuestas a cargo de cada persona, en «Mi día».
 - **Fase 5, hecha en el código** (niveles Lectura, Operar y Total por sección; `crm-niveles.js` igual en `functions/` y `dashboard/`, `crm-nivel-pantalla.js`): se eligen en `roles.html` y quedan en `cm_rol_cfg/<rol>.niveles`; la sesión los lleva en `niv` y `niv_py`, y los aplican `firestore.rules` y las funciones. Sin elegir es Total. Dirección siempre Total. Con varios roles vale el más alto.
   - Falta ponerlos en vigor: publicar **primero las reglas** y después las funciones (`erpLogin`, `cmRenovar`, `crm`, `creativo`, `igConectar`, `manychatEnviar`, `auto`). El selector aparece solo en Roles cuando `cmRenovar` nueva está publicada.
   - Una colección nueva del CRM: agregar su nivel en `firestore.rules` (los dos países) y en la tabla de `crm-nivel-pantalla.js`; un botón que guarda lleva `data-op` o `data-tot` con su sección.

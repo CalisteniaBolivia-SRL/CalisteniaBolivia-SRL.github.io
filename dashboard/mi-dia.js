@@ -3,10 +3,10 @@
 (function () {
     "use strict";
     var D = window.CRMD, L = window.MIDIA, $ = D.$, el = D.el, PRE = D.PY ? "py_" : "", E = { l: [], solo: "mias", clase: "", uid: null, F: null, nombres: {}, fallas: [], hechas: {}, abierta: {}, ocupada: {} };
-    var CLASE = { atc: "ATC", administracion: "Administración", equipo: "Equipo" };
+    var CLASE = { atc: "ATC", administracion: "Administración", equipo: "Equipo", reclamo: "Reclamos", propuesta: "Propuestas" };
     function col(n) { return firebase.firestore().collection(PRE + n); }
     function hoy() { return new Intl.DateTimeFormat("en-CA", { timeZone: D.PY ? "America/Asuncion" : "America/La_Paz", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
-    function enlace(clase) { var py = D.PY; return clase === "administracion" ? "tareas.html" + (py ? "?pais=paraguay" : "") : clase === "equipo" ? "equipo.html" + (py ? "?pais=paraguay" : "") : "comercial.html?vista=" + (E.F.jefe ? "jefe" : "atc") + (py ? "&pais=paraguay" : ""); }
+    function enlace(clase, key) { var py = D.PY; if (clase === "reclamo" || clase === "propuesta") return "crm-" + clase + "s.html" + (py ? "?pais=paraguay" : "") + "#ver=" + encodeURIComponent(key); return clase === "administracion" ? "tareas.html" + (py ? "?pais=paraguay" : "") : clase === "equipo" ? "equipo.html" + (py ? "?pais=paraguay" : "") : "comercial.html?vista=" + (E.F.jefe ? "jefe" : "atc") + (py ? "&pais=paraguay" : ""); }
     /* El enlace a ATC es para quien trabaja ahí: Administración y Dirección solo miran esas tareas acá. */
     function abre(clase) { return clase !== "atc" || E.F.jefe || E.F.es_atc; }
     function cargar() {
@@ -16,9 +16,11 @@
             F.atc ? leer("ATC", col("com_tarea").where("hecha", "==", false), function (k, t) { return L.deATC(k, t, F, E.uid); }) : [],
             F.administracion ? leer("Administración", col("adm_tarea").where("estado", "==", "pendiente"), function (k, t) { return L.deAdministracion(k, t, F); }) : [],
             leer("Equipo", col("eq_tarea").where("miembros", "array-contains", E.uid), function (k, t) { return L.deEquipo(k, t, E.uid); }),
+            F.reclamos ? leer("Reclamos", col("crm_reclamo").where("responsable", "==", E.uid), L.deReclamo) : [],
+            F.propuestas ? leer("Propuestas", col("crm_propuesta").where("responsable", "==", E.uid), L.dePropuesta) : [],
             F.atc && (F.jefe || F.dir || F.adm) ? col("com_ejecutiva").get().then(function (s) { s.docs.forEach(function (d) { E.nombres[d.id] = d.data().nombre || ""; }); }, function () {}) : null
         ]).then(function (r) {
-            E.l = [].concat(r[0], r[1], r[2]); E.hechas = {};
+            E.l = [].concat(r[0], r[1], r[2], r[3], r[4]); E.hechas = {};
             if (!E.l.some(function (t) { return t.mia; }) && E.l.length && E.solo === "mias" && !E.tocado) E.solo = "sigo";
             D.msg(E.fallas.length ? "No se pudieron leer las tareas de " + E.fallas.join(" y ") + ". Actualizá para probar de nuevo." : "", E.fallas.length ? "bad" : ""); pintar();
         });
@@ -44,7 +46,7 @@
                 t.detalle ? el("p", { text: larga && !ab ? t.detalle.slice(0, 150).trim() + "…" : t.detalle }) : null,
                 larga ? el("button", { type: "button", class: "cd-link", text: ab ? "Ver menos" : "Ver todo", "aria-expanded": String(ab), onclick: function () { E.abierta[t.id] = !ab; pintar(); } }) : null,
                 el("span", { text: datos }),
-                !t.marcar && abre(t.clase) ? el("a", { href: enlace(t.clase), text: t.pago ? "Tiene un pago: cerrala en Tareas de Administración" : t.pasos ? "Le faltan pasos: abrila en Tareas de Administración" : "Abrir" }) : null]),
+                !t.marcar && abre(t.clase) ? el("a", { href: enlace(t.clase, t.key), text: t.clase === "reclamo" ? "Abrir el reclamo" : t.clase === "propuesta" ? "Abrir la propuesta" : t.pago ? "Tiene un pago: cerrala en Tareas de Administración" : t.pasos ? "Le faltan pasos: abrila en Tareas de Administración" : "Abrir" }) : null]),
             el("div", { class: "md-lado" }, [t.fecha ? el("time", { class: v ? "is-bad" : "", datetime: t.fecha, text: t.fecha === h ? "Hoy" : D.fecha(t.fecha) }) : null, t.prioridad === "urgente" || t.prioridad === "alta" ? el("em", { class: "is-" + t.prioridad, text: t.prioridad === "urgente" ? "Urgente" : "Alta" }) : null])]);
     }
     function pintar() {

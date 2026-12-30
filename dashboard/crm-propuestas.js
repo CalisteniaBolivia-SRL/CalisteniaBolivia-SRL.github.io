@@ -99,6 +99,9 @@
         }
         filas();
     }
+    /* Desde Mi día: #ver=clave. */
+    function deEnlace() { var m = /^#ver=([\w-]+)$/.exec(location.hash); if (!m) return; history.replaceState(null, "", location.pathname + location.search); abrirKey(m[1]); }
+    window.addEventListener("hashchange", function () { if (E.yo) deEnlace(); });
     $("pp-nuevo").addEventListener("click", function () { editar(null); });
-    CMFB.listo.then(function () { if (!CMFB.sesionVigente()) { D.msg("Tu sesión venció. Volvé a entrar al centro de mando.", "bad"); return; } E.yo = CMFB.usuarioKey(); return cargar(); });
+    CMFB.listo.then(function () { if (!CMFB.sesionVigente()) { D.msg("Tu sesión venció. Volvé a entrar al centro de mando.", "bad"); return; } E.yo = CMFB.usuarioKey(); return cargar().then(deEnlace); });
 })();

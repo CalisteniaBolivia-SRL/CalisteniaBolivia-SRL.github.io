@@ -24,3 +24,9 @@ test("orden: vencidas, hoy, 7 días, después y sin fecha; dentro, por fecha y p
 test("solo marca los campos que las reglas permiten y no crea ni borra nada", () => {
   const s = fs.readFileSync(path.join(__dirname, "../dashboard/mi-dia.js"), "utf8"); assert.ok(!/\.(add|set|delete)\(/.test(s.replace(/delete E\./g, ""))); assert.match(s, /where\("miembros", "array-contains", E\.uid\)/);
 });
+test("reclamos y propuestas a cargo: solo los que siguen vivos, con su fecha, y se cierran en su pestaña", () => {
+  const r = (x) => L.deReclamo("k", Object.assign({ cliente: "Ana Prueba", detalle: "Algo pasó", estado: "abierto", plazo: "2026-12-30" }, x)), p = (x) => L.dePropuesta("k", Object.assign({ empresa: "Empresa Inventada", estado: "enviada", vence: "2027-01-15" }, x));
+  assert.equal(r({ estado: "resuelto" }), null); assert.deepStrictEqual([r({}).fecha, r({}).mia, r({}).marcar], ["2026-12-30", true, false]);
+  assert.equal(p({ estado: "ganada" }), null); assert.equal(p({}).fecha, "2027-01-15"); assert.match(p({}).detalle, /Vence/); assert.deepStrictEqual([p({ proxima: "Llamar", proxima_fecha: "2026-12-31" }).fecha, p({ proxima: "Llamar", proxima_fecha: "2026-12-31" }).detalle], ["2026-12-31", "Llamar"]);
+  assert.deepStrictEqual([F("atc").reclamos, F("atc").propuestas, F("jefe_atc").propuestas, F("marketing").reclamos], [true, false, true, false]);
+});
