@@ -6,6 +6,8 @@
         plantilla de WhatsApp aprobada por Meta (se arma en ManyChat).
    - Quién puede: Jefe de ATC, Administración, Dirección o Marketing del país, con sesión del centro de mando.
    - La clave de la API de ManyChat de cada país está en mc_api/{pais} (el navegador la escribe, nunca la lee).
+   - Quien pidió no recibir WhatsApp (ficha del CRM, (py_)crm_consentimiento) queda afuera siempre. Si no se puede
+     revisar esa lista, no se manda nada.
    - No se repite: la misma campaña no le llega dos veces a la misma persona en 7 días (mc_envio).
    ===================================================================================================== */
 const admin = require("firebase-admin");
@@ -67,6 +69,16 @@ async function contacto(db, fetchFn, clave, pais, tel, nombre) {
     return String(id);
 }
 
+/* Teléfonos de quienes dijeron «no» a WhatsApp. El consentimiento se guarda por cliente; el teléfono sale del índice del CRM. */
+async function noQuieren(db, pais) {
+    const pre = pais === "paraguay" ? "py_" : "", s = await db.collection(pre + "crm_consentimiento").where("whatsapp", "==", "no").get();
+    const ids = new Set(s.docs.map((d) => d.id)), tels = new Set(); if (!ids.size) return tels;
+    const C = db.collection(pre + "crm_indice"), a = await C.doc("actual").get(); if (!a.exists) throw new Error("falta el índice de clientes");
+    const p = await Promise.all(Array.from({ length: a.data().partes }, (x, i) => C.doc(a.data().version + "_" + i).get()));
+    p.forEach((d) => { if (!d.exists) throw new Error("índice de clientes incompleto"); JSON.parse(d.data().filas).forEach((f) => { const t = ids.has(f[0]) && telefono(f[3], pais); if (t) tels.add(t); }); });
+    return tels;
+}
+
 async function enviar(db, cuerpo, quien, deps) {
     const fetchFn = (deps && deps.fetch) || fetch, esperar = (deps && deps.esperaMs != null) ? deps.esperaMs : 150;
     const pais = cuerpo.pais, flow = String(cuerpo.flow_ns || "").trim(), campana = slug(cuerpo.campana || flow);
@@ -77,10 +89,12 @@ async function enviar(db, cuerpo, quien, deps) {
     const k = await db.collection("mc_api").doc(pais).get();
     const clave = k.exists ? String(k.data().key || "") : "";
     if (!clave) return { status: 400, error: "Falta la clave de la API de ManyChat de " + (pais === "paraguay" ? "Paraguay" : "Bolivia") + " (Redes → Instagram y WhatsApp)." };
-    const r = { enviados: 0, repetidos: 0, sin_telefono: 0, errores: [] }, desde = Date.now() - DIAS_SIN_REPETIR * 864e5, vistos = {};
+    let no; try { no = await noQuieren(db, pais); } catch (e) { console.error("manychat consentimiento", e.message); return { status: 503, error: "No se pudo revisar quién pidió no recibir WhatsApp. No se envió nada: probá de nuevo en un momento." }; }
+    const r = { enviados: 0, repetidos: 0, sin_telefono: 0, no_quieren: [], errores: [] }, desde = Date.now() - DIAS_SIN_REPETIR * 864e5, vistos = {};
     for (const c of lista) {
         const tel = telefono(c.telefono, pais);
         if (!tel) { r.sin_telefono++; continue; }
+        if (no.has(tel)) { r.no_quieren.push(String(c.nombre || "").slice(0, 60)); continue; }
         if (vistos[tel]) { r.repetidos++; continue; } vistos[tel] = 1;
         const refE = db.collection("mc_envio").doc(pais + "_" + campana + "_" + tel), prev = await refE.get();
         if (prev.exists && Date.parse(prev.data().fecha) > desde && prev.data().ok) { r.repetidos++; continue; }
@@ -96,7 +110,7 @@ async function enviar(db, cuerpo, quien, deps) {
         }
         if (esperar) await new Promise((ok) => setTimeout(ok, esperar));
     }
-    await db.collection("mc_lote").add({ pais, campana, flow, por: quien, fecha: new Date().toISOString(), total: lista.length, enviados: r.enviados, repetidos: r.repetidos, sin_telefono: r.sin_telefono, errores: r.errores.length });
+    await db.collection("mc_lote").add({ pais, campana, flow, por: quien, fecha: new Date().toISOString(), total: lista.length, enviados: r.enviados, repetidos: r.repetidos, sin_telefono: r.sin_telefono, no_quieren: r.no_quieren.length, errores: r.errores.length });
     return { status: 200, cuerpo: r };
 }
 
@@ -110,4 +124,4 @@ exports.manychatEnviar = onRequest({ region: "southamerica-east1", cors: ORIGENE
         return r.error ? res.status(r.status).json({ error: r.error }) : res.status(200).json(r.cuerpo);
     } catch (e) { console.error("manychatEnviar", e.message); return res.status(500).json({ error: "Error interno." }); }
 });
-exports._internos = { telefono, partirNombre, enviar };
+exports._internos = { telefono, partirNombre, enviar, noQuieren };

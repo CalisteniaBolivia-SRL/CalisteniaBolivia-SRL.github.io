@@ -26,19 +26,19 @@
     /* Envía en tandas de 300 y suma los resultados. */
     function enviar(contactos, flow, campana, progreso) {
         var u = firebase.auth().currentUser; if (!u) return Promise.reject(new Error("Tu sesión venció: volvé a entrar."));
-        var tot = { enviados: 0, repetidos: 0, sin_telefono: 0, errores: [] }, partes = [];
+        var tot = { enviados: 0, repetidos: 0, sin_telefono: 0, no_quieren: [], errores: [] }, partes = [];
         for (var i = 0; i < contactos.length; i += LOTE) partes.push(contactos.slice(i, i + LOTE));
         return partes.reduce(function (p, parte, n) {
             return p.then(function () {
                 if (progreso) progreso(n * LOTE, contactos.length);
                 return u.getIdToken().then(function (t) { return fetch(URL_FN, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ pais: PAIS, flow_ns: flow, campana: campana, contactos: parte }) }); })
                     .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "Error " + r.status); return j; }); })
-                    .then(function (j) { tot.enviados += j.enviados || 0; tot.repetidos += j.repetidos || 0; tot.sin_telefono += j.sin_telefono || 0; tot.errores = tot.errores.concat(j.errores || []); });
+                    .then(function (j) { tot.enviados += j.enviados || 0; tot.repetidos += j.repetidos || 0; tot.sin_telefono += j.sin_telefono || 0; tot.no_quieren = tot.no_quieren.concat(j.no_quieren || []); tot.errores = tot.errores.concat(j.errores || []); });
             });
         }, Promise.resolve()).then(function () { return tot; });
     }
     function resumen(r) {
-        return r.enviados + " enviado" + (r.enviados === 1 ? "" : "s") + (r.repetidos ? " · " + r.repetidos + " ya lo habían recibido esta semana" : "") + (r.sin_telefono ? " · " + r.sin_telefono + " sin teléfono válido" : "") + (r.errores.length ? " · " + r.errores.length + " con error (" + r.errores[0].error + ")" : "");
+        return r.enviados + " enviado" + (r.enviados === 1 ? "" : "s") + (r.repetidos ? " · " + r.repetidos + " ya lo habían recibido esta semana" : "") + (r.sin_telefono ? " · " + r.sin_telefono + " sin teléfono válido" : "") + ((r.no_quieren || []).length ? " · " + r.no_quieren.length + " pidieron no recibir WhatsApp" : "") + (r.errores.length ? " · " + r.errores.length + " con error (" + r.errores[0].error + ")" : "");
     }
 
     /* Botón para una lista del CRM: lista = [{ cliente|nombre, telefono }] */
