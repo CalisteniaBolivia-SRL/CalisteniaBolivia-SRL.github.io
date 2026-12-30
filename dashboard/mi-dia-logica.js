@@ -8,7 +8,7 @@
     /* Qué colecciones puede leer: las mismas condiciones que firestore.rules. La pantalla del muro no es una persona: no pide nada. */
     function fuentes(tiene) {
         var dir = tiene("direccion"), adm = tiene("administracion"), jefe = tiene("jefe_atc"), atc = tiene("atc") || tiene("atencion");
-        return { atc: dir || adm || jefe || atc, administracion: dir || adm, equipo: true, marca_atc: jefe || atc, jefe: jefe, es_atc: atc, dir: dir, adm: adm };
+        return { atc: dir || adm || jefe || atc, administracion: dir || adm, reclamos: dir || adm || jefe || atc, propuestas: dir || adm || jefe, equipo: true, marca_atc: jefe || atc, jefe: jefe, es_atc: atc, dir: dir, adm: adm };
     }
     function dia(f) { var m = /^(\d{4}-\d{2}-\d{2})/.exec(String(f || "")); return m ? m[1] : ""; }
     function sumar(h, n) { return new Date(Date.parse(h + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10); }
@@ -30,6 +30,16 @@
         if (t.estado === "hecha") return null;
         return { id: "equipo:" + k, clase: "equipo", key: k, titulo: t.titulo || "Tarea", detalle: t.detalle || "", prioridad: "normal", fecha: dia(t.vence), mia: t.para === uid, quien: t.para === uid ? (t.de === uid ? "" : "De " + (t.de_nombre || "una persona del equipo")) : "Para " + (t.para_nombre || "una persona del equipo"), marcar: true };
     }
+    /* Reclamos y propuestas a cargo de esta persona. Se cierran en su pestaña: hay que contar cómo terminó. */
+    function deReclamo(k, t) {
+        if (t.estado !== "abierto" && t.estado !== "en_curso") return null;
+        return { id: "reclamo:" + k, clase: "reclamo", key: k, titulo: "Reclamo de " + (t.cliente || "un cliente"), detalle: t.detalle || "", prioridad: "alta", fecha: dia(t.plazo), mia: true, sucursal: t.sucursal || "", marcar: false };
+    }
+    function dePropuesta(k, t) {
+        if (["borrador", "enviada", "negociacion"].indexOf(t.estado) < 0) return null;
+        var p = dia(t.proxima_fecha);
+        return { id: "propuesta:" + k, clase: "propuesta", key: k, titulo: "Propuesta para " + (t.empresa || "una empresa"), detalle: t.proxima || (p ? "" : t.estado === "borrador" ? "Está en borrador: falta enviarla." : "Vence la propuesta."), prioridad: "normal", fecha: p || dia(t.vence), mia: true, sucursal: t.sucursal || "", marcar: false };
+    }
     function grupo(t, hoy) { return !t.fecha ? "sin_fecha" : t.fecha < hoy ? "vencidas" : t.fecha === hoy ? "hoy" : t.fecha <= sumar(hoy, 7) ? "semana" : "despues"; }
     function peso(t) { var p = ORDEN[t.prioridad]; return p == null ? 2 : p; }
     /* Primero lo vencido y lo de hoy; dentro de cada grupo, por fecha y después por prioridad. Sin fecha, por prioridad. */
@@ -40,6 +50,6 @@
         });
     }
     function resumen(l, hoy) { var n = { vencidas: 0, hoy: 0, total: l.length }; l.forEach(function (t) { var g = grupo(t, hoy); if (n[g] != null) n[g]++; }); return n; }
-    var api = { fuentes: fuentes, deATC: deATC, deAdministracion: deAdministracion, deEquipo: deEquipo, agrupar: agrupar, resumen: resumen, sumar: sumar };
+    var api = { fuentes: fuentes, deATC: deATC, deAdministracion: deAdministracion, deEquipo: deEquipo, deReclamo: deReclamo, dePropuesta: dePropuesta, agrupar: agrupar, resumen: resumen, sumar: sumar };
     if (typeof module !== "undefined" && module.exports) module.exports = api; else raiz.MIDIA = api;
 })(typeof window !== "undefined" ? window : this);

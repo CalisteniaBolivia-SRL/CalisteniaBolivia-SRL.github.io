@@ -55,6 +55,7 @@
         add(bloque("Tareas", [lineas(d.tareas.map(function (t) { return [t.fecha, t.que, t.quien]; }), "Nada agendado.")]));
         add(bloque("Compras", [d.compras ? lineas(d.compras.map(function (x) { return [x.fecha, x.paquete + " · " + C.plata(x.precio), [x.sucursal, x.fin && "hasta " + C.fecha(x.fin), x.anulada && "Anulada"].filter(Boolean).join(" · ")]; }), "Sin compras.") : el("p", { class: "op-muted", text: "Sin dato por ahora." })]));
         add(bloque("Gestiones", [lineas(d.gestiones.map(function (g) { return [g.fecha, (CAN[g.canal] || "Contacto") + " · " + (RES[g.resultado] || g.resultado || "—"), [g.quien, g.nota].filter(Boolean).join(" · ")]; }), "Nadie registró un contacto todavía.")]));
+        var rc = el("div", {}, [el("p", { class: "op-muted", text: "Buscando…" })]); add(bloque("Reclamos", [rc])); reclamos(rc, c);
         add(bloque("Referidos y campañas", [lineas(d.prospectos.map(function (p) { return [p.fecha, C.ORIGEN[p.origen] + " · " + p.detalle, C.ETAPAS[p.etapa] + (p.responsable_nombre ? " · " + p.responsable_nombre : "")]; }), "No llegó por un referido, un formulario ni un anuncio registrado.")]));
         if (d.conversaciones) add(bloque("Conversaciones", [lineas(d.conversaciones.map(function (x) { return [x.fecha, CAN[x.canal] || "Mensaje", [EST[x.estado], x.texto].filter(Boolean).join(" · ")]; }), "Sin conversaciones con este teléfono.")]));
         var sel = {}, nota = el("input", { type: "text", maxlength: "300", value: k.nota || "", placeholder: "Ej.: lo dijo por WhatsApp" }), av = el("p", { class: "op-msg", role: "status", text: k.fecha ? "Última respuesta: " + C.fecha(k.fecha) + (k.nombre ? " · " + k.nombre : "") : "Todavía no se le preguntó." });
@@ -65,6 +66,23 @@
         } }, [["whatsapp", "WhatsApp"], ["correo", "Correo"], ["llamada", "Llamadas"]].map(function (x) {
             sel[x[0]] = el("select", {}, [["", "Sin dato"], ["si", "Sí"], ["no", "No"]].map(function (o) { return el("option", { value: o[0], text: o[1], selected: (k[x[0]] || "") === o[0] }); })); return el("label", {}, [x[1], sel[x[0]]]);
         }).concat([el("label", { class: "is-ancho" }, ["Nota", nota]), g, av]))]));
+    }
+    /* Reclamos: los lee directo, con sus reglas (cada ATC, los que cargó o le tocan). Se cargan y se resuelven en su pestaña. */
+    var RECL = null;
+    function leerReclamos() {
+        if (RECL && Date.now() - RECL.a < 60000) return RECL.p;
+        var q = firebase.firestore().collection((C.PY ? "py_" : "") + "crm_reclamo"), yo = CMFB.usuarioKey(), leer = function (x) { return x.get().then(function (s) { return s.docs.map(function (d) { return Object.assign({ key: d.id }, d.data()); }); }); };
+        var p = AMPLIO ? leer(q.orderBy("fecha_on", "desc").limit(400)) : Promise.all([leer(q.where("responsable", "==", yo)), leer(q.where("creado_por", "==", yo))]).then(function (x) { var o = {}; x[0].concat(x[1]).forEach(function (r) { o[r.key] = r; }); return Object.keys(o).map(function (k) { return o[k]; }); });
+        RECL = { a: Date.now(), p: p }; p.catch(function () { RECL = null; }); return p;
+    }
+    function reclamos(caja, c) {
+        var R = window.CRM_REC, base = "crm-reclamos.html" + (C.PY ? "?pais=paraguay" : "");
+        leerReclamos().then(function (l) {
+            l = R.deCliente(l, c).slice(0, 10); caja.textContent = "";
+            caja.appendChild(l.length ? el("ul", { class: "cd-lineas" }, l.map(function (r) { return el("li", {}, [el("time", { text: C.fecha(r.fecha_on) }), el("div", {}, [el("a", { style: "color: inherit", href: base + "#ver=" + encodeURIComponent(r.key), text: r.detalle.slice(0, 120) + (r.detalle.length > 120 ? "…" : "") }), el("span", { text: [R.ESTADOS[r.estado], R.vivo(r) && "plazo " + C.fecha(r.plazo), r.responsable_nombre].filter(Boolean).join(" · ") })])]); })) : el("p", { class: "op-muted", text: AMPLIO ? "Sin reclamos." : "Sin reclamos tuyos de este cliente." }));
+        }, function () { caja.textContent = ""; caja.appendChild(el("p", { class: "op-muted", text: "No se pudieron leer los reclamos. Probá de nuevo." })); }).then(function () {
+            if (!window.CRM_NIVEL || CRM_NIVEL.opera("atencion")) caja.appendChild(el("a", { class: "op-btn", href: base + "#nuevo=" + encodeURIComponent(c.nombre + "|" + (c.telefono || "")), text: "Cargar un reclamo" }));
+        });
     }
     function duplicados() {
         turno++; var n = turno; V.textContent = ""; msg("Buscando repetidos…");

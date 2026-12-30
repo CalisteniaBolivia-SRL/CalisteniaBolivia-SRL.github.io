@@ -31,3 +31,7 @@ test("el Resumen solo lee, y ningún reclamo se borra", () => {
   const L = require("../dashboard/crm-logica.js"); assert.equal(L.CONF.reclamos, true);
   const r = fs.readFileSync(path.join(__dirname, "../firestore.rules"), "utf8"); for (const c of ["crm_reclamo", "py_crm_reclamo"]) assert.ok(r.includes("match /" + c + "/{id}"), "Reclamos encendido exige sus reglas: " + c);
 });
+test("reclamos de un cliente: por teléfono escrito de cualquier forma; por nombre solo si falta un teléfono", () => {
+  const l = [{ key: "a", cliente: "Ana", telefono: "+591 70000001", estado: "abierto" }, { key: "b", cliente: "Ana Prueba", telefono: "", estado: "resuelto" }, { key: "c", cliente: "Ana Prueba", telefono: "70000009", estado: "abierto" }, { key: "d", cliente: "Otro", telefono: "0981000001", estado: "abierto" }];
+  const k = (c) => C.deCliente(l, c).map((x) => x.key).join(""); assert.equal(k({ nombre: "ANA  PRUEBA", telefono: "70000001" }), "ab"); assert.equal(k({ nombre: "Z", telefono: "+595 981 000001" }), "d"); assert.equal(k({ nombre: "", telefono: "" }), "");
+});

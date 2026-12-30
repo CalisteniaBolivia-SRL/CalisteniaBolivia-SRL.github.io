@@ -17,6 +17,13 @@
         return { datos: d };
     }
     function cierre(estado, solucion) { var s = String(solucion || "").trim(); return (estado === "resuelto" || estado === "descartado") && s.length < 5 ? (estado === "resuelto" ? "Contá cómo se resolvió." : "Contá por qué se descarta.") : null; }
-    var api = { ESTADOS: ESTADOS, CANALES: CANALES, vivo: vivo, situacion: situacion, ordenar: ordenar, revisar: revisar, cierre: cierre };
+    /* Reclamos de un cliente: por teléfono (escrito de cualquier forma); por nombre exacto solo si el reclamo o la ficha no tienen teléfono. */
+    function num(t) { var d = String(t || "").replace(/\D/g, "").replace(/^00/, ""); d = d.length > 9 ? d.replace(/^59[15]/, "") : d; d = d.replace(/^0+/, ""); return d.length >= 7 ? d : ""; }
+    function llano(t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
+    function deCliente(l, c) {
+        var t = num(c.telefono), n = llano(c.nombre);
+        return ordenar((l || []).filter(function (r) { var rt = num(r.telefono); return rt && t ? rt === t : !!n && llano(r.cliente) === n; }));
+    }
+    var api = { deCliente: deCliente, ESTADOS: ESTADOS, CANALES: CANALES, vivo: vivo, situacion: situacion, ordenar: ordenar, revisar: revisar, cierre: cierre };
     if (typeof module !== "undefined" && module.exports) module.exports = api; else raiz.CRM_REC = api;
 })(typeof window !== "undefined" ? window : this);
