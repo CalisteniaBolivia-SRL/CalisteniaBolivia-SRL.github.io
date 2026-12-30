@@ -304,7 +304,7 @@ footer { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; font-size: 12p
      Paraguay: ERP S-ERP de Calistenia Paraguay (ventas por tipo de producto). Bolivia: ventas de paquetes del sistema
      de Calistenia Bolivia (las mismas cifras del muro). ?pais=bolivia elige Bolivia; sin parámetro, Paraguay. */
   var PAIS = /[?&]pais=bolivia\b/.test(location.search) ? "bolivia" : "paraguay", BO = PAIS === "bolivia";
-  var TZ = BO ? "America/La_Paz" : TZ, LOC = BO ? "es-BO" : LOC, MON = BO ? "Bs" : "Gs";
+  var TZ = BO ? "America/La_Paz" : "America/Asuncion", LOC = BO ? "es-BO" : "es-PY", MON = BO ? "Bs" : "Gs";
   /* ================= Configuración ================= */
   var INICIO = BO ? "2021-08-01" : "2026-04-01";   // primer dato de cada país: se ve todo el histórico (selector de año)
   /* Qué se ve en los gráficos: "12m" (últimos 12 meses), un año ("2024") o "todo". Se recuerda en el equipo. */
