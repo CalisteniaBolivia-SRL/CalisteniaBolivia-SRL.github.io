@@ -16,7 +16,7 @@ if (!admin.apps.length) admin.initializeApp();
 const L = require("./crm-correo-logica"), C = require("./crm-logica"), CRM = require("./crm");
 
 const BIRD_API_KEY = defineSecret("BIRD_API_KEY"), REGION = "southamerica-east1";
-const ORIGENES = ["https://calisteniabolivia-srl.github.io"].concat(process.env.ORIGEN_EXTRA ? [process.env.ORIGEN_EXTRA] : []);
+const ORIGENES = require("./origenes");
 const PAISES = { bolivia: { pre: "", tz: "America/La_Paz" }, paraguay: { pre: "py_", tz: "America/Asuncion" } };
 const MIN = 60000, REINTENTO = 150 * MIN;   // Bird recuerda la clave de repetición 3 horas: después no se reintenta
 const mal = (m, status, extra) => Object.assign(new Error(m), { status: status || 400, extra });

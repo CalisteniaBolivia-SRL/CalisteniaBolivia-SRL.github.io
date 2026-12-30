@@ -14,7 +14,7 @@ const admin = require("firebase-admin");
 const { onRequest } = require("firebase-functions/v2/https");
 if (!admin.apps.length) admin.initializeApp();
 
-const ORIGENES = ["https://calisteniabolivia-srl.github.io"].concat(process.env.ORIGEN_EXTRA ? [process.env.ORIGEN_EXTRA] : []);
+const ORIGENES = require("./origenes");
 const PREF = { bolivia: "", paraguay: "py_", hybrid: "hy_" };
 const HORAS = 12;
 /* Lo único que una tele puede pedirle al sistema de Calistenia: las consultas que usan las pantallas del muro. */

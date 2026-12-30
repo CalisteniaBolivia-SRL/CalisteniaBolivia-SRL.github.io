@@ -11,7 +11,7 @@ const admin = require("firebase-admin");
 if (!admin.apps.length) admin.initializeApp();
 const L = require("./huellero-logica");
 const db = () => admin.firestore();
-const ORIGENES = [/\.github\.io$/, /^https:\/\/calistenia/, "http://localhost:5000"];
+const ORIGENES = [/\.github\.io$/, /^https:\/\/calistenia/, "https://centro-de-comando-a57cf.web.app", "http://localhost:5000"];
 
 function internos() {
     const v = require("./molinetes-vivo")._internos, { _internos } = require("./auto");

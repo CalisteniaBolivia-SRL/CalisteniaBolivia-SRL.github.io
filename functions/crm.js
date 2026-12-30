@@ -17,7 +17,7 @@ if (!admin.apps.length) admin.initializeApp();
 const L = require("./crm-logica"), NIV = require("./crm-niveles");
 
 const REGION = "southamerica-east1";
-const ORIGENES = ["https://calisteniabolivia-srl.github.io"].concat(process.env.ORIGEN_EXTRA ? [process.env.ORIGEN_EXTRA] : []);
+const ORIGENES = require("./origenes");
 const PAISES = {
     bolivia: { pre: "", empresa: "d4118f82-0b0a-44e3-8525-73df48be69db", tz: "America/La_Paz" },
     paraguay: { pre: "py_", empresa: "3433c7d4-a626-44de-b825-f924334e679c", tz: "America/Asuncion" }

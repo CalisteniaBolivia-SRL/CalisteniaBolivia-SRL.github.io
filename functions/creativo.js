@@ -19,7 +19,7 @@ const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY");
 /* Opus: la mejor calidad creativa. Para abaratar: CREATIVO_MODELO=claude-sonnet-5-5. */
 const MODELO = process.env.CREATIVO_MODELO || "claude-opus-5-5";
 const MODELO_IMAGEN = process.env.CREATIVO_IMAGEN || "gemini-2.5-flash-image";
-const ORIGENES = ["https://calisteniabolivia-srl.github.io"].concat(process.env.ORIGEN_EXTRA ? [process.env.ORIGEN_EXTRA] : []);
+const ORIGENES = require("./origenes");
 const PERMITIDOS = ["marketing", "direccion", "jefe_atc"];
 
 const S = { type: "string" };

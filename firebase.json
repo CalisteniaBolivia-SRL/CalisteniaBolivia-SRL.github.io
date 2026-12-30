@@ -9,5 +9,52 @@
       "codebase": "default",
       "runtime": "nodejs22"
     }
-  ]
+  ],
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      "firestore.*",
+      ".git",
+      ".git/**",
+      ".github/**",
+      ".claude/**",
+      ".gitignore",
+      "_config.yml",
+      "CLAUDE.md",
+      "README.md",
+      "functions/**",
+      "pruebas/**",
+      "android/**",
+      "agente-hybrid/**",
+      "docs/**",
+      "**/node_modules/**",
+      "**/.env*",
+      "**/*.log"
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=600"
+          },
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex"
+          }
+        ]
+      },
+      {
+        "source": "**/*.html",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      }
+    ]
+  }
 }

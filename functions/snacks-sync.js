@@ -15,7 +15,7 @@ if (!admin.apps.length) admin.initializeApp();
 
 const ERP_WS_URL = process.env.SERP_WS_URL || "wss://serp.servisofts.com/ws/";   // en pruebas: un ERP simulado
 const MARCA = "---SSofts---";
-const ORIGENES = ["https://calisteniabolivia-srl.github.io"].concat(process.env.ORIGEN_EXTRA ? [process.env.ORIGEN_EXTRA] : []);
+const ORIGENES = require("./origenes");
 const PAISES = {
     bolivia: { key: "d4118f82-0b0a-44e3-8525-73df48be69db", col: "snk_bo", inicio: "2026-04", tz: "America/La_Paz" },
     paraguay: { key: "3433c7d4-a626-44de-b825-f924334e679c", col: "snk_py", inicio: "2026-04", tz: "America/Asuncion" }

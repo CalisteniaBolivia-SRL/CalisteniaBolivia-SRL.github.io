@@ -17,7 +17,7 @@ const L = require("./virales-logica");
 const ANTHROPIC_API_KEY = defineSecret("ANTHROPIC_API_KEY");
 const SCRAPECREATORS_API_KEY = defineSecret("SCRAPECREATORS_API_KEY");
 const REGION = "southamerica-east1";
-const ORIGENES = ["https://calisteniabolivia-srl.github.io"].concat(process.env.ORIGEN_EXTRA ? [process.env.ORIGEN_EXTRA] : []);
+const ORIGENES = require("./origenes");
 const PAISES = ["bolivia", "paraguay"];
 const SEDES = { bolivia: ["Cristo", "Sur", "Equipetrol", "Pirai", "Cusis", "Busch", "Mutualista", "Chonta", "Berea", "Santos Dumont", "Guaracachi"], paraguay: ["Multiplaza"] };
 /* Lo que se reserva antes de cada pedido a la IA (después se ajusta a lo real). */

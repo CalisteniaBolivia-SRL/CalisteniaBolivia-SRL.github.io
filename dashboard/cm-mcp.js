@@ -11,7 +11,7 @@
     var AUTHORIZE = BASE + "/mcp/authorize";
     var TOKEN = BASE + "/mcp/token";
     var REGISTER = BASE + "/mcp/register";
-    var REDIRECT = "https://calisteniabolivia-srl.github.io/dashboard/";
+    var REDIRECT = (/\.web\.app$/.test(location.hostname) ? location.origin : "https://calisteniabolivia-srl.github.io") + "/dashboard/";   // la copia de respaldo vuelve a la copia
     var SCOPES = "calistenia:read clientes:read ventas:read caja:read reportes:read bancos:read facturacion:read molinetes:read";
     var PROTOCOLO = "2025-06-18";
     var K = { cliente: "cm_cliente", tokens: "cm_tokens", pkce: "cm_pkce" };
