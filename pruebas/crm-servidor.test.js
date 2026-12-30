@@ -120,3 +120,10 @@ test("niveles: Lectura mira, Operar trabaja y Total asigna, en los dos países",
     const otro = pais === "paraguay" ? "niv" : "niv_py"; assert.equal((await W.pedir(Object.assign({}, JEFA, { [otro]: { ve: 1 } }), "embudo", {})).asigna, true);
   }
 });
+for (const pais of ["bolivia", "paraguay"]) test("baja por WhatsApp: se ve en la ficha y el equipo la puede cambiar · " + pais, si, async () => {
+  const pre = pais === "paraguay" ? "py_" : "", k = pre + "crm_consentimiento/tel_" + (pais === "paraguay" ? "595981000002" : "59170000002");
+  const w = mundo(pais, { [k]: { whatsapp: "no", nombre: "El cliente, por WhatsApp", fecha: "2026-12-29T10:00:00Z" }, [pre + "crm_consentimiento/cliente-2"]: { whatsapp: "si", correo: "no" } }), ficha = async () => (await w.pedir(DIR, "ficha", { id: "cliente-2" })).consentimiento;
+  if (pais === "paraguay") { w.db.D.delete(k); w.db.D.set(pre + "crm_consentimiento/tel_59570000002", { whatsapp: "no", nombre: "El cliente, por WhatsApp" }); }
+  let c = await ficha(); assert.equal(c.whatsapp, "no"); assert.equal(c.correo, "no");
+  await w.pedir(DIR, "consentir", { id: "cliente-2", whatsapp: "si" }); assert.equal((await ficha()).whatsapp, "si");
+});

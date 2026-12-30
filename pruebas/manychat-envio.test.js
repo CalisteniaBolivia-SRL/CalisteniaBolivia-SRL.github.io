@@ -29,3 +29,11 @@ for (const pais of ["bolivia", "paraguay"]) {
     const w = mundo(pais, () => ({})); assert.equal((await w.ir()).cuerpo.enviados, 2); assert.equal((await w.ir()).cuerpo.repetidos, 2);
   });
 }
+let P = null; try { P = require("../functions/manychat.js")._internos; } catch (e) { if (e.code !== "MODULE_NOT_FOUND") throw e; }
+for (const pais of ["bolivia", "paraguay"]) test("la baja que pide el cliente por WhatsApp vale para los envíos · " + pais, si, async () => {
+  const w = mundo(pais, () => ({ ["mc_clave/" + pais]: { hash: P.huella("clave-inventada-de-prueba-123") } })), tel = pais === "paraguay" ? "+595981000002" : "+59170000002";
+  const pedir = (clave, telefono) => P.atenderPedido(w.db, { method: "POST", query: { pais, accion: "baja" }, body: { telefono }, get: () => clave });
+  assert.equal((await pedir("otra-clave-cualquiera-456", tel)).status, 401); assert.equal((await pedir("clave-inventada-de-prueba-123", "12")).status, 400);
+  assert.equal((await pedir("clave-inventada-de-prueba-123", tel)).status, 200);
+  const r = await w.ir(); assert.equal(r.cuerpo.enviados, 1); assert.deepStrictEqual(r.cuerpo.no_quieren, ["Beto Ejemplo"]);
+});
