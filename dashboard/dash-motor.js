@@ -109,10 +109,12 @@
         } else { e.refreshing = true; }
         programar();
         var llamar = function (tool, a) { return llamarLargo(tool, a); };
+        var reloj = setTimeout(function () { if (estados[id].cargando && estados[id].clave === clave) { lentos[id] = 1; pintarAviso(); } }, ESPERA_AVISO);
         llamarLargo(def.tool, args).then(function (respuesta) {
             var fn = cargadores[id];
             return fn ? fn({ answer: respuesta, call: llamar, args: args, read: {} }) : respuesta;
         }).then(function (res) {
+            clearTimeout(reloj); terminoCarga(id, false);
             if (estados[id].clave !== clave) return;
             var f = aFilas(res);
             Object.assign(estados[id], { status: "ok", data: f.data, columns: f.columns, message: "", refreshing: false, cargando: false, version: ++versionGlobal });
@@ -120,6 +122,7 @@
             programar();
         }).catch(function (err) {
             if (err && err.sinSesion) { avisarSesion(); }
+            clearTimeout(reloj); terminoCarga(id, err && err.caida);
             if (estados[id].clave !== clave) return;
             var e2 = estados[id];
             var habia = e2.status === "ok" && e2.refreshing;
@@ -184,6 +187,23 @@
         var b = document.getElementById("cm-sesion");
         if (b) b.hidden = false;
     }
+
+    /* El sistema de Calistenia tarda o no respondió: se dice y se ofrece reintentar, en vez de dejar la pantalla vacía. En teles y páginas sin el aviso de sesión no aparece. */
+    var ESPERA_AVISO = window.CM_ESPERA_AVISO || 20000, caidos = {}, lentos = {};
+    function pintarAviso() {
+        var ref = document.getElementById("cm-sesion"), b = document.getElementById("cm-caida"); if (!ref) return;
+        var mal = Object.keys(caidos).length, lento = Object.keys(lentos).length;
+        if (!b) {
+            if (!mal && !lento) return;
+            b = document.createElement("div"); b.id = "cm-caida"; b.className = ref.className; b.setAttribute("role", "status");
+            b.appendChild(document.createElement("span")); var r = document.createElement("button"); r.type = "button"; r.textContent = "Reintentar"; b.appendChild(r);
+            r.onclick = function () { var l = Object.keys(caidos); caidos = {}; pintarAviso(); l.forEach(function (k) { cargar(k, true); }); };
+            ref.parentNode.insertBefore(b, ref.nextSibling);
+        }
+        b.hidden = !mal && !lento; b.lastChild.hidden = !mal;
+        b.firstChild.textContent = mal ? "El sistema de Calistenia no respondió y faltan datos en esta pantalla." : "El sistema de Calistenia está tardando más de lo normal. Los datos aparecen apenas responda.";
+    }
+    function terminoCarga(id, mal) { delete lentos[id]; if (mal) caidos[id] = 1; else delete caidos[id]; pintarAviso(); }
 
     window.dash = {
         data: datos,
