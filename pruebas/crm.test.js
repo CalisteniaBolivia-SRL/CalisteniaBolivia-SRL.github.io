@@ -54,5 +54,5 @@ test("sin el servidor publicado, Contactos y Embudo no se muestran a nadie y Dir
 });
 test("Correo masivo: escondido hasta que esté publicado; después, solo Marketing y Dirección", () => {
   const tiene = (r, p) => (ver(r, p).secciones || []).some((s) => (s.partes || s.pestanas || s.tabs || []).some((t) => t.id === "correo")) || ruta(ver(r, p)).includes("marketing/correo");
-  for (const p of ["bolivia", "paraguay"]) { L.CONF.correo = false; assert.equal(tiene(["direccion"], p), false); L.CONF.correo = true; assert.equal(tiene(["direccion"], p), true); assert.equal(tiene(["marketing"], p), true); assert.equal(tiene(["atc"], p), false); L.CONF.correo = false; }
+  for (const p of ["bolivia", "paraguay"]) { L.CONF.correo = false; assert.equal(tiene(["direccion"], p), false); L.CONF.correo = true; assert.equal(tiene(["direccion"], p), true); assert.equal(tiene(["marketing"], p), true); assert.equal(tiene(["atc"], p), false); L.CONF.correo = true; }
 });
