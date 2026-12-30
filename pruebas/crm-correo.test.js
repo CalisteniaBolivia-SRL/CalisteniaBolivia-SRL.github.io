@@ -104,3 +104,18 @@ for (const pais of ["bolivia", "paraguay"]) test(pais + ": aviso de vencimiento,
   assert.equal(w.camp("aviso-" + pais + "-2026-12-29").estado, "enviada");
   const t = mundo(pais, Object.assign({ ["crm_correo_cfg/" + pais]: { avisos: true, usuario: "avisos", nombre: "Calistenia" }, "crm_correo_dia/2026-12-29": { n: 500 } }, datos)); t.ahora = w.ahora; await t.m.vuelta(); assert.equal(t.envios.length, 0); assert.equal(t.db.D.get(R + "1").estado, "pendiente", "sin lugar en el tope no se toma");
 });
+test("imagen: se elige el archivo, se guarda por país y el correo la muestra; lo que no es foto se rechaza", si, async () => {
+  const JPG = Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffer.alloc(300)]), dato = "data:image/jpeg;base64," + JPG.toString("base64");
+  for (const pais of ["bolivia", "paraguay"]) {
+    const w = mundo(pais), subidas = [], m = S.crear({ db: w.db, ahora: () => T0, filas: async () => FILAS, plan: async () => PLAN, bird: w.bird, subir: async (r, b, t) => { subidas.push([r, b.length, t]); return "https://ejemplo.test/" + r + "?alt=media&token=x"; } });
+    const r = await m.atender({ pais, accion: "imagen", datos: dato }, MKT); assert.equal(subidas.length, 1); assert.match(subidas[0][0], new RegExp("^correo/" + pais + "/[a-z0-9]+\\.jpg$")); assert.deepStrictEqual(subidas[0].slice(1), [304, "image/jpeg"]);
+    assert.match((await m.atender({ pais, accion: "vista", segmento: { tipo: "todos" }, contenido: Object.assign({ imagen: r.url }, CONT) }, MKT)).html, /<img src="https:\/\/ejemplo\.test\/correo\//);
+    await falla(m.atender({ pais, accion: "imagen", datos: dato }, ATC), /Marketing y Dirección/, 403);
+    for (const d of ["", "data:image/jpeg;base64," + Buffer.from("<svg onload=alert(1)>".repeat(20)).toString("base64")]) await falla(m.atender({ pais, accion: "imagen", datos: d }, MKT), /imagen/);
+    await falla(m.atender({ pais, accion: "imagen", datos: "A".repeat(5 * 1024 * 1024) }, MKT), /pesa demasiado/); assert.equal(subidas.length, 1);
+  }
+});
+test("botón: la página se puede escribir sin https", si, () => {
+  const c = (u) => L.contenido({ asunto: "Hola", cuerpo: "Texto largo", boton: "Ir", boton_url: u }).boton_url;
+  assert.equal(c("calisteniabolivia.com/planes"), "https://calisteniabolivia.com/planes"); assert.equal(c("https://a.test/"), "https://a.test/"); assert.throws(() => c("http://a.test"), /https/); assert.throws(() => c("javascript:alert(1)"), /https/); assert.throws(() => c("hola"), /válido/);
+});

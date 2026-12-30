@@ -47,6 +47,26 @@
         E.b = { id: (c && c.id) || null, probada: !!(c && c.id && c.probada), nombre: (c && c.nombre) || "", segmento: Object.assign({ dias: 7, desde: 1, hasta: 60, sucursal: "", solo_si: false }, s), contenido: Object.assign({}, k) }; E.cuenta = null; E.sucia = !(c && c.id); E.v = "editor"; D.msg(""); pintar();
     }
     function campo(t, o, max, at, ancho) { var i = el(at === "area" ? "textarea" : "input", { maxlength: String(max), value: o.obj[o.k] || "", type: at === "area" ? null : at || "text", oninput: function () { o.obj[o.k] = i.value; tocar(o.seg); } }); if (o.ph) i.placeholder = o.ph; return el("label", { class: ancho === false ? "" : "is-ancho" }, [t, i]); }
+    /* Achica la foto en la pantalla (1200 de ancho alcanza para un correo) y la sube: no hace falta tener ningún enlace. */
+    function achicar(f) {
+        return new Promise(function (ok, no) {
+            var u = URL.createObjectURL(f), i = new Image();
+            i.onload = function () { var z = Math.min(1, 1200 / i.naturalWidth, 3000 / i.naturalHeight), c = document.createElement("canvas"), x; c.width = Math.max(1, Math.round(i.naturalWidth * z)); c.height = Math.max(1, Math.round(i.naturalHeight * z)); x = c.getContext("2d"); x.fillStyle = "#FFFFFF"; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL("image/jpeg", 0.85)); };
+            i.onerror = function () { URL.revokeObjectURL(u); no(new Error("No se pudo abrir esa imagen. Elegí una foto JPG o PNG.")); }; i.src = u;
+        });
+    }
+    function imagen(k) {
+        var z = el("div", { class: "is-ancho cm-imagen" }), f = el("input", { type: "file", accept: "image/*", hidden: true, "aria-label": "Elegir imagen", onchange: function () { var a = f.files[0]; f.value = ""; if (a) subir(a); } });
+        function subir(a) {
+            var b = E.b; z.textContent = ""; z.appendChild(el("p", { class: "op-muted", role: "status", text: "Subiendo la imagen…" }));
+            return achicar(a).then(function (d) { return pedir("imagen", { datos: d }); }).then(function (r) { k.imagen = r.url; if (E.b === b) { tocar(); D.msg("Imagen lista. Guardá la campaña para no perderla.", "ok"); } }).catch(function (e) { D.msg(e.message, "bad"); }).then(pinta);
+        }
+        function pinta() {
+            z.textContent = ""; z.appendChild(el("span", { class: "cm-rotulo", text: "Imagen (opcional)" })); if (k.imagen) z.appendChild(el("img", { src: k.imagen, alt: "Imagen del correo" }));
+            z.appendChild(el("div", { class: "cm-botones", style: "margin:0" }, [el("button", { type: "button", class: "op-btn", text: k.imagen ? "Cambiar imagen" : "Elegir imagen", onclick: function () { f.click(); } }), k.imagen ? el("button", { type: "button", class: "op-btn", text: "Quitar", onclick: function () { k.imagen = ""; tocar(); pinta(); } }) : null])); z.appendChild(f);
+        }
+        pinta(); return z;
+    }
     function tocar(seg) { E.sucia = true; E.b.probada = false; if (seg) { E.cuenta = null; var l = $("cm-cuenta"); if (l) l.textContent = ""; } clearTimeout(T); T = setTimeout(vista, 700); acciones(); }
     function vista() {
         var c = E.b && E.b.contenido; if (E.v !== "editor") return; var p = $("cm-prev"); if (!p) return;
@@ -99,7 +119,7 @@
             el("h2", { text: "A quiénes" }), el("div", { class: "cd-form" }, [el("label", { class: "is-ancho" }, ["Grupo", tipo]), s.tipo === "por_vencer" ? n("Vencen dentro de (días)", "dias", 0, 60) : null, s.tipo === "nuevos" ? n("Se inscribieron en los últimos (días)", "dias", 1, 365) : null, s.tipo === "vencidos" ? n("Vencidos hace al menos (días)", "desde", 1, 729) : null, s.tipo === "vencidos" ? n("y como mucho (días)", "hasta", 1, 730) : null, suc,
                 el("label", { class: "is-ancho cm-tilde" }, [si, "Solo a quienes aceptaron recibir correos en su ficha"])]), boton("Ver a cuántos llega", contar), el("div", { id: "cm-cuenta", "aria-live": "polite" }),
             el("h2", { text: "Qué dice" }), el("div", { class: "cd-form" }, [campo("Asunto", { obj: k, k: "asunto", ph: "Ej.: {nombre}, te esperamos de vuelta" }, 120), campo("Texto que se ve al lado del asunto (opcional)", { obj: k, k: "adelanto" }, 140), campo("Título (opcional)", { obj: k, k: "titulo" }, 120), campo("Texto", { obj: k, k: "cuerpo" }, 5000, "area"),
-                el("p", { class: "op-muted is-ancho", style: "margin:0", text: "{nombre} se completa con el de cada persona" + (conPlan ? "; también {sucursal}, {plan} y {vence}." : ".") }), campo("Imagen: enlace https (opcional)", { obj: k, k: "imagen" }, 500, "url"), campo("Botón: texto (opcional)", { obj: k, k: "boton" }, 40, "text", false), campo("Botón: enlace https", { obj: k, k: "boton_url" }, 500, "url", false)]),
+                el("p", { class: "op-muted is-ancho", style: "margin:0", text: "{nombre} se completa con el de cada persona" + (conPlan ? "; también {sucursal}, {plan} y {vence}." : ".") }), imagen(k), campo("Botón: texto (opcional)", { obj: k, k: "boton" }, 40, "text", false), campo("Botón: a qué página lleva", { obj: k, k: "boton_url", ph: "calisteniabolivia.com" }, 500, "text", false)]),
             el("h2", { text: "Prueba y envío" }), el("div", { class: "cd-form" }, [el("label", { class: "is-ancho" }, ["Mandarme una prueba a este correo", el("input", { id: "cm-prueba", type: "email", autocomplete: "email", maxlength: "120" })])]), boton("Enviar prueba", probar),
             el("div", { class: "cm-botones", id: "cm-acciones" }), el("p", { class: "op-muted", id: "cm-falta" })]),
             el("aside", { class: "cm-vista", "aria-label": "Vista previa" }, [el("h2", { text: "Vista previa" }), el("div", { id: "cm-prev" })])]));
