@@ -11,6 +11,12 @@ Pedido del director: aplicar a todo el centro de mando, de a uno, los seis pedid
 - ✓ **5 Vidrio en capas**: fichas translúcidas sobre el fondo, la protagonista una capa más clara (`--v-1`, `--v-2`); desenfoque solo en las barras pegadas. Sin foto y con esquinas rectas.
 - ✓ **6 Luz ambiental**: luz gris y roja muy tenue detrás de todo (`--v-luz`), en negro y en blanco. No va en teles, muro, impresión ni páginas embebidas.
 
+## Estudio de mercado · «Dónde abrir» (30/12/2026) · `estudio-ciudades.{js,css}` + `ciudades-logica.js` + `ciudades-america.json`
+Pestaña de `estudio-mercado.html` (`?tab=ciudades`): mapa de calor por ciudad, 2.648 ciudades de 35 países. Todo se calcula en el navegador con datos públicos (WorldPop, OpenStreetMap, GeoNames); no escribe en la base ni usa funciones. Prueba: `pruebas/ciudades.test.js`.
+- Acierto al ubicar cadenas escondidas: Santa Cruz 93 %, Asunción 86 %, Lima 84 %, Ciudad de México 79 %.
+- La nota no es un pronóstico de ventas: con nuestras sucursales la relación es débil. No agregar uno sin más datos.
+- Falta: ubicación exacta de las sucursales en el Mapa del grupo (hoy con 2 decimales, hasta 700 m de error) y alquiler y poder de compra por barrio (no hay dato público).
+
 ## Estudio de mercado interno (29/12/2026) · `mercado-interno.{html,js,css}` + `mercado-interno-logica.js` + `functions/crm-mercado.js`
 Quién compra, mes a mes, por sucursal, género, edad, plan y si es nuevo. Bolivia y Paraguay. No es `estudio-mercado` (compara países).
 - Vive dentro de la función `crm` (acciones `mercado` y `mercado_traer`, Dirección y Administración) y de `crmVuelta` (cuatro veces por día): no hay función nueva. `(py_)crm_mercado_base` (ventas sin nombres) y `(py_)crm_mercado` (cantidades) solo las toca el servidor.

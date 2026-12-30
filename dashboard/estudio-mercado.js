@@ -21,7 +21,7 @@
     var REG = { "": "Toda América", S: "Sudamérica", C: "Centroamérica", N: "Norteamérica", K: "Caribe" };
     var PARTE = { negocio: "Negocio", mercado: "Mercado", moneda: "Moneda", estabilidad: "Estabilidad", impuestos: "Impuestos", rapidez: "Rapidez", barato: "Precio bajo", abarato: "Se abarató" };
     var IDI = { es: "Español", pt: "Portugués", en: "Inglés", ot: "Otro" };
-    var D = null, H = [], S = { tab: "fr", reg: "", abierto: null };
+    var D = null, H = [], S = { tab: /[?&]tab=ciudades\b/.test(location.search) ? "ciudades" : "fr", reg: "", abierto: null };
 
     function barra(v) { return el("span", { class: "em-barra" }, [el("i", { style: "width:" + Math.max(0, Math.min(100, v || 0)) + "%" })]); }
     function tarjeta(t, hijos, extra) { return el("section", { class: "op-card" + (extra || "") }, [t ? el("h2", { text: t }) : null].concat(hijos)); }
@@ -136,14 +136,14 @@
                 li(["Inflación prevista, dos veces por año: ", a("Fondo Monetario Internacional", "https://www.imf.org/external/datamapper/PCPIPCH"), "."]),
                 li(["Seguridad, cuando cambia: ", a("Departamento de Estado de EE. UU.", "https://travel.state.gov"), "."]),
                 li(["Impuestos: tablas 2026 de ", a("PwC", "https://taxsummaries.pwc.com/quick-charts/withholding-tax-wht-rates"), " y Deloitte, cargadas a mano el 24/12/2026. No se actualizan solas. Sin convenio entre países, que podría bajarlas."])])]),
-            tarjeta("Lo que no mira", [el("p", { class: "op-muted", text: "Competencia de otros gimnasios, alquileres por ciudad, trámites, noticias del día ni permisos para sacar divisas. Eso hay que averiguarlo en cada país antes de invertir." })])];
+            tarjeta("Lo que no mira", [el("p", { class: "op-muted", text: "Alquileres por ciudad (la competencia y las zonas de cada ciudad están en «Dónde abrir»), trámites, noticias del día ni permisos para sacar divisas. Eso hay que averiguarlo en cada país antes de invertir." })])];
     }
-    var TABS = [["fr", OBJ.fr], ["su", OBJ.su], ["mo", OBJ.mo], ["monedas", "Monedas"], ["dias", "Días anteriores"], ["como", "Cómo se calcula"]];
+    var TABS = [["fr", OBJ.fr], ["su", OBJ.su], ["mo", OBJ.mo], ["ciudades", "Dónde abrir"], ["monedas", "Monedas"], ["dias", "Días anteriores"], ["como", "Cómo se calcula"]];
     function pintar() {
         var t = $("em-tabs"); t.textContent = "";
         TABS.forEach(function (x) { t.appendChild(el("button", { type: "button", role: "tab", "aria-selected": S.tab === x[0] ? "true" : "false", class: S.tab === x[0] ? "is-on" : "", text: x[1], onclick: function () { S.tab = x[0]; pintar(); } })); });
         var v = $("em-vista"); v.textContent = "";
-        (S.tab === "monedas" ? vMonedas() : S.tab === "dias" ? vDias() : S.tab === "como" ? vComo() : vObjetivo(S.tab)).forEach(function (x) { if (x) v.appendChild(x); });
+        (S.tab === "ciudades" ? [window.ESTUDIO_CIUDADES.vista()] : S.tab === "monedas" ? vMonedas() : S.tab === "dias" ? vDias() : S.tab === "como" ? vComo() : vObjetivo(S.tab)).forEach(function (x) { if (x) v.appendChild(x); });
     }
     $("cm-salir").onclick = function () { if (window.CM) CM.cerrarSesion(); if (window.CMFB) CMFB.salir(); try { localStorage.removeItem("cb_centro_mando"); } catch (e) {} location.href = "./"; };
     if (window.CM_USUARIO) $("cm-quien").textContent = window.CM_USUARIO.nombre || "";
