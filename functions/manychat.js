@@ -11,6 +11,9 @@
      POST …/manychat?pais=bolivia&accion=atender     { nombre, usuario, mensaje, tema }
                                                        → queda «Por atender» en Redes → Conversaciones
 
+     POST …/manychat?pais=bolivia&accion=baja        { telefono }
+                                                       → no se le escribe más por ManyChat y se ve en su ficha del CRM
+
    Colecciones: mc_clave/{pais} { hash } · rs_config/{pais} · (py_)ref_inscripcion · rs_conversacion + rs_mensaje
    (de: "cliente_mc", que el bot propio NO responde: la conversación la contesta ManyChat o una persona ahí).
    Nunca mezcla países: cada pedido escribe solo en el país de su clave.
@@ -87,6 +90,14 @@ async function atender(db, pais, b) {
     return { ok: true, conversacion: id };
 }
 
+/* El cliente pidió no recibir más mensajes. Se guarda por teléfono: sirve aunque todavía no sea cliente. */
+async function baja(db, pais, b) {
+    const t = require("./manychat-envio")._internos.telefono(b.telefono || b.usuario, pais);
+    if (!t) return { error: "Falta un teléfono válido.", status: 400 };
+    await db.collection(PAISES[pais].pre + "crm_consentimiento").doc("tel_" + t).set({ whatsapp: "no", origen: "manychat", nombre: "El cliente, por WhatsApp", fecha: ahora() });
+    return { ok: true };
+}
+
 async function atenderPedido(db, req) {
     const q = req.query || {}, b = (req.body && typeof req.body === "object") ? req.body : {};
     const pais = String(q.pais || b.pais || "").toLowerCase(), accion = String(q.accion || b.accion || "").toLowerCase();
@@ -95,6 +106,8 @@ async function atenderPedido(db, req) {
     if (!(await claveValida(db, pais, req.get ? req.get("x-clave") : (req.headers || {})["x-clave"]))) return { status: 401, cuerpo: { error: "Clave inválida." } };
     if (accion === "datos") return { status: 200, cuerpo: await datos(db, pais) };
     if (req.method !== "POST") return { status: 405, cuerpo: { error: "Usá POST." } };
+    /* La baja no gasta el cupo del día: nunca se puede perder. */
+    if (accion === "baja") { const x = await baja(db, pais, b); return x.error ? { status: x.status, cuerpo: { error: x.error } } : { status: 200, cuerpo: x }; }
     if (accion !== "interesado" && accion !== "atender") return { status: 400, cuerpo: { error: "Acción desconocida." } };
     if (!(await cupo(db, pais))) return { status: 429, cuerpo: { error: "Se alcanzó el máximo de pedidos del día." } };
     const r = accion === "interesado" ? await interesado(db, pais, b) : await atender(db, pais, b);

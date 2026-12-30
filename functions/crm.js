@@ -69,6 +69,13 @@ function crear(deps) {
         mem[pais] = { v: a.version, fecha: a.fecha, M: L.mapear([].concat(...p.map((x) => JSON.parse(x.data().filas))), pais) };
         return mem[pais];
     }
+    /* Lo que anotó el equipo en la ficha, más la baja que el propio cliente pidió por WhatsApp (guardada por teléfono). */
+    const bajaRef = (pais, tel) => { const k = L.telClave(tel, pais); return k ? col(pais, "crm_consentimiento").doc("tel_" + (pais === "paraguay" ? "595" : "591") + k) : null; };
+    async function consentimientoDe(pais, id, tel) {
+        const rb = bajaRef(pais, tel), [d, b] = await Promise.all([col(pais, "crm_consentimiento").doc(id).get(), rb ? rb.get() : null]), c = d.exists ? d.data() : null;
+        if (!b || !b.exists || b.data().whatsapp !== "no") return c;
+        return Object.assign({}, c, { whatsapp: "no", nombre: b.data().nombre, fecha: b.data().fecha });
+    }
     /* Cartera de una ATC: los clientes que tiene asignados hoy (los mismos de su lista). */
     async function cartera(pais, uid) {
         return new Set((await docs(col(pais, "com_asignacion").where("key_ejecutiva", "==", uid))).filter((x) => Number(x.estado) > 0).map((x) => x._id));
@@ -176,7 +183,7 @@ function crear(deps) {
                 parte("Referidos", porTel(col(pais, "ref_inscripcion"))), cli.ci ? parte("Referidos", docs(col(pais, "ref_inscripcion").where("ci", "==", cli.ci).limit(20))) : Promise.resolve([]),
                 A.publicidad ? parte("Campañas", porTel(col(pais, "ads_lead"))) : Promise.resolve([]),
                 A.chats ? parte("Conversaciones", porTel(db.collection("rs_conversacion").where("pais", "==", pais))) : Promise.resolve(null),
-                col(pais, "crm_consentimiento").doc(id).get()]);
+                consentimientoDe(pais, id, cli.telefono)]);
             const nom = (k) => (eq[k] && eq[k].nombre) || null, h = hoy(pais), memb = com ? deMembresia(com).filter((x) => !x.anulada) : [];
             const vig = memb.filter((x) => x.fin >= h).sort((a, z) => z.fin.localeCompare(a.fin))[0], ult = vig || memb.slice().sort((a, z) => z.fin.localeCompare(a.fin))[0] || null;
             const asis = vista && vista.asistencia;
@@ -193,13 +200,16 @@ function crear(deps) {
                 plan: ult ? { paquete: ult.paquete, inicio: ult.inicio, fin: ult.fin, vigente: ult.fin >= h } : null, compras: com ? com.slice(0, 20) : null,
                 asistencia: pais === "paraguay" ? { sin_datos: true } : asis ? { ultima: asis.ultima_asistencia || null, dias30: asis.asistencias_30_dias, sucursal: asis.sucursal_ultima_asistencia || null } : null,
                 gestiones: gest.slice(0, 40), tareas, conversaciones: chats === null && !A.chats ? null : (chats || []).map((x) => ({ canal: x.canal || x.plataforma || null, texto: L.corto(x.ultimo_texto, 160), fecha: x.fecha_ultimo || null, estado: x.estado_atencion || null })),
-                prospectos: prosp, opera: A.nc > 1, consentimiento: cons.exists ? cons.data() : null, parecidos: A.amplio ? [].concat(...u.map((g) => g.clientes)).filter((x, i, l) => x.id !== id && l.findIndex((y) => y.id === x.id) === i) : [], avisos: [...new Set(avisos)] };
+                prospectos: prosp, opera: A.nc > 1, consentimiento: cons, parecidos: A.amplio ? [].concat(...u.map((g) => g.clientes)).filter((x, i, l) => x.id !== id && l.findIndex((y) => y.id === x.id) === i) : [], avisos: [...new Set(avisos)] };
         },
         async consentir(pais, A, b) {
             const id = String(b.id || ""), v = {}; await ACC.permitido(pais, A, id);
             ["whatsapp", "correo", "llamada"].forEach((k) => { if (b[k] === "si" || b[k] === "no") v[k] = b[k]; else if (b[k] != null && b[k] !== "") throw mal("Valor no válido."); });
             const r = col(pais, "crm_consentimiento").doc(id), f = iso();
             await db.runTransaction(async (t) => { const d = await t.get(r), a = d.exists ? d.data() : {}; t.set(r, { whatsapp: v.whatsapp || null, correo: v.correo || null, llamada: v.llamada || null, nota: L.corto(b.nota, 300) || null, por: A.uid, nombre: A.nombre, fecha: f, historial: (a.historial || []).concat([Object.assign({ f, por: A.nombre }, v)]).slice(-40) }); });
+            /* Si ahora dice otra cosa, la baja que había pedido por WhatsApp deja de valer. */
+            const c = (await indice(pais)).M.id.get(id), rb = v.whatsapp === "no" || !c ? null : bajaRef(pais, c[3]);
+            if (rb && (await rb.get()).exists) await rb.set({ whatsapp: v.whatsapp || null, nombre: A.nombre, por: A.uid, fecha: f });
             return { ok: true };
         },
         async duplicados(pais, A, b) {

@@ -537,7 +537,8 @@
                     el("ol", { class: "lg-muted" }, [
                         linea("Datos de la marca (al empezar la conversación)", "GET", "datos", null),
                         linea("Interesado → Referidos nuevos (cuando deja su teléfono o escribe QUIERO)", "POST", "interesado", { canal: ig ? "instagram" : "whatsapp", nombre: "{{nombre}}", telefono: ig ? "{{teléfono}}" : undefined, usuario: quien, mensaje: "{{último mensaje}}" }),
-                        linea("Caso para una persona → Por atender (salud, cobros, reclamos)", "POST", "atender", { canal: ig ? "instagram" : "whatsapp", nombre: "{{nombre}}", usuario: quien, mensaje: "{{último mensaje}}", tema: "pagos | lesion | reclamo | otro" })])]);
+                        linea("Caso para una persona → Por atender (salud, cobros, reclamos)", "POST", "atender", { canal: ig ? "instagram" : "whatsapp", nombre: "{{nombre}}", usuario: quien, mensaje: "{{último mensaje}}", tema: "pagos | lesion | reclamo | otro" }),
+                        ig ? null : linea("No quiere recibir más mensajes (en el botón «No recibir más» del recordatorio)", "POST", "baja", { telefono: "{{teléfono}}" })].filter(Boolean))]);
             };
             return el("div", { class: "rs-form" }, [el("h3", { class: "lg-h3", text: "ManyChat " + PAISES[p] }), res, el("div", {}, [btn]),
                 el("p", { class: "lg-muted", text: "En cada «Solicitud externa» de ManyChat: el enlace, el encabezado X-Clave con la clave de " + PAISES[p] + " y el cuerpo. Lo que está entre llaves se reemplaza por el campo de ManyChat (nombre, teléfono, usuario, último mensaje)." }),

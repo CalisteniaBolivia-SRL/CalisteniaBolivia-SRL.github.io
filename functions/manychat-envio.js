@@ -72,7 +72,9 @@ async function contacto(db, fetchFn, clave, pais, tel, nombre) {
 /* Teléfonos de quienes dijeron «no» a WhatsApp. El consentimiento se guarda por cliente; el teléfono sale del índice del CRM. */
 async function noQuieren(db, pais) {
     const pre = pais === "paraguay" ? "py_" : "", s = await db.collection(pre + "crm_consentimiento").where("whatsapp", "==", "no").get();
-    const ids = new Set(s.docs.map((d) => d.id)), tels = new Set(); if (!ids.size) return tels;
+    /* «tel_<número>»: el propio cliente pidió la baja por WhatsApp (función manychat, acción «baja»). */
+    const ids = new Set(), tels = new Set(); s.docs.forEach((d) => { if (d.id.indexOf("tel_") === 0) tels.add(d.id.slice(4)); else ids.add(d.id); });
+    if (!ids.size) return tels;
     const C = db.collection(pre + "crm_indice"), a = await C.doc("actual").get(); if (!a.exists) throw new Error("falta el índice de clientes");
     const p = await Promise.all(Array.from({ length: a.data().partes }, (x, i) => C.doc(a.data().version + "_" + i).get()));
     p.forEach((d) => { if (!d.exists) throw new Error("índice de clientes incompleto"); JSON.parse(d.data().filas).forEach((f) => { const t = ids.has(f[0]) && telefono(f[3], pais); if (t) tels.add(t); }); });
