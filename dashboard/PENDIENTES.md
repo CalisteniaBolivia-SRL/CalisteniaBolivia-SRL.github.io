@@ -7,8 +7,8 @@ Pedido del director: aplicar a todo el centro de mando, de a uno, los seis pedid
 - ✓ **1 Jerarquía**: en cada fila de cifras manda una (la que lleva `is-fuerte`; si ninguna, la primera). En el portal manda «Hoy».
 - ✓ **2 Cuadrícula de 8 puntos**: espacios de 8, 16, 24, 32 y 48 (4 entre texto y aclaración; 12 solo en celdas de tabla). Lo nuevo usa esa escala (`--e-1` a `--e-6` en `visual.css`). Las teles no se tocan.
 - ✓ **3 Escala de letra**: 13, 16, 24 y 32 (la cifra principal crece si tiene lugar). Lo nuevo usa solo esos cuatro (`--l-1` a `--l-4` en `visual.css`). Gráficos, impresión y teles no se tocan.
-- ✓ **4 Imagen a pantalla completa**: en el ingreso y al elegir empresa y país (`images/fondo-entrenamiento.webp`, recorte sin caras de una foto de la app). Pendiente: cambiarla por fotos propias de las sucursales, en alta.
-- **5 Vidrio en capas**: las fichas flotan sobre la imagen. Esquinas rectas, como siempre.
+- ✗ **4 Imagen a pantalla completa**: se probó y el director la descartó el 29/12/2026. Sin fotos de fondo.
+- **5 Vidrio en capas**: las fichas flotan sobre el fondo negro, sin foto. Esquinas rectas, como siempre.
 - **6 Luz ambiental**: luz tenue detrás de lo importante. Se mantienen negro, gris, blanco y rojo.
 
 ## Estudio de mercado interno (29/12/2026) · `mercado-interno.{html,js,css}` + `mercado-interno-logica.js` + `functions/crm-mercado.js`
