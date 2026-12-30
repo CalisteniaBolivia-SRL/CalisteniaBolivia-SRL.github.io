@@ -72,19 +72,31 @@
     }
     function claveUsuario() { try { return (JSON.parse(localStorage.getItem("cb_centro_mando") || "{}").key_usuario) || ""; } catch (e) { return ""; } }
     function cargarERP() { return window.ERP ? Promise.resolve() : new Promise(function (ok, mal) { var s = document.createElement("script"); s.src = "../accionistas-py/erp.js?v=2"; s.onload = ok; s.onerror = mal; document.head.appendChild(s); }); }
-    /* Pone al día: ventas nuevas o anuladas y las del resumen viejo (sin versión 2). */
-    function actualizar() {
+    /* Nombres de cajeros y formas de pago (una vez; si el ERP no los da, se muestra el código). */
+    function cargarNombres() {
+        var extras = [];
+        if (!usuarios) extras.push(ERP.usuarios().then(function (u) { usuarios = u; }, function () { usuarios = {}; }));
+        if (!tipos) extras.push(ERP.tiposPago().then(function (t) { tipos = t; }, function () { tipos = {}; }));
+        return Promise.all(extras);
+    }
+    /* Desde cuándo falta: tres días antes de la última venta guardada. */
+    function desdeUltima() {
+        var u = Object.keys(ventas).reduce(function (m, k) { var f = ventas[k] && ventas[k].f; return f && f > m ? f : m; }, "");
+        if (!u) return INICIO;
+        var d = new Date(u + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - 3); d = d.toISOString().slice(0, 10);
+        return d < INICIO ? INICIO : d;
+    }
+    /* Pone al día: ventas nuevas o anuladas y las del resumen viejo (sin versión 2). «rapido» (al abrir, si ya hay ventas
+       guardadas) mira solo lo último; el repaso completo sale solo, 8 segundos después. */
+    function actualizar(rapido) {
         if (ocupado) return Promise.resolve(); ocupado = true;
-        var completo = Date.now() - ultimo > 10 * 60000;
+        rapido = rapido === true;
+        var completo = !rapido && Date.now() - ultimo > 10 * 60000;
         return cargarERP().then(function () {
-            return modelos ? modelos : ERP.modelos(claveUsuario()).then(function (m) { modelos = m; return m; });
-        }).then(function () {
-            /* Nombres de cajeros y formas de pago (una vez; si el ERP no los da, se muestra el código). */
-            var extras = [];
-            if (!usuarios) extras.push(ERP.usuarios().then(function (u) { usuarios = u; }, function () { usuarios = {}; }));
-            if (!tipos) extras.push(ERP.tiposPago().then(function (t) { tipos = t; }, function () { tipos = {}; }));
-            return Promise.all(extras);
-        }).then(function () { return ERP.movimientos(completo ? INICIO : hoy(), hoy()); }).then(function (movs) {
+            /* Todo a la vez, no en fila. */
+            return Promise.all([ERP.movimientos(rapido ? desdeUltima() : completo ? INICIO : hoy(), hoy()), modelos || ERP.modelos(claveUsuario()).then(function (m) { modelos = m; }), cargarNombres()]);
+        }).then(function (r) {
+            var movs = r[0];
             if (completo) ultimo = Date.now();
             var leer = {};
             movs.forEach(function (mv) {
@@ -98,6 +110,7 @@
             return Promise.all([una(), una(), una(), una()]).then(function () { if (keys.length) { guardarLocal(); guardarCompartida(); } });
         }).catch(function () {}).then(function () { ocupado = false; });
     }
+    function hasta8(p) { return Promise.race([p, new Promise(function (r) { setTimeout(r, 8000); })]); }
     function listo() {
         if (!listaPromesa) {
             ventas = leerLocal();
@@ -105,8 +118,8 @@
             listaPromesa = leerCompartida().then(function () {
                 var hay = Object.keys(ventas).some(function (k) { return ventas[k] && ventas[k].f; });
                 setInterval(function () { if (!document.hidden) actualizar(); }, 8000);
-                return hay ? (actualizar(), null) : actualizar();
-            }).then(function () { return Promise.race([cargarFichas(), new Promise(function (r) { setTimeout(r, 8000); })]); });   // teléfonos del CRM: espera como mucho 8 s
+                return hay ? hasta8(actualizar(true)) : actualizar();
+            });
         }
         return listaPromesa;
     }
@@ -225,6 +238,7 @@
         out.sort(function (x, y) { return y.fecha.localeCompare(x.fecha); });
         return pagina(out, a);
     }
+    var CON_FICHA = { clientes_por_vencer: 1, clientes_vencidos: 1 };
     var HERR = {
         buscar_cliente: buscarCliente,
         historial_paquetes_cliente: historialCliente,
@@ -246,7 +260,8 @@
             if (/^comercial_|^legal_|^cuentas_por_pagar_/.test(nombre)) return original.call(CM, nombre, args);   // datos propios (Firestore)
             var h = HERR[nombre];
             if (!h) return Promise.resolve(vacio(nombre));
-            return listo().then(function () { return h(args || {}); });   // (las que devuelven promesa también sirven)
+            /* Los teléfonos del CRM (hasta 8 s) solo los esperan las listas que los muestran. */
+            return Promise.all([listo(), CON_FICHA[nombre] ? hasta8(cargarFichas()) : null]).then(function () { return h(args || {}); });   // (las que devuelven promesa también sirven)
         };
         CM.conSesion = function () { return true; };      // Paraguay no usa la sesión del MCP de Bolivia
         CM.iniciarSesion = function () {};

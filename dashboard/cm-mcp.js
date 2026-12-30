@@ -16,6 +16,9 @@
     var PROTOCOLO = "2025-06-18";
     var K = { cliente: "cm_cliente", tokens: "cm_tokens", pkce: "cm_pkce" };
 
+    /* La conexión con el ERP tarda medio segundo en abrirse: se empieza apenas carga la página, no con la primera consulta. */
+    if (window.CM_PAIS !== "paraguay") try { var pre = document.createElement("link"); pre.rel = "preconnect"; pre.href = BASE; pre.crossOrigin = "anonymous"; document.head.appendChild(pre); } catch (e) {}
+
     function leer(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
     function guardar(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
@@ -92,7 +95,7 @@
             method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
             body: formulario({ grant_type: "authorization_code", code: q.get("code"), redirect_uri: REDIRECT, client_id: p.clientId, code_verifier: p.verifier, resource: MCP })
         }).then(function (r) { return r.ok ? r.json() : r.text().then(function (t) { throw new Error("token " + r.status + " " + t); }); })
-          .then(function (d) { guardarTokens(d, p.usuario); guardar(K.pkce, null); return p.volverA || null; });
+          .then(function (d) { olvidarSaludo(); guardarTokens(d, p.usuario); guardar(K.pkce, null); return p.volverA || null; });
     }
 
     var renovando = null;
@@ -127,7 +130,19 @@
     }
 
     /* ----- Protocolo MCP (Streamable HTTP) ----- */
-    var sesionMcp = null, iniciando = null, idPedido = 1;
+    /* El saludo con el servidor (dos viajes) se hace una vez por pestaña y se recuerda al pasar de un módulo a otro; si el
+       servidor ya lo olvidó (404 o 400), se saluda de nuevo solo. Los números de pedido arrancan al azar para que dos
+       páginas con el mismo saludo nunca usen el mismo. */
+    var sesionMcp = null, saludado = false, iniciando = null, idPedido = 1 + Math.floor(Math.random() * 1e9) * 1000;
+    var K_SALUDO = "cm.mcp-saludo", SALUDO_MIN = 20;
+    function recordarSaludo() { try { sessionStorage.setItem(K_SALUDO, JSON.stringify({ u: usuarioErp(), s: sesionMcp, p: PROTOCOLO, t: Date.now() })); } catch (e) {} }
+    function olvidarSaludo() { sesionMcp = null; saludado = false; try { sessionStorage.removeItem(K_SALUDO); } catch (e) {} }
+    (function () {
+        try {
+            var g = JSON.parse(sessionStorage.getItem(K_SALUDO) || "null");
+            if (g && g.u && g.u === usuarioErp() && Date.now() - g.t < SALUDO_MIN * 60000) { sesionMcp = g.s; PROTOCOLO = g.p || PROTOCOLO; saludado = true; }
+        } catch (e) {}
+    })();
     function leerRespuesta(r, id) {
         var tipo = r.headers.get("content-type") || "";
         if (tipo.indexOf("text/event-stream") >= 0) {
@@ -150,7 +165,7 @@
         });
     }
     function iniciarMcp(intento) {
-        if (sesionMcp) return Promise.resolve();
+        if (saludado) return Promise.resolve();
         if (iniciando) return iniciando;
         var id = idPedido++;
         iniciando = enviar({ jsonrpc: "2.0", id: id, method: "initialize", params: { protocolVersion: PROTOCOLO, capabilities: {}, clientInfo: { name: "centro-de-mando", version: "1.0" } } }, false)
@@ -168,7 +183,7 @@
                 if (m && m.result && m.result.protocolVersion) PROTOCOLO = m.result.protocolVersion;
                 return enviar({ jsonrpc: "2.0", method: "notifications/initialized" }, true);
             })
-            .then(function () { iniciando = null; }, function (e) { iniciando = null; sesionMcp = null; if (e && e.reintentar) return iniciarMcp(1); throw e; });
+            .then(function () { iniciando = null; saludado = true; recordarSaludo(); }, function (e) { iniciando = null; olvidarSaludo(); if (e && e.reintentar) return iniciarMcp(1); throw e; });
         return iniciando;
     }
 
@@ -176,12 +191,13 @@
     function llamar(nombre, args, intento) {
         intento = intento || 0;
         return iniciarMcp().then(function () {
-            var id = idPedido++;
+            var id = idPedido++, usada = sesionMcp;
+            var otraVez = function () { if (sesionMcp === usada) olvidarSaludo(); return llamar(nombre, args, intento + 1); };   // si otra consulta ya saludó de nuevo, se usa ese saludo
             return enviar({ jsonrpc: "2.0", id: id, method: "tools/call", params: { name: nombre, arguments: args || {} } }, true).then(function (r) {
-                if ((r.status === 404 || r.status === 400) && intento < 1) { sesionMcp = null; return llamar(nombre, args, intento + 1); }
+                if ((r.status === 404 || r.status === 400) && intento < 1) return otraVez();
                 if (r.status === 401 && intento < 1) {
                     var t = leerTokens(); if (t) { t.vence = 0; escribirTokens(t); }
-                    sesionMcp = null; return llamar(nombre, args, intento + 1);
+                    return otraVez();
                 }
                 if (r.status === 401) { escribirTokens(null); throw Object.assign(new Error("sin_sesion"), { sinSesion: true }); }
                 if (!r.ok) throw new Error("El servidor respondió " + r.status + " en " + nombre + ".");
@@ -265,7 +281,7 @@
     }
 
     /* Salir del portal NO borra la conexión con Calistenia: queda guardada para ese usuario del ERP. */
-    function cerrarSesion() { guardar(K.pkce, null); sesionMcp = null; borrarCache(); }
+    function cerrarSesion() { guardar(K.pkce, null); olvidarSaludo(); borrarCache(); }
     function conSesion() { return !!leerTokens(); }
 
     /* token(): acceso vigente a Calistenia (lo usa el asistente para que Claude consulte el MCP con los permisos de este usuario). */

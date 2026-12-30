@@ -324,6 +324,7 @@
         sesionActual = null; pintado = {}; rolesVistos = false;
         ver("acceso");
         document.getElementById("acc-usuario").focus();
+        if (window.CMFB && CMFB.despertar) CMFB.despertar();
     }
 
     /* Un solo ingreso: quien ya entró no vuelve a poner usuario y contraseña.
@@ -341,7 +342,7 @@
     } else if (window.CMFB) {
         CMFB.listo.then(function () {
             var u = window.firebase && firebase.apps.length && firebase.auth().currentUser, c = CMFB.estado.claims || {};
-            if (!u || !(Number(c.vence) > Date.now()) || sesionActual) return;
+            if (!u || !(Number(c.vence) > Date.now()) || sesionActual) { if (!sesionActual && CMFB.despertar) CMFB.despertar(); return; }
             var ses = { nombre: String(c.nombre || "").split(" ")[0], usuario: c.usuario || "", key_usuario: u.uid, tableros: (c.tableros || []).slice(), tableros_py: (c.tableros_py || []).slice(), vence: Number(c.vence) };
             try { localStorage.setItem(CLAVE, JSON.stringify(ses)); } catch (e) {}
             if (sinNadaQueVer(ses) && !(CMFB.porRol && CMFB.porRol())) { location.replace("referidos.html"); return; }
