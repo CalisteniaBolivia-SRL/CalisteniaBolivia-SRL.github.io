@@ -79,3 +79,13 @@
 @media (min-width: 601px) { :is(.cb-kpis, .op-kpis, .co-kpis, .lg-kpis, .crm-kpis, .fd-kpis, .rp-kpis, .pe-kpis, .rf-kpis, .sn-kpis, .pp-kpis, .py-kpis, .pg-kpis, .ia-kpis, .cc-kpis, .db-kpis, .pr-kpis, .ad-kpis, .rb-kpis):not(.cb-fit *, .op-fila *) > :not(:is(.is-fuerte, :first-child:not(:has(~ .is-fuerte)))) > :is(b, strong, [class*="-kpi-v"], .cc-v, .db-v, .pr-v, p:not([class])) { font-size: var(--l-3) !important; } }
 @media (max-width: 600px) { .sala-grilla > .sala-kpi:not(:first-child) > b { font-size: var(--l-2); } }
 .sala-kpis__cab span { font-size: var(--l-1); }
+
+/* ---------- 4 · Imagen a pantalla completa ----------
+   En el ingreso y al elegir empresa y país. Para cambiar la foto alcanza con reemplazar images/fondo-entrenamiento.webp
+   (horizontal, 1600 px o más, sin caras de clientes: esta página es pública). El velo mantiene legible el texto en los dos temas. */
+body.cc { --foto: url("../images/fondo-entrenamiento.webp"); --velo: linear-gradient(180deg, rgba(9,9,10,.74), rgba(9,9,10,.5) 45%, rgba(9,9,10,.82)); }
+html[data-theme="light"] body.cc { --velo: linear-gradient(180deg, rgba(244,245,247,.9), rgba(244,245,247,.74) 45%, rgba(244,245,247,.92)); }
+html body.cc:has(> :is(.cm-login, .cc-paso):not([hidden])) { background: transparent !important; }
+body.cc:has(> :is(.cm-login, .cc-paso):not([hidden]))::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--velo), var(--foto) 50% 60% / cover no-repeat; }
+body.cc:has(> :is(.cm-login, .cc-paso):not([hidden])) :is(.cm-lead, .cm-nota, .cm-foot, .cm-eyebrow) { color: var(--s-blanco) !important; }
+@media print { body.cc::before { display: none !important; } }
