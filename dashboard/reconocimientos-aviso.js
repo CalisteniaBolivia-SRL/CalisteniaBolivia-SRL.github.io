@@ -8,7 +8,7 @@
     var franja = document.createElement("div");
     franja.className = "tk-aviso rc-aviso"; franja.hidden = true; franja.setAttribute("role", "status");
     var css = document.createElement("style");
-    css.textContent = ".rc-aviso{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:10px 16px;background:#121316;border-bottom:1px solid #2B2E33;font-size:13px;color:#D6D8DC}.rc-aviso[hidden]{display:none}.rc-aviso b{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#E30613}.rc-aviso .rc-item{display:inline-flex;gap:8px;align-items:center;border-left:1px solid #3A3E44;padding-left:10px}.rc-aviso .rc-item button{font:inherit;font-size:12px;color:#FFFFFF;background:none;border:1px solid #3A3E44;border-radius:0;padding:3px 8px;cursor:pointer}";
+    css.textContent = ".rc-aviso{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:8px 16px;background:#121316;border-bottom:1px solid #2B2E33;font-size:13px;color:#D6D8DC}.rc-aviso[hidden]{display:none}.rc-aviso b{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#E30613}.rc-aviso .rc-item{display:inline-flex;gap:8px;align-items:center;border-left:1px solid #3A3E44;padding-left:8px}.rc-aviso .rc-item button{font:inherit;font-size:12px;color:#FFFFFF;background:none;border:1px solid #3A3E44;border-radius:0;padding:4px 8px;cursor:pointer}";
     document.head.appendChild(css);
     var ancla = document.getElementById("cm-sesion") || document.querySelector(".cm-barra");
     if (ancla && ancla.parentNode) ancla.parentNode.insertBefore(franja, ancla.nextSibling); else document.body.insertBefore(franja, document.body.firstChild);

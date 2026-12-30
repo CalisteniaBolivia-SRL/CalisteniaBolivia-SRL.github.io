@@ -169,7 +169,7 @@
     window.CONSTRUIR_UI = {
         TABS: [["pl_inicio", "Empezá acá"], ["pl_valor", "Cuánto vale cada sucursal"], ["pl_numeros", "Los números"], ["pl_revision", "Qué corregir"]], PLAN: true, cargar: cargar,
         vista: function (cual, ctx) {
-            X = ctx; var w = X.el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+            X = ctx; var w = X.el("div", { style: "display:flex;flex-direction:column;gap:16px" });
             if (err) { w.appendChild(X.el("p", { class: "op-msg is-bad", text: err })); return w; }
             (cual === "pl_valor" ? vistaValor : cual === "pl_numeros" ? vistaNumeros : cual === "pl_revision" ? vistaRevision : vistaInicio)(w);
             return w;

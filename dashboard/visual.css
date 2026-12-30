@@ -24,7 +24,7 @@
 }
 /* Seis cifras o más: la protagonista va sola arriba y el resto debajo, en columnas parejas. */
 :is(.cb-kpis, .op-kpis, .co-kpis, .lg-kpis, .crm-kpis, .fd-kpis, .rp-kpis, .pe-kpis, .rf-kpis, .sn-kpis, .pp-kpis, .py-kpis, .pg-kpis, .ia-kpis, .cc-kpis, .db-kpis, .pr-kpis, .ad-kpis, .rb-kpis):not(.cb-fit *, .op-fila *):has(> :nth-child(6)) {
-    display: grid !important; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)) !important;
+    display: grid !important; grid-template-columns: repeat(auto-fill, minmax(min(100%, 208px), 1fr)) !important;
 }
 :is(.cb-kpis, .op-kpis, .co-kpis, .lg-kpis, .crm-kpis, .fd-kpis, .rp-kpis, .pe-kpis, .rf-kpis, .sn-kpis, .pp-kpis, .py-kpis, .pg-kpis, .ia-kpis, .cc-kpis, .db-kpis, .pr-kpis, .ad-kpis, .rb-kpis):not(.cb-fit *, .op-fila *):has(> :nth-child(6)) > :is(.is-fuerte, :first-child:not(:has(~ .is-fuerte))) {
     grid-column: 1 / -1;
@@ -56,3 +56,18 @@
 .cb-title:not(.cb-fit *), .op-titulo { font-size: clamp(18px, 2vw, 22px) !important; font-weight: 600 !important; }
 .sala-marco .cm-hero h1 { font-size: clamp(20px, 2.2vw, 24px) !important; }
 .sala-kpis__cab h2, .cm-hoy-tit, .cm-block .cm-head h2 { font-size: 18px !important; }
+
+/* ---------- 2 · Cuadrícula de 8 puntos ----------
+   Todos los espacios son 8, 16, 24, 32 o 48; 4 solo entre un texto y su aclaración. 12 queda solo en celdas de tabla.
+   La mayoría se cambió en la hoja de cada módulo; acá van los que estaban en rem. Regla para lo nuevo: usar esta escala. */
+:root { --e-05: 4px; --e-1: 8px; --e-2: 16px; --e-3: 24px; --e-4: 32px; --e-6: 48px; }
+.sala-marco .cm { gap: var(--e-6) !important; padding-top: var(--e-4) !important; }
+.sala-marco .cm-hero { gap: var(--e-1); }
+.sala-marco .cm-hero h1 { margin: 0; }
+.cm-block { gap: var(--e-2); }
+.sala-riel small { padding: 16px 16px 8px; border-left: 2px solid transparent; }
+.cm-team--corto { gap: var(--e-2) !important; }
+/* Fichas de cifras: la misma separación y el mismo aire en todos los módulos. */
+:is(.cb-kpis, .op-kpis, .co-kpis, .lg-kpis, .crm-kpis, .fd-kpis, .rp-kpis, .pe-kpis, .rf-kpis, .sn-kpis, .pp-kpis, .py-kpis, .pg-kpis, .ia-kpis, .cc-kpis, .db-kpis, .pr-kpis, .ad-kpis, .rb-kpis):not(.cb-fit *, .op-fila *) { gap: var(--e-2) !important; }
+:is(.cb-kpis, .op-kpis, .co-kpis, .lg-kpis, .crm-kpis, .fd-kpis, .rp-kpis, .pe-kpis, .rf-kpis, .sn-kpis, .pp-kpis, .py-kpis, .pg-kpis, .ia-kpis, .cc-kpis, .db-kpis, .pr-kpis, .ad-kpis, .rb-kpis):not(.cb-fit *, .op-fila *) > * { padding: var(--e-2) !important; }
+@media (max-width: 600px) { :is(.cb-kpis, .op-kpis, .co-kpis, .lg-kpis, .crm-kpis, .fd-kpis, .rp-kpis, .pe-kpis, .rf-kpis, .sn-kpis, .pp-kpis, .py-kpis, .pg-kpis, .ia-kpis, .cc-kpis, .db-kpis, .pr-kpis, .ad-kpis, .rb-kpis):not(.cb-fit *, .op-fila *) { gap: var(--e-1) !important; } }

@@ -225,7 +225,7 @@
         var colTot = MESES.map(function (_, i) { return filas.reduce(function (s, f) { return s + f.m[i]; }, 0); });
         var tf = el("tfoot", {}, [el("tr", {}, [el("td", { text: "Total" })].concat(colTot.map(function (x, i) { return el("td", { text: i < mesHoy ? corto(x) : "—" }); })).concat([el("td", { text: plata(totGen) }), el("td", { text: "100%" }), el("td", { text: "" }),
             el("td", { text: corto(filas.reduce(function (t, f) { return t + f.tp; }, 0)) }), el("td", { text: corto(filas.reduce(function (t, f) { return t + f.ts; }, 0)) }), el("td", { text: corto(filas.reduce(function (t, f) { return t + f.ta; }, 0)) })]))]);
-        v.appendChild(el("h2", { class: "op-sub", text: "Sucursal por sucursal · " + y, style: "margin:6px 0 0;font-size:16px" }));
+        v.appendChild(el("h2", { class: "op-sub", text: "Sucursal por sucursal · " + y, style: "margin:8px 0 0;font-size:16px" }));
         v.appendChild(el("div", { class: "ia-wrap" }, [el("table", { class: "ia-tabla" }, [el("thead", {}, [thead]), tb, tf])]));
         v.appendChild(el("p", { class: "ia-nota", text: "Montos en " + MON + ". " + (PY ? "Paquetes, snacks y alquileres salen del ERP de Calistenia Paraguay." : "Paquetes: sistema de Calistenia (lo mismo que suma el Tablero de sedes). Snacks y alquileres: ERP, desde abril de 2026 (antes no se registraban ahí).") + " Los meses en la tabla van abreviados (mil / M); el total va completo. «vs " + (y - 1) + "» compara con el mismo período del año anterior." + (actual ? " El mes en curso cuenta hasta hoy." : "") }));
         if (!filas.length) v.appendChild(el("p", { class: "op-muted", text: "No hay ingresos registrados para " + y + (PY ? " en Paraguay." : ".") }));

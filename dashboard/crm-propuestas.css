@@ -1,16 +1,16 @@
 /* CRM: Propuestas para empresas. La hoja (#pp-hoja) es un papel: siempre blanca, en los dos temas. */
 .cd-form .is-ancho { grid-column: 1 / -1; } .cd-form input[type="date"], .cd-form input[type="number"] { width: 100%; box-sizing: border-box; }
-.pp-lineas { display: grid; gap: 12px; } .pp-lineas fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; margin: 0; padding: 12px; border: 1px solid var(--kl-2B2E33); min-width: 0; }
-.pp-lineas legend { padding: 0 6px; font-size: 14px; font-weight: 600; color: var(--kt-FFFFFF); } .pp-lineas .cd-link { justify-self: start; min-height: 44px; }
+.pp-lineas { display: grid; gap: 16px; } .pp-lineas fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; margin: 0; padding: 16px; border: 1px solid var(--kl-2B2E33); min-width: 0; }
+.pp-lineas legend { padding: 0 8px; font-size: 14px; font-weight: 600; color: var(--kt-FFFFFF); } .pp-lineas .cd-link { justify-self: start; min-height: 44px; }
 .pp-total { margin: 0; font-size: 18px; font-weight: 600; } .pp-acc { margin: 16px 0 4px; } .pp-acc .op-btn { text-decoration: none; min-height: 44px; box-sizing: border-box; display: inline-flex; align-items: center; }
 .pp-tabla { font-size: 14px; } .pp-tabla small { display: block; font-size: 12.5px; color: var(--kt-A4A8AF); } .pp-tabla tfoot th, .pp-tabla tfoot td { font-size: 16px; font-weight: 700; color: var(--kt-FFFFFF); border-bottom: 0; }
 body.pp-imprime .cm-barra, body.pp-imprime main, body.pp-imprime .tema-btn, body.pp-imprime #cd-capa { display: none !important; }
-#pp-hoja { padding: 16px; } .pp-barra { display: flex; justify-content: space-between; gap: 10px; max-width: 800px; margin: 0 auto 14px; } .pp-barra .op-btn { min-height: 44px; }
+#pp-hoja { padding: 16px; } .pp-barra { display: flex; justify-content: space-between; gap: 8px; max-width: 800px; margin: 0 auto 16px; } .pp-barra .op-btn { min-height: 44px; }
 #pp-hoja article { max-width: 800px; margin: 0 auto; padding: clamp(18px, 5vw, 44px); box-sizing: border-box; background: #FFFFFF; color: #1A1D21; font-size: 15px; line-height: 1.5; border-top: 6px solid #E30613; }
-#pp-hoja header { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 24px; } #pp-hoja header img { height: 56px; width: auto; background: #09090A; padding: 8px; }
-#pp-hoja h1 { margin: 0; font-size: 24px; color: #1A1D21; } #pp-hoja h2 { margin: 24px 0 6px; font-size: 16px; color: #1A1D21; } #pp-hoja p { margin: 2px 0; color: #1A1D21; } #pp-hoja header div { text-align: right; }
-#pp-hoja .op-tabla { margin-top: 22px; } #pp-hoja .op-tabla th, #pp-hoja .op-tabla td, #pp-hoja .op-tabla small { color: #1A1D21; border-color: #C9CDD3; } #pp-hoja .op-tabla small { color: #5A6068; }
-#pp-hoja .pp-cond { white-space: pre-line; } #pp-hoja footer { margin-top: 30px; padding-top: 12px; border-top: 1px solid #C9CDD3; }
+#pp-hoja header { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 24px; } #pp-hoja header img { height: 56px; width: auto; background: #09090A; padding: 8px; }
+#pp-hoja h1 { margin: 0; font-size: 24px; color: #1A1D21; } #pp-hoja h2 { margin: 24px 0 8px; font-size: 16px; color: #1A1D21; } #pp-hoja p { margin: 2px 0; color: #1A1D21; } #pp-hoja header div { text-align: right; }
+#pp-hoja .op-tabla { margin-top: 24px; } #pp-hoja .op-tabla th, #pp-hoja .op-tabla td, #pp-hoja .op-tabla small { color: #1A1D21; border-color: #C9CDD3; } #pp-hoja .op-tabla small { color: #5A6068; }
+#pp-hoja .pp-cond { white-space: pre-line; } #pp-hoja footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid #C9CDD3; }
 @media (max-width: 480px) { #pp-hoja header { align-items: flex-start; flex-direction: column; } #pp-hoja header div { text-align: left; } }
 @media print { @page { margin: 14mm; } .pp-barra { display: none; } #pp-hoja, #pp-hoja article { padding: 0; max-width: none; } html, body { background: #FFFFFF !important; } #pp-hoja * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 :root[data-theme="light"] #pp-hoja header img[src] { filter: none; }

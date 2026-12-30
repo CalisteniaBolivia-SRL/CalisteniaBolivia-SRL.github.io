@@ -126,7 +126,7 @@
         if (!est.conectado) {
             var caja = el("div", { class: "ad-aviso" }, [el("b", { text: "Falta conectar la publicidad de Meta" + (PY ? " de Paraguay" : "") + ". " }),
                 "Hay que entrar una vez con el Facebook que administra la página y la cuenta publicitaria y aceptar los permisos de anuncios y leads. Después se actualiza solo cada hora."]);
-            if (window.CM_PUEDE_CONECTAR) { var b = el("button", { "data-tot": "marketing", type: "button", class: "ad-btn is-rojo", text: "Conectar publicidad de Meta", style: "margin-left:10px" }); b.onclick = function () { conectar(b); }; caja.appendChild(b); }
+            if (window.CM_PUEDE_CONECTAR) { var b = el("button", { "data-tot": "marketing", type: "button", class: "ad-btn is-rojo", text: "Conectar publicidad de Meta", style: "margin-left:8px" }); b.onclick = function () { conectar(b); }; caja.appendChild(b); }
             else caja.appendChild(el("div", { class: "ad-nota", text: "Lo conecta Marketing o Dirección." }));
             v.appendChild(caja);
         } else {

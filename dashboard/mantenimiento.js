@@ -263,7 +263,7 @@
             { t: "", v: function (f) { return puedeCerrar() ? el("button", { type: "button", class: "op-btn", text: "Marcar arreglada", onclick: function (ev) { ev.stopPropagation(); cerrarFalla(f); } }) : null; } }
         ], l, "No hay fallas pendientes. 👍"));
         if (M.resueltas.length) {
-            box.appendChild(el("h2", { text: "Arregladas en los últimos 60 días", style: "margin-top:10px" }));
+            box.appendChild(el("h2", { text: "Arregladas en los últimos 60 días", style: "margin-top:8px" }));
             box.appendChild(tabla([
                 { t: "Sucursal", v: function (f) { return f.sucursal; } }, { t: "Qué", v: function (f) { return f.item; } },
                 { t: "Cómo se arregló", v: function (f) { return f.nota_resolucion; } },
@@ -282,7 +282,7 @@
 
     /* ---------- reportes ---------- */
     function vistaReportes() {
-        var wrap = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+        var wrap = el("div", { style: "display:flex;flex-direction:column;gap:16px" });
         var rm = M.revisiones.filter(function (r) { return String(r.fecha).slice(0, 7) === M.mes; });
         var sucRevisadas = {}; rm.forEach(function (r) { sucRevisadas[r.sucursal] = 1; });
         var urgAb = M.abiertas.filter(function (f) { return f.urgencia === "urgente"; }).length;
@@ -340,7 +340,7 @@
 
     /* ---------- configuración (Administración) ---------- */
     function vistaConfig() {
-        var wrap = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+        var wrap = el("div", { style: "display:flex;flex-direction:column;gap:16px" });
         var tel = el("input", { value: M.aviso.telefono || "", placeholder: PY ? "Ej.: 0981 123456" : "Ej.: 70012345", maxlength: "20" });
         var nom = el("input", { value: M.aviso.nombre || "", placeholder: "Ej.: Luis (administración)", maxlength: "80" });
         wrap.appendChild(el("div", { class: "op-card" }, [el("h2", { text: "A quién le llega el reporte por WhatsApp" }),
@@ -352,7 +352,7 @@
             } })])]));
         /* Checklist editable */
         var areas = JSON.parse(JSON.stringify(M.checklist));
-        var cont = el("div", { style: "display:flex;flex-direction:column;gap:10px" });
+        var cont = el("div", { style: "display:flex;flex-direction:column;gap:8px" });
         function pintarEd() {
             cont.textContent = "";
             areas.forEach(function (a, ia) {

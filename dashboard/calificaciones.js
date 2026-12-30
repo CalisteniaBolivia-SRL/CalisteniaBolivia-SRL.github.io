@@ -225,7 +225,7 @@
             el("button", { type: "button", class: "op-btn", text: "Descargar Excel (CSV)", style: "align-self:flex-end", onclick: csv })]);
     }
     function vistaRanking() {
-        var wrap = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+        var wrap = el("div", { style: "display:flex;flex-direction:column;gap:16px" });
         wrap.appendChild(filtros());
         var l = enPeriodo(), ent = porEntrenador(l).sort(function (a, b) { return b.general - a.general; });
         var gen = l.length ? l.reduce(function (s, x) { return s + Number(x.promedio || 0); }, 0) / l.length : null;
@@ -295,7 +295,7 @@
         return el("div", { class: "op-card" }, [el("button", { type: "button", class: "op-link", text: "← Volver", style: "align-self:flex-start", onclick: function () { C.detalle = null; pintar(); } }), tarjetaVisita(x)]);
     }
     function vistaVisitas() {
-        var wrap = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+        var wrap = el("div", { style: "display:flex;flex-direction:column;gap:16px" });
         wrap.appendChild(filtros());
         var l = enPeriodo();
         wrap.appendChild(el("div", { class: "op-card" }, [el("h2", { text: "Visitas del período (" + l.length + ")" }),

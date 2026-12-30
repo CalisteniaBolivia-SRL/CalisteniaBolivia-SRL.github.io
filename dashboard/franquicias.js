@@ -102,13 +102,13 @@
         var a0 = +hoy().slice(0, 4); sinTotal = sinTotal || {};
         function celda(k, tipo, o) { var v = o[k]; if (v == null) return el("td", { text: "" }); if (tipo === 0) return el("td", { text: String(v) }); var n = tipo === -1 ? -v : v; return el("td", { class: n < 0 ? "fr-mal" : "", text: u0(n) }); }
         var tot = {}; filas.forEach(function (r) { if (!sinTotal[r[1]]) tot[r[1]] = anios.reduce(function (s, x) { return s + (Number(x[r[1]]) || 0); }, 0); });
-        return el("div", { style: "overflow-x:auto;margin-top:14px" }, [el("table", { class: "fr-tabla fr-esc" }, [
+        return el("div", { style: "overflow-x:auto;margin-top:16px" }, [el("table", { class: "fr-tabla fr-esc" }, [
             el("thead", {}, [el("tr", {}, [el("th", { text: "En " + codMon() })].concat(anios.map(function (x) { return el("th", { text: "Año " + x.anio + " · " + (a0 + x.anio) }); })).concat([el("th", { text: anios.length + " años" })]))]),
             el("tbody", {}, filas.map(function (r) {
                 return el("tr", { class: r[2] === 2 ? "fr-tot" : "" }, [el("td", { text: r[0] })].concat(anios.map(function (x) { return celda(r[1], r[2], x); })).concat([sinTotal[r[1]] ? el("td", { text: "" }) : celda(r[1], r[2], tot)]));
             }))])]);
     }
-    function caja() { return el("div", { style: "display:flex;flex-direction:column;gap:14px" }); }
+    function caja() { return el("div", { style: "display:flex;flex-direction:column;gap:16px" }); }
     /* Lo que de verdad vende una sucursal por mes (promedio de los últimos 3 meses cerrados, del ERP), en USD. Se lee una vez. */
     function leerReal() {
         if (M.real != null) return Promise.resolve(M.real);
@@ -237,7 +237,7 @@
                 campoM("inm_plazo", "Plazo del préstamo", "", "años", "1", null, calc),
                 campoM("inm_gastos", "Impuestos, seguro y mantenimiento del dueño", "", "% anual del inmueble", "0.1", null, calc)
             ]),
-            el("h3", { class: "fr-h3", style: "margin-top:14px", text: "Alquiler al franquiciado" }),
+            el("h3", { class: "fr-h3", style: "margin-top:16px", text: "Alquiler al franquiciado" }),
             el("div", { class: "fr-form" }, [
                 campoM("inm_cobro", "Alquiler que le cobramos por mes", "USD", "", "100", "Lo ponemos nosotros. Es el mismo que ve el franquiciado.", calc),
                 crecM("crec_inm", "Aumento anual del alquiler", null, calc),
@@ -310,7 +310,7 @@
 
     /* ---------- franquiciados ---------- */
     function vistaFranquiciados() {
-        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:16px" });
         var lista = el("section", { class: "op-card" }, [el("h2", { text: "Franquiciados" })]);
         if (!M.franq.length) lista.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay franquicias cargadas." }));
         else lista.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla" }, [el("thead", {}, [el("tr", {}, ["Franquicia", "Ciudad", "Firma", "Cuota", "Paquete administrativo", "Estado", "Inversionistas"].map(function (t) { return el("th", { text: t }); }))]),
@@ -344,7 +344,7 @@
 
     /* ---------- liquidaciones del mes ---------- */
     function vistaLiquidaciones() {
-        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:16px" });
         var sel = el("input", { type: "month", value: M.mes, max: hoy().slice(0, 7) }); sel.addEventListener("change", function () { M.mes = sel.value || M.mes; pintar(); });
         var mo = M.modelo;
         var sec = el("section", { class: "op-card" }, [el("h2", { text: "Liquidación de " + nombreMes(M.mes) }), el("div", { class: "op-acc" }, [el("label", { class: "op-campo" }, ["Mes", sel])]),
@@ -378,7 +378,7 @@
 
     /* ---------- tablero del inversionista ---------- */
     function vistaMia() {
-        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:16px" });
         var mias = M.admin ? M.franq : M.franq.filter(function (f) { return (f.uids || []).indexOf(M.yo) >= 0; });
         if (!mias.length) { w.appendChild(el("section", { class: "op-card" }, [el("h2", { text: "Mi franquicia" }), el("p", { class: "op-muted", text: "Tu usuario todavía no está asociado a una franquicia. Pedile a Calistenia Company que te agregue como inversionista." })])); return w; }
         mias.forEach(function (f) {
@@ -447,7 +447,7 @@
         escT = setTimeout(function () { col("fr_franquicia").doc("_escenario").set(Object.assign({}, E.cfg, { uids: [], fecha_mod: new Date().toISOString(), por: M.nombre })).then(function () { msg("Escenario guardado.", "ok"); }, function (e) { msg(errTxt(e), "bad"); }); }, 700);
     }
     function vistaEscenario() {
-        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:16px" });
         if (E.estado !== "listo") {
             w.appendChild(el("section", { class: "op-card" }, [el("p", { class: "op-muted", text: "Leyendo ventas por sede, costos y préstamos…" })]));
             if (E.estado !== "cargando") cargarEscenario().then(function () { if (M.vista === "esc") pintar(); });
@@ -486,7 +486,7 @@
         var s1 = el("section", { class: "op-card" }, [el("h2", { text: "1. Qué sede se vende y en qué condiciones" }),
             el("p", { class: "op-muted", text: "Elegí la sede. Los números salen solos (ventas del ERP: promedio de los últimos 3 meses; costos: planilla de punto de equilibrio) y podés escribir encima cualquiera. La regalía y el fee de administración arrancan con los del «Modelo» y los podés cambiar acá para este escenario." })]);
         E.avisos.forEach(function (a) { s1.appendChild(el("p", { class: "fr-aviso", text: a })); });
-        s1.appendChild(el("div", { class: "fr-form", style: "margin-top:10px" }, [
+        s1.appendChild(el("div", { class: "fr-form", style: "margin-top:8px" }, [
             E.sedes.length ? el("label", { class: "op-campo fr-campo" }, [el("span", { class: "fr-lbl", text: "Sede que se vende" }), sel, el("small", { class: "op-muted", text: "Pasa a ser franquicia: deja de ser ingreso propio." })]) : null,
             campo("ingSede", "Ingresos de la sede por mes", MON, "Lo que hoy vende la sede y se deja de cobrar.", true),
             campo("cosSede", "Costos propios de la sede por mes", MON, "Alquiler, agua, luz, internet: pasan al franquiciado.", true),
@@ -516,7 +516,7 @@
         /* 3. consolidado mes a mes */
         var MC = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"], cabM = R.meses.map(function (x) { return MC[+x.slice(5) - 1] + " " + x.slice(2, 4); });
         var fila = function (rot, f, tot, cls) { return el("tr", { class: cls || "" }, [el("td", { text: rot })].concat(R.filas.map(function (x) { var v = f(x); return el("td", { class: cls && v < 0 ? "fr-mal" : "", text: local(v).replace(codMon() + " ", "") }); })).concat([el("td", { text: tot == null ? "" : local(tot).replace(codMon() + " ", "") })])); };
-        var sep = function (t) { return el("tr", {}, [el("th", { colspan: String(R.meses.length + 2), style: "text-align:left;color:var(--kt-FFFFFF);padding-top:14px", text: t })]); };
+        var sep = function (t) { return el("tr", {}, [el("th", { colspan: String(R.meses.length + 2), style: "text-align:left;color:var(--kt-FFFFFF);padding-top:16px", text: t })]); };
         var s3 = el("section", { class: "op-card" }, [el("h2", { text: "3. Consolidado mes a mes (" + codMon() + ")" }), el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla fr-esc" }, [
             el("thead", {}, [el("tr", {}, [el("th", { text: "" })].concat(cabM.map(function (t) { return el("th", { text: t }); })).concat([el("th", { text: "12 meses" })]))]),
             el("tbody", {}, [sep("Hoy, sin vender"),
@@ -540,7 +540,7 @@
             grupos.forEach(function (G) {
                 var todos = G.l.every(function (l) { return l.paga; }), cg = el("input", { type: "checkbox", checked: todos, "aria-label": "Marcar todo " + G.g });
                 cg.onchange = function () { c.pagar = c.pagar || {}; G.l.forEach(function (l) { if (cg.checked) c.pagar[l.id] = true; else delete c.pagar[l.id]; }); cambiar(); };
-                cuerpo.push(el("tr", {}, [el("th", { colspan: "8", style: "text-align:left;color:var(--kt-FFFFFF);padding-top:14px" }, [el("label", { class: "fr-sw" }, [cg, " " + G.g + " · " + G.l.length])])]));
+                cuerpo.push(el("tr", {}, [el("th", { colspan: "8", style: "text-align:left;color:var(--kt-FFFFFF);padding-top:16px" }, [el("label", { class: "fr-sw" }, [cg, " " + G.g + " · " + G.l.length])])]));
                 G.l.forEach(function (l) {
                     var ck = el("input", { type: "checkbox", checked: l.paga, "aria-label": "Pagar " + l.acreedor });
                     ck.onchange = function () { c.pagar = c.pagar || {}; if (ck.checked) c.pagar[l.id] = true; else delete c.pagar[l.id]; cambiar(); };
@@ -562,12 +562,12 @@
         var dentro = Q.paybackMeses != null && Q.paybackMeses <= Q.anios * 12;
         var s5 = el("section", { class: "op-card" }, [el("h2", { text: "5. Cómo le queda al franquiciado" }),
             el("p", { class: "op-muted", text: "El negocio visto desde quien compra " + sd.nombre + ": pone el precio de la sede más la cuota de entrada y cada mes le queda lo que vende menos lo que nos paga (regalía" + (conFee ? ", fee de administración" : "") + " y fee de marketing " + pct(m.marketing) + ") y menos sus costos. Usa los mismos números de arriba." }),
-            el("div", { class: "fr-form", style: "margin-top:10px" }, [
+            el("div", { class: "fr-form", style: "margin-top:8px" }, [
                 campo("cosFranq", "Costos del franquiciado por mes", MON, "Todo lo que paga para operar: alquiler, servicios, sueldos. Si no escribís nada, los costos propios de la sede más los otros que se van con ella.", true),
                 campo("descuento", "Tasa de descuento", "% por año", "Lo que el inversionista podría ganar en otro lado. Se usa para el VAN."),
                 campo("anios", "Años que se miran", "años", "Plazo para calcular la TIR y el VAN. Por defecto 10."),
                 campo("crec", "Crecimiento anual de los ingresos", "% por año", "Por defecto el de la red (" + pct(m.proy_crec) + "). Año n = año 1 × (1 + tasa)^(n − 1).")]),
-            el("div", { class: "fr-tars", style: "margin-top:12px" }, [
+            el("div", { class: "fr-tars", style: "margin-top:16px" }, [
                 el("div", { class: "fr-tar is-fuerte is-" + (Q.inversion > 0 ? (dentro ? "ok" : "bad") : "warn") }, [el("span", { text: "Recupera lo que puso en (payback)" }), el("b", { text: Q.inversion > 0 ? tiempo(Q.paybackMeses) : "Falta el precio de venta" }),
                     el("p", { text: Q.inversion > 0 ? "Pone " + local(Q.inversion) + " y le quedan " + local(Q.utilidadMes) + " por mes." + (Q.paybackMeses != null && !dentro ? " No llega a recuperar en los " + Q.anios + " años que se miran." : "") : "Escribí arriba el precio de venta de la sede para ver los indicadores." })]),
                 el("div", { class: "fr-tar" }, [el("span", { text: "Inversión" }), el("b", { text: local(Q.inversion) }), el("small", { text: "Precio de la sede más cuota de entrada" })]),
@@ -583,7 +583,7 @@
         var etiMes = function (ym) { return MCL[+ym.slice(5) - 1] + " " + ym.slice(2, 4); };
         var sumaAnio = function (ms, k) { return r2(ms.reduce(function (a, x) { return a + x[k]; }, 0)); };
         var filaY = function (ms, rot, f, tot, cls) { return el("tr", { class: cls || "" }, [el("td", { text: rot })].concat(ms.map(function (x) { var v = f(x); return el("td", { class: cls && v < 0 ? "fr-mal" : "", text: local(v).replace(codMon() + " ", "") }); })).concat([el("td", { text: tot == null ? "" : local(tot).replace(codMon() + " ", "") })])); };
-        s5.appendChild(el("h3", { style: "margin:16px 0 6px", text: "Estado proyectado, mes a mes por año (" + codMon() + ")" }));
+        s5.appendChild(el("h3", { style: "margin:16px 0 8px", text: "Estado proyectado, mes a mes por año (" + codMon() + ")" }));
         for (var yy = 1; yy <= Q.anios; yy++) {
             (function (y) {
                 var ms = Q.mesesAnios.slice((y - 1) * 12, y * 12), primero = ms[0].mes, ultimo = ms[ms.length - 1];
@@ -598,7 +598,7 @@
                 s5.appendChild(el("details", { class: "fr-anio", open: y === 1 }, [el("summary", { style: "cursor:pointer;padding:8px 0;font-weight:600", text: resumen }), el("div", { style: "overflow-x:auto" }, [tabla])]));
             })(yy);
         }
-        s5.appendChild(el("h3", { style: "margin:16px 0 6px", text: "Año por año" }));
+        s5.appendChild(el("h3", { style: "margin:16px 0 8px", text: "Año por año" }));
         s5.appendChild(el("div", { style: "overflow-x:auto" }, [el("table", { class: "fr-tabla fr-esc" }, [
             el("thead", {}, [el("tr", {}, ["", "Le queda en el año", "Acumulado"].map(function (t) { return el("th", { text: t }); }))]),
             el("tbody", {}, [el("tr", {}, [el("td", { text: "Inversión inicial" }), el("td", { class: "fr-mal", text: local(-Q.inversion) }), el("td", { class: "fr-mal", text: local(-Q.inversion) })])].concat(Q.porAnio.map(function (y) { return el("tr", {}, [el("td", { text: "Año " + y.anio }), el("td", { text: local(y.utilidad) }), el("td", { class: y.acumulado < 0 ? "fr-mal" : "", text: local(y.acumulado) })]); })))])]));
@@ -609,14 +609,14 @@
 
     /* ---------- Paquete franquiciado: lo que los embajadores de marca usan para vender la franquicia ---------- */
     function vistaPaquete() {
-        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" }), E = window.EMB;
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:16px" }), E = window.EMB;
         var caja = el("section", { class: "op-card" }, [el("h2", { text: "Paquete franquiciado" }),
             el("p", { class: "op-muted", text: "Lo que cargás acá es lo que ven los embajadores de marca en «Vender franquicias»: cómo se ofrece, el material y cuánto ganan. Ellos registran al interesado; Dirección lleva la negociación." })]);
         w.appendChild(caja);
         var lista = el("section", { class: "op-card" }, [el("h2", { text: "Interesados que trajeron los embajadores" }), el("p", { class: "op-muted", text: "Cargando…" })]);
         w.appendChild(lista);
         Promise.all([col("emb_config").doc("programa").get().then(function (d) { return d.exists ? d.data() : null; }), col("emb_prospecto").get().then(function (s) { return s.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }); })]).then(function (a) {
-            var c = E.config(a[0], PY ? "paraguay" : "bolivia"), kit = el("textarea", { rows: "10", maxlength: "6000", style: "width:100%;background:var(--kb-0B0C0D);color:var(--kt-FFFFFF);border:1px solid var(--kl-3A3E44);padding:10px;font:inherit;font-size:14px" }); kit.value = c.kit;
+            var c = E.config(a[0], PY ? "paraguay" : "bolivia"), kit = el("textarea", { rows: "10", maxlength: "6000", style: "width:100%;background:var(--kb-0B0C0D);color:var(--kt-FFFFFF);border:1px solid var(--kl-3A3E44);padding:8px;font:inherit;font-size:14px" }); kit.value = c.kit;
             var link = el("input", { type: "url", maxlength: "300", placeholder: "https://…" }); link.value = c.kit_link;
             /* el embajador gana un monto fijo, el mismo que ve en su pantalla */
             var gan = el("input", { type: "number", min: "0", step: "any" }); gan.value = c.ganancia_franquicia;

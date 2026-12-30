@@ -155,7 +155,7 @@
     window.CONSTRUIR_UI = {
         TABS: [["cv_tipo", "Una sucursal tipo"], ["cv_ritmo", "Cuántas por año"], ["cv_obras", "Mis sucursales"]], cargar: cargar,
         vista: function (cual, ctx) {
-            X = ctx; var w = X.el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+            X = ctx; var w = X.el("div", { style: "display:flex;flex-direction:column;gap:16px" });
             if (err) { w.appendChild(X.el("p", { class: "op-msg is-bad", text: err })); return w; }
             if (cual === "cv_obras") vistaObras(w); else if (cual === "cv_ritmo") vistaRitmo(w); else vistaTipo(w);
             return w;

@@ -168,7 +168,7 @@
             b.onclick = function () { fam = i.id; pintar(); window.scrollTo(0, 0); }; return b;
         }));
         var F = C.FAMILIAS.filter(function (x) { return x.id === fam; })[0];
-        return [el("div", { class: "es-dos" }, [menu, el("div", { class: "op", style: "padding:0;gap:12px" }, F ? fichaFamilia(F) : fichaSnacks())])];
+        return [el("div", { class: "es-dos" }, [menu, el("div", { class: "op", style: "padding:0;gap:16px" }, F ? fichaFamilia(F) : fichaSnacks())])];
     }
 
     /* ---------- ¿Qué le ofrezco? ---------- */

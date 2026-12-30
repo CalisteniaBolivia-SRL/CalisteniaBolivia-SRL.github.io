@@ -151,7 +151,7 @@
     }
     function imprimir(texto) {
         var w = window.open("", "_blank"); if (!w) { msg("El navegador bloqueó la ventana: permití ventanas emergentes para imprimir.", "warn"); return; }
-        w.document.write("<!doctype html><meta charset='utf-8'><title>Carta</title><pre style='white-space:pre-wrap;font:14px/1.6 Arial,sans-serif;margin:40px'></pre>");
+        w.document.write("<!doctype html><meta charset='utf-8'><title>Carta</title><pre style='white-space:pre-wrap;font:14px/1.6 Arial,sans-serif;margin:48px'></pre>");
         w.document.querySelector("pre").textContent = texto; w.document.close(); w.focus(); w.print();
     }
     function bloqueCarta(texto) {
@@ -195,7 +195,7 @@
             el("div", { class: "op-kpis" }, [kpi("Personal", String(l.length), niv.length + " escalones"), kpi("Subiendo", String(arriba), "arriba de la base", "ok"), kpi("En la base", String(base), "donde todos arrancan"), kpi("Bajando", String(abajo), "abajo de la base", abajo ? "bad" : ""), kpi("Llamadas de atención", String(llam), "últimos 30 días", llam ? "warn" : ""),
                 kpi("Listos para subir", String(l.filter(function (p) { var nu = numeros(p); return nu && C.nivel(M.cfg, nu.juicio.nivel).orden > C.nivel(M.cfg, p.nivel || "base").orden; }).length), "★ sus números ya alcanzan el escalón de arriba", "ok"),
                 kpi("Números en alerta", String(l.filter(function (p) { var nu = numeros(p); return nu && nu.juicio.alerta; }).length), "! entre el 10 % más bajo del equipo", "warn")]),
-            el("div", { class: "op-acc", style: "margin-top:10px" }, [sel])
+            el("div", { class: "op-acc", style: "margin-top:8px" }, [sel])
         ]);
         if (!M.personas.length) w.appendChild(el("p", { class: "op-msg is-warn", text: "Todavía no hay personal cargado: agregalo en «Configurar»" + (PY ? "." : " (o traé los entrenadores del sistema de Calistenia).") }));
         w.appendChild(diamante(l, null, function (p) { M.sel = p.id; M.vista = "ficha"; M.carta = ""; pintar(); window.scrollTo(0, 0); }));
@@ -207,7 +207,7 @@
         var p = M.personas.filter(function (x) { return x.id === M.sel; })[0];
         if (!p) { M.vista = "diamante"; return vistaDiamante(); }
         var evs = eventosDe(p.id), n = C.nivel(M.cfg, p.nivel || "base"), arriba = C.vecino(M.cfg, n.id, 1), abajo = C.vecino(M.cfg, n.id, -1), cot = C.cotizacion(evs);
-        var w = el("div", { style: "display:flex;flex-direction:column;gap:12px" });
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:16px" });
         w.appendChild(el("div", { class: "op-acc" }, [el("button", { type: "button", class: "op-btn", text: "← Volver al diamante", onclick: function () { M.vista = "diamante"; M.carta = ""; pintar(); } })]));
         var nu = numeros(p), met = nu && nu.tipo === "entrenador" ? nu.valor : null;
         w.appendChild(el("div", { class: "op-kpis" }, [
@@ -355,10 +355,10 @@
         var p = M.personas.filter(function (x) { return x.uid === M.yo && x.activo !== false; })[0];
         if (!p) return el("div", { class: "op-card" }, [el("h2", { text: "Mi carrera" }), el("p", { class: "op-muted", text: "Todavía no estás en el diamante. Pedile a RRHH que te agregue con tu usuario del ERP." })]);
         var evs = eventosDe(p.id), n = C.nivel(M.cfg, p.nivel || "base"), arriba = C.vecino(M.cfg, n.id, 1), cot = C.cotizacion(evs);
-        if (C.tipoPersona(p) === "entrenador") return el("div", { style: "display:flex;flex-direction:column;gap:12px" }, [tableroHora(p, true),
+        if (C.tipoPersona(p) === "entrenador") return el("div", { style: "display:flex;flex-direction:column;gap:16px" }, [tableroHora(p, true),
             el("div", { class: "op-card" }, [el("h2", { text: "Tu cotización" }), grafico(evs)]), el("div", { class: "op-card" }, [el("h2", { text: "Tu historial" }), historial(evs)])]);
         var faltan = requisitos(arriba);
-        var w = el("div", { style: "display:flex;flex-direction:column;gap:12px" }, [
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:16px" }, [
             el("div", { class: "op-kpis" }, [kpi("Tu escalón", n.nombre, n.pago), kpi("Tu cotización", String(cot.valor), "arrancaste en 100", cot.valor >= 100 ? "ok" : "bad"),
                 arriba ? kpi("Si subís a " + arriba.nombre, arriba.pago, "", "ok") : kpi("Estás arriba de todo", "Seguí así", "")]),
             diamante([p], p.id, function () {}),
@@ -376,7 +376,7 @@
 
     /* ---------- configurar ---------- */
     function vistaConfig() {
-        var w = el("div", { style: "display:flex;flex-direction:column;gap:12px" });
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:16px" });
         /* Personal */
         var nom = el("input", { maxlength: "120", placeholder: "Nombre completo" }), cargo = el("input", { maxlength: "80", placeholder: "Entrenador, ATC, cajero…" }), suc = el("input", { maxlength: "80", placeholder: "Sucursal" });
         var uid = el("input", { maxlength: "80", placeholder: "Opcional: key del usuario en el ERP" });
@@ -404,11 +404,11 @@
         if (M.config) w.appendChild(editorMetas());
         if (M.config) {
             var niv = C.niveles(M.cfg).map(function (n) { return Object.assign({}, n); });
-            var cajas = el("div", { style: "display:flex;flex-direction:column;gap:10px" }, niv.map(function (n) {
+            var cajas = el("div", { style: "display:flex;flex-direction:column;gap:8px" }, niv.map(function (n) {
                 var a = el("input", { maxlength: "60", value: n.nombre }), b = el("input", { maxlength: "160", value: n.pago }), c = el("textarea", { rows: "3" }), d = el("textarea", { rows: "3" });
                 c.value = (n.beneficios || []).join("\n"); d.value = (n.requisitos || []).join("\n");
                 [a, b, c, d].forEach(function (x) { x.addEventListener("input", function () { n.nombre = a.value; n.pago = b.value; n.beneficios = c.value.split("\n").map(function (t) { return t.trim(); }).filter(Boolean); n.requisitos = d.value.split("\n").map(function (t) { return t.trim(); }).filter(Boolean); }); });
-                return el("div", { class: "cr-form", style: "border-top:1px solid var(--kl-2B2E33);padding-top:10px" }, [el("label", { class: "op-campo" }, [(n.orden > 0 ? "▲ " : n.orden < 0 ? "▼ " : "● ") + "Escalón", a]), el("label", { class: "op-campo" }, ["Pago", b]),
+                return el("div", { class: "cr-form", style: "border-top:1px solid var(--kl-2B2E33);padding-top:8px" }, [el("label", { class: "op-campo" }, [(n.orden > 0 ? "▲ " : n.orden < 0 ? "▼ " : "● ") + "Escalón", a]), el("label", { class: "op-campo" }, ["Pago", b]),
                     el("label", { class: "op-campo" }, ["Beneficios (uno por línea)", c]), el("label", { class: "op-campo" }, ["Requisitos para llegar (uno por línea)", d])]);
             }));
             var faltas = el("textarea", { rows: "4" }); faltas.value = ((M.cfg && M.cfg.faltas) || C.FALTAS).join("\n");
@@ -432,7 +432,7 @@
             cont.textContent = "";
             ["entrenador", "venta"].forEach(function (tipo) {
                 var ms = C.METRICAS[tipo];
-                cont.appendChild(el("h3", { style: "margin:10px 0 4px;font-size:13px", text: tipo === "entrenador" ? "Entrenadores" : "Quienes venden (ATC, cajeros)" }));
+                cont.appendChild(el("h3", { style: "margin:8px 0 4px;font-size:13px", text: tipo === "entrenador" ? "Entrenadores" : "Quienes venden (ATC, cajeros)" }));
                 cont.appendChild(el("div", { class: "op-scroll" }, [el("table", { class: "op-tabla" }, [
                     el("thead", {}, [el("tr", {}, [el("th", { text: "Escalón" })].concat(ms.map(function (me) { return el("th", { text: me.nombre + " (" + me.unidad + ")" }); })))]),
                     el("tbody", {}, filas.map(function (f) {

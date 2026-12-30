@@ -116,24 +116,24 @@ a { text-underline-offset: 3px; }
 html body .cb, html body .cb-fit, html body { --cb-red: #9E3B35 !important; --cb-red-dark: #7A2B26 !important; --cb-accent: var(--kt-C4C8CE) !important; }
 
 /* ---------- Portal: grilla ordenada (mismo alto por fila, mismas medidas, aviso siempre abajo) ---------- */
-.cm-screens { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)) !important; grid-auto-rows: 1fr; gap: 14px !important; }
+.cm-screens { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)) !important; grid-auto-rows: 1fr; gap: 16px !important; }
 .cm-screens > li { display: flex; }
 .cm-screen {
     width: 100%; box-sizing: border-box; min-height: 112px;
     grid-template-columns: 56px 1fr !important; grid-template-rows: auto 1fr auto !important; align-items: start !important; align-content: start;
-    column-gap: 16px !important; row-gap: 4px; padding: 18px 20px !important; border-left-width: 2px !important;
+    column-gap: 16px !important; row-gap: 4px; padding: 16px 24px !important; border-left-width: 2px !important;
 }
 .cm-num { grid-row: 1 / 4 !important; align-self: center; font-size: 2.2rem !important; font-weight: 300 !important; color: var(--s-plata-2) !important; text-align: left !important; }
 .cm-name { font-size: .95rem !important; letter-spacing: .06em !important; line-height: 1.3; }
 .cm-desc { font-size: .86rem !important; line-height: 1.45 !important; }
-.cm-screen .cm-prox { grid-column: 2; margin-top: 6px; }
-.cm-team { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)) !important; grid-auto-rows: 1fr; gap: 14px !important; }
-.cm-card { min-height: 190px; padding: 22px 24px !important; gap: 6px !important; box-sizing: border-box; }
+.cm-screen .cm-prox { grid-column: 2; margin-top: 8px; }
+.cm-team { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)) !important; grid-auto-rows: 1fr; gap: 16px !important; }
+.cm-card { min-height: 190px; padding: 24px 24px !important; gap: 8px !important; box-sizing: border-box; }
 .cm-card .cm-area { font-size: 1rem !important; letter-spacing: .06em !important; margin-bottom: 2px; }
 .cm-card .cm-who { font-size: .92rem !important; font-weight: 500 !important; color: var(--s-blanco); }
 .cm-card .cm-role { font-size: .72rem !important; letter-spacing: .1em !important; color: var(--s-plata-2) !important; }
 .cm-card .cm-what { font-size: .88rem !important; line-height: 1.5 !important; color: var(--s-plata) !important; margin-top: 8px !important; }
-.cm-card .cm-prox { margin-top: auto !important; padding-top: 12px; }
+.cm-card .cm-prox { margin-top: auto !important; padding-top: 16px; }
 .cm-prox { color: var(--s-plata-2) !important; font-size: .75rem !important; letter-spacing: .02em; }
 .cm-prox::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 8px; background: var(--s-aviso); vertical-align: middle; }
 .cm-head h2 { font-size: clamp(1.5rem, 3.4vw, 2rem) !important; letter-spacing: .04em !important; }
@@ -155,23 +155,23 @@ input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:foc
 }
 
 /* ---------- Portal por áreas (Etapa 1 del orden) ---------- */
-.cm-area-grupo { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
-.cm-area-tit { margin: 0; font-size: .78rem !important; letter-spacing: .14em; text-transform: uppercase; color: var(--s-plata-2); font-weight: 600; border-bottom: 1px solid var(--s-linea); padding-bottom: 6px; }
-.cm-team--corto { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)) !important; grid-auto-rows: auto !important; gap: 10px !important; }
-.cm-card.cm-card--corta { min-height: 0 !important; padding: 16px 18px !important; gap: 4px !important; }
+.cm-area-grupo { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.cm-area-tit { margin: 0; font-size: .78rem !important; letter-spacing: .14em; text-transform: uppercase; color: var(--s-plata-2); font-weight: 600; border-bottom: 1px solid var(--s-linea); padding-bottom: 8px; }
+.cm-team--corto { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)) !important; grid-auto-rows: auto !important; gap: 8px !important; }
+.cm-card.cm-card--corta { min-height: 0 !important; padding: 16px 16px !important; gap: 4px !important; }
 .cm-card--corta .cm-area { font-size: .95rem !important; }
 .cm-card--corta .cm-what { margin-top: 0 !important; font-size: .86rem !important; }
 .cm-muro { border: 1px solid var(--s-linea); background: var(--s-panel); }
-.cm-muro > summary { cursor: pointer; list-style: none; padding: 16px 20px; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; font-size: clamp(1.1rem, 2.4vw, 1.35rem); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.cm-muro > summary { cursor: pointer; list-style: none; padding: 16px 24px; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; font-size: clamp(1.1rem, 2.4vw, 1.35rem); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .cm-muro > summary::-webkit-details-marker { display: none; }
 .cm-muro > summary small { font-size: .8rem; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--s-plata-2); }
 .cm-muro[open] > summary { border-bottom: 1px solid var(--s-linea); }
-.cm-muro > .cm-nota, .cm-muro > .cm-screens { margin: 14px 20px; }
-.cm-hoy { gap: 10px !important; }
+.cm-muro > .cm-nota, .cm-muro > .cm-screens { margin: 16px 24px; }
+.cm-hoy { gap: 8px !important; }
 .cm-hoy-tit { margin: 0; font-size: clamp(1.3rem, 3vw, 1.7rem) !important; letter-spacing: .04em; }
 .cm-hoy-ok { margin: 0; color: var(--s-ok); }
 .cm-hoy-lista { display: flex; flex-direction: column; gap: 8px; }
-.cm-hoy-item { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; padding: 12px 16px; border: 1px solid var(--s-linea-2); background: var(--s-panel); color: var(--s-blanco); text-decoration: none; }
+.cm-hoy-item { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; padding: 16px 16px; border: 1px solid var(--s-linea-2); background: var(--s-panel); color: var(--s-blanco); text-decoration: none; }
 .cm-hoy-item b { font-size: 1.6rem; font-weight: 600; min-width: 2ch; }
 .cm-hoy-item span { font-size: 1rem; }
 .cm-hoy-item i { font-style: normal; color: var(--s-plata-2); }
@@ -179,18 +179,18 @@ input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:foc
 .cm-hoy-reloj { display: block; font-size: 13px; color: var(--s-plata-2); margin-top: 2px; } .cm-hoy-reloj.is-vencido { color: var(--s-rojo); font-weight: 600; }
 .cm-hoy-item:hover { border-color: var(--s-plata-3); }
 /* Pestañas por tema en los tableros de una sola página */
-.cb-secciones { position: sticky; top: 0; z-index: 6; background: var(--s-negro); padding: 10px 0; border-bottom: 1px solid var(--s-linea); }
+.cb-secciones { position: sticky; top: 0; z-index: 6; background: var(--s-negro); padding: 8px 0; border-bottom: 1px solid var(--s-linea); }
 .cb-secciones .cb-tab { text-decoration: none; }
 .cb-secciones .cb-tab-link { border-style: dashed !important; }
 
 /* ---------- Etapa 3: un solo diseño para todos los tableros ---------- */
 /* Encabezado: sin el logo repetido (ya está en la barra), mismo título que los módulos nuevos. */
 .cb-logo { display: none !important; }
-.cb-top { border-bottom: 1px solid var(--s-linea) !important; padding-bottom: 14px !important; }
+.cb-top { border-bottom: 1px solid var(--s-linea) !important; padding-bottom: 16px !important; }
 .cb-title, .op-titulo { font-family: var(--s-letra) !important; font-weight: 700 !important; text-transform: uppercase; letter-spacing: .03em !important; font-size: clamp(24px, 4vw, 34px) !important; line-height: 1.1 !important; }
 /* Pestañas de tema: subrayado rojo en todos los tableros (como Mantenimiento, Tareas o Denuncias). */
 .cb-secciones { display: flex !important; flex-wrap: wrap; gap: 0 !important; padding: 0 !important; }
-.cb-secciones .cb-tab { background: none !important; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0 !important; margin-bottom: -1px; padding: 12px 14px !important; font-size: 13px !important; font-weight: 600 !important; letter-spacing: .04em; color: var(--s-plata-2) !important; }
+.cb-secciones .cb-tab { background: none !important; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0 !important; margin-bottom: -1px; padding: 16px 16px !important; font-size: 13px !important; font-weight: 600 !important; letter-spacing: .04em; color: var(--s-plata-2) !important; }
 .cb-secciones .cb-tab:hover { color: var(--s-blanco) !important; }
 .cb-secciones .cb-tab.is-on { color: var(--s-blanco) !important; border-bottom-color: #E30613 !important; background: none !important; }
 .cb-secciones .cb-tab-link { border-style: none !important; color: var(--s-plata-3) !important; }
@@ -200,7 +200,7 @@ input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:foc
 .op input, .op select, .op textarea { background: var(--s-negro) !important; border-color: var(--s-linea-2) !important; }
 .cb-secciones ~ .cb-page .cb-head .cb-h2 { display: none !important; }   /* el título ya está arriba */
 /* Botón único «Pantalla de muro» del portal */
-.cm-muro-go { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; padding: 18px 20px; margin-bottom: 10px; background: var(--s-panel); border: 1px solid var(--s-linea); border-left: 4px solid #E30613; text-decoration: none; color: inherit; font-size: clamp(1.1rem, 2.4vw, 1.4rem); }
+.cm-muro-go { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; padding: 16px 24px; margin-bottom: 8px; background: var(--s-panel); border: 1px solid var(--s-linea); border-left: 4px solid #E30613; text-decoration: none; color: inherit; font-size: clamp(1.1rem, 2.4vw, 1.4rem); }
 .cm-muro-go b { font-weight: 700; letter-spacing: .02em; }
 .cm-muro-go small { font-size: .85rem; font-weight: 400; color: var(--s-plata-2); }
 .cm-muro-go:hover { border-color: #E30613; }

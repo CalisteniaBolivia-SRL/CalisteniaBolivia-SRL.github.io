@@ -119,7 +119,7 @@
     /* ---------- visitas de la semana en el mapa ---------- */
     function visitasMapa(ctx) {
         var el = ctx.el, M = ctx.M;
-        var c = el("section", { class: "op-card", style: "margin-top:12px" }, [el("h2", { text: "Visitas marcadas esta semana" }),
+        var c = el("section", { class: "op-card", style: "margin-top:16px" }, [el("h2", { text: "Visitas marcadas esta semana" }),
             el("p", { class: "op-muted", text: "Cada punto es una visita que el supervisor marcó. Verde: la marcó en la sucursal (a menos de 500 m). Rojo: la marcó lejos. Gris: sin ubicación." })]);
         var vs = (M.visitas || []).slice().sort(function (a, b) { return String(a.fecha).localeCompare(String(b.fecha)); });
         if (!vs.length) { c.appendChild(el("p", { class: "op-vacio", text: "Todavía no hay visitas marcadas esta semana." })); return c; }

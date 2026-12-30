@@ -75,7 +75,7 @@
         return el("label", {}, [el("span", { text: dinero ? etiqueta.replace("(USD)", "(" + codMonL() + ")") : etiqueta }), i, ayuda ? el("small", { text: ayuda }) : null]);
     }
     function vistaOpciones() {
-        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:16px" });
         w.appendChild(el("p", { class: "fi-nota", text: P ? "Seis formas de juntar la inversión de tu franquicia. Se pueden combinar: primero el local (6) y la obra (2); después los equipos (3) y la cuota de entrada (1); la gracia en regalías (4) y un socio (5) como apoyo. Con el simulador ves si la cuota te cierra." : "Orden que recomendamos: primero resolver el local (6) y la obra (2); después los equipos (3) y la cuota de entrada (1); la gracia en regalías (4) y el socio (5) como apoyo. Mirá cada salida con el simulador." }));
         var g = el("div", { class: "fi-grid" });
         OPCIONES.forEach(function (o) {
@@ -85,7 +85,7 @@
         w.appendChild(g); return w;
     }
     function vistaSim() {
-        var w = el("div", { class: "fi-dos" }), res = el("div", { style: "display:flex;flex-direction:column;gap:10px" });
+        var w = el("div", { class: "fi-dos" }), res = el("div", { style: "display:flex;flex-direction:column;gap:8px" });
         function pintar() {
             var r = L.simular(M.sim); res.textContent = "";
             var tono = r.semaforo, t = tono === "ok" ? "La cuota le cierra" : tono === "warn" ? "Le cierra justo" : "No le cierra";
@@ -99,7 +99,7 @@
             ].forEach(function (a) { k.appendChild(kpi(a[0], a[1], a[2], a[3])); });
             res.appendChild(k);
         }
-        var f = el("div", { class: "op-card", style: "padding:14px" }, [el("h3", { style: "margin:0 0 10px;font-size:16px", text: P ? "Tus números" : "Datos del franquiciado" }), el("div", { class: "fi-campos" }, [
+        var f = el("div", { class: "op-card", style: "padding:16px" }, [el("h3", { style: "margin:0 0 8px;font-size:16px", text: P ? "Tus números" : "Datos del franquiciado" }), el("div", { class: "fi-campos" }, [
             campo(M.sim, "entrada", "Cuota de entrada (USD)", "viene del Modelo de Franquicias", pintar), campo(M.sim, "obra", "Obra y equipos (USD)", "", pintar), campo(M.sim, "capital", "Capital de trabajo (USD)", "primeros meses", pintar),
             campo(M.sim, "aporte", "Aporte propio (%)", "lo que pone él", pintar), campo(M.sim, "tasa", "Tasa anual (%)", "", pintar), campo(M.sim, "plazo", "Plazo (meses)", "", pintar),
             campo(M.sim, "gracia", "Gracia (meses)", "solo paga interés", pintar), campo(M.sim, "ingresos", "Ingresos por mes de la sede (USD)", "promedio esperado", pintar), campo(M.sim, "costos", "Costos de la sede por mes (USD)", "Lo que gasta la sede por mes en su punto de equilibrio: sueldos, alquiler, servicios…", pintar),
@@ -109,7 +109,7 @@
         w.appendChild(f); w.appendChild(res); pintar(); return w;
     }
     function vistaComparar() {
-        var w = el("div", { style: "display:flex;flex-direction:column;gap:14px" }), tabla = el("div", { class: "fi-scroll" }), base = el("div", { class: "fi-grid" });
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:16px" }), tabla = el("div", { class: "fi-scroll" }), base = el("div", { class: "fi-grid" });
         function pintar() {
             var r = L.comparar(M.cmp, M.sim); tabla.textContent = "";
             var t = el("table", { class: "fi-tabla" }), h = el("tr", {}); ["Camino", "Monto", "Tasa", "Plazo", "Cuota/mes", "Intereses"].forEach(function (c) { h.appendChild(el("th", { text: c })); }); t.appendChild(h);
@@ -117,7 +117,7 @@
             var tot = el("tr", { class: "fi-tot" }); ["Los tres juntos", usdL(r.montoTotal), "", "", usdL(r.cuotaTotal), usdL(r.intereses)].forEach(function (c) { tot.appendChild(el("td", { text: c })); }); t.appendChild(tot);
             tabla.appendChild(t);
             var d = r.cobertura == null ? "" : "Con " + usdL(r.antesCuota) + " por mes antes de cuotas, las tres cuotas juntas (" + usdL(r.cuotaTotal) + ") se cubren " + x(r.cobertura) + ". Le quedan " + usdL(r.quedaMes) + " por mes.";
-            tabla.appendChild(el("div", { class: "fi-sem is-" + r.semaforo, style: "margin-top:10px" }, [el("b", { text: r.semaforo === "ok" ? "Los tres caminos juntos le cierran" : r.semaforo === "warn" ? "Le cierra justo" : "Juntos le pesan demasiado" }), el("span", { text: d })]));
+            tabla.appendChild(el("div", { class: "fi-sem is-" + r.semaforo, style: "margin-top:8px" }, [el("b", { text: r.semaforo === "ok" ? "Los tres caminos juntos le cierran" : r.semaforo === "warn" ? "Le cierra justo" : "Juntos le pesan demasiado" }), el("span", { text: d })]));
         }
         M.cmp.forEach(function (e) {
             base.appendChild(el("div", { class: "fi-card" }, [el("h3", { text: e.nombre }), el("div", { class: "fi-campos" }, [
@@ -129,7 +129,7 @@
     function vistaCarpeta() {
         var KEY = "cm_fin_carpeta_" + (PY ? "py" : "bo"), hechos = {};
         try { hechos = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) {}
-        var w = el("div", { style: "display:flex;flex-direction:column;gap:10px" }), ul = el("ul", { class: "fi-lista" });
+        var w = el("div", { style: "display:flex;flex-direction:column;gap:8px" }), ul = el("ul", { class: "fi-lista" });
         w.appendChild(el("p", { class: "fi-nota", text: (P ? "Lo que casi siempre pide el banco. Te ayudamos a armarla con los números de nuestras sedes. " : "Lo que casi siempre pide una entidad financiera. ") + "Tildá lo que ya tenés; queda marcado en este navegador (no se guarda nada del franquiciado)." }));
         CARPETA.forEach(function (c, i) {
             var cb = el("input", { type: "checkbox" }); cb.checked = !!hechos[i]; var lab = el("label", { class: hechos[i] ? "fi-hecho" : "" }, [cb, el("span", { text: c })]);
@@ -140,7 +140,7 @@
     }
 
     var VISTAS = [["opciones", P ? "Seis formas de financiarla" : "Las seis salidas", vistaOpciones], ["sim", "Simulador", vistaSim], ["cmp", "Comparar caminos", vistaComparar], ["carpeta", "Carpeta para el banco", vistaCarpeta]];
-    var nav = el("nav", { class: "op-tabs fi-subtabs", role: "tablist", "aria-label": "Financiamiento" }), vista = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
+    var nav = el("nav", { class: "op-tabs fi-subtabs", role: "tablist", "aria-label": "Financiamiento" }), vista = el("div", { style: "display:flex;flex-direction:column;gap:16px" });
     raiz.appendChild(nav); raiz.appendChild(vista);
     function pintar() {
         nav.textContent = "";

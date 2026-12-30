@@ -639,7 +639,7 @@
             if (acceso.hidden) {
                 var av = document.createElement("p");
                 av.className = "cm-error"; av.setAttribute("role", "alert"); av.textContent = txt;
-                av.style.cssText = "margin:12px 0;padding:10px 14px;border-left:3px solid #E30613;background:rgba(227,6,19,.08)";
+                av.style.cssText = "margin:16px 0;padding:8px 16px;border-left:3px solid #E30613;background:rgba(227,6,19,.08)";
                 portal.insertBefore(av, portal.firstChild);
             }
         });

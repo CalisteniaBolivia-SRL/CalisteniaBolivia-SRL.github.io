@@ -86,15 +86,15 @@
             document.body.appendChild(capa);
         }
         capa.textContent = ""; var P = paleta();
-        var c = el("section", "padding:12px 14px;background:" + P.tarjeta + ";color:" + P.texto + ";border:1px solid " + P.linea + ";border-left:4px solid #E30613;box-shadow:0 4px 16px rgba(0,0,0,.28);font-size:.9rem");
+        var c = el("section", "padding:16px 16px;background:" + P.tarjeta + ";color:" + P.texto + ";border:1px solid " + P.linea + ";border-left:4px solid #E30613;box-shadow:0 4px 16px rgba(0,0,0,.28);font-size:.9rem");
         c.appendChild(el("strong", "display:block;margin:0 0 4px;font-size:.95rem", "Activá la ubicación en este aparato"));
         var m = estado.motivo;
-        c.appendChild(el("p", "margin:0 0 10px;color:" + P.suave, m === "denegado" ? ayudaBloqueado()
+        c.appendChild(el("p", "margin:0 0 8px;color:" + P.suave, m === "denegado" ? ayudaBloqueado()
             : m === "sin-api" ? (APP_INTERNA ? ayudaBloqueado() : "Este navegador no permite leer la ubicación. Abrí el enlace en Chrome o Safari.")
             : estado.probando ? "Si te aparece un aviso, elegí «Permitir». Esperamos unos segundos…"
             : "Tocá «Dar permiso» y elegí «Permitir». Mientras tanto podés seguir usando el centro de mando; tu ingreso queda «sin ubicación»."));
         var fila = el("div", "display:flex;flex-wrap:wrap;gap:8px");
-        var bs = "font:inherit;min-height:38px;padding:8px 14px;cursor:pointer;touch-action:manipulation;";
+        var bs = "font:inherit;min-height:38px;padding:8px 16px;cursor:pointer;touch-action:manipulation;";
         var x = el("button", bs + "font-weight:600;border:1px solid " + P.linea + ";background:transparent;color:" + P.suave, "Ocultar");
         x.type = "button"; x.onclick = function () { try { sessionStorage.setItem("cm_ubic_oculto", "1"); } catch (e) {} pintar(); };
         var b = el("button", bs + "font-weight:700;border:0;background:#E30613;color:#fff", "Dar permiso");

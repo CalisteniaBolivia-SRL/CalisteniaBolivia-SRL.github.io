@@ -47,14 +47,14 @@
                 el("span", {}, [corto(x.nivel), el("small", { text: x.estado === "actual" ? "Estás acá" : x.estado === "logrado" ? "Superado" : x.estado === "sigue" ? "Tu próximo nivel" : "" })]), x.hora != null ? el("b", { text: plata(x.hora) }) : null]);
             botones[x.id] = b; pir.appendChild(b);
         });
-        caja.appendChild(el("div", {}, [el("span", { class: "ne-lbl", style: "margin-bottom:10px", text: "Los cinco niveles · pago al mes por cada hora fija diaria · tocá uno para ver qué pide" }), pir]));
+        caja.appendChild(el("div", {}, [el("span", { class: "ne-lbl", style: "margin-bottom:8px", text: "Los cinco niveles · pago al mes por cada hora fija diaria · tocá uno para ver qué pide" }), pir]));
         function ver(id) {
             Object.keys(botones).forEach(function (k) { botones[k].setAttribute("aria-pressed", k === id ? "true" : "false"); });
             var x = T.escalera.filter(function (e) { return e.id === id; })[0], pide = C.puntaje(T.valor, d.cfg, id);
             det.textContent = "";
             var izq = el("div", {}, [el("h3", { text: "Qué pide " + corto(x.nivel) })]);
             if (pide.indicadores.length) {
-                izq.appendChild(el("span", { class: "ne-lbl", style: "margin-top:6px", text: "Tus números · últimos 90 días" }));
+                izq.appendChild(el("span", { class: "ne-lbl", style: "margin-top:8px", text: "Tus números · últimos 90 días" }));
                 pide.indicadores.forEach(function (m) {
                     izq.appendChild(el("div", { class: "ne-ind" + (m.ok ? " is-ok" : "") }, [el("span", { text: m.nombre }), el("b", { text: (m.ok ? "✓ " : "") + met(m.id, m.valor) + " de " + met(m.id, m.meta) }), el("i", {}, [el("s", { style: "width:" + (m.puntos || 0) + "%" })])]));
                 });
