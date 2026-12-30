@@ -26,7 +26,7 @@ const REGION = "southamerica-east1";
 const IG_GRAPH = "https://graph.instagram.com/v21.0";
 const REDIRECCION = "https://southamerica-east1-centro-de-comando-a57cf.cloudfunctions.net/igConectar";
 const PANEL = "https://calisteniabolivia-srl.github.io/dashboard/redes.html";
-const ORIGENES = ["https://calisteniabolivia-srl.github.io"].concat(process.env.ORIGEN_EXTRA ? [process.env.ORIGEN_EXTRA] : []);
+const ORIGENES = require("./origenes");
 const FB_GRAPH = "https://graph.facebook.com/v21.0";
 const PERMISOS = "pages_show_list,pages_read_engagement,pages_manage_metadata,pages_manage_engagement,pages_read_user_content,pages_messaging,instagram_basic,instagram_manage_comments,instagram_manage_messages,business_management";
 /* «Conectar para publicar»: los mismos permisos más los dos que dejan publicar piezas (página e Instagram). */

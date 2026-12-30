@@ -19,7 +19,7 @@ if (!admin.apps.length) admin.initializeApp();
 const L = require("./pagos-logica");
 
 const REGION = "southamerica-east1";
-const ORIGENES = ["https://calisteniabolivia-srl.github.io"].concat(process.env.ORIGEN_EXTRA ? [process.env.ORIGEN_EXTRA] : []);
+const ORIGENES = require("./origenes");
 const API = process.env.SHEETS_BASE || "https://sheets.googleapis.com/v4/spreadsheets/";   // en pruebas: una API simulada
 const PAISES = { bolivia: { pre: "", mon: "Bs", tz: "America/La_Paz" }, paraguay: { pre: "py_", mon: "Gs", tz: "America/Asuncion" } };
 const SITIO = "https://calisteniabolivia-srl.github.io/dashboard/";

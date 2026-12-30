@@ -34,7 +34,7 @@ const SNK = require("./snacks-sync")._internos;
 const MC = require("./manychat-envio")._internos;
 
 const REGION = "southamerica-east1";
-const ORIGENES = ["https://calisteniabolivia-srl.github.io"].concat(process.env.ORIGEN_EXTRA ? [process.env.ORIGEN_EXTRA] : []);
+const ORIGENES = require("./origenes");
 const CAL = process.env.CAL_MCP_BASE || "https://calistenia.servisofts.com";   // en pruebas: un MCP simulado
 const MCP = "https://calistenia.servisofts.com/mcp", MCP_URL = CAL + "/mcp", TOKEN_URL = CAL + "/mcp/token";
 const KEY_PY = "3433c7d4-a626-44de-b825-f924334e679c";

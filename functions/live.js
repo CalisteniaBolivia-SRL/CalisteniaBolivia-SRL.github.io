@@ -18,7 +18,7 @@ const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY");
 const MODELO = defineString("GEMINI_LIVE_MODEL", { default: "gemini-3.8-live" });
 const RESPALDO = "gemini-3.8-live";
 const VOZ = defineString("GEMINI_LIVE_VOZ", { default: "Charon" });
-const ORIGENES = ["https://calisteniabolivia-srl.github.io"].concat(process.env.ORIGEN_EXTRA ? [process.env.ORIGEN_EXTRA] : []);
+const ORIGENES = require("./origenes");
 const PERMITIDOS = ["muro", "direccion", "accionistas"];
 const API = "https://generativelanguage.googleapis.com/v1beta";
 

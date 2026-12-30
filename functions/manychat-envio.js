@@ -15,7 +15,7 @@ const { onRequest } = require("firebase-functions/v2/https");
 if (!admin.apps.length) admin.initializeApp();
 
 const API = "https://api.manychat.com";
-const ORIGENES = ["https://calisteniabolivia-srl.github.io"].concat(process.env.ORIGEN_EXTRA ? [process.env.ORIGEN_EXTRA] : []);
+const ORIGENES = require("./origenes");
 const PAISES = { bolivia: { cod: "591", largo: 8 }, paraguay: { cod: "595", largo: 9 } };
 const ROLES = ["jefe_atc", "administracion", "direccion", "marketing"];
 const MAX_LOTE = 300, DIAS_SIN_REPETIR = 7;
