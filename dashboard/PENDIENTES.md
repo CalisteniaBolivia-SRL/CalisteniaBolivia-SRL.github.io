@@ -2,6 +2,15 @@
 
 Lista de trabajo para retomar (sin contraseñas ni datos privados: esos nunca van al repositorio).
 
+## Mejora visual en seis pasos (29/12/2026) · `visual.css`
+Pedido del director: aplicar a todo el centro de mando, de a uno, los seis pedidos de un video de diseño. Todo va en `visual.css` (se carga antes de `tema.css`); cada paso es un PR aparte y se puede deshacer solo.
+- ✓ **1 Jerarquía**: en cada fila de cifras manda una (la que lleva `is-fuerte`; si ninguna, la primera). En el portal manda «Hoy».
+- **2 Cuadrícula de 8 puntos**: espacios de 8, 16, 24 y 32.
+- **3 Escala de letra**: de los 93 tamaños actuales a 4.
+- **4 Imagen a pantalla completa**: foto real de las sucursales en el ingreso y en la elección de empresa y país.
+- **5 Vidrio en capas**: las fichas flotan sobre la imagen. Esquinas rectas, como siempre.
+- **6 Luz ambiental**: luz tenue detrás de lo importante. Se mantienen negro, gris, blanco y rojo.
+
 ## Estudio de mercado interno (29/12/2026) · `mercado-interno.{html,js,css}` + `mercado-interno-logica.js` + `functions/crm-mercado.js`
 Quién compra, mes a mes, por sucursal, género, edad, plan y si es nuevo. Bolivia y Paraguay. No es `estudio-mercado` (compara países).
 - Vive dentro de la función `crm` (acciones `mercado` y `mercado_traer`, Dirección y Administración) y de `crmVuelta` (cuatro veces por día): no hay función nueva. `(py_)crm_mercado_base` (ventas sin nombres) y `(py_)crm_mercado` (cantidades) solo las toca el servidor.

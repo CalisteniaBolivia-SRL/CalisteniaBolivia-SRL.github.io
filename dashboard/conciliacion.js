@@ -320,7 +320,7 @@
             otra ? kpi("Anotado en el ERP", plata(r.total.esperado), "Ingresos de esta cuenta") : kpi("Cobrado en caja", plata(r.total.esperado), "Ventas por " + L.TIPOS[cta.tipo].toLowerCase()),
             kpi("Llegó al banco", plata(r.total.banco), "Ingresos del extracto"),
             kpi("Conciliado", r.total.pct == null ? "—" : r.total.pct + " %", plata(r.total.conciliado) + (r.total.comision ? " · comisión " + plata(r.total.comision) : ""), r.total.pct != null && r.total.pct < 98 ? "is-bad" : "is-ok"),
-            kpi(otra ? "Anotado sin llegar" : "Cobrado sin llegar", plata(mF), faltanAlerta.length + " movimientos sin justificar", mF > 0 ? "is-bad" : "is-ok"),
+            kpi(otra ? "Anotado sin llegar" : "Cobrado sin llegar", plata(mF), faltanAlerta.length + " movimientos sin justificar", "is-fuerte " + (mF > 0 ? "is-bad" : "is-ok")),
             kpi(otra ? "En el banco sin registro" : "En el banco sin venta", plata(mS), sobranAlerta.length + " ingresos sin justificar", mS > 0 ? "is-warn" : "is-ok")
         ]));
         box.appendChild(el("p", { class: "op-muted", text: "Extracto cargado hasta el " + corta(o.ultimo) + ". Se cruza cada " + (otra ? "cobro anotado" : "venta") + " con un ingreso del mismo monto que haya llegado hasta " + o.maxD + " días después" +
@@ -397,7 +397,7 @@
             kpi("Total vendido", plata(t.total), "QR " + plata(t.qr) + " · tarjeta " + plata(t.tarjeta) + " · efectivo " + plata(t.efectivo)),
             kpi("Comisiones Cupos", plata(com), "QR " + plata(t.comQR) + " · tarjeta " + plata(t.comTarjeta)),
             kpi("Recibido en el banco", plata(recibido), "Cupos " + plata(t.recibido) + (conEf ? " · efectivo " + plata(t.efDepositado) : "")),
-            kpi("Pendiente", plata(pendiente), (conEf ? "Efectivo " + plata(t.efPendiente) + " · " : "") + "Cupos sin llegar " + plata(t.noRecibido), pendiente > 0 ? "is-warn" : "is-ok"),
+            kpi("Pendiente", plata(pendiente), (conEf ? "Efectivo " + plata(t.efPendiente) + " · " : "") + "Cupos sin llegar " + plata(t.noRecibido), "is-fuerte " + (pendiente > 0 ? "is-warn" : "is-ok")),
             kpi("No identificados", plata(mNoId), noId.length + " ingresos del banco sin venta", mNoId > 0 ? "is-warn" : "is-ok")
         ]));
         var tol = cta.tolerancia != null ? cta.tolerancia : (PY ? 1000 : L.CUPOS.tolerancia);
