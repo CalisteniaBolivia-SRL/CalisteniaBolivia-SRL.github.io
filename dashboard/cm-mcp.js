@@ -64,12 +64,15 @@
     }
 
     /* Lleva al inicio de sesión de Calistenia y vuelve al portal; después el portal abre "volverA". */
+    /* La página de ingreso no se abre dentro de un marco (Pulso ejecutivo, por ejemplo): se abre en la ventana completa y vuelve a esa página. */
+    function ventana() { try { if (window.top !== window.self && window.top.location.origin === location.origin) return window.top; } catch (e) {} return window; }
     function iniciarSesion(volverA) {
+        var v = ventana(); if (v !== window) volverA = v.location.pathname.split("/").pop() + v.location.search + v.location.hash;
         return cliente().then(function (clientId) {
             var verifier = azar(48), state = azar(24);
             return sha256(verifier).then(function (challenge) {
                 guardar(K.pkce, { verifier: verifier, state: state, volverA: volverA || "", clientId: clientId, usuario: usuarioErp() });
-                location.href = AUTHORIZE + "?" + formulario({
+                ventana().location.href = AUTHORIZE + "?" + formulario({
                     response_type: "code", client_id: clientId, redirect_uri: REDIRECT, scope: SCOPES, state: state,
                     code_challenge: challenge, code_challenge_method: "S256", resource: MCP
                 });
@@ -98,6 +101,12 @@
           .then(function (d) { olvidarSaludo(); guardarTokens(d, p.usuario); guardar(K.pkce, null); return p.volverA || null; });
     }
 
+    /* Ningún pedido espera para siempre: pasado el límite se corta y se avisa. «caida» = falla del servidor o de internet, no de permisos. */
+    var T_CORTO = window.CM_ESPERA_CORTA || 20000, T_DATOS = window.CM_ESPERA_DATOS || 60000;
+    function hasta(ms) { return window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined; }
+    function caida(texto) { return Object.assign(new Error(texto), { caida: true }); }
+    function deRed(e) { return e && (e.name === "TimeoutError" || e.name === "AbortError" || e.name === "TypeError") ? caida("El sistema de Calistenia no respondió a tiempo.") : e; }
+
     var renovando = null;
     function sinSesion() { return Object.assign(new Error("sin_sesion"), { sinSesion: true }); }
     function renovar(tVieja) {
@@ -108,12 +117,12 @@
         var c = leer(K.cliente);
         return fetch(TOKEN, {
             method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: formulario({ grant_type: "refresh_token", refresh_token: t.refresh, client_id: c && c.client_id, resource: MCP })
+            body: formulario({ grant_type: "refresh_token", refresh_token: t.refresh, client_id: c && c.client_id, resource: MCP }), signal: hasta(T_CORTO)
         }).then(function (r) {
             /* Solo se descarta la conexión si Calistenia dice que ya no vale (400/401). Si el servidor falla un
                momento (5xx), se conserva y se reintenta en la próxima carga. */
             if (r.status === 400 || r.status === 401) { escribirTokens(null); throw sinSesion(); }
-            if (!r.ok) throw new Error("El servidor de Calistenia no respondió (" + r.status + "). Se reintenta solo en unos minutos.");
+            if (!r.ok) throw caida("El servidor de Calistenia no respondió (" + r.status + ").");
             return r.json();
         }).then(function (d) { return guardarTokens(d).access; });
     }
@@ -122,27 +131,20 @@
         if (!t) return Promise.reject(sinSesion());
         if (t.vence - Date.now() > 30000) return Promise.resolve(t.access);
         if (renovando) return renovando;
+        /* Si otra pestaña quedó colgada con el turno, no se la espera para siempre: se le quita. */
+        var pedirTurno = function (op) { return navigator.locks.request("cm-renovar-sesion", op, function () { return renovar(t).then(function (a) { return { a: a }; }, function (e) { return { e: e }; }); }); };
         var turno = (navigator.locks && navigator.locks.request)
-            ? navigator.locks.request("cm-renovar-sesion", function () { return renovar(t); })
+            ? pedirTurno(hasta(T_CORTO + 5000) ? { signal: hasta(T_CORTO + 5000) } : {}).catch(function () { return pedirTurno({ steal: true }); }).then(function (r) { if (r.e) throw r.e; return r.a; })
             : renovar(t);
-        renovando = Promise.resolve(turno).then(function (a) { renovando = null; return a; }, function (e) { renovando = null; throw e; });
+        renovando = Promise.resolve(turno).then(function (a) { renovando = null; return a; }, function (e) { renovando = null; throw deRed(e); });
         return renovando;
     }
 
     /* ----- Protocolo MCP (Streamable HTTP) ----- */
-    /* El saludo con el servidor (dos viajes) se hace una vez por pestaña y se recuerda al pasar de un módulo a otro; si el
-       servidor ya lo olvidó (404 o 400), se saluda de nuevo solo. Los números de pedido arrancan al azar para que dos
-       páginas con el mismo saludo nunca usen el mismo. */
-    var sesionMcp = null, saludado = false, iniciando = null, idPedido = 1 + Math.floor(Math.random() * 1e9) * 1000;
-    var K_SALUDO = "cm.mcp-saludo", SALUDO_MIN = 20;
-    function recordarSaludo() { try { sessionStorage.setItem(K_SALUDO, JSON.stringify({ u: usuarioErp(), s: sesionMcp, p: PROTOCOLO, t: Date.now() })); } catch (e) {} }
-    function olvidarSaludo() { sesionMcp = null; saludado = false; try { sessionStorage.removeItem(K_SALUDO); } catch (e) {} }
-    (function () {
-        try {
-            var g = JSON.parse(sessionStorage.getItem(K_SALUDO) || "null");
-            if (g && g.u && g.u === usuarioErp() && Date.now() - g.t < SALUDO_MIN * 60000) { sesionMcp = g.s; PROTOCOLO = g.p || PROTOCOLO; saludado = true; }
-        } catch (e) {}
-    })();
+    /* Cada página saluda al servidor por su cuenta. No compartir el saludo entre páginas (se probó el 30/12/2026): si alguien
+       sale de una pantalla mientras carga, esa conexión puede quedar rota y la siguiente pantalla no cargaría nada. */
+    var sesionMcp = null, saludado = false, iniciando = null, idPedido = 1;
+    function olvidarSaludo() { sesionMcp = null; saludado = false; }
     function leerRespuesta(r, id) {
         var tipo = r.headers.get("content-type") || "";
         if (tipo.indexOf("text/event-stream") >= 0) {
@@ -161,7 +163,7 @@
         return acceso().then(function (token) {
             var h = { "Content-Type": "application/json", "Accept": "application/json, text/event-stream", "Authorization": "Bearer " + token, "Mcp-Protocol-Version": PROTOCOLO };
             if (conSesion && sesionMcp) h["Mcp-Session-Id"] = sesionMcp;
-            return fetch(MCP, { method: "POST", headers: h, body: JSON.stringify(cuerpo) });
+            return fetch(MCP, { method: "POST", headers: h, body: JSON.stringify(cuerpo), signal: hasta(cuerpo.method === "tools/call" ? T_DATOS : T_CORTO) });
         });
     }
     function iniciarMcp(intento) {
@@ -175,7 +177,7 @@
                     throw { reintentar: true };
                 }
                 if (r.status === 401) { escribirTokens(null); throw Object.assign(new Error("sin_sesion"), { sinSesion: true }); }
-                if (!r.ok) throw new Error("No se pudo iniciar la conexión con Calistenia (" + r.status + ").");
+                if (!r.ok) throw caida("No se pudo iniciar la conexión con Calistenia (" + r.status + ").");
                 sesionMcp = r.headers.get("Mcp-Session-Id");
                 return leerRespuesta(r, id);
             })
@@ -183,7 +185,7 @@
                 if (m && m.result && m.result.protocolVersion) PROTOCOLO = m.result.protocolVersion;
                 return enviar({ jsonrpc: "2.0", method: "notifications/initialized" }, true);
             })
-            .then(function () { iniciando = null; saludado = true; recordarSaludo(); }, function (e) { iniciando = null; olvidarSaludo(); if (e && e.reintentar) return iniciarMcp(1); throw e; });
+            .then(function () { iniciando = null; saludado = true; }, function (e) { iniciando = null; olvidarSaludo(); if (e && e.reintentar) return iniciarMcp(1); throw deRed(e); });
         return iniciando;
     }
 
@@ -194,13 +196,14 @@
             var id = idPedido++, usada = sesionMcp;
             var otraVez = function () { if (sesionMcp === usada) olvidarSaludo(); return llamar(nombre, args, intento + 1); };   // si otra consulta ya saludó de nuevo, se usa ese saludo
             return enviar({ jsonrpc: "2.0", id: id, method: "tools/call", params: { name: nombre, arguments: args || {} } }, true).then(function (r) {
-                if ((r.status === 404 || r.status === 400) && intento < 1) return otraVez();
+                /* 400/404: el servidor olvidó el saludo; 5xx: la conexión puede estar rota. Se saluda de nuevo y se prueba una vez más (son consultas de solo lectura). */
+                if ((r.status === 404 || r.status === 400 || r.status >= 500) && intento < 1) return otraVez();
                 if (r.status === 401 && intento < 1) {
                     var t = leerTokens(); if (t) { t.vence = 0; escribirTokens(t); }
                     return otraVez();
                 }
                 if (r.status === 401) { escribirTokens(null); throw Object.assign(new Error("sin_sesion"), { sinSesion: true }); }
-                if (!r.ok) throw new Error("El servidor respondió " + r.status + " en " + nombre + ".");
+                if (!r.ok) throw Object.assign(new Error("El servidor respondió " + r.status + " en " + nombre + "."), { caida: r.status >= 500 });
                 return leerRespuesta(r, id).then(function (m) {
                     if (!m) throw new Error("Respuesta vacía de " + nombre + ".");
                     if (m.error) throw new Error(m.error.message || ("Error en " + nombre));
@@ -212,7 +215,7 @@
                     if (dato && typeof dato === "object" && !Array.isArray(dato) && Object.keys(dato).length === 1 && "result" in dato) dato = dato.result;
                     return dato;
                 });
-            });
+            }).catch(function (e) { e = deRed(e); if (e && e.caida && !e.probado && intento < 1) return otraVez(); if (e && e.caida) e.probado = true; throw e; });
         });
     }
 
