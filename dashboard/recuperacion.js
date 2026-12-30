@@ -748,10 +748,10 @@
             boton.textContent = textoBoton; boton.disabled = false;
             /* Quién quedó afuera y por qué: sucursales sin ATC y ATC activas sin lista (casi siempre, sin sucursal en Equipo). */
             var sinLista = ((P.ctx && P.ctx.equipo) || []).filter(activa).filter(function (e) { return !recibieron[e.key]; })
-                .map(function (e) { return e.nombre + ((e.sucursales || []).length ? " (" + e.sucursales.join(", ") + ": ya tiene sus " + ATC_cupo.TOPE + " o no hay clientes en los grupos elegidos)" : " (no tiene sucursal en Equipo)"); });
+                .map(function (e) { return e.nombre + ((e.sucursales || []).length ? " (" + e.sucursales.join(", ") + ": tiene " + ATC_cupo.TOPE + " sin terminar o no hay clientes en los grupos elegidos)" : " (no tiene sucursal en Equipo)"); });
             var extra = (sinAtc.length ? " Sucursales sin ATC: " + sinAtc.join(", ") + "." : "") + (sinLista.length ? " ATC sin lista: " + sinLista.join(" · ") + "." : "");
             if (fallas.length) avisar(hechos.length + " listas asignadas. No se pudo asignar → " + fallas.join(" · ") + extra, "bad");
-            else avisar("Listo: " + hechos.length + " listas asignadas: " + hechos.join(", ") + ". Cada ATC ya la ve en «Mi lista»." + (P.enCola ? " Quedan " + miles(P.enCola) + " clientes en cola: entran solos los próximos días, hasta " + ATC_cupo.TOPE + " por ATC por día." : "") + (P.omitidos ? " Se saltearon " + miles(P.omitidos) + " ya contactados en los últimos " + SIN_REPETIR + " días." : "") + extra, extra ? "warn" : "ok", extra ? 60000 : 15000);
+            else avisar("Listo: " + hechos.length + " listas asignadas: " + hechos.join(", ") + ". Cada ATC ya la ve en «Mi lista»." + (P.enCola ? " Quedan " + miles(P.enCola) + " clientes en cola: entran solos, de a " + ATC_cupo.TOPE + ", cuando cada ATC termina los suyos." : "") + (P.omitidos ? " Se saltearon " + miles(P.omitidos) + " ya contactados en los últimos " + SIN_REPETIR + " días." : "") + extra, extra ? "warn" : "ok", extra ? 60000 : 15000);
             if (hechos.length) return P.ctx.recargar();
         }).catch(function (e) { boton.textContent = textoBoton; boton.disabled = false; avisar("Se cortó la asignación: " + ((e && e.message) || e) + ". Lo asignado hasta ahí quedó guardado.", "bad"); });
     }
@@ -792,7 +792,7 @@
             var a = ya[k], pct = a.hoyN ? Math.round(a.hoyHechos / a.hoyN * 100) : 0, d = aFecha(String(a.lote).slice(0, 10));
             return el("div", { class: "pl-avance-atc" }, [
                 el("span", {}, [el("b", { text: nombreAtc(k) }), " · " + (a.hoyN ? a.hoyHechos + " de " + a.hoyN + " contactados hoy" : "sin pendientes para hoy")]),
-                a.espera ? el("span", { class: "co-muted", text: a.espera + " más quedan en espera: entran solos otro día (tope " + ATC_cupo.TOPE + " por día)" }) : null,
+                a.espera ? el("span", { class: "co-muted", text: a.espera + " más quedan en espera: entran solos cuando termina los " + ATC_cupo.TOPE + " que tiene" }) : null,
                 el("span", { class: "co-meta", title: pct + "%" }, [el("span", { style: "width:" + pct + "%" })]),
                 el("span", { class: "co-muted", text: "Asignada el " + (d ? corta(iso(d)) : "—") + (String(a.lote).slice(0, 10) === P.fecha ? " (hoy)" : "") })
             ]);
@@ -852,14 +852,14 @@
                 var nom = String(nombreAtc(k) || "").split(" ")[0];
                 return el("button", { "data-tot": "atencion", type: "button", class: "co-btn co-btn-fuerte", text: "Dar lista a " + nom, disabled: !x.todos.length, title: "Asignar solo la lista de " + nombreAtc(k) + " en " + x.sucursal, onclick: function (e) {
                     var b = e.currentTarget; b.disabled = true; b.textContent = "Asignando…";
-                    asignarSucursal(x, k).then(function (h) { avisar(x.sucursal + ": " + (h.length ? "lista asignada a " + h.join(", ") + "." : nombreAtc(k) + " ya tiene sus " + ATC_cupo.TOPE + " clientes, o no hay clientes nuevos para darle.") + (P.enCola ? " Quedan " + miles(P.enCola) + " en cola." : "")); b.textContent = "✓ " + nom; return P.ctx.recargar(); })
+                    asignarSucursal(x, k).then(function (h) { avisar(x.sucursal + ": " + (h.length ? "lista asignada a " + h.join(", ") + "." : nombreAtc(k) + " todavía tiene " + ATC_cupo.TOPE + " clientes sin terminar, o no hay clientes nuevos para darle.") + (P.enCola ? " Quedan " + miles(P.enCola) + " en cola." : "")); b.textContent = "✓ " + nom; return P.ctx.recargar(); })
                         .catch(function (err) { avisarFalla(x, err); b.disabled = false; b.textContent = "Dar lista a " + nom; });
                 } });
             }) : [];
             var acciones = el("div", { class: "co-acciones" }, individuales.concat([
                 asignar && individuales.length > 1 ? el("button", { "data-tot": "atencion", type: "button", class: "co-btn", text: "Asignar a todas", disabled: !x.todos.length, onclick: function (e) {
                     var b = e.currentTarget; b.disabled = true; b.textContent = "Asignando…";
-                    asignarSucursal(x).then(function (h) { avisar(x.sucursal + ": " + (h.length ? "lista asignada a " + h.join(" y ") + "." : "sus ATC ya tienen los " + ATC_cupo.TOPE + " clientes del día.")); return P.ctx.recargar(); })
+                    asignarSucursal(x).then(function (h) { avisar(x.sucursal + ": " + (h.length ? "lista asignada a " + h.join(" y ") + "." : "sus ATC todavía tienen " + ATC_cupo.TOPE + " clientes sin terminar.")); return P.ctx.recargar(); })
                         .catch(function (err) { avisarFalla(x, err); b.disabled = false; b.textContent = "Asignar a todas"; });
                 } }) : null,
                 asignar ? excel(1) : null, asignar ? excel(2) : null,

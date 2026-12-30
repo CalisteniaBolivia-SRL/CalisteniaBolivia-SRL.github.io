@@ -7,10 +7,11 @@ test("123 asignados: hoy 40, el resto espera", () => {
   const d = C.dia(asig(123), {}, H, "a1");
   assert.deepStrictEqual([d.pendientes.length, d.espera.length, d.libre], [40, 83, 0]);
 });
-test("al contactar, el total del día sigue en 40; con 41 contactos no entra nadie más", () => {
+test("al contactar, la tanda sigue en 40; al completarla se abre otra el mismo día", () => {
   const A = asig(123), g = (n, f) => C.indice(A.slice(0, n).map((a) => toque(a.key_cliente, "no_contesta", f, "2026-12-30")));
   let d = C.dia(A, g(15, H + "T09:00:00"), H, "a1"); assert.deepStrictEqual([d.hechos.length, d.pendientes.length], [15, 25]);
-  d = C.dia(A, g(41, H + "T09:00:00"), H, "a1"); assert.deepStrictEqual([d.hechos.length, d.pendientes.length, d.espera.length, d.libre], [41, 0, 82, 0]);
+  d = C.dia(A, g(41, H + "T09:00:00"), H, "a1"); assert.deepStrictEqual([d.hechos.length, d.pendientes.length, d.espera.length, d.libre], [41, 39, 43, 0]);
+  d = C.dia(A, g(40, H + "T09:00:00"), H, "a1"); assert.deepStrictEqual([d.pendientes.length, d.espera.length, d.tandas], [40, 43, 1]);
   d = C.dia(A, g(41, H + "T09:00:00"), "2026-12-30", "a1"); assert.deepStrictEqual([d.hechos.length, d.pendientes.length], [0, 40]);   // mañana, 40 nuevos
 });
 test("primero los que vencen hoy, después lo de la Jefa; renovados y bajas no cuentan", () => {
@@ -35,4 +36,15 @@ test("una ATC solo se escribe con la Jefa", () => {
   assert.ok(R.soloATC(t("atc"))); assert.ok(!R.soloATC(t("atc", "jefe_atc"))); assert.ok(!R.soloATC(t("administracion")));
   const c = (o, tipo) => R.chatPermitido({ tipo: tipo || "privado", miembros: ["a1", o] }, "a1", "j", { a1: 1, a2: 1, j: 1 });
   assert.deepStrictEqual([c("j"), c("a2"), c("dir"), c("j", "grupo"), c("j", "general")], [true, false, true, false, false]);
+});
+test("terminó sus 40 y tenía listas del día en espera: la Jefa le puede asignar 40 más y le salen primero", () => {
+  const A = asig(120, { vence: H }), ult = C.indice(A.slice(0, 40).map((a) => toque(a.key_cliente, "no_interesado", H + "T10:00:00"))), sucs = [{ sucursal: "Uno", atcs: ["a1"], n: 200 }];
+  const q = (n) => C.cuotas({ sucs, asignaciones: A, ult: C.indice(A.slice(0, n).map((a) => toque(a.key_cliente, "no_interesado", H + "T10:00:00"))), hoy: H, max: 40 })["a1|Uno"];
+  assert.strictEqual(q(39), 0); assert.strictEqual(q(40), 40);   // sin terminar no; al terminar sí
+  const d = C.dia(A.concat(asig(40, { lote: H + "T11:00:00", fecha_on: H + "T11:00:00" }, "n")), ult, H, "a1");
+  assert.ok(d.pendientes.length === 40 && d.pendientes.every((a) => a.key_cliente[0] === "n")); assert.strictEqual(d.espera.length, 80);
+});
+test("terminó sus 40 y no le queda nadie: tiene lugar para 40 más", () => {
+  const A = asig(40), d = C.dia(A, C.indice(A.map((a) => toque(a.key_cliente, "agendado", H + "T10:00:00"))), H, "a1");
+  assert.deepStrictEqual([d.pendientes.length, d.libre, d.tandas], [0, 40, 1]);
 });
