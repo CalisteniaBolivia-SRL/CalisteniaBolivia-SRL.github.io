@@ -65,3 +65,13 @@ test("días ya revisados: agrega el turno sin tocar estado ni nota", async () =>
   assert.deepEqual(await R.turnos("bolivia", "2026-10-01", "2026-10-02", { db, mcp: { todas: async () => C } }), { alertas: 1 }); assert.deepEqual(Object.keys(up[0]), ["registros"]); assert.equal(up[0].registros[0].q[0].n, "Ana"); assert.deepEqual(est, [{ dias: { "2026-10-01": { turnos: true } } }]);
   await assert.rejects(R.turnos("bolivia", "2026-10-01", "2026-10-01", { db, mcp: { todas: async () => { throw new Error("caído"); } } }), /cajas/); assert.equal(up.length, 1);
 });
+test("la jefatura de ATC no figura como ATC de turno: sale aparte y no se esconde", () => {
+  const J = L.jefas({ nombre: "Julia Ejemplo" }, [{ nombre: "JULIA EJEMPLO Inventada", roles: ["r1"] }, { nombre: "Otra Jefa", roles: ["r1"] }, { nombre: "Ana Uno", roles: ["r2"] }], { r1: "Jefe de Atención al Cliente", r2: "ATC" });
+  assert.deepEqual(J, ["Julia Ejemplo", "Otra Jefa"]); assert.ok(L.esJefa("Julia  Ejemplo Inventáda", J)); assert.ok(!L.esJefa("Julia Otra", J)); assert.ok(!L.esJefa("Julia", J)); assert.ok(!L.esRolJefa("Jefe de Mantenimiento"));
+  const C = [caja("Ana Uno", "Busch", "2026-10-01T06:00:00", "2026-10-01T13:00:00"), caja("Julia Ejemplo Inventada", "Busch", "2026-10-01T06:50:00", "2026-10-01T07:20:00"), caja("Julia Ejemplo Inventada", "Berea", "2026-10-01T17:50:00", "2026-10-01T18:20:00")];
+  const a = L.conTurno(L.alertasDelDia([r("u1", "07:00", "Busch"), r("u1", "18:00", "Berea")])[0], C);
+  assert.deepEqual(L.porATC([a], J).map((x) => [x.nombre, x.jefa, x.registros, x.sola]), [["Ana Uno", false, 1, 1], ["Julia Ejemplo Inventada", true, 2, 1]]);
+  assert.equal(L.turnoTxt(a.registros[0], J), "Ana Uno. Aparte, jefatura: Julia Ejemplo Inventada"); assert.match(L.turnoTxt(a.registros[1], J), /^Ninguna ATC con caja abierta\. Aparte, jefatura: Julia/);
+  assert.match(L.planilla([a], J), /Aparte, jefatura/); assert.equal(L.turnoTxt(a.registros[0]), "Ana Uno y Julia Ejemplo Inventada", "sin jefatura conocida, como antes");
+});
+test("la lógica del servidor y la de la pantalla son el mismo archivo", () => { const fs = require("fs"), p = require("path").join(__dirname, ".."); assert.equal(fs.readFileSync(p + "/functions/robos-logica.js", "utf8"), fs.readFileSync(p + "/dashboard/robos-logica.js", "utf8")); });

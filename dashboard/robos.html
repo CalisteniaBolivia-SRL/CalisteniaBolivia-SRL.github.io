@@ -51,6 +51,7 @@
   .rb-paso { display: inline-flex; gap: 8px; align-items: baseline; border: 1px solid var(--kl-2B2E33); padding: 4px 8px; font-size: 13px; } .rb-paso.is-manual { border-color: #D9AE5B; } .rb-paso small { color: var(--kt-9AA0A6); }
   .rb-regs { list-style: none; margin: 0; padding: 0; } .rb-regs li { display: grid; grid-template-columns: 52px minmax(150px, 1fr) 2fr; gap: 4px 16px; align-items: baseline; padding: 8px 0 8px 8px; border-left: 2px solid var(--kl-3A3E44); font-size: 16px; } .rb-regs li.is-manual { border-left-color: #D9AE5B; }
   .rb-quien { font-weight: 600; } .rb-quien small { display: block; font-weight: 400; font-size: 13px; color: var(--kt-9AA0A6); }
+  .rb-jefa { margin: 0; padding: 8px 0 0; font-size: 13px; } .rb-jefa .rb-link { font: inherit; background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; }
   .rb-tabla tr.is-on td { background: var(--kb-0D0E10); font-weight: 600; }
   @media (max-width: 600px) { .rb-regs li { grid-template-columns: 52px 1fr; } .rb-quien { grid-column: 2; } }
   .rb-nota { font: inherit; font-size: 13px; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 8px 8px; flex: 1; min-width: 200px; }
@@ -75,7 +76,7 @@
   <p class="op-msg" id="op-estado" role="status" aria-live="polite"></p>
   <section id="rb-vista"></section>
 </main>
-<script src="robos-logica.js?v=2"></script>
-<script src="robos.js?v=3"></script>
+<script src="robos-logica.js?v=3"></script>
+<script src="robos.js?v=4"></script>
 </body>
 </html>
