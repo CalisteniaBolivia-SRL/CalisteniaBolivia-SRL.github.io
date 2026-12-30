@@ -151,7 +151,7 @@
     }
     function imprimir(texto) {
         var w = window.open("", "_blank"); if (!w) { msg("El navegador bloqueó la ventana: permití ventanas emergentes para imprimir.", "warn"); return; }
-        w.document.write("<!doctype html><meta charset='utf-8'><title>Carta</title><pre style='white-space:pre-wrap;font:14px/1.6 Arial,sans-serif;margin:48px'></pre>");
+        w.document.write("<!doctype html><meta charset='utf-8'><title>Carta</title><pre style='white-space:pre-wrap;font:16px/1.6 Arial,sans-serif;margin:48px'></pre>");
         w.document.querySelector("pre").textContent = texto; w.document.close(); w.focus(); w.print();
     }
     function bloqueCarta(texto) {

@@ -6,9 +6,9 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Cámaras por sucursal · Calistenia Company</title>
 <link rel="icon" href="../images/132458707.png">
-<link rel="stylesheet" href="tablero-base.css?v=2">
-<link rel="stylesheet" href="operaciones.css?v=9">
-<script src="pais.js?v=55"></script>
+<link rel="stylesheet" href="tablero-base.css?v=3">
+<link rel="stylesheet" href="operaciones.css?v=10">
+<script src="pais.js?v=56"></script>
 <script src="modulos.js?v=102"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -27,28 +27,28 @@
 <style>
   .vw-card { margin: 16px 0; padding: 16px; border: 1px solid var(--kl-2B2E33); background: var(--kb-16181B); display: flex; flex-direction: column; gap: 8px; }
   .vw-cab { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .vw-cod { font-size: 1.15rem; font-weight: 700; letter-spacing: .18em; }
+  .vw-cod { font-size: 16px; font-weight: 700; letter-spacing: .18em; }
   .vw-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 2px 16px; }
   .vw-chk { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--kl-17181B); }
   .vw-chk input[type=checkbox] { width: 18px; height: 18px; accent-color: #E30613; }
   .vw-acc { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .vw-link { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: var(--kt-9AA0A6); word-break: break-all; }
+  .vw-link { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; color: var(--kt-9AA0A6); word-break: break-all; }
   .op-select { font: inherit; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 8px 16px; }
   .vw-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } @media (max-width: 760px) { .vw-dos { grid-template-columns: 1fr; } }
   .cs-thumb { width: 220px; max-width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; border: 1px solid var(--kl-2B2E33); }
-  .cs-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 16px; } .cs-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--kt-A4A8AF); } .cs-form .is-2 { grid-column: span 2; } .cs-form .is-4 { grid-column: 1 / -1; }
-  .cs-form input, .cs-form select, .cs-clave input { font: inherit; font-size: 14px; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 8px 16px; border-radius: 0; width: 100%; box-sizing: border-box; }
+  .cs-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 16px; } .cs-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--kt-A4A8AF); } .cs-form .is-2 { grid-column: span 2; } .cs-form .is-4 { grid-column: 1 / -1; }
+  .cs-form input, .cs-form select, .cs-clave input { font: inherit; font-size: 16px; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 8px 16px; border-radius: 0; width: 100%; box-sizing: border-box; }
   .cs-cams { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
-  .cs-clave { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; } .cs-clave label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--kt-A4A8AF); }
-  .cs-yaml { width: 100%; box-sizing: border-box; min-height: 110px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 8px; }
+  .cs-clave { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; } .cs-clave label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--kt-A4A8AF); }
+  .cs-yaml { width: 100%; box-sizing: border-box; min-height: 110px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); border: 1px solid var(--kl-3A3E44); padding: 8px; }
   .cs-resumen { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; }
   @media (max-width: 760px) { .cs-form { grid-template-columns: 1fr 1fr; } .cs-form .is-2 { grid-column: 1 / -1; } .cs-clave { grid-template-columns: 1fr; } }
 </style>
 
-<link rel="stylesheet" href="sobrio.css?v=10">
-<link rel="stylesheet" href="visual.css?v=2">
-<link rel="stylesheet" href="tema.css?v=7">
-<script src="tema.js?v=9"></script>
+<link rel="stylesheet" href="sobrio.css?v=11">
+<link rel="stylesheet" href="visual.css?v=3">
+<link rel="stylesheet" href="tema.css?v=8">
+<script src="tema.js?v=10"></script>
 </head>
 <body>
 <div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#camaras_sucursales">Manual</a><span class="cm-quien" id="cm-quien"></span></div>
@@ -65,6 +65,6 @@
   <section id="cs-vista"></section>
 </main>
 <script src="camaras-sucursales-logica.js?v=3"></script>
-<script src="camaras-sucursales.js?v=4"></script>
+<script src="camaras-sucursales.js?v=5"></script>
 </body>
 </html>

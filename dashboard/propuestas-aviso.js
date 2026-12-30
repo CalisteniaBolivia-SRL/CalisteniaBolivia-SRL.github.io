@@ -7,7 +7,7 @@
     var franja = document.createElement("div");
     franja.className = "pp-aviso"; franja.hidden = true; franja.setAttribute("role", "status");
     var css = document.createElement("style");
-    css.textContent = ".pp-aviso{display:flex;flex-direction:column;gap:8px;padding:8px 16px;background:#121316;border-bottom:1px solid #2B2E33;font-size:13px;color:#D6D8DC}.pp-aviso[hidden]{display:none}.pp-aviso b.pp-t{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#E30613}.pp-item{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pp-item button{font:inherit;font-size:12px;color:#FFFFFF;background:none;border:1px solid #3A3E44;border-radius:0;padding:4px 8px;cursor:pointer}.pp-item small{color:#A4A8AF}";
+    css.textContent = ".pp-aviso{display:flex;flex-direction:column;gap:8px;padding:8px 16px;background:#121316;border-bottom:1px solid #2B2E33;font-size:13px;color:#D6D8DC}.pp-aviso[hidden]{display:none}.pp-aviso b.pp-t{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#E30613}.pp-item{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pp-item button{font:inherit;font-size:13px;color:#FFFFFF;background:none;border:1px solid #3A3E44;border-radius:0;padding:4px 8px;cursor:pointer}.pp-item small{color:#A4A8AF}";
     document.head.appendChild(css);
     var ancla = document.getElementById("cm-sesion") || document.querySelector(".cm-barra");
     if (ancla && ancla.parentNode) ancla.parentNode.insertBefore(franja, ancla.nextSibling); else document.body.insertBefore(franja, document.body.firstChild);

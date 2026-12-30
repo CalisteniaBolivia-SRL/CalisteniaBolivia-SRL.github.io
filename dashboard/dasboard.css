@@ -7,13 +7,13 @@
 .cm { max-width: var(--max); margin: 0 auto; padding: 3rem 1.25rem 4rem; display: flex; flex-direction: column; gap: 3.5rem; }
 
 .cm-hero { display: flex; flex-direction: column; gap: .75rem; }
-.cm-eyebrow { margin: 0; color: var(--muted); text-transform: uppercase; letter-spacing: .14em; font-weight: 600; font-size: .8rem; }
-.cm-hero h1 { font-size: clamp(2.2rem, 6vw, 4rem); }
+.cm-eyebrow { margin: 0; color: var(--muted); text-transform: uppercase; letter-spacing: .14em; font-weight: 600; font-size: 13px; }
+.cm-hero h1 { font-size: 32px; }
 .cm-lead { margin: 0; max-width: 62ch; color: var(--muted); }
 
 .cm-block { display: flex; flex-direction: column; gap: 1.5rem; }
 .cm-head { display: flex; flex-direction: column; gap: .4rem; }
-.cm-head h2 { font-size: clamp(1.5rem, 3.5vw, 2.2rem); }
+.cm-head h2 { font-size: 32px; }
 .cm-head p { margin: 0; color: var(--muted); max-width: 62ch; }
 .cm-head b { color: var(--white); }
 
@@ -24,9 +24,9 @@
     transition: border-color .2s, background .2s; height: 100%;
 }
 .cm-screen:hover, .cm-screen:focus-visible { background: var(--kb-1D1D1D); border-color: var(--red); outline: none; }
-.cm-num { grid-row: 1 / 3; font-family: var(--font-display); font-size: 2.6rem; line-height: 1; color: var(--red); min-width: 1.4ch; text-align: center; }
-.cm-name { font-family: var(--font-display); text-transform: uppercase; font-size: 1.05rem; letter-spacing: .02em; }
-.cm-desc { color: var(--muted); font-size: .9rem; line-height: 1.4; }
+.cm-num { grid-row: 1 / 3; font-family: var(--font-display); font-size: 32px; line-height: 1; color: var(--red); min-width: 1.4ch; text-align: center; }
+.cm-name { font-family: var(--font-display); text-transform: uppercase; font-size: 16px; letter-spacing: .02em; }
+.cm-desc { color: var(--muted); font-size: 16px; line-height: 1.4; }
 
 .cm-team { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
 .cm-card {
@@ -34,30 +34,30 @@
     background: var(--panel); border: 1px solid var(--line); transition: border-color .2s, background .2s;
 }
 .cm-card:hover, .cm-card:focus-visible { border-color: var(--red); background: var(--kb-1D1D1D); outline: none; }
-.cm-area { font-family: var(--font-display); text-transform: uppercase; font-size: 1.15rem; color: var(--red); letter-spacing: .02em; }
-.cm-who { font-weight: 700; font-size: 1.05rem; }
-.cm-role { color: var(--muted); font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; }
-.cm-what { margin-top: .5rem; font-size: .95rem; line-height: 1.45; }
+.cm-area { font-family: var(--font-display); text-transform: uppercase; font-size: 16px; color: var(--red); letter-spacing: .02em; }
+.cm-who { font-weight: 700; font-size: 16px; }
+.cm-role { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+.cm-what { margin-top: .5rem; font-size: 16px; line-height: 1.45; }
 
 .cm-help { padding: 1.5rem; border: 1px solid var(--line); background: var(--ink); gap: .75rem; }
-.cm-help h2 { font-size: 1.2rem; }
+.cm-help h2 { font-size: 16px; }
 .cm-help ul { margin: 0; padding-left: 1.2rem; color: var(--muted); display: flex; flex-direction: column; gap: .4rem; }
 
-.cm-foot { text-align: center; color: var(--muted); font-size: .85rem; padding: 2rem 1rem 3rem; border-top: 1px solid var(--line); }
+.cm-foot { text-align: center; color: var(--muted); font-size: 13px; padding: 2rem 1rem 3rem; border-top: 1px solid var(--line); }
 
 /* ---------- Ingreso con usuario del ERP ---------- */
 [hidden] { display: none !important; }
 .cm-login { min-height: calc(100vh - 160px); justify-content: center; }
 .cm-login__box { width: 100%; max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: .75rem; }
-.cm-login__box h1 { font-size: clamp(2rem, 6vw, 3rem); }
+.cm-login__box h1 { font-size: 32px; }
 .cm-form { display: flex; flex-direction: column; gap: .45rem; margin-top: .75rem; padding: 1.5rem; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--red); }
-.cm-form label { font-weight: 600; font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-top: .4rem; }
+.cm-form label { font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-top: .4rem; }
 .cm-form input { font: inherit; color: var(--white); background: var(--ink); border: 1px solid var(--line); padding: .7rem .85rem; border-radius: 0; }
 .cm-form input:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; border-color: var(--red); }
 .cm-form .btn { margin-top: .9rem; align-self: flex-start; }
 .cm-form .btn:disabled { opacity: .6; cursor: wait; }
-.cm-error { min-height: 1.4em; margin: .3rem 0 0; color: var(--kt-E8857D); font-size: .9rem; }
-.cm-nota { margin: 0; color: var(--muted); font-size: .8rem; }
+.cm-error { min-height: 1.4em; margin: .3rem 0 0; color: var(--kt-E8857D); font-size: 16px; }
+.cm-nota { margin: 0; color: var(--muted); font-size: 13px; }
 .cm-hola { color: var(--muted); text-transform: none; font-weight: 500; }
-.cm-salir { font: inherit; font-weight: 600; text-transform: uppercase; font-size: .85rem; letter-spacing: .04em; color: var(--white); background: none; border: 1px solid var(--line); padding: .3rem .8rem; cursor: pointer; }
+.cm-salir { font: inherit; font-weight: 600; text-transform: uppercase; font-size: 13px; letter-spacing: .04em; color: var(--white); background: none; border: 1px solid var(--line); padding: .3rem .8rem; cursor: pointer; }
 .cm-salir:hover, .cm-salir:focus-visible { border-color: var(--red); color: var(--red); outline: none; }

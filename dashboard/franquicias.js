@@ -616,7 +616,7 @@
         var lista = el("section", { class: "op-card" }, [el("h2", { text: "Interesados que trajeron los embajadores" }), el("p", { class: "op-muted", text: "Cargando…" })]);
         w.appendChild(lista);
         Promise.all([col("emb_config").doc("programa").get().then(function (d) { return d.exists ? d.data() : null; }), col("emb_prospecto").get().then(function (s) { return s.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }); })]).then(function (a) {
-            var c = E.config(a[0], PY ? "paraguay" : "bolivia"), kit = el("textarea", { rows: "10", maxlength: "6000", style: "width:100%;background:var(--kb-0B0C0D);color:var(--kt-FFFFFF);border:1px solid var(--kl-3A3E44);padding:8px;font:inherit;font-size:14px" }); kit.value = c.kit;
+            var c = E.config(a[0], PY ? "paraguay" : "bolivia"), kit = el("textarea", { rows: "10", maxlength: "6000", style: "width:100%;background:var(--kb-0B0C0D);color:var(--kt-FFFFFF);border:1px solid var(--kl-3A3E44);padding:8px;font:inherit;font-size:16px" }); kit.value = c.kit;
             var link = el("input", { type: "url", maxlength: "300", placeholder: "https://…" }); link.value = c.kit_link;
             /* el embajador gana un monto fijo, el mismo que ve en su pantalla */
             var gan = el("input", { type: "number", min: "0", step: "any" }); gan.value = c.ganancia_franquicia;

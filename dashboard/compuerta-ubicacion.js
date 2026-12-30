@@ -86,8 +86,8 @@
             document.body.appendChild(capa);
         }
         capa.textContent = ""; var P = paleta();
-        var c = el("section", "padding:16px 16px;background:" + P.tarjeta + ";color:" + P.texto + ";border:1px solid " + P.linea + ";border-left:4px solid #E30613;box-shadow:0 4px 16px rgba(0,0,0,.28);font-size:.9rem");
-        c.appendChild(el("strong", "display:block;margin:0 0 4px;font-size:.95rem", "Activá la ubicación en este aparato"));
+        var c = el("section", "padding:16px 16px;background:" + P.tarjeta + ";color:" + P.texto + ";border:1px solid " + P.linea + ";border-left:4px solid #E30613;box-shadow:0 4px 16px rgba(0,0,0,.28);font-size:16px");
+        c.appendChild(el("strong", "display:block;margin:0 0 4px;font-size:16px", "Activá la ubicación en este aparato"));
         var m = estado.motivo;
         c.appendChild(el("p", "margin:0 0 8px;color:" + P.suave, m === "denegado" ? ayudaBloqueado()
             : m === "sin-api" ? (APP_INTERNA ? ayudaBloqueado() : "Este navegador no permite leer la ubicación. Abrí el enlace en Chrome o Safari.")

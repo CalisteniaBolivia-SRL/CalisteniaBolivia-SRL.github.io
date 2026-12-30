@@ -20,7 +20,7 @@
     if (!bajas.length) return;
     var css = N.SECCIONES.map(function (s) { var n = nivel(s.id); return (n < 2 ? '[data-op="' + s.id + '"],' : "") + (n < 3 ? '[data-tot="' + s.id + '"],' : ""); }).join("").replace(/,$/, "");
     var st = document.createElement("style");
-    st.textContent = (css ? css + "{display:none!important}" : "") + ".niv-aviso{margin:0 0 16px;padding:8px 16px;border:1px solid var(--kl-3A3E44);border-left:4px solid var(--kt-D9AE5B);background:var(--kb-16181B);color:var(--kt-FFFFFF);font-size:14px;line-height:1.45}";
+    st.textContent = (css ? css + "{display:none!important}" : "") + ".niv-aviso{margin:0 0 16px;padding:8px 16px;border:1px solid var(--kl-3A3E44);border-left:4px solid var(--kt-D9AE5B);background:var(--kb-16181B);color:var(--kt-FFFFFF);font-size:16px;line-height:1.45}";
     document.head.appendChild(st);
     document.addEventListener("DOMContentLoaded", function () {
         var l = MIAS.filter(function (x) { return nivel(x) < 3; }), donde = document.querySelector("main"); if (!l.length || !donde) return;

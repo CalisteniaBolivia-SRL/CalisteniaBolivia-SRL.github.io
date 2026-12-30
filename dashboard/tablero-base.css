@@ -12,7 +12,7 @@
     --cds-surface-popover: var(--kb-1D2024); --cds-border: var(--kl-2B2E33); --cds-shadow-popover: 0 8px 24px rgba(0, 0, 0, .5);
     --font-anthropic-sans: "Segoe UI", Roboto, Arial, sans-serif; --font-anthropic-serif: "Arial Black", Impact, sans-serif;
 }
-html, body { margin: 0; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); font-family: "Segoe UI", Roboto, Arial, sans-serif; font-size: 14px; line-height: 1.45; }
+html, body { margin: 0; background: var(--kb-0D0E10); color: var(--kt-FFFFFF); font-family: "Segoe UI", Roboto, Arial, sans-serif; font-size: 16px; line-height: 1.45; }
 [hidden] { display: none !important; }
 #dash-root { padding: 0; }
 .dash-select {

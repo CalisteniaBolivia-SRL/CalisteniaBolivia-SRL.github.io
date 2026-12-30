@@ -200,7 +200,7 @@
             if (M.editando === id) { v.appendChild(formulario(id)); return; }
             v.appendChild(el("section", { class: "vw-card" }, [
                 el("div", { class: "vw-cab" }, [
-                    el("b", { style: "font-size:1.05rem", text: s.nombre }),
+                    el("b", { style: "font-size:16px", text: s.nombre }),
                     el("span", { class: "op-chip" + (est.tono ? " is-" + est.tono : ""), text: est.texto }),
                     el("span", { class: "op-muted", text: L.destino(s) + " · pasos del técnico " + L.pasosHechos(s) + " de " + L.pasos(s).length }),
                     el("button", { type: "button", class: "op-btn", style: "margin-left:auto", text: abierta ? "Cerrar" : "Abrir", "aria-expanded": abierta ? "true" : "false", onclick: function () { M.abierta = abierta ? null : id; M.forzar = true; pintar(); } })

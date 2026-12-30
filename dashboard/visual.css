@@ -19,7 +19,7 @@
     flex: 2.4 1 300px; order: -1; container-type: inline-size; justify-content: center;
 }
 :is(.cb-kpis, .op-kpis, .co-kpis, .lg-kpis, .crm-kpis, .fd-kpis, .rp-kpis, .pe-kpis, .rf-kpis, .sn-kpis, .pp-kpis, .py-kpis, .pg-kpis, .ia-kpis, .cc-kpis, .db-kpis, .pr-kpis, .ad-kpis, .rb-kpis):not(.cb-fit *, .op-fila *) > :is(.is-fuerte, :first-child:not(:has(~ .is-fuerte))) > :is(b, strong, [class*="-kpi-v"], .cc-v, .db-v, .pr-v, p:not([class])) {
-    font-size: clamp(28px, 10.5cqi, 52px) !important; line-height: 1.05 !important; font-weight: 600 !important; letter-spacing: -.02em !important;
+    font-size: clamp(32px, 10.5cqi, 52px) !important; line-height: 1.05 !important; font-weight: 600 !important; letter-spacing: -.02em !important;
     white-space: normal !important; overflow-wrap: anywhere;
 }
 /* Seis cifras o más: la protagonista va sola arriba y el resto debajo, en columnas parejas. */
@@ -36,26 +36,26 @@
     :is(.cb-kpis, .op-kpis, .co-kpis, .lg-kpis, .crm-kpis, .fd-kpis, .rp-kpis, .pe-kpis, .rf-kpis, .sn-kpis, .pp-kpis, .py-kpis, .pg-kpis, .ia-kpis, .cc-kpis, .db-kpis, .pr-kpis, .ad-kpis, .rb-kpis):not(.cb-fit *, .op-fila *) > * { flex-basis: 136px; }
     :is(.cb-kpis, .op-kpis, .co-kpis, .lg-kpis, .crm-kpis, .fd-kpis, .rp-kpis, .pe-kpis, .rf-kpis, .sn-kpis, .pp-kpis, .py-kpis, .pg-kpis, .ia-kpis, .cc-kpis, .db-kpis, .pr-kpis, .ad-kpis, .rb-kpis):not(.cb-fit *, .op-fila *) > :is(.is-fuerte, :first-child:not(:has(~ .is-fuerte))) { flex-basis: 100%; }
     :is(.cb-kpis, .op-kpis, .co-kpis, .lg-kpis, .crm-kpis, .fd-kpis, .rp-kpis, .pe-kpis, .rf-kpis, .sn-kpis, .pp-kpis, .py-kpis, .pg-kpis, .ia-kpis, .cc-kpis, .db-kpis, .pr-kpis, .ad-kpis, .rb-kpis):not(.cb-fit *, .op-fila *):has(> :nth-child(6)) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-    :is(.cb-kpis, .op-kpis, .co-kpis, .lg-kpis, .crm-kpis, .fd-kpis, .rp-kpis, .pe-kpis, .rf-kpis, .sn-kpis, .pp-kpis, .py-kpis, .pg-kpis, .ia-kpis, .cc-kpis, .db-kpis, .pr-kpis, .ad-kpis, .rb-kpis):not(.cb-fit *, .op-fila *) > :not(.is-fuerte, :first-child:not(:has(~ .is-fuerte))) > :is(b, strong, [class*="-kpi-v"], .cc-v, .db-v, .pr-v, p:not([class])) { font-size: 17px !important; white-space: normal !important; overflow-wrap: anywhere; }
+    :is(.cb-kpis, .op-kpis, .co-kpis, .lg-kpis, .crm-kpis, .fd-kpis, .rp-kpis, .pe-kpis, .rf-kpis, .sn-kpis, .pp-kpis, .py-kpis, .pg-kpis, .ia-kpis, .cc-kpis, .db-kpis, .pr-kpis, .ad-kpis, .rb-kpis):not(.cb-fit *, .op-fila *) > :not(.is-fuerte, :first-child:not(:has(~ .is-fuerte))) > :is(b, strong, [class*="-kpi-v"], .cc-v, .db-v, .pr-v, p:not([class])) { font-size: 16px !important; white-space: normal !important; overflow-wrap: anywhere; }
 }
 
 /* Portal: «Hoy» manda; mes, proyección, retención, bajas y pendientes acompañan en una fila. */
 .sala-grilla { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .sala-grilla.is-6 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .sala-grilla > .sala-kpi:first-child { grid-column: 1 / -1; padding: 24px; gap: 8px; container-type: inline-size; }
-.sala-grilla > .sala-kpi:first-child > span { font-size: 14px; color: var(--s-plata); }
-.sala-grilla > .sala-kpi:first-child > b { font-size: clamp(36px, 10cqi, 72px); line-height: 1; letter-spacing: -.025em; white-space: normal; overflow-wrap: anywhere; }
-.sala-grilla > .sala-kpi:first-child > small { font-size: 14px; max-width: 70ch; }
-.sala-grilla > .sala-kpi:not(:first-child) > b { font-size: clamp(18px, 1.8vw, 24px); }
+.sala-grilla > .sala-kpi:first-child > span { font-size: 16px; color: var(--s-plata); }
+.sala-grilla > .sala-kpi:first-child > b { font-size: clamp(32px, 13cqi, 72px); line-height: 1; letter-spacing: -.025em; white-space: normal; overflow-wrap: anywhere; }
+.sala-grilla > .sala-kpi:first-child > small { font-size: 13px; max-width: 70ch; }
+.sala-grilla > .sala-kpi:not(:first-child) > b { font-size: 24px; }
 @media (max-width: 1100px) {
     .sala-grilla, .sala-grilla.is-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .sala-grilla > .sala-kpi:last-child:nth-child(even) { grid-column: 1 / -1; }
 }
 
 /* Los títulos ubican, no compiten con las cifras. */
-.cb-title:not(.cb-fit *), .op-titulo { font-size: clamp(18px, 2vw, 22px) !important; font-weight: 600 !important; }
-.sala-marco .cm-hero h1 { font-size: clamp(20px, 2.2vw, 24px) !important; }
-.sala-kpis__cab h2, .cm-hoy-tit, .cm-block .cm-head h2 { font-size: 18px !important; }
+.cb-title:not(.cb-fit *), .op-titulo { font-size: 24px !important; font-weight: 600 !important; }
+.sala-marco .cm-hero h1 { font-size: 24px !important; }
+.sala-kpis__cab h2, .cm-hoy-tit, .cm-block .cm-head h2 { font-size: 16px !important; }
 
 /* ---------- 2 · Cuadrícula de 8 puntos ----------
    Todos los espacios son 8, 16, 24, 32 o 48; 4 solo entre un texto y su aclaración. 12 queda solo en celdas de tabla.
@@ -71,3 +71,11 @@
 :is(.cb-kpis, .op-kpis, .co-kpis, .lg-kpis, .crm-kpis, .fd-kpis, .rp-kpis, .pe-kpis, .rf-kpis, .sn-kpis, .pp-kpis, .py-kpis, .pg-kpis, .ia-kpis, .cc-kpis, .db-kpis, .pr-kpis, .ad-kpis, .rb-kpis):not(.cb-fit *, .op-fila *) { gap: var(--e-2) !important; }
 :is(.cb-kpis, .op-kpis, .co-kpis, .lg-kpis, .crm-kpis, .fd-kpis, .rp-kpis, .pe-kpis, .rf-kpis, .sn-kpis, .pp-kpis, .py-kpis, .pg-kpis, .ia-kpis, .cc-kpis, .db-kpis, .pr-kpis, .ad-kpis, .rb-kpis):not(.cb-fit *, .op-fila *) > * { padding: var(--e-2) !important; }
 @media (max-width: 600px) { :is(.cb-kpis, .op-kpis, .co-kpis, .lg-kpis, .crm-kpis, .fd-kpis, .rp-kpis, .pe-kpis, .rf-kpis, .sn-kpis, .pp-kpis, .py-kpis, .pg-kpis, .ia-kpis, .cc-kpis, .db-kpis, .pr-kpis, .ad-kpis, .rb-kpis):not(.cb-fit *, .op-fila *) { gap: var(--e-1) !important; } }
+
+/* ---------- 3 · Escala de letra: cuatro tamaños ----------
+   13 aclaraciones y tablas · 16 texto · 24 títulos y cifras de apoyo · 32 la cifra principal, que crece si tiene lugar.
+   Regla para lo nuevo: usar estos cuatro. La diferencia entre dos textos del mismo tamaño la dan el peso y el color. */
+:root { --l-1: 13px; --l-2: 16px; --l-3: 24px; --l-4: 32px; }
+@media (min-width: 601px) { :is(.cb-kpis, .op-kpis, .co-kpis, .lg-kpis, .crm-kpis, .fd-kpis, .rp-kpis, .pe-kpis, .rf-kpis, .sn-kpis, .pp-kpis, .py-kpis, .pg-kpis, .ia-kpis, .cc-kpis, .db-kpis, .pr-kpis, .ad-kpis, .rb-kpis):not(.cb-fit *, .op-fila *) > :not(:is(.is-fuerte, :first-child:not(:has(~ .is-fuerte)))) > :is(b, strong, [class*="-kpi-v"], .cc-v, .db-v, .pr-v, p:not([class])) { font-size: var(--l-3) !important; } }
+@media (max-width: 600px) { .sala-grilla > .sala-kpi:not(:first-child) > b { font-size: var(--l-2); } }
+.sala-kpis__cab span { font-size: var(--l-1); }

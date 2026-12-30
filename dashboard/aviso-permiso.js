@@ -11,7 +11,7 @@
         ["portal", "portal-py", "portal-hy"].forEach(function (id) {
             var p = document.getElementById(id); if (!p) return;
             var d = document.createElement("div"); d.className = "cm-sin-permiso"; d.setAttribute("role", "alert");
-            d.style.cssText = "display:flex;gap:16px;align-items:flex-start;justify-content:space-between;margin:0 0 16px;padding:16px 16px;font-size:14px;line-height:1.45;color:var(--kt-FFFFFF,#fff);background:var(--kb-16181B,#16181b);border:1px solid var(--kl-2B2E33,#2b2e33);border-left:3px solid #E30613";
+            d.style.cssText = "display:flex;gap:16px;align-items:flex-start;justify-content:space-between;margin:0 0 16px;padding:16px 16px;font-size:16px;line-height:1.45;color:var(--kt-FFFFFF,#fff);background:var(--kb-16181B,#16181b);border:1px solid var(--kl-2B2E33,#2b2e33);border-left:3px solid #E30613";
             var t = document.createElement("span");
             t.textContent = "Ese módulo no se abrió: a tu usuario le falta el permiso de " + (NOMBRES[sin] || "ese módulo") + ". Salí y volvé a entrar; si sigue igual, avisale a Dirección (se da en Roles).";
             var b = document.createElement("button"); b.type = "button"; b.textContent = "Cerrar";
