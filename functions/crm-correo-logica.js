@@ -46,7 +46,7 @@ function elegir(d) {
 
 /* ---------- contenido ---------- */
 const VARIABLES = { nombre: true, sucursal: false, vence: false, plan: false };   // false: solo en segmentos con plan
-function enlace(u, que) { const s = String(u || "").trim(); if (!s) return ""; let x; try { x = new URL(s); } catch (e) { throw falla("El enlace " + que + " no es válido."); } if (x.protocol !== "https:" || x.username || s.length > 500) throw falla("El enlace " + que + " tiene que empezar con https://"); return x.href; }
+function enlace(u, que) { let s = String(u || "").trim(); if (!s) return ""; if (/^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#]|$)/i.test(s)) s = "https://" + s; let x; try { x = new URL(s); } catch (e) { throw falla("El enlace " + que + " no es válido."); } if (x.protocol !== "https:" || x.username || s.length > 500) throw falla("El enlace " + que + " tiene que empezar con https://"); return x.href; }
 function contenido(b, seg) {
     const t = (v, max) => { const s = String(v == null ? "" : v).replace(/\r/g, "").trim(); if (s.length > max) throw falla("Un texto supera los " + max + " caracteres."); return s; };
     const c = { asunto: t(b.asunto, 120).replace(/\s+/g, " "), adelanto: t(b.adelanto, 140).replace(/\s+/g, " "), titulo: t(b.titulo, 120), cuerpo: t(b.cuerpo, 5000), imagen: enlace(b.imagen, "de la imagen"), boton: t(b.boton, 40), boton_url: enlace(b.boton_url, "del botón") };
@@ -57,6 +57,15 @@ function contenido(b, seg) {
         (s.match(/\{([^{}]*)\}/g) || []).forEach((v) => { const k = v.slice(1, -1).trim().toLowerCase(); if (!(k in VARIABLES)) throw falla("No existe el dato " + v + ". Podés usar {nombre}, {sucursal}, {plan} y {vence}."); if (seg && !VARIABLES[k] && CON_PLAN.indexOf(seg.tipo) < 0) throw falla(v + " solo se puede usar con clientes con plan vigente, por vencer o vencidos."); });
     });
     return c;
+}
+/* Imagen elegida desde la computadora o el celular: llega ya achicada por la pantalla. Se mira el contenido, no el nombre ni el tipo que diga. */
+const IMAGEN_MAX = 3 * 1024 * 1024;
+function imagen(datos) {
+    const s = String(datos || ""); if (!s || s.length > IMAGEN_MAX * 1.4) throw falla(s ? "La imagen pesa demasiado. Probá con otra." : "No llegó la imagen. Elegila de nuevo.");
+    const b = Buffer.from(s.replace(/^data:[^,]{0,60},/, ""), "base64"); if (b.length > IMAGEN_MAX) throw falla("La imagen pesa demasiado. Probá con otra.");
+    if (b.length > 100 && b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) return { buffer: b, tipo: "image/jpeg", ext: "jpg" };
+    if (b.length > 100 && b.slice(0, 8).toString("hex") === "89504e470d0a1a0a") return { buffer: b, tipo: "image/png", ext: "png" };
+    throw falla("Ese archivo no es una foto. Elegí una imagen JPG o PNG.");
 }
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 function datosDe(p) {
@@ -97,4 +106,4 @@ function resultados(fila, ahora) {
 }
 /* Aviso automático de vencimiento, para quien no lo recibió por WhatsApp. */
 const AVISO = { asunto: "{nombre}, tu plan vence el {vence}", adelanto: "Renová antes y seguí entrenando sin cortes.", titulo: "Tu plan está por vencer", cuerpo: "Hola {nombre}, tu plan de Calistenia {sucursal} vence el {vence}.\n\nSi renovás antes de esa fecha no perdés ningún día de entrenamiento. Acercate a recepción o escribile a tu sucursal por WhatsApp.\n\nSi ya renovaste, no hace falta que hagas nada.", imagen: "", boton: "", boton_url: "" };
-module.exports = { AVISO, DOMINIO, TANDA, TIPOS, CON_PLAN, huella, segmento, elegir, contenido, armar, enHorario, peligro, resultados, entero };
+module.exports = { imagen, AVISO, DOMINIO, TANDA, TIPOS, CON_PLAN, huella, segmento, elegir, contenido, armar, enHorario, peligro, resultados, entero };

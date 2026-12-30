@@ -69,6 +69,8 @@ function crear(deps) {
             const m = L.armar(c, { nombre: "Ana Ejemplo", sucursal: pais === "paraguay" ? "Multiplaza" : "Cristo", plan: "Plan mensual", vence: hoy(PAISES[pais].tz) }, pais);
             return { asunto: m.subject, html: m.html, de: k.nombre + " <" + k.usuario + "@" + L.DOMINIO + ">" };
         },
+        /* La imagen del correo queda en Firebase Storage con su enlace: quien arma la campaña solo elige el archivo. */
+        async imagen(pais, A, b) { const i = L.imagen(b.datos); return { url: await deps.subir("correo/" + pais + "/" + nuevoId() + "." + i.ext, i.buffer, i.tipo) }; },
         async guardar(pais, A, b) {
             const nombre = C.corto(b.nombre, 80); if (nombre.length < 3) throw mal("Ponele un nombre a la campaña.");
             const segmento = L.segmento(b.segmento), contenido = L.contenido(b.contenido || {}, segmento), base = { nombre, segmento, contenido, por: A.uid, nombre_por: A.nombre, editado: iso(), probada: false };
@@ -236,7 +238,7 @@ async function plan(pais, s, hoy) {
 /* Un cliente con dos planes cuenta una vez, con el que termina más tarde. */
 function ultimo(l) { const o = new Map(); l.forEach((x) => { const a = o.get(x.key_usuario); if (!a || String(a.fecha_fin) < String(x.fecha_fin)) o.set(x.key_usuario, x); }); return [...o.values()]; }
 let _m = null;
-function motor() { return _m || (_m = crear({ db: admin.firestore(), filas: (p) => CRM._internos.motor().filas(p), plan, bird, esperar: () => new Promise((r) => setTimeout(r, 6500)) })); }   // Bird acepta 10 tandas por minuto
+function motor() { return _m || (_m = crear({ db: admin.firestore(), filas: (p) => CRM._internos.motor().filas(p), plan, bird, subir: async (r, b, t) => (await require("./creativo-produccion")._internos.subir(r, b, t)).url, esperar: () => new Promise((r) => setTimeout(r, 6500)) })); }   // Bird acepta 10 tandas por minuto
 const uso = new Map();
 function frenado(uid) { const u = uso.get(uid), a = Date.now(); if (!u || a - u.d > MIN) { uso.set(uid, { n: 1, d: a }); return false; } return ++u.n > 40; }
 
