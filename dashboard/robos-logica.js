@@ -69,6 +69,46 @@
         alertas.forEach(function (a) { var vistas = {}; (a.registros || []).forEach(function (r) { var x = por[r.s] = por[r.s] || { sucursal: r.s, manuales: 0, molinete: 0, alertas: 0 }; if (r.o === "manual") x.manuales++; else x.molinete++; if (!vistas[r.s]) { vistas[r.s] = 1; x.alertas++; } }); });
         return Object.keys(por).map(function (k) { return por[k]; }).sort(function (a, b) { return b.manuales - a.manuales || b.alertas - a.alertas; });
     };
+    /* ---- quién estaba en turno: el sistema NO guarda quién cargó cada asistencia; lo que sí se sabe es quién tenía la caja abierta ---- */
+    L.TURNO_MAX = 14 * 60;    // una caja que quedó abierta de un día para otro cuenta solo 14 horas
+    L.TURNO_CERCA = 60;       // sin nadie con caja abierta: se muestra la más cercana, hasta 60 min
+    function ms(f) { var t = Date.parse(String(f || "").slice(0, 19) + "Z"); return isNaN(t) ? null : t; }
+    function limpio(t) { return String(t || "").replace(/\s+/g, " ").trim(); }
+    /* fechaHora AAAA-MM-DDTHH:MM · cajas de listar_cajas → [{ n nombre, k caja, d apertura, a cierre, c: minutos que la separan (0 = abierta en ese momento) }] */
+    L.enTurno = function (fechaHora, sucursal, cajas) {
+        var t = ms(fechaHora.length === 16 ? fechaHora + ":00" : fechaHora), todas = [];
+        (cajas || []).forEach(function (c) {
+            var de = ms(c.apertura), n = limpio(c.cajero); if (!n || de == null || limpio(c.sucursal).toLowerCase() !== limpio(sucursal).toLowerCase()) return;
+            var fin = Math.min(ms(c.cierre) == null ? Infinity : ms(c.cierre), de + L.TURNO_MAX * 60000), lejos = t < de - 59999 ? de - t : t > fin + 59999 ? t - fin : 0;
+            todas.push({ n: n.slice(0, 80), k: String(c.key_caja || ""), d: String(c.apertura).slice(0, 16), a: c.cierre ? String(c.cierre).slice(0, 16) : "", c: Math.round(lejos / 60000) });
+        });
+        var ya = todas.filter(function (x) { return x.c === 0; }); if (!ya.length) { todas.sort(function (a, b) { return a.c - b.c; }); ya = todas.filter(function (x) { return x.c <= L.TURNO_CERCA; }).slice(0, 1); }
+        var vistos = {}; return ya.filter(function (x) { if (vistos[x.n]) return false; vistos[x.n] = 1; return true; }).slice(0, 6);
+    };
+    L.conTurno = function (a, cajas) { return Object.assign({}, a, { registros: (a.registros || []).map(function (r) { return Object.assign({}, r, { q: L.enTurno(a.dia + "T" + r.h, r.s, cajas) }); }) }); };
+    /* Personas en turno en los registros A MANO de estas alertas. «sola»: era la única con caja abierta en esa sucursal. */
+    L.porATC = function (alertas) {
+        var por = {}, vistos = {};
+        (alertas || []).forEach(function (a) { if (a.estado === "descartada") return; (a.registros || []).forEach(function (r) {
+            var id = r.k || a.dia + a.key_usuario + r.h + r.s; if (r.o !== "manual" || vistos[id]) return; vistos[id] = 1; var q = (r.q || []).filter(function (x) { return x.c === 0; });
+            q.forEach(function (p) { var x = por[p.n] = por[p.n] || { nombre: p.n, registros: 0, sola: 0, clientes: {}, dias: {}, sucursales: {} }; x.registros++; if (q.length === 1) x.sola++; x.clientes[a.key_usuario] = 1; x.dias[a.dia] = 1; x.sucursales[r.s] = 1; });
+        }); });
+        return Object.keys(por).map(function (k) { var x = por[k]; return { nombre: k, registros: x.registros, sola: x.sola, clientes: Object.keys(x.clientes).length, dias: Object.keys(x.dias).length, sucursales: Object.keys(x.sucursales).sort() }; })
+            .sort(function (a, b) { return b.registros - a.registros || b.sola - a.sola || a.nombre.localeCompare(b.nombre); });
+    };
+    L.tieneTurno = function (a, nombre) { return (a.registros || []).some(function (r) { return r.o === "manual" && (r.q || []).some(function (x) { return x.n === nombre && x.c === 0; }); }); };
+    L.turnoTxt = function (r) {
+        if (!r.q) return "Falta traer quién estaba en turno"; if (!r.q.length) return "Nadie con caja abierta a esa hora";
+        return r.q.map(function (x) { return x.n + (x.c === 0 ? "" : " (sin caja abierta; la más cercana, a " + x.c + " min)"); }).join(" y ");
+    };
+    /* Planilla de evidencia: una fila por registro. */
+    L.planilla = function (alertas) {
+        var f = [["Día", "Hora", "Sucursal", "Cómo se registró", "En turno (caja abierta)", "Caja abierta desde", "Caja cerrada", "Código de caja", "Cliente", "Código del cliente", "Paquete", "Código de la asistencia", "Tipo de alerta", "Gravedad", "Motivo", "Estado", "Nota", "Revisó"]];
+        (alertas || []).forEach(function (a) { (a.registros || []).forEach(function (r) { var q = r.q || [], j = function (k) { return q.map(function (x) { return String(x[k] || "").replace("T", " "); }).join(" / "); };
+            f.push([a.dia, r.h, r.s, r.o === "manual" ? "A mano" : "Molinete", L.turnoTxt(r), j("d"), j("a"), j("k"), a.cliente, a.key_usuario, r.p, r.k, L.TIPOS[a.tipo], L.GRAVEDAD[a.gravedad], a.motivo, L.ESTADOS[a.estado || "nueva"], a.nota || "", a.revisado_por || ""]); }); });
+        /* Un texto que empieza con = + - @ Excel lo toma como fórmula: se le pone un apóstrofo. */
+        return "\ufeff" + f.map(function (l) { return l.map(function (c) { c = String(c == null ? "" : c); if (/^[=+\-@\t]/.test(c)) c = "'" + c; return '"' + c.replace(/"/g, '""') + '"'; }).join(";"); }).join("\r\n");
+    };
     L.orden = function (a, b) { var g = { alta: 0, media: 1, baja: 2 }; return String(b.dia).localeCompare(String(a.dia)) || g[a.gravedad] - g[b.gravedad] || String(a.cliente).localeCompare(String(b.cliente)); };
     if (typeof module !== "undefined" && module.exports) module.exports = L; else raiz.RobosLogica = L;
 })(typeof window !== "undefined" ? window : this);

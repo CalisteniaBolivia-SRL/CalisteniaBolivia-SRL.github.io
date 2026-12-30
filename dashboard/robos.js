@@ -17,7 +17,7 @@
     var FUNCION = "https://southamerica-east1-" + ((window.CM_FIREBASE_CONFIG && window.CM_FIREBASE_CONFIG.projectId) || "centro-de-comando-a57cf") + ".cloudfunctions.net/auto";
     var MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
     var hoy = new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10);
-    var M = { mes: hoy.slice(0, 7), alertas: [], dias: {}, baja: null, tipo: "sucursales", estado: "pendientes", gravedad: "", sucursal: "", cliente: "", revisando: false };
+    var M = { mes: hoy.slice(0, 7), alertas: [], dias: {}, baja: null, tipo: "sucursales", estado: "pendientes", gravedad: "", sucursal: "", cliente: "", atc: "", turnos: {}, revisando: false };
     function db() { return firebase.firestore(); }
     function nombreMes(m) { return MESES[+m.slice(5, 7) - 1] + " " + m.slice(0, 4); }
     function fechaLarga(d) { var x = new Date(d + "T12:00:00Z"); return ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"][x.getUTCDay()] + " " + (+d.slice(8, 10)) + " de " + MESES[+d.slice(5, 7) - 1]; }
@@ -51,22 +51,35 @@
         };
         uno();
     }
-    function leerEstado() { return db().collection("rob_estado").doc(PAIS).get().then(function (d) { M.dias = (d.exists && d.data().dias) || {}; pintar(); }, function () {}); }
+    function leerEstado() { return db().collection("rob_estado").doc(PAIS).get().then(function (d) { M.dias = (d.exists && d.data().dias) || {}; pintar(); traerTurnos(); }, function () {}); }
+
+    /* Días revisados antes de que se guardara quién estaba en turno: se completa solo, una vez por mes abierto. */
+    function traerTurnos() {
+        var mes = M.mes, faltan = L.dias(mes + "-01", ultimoDia(mes)).filter(function (d) { return M.dias[d] && !M.dias[d].turnos; }); if (!faltan.length || M.turnos[mes]) return;
+        M.turnos[mes] = "va"; pintar();
+        firebase.auth().currentUser.getIdToken().then(function (tok) {
+            return fetch(FUNCION, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ accion: "robos_turnos", pais: PAIS, desde: faltan[0], hasta: faltan[faltan.length - 1] }) });
+        }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error === "Acción desconocida." ? "el servidor todavía se está actualizando" : d.error || "el servidor respondió " + r.status); }); })
+          .then(function () { M.turnos[mes] = "ok"; faltan.forEach(function (d) { M.dias[d].turnos = true; }); pintar(); }, function (e) { M.turnos[mes] = "No se pudo traer quién estaba en turno: " + e.message + "."; pintar(); });
+    }
+    function descargar(lista) {
+        var a = el("a", { href: URL.createObjectURL(new Blob([L.planilla(lista)], { type: "text/csv;charset=utf-8" })), download: "evidencia-asistencias-" + M.mes + (M.atc ? "-" + M.atc.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-") : "") + ".csv" });
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+    }
 
     function filtradas() {
         return M.alertas.filter(function (a) {
             var est = a.estado || "nueva";
             return a.tipo === M.tipo && (M.estado === "todas" || (M.estado === "pendientes" ? est === "nueva" : est === M.estado))
-                && (!M.gravedad || a.gravedad === M.gravedad) && (!M.sucursal || (a.sucursales || []).indexOf(M.sucursal) >= 0) && (!M.cliente || a.key_usuario === M.cliente);
+                && (!M.gravedad || a.gravedad === M.gravedad) && (!M.sucursal || (a.sucursales || []).indexOf(M.sucursal) >= 0) && (!M.cliente || a.key_usuario === M.cliente) && (!M.atc || L.tieneTurno(a, M.atc));
         }).sort(L.orden);
     }
     function tarjeta(a) {
         var est = a.estado || "nueva", nota = el("input", { type: "text", class: "rb-nota", maxlength: 500, value: a.nota || "", placeholder: "Nota (qué se averiguó, con quién se habló)" });
-        var pasos = el("div", { class: "rb-linea" });
-        (a.registros || []).forEach(function (r, i) {
-            if (i) pasos.appendChild(el("span", { class: "op-muted", text: "→" }));
-            pasos.appendChild(el("span", { class: "rb-paso" + (r.o === "manual" ? " is-manual" : "") }, [el("b", { text: r.h }), r.s, el("small", { text: r.o === "manual" ? "a mano" : "molinete" })]));
-        });
+        var pasos = el("ul", { class: "rb-regs" }, (a.registros || []).map(function (r) {
+            return el("li", { class: r.o === "manual" ? "is-manual" : "" }, [el("b", { text: r.h }), el("span", {}, [r.s + " · " + (r.o === "manual" ? "a mano" : "molinete")]),
+                r.o === "manual" ? el("span", { class: "rb-quien" }, [el("small", { text: "En turno" }), L.turnoTxt(r)]) : null]);
+        }));
         var paquete = (a.registros || []).map(function (r) { return r.p; }).filter(function (p, i, l) { return p && l.indexOf(p) === i; }).join(" · ");
         var b = function (t, e, clase) { return el("button", { type: "button", class: "op-btn" + (clase ? " " + clase : ""), text: t, onclick: function () { marcar(a, e, nota.value); } }); };
         return el("article", { class: "rb-alerta is-" + a.gravedad + (est !== "nueva" ? " is-hecha" : "") }, [
@@ -88,7 +101,7 @@
         var v = $("rb-vista"); v.textContent = "";
         if (PAIS === "paraguay") { v.appendChild(el("p", { class: "op-msg is-warn", text: "Paraguay tiene una sola sucursal, así que la alerta de «varias sucursales el mismo día» no aplica todavía. El módulo queda listo: cuando haya una segunda sucursal (o se sume el detalle de asistencias de Paraguay) empieza a mostrar alertas." })); return; }
         var delTipo = M.alertas.filter(function (a) { return a.tipo === M.tipo; }), lista = filtradas();
-        var selMes = el("select", { class: "op-select", "aria-label": "Mes", onchange: function () { M.mes = selMes.value; M.cliente = ""; escuchar(); } }, meses().map(function (m) { return el("option", { value: m, text: nombreMes(m), selected: m === M.mes }); }));
+        var selMes = el("select", { class: "op-select", "aria-label": "Mes", onchange: function () { M.mes = selMes.value; M.cliente = ""; M.atc = ""; escuchar(); traerTurnos(); } }, meses().map(function (m) { return el("option", { value: m, text: nombreMes(m), selected: m === M.mes }); }));
         var diasMes = L.dias(M.mes + "-01", ultimoDia(M.mes)), revisados = diasMes.filter(function (d) { return M.dias[d]; }).length;
         v.appendChild(el("div", { class: "rb-filtros" }, [selMes,
             ["sucursales", "repetida"].map(function (t) { return el("button", { type: "button", class: "op-btn" + (M.tipo === t ? " is-fuerte" : ""), text: L.TIPOS[t] + " (" + M.alertas.filter(function (a) { return a.tipo === t; }).length + ")", onclick: function () { M.tipo = t; M.cliente = ""; pintar(); } }); }),
@@ -104,6 +117,13 @@
             el("div", { class: "rb-kpi" }, [el("b", { text: String(repiten) }), el("span", { text: "clientes con 3 días o más" })])
         ]));
         if (delTipo.length) {
+            var atc = L.porATC(delTipo), est = M.turnos[M.mes];
+            v.appendChild(el("section", { class: "vw-card" }, [el("b", { text: "ATC en turno cuando se cargó a mano" }),
+                el("p", { class: "op-muted", style: "margin:0", text: "El sistema no guarda quién cargó cada asistencia. Acá está quién tenía la caja abierta en esa sucursal a esa hora: señala a quién preguntarle, no prueba que haya sido esa persona. Para confirmarlo, mirá la cámara de esa sucursal en el día y la hora de cada registro." }),
+                est && est !== "ok" ? el("p", { class: "op-msg" + (est === "va" ? "" : " is-warn"), text: est === "va" ? "Trayendo quién estaba en turno…" : est }) : null,
+                atc.length ? el("div", { class: "op-scroll" }, [el("table", { class: "rb-tabla" }, [el("thead", {}, [el("tr", {}, ["ATC", "Registros a mano", "Única en turno", "Clientes", "Días", "Sucursales"].map(function (t, i) { return el("th", { class: i && i < 5 ? "n" : "", text: t }); }))]),
+                    el("tbody", {}, atc.slice(0, M.todasATC ? 999 : 12).map(function (x) { return el("tr", { class: M.atc === x.nombre ? "is-on" : "" }, [el("td", {}, [el("button", { type: "button", class: "rb-link", text: x.nombre, onclick: function () { M.atc = M.atc === x.nombre ? "" : x.nombre; M.estado = "todas"; pintar(); } })])].concat([x.registros, x.sola, x.clientes, x.dias].map(function (n) { return el("td", { class: "n", text: String(n) }); }), [el("td", { text: x.sucursales.join(", ") })])); }))])]) : null,
+                atc.length > 12 && !M.todasATC ? el("button", { type: "button", class: "op-btn", text: "Ver las " + atc.length, onclick: function () { M.todasATC = true; pintar(); } }) : null]));
             var ps = L.porSucursal(delTipo);
             v.appendChild(el("div", { class: "rb-dos" }, [
                 el("section", { class: "vw-card" }, [el("b", { text: "Los que más se repiten en " + nombreMes(M.mes) }), el("p", { class: "op-muted", style: "margin:0", text: "El mismo código, varios días: es lo que más delata que lo usa otra persona." }),
@@ -121,6 +141,8 @@
             sel(M.gravedad, [["", "Toda gravedad"], ["alta", "Alta"], ["media", "Media"], ["baja", "Baja"]], function (x) { M.gravedad = x; }, "Gravedad"),
             sel(M.sucursal, [["", "Todas las sucursales"]].concat(Object.keys(sucs).sort().map(function (s) { return [s, s]; })), function (x) { M.sucursal = x; }, "Sucursal"),
             M.cliente ? el("button", { type: "button", class: "op-btn", text: "✕ Quitar el filtro de cliente", onclick: function () { M.cliente = ""; M.estado = "pendientes"; pintar(); } }) : null,
+            M.atc ? el("button", { type: "button", class: "op-btn", text: "✕ " + M.atc, onclick: function () { M.atc = ""; M.estado = "pendientes"; pintar(); } }) : null,
+            lista.length ? el("button", { type: "button", class: "op-btn", text: "Descargar evidencia (Excel)", onclick: function () { descargar(lista); } }) : null,
             el("span", { class: "op-muted", text: lista.length + (lista.length === 1 ? " alerta" : " alertas") })
         ]));
         if (!lista.length) { v.appendChild(el("p", { class: "op-muted", text: !M.alertas.length && !revisados ? "Este mes todavía no se revisó. Tocá «Revisar este mes»." : "No hay alertas con ese filtro." })); return; }
