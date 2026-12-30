@@ -223,10 +223,10 @@
             S.renovSaliendo = true; est.textContent += " Mandando " + conTel.length + " en cola…";
             MCENV.enviar(conTel.map(function (r) { return { nombre: r.cliente, telefono: r.wa }; }), a.ns, "por-vencer", function (n, t) { est.textContent = "Enviando solo… " + n + " de " + t; })
                 .then(function (res) {
-                    var mal = {}; (res.errores || []).forEach(function (e) { mal[e.nombre] = 1; });
+                    var mal = {}, no = {}; (res.errores || []).forEach(function (e) { mal[e.nombre] = 1; }); (res.no_quieren || []).forEach(function (x) { no[x] = 1; });
                     var b = db().batch(), ahora = new Date().toISOString(), n = 0;
-                    conTel.forEach(function (r) { if (mal[String(r.cliente || "").slice(0, 60)] || n >= 450) return; n++; b.update(col("auto_renov").doc(r.id), { estado: "enviado", canal: "manychat-auto", enviado_por: CMFB.usuarioKey(), fecha_envio: ahora }); });
-                    return b.commit().then(function () { msg("Recordatorios enviados solos: " + res.enviados + (res.repetidos ? " · ya lo tenían esta semana: " + res.repetidos : "") + (res.errores.length ? " · con error: " + res.errores.length : "") + ".", res.errores.length ? "warn" : "ok"); return cargar(); });
+                    conTel.forEach(function (r) { if (mal[String(r.cliente || "").slice(0, 60)] || n >= 450) return; n++; var fuera = no[String(r.cliente || "").slice(0, 60)]; b.update(col("auto_renov").doc(r.id), { estado: fuera ? "descartado" : "enviado", canal: fuera ? null : "manychat-auto", enviado_por: CMFB.usuarioKey(), fecha_envio: ahora }); });
+                    return b.commit().then(function () { msg("Recordatorios enviados solos: " + res.enviados + (res.repetidos ? " · ya lo tenían esta semana: " + res.repetidos : "") + ((res.no_quieren || []).length ? " · pidieron no recibir: " + res.no_quieren.length : "") + (res.errores.length ? " · con error: " + res.errores.length : "") + ".", res.errores.length ? "warn" : "ok"); return cargar(); });
                 }, function (e) { est.className = "op-msg is-bad"; est.textContent = "No se pudo enviar: " + e.message; });
         });
         else { est.className = "op-msg is-warn"; est.textContent = "No cargó el envío de ManyChat."; }

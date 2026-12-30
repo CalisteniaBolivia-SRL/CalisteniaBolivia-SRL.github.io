@@ -33,11 +33,12 @@ Un solo CRM que reúne los módulos que ya existen (pestañas embebidas), en Bol
   - ✓ «Buscar su ficha» en los chats (Contactos ya está encendido).
   - ✓ 30/12/2026: los reclamos salen en la ficha del cliente (por teléfono; por nombre exacto si falta el teléfono), y los reclamos y propuestas a cargo de cada persona, en «Mi día».
 - **Fase 5, hecha en el código** (niveles Lectura, Operar y Total por sección; `crm-niveles.js` igual en `functions/` y `dashboard/`, `crm-nivel-pantalla.js`): se eligen en `roles.html` y quedan en `cm_rol_cfg/<rol>.niveles`; la sesión los lleva en `niv` y `niv_py`, y los aplican `firestore.rules` y las funciones. Sin elegir es Total. Dirección siempre Total. Con varios roles vale el más alto.
-  - Falta ponerlos en vigor: publicar **primero las reglas** y después las funciones (`erpLogin`, `cmRenovar`, `crm`, `creativo`, `igConectar`, `manychatEnviar`, `auto`). El selector aparece solo en Roles cuando `cmRenovar` nueva está publicada.
+  - ✓ En vigor desde el 30/12/2026: reglas y funciones publicadas. El selector está en Roles.
   - Una colección nueva del CRM: agregar su nivel en `firestore.rules` (los dos países) y en la tabla de `crm-nivel-pantalla.js`; un botón que guarda lleva `data-op` o `data-tot` con su sección.
   - ✓ **Propuestas para empresas** (sección 8; `crm-propuestas.*`, `(py_)crm_propuesta`): reglas publicadas y encendida el 29/12/2026 en los dos países. No escribe en el ERP ni manda mensajes.
   - «Publicar funciones» falla a veces por el límite de CPU de Google: ahora reintenta de a una y solo las que fallaron.
-- Decide Dirección: con cuál sigue WhatsApp de Bolivia, MyChatBot (donde está hoy el número, sin plan activo) o ManyChat (ya integrado; faltan cuenta, clave y mensajes aprobados). Hasta entonces no se toca nada de WhatsApp.
+- ✓ Decidido por Dirección (30/12/2026): el WhatsApp de Bolivia sigue con **ManyChat**; MyChatBot queda apagado y sin plan (el número conectado ahí empieza con +1, no es boliviano). Falta, y lo hace Dirección porque es su cuenta: ManyChat plan Pro (la clave de la API no anda en la prueba gratis), conectar el número de atención, crear la plantilla de vencimiento y esperar que Meta la apruebe, y pegar en Redes → Configuración la cuenta, la clave y el código del mensaje. Recién entonces se activa el recordatorio de las 9:00, primero con una prueba a un número propio.
+- ✓ 30/12/2026 (los dos países): los envíos por ManyChat dejan afuera a quien marcó «no» a WhatsApp en su ficha; si no se puede revisar esa lista, no sale nada. Falta publicar las funciones `manychatEnviar` y `auto` (y `autoRecordatorio`).
 - Punto de equilibrio de Bolivia corregido a Bs 700.000 en `meta.js` y `sedes.js` (era 600.000).
 
 ## ATC: 40 por día, chat solo con la Jefa (29/12/2026) · `atc-cupo.js`, `equipo-regla.js`, `atc-jefa.js`

@@ -430,13 +430,13 @@ async function recordatorio(pais, fecha) {
             const res = await MC.enviar(db(), { pais, flow_ns: a.ns, campana: "por-vencer", contactos: pend.map((d) => ({ nombre: d.data().cliente, telefono: d.data().wa })) }, "auto", {});
             if (res.status !== 200) throw new Error(res.error || "ManyChat no aceptó el envío");
             r = res.cuerpo;
-            const mal = {}; (r.errores || []).forEach((e) => { mal[e.nombre] = 1; });
+            const mal = {}, no = {}; (r.errores || []).forEach((e) => { mal[e.nombre] = 1; }); (r.no_quieren || []).forEach((x) => { no[x] = 1; });
             const b = db().batch(); let n = 0;
-            pend.forEach((d) => { if (mal[String(d.data().cliente || "").slice(0, 60)] || n >= 450) return; n++; b.update(d.ref, { estado: "enviado", canal: "manychat-auto", enviado_por: "auto", fecha_envio: ahoraISO() }); });
+            pend.forEach((d) => { if (mal[String(d.data().cliente || "").slice(0, 60)] || n >= 450) return; n++; const fuera = no[String(d.data().cliente || "").slice(0, 60)]; b.update(d.ref, { estado: fuera ? "descartado" : "enviado", canal: fuera ? null : "manychat-auto", enviado_por: "auto", fecha_envio: ahoraISO() }); });
             await b.commit();
         }
         const nErr = (r.errores || []).length;
-        const texto = "Recordatorio de las 9:00: " + (r.enviados || 0) + " enviados" + (r.repetidos ? ", " + r.repetidos + " ya lo habían recibido" : "") + (nErr ? ", " + nErr + " con error" : "") + ".";
+        const texto = "Recordatorio de las 9:00: " + (r.enviados || 0) + " enviados" + (r.repetidos ? ", " + r.repetidos + " ya lo habían recibido" : "") + ((r.no_quieren || []).length ? ", " + r.no_quieren.length + " pidieron no recibir WhatsApp" : "") + (nErr ? ", " + nErr + " con error" : "") + ".";
         await corrida.set({ estado: "listo", fecha: ahoraISO(), enviados: r.enviados || 0, repetidos: r.repetidos || 0, errores: nErr, texto });
         return { enviados: r.enviados || 0, errores: nErr };
     } catch (e) {
