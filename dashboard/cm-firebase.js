@@ -48,6 +48,9 @@
             .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || !d.token) throw sinFirebase(d.error || "El puente de ingreso respondió " + r.status + "."); return d; }); })
             .then(function (d) { return firebase.auth().signInWithCustomToken(d.token).then(function () { guardarPorRol(d); return d; }); });
     }
+    /* El puente de ingreso se duerme si nadie lo usa y tarda unos 3 s en despertar: se lo despierta al mostrar el formulario,
+       mientras la persona escribe. Es un pedido vacío: no manda datos ni cuenta como intento. */
+    function despertar() { if (estado.configurado && PUENTE) try { fetch(PUENTE, { mode: "no-cors", cache: "no-store" }).catch(function () {}); } catch (e) {} }
     /* ---------- lo que Dirección eligió para los roles del ERP del usuario (roles.html) ---------- */
     var RENOVAR = window.CM_FIREBASE_RENOVAR || (PUENTE ? PUENTE.replace(/erpLogin$/, "cmRenovar") : null), K_ROL = "cm_por_rol";
     function guardarPorRol(d) {
@@ -222,7 +225,7 @@
 
     window.CMFB = {
         listo: listo, estado: estado, tieneRol: tieneRol, tieneRolPais: tieneRolPais, usuarioKey: usuarioKey, nombre: nombre, sesionVigente: sesionVigente, permisosFaltantes: permisosFaltantes, otraPersona: otraPersona,
-        entrarConERP: entrarConERP, salir: salir, renovar: renovar, porRol: porRol,
+        entrarConERP: entrarConERP, despertar: despertar, salir: salir, renovar: renovar, porRol: porRol,
         registrar: function (nombreH, fn) { herramientas[nombreH] = fn; },
         util: { db: db, ahora: ahora, docs: docs, vigentes: vigentes, err: err, txt: txt, opcion: opcion, fecha: fecha, monto: monto, entero: entero, url: url, bool: bool, sucursales: sucursales }
     };
