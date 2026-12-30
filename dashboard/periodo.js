@@ -92,8 +92,8 @@
     }
 
     /* ---------- barra ---------- */
-    var css = ".cm-periodo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 16px;padding:8px 16px;border:1px solid var(--kl-3A3E44);background:var(--kb-0D0E10);color:var(--kt-FFFFFF);font-size:14px}" +
-        ".cm-periodo b{letter-spacing:.06em;text-transform:uppercase;font-size:12px;color:var(--kt-C4C8CE);margin-right:4px}" +
+    var css = ".cm-periodo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 16px;padding:8px 16px;border:1px solid var(--kl-3A3E44);background:var(--kb-0D0E10);color:var(--kt-FFFFFF);font-size:16px}" +
+        ".cm-periodo b{letter-spacing:.06em;text-transform:uppercase;font-size:13px;color:var(--kt-C4C8CE);margin-right:4px}" +
         ".cm-periodo select,.cm-periodo button{font:inherit;background:var(--kb-17181B);color:var(--kt-FFFFFF);border:1px solid var(--kl-3A3E44);border-radius:0;padding:8px 16px;min-height:36px;cursor:pointer}" +
         ".cm-periodo button:disabled{opacity:.4;cursor:default}" +
         ".cm-periodo .cm-p-hoy{border-color:#E30613}" +

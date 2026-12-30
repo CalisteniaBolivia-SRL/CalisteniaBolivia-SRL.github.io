@@ -12,7 +12,7 @@
 .eq-msgs { flex: 1; overflow-y: auto; padding: 16px 16px; display: flex; flex-direction: column; gap: 8px; }
 .eq-msg { max-width: min(75%, 620px); border: 1px solid var(--kl-2B2E33); background: var(--kb-0D0E10); padding: 8px 16px; align-self: flex-start; }
 .eq-msg.is-yo { align-self: flex-end; border-color: var(--kl-3A3E44); }
-.eq-msg span { display: block; font-size: 11px; color: var(--kt-A4A8AF); }
+.eq-msg span { display: block; font-size: 13px; color: var(--kt-A4A8AF); }
 .eq-msg p { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .eq-msg button { margin-right: 8px; }
 .eq-escribir { display: flex; gap: 8px; padding: 8px; border-top: 1px solid var(--kl-2B2E33); }

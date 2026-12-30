@@ -49,7 +49,7 @@
         return m;
     }
     function pinColor(color, texto) {
-        return window.L.divIcon({ className: "rt-pin", html: '<span style="display:block;background:' + color + ';color:#fff;border-radius:50%;width:26px;height:26px;font:700 12px/26px Arial,sans-serif;text-align:center;border:2px solid #fff">' + esc(texto) + "</span>", iconSize: [26, 26] });
+        return window.L.divIcon({ className: "rt-pin", html: '<span style="display:block;background:' + color + ';color:#fff;border-radius:50%;width:26px;height:26px;font:700 13px/26px Arial,sans-serif;text-align:center;border:2px solid #fff">' + esc(texto) + "</span>", iconSize: [26, 26] });
     }
     function pararVivo() { if (vivoUnsub) { try { vivoUnsub(); } catch (e) {} vivoUnsub = null; } mapaVivo = null; mapaVisitas = null; }
     function vistaDonde(ctx) {

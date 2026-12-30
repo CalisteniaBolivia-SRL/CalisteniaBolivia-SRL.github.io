@@ -156,11 +156,11 @@
 
     /* ---------- piezas de pantalla (franja y aviso de ingreso) ---------- */
     var estilo = document.createElement("style");
-    estilo.textContent = ".jg-franja{position:fixed;left:12px;bottom:12px;z-index:9998;display:flex;gap:8px;align-items:center;max-width:calc(100vw - 90px);padding:8px 16px;font:12px/1.3 system-ui,Arial,sans-serif;color:var(--kt-FFFFFF,#fff);background:var(--kb-17181B,#17181b);border:1px solid var(--kl-3A3E44,#3a3e44)}" +
+    estilo.textContent = ".jg-franja{position:fixed;left:12px;bottom:12px;z-index:9998;display:flex;gap:8px;align-items:center;max-width:calc(100vw - 90px);padding:8px 16px;font:13px/1.3 system-ui,Arial,sans-serif;color:var(--kt-FFFFFF,#fff);background:var(--kb-17181B,#17181b);border:1px solid var(--kl-3A3E44,#3a3e44)}" +
         ".jg-franja b{color:var(--kt-6FBF95,#6fbf95);font-weight:600}.jg-franja button{font:inherit;color:inherit;background:transparent;border:1px solid var(--kl-3A3E44,#3a3e44);padding:4px 8px;cursor:pointer}" +
         ".jg-velo{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.6)}" +
-        ".jg-caja{max-width:440px;width:100%;padding:24px;font:14px/1.5 system-ui,Arial,sans-serif;color:var(--kt-FFFFFF,#fff);background:var(--kb-0D0E10,#0d0e10);border:1px solid var(--kl-3A3E44,#3a3e44)}" +
-        ".jg-caja h2{margin:0 0 8px;font-size:18px}.jg-caja p{margin:8px 0;color:var(--kt-D6D8DC,#d6d8dc)}.jg-caja label{display:flex;gap:8px;align-items:flex-start;margin:16px 0}.jg-caja input{width:18px;height:18px;flex:none;accent-color:#E30613}" +
+        ".jg-caja{max-width:440px;width:100%;padding:24px;font:16px/1.5 system-ui,Arial,sans-serif;color:var(--kt-FFFFFF,#fff);background:var(--kb-0D0E10,#0d0e10);border:1px solid var(--kl-3A3E44,#3a3e44)}" +
+        ".jg-caja h2{margin:0 0 8px;font-size:16px}.jg-caja p{margin:8px 0;color:var(--kt-D6D8DC,#d6d8dc)}.jg-caja label{display:flex;gap:8px;align-items:flex-start;margin:16px 0}.jg-caja input{width:18px;height:18px;flex:none;accent-color:#E30613}" +
         ".jg-acc{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.jg-acc button{font:inherit;padding:8px 16px;cursor:pointer;border:1px solid var(--kl-3A3E44,#3a3e44);background:transparent;color:inherit}.jg-acc .jg-si{background:#E30613;border-color:#E30613;color:#fff}.jg-acc button:disabled{opacity:.5;cursor:default}.jg-mal{color:var(--kt-E5736B,#e5736b)}";
     (document.head || document.documentElement).appendChild(estilo);
     var elFranja = null;

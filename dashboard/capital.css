@@ -17,14 +17,14 @@ body.cc .cm-foot { border-top-color: var(--kl-1F1F1F); color: var(--kt-8A8A8A); 
 .cc-marca img { display: none; height: 100%; max-height: 64px; width: auto; }
 .cc-marca.con-img img { display: block; }
 .cc-marca.con-img .cc-texto { display: none; }
-.cc-texto { font-family: var(--font-display); text-transform: uppercase; letter-spacing: .32em; line-height: 1; font-size: 1rem; white-space: nowrap; }
+.cc-texto { font-family: var(--font-display); text-transform: uppercase; letter-spacing: .32em; line-height: 1; font-size: 16px; white-space: nowrap; }
 .cc-texto::after { content: ""; display: block; height: 1px; margin-top: .45em; background: currentColor; opacity: .55; }
-.cc-marca--grande .cc-texto { font-size: clamp(1.9rem, 6.5vw, 3.4rem); letter-spacing: .26em; }
+.cc-marca--grande .cc-texto { font-size: 32px; letter-spacing: .26em; }
 .cc-marca--grande img { max-height: 120px; }
 .nav .cc-marca { flex-direction: row; align-items: center; }
 
 /* Ruta: Capital Corp › Calistenia Company › Bolivia */
-.cc-ruta { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; font-size: .85rem; color: var(--muted); text-transform: none; letter-spacing: 0; }
+.cc-ruta { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; font-size: 13px; color: var(--muted); text-transform: none; letter-spacing: 0; }
 .cc-ruta button { font: inherit; color: var(--white); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255,255,255,.35); }
 .cc-ruta button:hover, .cc-ruta button:focus-visible { text-decoration-color: currentColor; outline: none; }
 .cc-ruta .cc-sep { opacity: .5; }
@@ -32,16 +32,16 @@ body.cc .cm-foot { border-top-color: var(--kl-1F1F1F); color: var(--kt-8A8A8A); 
 /* Pasos: empresa y país */
 .cc-paso { min-height: calc(100vh - 170px); justify-content: center; gap: 2.5rem; }
 .cc-paso__cab { display: flex; flex-direction: column; gap: .8rem; }
-.cc-paso h1 { font-size: clamp(1.8rem, 5vw, 3rem); color: var(--kt-FFFFFF); }
+.cc-paso h1 { font-size: 32px; color: var(--kt-FFFFFF); }
 .cc-opciones { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
 .cc-opcion { display: flex; flex-direction: column; justify-content: space-between; gap: 1.25rem; min-height: 210px; padding: 1.6rem 1.6rem 1.4rem;
     text-align: left; font: inherit; color: var(--kt-FFFFFF); background: var(--kb-0A0A0A); border: 1px solid var(--kl-2A2A2A); cursor: pointer; transition: border-color .2s, background .2s, transform .2s; }
 .cc-opcion:hover:not(:disabled), .cc-opcion:focus-visible { border-color: var(--kl-FFFFFF); background: var(--kb-111111); outline: none; transform: translateY(-2px); }
 .cc-opcion:disabled { cursor: default; opacity: .8; }
 .cc-opcion img { max-width: 100%; height: 64px; width: auto; object-fit: contain; object-position: left center; }
-.cc-opcion__nombre { font-family: var(--font-display); text-transform: uppercase; font-size: 1.5rem; letter-spacing: .04em; line-height: 1.1; }
-.cc-opcion__det { color: var(--kt-BDBDBD); font-size: .95rem; line-height: 1.45; }
-.cc-opcion__pie { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .12em; color: var(--kt-8A8A8A); }
+.cc-opcion__nombre { font-family: var(--font-display); text-transform: uppercase; font-size: 24px; letter-spacing: .04em; line-height: 1.1; }
+.cc-opcion__det { color: var(--kt-BDBDBD); font-size: 16px; line-height: 1.45; }
+.cc-opcion__pie { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: 13px; text-transform: uppercase; letter-spacing: .12em; color: var(--kt-8A8A8A); }
 .cc-opcion__pie b { color: var(--kt-FFFFFF); font-weight: 600; }
 .cc-inm { cursor: default; }
 .cc-logos { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
@@ -49,12 +49,12 @@ body.cc .cm-foot { border-top-color: var(--kl-1F1F1F); color: var(--kt-8A8A8A); 
 :root[data-theme="light"] .cc-opcion img.cc-logo-oscuro { mix-blend-mode: normal; background: #09090B; padding: 8px 16px; box-sizing: border-box; width: auto; }
 .cc-inm .cc-opcion__pie a { color: var(--kt-FFFFFF); font-weight: 600; text-decoration: none; padding: .55rem .9rem; border: 1px solid var(--kl-3A3A3A); }
 .cc-inm .cc-opcion__pie a:hover, .cc-inm .cc-opcion__pie a:focus-visible { border-color: #E30613; background: var(--kb-111111); outline: none; }
-.cc-codigo { font-family: var(--font-display); font-size: 3.2rem; line-height: 1; letter-spacing: .04em; }
+.cc-codigo { font-family: var(--font-display); font-size: 32px; line-height: 1; letter-spacing: .04em; }
 .cc-bloqueo { color: var(--kt-E8857D); }
 
 /* Portal de un país */
 .cc-pais-cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1rem; }
-.cc-chip { display: inline-block; padding: .2rem .6rem; border: 1px solid var(--line); font-size: .75rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.cc-chip { display: inline-block; padding: .2rem .6rem; border: 1px solid var(--line); font-size: 13px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
 .cm-card--prox { opacity: .55; pointer-events: none; }
 body.cc .nav__brand--cal, body:not(.cc) .nav__brand--cc { display: none; }
 .cm-screen--cc { border-left-color: var(--kl-FFFFFF); background: var(--kb-050505); }
@@ -62,20 +62,20 @@ body.cc .nav__brand--cal, body:not(.cc) .nav__brand--cc { display: none; }
 .cm-nota a { color: var(--white); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 600px) {
     .cm-hola { display: none; }
-    .nav .cc-texto { font-size: .85rem; letter-spacing: .2em; }
+    .nav .cc-texto { font-size: 13px; letter-spacing: .2em; }
     .nav__links.nav__links--static { flex-wrap: wrap; justify-content: flex-end; gap: .5rem .9rem; min-width: 0; }
-    .cc-ruta { font-size: .8rem; }
+    .cc-ruta { font-size: 13px; }
 }
 
 /* Celular: encabezado ordenado en filas (marca · ruta · menú), sin que la ruta se monte sobre la marca. */
 @media (max-width: 700px) {
     .nav { flex-wrap: wrap; row-gap: .55rem; padding-top: .6rem; padding-bottom: .6rem; }
     .nav__brand img { width: 32px; height: 32px; }
-    .nav__brand span { font-size: .95rem; line-height: 1.05; }
+    .nav__brand span { font-size: 16px; line-height: 1.05; }
     .nav .cc-marca img { max-height: 40px; }
-    .nav__links.nav__links--static { order: 2; flex: 1 1 100%; justify-content: flex-start; align-items: center; gap: .45rem 1.1rem; font-size: .82rem; padding-top: .55rem; border-top: 1px solid var(--line); }
-    .nav__links--static .cc-ruta { flex: 1 1 100%; order: -1; font-size: .78rem; gap: .25rem .45rem; }
-    .nav__links--static .cm-salir { margin-left: auto; padding: .25rem .7rem; font-size: .78rem; }
+    .nav__links.nav__links--static { order: 2; flex: 1 1 100%; justify-content: flex-start; align-items: center; gap: .45rem 1.1rem; font-size: 13px; padding-top: .55rem; border-top: 1px solid var(--line); }
+    .nav__links--static .cc-ruta { flex: 1 1 100%; order: -1; font-size: 13px; gap: .25rem .45rem; }
+    .nav__links--static .cm-salir { margin-left: auto; padding: .25rem .7rem; font-size: 13px; }
 }
 /* Logo de Capital Corp: sin deformarse en ningún tamaño */
 .cc-marca img { width: auto; object-fit: contain; }
@@ -83,4 +83,4 @@ body.cc .nav__brand--cal, body:not(.cc) .nav__brand--cc { display: none; }
 .nav .cc-marca img { height: 44px; max-height: none; }
 .cc-marca--grande img { max-width: 100%; height: auto; }
 @media (max-width: 700px) { .nav .cc-marca img { height: 34px; } }
-.cm-prox { display: block; margin-top: .45rem; font-size: .78rem; color: var(--kt-D9AE5B); text-transform: none; letter-spacing: 0; }
+.cm-prox { display: block; margin-top: .45rem; font-size: 13px; color: var(--kt-D9AE5B); text-transform: none; letter-spacing: 0; }

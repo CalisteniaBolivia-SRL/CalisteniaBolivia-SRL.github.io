@@ -7,7 +7,7 @@
 <title>Roles del ERP · Centro de mando</title>
 <link rel="icon" href="../images/132458707.png">
 <script src="embebido.js?v=2"></script>
-<link rel="stylesheet" href="tablero-base.css?v=2">
+<link rel="stylesheet" href="tablero-base.css?v=3">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -27,10 +27,10 @@
 </script>
 <style>
   .rl { max-width: 980px; margin: 0 auto; padding: 24px 16px 56px; display: flex; flex-direction: column; gap: 16px; }
-  .rl h1 { font-family: "Arial Black", Impact, sans-serif; font-weight: 400; font-size: clamp(24px, 4vw, 34px); text-transform: uppercase; margin: 0; }
-  .rl-muted { margin: 0; color: var(--kt-A4A8AF); font-size: 14px; line-height: 1.55; }
+  .rl h1 { font-family: "Arial Black", Impact, sans-serif; font-weight: 400; font-size: 32px; text-transform: uppercase; margin: 0; }
+  .rl-muted { margin: 0; color: var(--kt-A4A8AF); font-size: 16px; line-height: 1.55; }
   .rl-paises { display: flex; gap: 0; border-bottom: 1px solid var(--kl-2B2E33); }
-  .rl-paises button { font: inherit; font-weight: 600; font-size: 14px; color: var(--kt-A4A8AF); background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 16px; cursor: pointer; }
+  .rl-paises button { font: inherit; font-weight: 600; font-size: 16px; color: var(--kt-A4A8AF); background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 16px; cursor: pointer; }
   .rl-paises button.is-on { color: var(--kt-FFFFFF); border-bottom-color: #E30613; }
   .rl-lista { display: flex; flex-direction: column; gap: 8px; }
   .rl-rol { background: var(--kb-16181B); border: 1px solid var(--kl-2B2E33); }
@@ -43,38 +43,38 @@
   .rl-rol[open] > summary { border-bottom: 1px solid var(--kl-2B2E33); }
   .rl-cuerpo { padding: 16px 16px 16px; display: flex; flex-direction: column; gap: 16px; }
   .rl-gente { color: var(--kt-A4A8AF); font-size: 13px; margin: 0; }
-  .rl-area h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--kt-A4A8AF); font-weight: 600; }
+  .rl-area h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--kt-A4A8AF); font-weight: 600; }
   .rl-mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
-  .rl-mods label { display: flex; gap: 8px; align-items: flex-start; padding: 8px 16px; border: 1px solid var(--kl-2B2E33); cursor: pointer; font-size: 14px; }
-  .rl-mods label small { display: block; color: var(--kt-A4A8AF); font-size: 12px; }
+  .rl-mods label { display: flex; gap: 8px; align-items: flex-start; padding: 8px 16px; border: 1px solid var(--kl-2B2E33); cursor: pointer; font-size: 16px; }
+  .rl-mods label small { display: block; color: var(--kt-A4A8AF); font-size: 13px; }
   .rl-mods input { width: 18px; height: 18px; accent-color: #E30613; flex: none; margin-top: 1px; }
   .rl-acc { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .rl-btn { font: inherit; font-weight: 600; font-size: 14px; color: var(--kt-0D0E10); background: var(--kb-FFFFFF); border: 0; padding: 8px 16px; cursor: pointer; }
+  .rl-btn { font: inherit; font-weight: 600; font-size: 16px; color: var(--kt-0D0E10); background: var(--kb-FFFFFF); border: 0; padding: 8px 16px; cursor: pointer; }
   .rl-btn.is-sec { color: var(--kt-FFFFFF); background: none; border: 1px solid var(--kl-3A3E44); }
   .rl-btn:disabled { opacity: .5; cursor: default; }
-  .rl-msg { color: var(--kt-A4A8AF); font-size: 14px; }
+  .rl-msg { color: var(--kt-A4A8AF); font-size: 16px; }
   .rl-msg.is-ok { color: var(--kt-6FBF95); } .rl-msg.is-bad { color: var(--kt-E5736B); }
-  .rl-sep { color: var(--kt-A4A8AF); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin: 8px 0 0; }
-.rl-rapida h2, .rl-personas h2 { font-size: 15px; letter-spacing: .06em; text-transform: uppercase; margin: 8px 0; }
+  .rl-sep { color: var(--kt-A4A8AF); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; margin: 8px 0 0; }
+.rl-rapida h2, .rl-personas h2 { font-size: 16px; letter-spacing: .06em; text-transform: uppercase; margin: 8px 0; }
   .rl-tabla { display: flex; flex-direction: column; border: 1px solid var(--kl-2B2E33); }
   .rl-fila { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(220px, 1.2fr) minmax(90px, auto); gap: 8px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--kl-2B2E33); }
-  .rl-fila:first-child { border-top: 0; } .rl-c1 small { display: block; color: var(--kt-A4A8AF); font-size: 12px; }
-  .rl-mini { font: inherit; font-size: 12px; color: var(--kt-A4A8AF); background: none; border: 0; text-decoration: underline; cursor: pointer; text-transform: none; letter-spacing: 0; }
-  .rl-res { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; } .rl-persona { border: 1px solid var(--kl-2B2E33); padding: 8px 16px; } .rl-persona small { display: block; color: var(--kt-A4A8AF); font-size: 12px; }
-  .rl-entrada { border: 1px solid var(--kl-2B2E33); border-left: 4px solid #E30613; padding: 16px 16px; } .rl-entrada.is-on { border-left-color: #6FBF95; } .rl-entrada h2 { margin: 0 0 8px; font-size: 18px; } .rl-entrada p { margin: 8px 0; } .rl-entrada ul { margin: 8px 0 16px; padding-left: 24px; }
+  .rl-fila:first-child { border-top: 0; } .rl-c1 small { display: block; color: var(--kt-A4A8AF); font-size: 13px; }
+  .rl-mini { font: inherit; font-size: 13px; color: var(--kt-A4A8AF); background: none; border: 0; text-decoration: underline; cursor: pointer; text-transform: none; letter-spacing: 0; }
+  .rl-res { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; } .rl-persona { border: 1px solid var(--kl-2B2E33); padding: 8px 16px; } .rl-persona small { display: block; color: var(--kt-A4A8AF); font-size: 13px; }
+  .rl-entrada { border: 1px solid var(--kl-2B2E33); border-left: 4px solid #E30613; padding: 16px 16px; } .rl-entrada.is-on { border-left-color: #6FBF95; } .rl-entrada h2 { margin: 0 0 8px; font-size: 16px; } .rl-entrada p { margin: 8px 0; } .rl-entrada ul { margin: 8px 0 16px; padding-left: 24px; }
   @media (max-width: 640px) { .rl-fila { grid-template-columns: 1fr; } }
 .rl-sel{font:inherit;padding:8px 16px;border:1px solid var(--kl-444444);background:var(--kb-111111);color:var(--kt-FFFFFF);border-radius:0}
-  .rl-atc { margin-top: 24px; } .rl-atc h3 { font-size: 15px; margin: 0 0 8px; }
+  .rl-atc { margin-top: 24px; } .rl-atc h3 { font-size: 16px; margin: 0 0 8px; }
   .rl-tabla { border-collapse: collapse; width: 100%; font-size: 13px; } .rl-tabla th, .rl-tabla td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--kl-2B2E33); vertical-align: top; }
   .rl-tabla th { color: var(--kt-8D9299); font-weight: 600; } .rl-tabla td.is-ok { color: var(--kt-6FCF97, #6FCF97); } .rl-tabla td.is-bad { color: var(--kt-E5736B); }
   .rl-niv { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--kl-2B2E33); }
-  .rl-niv small { display: block; color: var(--kt-A4A8AF); font-size: 12px; margin-top: 2px; } .rl-niv select { flex: 0 0 auto; }
+  .rl-niv small { display: block; color: var(--kt-A4A8AF); font-size: 13px; margin-top: 2px; } .rl-niv select { flex: 0 0 auto; }
 </style>
-<link rel="stylesheet" href="sobrio.css?v=10">
-<link rel="stylesheet" href="sala.css?v=4">
-<link rel="stylesheet" href="visual.css?v=2">
-<link rel="stylesheet" href="tema.css?v=7">
-<script src="tema.js?v=9"></script>
+<link rel="stylesheet" href="sobrio.css?v=11">
+<link rel="stylesheet" href="sala.css?v=5">
+<link rel="stylesheet" href="visual.css?v=3">
+<link rel="stylesheet" href="tema.css?v=8">
+<script src="tema.js?v=10"></script>
 </head>
 <body>
 <div class="cm-barra"><a href="./">← Centro de mando</a><a href="modulos.html">Módulos por país</a><a href="manual.html#roles">Manual</a><span class="cm-quien" id="cm-quien"></span></div>

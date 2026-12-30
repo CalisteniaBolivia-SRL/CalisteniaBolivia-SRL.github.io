@@ -103,7 +103,7 @@
             var tit = el("input", { type: "text", maxlength: 60, value: b.titulo || "", "aria-label": "Nombre del bloque", style: "font-weight:700" });
             tit.oninput = function () { b.titulo = tit.value; };
             var bl = el("div", { class: "pc-bloque" }, [el("div", { class: "op-acc" }, [tit, el("button", { type: "button", class: "op-link", text: "Quitar bloque", onclick: function () { leer(); c.bloques.splice(bi, 1); pintar(); } })]),
-                el("div", { class: "pc-ej op-muted", style: "font-size:11px" }, ["Ejercicio", "Series", "Reps / tiempo", "Descanso", "Video (link)", "Nota", ""].map(function (t) { return el("span", { text: t }); }))]);
+                el("div", { class: "pc-ej op-muted", style: "font-size:13px" }, ["Ejercicio", "Series", "Reps / tiempo", "Descanso", "Video (link)", "Nota", ""].map(function (t) { return el("span", { text: t }); }))]);
             b.ejercicios.forEach(function (x, xi) {
                 var campo = function (k, ph, max) { var i = el("input", { type: "text", maxlength: max || 80, value: x[k] || "", placeholder: ph, "aria-label": ph }); i.oninput = function () { x[k] = i.value; }; return i; };
                 bl.appendChild(el("div", { class: "pc-ej" }, [campo("nombre", "Dominadas"), campo("series", "4", 10), campo("reps", "8", 20), campo("descanso", "90 s", 20), campo("video", "https://…", 300), campo("nota", "Escápulas activas", 200),

@@ -84,13 +84,13 @@
         var b = function (t, e, clase) { return el("button", { type: "button", class: "op-btn" + (clase ? " " + clase : ""), text: t, onclick: function () { marcar(a, e, nota.value); } }); };
         return el("article", { class: "rb-alerta is-" + a.gravedad + (est !== "nueva" ? " is-hecha" : "") }, [
             el("div", { class: "rb-linea" }, [
-                el("b", { style: "font-size:1.02rem", text: a.cliente || "Cliente sin nombre" }),
+                el("b", { style: "font-size:16px", text: a.cliente || "Cliente sin nombre" }),
                 el("span", { class: "op-chip " + (a.gravedad === "alta" ? "is-bad" : a.gravedad === "media" ? "is-warn" : ""), text: "Gravedad " + L.GRAVEDAD[a.gravedad].toLowerCase() }),
                 est !== "nueva" ? el("span", { class: "op-chip " + (est === "confirmada" ? "is-bad" : "is-ok"), text: L.ESTADOS[est] + (a.revisado_por ? " · " + a.revisado_por : "") }) : null,
                 el("span", { class: "op-muted", text: a.motivo || "" })
             ]),
             pasos,
-            paquete ? el("span", { class: "op-muted", style: "font-size:12px", text: "Paquete: " + paquete }) : null,
+            paquete ? el("span", { class: "op-muted", style: "font-size:13px", text: "Paquete: " + paquete }) : null,
             el("div", { class: "rb-linea" }, [nota, b("Revisada", "revisada"), b("Robo confirmado", "confirmada", "is-rojo"), b("Descartar", "descartada"),
                 est !== "nueva" ? b("Volver a pendiente", "nueva") : null,
                 M.cliente ? null : el("button", { type: "button", class: "op-btn", text: "Ver todo de este cliente", onclick: function () { M.cliente = a.key_usuario; M.estado = "todas"; pintar(); } })])
