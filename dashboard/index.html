@@ -22,7 +22,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Saira:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../index.css">
     <link rel="stylesheet" href="dasboard.css?v=10">
-    <link rel="stylesheet" href="capital.css?v=10">
+    <link rel="stylesheet" href="capital.css?v=11">
 <link rel="stylesheet" href="sobrio.css?v=13">
 <link rel="stylesheet" href="sala.css?v=5">
 <link rel="stylesheet" href="portal-buscar.css?v=3">
@@ -69,37 +69,37 @@
         </section>
         <div class="cc-opciones">
             <a class="cc-opcion" id="cc-holding" href="holding.html" style="display:none;color:inherit;text-decoration:none">
-                <span class="cc-opcion__nombre">Capital Corp · <span class="red">vista general</span></span>
-                <span class="cc-opcion__det">Todas las empresas del grupo en una pantalla</span>
+                <span class="cc-logo"><img class="en-logo--noche" src="../images/logos/capital-noche.webp" width="720" height="146" style="width:211px" alt="Capital Corp Holdings"><img class="en-logo--dia" src="../images/logos/capital-dia.webp" width="720" height="146" style="width:211px" alt="Capital Corp Holdings"></span>
+                <span class="cc-opcion__det">Vista general de todas las empresas</span>
                 <span class="cc-opcion__pie"><span>Grupo · USD</span><b>Entrar →</b></span>
             </a>
             <button type="button" class="cc-opcion" data-empresa="calistenia">
-                <img class="en-logo en-logo--noche" src="../images/calistenia-logo-blanco.webp" width="720" height="214" alt="Calistenia Company"><img class="en-logo en-logo--dia" src="../images/calistenia-logo-negro.webp" width="720" height="214" alt="Calistenia Company">
+                <span class="cc-logo"><img class="en-logo--noche" src="../images/logos/calistenia-noche.webp" width="720" height="211" style="width:175px" alt="Calistenia Company"><img class="en-logo--dia" src="../images/logos/calistenia-dia.webp" width="720" height="211" style="width:175px" alt="Calistenia Company"></span>
                 <span class="cc-opcion__det">Gimnasios de calistenia</span>
                 <span class="cc-opcion__pie"><span>Bolivia y Paraguay</span><b>Entrar →</b></span>
             </button>
             <button type="button" class="cc-opcion" id="cc-hybrid" disabled>
-                <img class="cc-logo-oscuro" src="../images/hybrid-logo.webp" width="585" height="165" alt="Hybrid by Calistenia Bolivia">
+                <span class="cc-logo"><img class="en-logo--noche" src="../images/logos/hybrid-noche.webp" width="559" height="147" style="width:185px" alt="Hybrid by Calistenia Bolivia"><img class="en-logo--dia" src="../images/logos/hybrid-dia.webp" width="559" height="147" style="width:185px" alt="Hybrid by Calistenia Bolivia"></span>
                 <span class="cc-opcion__det">Gimnasio y franquicias</span>
                 <span class="cc-opcion__pie"><span>Bolivia · Bs</span><b id="cc-hybrid-pie">En preparación</b></span>
             </button>
             <a class="cc-opcion" id="cc-xtreme" href="hybrid-xtreme.html?empresa=xtreme" style="display:none;color:inherit;text-decoration:none">
-                <img src="../images/xtreme-fitness-logo.webp" width="368" height="102" alt="Xtreme Fitness & Wellness">
+                <span class="cc-logo"><img src="../images/logos/xtreme-fitness-noche.webp" width="357" height="94" style="width:185px" alt="Xtreme Fitness &amp; Wellness"></span>
                 <span class="cc-opcion__det">Gimnasio · Paraguá · sin ERP por ahora</span>
                 <span class="cc-opcion__pie"><span>Bolivia · Bs</span><b>Entrar →</b></span>
             </a>
             <a class="cc-opcion" id="cc-extreme" href="https://capitalcorp-holdings.github.io/extreme-nutrition/" style="display:none;color:inherit;text-decoration:none">
-                <img src="../images/extreme-nutrition-logo.png" width="640" height="208" alt="Xtreme Nutrition">
+                <span class="cc-logo"><img src="../images/logos/xtreme-nutrition-noche.webp" width="522" height="180" style="width:162px" alt="Xtreme Nutrition"></span>
                 <span class="cc-opcion__det">Suplementos · app propia, sin ERP</span>
                 <span class="cc-opcion__pie"><span>Bolivia · Bs</span><b>Entrar →</b></span>
             </a>
             <button type="button" class="cc-opcion" id="cc-pavel" style="display:none">
-                <img src="../images/pavelcorp-logo.webp" width="645" height="260" alt="Pavelcorp SRL · Holding inmobiliaria">
+                <span class="cc-logo"><img class="en-logo--noche" src="../images/logos/pavelcorp-noche.webp" width="590" height="200" style="width:163px" alt="Pavelcorp SRL · Holding inmobiliaria"><img class="en-logo--dia" src="../images/logos/pavelcorp-dia.webp" width="590" height="200" style="width:163px" alt="Pavelcorp SRL · Holding inmobiliaria"></span>
                 <span class="cc-opcion__det">Holding inmobiliaria</span>
                 <span class="cc-opcion__pie"><span>Bolivia y Paraguay</span><b>Entrar →</b></span>
             </button>
             <button type="button" class="cc-opcion cc-inm" id="cc-sp" style="display:none">
-                <img class="cc-logo-oscuro" src="../images/sp-logo.webp" width="798" height="320" alt="S&amp;P Desarrolladora">
+                <span class="cc-logo"><img class="en-logo--noche" src="../images/logos/sp-noche.webp" width="720" height="251" style="width:161px" alt="S&amp;P Desarrolladora"><img class="en-logo--dia" src="../images/logos/sp-dia.webp" width="720" height="251" style="width:161px" alt="S&amp;P Desarrolladora"></span>
                 <span class="cc-opcion__det" id="cc-sp-det">Plazas comerciales y urbanización</span>
                 <span class="cc-opcion__pie"><span>Bolivia y Paraguay</span><b>Entrar →</b></span>
             </button>
@@ -140,7 +140,7 @@
                 <span class="cc-opcion__pie"><span>Bs</span><b>Entrar →</b></span>
             </a>
             <a class="cc-opcion" href="inmuebles.html?e=pavel-py" style="color:inherit;text-decoration:none">
-                <img class="cc-logo-oscuro" src="../images/proverbios-logo.webp" width="496" height="320" alt="Proverbios EAS">
+                <span class="cc-logo"><img class="en-logo--noche" src="../images/logos/proverbios-noche.webp" width="447" height="275" style="width:98px" alt="Proverbios EAS"><img class="en-logo--dia" src="../images/logos/proverbios-dia.webp" width="447" height="275" style="width:98px" alt="Proverbios EAS"></span>
                 <span><span class="cc-opcion__nombre">Paraguay</span><br><span class="cc-opcion__det">Proverbios EAS · inmuebles propios alquilados a terceros</span></span>
                 <span class="cc-opcion__pie"><span>Gs</span><b>Entrar →</b></span>
             </a>
