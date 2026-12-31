@@ -50,9 +50,20 @@
     function sha256(texto) { return crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto)).then(function (h) { return b64url(new Uint8Array(h)); }); }
     function formulario(obj) { return Object.keys(obj).filter(function (k) { return obj[k] != null; }).map(function (k) { return encodeURIComponent(k) + "=" + encodeURIComponent(obj[k]); }).join("&"); }
 
+    /* Calistenia puede olvidar el registro de este navegador: ahí rechaza todo y la página de ingreso da error. Antes de ir a
+       ingresar se le pregunta (con un permiso falso, que no abre nada): solo si dice que no lo conoce, se registra de nuevo. */
+    function registroOlvidado(id) {
+        return fetch(TOKEN, {
+            method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: formulario({ grant_type: "refresh_token", refresh_token: "comprobar", client_id: id }), signal: hasta(8000)
+        }).then(function (r) { return r.json(); }).then(function (d) { return !!d && d.error === "invalid_client"; }).catch(function () { return false; });
+    }
     function cliente() {
         var c = leer(K.cliente);
-        if (c && c.client_id) return Promise.resolve(c.client_id);
+        if (c && c.client_id) return registroOlvidado(c.client_id).then(function (olvidado) { if (!olvidado) return c.client_id; guardar(K.cliente, null); return registrar(); });
+        return registrar();
+    }
+    function registrar() {
         return fetch(REGISTER, {
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
