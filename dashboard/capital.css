@@ -85,6 +85,8 @@ body.cc .nav__brand--cal, body:not(.cc) .nav__brand--cc { display: none; }
 @media (max-width: 700px) { .nav .cc-marca img { height: 34px; } }
 .cm-prox { display: block; margin-top: .45rem; font-size: 13px; color: var(--kt-D9AE5B); text-transform: none; letter-spacing: 0; }
 
-/* Logo de Calistenia sin fondo: letras blancas en oscuro, negras en blanco; el rojo de la marca no cambia. */
-.en-logo { filter: none !important; }
+/* Logos de las empresas (images/logos): sin fondo, todos con la misma superficie y centrados en la misma franja, así ninguno pesa más que otro.
+   Cada uno tiene versión noche y día. Logo nuevo: ancho = raíz(9000 × ancho/alto), con 60 px de alto como mucho. */
+.cc-logo { display: flex; align-items: center; height: 64px; }
+.cc-opcion .cc-logo img { height: auto; max-width: 100%; filter: none !important; mix-blend-mode: normal !important; }
 :root:not([data-theme="light"]) .en-logo--dia, :root[data-theme="light"] .en-logo--noche { display: none !important; }
