@@ -81,7 +81,7 @@
     function pintar() {
         if (estado.ok !== false || oculto()) { if (capa) { capa.remove(); capa = null; } return; }
         if (!capa) {
-            capa = el("div", "position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:2147482000;width:min(640px,calc(100vw - 20px));font-family:inherit");
+            capa = el("div", "position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147482000;width:min(640px,calc(100vw - 20px));font-family:inherit");
             capa.setAttribute("role", "status"); capa.setAttribute("aria-live", "polite");
             document.body.appendChild(capa);
         }
