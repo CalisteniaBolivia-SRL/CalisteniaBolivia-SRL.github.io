@@ -84,3 +84,7 @@ body.cc .nav__brand--cal, body:not(.cc) .nav__brand--cc { display: none; }
 .cc-marca--grande img { max-width: 100%; height: auto; }
 @media (max-width: 700px) { .nav .cc-marca img { height: 34px; } }
 .cm-prox { display: block; margin-top: .45rem; font-size: 13px; color: var(--kt-D9AE5B); text-transform: none; letter-spacing: 0; }
+
+/* Logo de Calistenia sin fondo: letras blancas en oscuro, negras en blanco; el rojo de la marca no cambia. */
+.en-logo { filter: none !important; }
+:root:not([data-theme="light"]) .en-logo--dia, :root[data-theme="light"] .en-logo--noche { display: none !important; }
