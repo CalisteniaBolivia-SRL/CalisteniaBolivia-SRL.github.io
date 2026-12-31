@@ -125,3 +125,10 @@ for (const pais of ["bolivia", "paraguay"]) test(pais + ": guardar después de l
   assert.equal((await g({ contenido: Object.assign({}, CONT, { imagen: "https://a.test/x.jpg" }) })).probada, false); await falla(w.pedir(DIR, "aprobar", { id, esperado: 2 }), /prueba/, 409);
   await w.pedir(MKT, "probar", { id, correo: "prueba@ejemplo.test" }); await g({ contenido: Object.assign({}, CONT, { imagen: "https://a.test/x.jpg" }) }); assert.ok((await w.pedir(DIR, "aprobar", { id, esperado: 2 })).ok);
 });
+for (const pais of ["bolivia", "paraguay"]) test(pais + ": sin saldo o en el límite de Bird espera, dice por qué y después sigue sola", si, async () => {
+  const w = mundo(pais), id = await w.lista(); await w.pedir(DIR, "aprobar", { id, esperado: 2 }); const antes = w.db.D.get("crm_correo_dia/2026-12-29").n;
+  for (const [f, re] of [[{ status: 429, datos: { error: { code: "E04017", message: "This organization has reached its daily email send limit." } } }, /por día/], [{ status: 429, datos: { error: { code: "E04015" } } }, /por mes/], [{ status: 402, datos: { error: { code: "E07001" } } }, /saldo/], [{ status: 429, datos: {} }, /más despacio/]]) {
+    w.falla = f; await w.m.vuelta(); const c = w.camp(id); assert.equal(c.estado, "enviando"); assert.match(c.aviso, re); assert.equal(c.revisar, 0); assert.equal(w.db.D.get("crm_correo_dia/2026-12-29").n, antes);
+  }
+  w.falla = null; await w.m.vuelta(); assert.equal(w.envios.length, 1); assert.equal(w.camp(id).enviados, 2); assert.equal(w.camp(id).estado, "enviada"); assert.equal(w.camp(id).aviso, null);
+});

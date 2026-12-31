@@ -118,6 +118,7 @@ function crear(deps) {
             await comun("cfg").doc("general").set({ tope_dia: L.entero(b.tope_dia, 1, 50000, 50), seguimiento: !!b.seguimiento, por: A.uid, fecha: iso() }); return { ok: true };
         }
     };
+    const espera = (z) => { const e = JSON.stringify(z.datos || ""); return "En espera, sigue sola: " + (z.status === 402 ? "la cuenta de Bird no tiene saldo." : /E04017|daily/i.test(e) ? "se llegó al límite de correos por día del plan de Bird." : /E04015|E04067|monthly|included in its plan/i.test(e) ? "se llegó al límite de correos por mes del plan de Bird." : "Bird pidió ir más despacio."); };
     const porque = (z) => C.corto((z.datos && (z.datos.message || z.datos.detail || (z.datos.error && z.datos.error.message))) || "respuesta " + z.status, 200);
     async function atender(b, token) {
         const pais = b.pais === "paraguay" ? "paraguay" : "bolivia", A = accesoDe(token, pais, ahora()), a = String(b.accion || "");
@@ -159,9 +160,9 @@ function crear(deps) {
         });
         if (paso.fin || paso.nada) return paso;
         let z; try { z = await deps.bird("POST", "/v1/email/batches", { messages: paso.dest.map((p) => mensaje(c.contenido, p, pais, paso.k, c.id)) }, "crm-correo/" + l.id); } catch (e) { return { fin: true }; }   // sin respuesta: se reintenta con la misma clave
-        if (z.status === 202) { await db.runTransaction(async (t) => { const d = await t.get(rc); t.update(rl, { estado: "enviada", fecha: iso(), dest: paso.dest.map((p) => ({ id: p.id })) }); t.update(rc, { enviados: (d.data().enviados || 0) + paso.dest.length }); }); return { ok: paso.dest.length }; }
-        /* 429: no salió nada. La tanda vuelve a la cola y se devuelve su lugar en el tope del día. */
-        if (z.status === 429) { await db.runTransaction(async (t) => { const r = comun("dia").doc(hoy(PAISES.bolivia.tz)), d = await t.get(r); t.update(rl, { estado: "pendiente" }); if (d.exists) t.set(r, { n: Math.max(0, (d.data().n || 0) - paso.dest.length), fecha: iso() }); }); return { fin: true }; }
+        if (z.status === 202) { await db.runTransaction(async (t) => { const d = await t.get(rc); t.update(rl, { estado: "enviada", fecha: iso(), dest: paso.dest.map((p) => ({ id: p.id })) }); t.update(rc, Object.assign({ enviados: (d.data().enviados || 0) + paso.dest.length }, d.data().estado === "enviando" ? { aviso: null } : {})); }); return { ok: paso.dest.length }; }
+        /* 429 (límite de Bird) y 402 (sin saldo): no salió nada. La tanda vuelve a la cola, se devuelve su lugar en el tope del día y se dice por qué espera. */
+        if (z.status === 429 || z.status === 402) { await db.runTransaction(async (t) => { const r = comun("dia").doc(hoy(PAISES.bolivia.tz)), d = await t.get(r), v = (await t.get(rc)).data(); t.update(rl, { estado: "pendiente" }); if (v.estado === "enviando") t.update(rc, { aviso: espera(z) }); if (d.exists) t.set(r, { n: Math.max(0, (d.data().n || 0) - paso.dest.length), fecha: iso() }); }); return { fin: true }; }
         if (z.status >= 500 || (z.status === 409 && /progress/i.test(JSON.stringify(z.datos || "")))) return { fin: true };
         await db.runTransaction(async (t) => { const d = await t.get(rc); t.update(rl, { estado: "error", error: porque(z) }); t.update(rc, { estado: d.data().estado === "cancelada" ? "cancelada" : "pausada", aviso: "Bird rechazó una tanda de " + paso.dest.length + ": " + porque(z), revisar: (d.data().revisar || 0) + paso.dest.length }); });
         return { fin: true };
