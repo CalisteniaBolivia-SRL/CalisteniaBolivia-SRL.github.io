@@ -1,0 +1,73 @@
+/* =====================================================================================================
+   Entrada del centro de mando (pedido del director, 30/12/2026): Calistenia es la empresa principal del grupo.
+   1 Elegir empresa: Calistenia primero y a todo el ancho; el resto debajo, parejo.
+   2 Portal: encabezado con el logo y el buscador al lado; las áreas como un directorio (nombre a la izquierda, módulos a la derecha).
+   Solo la usa index.html. Igual en Bolivia, Paraguay e Hybrid. Se carga después de visual.css y antes de tema.css.
+   ===================================================================================================== */
+
+/* Logo sin fondo: letras blancas en oscuro, negras en blanco; el rojo de la marca no cambia. */
+.en-logo { filter: none !important; }
+:root:not([data-theme="light"]) .en-logo--dia, :root[data-theme="light"] .en-logo--noche { display: none !important; }
+
+/* ---------- 1 · Elegir empresa ---------- */
+#cc-empresa { justify-content: flex-start; min-height: 0; gap: var(--e-4); padding-top: var(--e-6); }
+#cc-empresa .cc-paso__cab { gap: var(--e-1); }
+#cc-empresa .cc-opciones { gap: var(--e-2); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#cc-empresa .cc-opcion { min-height: 176px; padding: var(--e-3); gap: var(--e-2); }
+#cc-empresa .cc-opcion:not(.cc-principal) img { height: 40px; align-self: flex-start; }
+#cc-empresa #cc-xtreme img { width: 96px; object-fit: cover; object-position: center; object-view-box: inset(36% 17% 36% 17%); }
+#cc-empresa .cc-opcion:not(.cc-principal) .cc-opcion__nombre { font-size: 16px; line-height: 1.25; min-height: 40px; }
+#cc-empresa .cc-opcion:not(.cc-principal) .cc-opcion__det { font-size: 13px; }
+#cc-empresa .cc-principal { grid-column: 1 / -1; min-height: 264px; padding: var(--e-4); border-top: 2px solid #E30613; }
+#cc-empresa .cc-principal img { height: 104px; align-self: flex-start; }
+#cc-empresa .cc-principal .cc-opcion__det { color: var(--kt-FFFFFF); }
+#cc-empresa .cc-principal .cc-opcion__pie b { padding: var(--e-1) var(--e-3); background: #E30613; color: #FFFFFF; }
+@media (max-width: 900px) { #cc-empresa .cc-opciones { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+    #cc-empresa { padding-top: var(--e-3); gap: var(--e-3); }
+    #cc-empresa .cc-opciones { gap: var(--e-1); }
+    #cc-empresa .cc-opcion { padding: var(--e-2); min-height: 152px; }
+    #cc-empresa .cc-principal { min-height: 208px; padding: var(--e-3) var(--e-2); }
+    #cc-empresa .cc-principal img { height: auto; width: min(100%, 288px); }
+    #cc-empresa .cc-opcion:not(.cc-principal) .cc-opcion__pie > span { display: none; }
+}
+
+/* ---------- 2 · Portal ---------- */
+/* La barra de arriba usa el mismo ancho que la página: el logo queda en línea con el menú de la izquierda. */
+body:not(.cc) > header.nav { padding-left: max(16px, calc((100vw - 1440px) / 2 + 16px)); padding-right: max(16px, calc((100vw - 1440px) / 2 + 16px)); }
+
+.en-marca { display: flex; align-items: center; gap: var(--e-3); min-width: 0; }
+.en-marca img { flex: none; height: 64px; width: auto; }
+.en-marca > div { min-width: 0; padding-left: var(--e-3); border-left: 1px solid var(--s-linea-2); }
+.en-marca h1 { margin: 0; }
+.en-marca .cm-lead { font-size: 13px; margin-top: var(--e-05) !important; }
+@media (min-width: 1001px) {
+    main.cm:is(#portal, #portal-py, #portal-hy) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 400px); align-content: start; column-gap: var(--e-4) !important; row-gap: var(--e-4) !important; padding-left: var(--e-4); padding-right: var(--e-4); }
+    main.cm:is(#portal, #portal-py, #portal-hy) > * { grid-column: 1 / -1; min-width: 0; }
+    main.cm:is(#portal, #portal-py, #portal-hy) > .cm-hero { grid-column: 1; }
+    main.cm:is(#portal, #portal-py, #portal-hy) > .cm-hero + .pb { grid-column: 2; align-self: center; }
+}
+.cm-hero + .pb { max-width: none; }
+.cm-hero + .pb .pb-campo { padding: 12px 16px; }
+
+/* Áreas: un renglón por área. Un área con un solo módulo ya no deja media pantalla vacía. */
+:is(#equipo, #equipo-py, #equipo-hy) .cm-area-grupo { margin: 0; padding: var(--e-2) 0; gap: var(--e-1); border-top: 1px solid var(--s-linea); }
+:is(#equipo, #equipo-py, #equipo-hy) .cm-area-tit { border: 0; padding: var(--e-1) 0; font-size: 16px !important; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--s-blanco); }
+:is(#equipo, #equipo-py, #equipo-hy) .cm-team--corto { gap: 0 !important; grid-template-columns: repeat(auto-fill, minmax(min(100%, 216px), 1fr)) !important; }
+:is(#equipo, #equipo-py, #equipo-hy) .cm-card.cm-card--corta { background: none !important; box-shadow: none !important; border: 0 !important; border-left: 1px solid var(--s-linea) !important; padding: var(--e-1) var(--e-2) !important; }
+:is(#equipo, #equipo-py, #equipo-hy) .cm-card.cm-card--corta:is(:hover, :focus-visible) { background: var(--v-hover) !important; border-left-color: #E30613 !important; }
+:is(#equipo, #equipo-py, #equipo-hy) .cm-card--corta .cm-area { font-family: inherit; font-weight: 600; text-transform: none; letter-spacing: 0 !important; line-height: 1.3; margin: 0; }
+:is(#equipo, #equipo-py, #equipo-hy) .cm-card--corta .cm-what { color: var(--s-plata-2) !important; line-height: 1.35 !important; }
+@media (min-width: 1001px) {
+    :is(#equipo, #equipo-py, #equipo-hy) .cm-area-grupo:has(> .cm-area-tit) { display: grid; grid-template-columns: 176px minmax(0, 1fr); column-gap: var(--e-3); }
+}
+@media (max-width: 600px) {
+    .en-marca { flex-direction: column; align-items: flex-start; gap: var(--e-2); }
+    .en-marca img { height: 48px; }
+    .en-marca > div { padding-left: 0; border-left: 0; }
+    /* Celular: de a dos y solo el nombre, para no bajar tanto. La aclaración sigue en el buscador. */
+    :is(#equipo, #equipo-py, #equipo-hy) .cm-team--corto { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    :is(#equipo, #equipo-py, #equipo-hy) .cm-card.cm-card--corta { min-height: 48px !important; padding: var(--e-1) !important; justify-content: center; }
+    :is(#equipo, #equipo-py, #equipo-hy) .cm-card--corta .cm-what { display: none; }
+}
+.cm-help { padding: var(--e-3); }

@@ -67,7 +67,7 @@
             main.querySelectorAll(".cm-area-grupo").forEach(function (g, i) {
                 var t = g.querySelector(".cm-area-tit"); if (!t) return;
                 if (!g.id) g.id = "sala-" + sufijo + "-area-" + i;
-                items.push({ id: g.id, texto: t.textContent.trim().replace(/^./, function (c) { return c.toUpperCase(); }).replace(/\B[A-ZÁÉÍÓÚÑ]+/g, function (s) { return s.toLowerCase(); }) });
+                items.push({ id: g.id, texto: t.textContent.trim().replace(/^./, function (c) { return c.toUpperCase(); }).replace(/\B[A-ZÁÉÍÓÚÑ]+/g, function (s) { return s.toLowerCase(); }).replace(/^Crm$/, "CRM") });
             });
             if (!items.some(function (x) { return /-area-/.test(x.id); })) { var eq = document.getElementById(py ? "equipo-py" : "equipo"); if (eq && !eq.hidden) items.push({ id: eq.id, texto: "Tus áreas" }); }
             var mu = document.getElementById(py ? "muro-py" : "muro"); if (mu && !mu.hidden) items.push({ id: mu.id, texto: "Muro de pantallas" });
