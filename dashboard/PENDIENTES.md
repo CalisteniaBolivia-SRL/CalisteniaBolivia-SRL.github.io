@@ -17,6 +17,16 @@ Pestaña de `estudio-mercado.html` (`?tab=ciudades`): mapa de calor por ciudad, 
 - La nota no es un pronóstico de ventas: con nuestras sucursales la relación es débil. No agregar uno sin más datos.
 - Las ubicaciones del Mapa del grupo son exactas (revisadas con Google Maps el 30/12/2026); las del ERP tienen 2 decimales y no se usan acá. Falta: alquiler y poder de compra por barrio (no hay dato público).
 
+## GPS propio para el estudio de mercado (01/01/2027) · PARA DESPUÉS, no empezado
+Pedido del director: un GPS nuestro para salir a recorrer las zonas de «Dónde abrir», que marque el radio y se pueda usar en la pantalla del auto (Apple CarPlay en iPhone, Android Auto en Android). Bolivia y Paraguay, el mismo módulo.
+- **Recorrido**: un botón «Recorrer» en «Dónde abrir» arma la ruta con las zonas elegidas. Tiene que ir POR la avenida (entrada y salida de cada una), no solo llegar al punto; sin volver por la misma avenida; empezar donde está la persona; sacar paradas o arrancar desde cualquiera, y rehacer el orden solo.
+- **Radio**: círculos de 600 m (cadenas) y 1,5 km (gente y gimnasios) alrededor del auto y de cada zona, con la nota, la gente, las cadenas y los gimnasios que caen adentro, al día mientras se mueve.
+- **En la parada**: guardar foto del local, teléfono, precio, metros y nota de voz con su ubicación. Son datos privados: Firestore con reglas, nunca en el repositorio.
+- **Etapa 1, en el celular**: módulo web con mapa, ruta, radio y voz. Límite: la web solo sigue la ubicación con la pantalla prendida y no puede aparecer en CarPlay ni en Android Auto.
+- **Etapa 2, en el auto**: hace falta una app propia instalada. CarPlay pide un permiso especial de Apple para apps de navegación (se solicita y Apple decide); Android Auto pide la revisión de Google Play para apps de auto. Ver si va en la app de supervisores o en una aparte; no en la de clientes.
+- **Por decidir antes de empezar**: qué servicio calcula las rutas y da el tráfico (con costo por uso) o si se usa un mapa libre sin tráfico en vivo.
+- **Mientras tanto**: links de Google Maps. Hasta 9 paradas intermedias en la app; en el navegador del celular, 3.
+
 ## Estudio de mercado interno (29/12/2026) · `mercado-interno.{html,js,css}` + `mercado-interno-logica.js` + `functions/crm-mercado.js`
 Quién compra, mes a mes, por sucursal, género, edad, plan y si es nuevo. Bolivia y Paraguay. No es `estudio-mercado` (compara países).
 - Vive dentro de la función `crm` (acciones `mercado` y `mercado_traer`, Dirección y Administración) y de `crmVuelta` (cuatro veces por día): no hay función nueva. `(py_)crm_mercado_base` (ventas sin nombres) y `(py_)crm_mercado` (cantidades) solo las toca el servidor.
