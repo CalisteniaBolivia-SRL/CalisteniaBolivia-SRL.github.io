@@ -2190,5 +2190,29 @@ service cloud.firestore {
       allow update: if operaPY('cb') && mandaReclPY() && propCambio(totalPY('cb'));
       allow delete: if false;
     }
+    /* GPS de zonas: locales anotados en la calle (gps_local / py_gps_local) y sus fotos o nota de voz (subcolección media). Solo Dirección y Administración de ese país. */
+    function gpsBO() { return permiso('direccion') || permiso('administracion'); }
+    function gpsPY() { return permiso('direccion') || permisoPY('direccion') || permisoPY('administracion'); }
+    function gpsNum(c, max) { return !(c in request.resource.data) || (request.resource.data[c] is number && request.resource.data[c] >= 0 && request.resource.data[c] <= max); }
+    function gpsLocal() {
+      let d = request.resource.data;
+      return soloCampos(['lat', 'lon', 'fecha', 'por', 'por_id', 'ciudad', 'zona', 'calle', 'nota', 'tel', 'precio', 'moneda', 'm2', 'altura', 'parqueo', 'texto', 'fotos', 'audio', 'act'])
+        && d.lat is number && d.lat >= -90 && d.lat <= 90 && d.lon is number && d.lon >= -180 && d.lon <= 180 && d.fecha is string && d.fecha.size() <= 30 && d.act is string && d.act.size() <= 30
+        && texto('por', 80) && texto('por_id', 128) && texto('ciudad', 80) && texto('zona', 120) && texto('calle', 160) && texto('tel', 40) && texto('moneda', 4) && texto('parqueo', 4) && texto('texto', 1000)
+        && gpsNum('nota', 100) && gpsNum('precio', 10000000000) && gpsNum('m2', 1000000) && gpsNum('altura', 1000) && gpsNum('fotos', 6) && d.get('audio', false) is bool;
+    }
+    function gpsMedia(m) { let d = request.resource.data; return m.matches('m[0-5]') && soloCampos(['t', 'd']) && d.t in ['foto', 'audio'] && d.d is string && d.d.size() <= 1000000 && d.d.matches('data:(image|audio|video)/.*'); }
+    match /gps_local/{id} {
+      allow read, delete: if gpsBO();
+      allow create: if gpsBO() && gpsLocal() && request.resource.data.get('por_id', '') == yo();
+      allow update: if gpsBO() && gpsLocal() && request.resource.data.get('por_id', '') == resource.data.get('por_id', '');
+      match /media/{m} { allow read, delete: if gpsBO(); allow create, update: if gpsBO() && gpsMedia(m); }
+    }
+    match /py_gps_local/{id} {
+      allow read, delete: if gpsPY();
+      allow create: if gpsPY() && gpsLocal() && request.resource.data.get('por_id', '') == yo();
+      allow update: if gpsPY() && gpsLocal() && request.resource.data.get('por_id', '') == resource.data.get('por_id', '');
+      match /media/{m} { allow read, delete: if gpsPY(); allow create, update: if gpsPY() && gpsMedia(m); }
+    }
   }
 }

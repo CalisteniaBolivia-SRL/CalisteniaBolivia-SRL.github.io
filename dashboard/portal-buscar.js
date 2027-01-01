@@ -12,7 +12,7 @@
         ingresos_anio: "ventas anual mensual plata", puntos: "alquiler servicios basicos luz agua sueldos planilla proveedores egresos gastos costos prestamos deudas crowdfunding bancos creditos finiquito cuentas por pagar",
         proyectado: "proyeccion futuro egresos gastos costos deuda crowdfunding historial", plan_expansion: "crecer precio inversion", construir_vender: "obra civil construccion kit equipos nuevas",
         migracion_franquicia: "vender sucursales deuda", franquicias: "regalia franquiciado contrato", vender_franquicias: "crecer nuevas", mercado_interno: "clientes edad genero plan",
-        estudio_mercado: "paises impuestos america", direccion: "semaforo alertas proyeccion", administracion: "cajas molinetes comisiones turnos", contabilidad: "banco nit impuestos facturas precios convenios",
+        gps_zonas: "mapa ruta recorrido navegador waze local alquiler avenida radio auto carplay", estudio_mercado: "paises impuestos america", direccion: "semaforo alertas proyeccion", administracion: "cajas molinetes comisiones turnos", contabilidad: "banco nit impuestos facturas precios convenios",
         debito: "tarjeta cuotas rechazados planes web cobro", conciliacion: "banco extracto transferencias", supervision: "zona reemplazos supervisor", ruta: "visitas supervisor recorrido", tracker: "gps mapa supervisor",
         ubicacion: "gps mapa jornada marcar entrada", clientes_app: "mapa calor aplicacion", muro_pcs: "pantallas video wall television", camaras_sucursales: "grabador dvr video", robos: "seguridad alertas camaras",
         computadoras: "pc control remoto", entrenando: "quien esta en clase foto asistencia", records: "marcas tele", automatizaciones: "robot automatico cierre renovaciones", equipo: "chat mensajes personal",

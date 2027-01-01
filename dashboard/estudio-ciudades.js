@@ -68,16 +68,23 @@
     /* ---------- análisis ---------- */
     function ciudad() { return LISTA.paises[S.pais].c[S.ciudad]; }
     function radio() { return S.radio || (ciudad()[3] < 250000 ? 6 : 12); }
+    /* Copia guardada en la página (Bolivia y Paraguay): salva el análisis si el servidor público está caído. */
+    function guardado(c, rk) { return fetch("calles/indice.json").then(function (r) { return r.json(); }).then(function (I) { var x = I.ciudades.filter(function (q) { return Math.abs(q.c[0] - c[1]) < 1e-6 && Math.abs(q.c[1] - c[2]) < 1e-6 && q.c[2] === rk; })[0]; if (!x) throw new Error("sin copia"); return traer("calles/" + x.id + "-lugares.json?f=" + x.f, {}, 60000); }); }
+    /* Baja y mide una ciudad. Lo usan esta pestaña y el GPS de zonas (rapido: primero la copia guardada). */
+    function preparar(c, rk, rapido) {
+        var g = C.malla(c[1], c[2], rk), k = [c[1], c[2], rk].join("_"), pob = function () { return traer(C.pedidoPoblacion(g), {}, 60000); };
+        return Promise.all([
+            conCaja("pob_" + k, function () { return pob().catch(pob).catch(function (e) { throw new Error("el mapa de población (WorldPop) " + e.message); }); }),
+            conCaja("osm_" + k, function () { return rapido ? guardado(c, rk).catch(function () { return calles(g); }) : calles(g).catch(function (e) { return guardado(c, rk).catch(function () { throw e; }); }); }), sedes()
+        ]).then(function (r) { return C.medir(g, C.leerTiff(r[0]), JSON.parse(new TextDecoder().decode(r[1])), r[2]); });
+    }
     function analizar() {
-        var c = ciudad(), g = C.malla(c[1], c[2], radio()), yo = ++S.corrida, k = [c[1], c[2], radio()].join("_"), b = $("ec-ir");
+        var c = ciudad(), yo = ++S.corrida, b = $("ec-ir");
         b.disabled = true; b.textContent = "Analizando…"; S.A = null; S.sel = null; $("ec-res").textContent = "";
         aviso("Bajando la población cada 100 metros y todos los comercios, cadenas, gimnasios y avenidas de " + c[0] + ". La primera vez tarda de 5 a 60 segundos según la ciudad.");
-        Promise.all([
-            conCaja("pob_" + k, function () { return traer(C.pedidoPoblacion(g), {}, 60000).catch(function (e) { throw new Error("el mapa de población (WorldPop) " + e.message); }); }),
-            conCaja("osm_" + k, function () { return calles(g); }), sedes(), ventas(), leaflet()
-        ]).then(function (r) {
+        Promise.all([preparar(c, radio()), ventas(), leaflet()]).then(function (r) {
             if (yo !== S.corrida) return;
-            S.A = C.medir(g, C.leerTiff(r[0]), JSON.parse(new TextDecoder().decode(r[1])), r[2]); S.titulo = c[0] + ", " + LISTA.paises[S.pais].n;
+            S.A = r[0]; S.titulo = c[0] + ", " + LISTA.paises[S.pais].n; S.hecho = { c: c[0], p: S.pais, r: radio() };
             aviso(""); calcular(); resultado();
         }).catch(function (e) { if (yo === S.corrida) aviso("No se pudo analizar: " + ((e && e.message) || e) + ".", "bad"); })
             .then(function () { if (yo === S.corrida && $("ec-ir")) { $("ec-ir").disabled = false; $("ec-ir").textContent = "Analizar ciudad"; } });
@@ -165,7 +172,7 @@
             el("div", { class: "ec-cuerpo" }, [
                 el("section", { class: "op-card ec-izq" }, [chips([["nota", "Dónde abrir"], ["gente", "Gente"], ["comercio", "Comercio"], ["cadenas", "Cadenas"]], S.capa, redo("capa"), "Mapa de calor"), caja,
                     el("div", { class: "ec-pie" }, [el("span", { class: "ec-escala" }, ["Menos", el("i"), "Más"]), tilde("propias", "Nuestras sucursales"), tilde("cadenas", "Cadenas grandes"), tilde("gimnasios", "Gimnasios")]), f]),
-                el("section", { class: "op-card", id: "ec-ficha" }), el("section", { class: "op-card ec-diez" }, [el("h2", { text: "Las 10 mejores zonas" }), el("div", { id: "ec-lista" })])]),
+                el("section", { class: "op-card", id: "ec-ficha" }), el("section", { class: "op-card ec-diez" }, [el("h2", { text: "Las 10 mejores zonas" }), el("div", { id: "ec-lista" }), el("div", { class: "op-acc" }, [el("a", { class: "op-btn is-rojo", href: "gps.html?" + new URLSearchParams(Object.assign(window.CM_PAIS === "paraguay" ? { pais: "paraguay" } : {}, { p: S.hecho.p, c: S.hecho.c, r: S.hecho.r, m: S.modo })), text: "Recorrerlas con el GPS" })])])]),
             nuestras(),
             el("section", { class: "op-card" }, [el("h2", { text: "Antes de firmar un alquiler" }), el("ul", { class: "em-lista" }, ["Precio del alquiler y metros: el mapa no los sabe.", "Poder de compra del barrio: no hay un dato público por zona. Mirá qué cadenas hay al lado y a qué precio venden.", "Pasar un día de semana a las 7, 13 y 19 y contar cuánta gente entrena en los gimnasios de al lado.", "Estacionamiento, seguridad de noche, altura del techo y permiso municipal."].map(function (x) { return el("li", { text: x }); })),
                 el("p", { class: "em-chico", text: "Población: WorldPop, estimación 2020 cada 100 m (CC BY 4.0). Comercios, cadenas y calles: © colaboradores de OpenStreetMap, al día de hoy. Ciudades: GeoNames (CC BY 4.0). Los comercios que nadie cargó en OpenStreetMap no aparecen." })])
@@ -197,5 +204,5 @@
             .then(function () { var c = $("ec-elegir"); if (!c) return; c.textContent = ""; c.appendChild(elegirCiudad()); if (S.A) resultado(); }).catch(function (e) { aviso("No se pudo cargar la lista de ciudades: " + e.message + ".", "bad"); });
         return raiz;
     }
-    window.ESTUDIO_CIUDADES = { vista: vista };
+    window.ESTUDIO_CIUDADES = { vista: vista, preparar: preparar, conCaja: conCaja, traer: traer, leaflet: leaflet, coord: coord, servidores: OSM };
 })();
