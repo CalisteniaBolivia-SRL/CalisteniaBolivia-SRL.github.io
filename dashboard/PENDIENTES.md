@@ -20,7 +20,7 @@ Pestaña de `estudio-mercado.html` (`?tab=ciudades`): mapa de calor por ciudad, 
 ## GPS de zonas (01/01/2027) · `gps.{html,js,css}` + `gps-logica.js` + `gps-locales.js` + `calles/`
 Lleva por las avenidas de las mejores zonas para abrir, con voz y radio en vivo, y guarda locales. Bolivia y Paraguay, el mismo módulo. Gratis y sin tráfico (decisión del director).
 - Las zonas salen del mismo estudio de «Dónde abrir» (`ESTUDIO_CIUDADES.preparar`). El camino se calcula en el teléfono con las calles de OpenStreetMap: no hay servidor ni clave.
-- `calles/` tiene las ciudades ya bajadas; las demás se piden en el momento. Se actualizan con `node dashboard/calles/armar.js <Ciudad>`.
+- `calles/` tiene las ciudades grandes ya bajadas (Bolivia: Santa Cruz, La Paz, El Alto, Cochabamba, Sucre, Oruro, Sacaba, Quillacollo, Tarija y Potosí; Paraguay: Asunción, Ciudad del Este, San Lorenzo, Capiatá, Lambaré y Fernando de la Mora); las demás se piden en el momento. Se actualizan con `node dashboard/calles/armar.js <Ciudad>`.
 - Ubicación: no sale del teléfono, salvo la de un local al guardarlo.
 - Reglas de `gps_local` y `py_gps_local` (con `media`) publicadas el 01/01/2027. Lo anotado sin señal se sube solo al volver a abrir.
 - **Play Store**: la app «Capitalcorp» (`android/`) ya abre este módulo. Falta la cuenta de desarrollador, la ficha, un usuario de prueba para la revisión y el archivo firmado (AAB).
