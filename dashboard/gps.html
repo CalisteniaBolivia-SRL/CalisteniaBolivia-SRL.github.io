@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#09090A">
+<title>GPS de zonas · Calistenia Company</title>
+<link rel="icon" href="../images/132458707.png">
+<link rel="stylesheet" href="tablero-base.css?v=3">
+<link rel="stylesheet" href="operaciones.css?v=10">
+<script src="pais.js?v=68"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=2"></script>
+<script src="cm-firebase.js?v=25"></script>
+<script>
+/* Dirección y Administración, Bolivia o Paraguay. Siempre con el usuario del ERP. */
+(function () {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("cb_centro_mando") || "null"); } catch (e) {}
+    if (!s || !(s.vence > Date.now()) || !Array.isArray(s.tableros)) { location.replace("./"); return; }
+    var py = window.CM_PAIS === "paraguay", dir = s.tableros.indexOf("direccion") >= 0;
+    var t = py ? (s.tableros_py || []).concat(dir ? ["direccion"] : []) : s.tableros;
+    if (!["direccion", "administracion"].some(function (x) { return t.indexOf(x) >= 0; })) { location.replace("./?sin=direccion"); return; }
+    window.CM_USUARIO = s;
+})();
+</script>
+<link rel="stylesheet" href="sobrio.css?v=11">
+<link rel="stylesheet" href="sala.css?v=5">
+<link rel="stylesheet" href="visual.css?v=6">
+<link rel="stylesheet" href="tema.css?v=8">
+<link rel="stylesheet" href="gps.css?v=1">
+<script src="tema.js?v=11"></script>
+</head>
+<body>
+<div class="cm-barra"><a href="./">← Centro de mando</a><a href="manual.html#gps_zonas">Manual</a><span class="cm-quien" id="cm-quien"></span><button type="button" id="cm-salir">Salir</button></div>
+<main class="op" lang="es">
+  <header class="op-top">
+    <div>
+      <span class="op-eyebrow" id="gp-eyebrow">Calistenia Company · Bolivia · Dirección</span>
+      <h1 class="op-titulo">GPS de zonas</h1>
+      <p class="op-muted">Te lleva por las avenidas de las mejores zonas para abrir, te marca el radio mientras manejás y guarda los locales que veas.</p>
+    </div>
+  </header>
+  <nav class="op-tabs" id="gp-tabs" role="tablist" aria-label="Partes del GPS"></nav>
+  <p class="op-msg" id="gp-estado" role="status" aria-live="polite"></p>
+  <div id="gp-vista"></div>
+</main>
+<div id="gp-nav" hidden></div>
+<div id="gp-hoja" hidden></div>
+<script src="ciudades-logica.js?v=1"></script>
+<script src="gps-logica.js?v=1"></script>
+<script src="estudio-ciudades.js?v=2"></script>
+<script src="gps-locales.js?v=1"></script>
+<script src="gps.js?v=1"></script>
+</body>
+</html>
