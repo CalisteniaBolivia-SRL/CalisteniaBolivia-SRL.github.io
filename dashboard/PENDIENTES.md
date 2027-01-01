@@ -554,6 +554,13 @@ El director avisó que el conector ya está. Verificado con `serp_sesion`: 6 emp
 - Dólar referencial mal cargado en Paraguay: Proverbios tiene 7 y S&P tiene 1 guaraní por dólar. Falta el valor que quiere el director.
 - Siguen faltando los datos de Hybrid (sucursales reales, paquetes y precios, formas de pago, roles), dar de baja la «Casa Matriz» repetida en Hybrid y Proverbios, y Pavelcorp SRL en el conector. Logos: ya cargados (PR #273).
 
+## Pavel Corp: departamentos con compromiso de compra (pedido del 31/12/2026)
+Hecho (Bolivia y Paraguay): `dashboard/deptos.html?e=pavel-bo|pavel-py`, lógica en `deptos-logica.js` (copia exacta en `functions/`), servidor `functions/deptos-buscador.js` dentro de `inmueblesDia` e `inmueblesOrden`
+(sin funciones nuevas). Avisos en `inb_estado/deptos*` (Bolivia `inb_bo_estado`), operaciones y supuestos en `inm/<empresa>/propiedad` con `etapa` (sin reglas nuevas). Pruebas en `pruebas/deptos.test.js`.
+- Falta confirmar: cuánto presta un banco a la empresa para comprar un departamento, tasa y plazo (en los dos países); impuestos reales de alquilar en Airbnb; expensas; costo de amoblar.
+- Falta: modelo de contrato revisado por un abogado de cada país.
+- El precio por noche y la ocupación son promedios publicados: cuando haya un departamento propio en Airbnb, reemplazarlos por los reales.
+
 ## S&P (SIP): Buscador de inmuebles (pedido del 25/12)
 Hecho:
 - SIP y S&P Desarrolladora son la misma empresa (`sp-py`); el buscador se abre desde su tablero: `dashboard/buscador-inmuebles.html` (lógica en `buscador-logica.js`, copia exacta en `functions/`; pruebas en
