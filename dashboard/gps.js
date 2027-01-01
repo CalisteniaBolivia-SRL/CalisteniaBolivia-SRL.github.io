@@ -170,14 +170,14 @@
             el("div", { id: "gp-arriba" }, [el("div", { id: "gp-man" }, [el("span", { id: "gp-fl" }), el("span", { class: "gp-man-t" }, [el("strong", { id: "gp-m" }), el("span", { id: "gp-t" })])]), el("div", { id: "gp-zn" }), el("div", { class: "gp-fila" }, [el("p", { id: "gp-cartel", role: "alert", hidden: true }),
             el("div", { class: "gp-lado" }, [b("gp-voz", "Voz", "Apagar la voz", function () { N.mudo = !N.mudo; if (N.mudo && window.speechSynthesis) speechSynthesis.cancel(); this.classList.toggle("is-off", N.mudo); this.textContent = N.mudo ? "Sin voz" : "Voz"; }), b("gp-nor", "Norte", "Dejar el norte arriba o girar el mapa", function () { N.norte = !N.norte; this.classList.toggle("is-on", N.norte); camara(true); }), b("gp-todo", "Ver todo", "Ver el recorrido completo", function () { libre(); N.mapa.fitBounds(L_.parte(N.R, N.V.m, N.R.total), { padding: [48, 48] }); })])])]),
             el("button", { type: "button", id: "gp-centrar", hidden: true, text: "Volver a mi posición", onclick: function () { N.sigue = true; camara(true); } }),
-            el("div", { id: "gp-abajo" }, [el("div", { id: "gp-rad" }), el("div", { class: "gp-acc" }, [el("button", { type: "button", class: "op-btn is-rojo", text: "Anotar local", onclick: anotar }), el("button", { type: "button", class: "op-btn", text: "Saltear zona", onclick: saltear }), el("button", { type: "button", class: "op-btn", text: "Terminar", onclick: function () { preguntar("¿Terminar el recorrido?", "Terminar", function () { terminar(false); }); } })])])].forEach(function (x) { n.appendChild(x); });
+            el("div", { id: "gp-abajo" }, [el("div", { id: "gp-rad" }), el("div", { class: "gp-acc" }, [el("button", { type: "button", id: "gp-anotar", class: "op-btn is-rojo", text: "Anotar local", onclick: anotar }), el("button", { type: "button", class: "op-btn", text: "Saltear zona", onclick: saltear }), el("button", { type: "button", class: "op-btn", text: "Terminar", onclick: function () { preguntar("¿Terminar el recorrido?", "Terminar", function () { terminar(false); }); } })])])].forEach(function (x) { n.appendChild(x); });
         tamano(); N.mapa = LF.map($("gp-vivo"), { zoomControl: false, attributionControl: false, zoomSnap: 0, keyboard: false, maxZoom: 19 }); capaMapa(N.mapa); n.appendChild(el("span", { class: "gp-atri", text: "© OpenStreetMap" }));
         N.mapa.setView([N.R.la[0], N.R.lo[0]], 16); usar(N.R);
-        N.cCosas = LF.layerGroup(S.A.L.gimnasios.map(function (g) { return LF.circleMarker([g.lat, g.lon], { radius: 6, color: "#1A1D21", weight: 2, fillColor: "#FFFFFF", fillOpacity: 1, interactive: false }); }).concat(S.A.L.cadenas.filter(function (g) { return g.p >= 0.8; }).map(function (g) { return LF.circleMarker([g.lat, g.lon], { radius: 4, color: "#FFFFFF", weight: 1.5, fillColor: "#1A1D21", fillOpacity: 1, interactive: false }); }))).addTo(N.mapa);
-        N.c1 = LF.circle([0, 0], { radius: 600, color: ROJO, weight: 3, fillColor: ROJO, fillOpacity: 0.07, interactive: false }).addTo(N.mapa); N.c2 = LF.circle([0, 0], { radius: 1500, color: ROJO, weight: 2, dashArray: "8 8", fillOpacity: 0, interactive: false }).addTo(N.mapa);
+        N.cCosas = LF.layerGroup(S.A.L.gimnasios.map(function (g) { return LF.circleMarker([g.lat, g.lon], { radius: 6, color: "#1A1D21", weight: 2, fillColor: "#FFFFFF", fillOpacity: 1, interactive: false }); }).concat(S.A.L.cadenas.filter(function (g) { return g.p >= 0.8; }).map(function (g) { return LF.circleMarker([g.lat, g.lon], { radius: 4, color: "#FFFFFF", weight: 1.5, fillColor: "#1A1D21", fillOpacity: 1, interactive: false }); })));
+N.cRad = LF.layerGroup(); N.cAnot = LF.layerGroup();
         N.auto = LF.marker([0, 0], { icon: LF.divIcon({ className: "gp-autom", html: AUTO, iconSize: [44, 44], iconAnchor: [22, 22] }), interactive: false, zIndexOffset: 2000, opacity: 0 }).addTo(N.mapa); $("gp-auto").innerHTML = AUTO;
         ["pointerdown", "wheel"].forEach(function (k) { $("gp-giro").addEventListener(k, function () { if (N && N.sigue) libre(); }, { passive: true }); });
-        tablero({ m: 0, man: N.R.M[0], falta: N.R.M[0].m, zona: null, fuera: 0 }); pintarRadio(); camara(true);
+        tablero({ m: 0, man: N.R.M[0], falta: N.R.M[0].m, zona: null, fuera: 0 }); pintarRadio(); zonaViva(null, null); camara(true);
     }
     var AUTO = '<svg viewBox="0 0 44 44"><path d="M22 4 36 38 22 30 8 38Z" fill="#1E6FD9" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/></svg>';
     /* El mapa va en un cuadrado más grande que la pantalla para que al girar no queden esquinas vacías. El auto queda fijo, abajo del centro. */
@@ -194,7 +194,9 @@
         $("gp-centrar").hidden = N.sigue; $("gp-auto").hidden = !N.sigue; $("gp-auto").style.transform = "translate(-50%,-50%) rotate(" + (N.norte ? h : 0) + "deg)"; N.auto.setOpacity(N.sigue || !o ? 0 : 1); N.auto.setLatLng([lat, lon]); var ic = N.auto.getElement(); if (ic && ic.firstChild) ic.firstChild.style.transform = "rotate(" + h + "deg)";
         ["dragging", "touchZoom", "doubleClickZoom", "scrollWheelZoom"].forEach(function (k) { if (N.mapa[k]) N.mapa[k][N.sigue ? "disable" : "enable"](); });
         if (ya) { var t = N.sigue !== N._sig; N._sig = N.sigue; if (t) tamano(); } if (!N.sigue) return;
-        var v = o ? o.vel || 0 : 0, z = o && o.falta < 130 ? 17.6 : v > 17 ? 15.4 : v > 10 ? 16.2 : 16.8; if (N.radioM === 1500) z = 15; if (N.z && Math.abs(z - N.z) < 0.5 && !ya) z = N.z;
+        var v = o ? o.vel || 0 : 0, z = o && o.falta < 130 ? 17.6 : v > 17 ? 15.4 : v > 10 ? 16.2 : 16.8; if (N.viva && N.radioM === 1500) z = 15; if (N.z && Math.abs(z - N.z) < 0.5 && !ya) z = N.z;
+        /* Salto grande (volvió de otra app, salió de un túnel): se ubica de una, sin animación. */
+        var ce = N.mapa.getCenter(); if (L_.metros(ce.lat, ce.lng, lat, lon) > 250) { N.mapa.stop(); ya = true; }
         if (ya || z !== N.z) { N.z = z; N.mapa.setView([lat, lon], z, { animate: !ya }); } else N.mapa.panTo([lat, lon], { animate: true, duration: N.paso || 1, easeLinearity: 1, noMoveStart: true });
     }
     function cartel(t) { var c = $("gp-cartel"); if (!c) return; c.textContent = t || ""; c.hidden = !t; }
@@ -204,8 +206,8 @@
         if (p.vel == null || isNaN(p.vel)) p.vel = u ? (d > Math.max(6, p.prec * 0.3) || d / dt > 3 ? d / dt : 0) : 0; if (p.rumbo == null || isNaN(p.rumbo) || p.vel < 1.5) p.rumbo = p.vel > 2 && d > 8 ? L_.rumbo(u.lat, u.lon, p.lat, p.lon) : p.vel >= 1.5 && u ? u.rumbo : null;
         if (u && p.vel > 1) N.km += d; N.p = p; S.pos = p; N.paso = Math.min(1.5, dt);
         var o = L_.avanzar(N.V, p); o.vel = p.vel; N.o = o; if (o.h != null) N.h = o.h;
-        o.sale.forEach(function (z) { hecha(z.ref); }); if (o.entra && o.entra.ref) { var z = o.entra.ref; hablar("Zona " + (N.zonas.indexOf(z) + 1) + ". " + (o.entra.n || nombre(z)) + ". Nota " + z.nota + ". Viven " + miles(z.gente) + " personas cerca y hay " + (z.gimnasios.length ? z.gimnasios.length + (z.gimnasios.length === 1 ? " gimnasio." : " gimnasios.") : "ningún gimnasio registrado.")); }
-        o.voz.forEach(hablar); tablero(o); camara(false); N.c1.setLatLng([p.lat, p.lon]); N.c2.setLatLng([p.lat, p.lon]);
+        o.sale.forEach(function (z) { hecha(z.ref); }); zonaViva(p, o);
+        o.voz.forEach(hablar); tablero(o); camara(false);
         if (!N.ult || L_.metros(N.ult.lat, N.ult.lon, p.lat, p.lon) > 40) { N.ult = p; pintarRadio(); }
         if (N.V.listo) { N.R.Z.forEach(function (z) { hecha(z.ref); }); terminar(true); return; }
         if (o.fuera >= 3 && (p.vel > 1.5 || !N.rehizo) && Date.now() - N.rehizo > (N.fallo ? 15000 : 7000)) rehacer();
@@ -230,18 +232,27 @@
         if (o.fuera >= 3) { $("gp-fl").innerHTML = flecha({ t: "recto" }); $("gp-m").textContent = "Rehaciendo"; $("gp-t").textContent = "Seguí con cuidado, busco otro camino"; }
         else { var lejos = o.falta > 1200; $("gp-fl").innerHTML = flecha(lejos ? { t: "recto" } : o.man); $("gp-m").textContent = dist(o.falta); var t = lejos ? "Seguí derecho" : L_.texto(o.man); $("gp-t").textContent = t.charAt(0).toUpperCase() + t.slice(1); }
         var c = $("gp-zn"); c.textContent = ""; if (!z) return; var i = N.zonas.indexOf(z.ref) + 1, v = N.p ? Math.round((N.p.vel || 0) * 3.6) : 0;
-        c.classList.toggle("is-en", !!o.zona); [el("b", { text: o.zona ? "Recorriendo la zona " + i + " de " + N.total : "A la zona " + i + " de " + N.total + ": " + dist(Math.max(0, z.a - o.m)) }), el("span", { text: (z.n || nombre(z.ref)) + (o.zona ? " · quedan " + dist(z.b - o.m) : " · nota " + z.ref.nota) }), el("em", { text: v + " km/h" })].forEach(function (x) { c.appendChild(x); });
+        c.classList.toggle("is-en", !!o.zona); [el("b", { text: o.zona ? "Zona " + i + " de " + N.total + " · quedan " + dist(z.b - o.m) : "A la zona " + i + " de " + N.total + ": " + dist(Math.max(0, z.a - o.m)) }), el("span", { text: (z.n || nombre(z.ref)) + " · nota " + z.ref.nota }), el("em", { text: v + " km/h" })].forEach(function (x) { c.appendChild(x); });
+    }
+    /* El radio sale solo adentro de una zona viable (600 m de su punto, o sobre la avenida que se recorre). Entre zonas, la pantalla queda limpia. */
+    function zonaViva(p, o) {
+        var z = null, d = 1e9; if (p) N.zonas.forEach(function (q) { var k = L_.metros(q.lat, q.lon, p.lat, p.lon); if (k < (q === N.viva ? 700 : 600) && k < d) { d = k; z = q; } }); if (o && o.zona && o.fuera < 3) z = o.zona.ref;
+        if (z === N.viva) return; N.viva = z; $("gp-nav").classList.toggle("en-zona", !!z); [N.cCosas, N.cRad, N.cAnot].forEach(function (c) { if (z) c.addTo(N.mapa); else N.mapa.removeLayer(c); });
+        pintarRadio(); if (!z) return; N.avisadas = N.avisadas || []; if (N.avisadas.indexOf(z) >= 0) return; N.avisadas.push(z); try { if (navigator.vibrate) navigator.vibrate(200); } catch (e) {}
+        hablar("Entraste a la zona " + (N.zonas.indexOf(z) + 1) + ". " + (z.avenida ? z.avenida.n : nombre(z)) + ". Nota " + z.nota + ". Viven " + miles(z.gente) + " personas cerca y " + (z.gimnasios.length ? "hay " + z.gimnasios.length + (z.gimnasios.length === 1 ? " gimnasio." : " gimnasios.") : "no hay gimnasios registrados.") + " Buscá locales y anotalos.");
     }
     function pintarRadio() {
-        var c = $("gp-rad"), p = N.p || { lat: N.R.la[0], lon: N.R.lo[0] }, r = L_.radio(C, S.A, p.lat, p.lon, N.radioM), i = C.celdaDe(S.A.g, p.lat, p.lon), nota = i >= 0 ? Math.round(S.nota[i]) : 0; c.textContent = ""; N.r = r;
-        N.c1.setLatLng([p.lat, p.lon]); N.c2.setLatLng([p.lat, p.lon]); N.c1.setStyle({ weight: N.radioM === 600 ? 4 : 2 }); N.c2.setStyle({ weight: N.radioM === 1500 ? 4 : 2 });
+        var c = $("gp-rad"), z = N.viva; c.textContent = ""; N.cRad.clearLayers(); N.cAnot.clearLayers(); if (!z) { N.r = null; return; }
+        var p = N.p || z, r = L_.radio(C, S.A, z.lat, z.lon, N.radioM), i = C.celdaDe(S.A.g, p.lat, p.lon), nota = i >= 0 ? Math.round(S.nota[i]) : 0, hay = S.locales.concat(N.mios || []).filter(function (x) { return L_.metros(x.lat, x.lon, z.lat, z.lon) < N.radioM; }); N.r = r;
+        LF.circle([z.lat, z.lon], { radius: N.radioM, color: ROJO, weight: 4, fillColor: ROJO, fillOpacity: 0.07, interactive: false }).addTo(N.cRad);
+        hay.forEach(function (x) { LF.circleMarker([x.lat, x.lon], { radius: 9, color: "#FFFFFF", weight: 3, fillColor: "#1E7F4F", fillOpacity: 1, interactive: false }).addTo(N.cAnot); });
         c.appendChild(el("div", { class: "gp-rs", role: "group", "aria-label": "Radio" }, [[600, "600 m"], [1500, "1,5 km"]].map(function (x) { return el("button", { type: "button", class: N.radioM === x[0] ? "is-on" : "", "aria-pressed": N.radioM === x[0] ? "true" : "false", text: x[1], onclick: function () { N.radioM = x[0]; pintarRadio(); camara(true); } }); })));
-        if (!r) { c.appendChild(el("p", { text: "Fuera de la ciudad elegida." })); return; }
-        c.appendChild(el("button", { type: "button", class: "gp-cifras", "aria-label": "Ver qué hay en el radio", onclick: verRadio }, [[miles(r.gente), "personas"], [r.cadenas.length, r.cadenas.length === 1 ? "cadena" : "cadenas"], [r.gimnasios.length, r.gimnasios.length === 1 ? "gimnasio" : "gimnasios"], [nota || "—", "nota acá"]].map(function (x) { return el("span", {}, [el("strong", { text: String(x[0]) }), el("small", { text: x[1] })]); })));
+        if (!r) return; c.appendChild(el("button", { type: "button", class: "gp-cifras", "aria-label": "Ver qué hay en el radio", onclick: verRadio }, [[miles(r.gente), "personas"], [r.cadenas.length, r.cadenas.length === 1 ? "cadena" : "cadenas"], [r.gimnasios.length, r.gimnasios.length === 1 ? "gimnasio" : "gimnasios"], [nota || "—", "nota acá"]].map(function (x) { return el("span", {}, [el("strong", { text: String(x[0]) }), el("small", { text: x[1] })]); })));
+        $("gp-anotar").textContent = "Anotar local" + (hay.length ? " (" + hay.length + ")" : "");
     }
     function verRadio() {
         var r = N.r, li = function (t, l, f) { return [el("h3", { text: t }), l.length ? el("ul", { class: "gp-ul" }, l.slice(0, 15).map(function (x) { return el("li", {}, [el("span", { text: f(x) }), el("b", { text: dist(x.m) })]); })) : el("p", { class: "op-muted", text: "Ninguno registrado en el mapa." })]; };
-        hoja("A " + (N.radioM === 600 ? "600 metros" : "1,5 km") + " a la redonda", [el("p", { class: "op-muted", text: "Viven unas " + miles(r.gente) + " personas." + (r.propia && r.propia.m < 5000 ? " Nuestra sucursal " + r.propia.n + " está a " + dist(r.propia.m) + "." : "") })].concat(li("Gimnasios", r.gimnasios, function (x) { return x.n; }), li("Cadenas grandes", r.cadenas, function (x) { return x.n + (x.tipo ? " · " + x.tipo.toLowerCase() : ""); })));
+        hoja("A " + (N.radioM === 600 ? "600 metros" : "1,5 km") + " del centro de la zona", [el("p", { class: "op-muted", text: "Viven unas " + miles(r.gente) + " personas." + (r.propia && r.propia.m < 5000 ? " Nuestra sucursal " + r.propia.n + " está a " + dist(r.propia.m) + "." : "") })].concat(li("Gimnasios", r.gimnasios, function (x) { return x.n; }), li("Cadenas grandes", r.cadenas, function (x) { return x.n + (x.tipo ? " · " + x.tipo.toLowerCase() : ""); })));
     }
     /* Prueba: recorre la ruta sola, a 4 veces la velocidad normal. */
     function simular() {
@@ -268,7 +279,7 @@
         var p = N && N.p; if (!p) { cartel("Todavía no hay ubicación."); return; } var i = C.celdaDe(S.A.g, p.lat, p.lon), z = N.zonas.filter(function (q) { return L_.metros(q.lat, q.lon, p.lat, p.lon) < 1600; }).sort(function (a, b) { return L_.metros(a.lat, a.lon, p.lat, p.lon) - L_.metros(b.lat, b.lon, p.lat, p.lon); })[0];
         var x = { lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6), fecha: new Date().toISOString(), por: (window.CM_USUARIO && CM_USUARIO.nombre) || "", por_id: CMFB.usuarioKey(), ciudad: S.ciudad, zona: z ? nombre(z) : "", calle: calleDe(p), nota: i >= 0 ? Math.round(S.nota[i]) : null, moneda: MON, media: [] };
         if (N.prueba) { ficha(x, true); return; }
-        B.guardar(x).then(function (y) { N && N.anotados++; if (p.vel > 2.5) { cartel("Lugar guardado. Completalo cuando pares, en «Locales anotados»."); hablar("Lugar guardado."); setTimeout(function () { cartel(""); }, 5000); } else ficha(y); }, function (e) { cartel("No se pudo guardar: " + e.message); });
+        B.guardar(x).then(function (y) { if (N) { N.anotados++; (N.mios = N.mios || []).push({ lat: y.lat, lon: y.lon }); pintarRadio(); } if (p.vel > 2.5) { cartel("Lugar guardado. Completalo cuando pares, en «Locales anotados»."); hablar("Lugar guardado."); setTimeout(function () { cartel(""); }, 5000); } else ficha(y); }, function (e) { cartel("No se pudo guardar: " + e.message); });
     }
     function achicar(f) {
         return new Promise(function (ok, mal) { var u = URL.createObjectURL(f), im = new Image(); im.onload = function () { var e = Math.min(1, 1280 / Math.max(im.width, im.height)), cv = document.createElement("canvas"), c = 0.72, d; cv.width = Math.round(im.width * e); cv.height = Math.round(im.height * e); cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(u); do { d = cv.toDataURL("image/jpeg", c); c -= 0.12; } while (d.length > 700000 && c > 0.2); ok(d); }; im.onerror = function () { URL.revokeObjectURL(u); mal(new Error("no se pudo leer la foto")); }; im.src = u; });
