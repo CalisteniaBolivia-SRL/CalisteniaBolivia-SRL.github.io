@@ -16,8 +16,8 @@
     "use strict";
 
     var EMPRESAS = {
-        "pavel-bo": { id: "pavel-bo", logo: "pavelcorp-logo.webp", grupo: "Pavel Corp", nombre: "Pavel Corp · Bolivia", razon: "Pavelcorp SRL", pais: "bolivia", moneda: "Bs", rubro: "inmuebles", erp: "ae537242-6516-4b36-bcab-0be659f654e4" },
-        "pavel-py": { id: "pavel-py", logo: "proverbios-logo.webp", grupo: "Pavel Corp", nombre: "Pavel Corp · Paraguay", razon: "Proverbios EAS", pais: "paraguay", moneda: "Gs", rubro: "inmuebles", erp: "d15b47c3-7eb4-44c8-b18e-b350bf0b62d2" },
+        "pavel-bo": { id: "pavel-bo", deptos: true, logo: "pavelcorp-logo.webp", grupo: "Pavel Corp", nombre: "Pavel Corp · Bolivia", razon: "Pavelcorp SRL", pais: "bolivia", moneda: "Bs", rubro: "inmuebles", erp: "ae537242-6516-4b36-bcab-0be659f654e4" },
+        "pavel-py": { id: "pavel-py", deptos: true, logo: "proverbios-logo.webp", grupo: "Pavel Corp", nombre: "Pavel Corp · Paraguay", razon: "Proverbios EAS", pais: "paraguay", moneda: "Gs", rubro: "inmuebles", erp: "d15b47c3-7eb4-44c8-b18e-b350bf0b62d2" },
         /* S&P Desarrolladora y SIP son la misma empresa (director, 25/12/2026). */
         "sp-py": { id: "sp-py", logo: "sp-logo.webp", grupo: "S&P", nombre: "S&P · Paraguay", razon: "S&P", pais: "paraguay", moneda: "Gs", rubro: "plazas", erp: "0e6be641-9ab9-46e0-977c-ccb132342bdc", buscador: "py" },
         /* Pedida por el director el 25/12/2026. Falta crear la empresa en el ERP: cuando exista, poner su key en «erp». */

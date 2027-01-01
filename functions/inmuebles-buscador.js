@@ -561,6 +561,8 @@ exports.inmueblesDia = onSchedule({ schedule: "*/10 5-22 * * *", timeZone: TZ, r
     const db = admin.firestore(), ahora = new Date(), bases = Object.keys(L.PAISES).map((id) => enPais(db, id));
     /* una búsqueda por vuelta: si le toca a más de un país, el siguiente va diez minutos después */
     for (const b of bases) if (await vuelta(b, ahora)) return;
+    /* departamentos para Pavel Corp: una vez por día por país, en otra vuelta */
+    for (const b of bases) if (await require("./deptos-buscador").vuelta({ db: b, S: exports._internos, ahora })) return;
     for (const b of bases) if ((await medirPendientes({ db: b, ahora })).falla) return;
 });
 async function vuelta(db, ahora) {
@@ -578,6 +580,7 @@ exports.inmueblesOrden = onDocumentCreated({ document: "inb_orden/{id}", region:
 async function atenderOrden({ db, ref, o, ahora, fetchFn, pausa, transporte, espera }) {
     const fin = (x) => ref.set(Object.assign({ fin: new Date().toISOString() }, x), { merge: true });
     try {
+        if (o.tipo === "buscar" && o.para === "deptos") { const res = await require("./deptos-buscador").correr({ db, S: exports._internos, ahora, origen: "a mano", fetchFn, pausa }); return await fin(res ? { estado: res.ok ? "listo" : "error", nuevos: res.nuevos || 0, error: res.ok ? null : res.fallas.join(" · ").slice(0, 200) } : { estado: "error", error: "Ya hay una búsqueda en marcha." }); }
         if (o.tipo === "buscar") { const res = await correr({ db, ahora, origen: "a mano", fetchFn, pausa }); return await fin(res ? { estado: "listo", nuevos: res.nuevos } : { estado: "error", error: "Ya hay una búsqueda en marcha." }); }
         if (o.tipo === "propuesta") {
             /* Firestore puede entregar el mismo pedido dos veces: solo el primero manda */

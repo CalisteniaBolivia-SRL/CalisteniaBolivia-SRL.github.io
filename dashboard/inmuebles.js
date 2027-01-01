@@ -10,7 +10,7 @@
     "use strict";
     var I = window.INM, $ = function (id) { return document.getElementById(id); };
     var E = I.empresa(new URLSearchParams(location.search).get("e")), T = I.textos(E), MON = E ? E.moneda : "";
-    var D = { propiedades: [], unidades: [], contratos: [], cobros: [] }, TAB = "resumen", MES = "", FORM = null;
+    var D = { propiedades: [], unidades: [], contratos: [], cobros: [] }, DEPTOS = [], TAB = "resumen", MES = "", FORM = null;
     var COLS = { propiedades: "propiedad", unidades: "unidad", contratos: "contrato", cobros: "cobro" };
 
     function el(tag, attrs, hijos) {
@@ -38,7 +38,9 @@
     /* ---------- leer y guardar ---------- */
     function leer() {
         return Promise.all(Object.keys(COLS).map(function (k) {
-            return base().collection(COLS[k]).get().then(function (q) { var l = []; q.forEach(function (x) { l.push(Object.assign({ id: x.id }, x.data())); }); D[k] = l; });
+            return base().collection(COLS[k]).get().then(function (q) { var l = []; q.forEach(function (x) { l.push(Object.assign({ id: x.id }, x.data())); });
+                /* los departamentos con compromiso de compra viven en deptos.html: no se mezclan con los alquilados a terceros */
+                if (k === "propiedades") { DEPTOS = l.filter(function (p) { return p.etapa; }); l = l.filter(function (p) { return !p.etapa; }); } D[k] = l; });
         }));
     }
     function guardar(grupo, x) {
@@ -157,6 +159,8 @@
             tabla([T.propiedad, "Tenencia", "Ocupación", "Alquileres por mes", "Costo por mes", "Queda"], r.propiedades.map(function (p) {
                 return fila([p.nombre, chip(p.tenencia === "alquilada" ? "Alquilada" : "Propia"), p.pct == null ? "—" : p.pct + " % (" + p.ocupadas + "/" + p.unidades + ")", plata(p.renta) + (p.rentaUsd ? " + " + plata(p.rentaUsd, "USD") : ""), plata(p.costo), el("td", { class: p.margen < 0 ? "is-neg" : "", text: plata(p.margen) })]);
             }))]));
+        if (E.deptos) { var nd = function (l) { return DEPTOS.filter(function (p) { return l.indexOf(p.etapa) >= 0; }).length; };
+            cont.push(el("div", { class: "op-card" }, [el("h2", { text: "Departamentos con compromiso de compra" }), el("p", { class: "op-muted", text: nd(["elegido", "contactado", "visitado", "negociando"]) + " en negociación · " + nd(["firmado", "banco"]) + " con contrato firmado · " + nd(["comprado"]) + " comprados." }), el("div", { class: "op-acc" }, [el("a", { class: "op-btn", href: "deptos.html?e=" + E.id, text: "Abrir departamentos" })])])); }
         if (r.porVencer.length) cont.push(el("div", { class: "op-card" }, [el("h2", { text: "Vence pronto" }), listaVencimientos(r.porVencer.slice(0, 6))]));
         return cont;
     }
@@ -251,6 +255,7 @@
     if (!E) { msg("No se indicó la empresa. Volvé al centro de mando y entrá desde la tarjeta.", "bad"); return; }
     document.title = E.nombre + " · Capital Corp";
     if (E.buscador) { $("in-buscador").hidden = false; $("in-buscador").querySelectorAll("a").forEach(function (a, i) { a.href = "buscador-inmuebles.html?p=" + E.buscador + (i ? "&m=urb" : ""); }); }
+    if (E.deptos) { $("in-buscador").hidden = false; $("in-buscador").replaceChildren(el("a", { class: "op-btn is-rojo", href: "deptos.html?e=" + E.id, text: "Departamentos: alquilar y comprar" })); }
     if (E.logo) { var lg = $("in-logo"); lg.src = "../images/" + E.logo; lg.alt = E.razon; lg.hidden = false; }
     $("in-eyebrow").textContent = E.grupo + " · " + (E.pais === "paraguay" ? "Paraguay" : "Bolivia") + (E.razon && E.razon !== E.grupo ? " · " + E.razon : "");
     $("in-titulo").textContent = E.rubro === "plazas" ? "Plazas comerciales" : "Inmuebles en alquiler";
